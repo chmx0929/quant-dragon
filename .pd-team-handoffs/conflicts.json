@@ -1,0 +1,41 @@
+[
+  {
+    "conflict_id": "CF-01",
+    "status": "disclosed",
+    "summary": "价格动量信号 与 资金确认 在政策类题材上背离",
+    "detail": "题材轮动判定反内卷概念、雅下水电概念处于「启动/发酵初段」（当日红盘、广度最宽、accel 居前）；但资金猎手在 0929 龙虎榜中找不到对应买盘（反内卷仅 002205.SZ 净买 +0.43 亿、雅下水电唯一上榜 002827.SZ 净卖 -0.12 亿、无大宗）。两者数据不矛盾，但结论倾向相反。",
+    "resolution": "按「动量信号、资金待确认」处理：承认价格与广度证据成立，但不将其升级为参与级；本轮不给出买入倾斜，待节后资金数据恢复后再复核。",
+    "evidence_ids": [
+      "concept-rotation-CALL-10",
+      "concept-rotation-CALL-11",
+      "concept-rotation-CALL-12",
+      "smart-money-tracker-CALL-18",
+      "smart-money-tracker-CALL-05"
+    ]
+  },
+  {
+    "conflict_id": "CF-02",
+    "status": "resolved",
+    "summary": "北向资金方向：三方独立调用全部返回空，确认为数据缺失而非观点分歧",
+    "detail": "风险红绿灯两次调用（全市场两窗口 + 单标的）与资金猎手一次调用，均返回空结果；三个成员得到的不是不同答案，而是同一份空数据。",
+    "resolution": "判定为数据源缺失，不作为分歧计入；改用龙虎榜中的「陆股通专用席位」作为日频北向代理（0929 沪股通专用净买 +1.091 亿、深股通专用 +0.601 亿，合计 +1.692 亿），并在结论中显式标注该代理口径。",
+    "evidence_ids": [
+      "a-share-market-risk-radar-CALL-04",
+      "a-share-market-risk-radar-CALL-11",
+      "smart-money-tracker-CALL-11",
+      "smart-money-tracker-CALL-12",
+      "smart-money-tracker-CALL-05"
+    ]
+  },
+  {
+    "conflict_id": "CF-03",
+    "status": "resolved",
+    "summary": "涨停家数口径不一致：抽样外推与深主板切片差异大",
+    "detail": "869 只分层抽样外推全市场涨停约 36 家；1000 只深主板切片外推约 110 家，两者相差 3 倍。",
+    "resolution": "两者样本框与分层比例不同，且 20260930 涨停专题接口（limit_list_d / kpl_list）当日返回 0 行、无权威口径可裁决。故对外只给出区间 40–110，并明确标注为抽样估计而非权威口径。",
+    "evidence_ids": [
+      "market-daily-review-CALL-14",
+      "market-daily-review-CALL-06"
+    ]
+  }
+]

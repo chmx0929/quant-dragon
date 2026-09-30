@@ -1,0 +1,21 @@
+{
+  "schema_version": "pd-team-evidence-validation/1",
+  "task_type": "market_scan",
+  "required_members": [
+    "a-share-market-risk-radar",
+    "concept-rotation",
+    "market-daily-review",
+    "smart-money-tracker"
+  ],
+  "completed_members": [
+    "a-share-market-risk-radar",
+    "concept-rotation",
+    "market-daily-review",
+    "smart-money-tracker"
+  ],
+  "business_call_count": 66,
+  "evidence_id_count": 66,
+  "errors": [],
+  "warnings": [],
+  "final_allowed": true
+}

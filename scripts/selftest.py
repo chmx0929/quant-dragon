@@ -298,11 +298,71 @@ def _qc_checks() -> None:
         chk(f"QC 真实缓存{len(files)}文件零脏数据", n_bad == 0, f"发现 {n_bad} 行")
 
 
+def _low_absorb_parity_checks() -> None:
+    """★ P1 核心回归：回测里的「线上口径」实现必须与 scripts/low_absorb.py 逐条一致。
+
+    背景：2026-09-30 审计发现「线上主推路径从未被回测验证过」。为此在
+    scripts/backtest_ab_tx.py 内按 low_absorb.py 逐条改写了 la_check / la_score。
+    本组检查用两把锁防止两边漂移：
+      ① 行为锁：逐条规则触发时 la_check 返回正确的原因码；
+      ② 源码锁：直接扫描 low_absorb.py 的阈值字面量，与回测常量比对（改一边就报警）。
+    """
+    import re
+
+    import scripts.backtest_ab_tx as TX
+
+    amts = [100000.0] * 20 + [140000.0]     # 千元：1 亿 → 1.4 亿（放量 1.4x）
+    closes = [10.0] * 20 + [10.2]
+    pos = 20
+
+    # ---- ① 行为锁 ----
+    chk("LA 合法候选通过", TX.la_check(3.5, 50.0, 14.0, 5.0, amts, closes, pos) == "")
+    chk("LA 拦截涨幅区间外", TX.la_check(9.0, 50.0, 14.0, 5.0, amts, closes, pos) == "pct_range")
+    chk("LA 拦截涨幅低于下界", TX.la_check(-3.0, 50.0, 14.0, 5.0, amts, closes, pos) == "pct_range")
+    chk("LA 拦截小流通盘", TX.la_check(3.5, 20.0, 14.0, 5.0, amts, closes, pos) == "circ_mv")
+    chk("LA 拦截成交额过低", TX.la_check(3.5, 50.0, 1.0, 5.0, amts, closes, pos) == "amount")
+    chk("LA 拦截历史不足",
+        TX.la_check(3.5, 50.0, 14.0, 5.0, amts, closes, 10) == "hist_short")
+    chk("LA 拦截未放量",
+        TX.la_check(3.5, 50.0, 14.0, 5.0, [100000.0] * 21, closes, pos) == "vol_ratio")
+    chk("LA 拦截换手过低",
+        TX.la_check(3.5, 50.0, 14.0, 1.0, amts, closes, pos) == "turnover")
+    chk("LA 拦截换手过高",
+        TX.la_check(3.5, 50.0, 14.0, 20.0, amts, closes, pos) == "turnover")
+    chk("LA 拦截跌破 MA20",
+        TX.la_check(3.5, 50.0, 14.0, 5.0, amts, [10.0] * 19 + [10.0, 9.0], pos) == "dist_ma20")
+    # 打分必须为正且对显著放量给更高分
+    s_warm = TX.la_score(3.5, 50.0, 14.0, 5.0, amts, closes, pos)
+    s_strong = TX.la_score(3.5, 50.0, 14.0, 5.0, [100000.0] * 20 + [250000.0], closes, pos)
+    chk("LA 打分函数与线上量级一致", 5.0 < s_warm < 7.0, s_warm)
+    chk("LA 显著放量得分更高", s_strong > s_warm, (s_warm, s_strong))
+
+    # ---- ② 源码锁：low_absorb.py 的阈值字面量 ----
+    src = (ROOT / "scripts" / "low_absorb.py").read_text(encoding="utf-8")
+    lit = [
+        ("涨幅区间", r"pct\s*<\s*(-?[\d.]+)\s+or\s+pct\s*>\s*([\d.]+)",
+         (TX.LA_MAX_ABS_PCT_LO, TX.LA_MAX_ABS_PCT_HI)),
+        ("流通盘门槛", r"circ_yi\s*<\s*([\d.]+)", (TX.LA_MIN_CIRC_YI,)),
+        ("成交额门槛", r"amt_yi\s*<\s*([\d.]+)", (TX.LA_MIN_AMT_YI,)),
+        ("放量倍数", r"vol_ratio\s*<\s*([\d.]+)", (TX.LA_VOL_RATIO,)),
+        ("换手区间", r"(\d+)\s*<=\s*tor\s*<=\s*(\d+)", (TX.LA_TOR_LO, TX.LA_TOR_HI)),
+        ("MA20 距离", r"dist_ma20\s*<\s*(-?[\d.]+)", (TX.LA_DIST_MA20,)),
+        ("最少历史长度", r"len\(closes\)\s*<\s*(\d+)", (float(TX.LA_MIN_HIST),)),
+    ]
+    for label, pat, expect in lit:
+        m = re.search(pat, src)
+        if not m:
+            chk(f"LA 源码锁·{label}", False, "未在 low_absorb.py 匹配到阈值")
+            continue
+        got = tuple(float(g) for g in m.groups())
+        chk(f"LA 源码锁·{label}", got == expect, f"线上{got} vs 回测{expect}")
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
                _news_checks, _backtest_checks, _live_checks,
-               _optimization_checks, _qc_checks):
+               _optimization_checks, _qc_checks, _low_absorb_parity_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

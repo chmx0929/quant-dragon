@@ -24,7 +24,7 @@
         "t_stat": -9.76
       },
       {
-        "group": "B_低吸放量",
+        "group": "B_低吸放量_3条",
         "n": 52680,
         "mean": 0.496,
         "median": -0.487,
@@ -34,6 +34,30 @@
         "p75": 4.88,
         "p90": 12.24,
         "t_stat": 11.16
+      },
+      {
+        "group": "B2_线上low_absorb_7条",
+        "n": 41400,
+        "mean": 0.373,
+        "median": -0.64,
+        "stdev": 9.06,
+        "win_rate": 45.8,
+        "p25": -4.79,
+        "p75": 4.06,
+        "p90": 10.3,
+        "t_stat": 8.38
+      },
+      {
+        "group": "B2T_线上打分Top",
+        "n": 41405,
+        "mean": 0.352,
+        "median": -0.667,
+        "stdev": 8.999,
+        "win_rate": 45.8,
+        "p25": -4.8,
+        "p75": 4.06,
+        "p90": 10.35,
+        "t_stat": 7.97
       },
       {
         "group": "C_板块等权基准",
@@ -48,7 +72,11 @@
         "t_stat": 3.88
       }
     ],
-    "welch_t_A_vs_B": -13.87
+    "welch_t_A_vs_B": -13.87,
+    "welch_t_A_vs_B2": -12.56,
+    "welch_t_A_vs_B2T": -12.36,
+    "welch_t_B_vs_B2": 1.96,
+    "welch_t_B_vs_B2T": 2.29
   },
   "exec": {
     "groups": [
@@ -65,7 +93,7 @@
         "t_stat": -16.83
       },
       {
-        "group": "B_低吸放量",
+        "group": "B_低吸放量_3条",
         "n": 50852,
         "mean": 0.446,
         "median": -0.542,
@@ -75,6 +103,30 @@
         "p75": 4.85,
         "p90": 12.18,
         "t_stat": 9.88
+      },
+      {
+        "group": "B2_线上low_absorb_7条",
+        "n": 41265,
+        "mean": 0.372,
+        "median": -0.635,
+        "stdev": 9.022,
+        "win_rate": 45.9,
+        "p25": -4.79,
+        "p75": 4.06,
+        "p90": 10.28,
+        "t_stat": 8.38
+      },
+      {
+        "group": "B2T_线上打分Top",
+        "n": 41275,
+        "mean": 0.355,
+        "median": -0.66,
+        "stdev": 8.962,
+        "win_rate": 45.8,
+        "p25": -4.8,
+        "p75": 4.06,
+        "p90": 10.32,
+        "t_stat": 8.04
       },
       {
         "group": "C_板块等权基准",
@@ -89,7 +141,11 @@
         "t_stat": 3.42
       }
     ],
-    "welch_t_A_vs_B": -19.51
+    "welch_t_A_vs_B": -19.51,
+    "welch_t_A_vs_B2": -18.78,
+    "welch_t_A_vs_B2T": -18.63,
+    "welch_t_B_vs_B2": 1.17,
+    "welch_t_B_vs_B2T": 1.44
   },
   "strict": {
     "groups": [
@@ -106,7 +162,7 @@
         "t_stat": -17.12
       },
       {
-        "group": "B_低吸放量",
+        "group": "B_低吸放量_3条",
         "n": 50927,
         "mean": 0.429,
         "median": -0.549,
@@ -116,6 +172,30 @@
         "p75": 4.85,
         "p90": 12.17,
         "t_stat": 9.49
+      },
+      {
+        "group": "B2_线上low_absorb_7条",
+        "n": 41329,
+        "mean": 0.357,
+        "median": -0.645,
+        "stdev": 9.043,
+        "win_rate": 45.8,
+        "p25": -4.79,
+        "p75": 4.06,
+        "p90": 10.28,
+        "t_stat": 8.03
+      },
+      {
+        "group": "B2T_线上打分Top",
+        "n": 41337,
+        "mean": 0.339,
+        "median": -0.669,
+        "stdev": 8.983,
+        "win_rate": 45.8,
+        "p25": -4.8,
+        "p75": 4.05,
+        "p90": 10.32,
+        "t_stat": 7.66
       },
       {
         "group": "C_板块等权基准",
@@ -130,7 +210,11 @@
         "t_stat": 3.42
       }
     ],
-    "welch_t_A_vs_B": -19.58
+    "welch_t_A_vs_B": -19.58,
+    "welch_t_A_vs_B2": -18.88,
+    "welch_t_A_vs_B2T": -18.71,
+    "welch_t_B_vs_B2": 1.13,
+    "welch_t_B_vs_B2T": 1.43
   },
   "cons": {
     "groups": [
@@ -147,7 +231,7 @@
         "t_stat": -20.8
       },
       {
-        "group": "B_低吸放量",
+        "group": "B_低吸放量_3条",
         "n": 50927,
         "mean": 0.129,
         "median": -0.849,
@@ -157,6 +241,30 @@
         "p75": 4.55,
         "p90": 11.87,
         "t_stat": 2.85
+      },
+      {
+        "group": "B2_线上low_absorb_7条",
+        "n": 41329,
+        "mean": 0.057,
+        "median": -0.945,
+        "stdev": 9.043,
+        "win_rate": 44.2,
+        "p25": -5.09,
+        "p75": 3.76,
+        "p90": 9.98,
+        "t_stat": 1.28
+      },
+      {
+        "group": "B2T_线上打分Top",
+        "n": 41337,
+        "mean": 0.039,
+        "median": -0.969,
+        "stdev": 8.983,
+        "win_rate": 44.2,
+        "p25": -5.1,
+        "p75": 3.75,
+        "p90": 10.02,
+        "t_stat": 0.87
       },
       {
         "group": "C_板块等权基准",
@@ -171,19 +279,43 @@
         "t_stat": 0.76
       }
     ],
-    "welch_t_A_vs_B": -19.58
+    "welch_t_A_vs_B": -19.58,
+    "welch_t_A_vs_B2": -18.88,
+    "welch_t_A_vs_B2T": -18.71,
+    "welch_t_B_vs_B2": 1.13,
+    "welch_t_B_vs_B2T": 1.43
   },
   "rejects": {
     "A_total": 33702,
     "B_total": 52680,
+    "B2_total": 41400,
+    "B2T_total": 41405,
     "A_one_word": 2055,
     "B_one_word": 125,
-    "sell_one_word_exec": 204,
-    "sell_extended": 204,
-    "extend_avg_days": 1.68,
-    "illiquid": 1739,
+    "B2_one_word": 64,
+    "B2T_one_word": 60,
+    "sell_one_word_exec": 330,
+    "sell_extended": 330,
+    "extend_avg_days": 1.71,
+    "illiquid": 1754,
     "A_drop_rate": 6.1,
-    "B_drop_rate": 0.24
+    "B_drop_rate": 0.24,
+    "B2_drop_rate": 0.15,
+    "B2T_drop_rate": 0.14
+  },
+  "low_absorb_funnel": {
+    "blocked_by_rule": {
+      "amount": 271392,
+      "pct_range": 197092,
+      "vol_ratio": 135789,
+      "circ_mv": 113896,
+      "turnover": 26533,
+      "dist_ma20": 5389,
+      "hist_short": 1876
+    },
+    "blocked_total": 751967,
+    "passed": 41400,
+    "pass_rate_pct": 5.218
   },
   "by_regime_strict": {
     "down": {
@@ -211,7 +343,33 @@
         "p90": 13.83,
         "t_stat": 15.4
       },
-      "welch_t": -8.98
+      "B2": {
+        "group": "B2",
+        "n": 6120,
+        "mean": 0.85,
+        "median": -0.263,
+        "stdev": 9.698,
+        "win_rate": 48.2,
+        "p25": -4.46,
+        "p75": 4.34,
+        "p90": 11.25,
+        "t_stat": 6.86
+      },
+      "B2T": {
+        "group": "B2T",
+        "n": 6121,
+        "mean": 0.804,
+        "median": -0.326,
+        "stdev": 9.644,
+        "win_rate": 47.8,
+        "p25": -4.54,
+        "p75": 4.29,
+        "p90": 11.26,
+        "t_stat": 6.53
+      },
+      "welch_t": -8.98,
+      "welch_t_A_vs_B2": -4.84,
+      "welch_t_A_vs_B2T": -4.64
     },
     "range": {
       "A": {
@@ -238,7 +396,33 @@
         "p90": 14.21,
         "t_stat": 8.3
       },
-      "welch_t": -6.07
+      "B2": {
+        "group": "B2",
+        "n": 9974,
+        "mean": 0.259,
+        "median": -0.668,
+        "stdev": 9.4,
+        "win_rate": 46.2,
+        "p25": -5.17,
+        "p75": 4.46,
+        "p90": 11.1,
+        "t_stat": 2.75
+      },
+      "B2T": {
+        "group": "B2T",
+        "n": 9978,
+        "mean": 0.322,
+        "median": -0.581,
+        "stdev": 9.386,
+        "win_rate": 46.9,
+        "p25": -5.05,
+        "p75": 4.55,
+        "p90": 11.13,
+        "t_stat": 3.43
+      },
+      "welch_t": -6.07,
+      "welch_t_A_vs_B2": -3.28,
+      "welch_t_A_vs_B2T": -3.61
     },
     "unknown": {
       "A": {
@@ -265,7 +449,33 @@
         "p90": 2.22,
         "t_stat": -26.66
       },
-      "welch_t": -2.72
+      "B2": {
+        "group": "B2",
+        "n": 12,
+        "mean": -1.034,
+        "median": -1.144,
+        "stdev": 11.635,
+        "win_rate": 41.7,
+        "p25": -6.16,
+        "p75": 10.83,
+        "p90": 13.02,
+        "t_stat": -0.31
+      },
+      "B2T": {
+        "group": "B2T",
+        "n": 12,
+        "mean": -1.034,
+        "median": -1.144,
+        "stdev": 11.635,
+        "win_rate": 41.7,
+        "p25": -6.16,
+        "p75": 10.83,
+        "p90": 13.02,
+        "t_stat": -0.31
+      },
+      "welch_t": -2.72,
+      "welch_t_A_vs_B2": -3.34,
+      "welch_t_A_vs_B2T": -3.34
     },
     "up": {
       "A": {
@@ -292,8 +502,34 @@
         "p90": 10.67,
         "t_stat": 1.4
       },
-      "welch_t": -17.24
+      "B2": {
+        "group": "B2",
+        "n": 25223,
+        "mean": 0.277,
+        "median": -0.711,
+        "stdev": 8.724,
+        "win_rate": 45.1,
+        "p25": -4.71,
+        "p75": 3.82,
+        "p90": 9.77,
+        "t_stat": 5.04
+      },
+      "B2T": {
+        "group": "B2T",
+        "n": 25226,
+        "mean": 0.232,
+        "median": -0.752,
+        "stdev": 8.643,
+        "win_rate": 44.9,
+        "p25": -4.77,
+        "p75": 3.77,
+        "p90": 9.85,
+        "t_stat": 4.27
+      },
+      "welch_t": -17.24,
+      "welch_t_A_vs_B2": -18.98,
+      "welch_t_A_vs_B2T": -18.66
     }
   },
-  "generated_at": "2026-09-30T17:50:35"
+  "generated_at": "2026-09-30T18:56:56"
 }

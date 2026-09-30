@@ -1,6 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""P0-2 可交易性约束回测：把「理论收益」压成「实盘可执行收益」。
+"""可交易性约束回测：把「理论收益」压成「实盘可执行收益」。
+
+分组（P1 扩展后）
+------------------
+- **A**   追涨停：启动日买入已涨停股
+- **B**   低吸放量（3 条）：未涨停 + 涨幅 2~7% + 换手 ≥3%   ← 旧口径
+- **B2**  ★ 线上 `scripts/low_absorb.py` 完整 7 条规则（在本文件内等价实现）
+- **B2T** ★ 同 B2，但按线上打分函数排序取 top-N（= 线上真实取数方式）
+- **C**   板块等权基准
+
+> **为什么必须补 B2/B2T**：线上主推路径用的是 `low_absorb.py`，它比旧 B 组多四条约束
+> （成交额≥5日均额1.2倍 / 换手2~15% / 流通≥30亿 / 距MA20≥−3%）。此前从未验证过。
+> B2 用**与 B 相同的确定性抽样**（apples-to-apples，只隔离「规则条数」的影响）；
+> B2T 用线上打分排序（忠实还原线上取数），二者差异即「打分选股」的增量。
 
 为什么必须做
 ------------
@@ -24,6 +37,7 @@ v2 全样本显示 B（低吸放量）显著优于 A（追涨停）—— 但那
 """
 from __future__ import annotations
 
+import bisect
 import hashlib
 import json
 import pickle
@@ -46,6 +60,25 @@ CACHE_DIR.mkdir(parents=True, exist_ok=True)
 MIN_AMOUNT = 50_000.0      # 成交额门槛：tushare daily.amount 单位为「千元」，50000 千元 = 5000 万元
 SLIPPAGE_PCT = 0.30        # 双边滑点+冲击成本估算（%）
 ONE_WORD_TOL = 0.005       # 一字板判定容差（0.5%）：|open-high|/open 与 |open-low|/open 均小于它
+
+# ---- 线上 scripts/low_absorb.py 的阈值（★ 必须与线上文件保持逐字一致）----
+LA_MAX_ABS_PCT_LO = -1.0   # 线上：涨幅下界 -1%（未涨停且留空间）
+LA_MAX_ABS_PCT_HI = 7.0    # 线上：涨幅上界 +7%
+LA_MIN_CIRC_YI = 30.0      # 线上：流通市值 ≥ 30 亿（daily_basic.circ_mv 单位万元 → /1e4）
+LA_MIN_AMT_YI = 2.0        # 线上：成交额 ≥ 2 亿（daily.amount 单位千元 → /1e5）
+LA_VOL_RATIO = 1.2         # 线上：成交额 ≥ 5 日均额的 1.2 倍
+LA_TOR_LO, LA_TOR_HI = 2.0, 15.0   # 线上：换手率 2% ~ 15%
+LA_DIST_MA20 = -3.0        # 线上：距 MA20 ≥ -3%
+LA_MIN_HIST = 21           # 线上：至少需要 21 根日线才能算 MA20 + 5 日均额
+
+# 分组顺序与显示名（A/B 为旧口径，B2/B2T 为线上 low_absorb 口径，C 为基准）
+GROUP_LABELS: tuple[tuple[str, str], ...] = (
+    ("A", "A_追涨停"),
+    ("B", "B_低吸放量_3条"),
+    ("B2", "B2_线上low_absorb_7条"),
+    ("B2T", "B2T_线上打分Top"),
+    ("C", "C_板块等权基准"),
+)
 
 
 def _pro():
@@ -277,6 +310,93 @@ def _find_sell_day(mkt: dict, days: list[str], c: str, start_idx: int,
     return None
 
 
+def la_check(pct: float, circ_yi: float, amt_yi: float, tor: float,
+             hist_amts: list[float], hist_closes: list[float], pos: int) -> str:
+    """★ 线上 `scripts/low_absorb.py` 7 条规则的等价实现（逐条对齐，顺序一致）。
+
+    args:
+        pct         信号日涨跌幅（%）
+        circ_yi     流通市值（亿元）
+        amt_yi      信号日成交额（亿元）
+        tor         信号日换手率（%）
+        hist_amts   该股按日期升序的成交额序列（千元，tushare 原单位）
+        hist_closes 该股按日期升序的收盘价序列
+        pos         信号日在上述序列中的下标（= 该股当日行情所在位置）
+
+    returns:
+        '' 表示全部通过；否则返回被哪一条规则拦下（用于漏斗统计）。
+    """
+    # 条件2：涨幅在 -1% ~ +7%（留空间，不追高也不接刀）
+    if pct < LA_MAX_ABS_PCT_LO or pct > LA_MAX_ABS_PCT_HI:
+        return "pct_range"
+    # 条件6：流通市值 ≥ 30 亿
+    if circ_yi < LA_MIN_CIRC_YI:
+        return "circ_mv"
+    # 线上额外的成交额下限 2 亿
+    if amt_yi < LA_MIN_AMT_YI:
+        return "amount"
+    # 线上：len(closes) < 21 直接跳过
+    if pos + 1 < LA_MIN_HIST:
+        return "hist_short"
+    amt5 = sum(hist_amts[pos - 5:pos]) / 5.0
+    if amt5 <= 0:
+        return "hist_short"
+    # 条件3：放量 —— 成交额 ≥ 5 日均额的 1.2 倍
+    if hist_amts[pos] / amt5 < LA_VOL_RATIO:
+        return "vol_ratio"
+    # 条件4：换手健康 2% ~ 15%
+    if not (LA_TOR_LO <= tor <= LA_TOR_HI):
+        return "turnover"
+    ma20 = sum(hist_closes[pos - 19:pos + 1]) / 20.0
+    if ma20 <= 0:
+        return "hist_short"
+    # 条件5：站上 MA20 或距 MA20 ≥ -3%
+    if (hist_closes[pos] / ma20 - 1) * 100 < LA_DIST_MA20:
+        return "dist_ma20"
+    return ""
+
+
+def la_score(pct: float, circ_yi: float, amt_yi: float, tor: float,
+             hist_amts: list[float], hist_closes: list[float], pos: int) -> float:
+    """★ 线上 `scripts/low_absorb.py` 的打分函数（逐条等价）。用于 B2T 的排序。"""
+    amt5 = sum(hist_amts[pos - 5:pos]) / 5.0 if pos >= 5 else 0.0
+    vr = hist_amts[pos] / amt5 if amt5 else 0.0
+    ma20 = sum(hist_closes[pos - 19:pos + 1]) / 20.0 if pos >= 19 else 0.0
+    dist = (hist_closes[pos] / ma20 - 1) * 100 if ma20 else 0.0
+    s = 0.0
+    if vr >= 2.0:
+        s += 3.0
+    elif vr >= 1.5:
+        s += 2.2
+    else:
+        s += 1.2
+    if -1 <= pct <= 3:
+        s += 2.0
+    elif 3 < pct <= 5:
+        s += 1.2
+    else:
+        s += 0.5
+    if amt_yi >= 20:
+        s += 1.5
+    elif amt_yi >= 10:
+        s += 1.0
+    elif amt_yi >= 5:
+        s += 0.5
+    if 3 <= tor <= 10:
+        s += 1.2
+    elif tor <= 15:
+        s += 0.6
+    if dist >= 0:
+        s += 1.0
+    else:
+        s += 0.3
+    if circ_yi >= 200:
+        s += 0.8
+    elif circ_yi >= 100:
+        s += 0.5
+    return s
+
+
 def run(start: str = "20240101", end: str = "20260929",
         hold_days: int = 5, min_limit: int = 3, max_themes: int = 40,
         per_theme_cap: int = 8, min_amount: float = MIN_AMOUNT,
@@ -290,6 +410,42 @@ def run(start: str = "20240101", end: str = "20260929",
     lims = load_limits(pro, days)
     days = [d for d in days if d in mkt]
     print(f"[tx] 有效行情日 {len(days)} 天", file=sys.stderr)
+
+    # ★ B2/B2T 需要「5 日均额」与「MA20」→ 按需构建每只票的按日序列（惰性 + 缓存）
+    _hist_cache: dict[str, dict] = {}
+
+    def code_hist(c: str) -> dict:
+        h = _hist_cache.get(c)
+        if h is not None:
+            return h
+        idxs: list[int] = []
+        amts: list[float] = []
+        closes: list[float] = []
+        for di, d in enumerate(days):
+            r = mkt.get(d, {}).get(c)
+            if not r:
+                continue
+            idxs.append(di)
+            amts.append(r["amount"] or 0.0)
+            closes.append(r["close"] or 0.0)
+        h = {"idx": idxs, "amt": amts, "close": closes}
+        _hist_cache[c] = h
+        return h
+
+    def la_eval(c: str, i: int, row: dict) -> tuple[str, float]:
+        """返回 (拦截原因, 线上打分)。'' 表示通过。"""
+        h = code_hist(c)
+        pos = bisect.bisect_left(h["idx"], i)
+        if pos >= len(h["idx"]) or h["idx"][pos] != i:
+            return "no_row", 0.0
+        pct = row["pct_chg"]
+        circ_yi = (row["circ_mv"] or 0) / 1e4
+        amt_yi = (row["amount"] or 0) / 1e5
+        tor = row["turnover_rate"]
+        why = la_check(pct, circ_yi, amt_yi, tor, h["amt"], h["close"], pos)
+        if why:
+            return why, 0.0
+        return "", la_score(pct, circ_yi, amt_yi, tor, h["amt"], h["close"], pos)
 
     themes = pick_themes(pro, max_themes=max_themes)
     mcache: dict[str, set] = {}
@@ -308,11 +464,11 @@ def run(start: str = "20240101", end: str = "20260929",
     # exec  : 剔除一字涨停买不进 + 流动性不足；卖不掉的一字跌停**剔除**（旧，偏乐观）
     # strict: 同 exec，但卖不掉的一字跌停**顺延到下一个可卖日**（严格，本轮回补）
     # cons  : strict 基础上再扣滑点
-    buckets = {k: {"A": [], "B": [], "C": []} for k in ("ideal", "exec", "strict", "cons")}
-    rejects = {"A_one_word": 0, "B_one_word": 0, "sell_one_word_exec": 0,
-               "sell_extended": 0, "extend_days_sum": 0,
-               "illiquid": 0, "A_total": 0, "B_total": 0}
-    by_regime_strict: dict[str, dict] = defaultdict(lambda: {"A": [], "B": []})
+    buckets = {k: defaultdict(list) for k in ("ideal", "exec", "strict", "cons")}
+    rejects: dict[str, int] = defaultdict(int)
+    # B2 规则漏斗：记录每条线上规则拦下多少候选（对齐 low_absorb 的 blocked 列表）
+    funnel2: dict[str, int] = defaultdict(int)
+    by_regime_strict: dict[str, dict] = defaultdict(lambda: defaultdict(list))
 
     def trade(c: str, i: int, n: int) -> dict | None:
         """评估一笔交易，同时给出 exec（剔除）与 strict（顺延）两种口径的收益。
@@ -410,6 +566,30 @@ def run(start: str = "20240101", end: str = "20260929",
                     cand.append(c)
             for c in _stable_sample(cand, per_theme_cap):
                 acc("B", trade(c, i, hold_days), reg)
+
+            # B2 / B2T：★ 线上 scripts/low_absorb.py 的完整 7 条规则（P1 验证目标）
+            #   B2  用与 B 相同的确定性抽样 → 只隔离「规则条数」的增量（apples-to-apples）
+            #   B2T 按线上打分排序取 top → 忠实还原线上取数方式
+            cand2: list[str] = []
+            scored2: list[tuple[float, str]] = []
+            for c in mem:
+                if c in lim:              # 条件2：当日未涨停
+                    continue
+                row = q.get(c)
+                if not row:
+                    continue
+                why, sc = la_eval(c, i, row)
+                if why:
+                    funnel2[why] += 1
+                    continue
+                cand2.append(c)
+                scored2.append((sc, c))
+            for c in _stable_sample(cand2, per_theme_cap):
+                acc("B2", trade(c, i, hold_days), reg)
+            scored2.sort(key=lambda t: (-t[0], t[1]))
+            for _sc, c in scored2[:per_theme_cap]:
+                acc("B2T", trade(c, i, hold_days), reg)
+
             # C：板块等权
             if day_sig <= 3:
                 rs_ideal, rs_strict = [], []
@@ -435,9 +615,12 @@ def run(start: str = "20240101", end: str = "20260929",
 
     def pack(bk: dict) -> dict:
         return {
-            "groups": [_stat("A_追涨停", bk["A"]), _stat("B_低吸放量", bk["B"]),
-                       _stat("C_板块等权基准", bk["C"])],
+            "groups": [_stat(lbl, bk[g]) for g, lbl in GROUP_LABELS],
             "welch_t_A_vs_B": round(_ttest2(bk["A"], bk["B"]), 2),
+            "welch_t_A_vs_B2": round(_ttest2(bk["A"], bk["B2"]), 2),
+            "welch_t_A_vs_B2T": round(_ttest2(bk["A"], bk["B2T"]), 2),
+            "welch_t_B_vs_B2": round(_ttest2(bk["B"], bk["B2"]), 2),
+            "welch_t_B_vs_B2T": round(_ttest2(bk["B"], bk["B2T"]), 2),
         }
 
     def wr(bk: dict, key: str) -> float:
@@ -458,7 +641,9 @@ def run(start: str = "20240101", end: str = "20260929",
         "cons": pack(buckets["cons"]),
         "rejects": {
             "A_total": rejects["A_total"], "B_total": rejects["B_total"],
+            "B2_total": rejects["B2_total"], "B2T_total": rejects["B2T_total"],
             "A_one_word": rejects["A_one_word"], "B_one_word": rejects["B_one_word"],
+            "B2_one_word": rejects["B2_one_word"], "B2T_one_word": rejects["B2T_one_word"],
             "sell_one_word_exec": rejects["sell_one_word_exec"],
             "sell_extended": rejects["sell_extended"],
             "extend_avg_days": round(rejects["extend_days_sum"] / rejects["sell_extended"], 2)
@@ -468,10 +653,26 @@ def run(start: str = "20240101", end: str = "20260929",
             if rejects["A_total"] else 0.0,
             "B_drop_rate": round(100 * rejects["B_one_word"] / rejects["B_total"], 2)
             if rejects["B_total"] else 0.0,
+            "B2_drop_rate": round(100 * rejects["B2_one_word"] / rejects["B2_total"], 2)
+            if rejects["B2_total"] else 0.0,
+            "B2T_drop_rate": round(100 * rejects["B2T_one_word"] / rejects["B2T_total"], 2)
+            if rejects["B2T_total"] else 0.0,
+        },
+        # B2 规则漏斗：每一条线上规则在「启动日 × 板块成分股」上拦下多少候选
+        # （说明各条约束的边际作用；total_scanned 为进入漏斗的候选总数）
+        "low_absorb_funnel": {
+            "blocked_by_rule": dict(sorted(funnel2.items(), key=lambda kv: -kv[1])),
+            "blocked_total": sum(funnel2.values()),
+            "passed": rejects["B2_total"],
+            "pass_rate_pct": round(
+                100 * rejects["B2_total"] / max(1, rejects["B2_total"] + sum(funnel2.values())), 3),
         },
         "by_regime_strict": {
             k: {"A": _stat("A", v["A"]), "B": _stat("B", v["B"]),
-                "welch_t": round(_ttest2(v["A"], v["B"]), 2)}
+                "B2": _stat("B2", v["B2"]), "B2T": _stat("B2T", v["B2T"]),
+                "welch_t": round(_ttest2(v["A"], v["B"]), 2),
+                "welch_t_A_vs_B2": round(_ttest2(v["A"], v["B2"]), 2),
+                "welch_t_A_vs_B2T": round(_ttest2(v["A"], v["B2T"]), 2)}
             for k, v in sorted(by_regime_strict.items())
         },
         "generated_at": datetime.now().isoformat(timespec="seconds"),

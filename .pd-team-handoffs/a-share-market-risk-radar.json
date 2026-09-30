@@ -1,0 +1,53 @@
+{
+  "member_id": "a-share-market-risk-radar",
+  "status": "completed",
+  "data_gate": "OPEN",
+  "auth_status": "success",
+  "calls": [
+    {"evidence_id": "a-share-market-risk-radar-CALL-01", "method": "get_last_trade_date", "params": {"exchange": "SH"}, "status": "success", "row_count": 1, "date_range": "20260930", "fields": ["date"], "retry_count": 0},
+    {"evidence_id": "a-share-market-risk-radar-CALL-02", "method": "get_index_daily", "params": {"start_date": "20260801", "end_date": "20260930", "symbol": ["000001.SH", "399001.SZ", "399006.SZ", "000688.SH"]}, "status": "success", "row_count": 168, "date_range": "20260803-20260930", "fields": ["date", "symbol", "open", "high", "low", "close", "volume", "amount", "pre_close"], "retry_count": 0},
+    {"evidence_id": "a-share-market-risk-radar-CALL-03", "method": "get_margin", "params": {"start_date": "20260921", "end_date": "20260930"}, "status": "empty_after_retry", "row_count": 0, "date_range": "not_returned", "fields": ["date", "symbol", "margin_balance", "short_balance", "total_balance"], "retry_count": 1, "error": "response_too_large (8388608 bytes)", "note": "response_too_large，网关拒绝返回（全市场查询超限），已缩窄至样本股重试"},
+    {"evidence_id": "a-share-market-risk-radar-CALL-04", "method": "get_hsgt_hold", "params": {"start_date": "20260921", "end_date": "20260930"}, "status": "empty_after_retry", "row_count": 0, "date_range": "not_returned", "fields": ["date", "symbol", "shares_num", "holding_ratio", "adjusted_holding_ratio"], "retry_count": 2},
+    {"evidence_id": "a-share-market-risk-radar-CALL-05", "method": "get_lhb_list", "params": {"start_date": "20260923", "end_date": "20260930"}, "status": "success", "row_count": 257, "date_range": "20260923-20260929", "fields": ["symbol", "date", "type", "reason", "amount", "volume", "deviation", "start_date", "end_date"], "retry_count": 0},
+    {"evidence_id": "a-share-market-risk-radar-CALL-06", "method": "get_concept_list", "params": {}, "status": "success", "row_count": 596, "date_range": "20190117-20251113", "fields": ["name", "date"], "retry_count": 0},
+    {"evidence_id": "a-share-market-risk-radar-CALL-07", "method": "get_margin", "params": {"start_date": "20260930", "end_date": "20260930", "fields": ["date", "symbol", "margin_balance", "short_balance", "total_balance"]}, "status": "empty_after_retry", "row_count": 0, "date_range": "20260930", "fields": ["date", "symbol", "margin_balance", "short_balance", "total_balance"], "retry_count": 1},
+    {"evidence_id": "a-share-market-risk-radar-CALL-08", "method": "get_hsgt_hold", "params": {"start_date": "20260929", "end_date": "20260930"}, "status": "empty_after_retry", "row_count": 0, "date_range": "not_returned", "fields": ["date", "symbol", "shares_num", "holding_ratio", "adjusted_holding_ratio"], "retry_count": 2},
+    {"evidence_id": "a-share-market-risk-radar-CALL-09", "method": "get_concept_constituents", "params": {"concept": "海峡两岸", "date": "20260930"}, "status": "success", "row_count": 170, "date_range": "20251113-20260104", "fields": ["concept", "concept_stock", "date"], "retry_count": 0},
+    {"evidence_id": "a-share-market-risk-radar-CALL-10", "method": "get_margin", "params": {"start_date": "20260901", "end_date": "20260930", "symbol": ["000001.SZ", "600519.SH"]}, "status": "success", "row_count": 76, "date_range": "20260902-20260929", "fields": ["date", "symbol", "margin_type", "margin_balance", "short_balance", "total_balance", "buy_on_margin_value", "margin_repayment"], "retry_count": 1},
+    {"evidence_id": "a-share-market-risk-radar-CALL-11", "method": "get_hsgt_hold", "params": {"start_date": "20260901", "end_date": "20260930", "symbol": "600519.SH"}, "status": "empty_after_retry", "row_count": 0, "date_range": "not_returned", "fields": ["date", "symbol", "shares_num", "holding_ratio", "adjusted_holding_ratio"], "retry_count": 2},
+    {"evidence_id": "a-share-market-risk-radar-CALL-12", "method": "get_lhb_list", "params": {"start_date": "20260930", "end_date": "20260930"}, "status": "empty_after_retry", "row_count": 0, "date_range": "20260930", "fields": ["symbol", "date", "type", "reason", "amount"], "retry_count": 1},
+    {"evidence_id": "a-share-market-risk-radar-CALL-13", "method": "get_index_indicator", "params": {"symbol": "000001.SH", "start_date": "20260901", "end_date": "20260930"}, "status": "success", "row_count": 20, "date_range": "20260901-20260929", "fields": ["date", "symbol", "pb_lf", "pb_lyr", "pb_ttm", "pe_lyr", "pe_ttm"], "retry_count": 0}
+  ],
+  "claims": [
+    {"claim_id": "a-share-market-risk-radar-CLAIM-01", "claim_type": "data_fact", "text": "最近完成交易日为 20260930，是国庆长假（10/1-10/8）前最后一个交易日。", "evidence_ids": ["a-share-market-risk-radar-CALL-01"]},
+    {"claim_id": "a-share-market-risk-radar-CLAIM-02", "claim_type": "data_fact", "text": "20260930 指数分化：上证 3842.19(+0.31%)、深成指 12887.62(-0.11%)、创业板指 3135.28(-0.23%)、科创50 1530.01(-2.51%)。", "evidence_ids": ["a-share-market-risk-radar-CALL-02"]},
+    {"claim_id": "a-share-market-risk-radar-CLAIM-03", "claim_type": "derived_calculation", "text": "上证收盘 3842.19 低于 MA5≈3864、MA10≈3890、MA20≈3906（短期均线空头排列），较 8/18 高点 3990.30 回撤约 3.7%。", "evidence_ids": ["a-share-market-risk-radar-CALL-02"]},
+    {"claim_id": "a-share-market-risk-radar-CLAIM-04", "claim_type": "derived_calculation", "text": "成长指数自 8 月中旬高点回撤显著：科创50 -14.6%（1790.87→1530.01）、创业板指 -16.2%（3740.16→3135.28）、深成指 -12.3%（14704.27→12887.62）。", "evidence_ids": ["a-share-market-risk-radar-CALL-02"]},
+    {"claim_id": "a-share-market-risk-radar-CLAIM-05", "claim_type": "data_fact", "text": "上证成交额由 20260928 约 8045 亿元降至 20260930 约 6794 亿元，价跌量缩。", "evidence_ids": ["a-share-market-risk-radar-CALL-02"]},
+    {"claim_id": "a-share-market-risk-radar-CLAIM-06", "claim_type": "data_fact", "text": "龙虎榜 20260923-20260929 共 257 条、涉及 146 只个股；20260930 当日龙虎榜返回为空。", "evidence_ids": ["a-share-market-risk-radar-CALL-05", "a-share-market-risk-radar-CALL-12"]},
+    {"claim_id": "a-share-market-risk-radar-CLAIM-07", "claim_type": "data_fact", "text": "以 000001.SZ、600519.SH 为样本，两融融资余额在 20260902-20260929 横盘略降（000001.SZ 46.18亿→45.32亿），与指数走弱大致同步，未见显著背离。", "evidence_ids": ["a-share-market-risk-radar-CALL-10"]},
+    {"claim_id": "a-share-market-risk-radar-CLAIM-08", "claim_type": "data_fact", "text": "沪深股通持股（北向）三次调用（全市场两窗口 + 单标的）均返回空，北向资金方向无法验证。", "evidence_ids": ["a-share-market-risk-radar-CALL-04", "a-share-market-risk-radar-CALL-08", "a-share-market-risk-radar-CALL-11"]},
+    {"claim_id": "a-share-market-risk-radar-CLAIM-09", "claim_type": "data_fact", "text": "概念库共 596 个概念；样例概念'海峡两岸'含 170 只成分股。", "evidence_ids": ["a-share-market-risk-radar-CALL-06", "a-share-market-risk-radar-CALL-09"]},
+    {"claim_id": "a-share-market-risk-radar-CLAIM-10", "claim_type": "data_fact", "text": "上证 PE_ttm≈15.56、PB_lf≈1.33（截至 20260929），估值处中性区间，未极端。", "evidence_ids": ["a-share-market-risk-radar-CALL-13"]},
+    {"claim_id": "a-share-market-risk-radar-CLAIM-11", "claim_type": "expert_judgment", "text": "指数维度风险=中/黄：主要指数跌破短期均线、成长股节前破位，但权重抗跌、估值中性。", "evidence_ids": ["a-share-market-risk-radar-CALL-02", "a-share-market-risk-radar-CALL-13"]},
+    {"claim_id": "a-share-market-risk-radar-CLAIM-12", "claim_type": "expert_judgment", "text": "题材拥挤度=中/黄：龙虎榜活跃但非极端、最后一日归零，概念分散未见明确主线，不构成极端拥挤。", "evidence_ids": ["a-share-market-risk-radar-CALL-05", "a-share-market-risk-radar-CALL-06", "a-share-market-risk-radar-CALL-09"]},
+    {"claim_id": "a-share-market-risk-radar-CLAIM-13", "claim_type": "expert_judgment", "text": "长假持仓风险=高：节前最后交易日，休市 8 天，外盘/政策敞口无法盘中止损对冲，成长股节前走弱放大跳空风险。", "evidence_ids": ["a-share-market-risk-radar-CALL-01", "a-share-market-risk-radar-CALL-02"]},
+    {"claim_id": "a-share-market-risk-radar-CLAIM-14", "claim_type": "expert_judgment", "text": "综合风险等级=中（黄灯·偏谨慎）：存在'成长破位 + 长假敞口'局部共振，但资金与估值未极端，未升级为高。", "evidence_ids": ["a-share-market-risk-radar-CALL-02", "a-share-market-risk-radar-CALL-05", "a-share-market-risk-radar-CALL-10", "a-share-market-risk-radar-CALL-13"]}
+  ],
+  "risks": [
+    "长假 8 天休市，外盘与政策变化无法用盘中止损对冲，节后首日跳空风险抬升。",
+    "成长板块（科创50/创业板）自高位回撤两位数且节前破位，若延续将拖累结构性风险。",
+    "北向持股数据全空，外部资金方向不可验证，资金维度存在盲区。",
+    "市场级两融仅以 2 只样本股代理，可能低估市场杠杆的真实变化。"
+  ],
+  "data_gaps": [
+    "get_hsgt_hold 三次调用均返回 0 行（全市场两窗口 + 单标的），北向数据缺失。",
+    "get_margin 全市场查询因响应体超限失败（0 行），市场级两融总额不可得，仅取 2 只样本股。",
+    "两融与上证估值指标最新可用日为 20260929（T+1），20260930 当日值不可得。",
+    "20260930 当日龙虎榜为空，可能为数据发布延迟，无法据此判断当日题材拥挤。"
+  ],
+  "needs_review": [
+    "北向资金缺口：建议由 smart-money-tracker 以可用的替代口径补充验证。",
+    "上证 20260930 估值指标未经确认发布，如需精确估值请复核。"
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "member_id": "concept-rotation",
+  "status": "completed",
+  "data_gate": "OPEN",
+  "auth_status": "success",
+  "calls": [
+    {"evidence_id": "concept-rotation-CALL-01", "method": "get_last_trade_date", "params": {"exchange": "SH"}, "status": "success", "row_count": 1, "date_range": "20260930", "fields": ["date"], "retry_count": 0},
+    {"evidence_id": "concept-rotation-CALL-02", "method": "get_concept_list", "params": {"start_date": "20260801", "end_date": "20260930"}, "status": "empty_after_retry", "row_count": 0, "date_range": "20260801-20260930", "fields": ["name", "date"], "retry_count": 1},
+    {"evidence_id": "concept-rotation-CALL-03", "method": "get_concept_list", "params": {}, "status": "success", "row_count": 500, "date_range": "20190117-20251113", "fields": ["name", "date"], "retry_count": 0},
+    {"evidence_id": "concept-rotation-CALL-04", "method": "get_concept_list", "params": {"start_date": "20250601", "end_date": "20260930"}, "status": "success", "row_count": 71, "date_range": "20250701-20251113", "fields": ["name", "date"], "retry_count": 0},
+    {"evidence_id": "concept-rotation-CALL-05", "method": "get_concept_constituents", "params": {"concept": ["算力概念", "先进封装", "存储芯片", "人形机器人", "固态电池", "PEEK材料", "光通信模块", "液冷服务器", "军工信息化", "商业航天", "低空经济", "CPO概念", "稀土永磁", "可控核聚变", "海峡两岸", "沐曦概念", "反内卷概念", "雅下水电概念", "培育钻石", "光刻机概念"], "date": "20260930"}, "status": "success", "row_count": 3330, "date_range": "snapshot=20260930", "fields": ["concept", "concept_stock", "date"], "retry_count": 0},
+    {"evidence_id": "concept-rotation-CALL-06", "method": "get_trade_cal", "params": {"start_date": "20260820", "end_date": "20260930", "is_trading_day": 1}, "status": "success", "row_count": 29, "date_range": "20260820-20260930", "fields": ["nature_date", "is_trade", "pretrade_date", "next_trade_date"], "retry_count": 0},
+    {"evidence_id": "concept-rotation-CALL-07", "method": "get_stock_daily", "params": {"start_date": "20260930", "end_date": "20260930", "fields": ["date", "symbol", "close", "pre_close", "limit_up"]}, "status": "success", "row_count": 1000, "date_range": "20260930", "fields": ["date", "symbol", "close", "pre_close", "limit_up"], "retry_count": 0},
+    {"evidence_id": "concept-rotation-CALL-08", "method": "get_stock_daily", "params": {"start_date": "20260922", "end_date": "20260922", "fields": ["date", "symbol", "close", "pre_close", "limit_up"]}, "status": "success", "row_count": 1000, "date_range": "20260922", "fields": ["date", "symbol", "close"], "retry_count": 0},
+    {"evidence_id": "concept-rotation-CALL-09", "method": "get_stock_daily", "params": {"start_date": "20260901", "end_date": "20260901", "fields": ["date", "symbol", "close", "pre_close", "limit_up"]}, "status": "success", "row_count": 1000, "date_range": "20260901", "fields": ["date", "symbol", "close"], "retry_count": 0},
+    {"evidence_id": "concept-rotation-CALL-10", "method": "get_stock_daily", "params": {"start_date": "20260930", "end_date": "20260930", "symbol": "<B1=8题材并集919只>", "fields": ["date", "symbol", "close", "pre_close", "limit_up"]}, "status": "success", "row_count": 919, "date_range": "20260930", "fields": ["date", "symbol", "close", "pre_close", "limit_up"], "retry_count": 0},
+    {"evidence_id": "concept-rotation-CALL-11", "method": "get_stock_daily", "params": {"start_date": "20260922", "end_date": "20260922", "symbol": "<B1=919只>", "fields": ["date", "symbol", "close"]}, "status": "success", "row_count": 919, "date_range": "20260922", "fields": ["date", "symbol", "close"], "retry_count": 0},
+    {"evidence_id": "concept-rotation-CALL-12", "method": "get_stock_daily", "params": {"start_date": "20260901", "end_date": "20260901", "symbol": "<B1=919只>", "fields": ["date", "symbol", "close"]}, "status": "success", "row_count": 919, "date_range": "20260901", "fields": ["date", "symbol", "close"], "retry_count": 0},
+    {"evidence_id": "concept-rotation-CALL-13", "method": "get_stock_daily", "params": {"start_date": "20260930", "end_date": "20260930", "symbol": "<B2=7题材并集536只>", "fields": ["date", "symbol", "close", "pre_close", "limit_up"]}, "status": "success", "row_count": 536, "date_range": "20260930", "fields": ["date", "symbol", "close", "pre_close", "limit_up"], "retry_count": 0},
+    {"evidence_id": "concept-rotation-CALL-14", "method": "get_stock_daily", "params": {"start_date": "20260922", "end_date": "20260922", "symbol": "<B2=536只>", "fields": ["date", "symbol", "close"]}, "status": "success", "row_count": 536, "date_range": "20260922", "fields": ["date", "symbol", "close"], "retry_count": 0},
+    {"evidence_id": "concept-rotation-CALL-15", "method": "get_stock_daily", "params": {"start_date": "20260901", "end_date": "20260901", "symbol": "<B2=536只>", "fields": ["date", "symbol", "close"]}, "status": "success", "row_count": 536, "date_range": "20260901", "fields": ["date", "symbol", "close"], "retry_count": 0}
+  ],
+  "claims": [
+    {"claim_id": "concept-rotation-CLAIM-01", "claim_type": "data_fact", "text": "最近完成交易日=20260930，下一交易日=20261008（10/1-10/8国庆休市）。", "evidence_ids": ["concept-rotation-CALL-01", "concept-rotation-CALL-06"]},
+    {"claim_id": "concept-rotation-CLAIM-02", "claim_type": "data_fact", "text": "概念库约500个概念；20260801-20260930概念纳入窗口经复查仍为0行（该窗口无新概念），放宽窗口后得71条(20250701-20251113)。", "evidence_ids": ["concept-rotation-CALL-02", "concept-rotation-CALL-03", "concept-rotation-CALL-04"]},
+    {"claim_id": "concept-rotation-CLAIM-03", "claim_type": "data_fact", "text": "20个候选题材在20260930快照下成分共3330行；15个全量覆盖题材去重后成分1317只。", "evidence_ids": ["concept-rotation-CALL-05"]},
+    {"claim_id": "concept-rotation-CLAIM-04", "claim_type": "data_fact", "text": "反内卷概念(成分157)当日中位涨幅+0.85%、广度70.1%、5D中位-1.80%、20D中位-4.94%；雅下水电概念(65)当日+0.48%、广度61.5%、5D-2.12%、20D-5.16%——两者当日红盘且广度最宽。", "evidence_ids": ["concept-rotation-CALL-05", "concept-rotation-CALL-10", "concept-rotation-CALL-11", "concept-rotation-CALL-12"]},
+    {"claim_id": "concept-rotation-CLAIM-05", "claim_type": "data_fact", "text": "AI算力硬件链集体走弱：存储芯片(91)当日中位-2.98%、广度5.5%；CPO概念(120)-1.90%、广度18.3%；光通信模块(54)-1.44%；先进封装(41)-2.33%；光刻机概念(117)-1.90%；液冷服务器(48)-1.37%。", "evidence_ids": ["concept-rotation-CALL-05", "concept-rotation-CALL-13", "concept-rotation-CALL-14", "concept-rotation-CALL-15"]},
+    {"claim_id": "concept-rotation-CLAIM-06", "claim_type": "derived_calculation", "text": "15题材的20D中位动量全部为负、5D亦普遍为负，当下为普遍性回撤/退潮背景，题材热度为相对强弱而非确认上行。", "evidence_ids": ["concept-rotation-CALL-10", "concept-rotation-CALL-11", "concept-rotation-CALL-12", "concept-rotation-CALL-13", "concept-rotation-CALL-14", "concept-rotation-CALL-15"]},
+    {"claim_id": "concept-rotation-CLAIM-07", "claim_type": "derived_calculation", "text": "accel(5D-20D)：轮入=反内卷概念+3.14%、雅下水电概念+3.04%；轮出=光通信模块-5.77%、CPO概念-5.53%、液冷服务器-3.53%、存储芯片-3.33%、先进封装-2.93%。", "evidence_ids": ["concept-rotation-CALL-10", "concept-rotation-CALL-11", "concept-rotation-CALL-12", "concept-rotation-CALL-13", "concept-rotation-CALL-14", "concept-rotation-CALL-15"]},
+    {"claim_id": "concept-rotation-CLAIM-08", "claim_type": "data_fact", "text": "各题材当日涨停家数普遍偏低(0-3家，反内卷1、雅下水电2、固态电池3、CPO1、存储芯片1)。", "evidence_ids": ["concept-rotation-CALL-10", "concept-rotation-CALL-13"]},
+    {"claim_id": "concept-rotation-CLAIM-09", "claim_type": "expert_judgment", "text": "阶段判定：无题材呈正向5D/20D且涨停家数低，无加速期/高潮期；反内卷概念、雅下水电概念可归入启动/发酵初段，AI算力硬件链处退潮期，可控核聚变/沐曦/人形机器人/固态电池为分歧-修复。", "evidence_ids": ["concept-rotation-CALL-10", "concept-rotation-CALL-11", "concept-rotation-CALL-12", "concept-rotation-CALL-13", "concept-rotation-CALL-14", "concept-rotation-CALL-15"]},
+    {"claim_id": "concept-rotation-CLAIM-10", "claim_type": "expert_judgment", "text": "概念重叠且不可加：反内卷概念与雅下水电概念共享成分股（如600585.SH）；个别成分与题材关联度低（存储芯片含605303.SH、固态电池含002244.SZ），提示分类噪声。", "evidence_ids": ["concept-rotation-CALL-05", "concept-rotation-CALL-13"]}
+  ],
+  "risks": [
+    "全市场背景快照被1000行配额截断(仅代码≤002497)，市场级中位/广度样本有偏，仅作背景参考。",
+    "概念无官方价格指数，动量全为自下而上等权中位，换口径/窗口会改变排名。",
+    "概念重叠使题材动量相关、不可相加，不可当作独立敞口。",
+    "个别成分与题材关联度低，概念映射存在噪声。",
+    "资金端未确认：反内卷/雅下水电的轮入截至20260929未见主力净流入(资金截面来源smart-money-tracker，与本报告截面差1个交易日)，仅为动量端信号。"
+  ],
+  "data_gaps": [
+    "缺20260929成交/涨停数据，无法计算涨停家数环比，阶段判断以当日+5D-20D近似。",
+    "PEEK材料/低空经济/商业航天/军工信息化/培育钻石本轮仅覆盖代码≤002497部分成分，已剔除不参与排名。",
+    "PEEK材料(783)、低空经济(424)等成分数异常偏大，疑为概念映射过宽，未采纳其派生结论。"
+  ],
+  "needs_review": [
+    "本成员不声称资金主体（北向/主力/席位），资金维度以 smart-money-tracker 结论为准。",
+    "启动/发酵判定建议由 team-lead 结合次日广度与涨停环比二次确认。",
+    "动量截面(20260930)与资金截面(20260929)相差1个交易日，0930当天轮入资金无法即时确认，相关结论应限制为继续观察/证据不足。"
+  ]
+}

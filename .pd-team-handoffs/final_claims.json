@@ -1,0 +1,114 @@
+[
+  {
+    "claim_id": "FC-01",
+    "claim_type": "data_fact",
+    "text": "基准交易日为 20260930（已收盘），且是国庆长假（10/1–10/8 休市）前最后一个交易日，下一交易日 20261008。",
+    "evidence_ids": [
+      "market-daily-review-CALL-01",
+      "market-daily-review-CALL-02",
+      "concept-rotation-CALL-01",
+      "a-share-market-risk-radar-CALL-01",
+      "smart-money-tracker-CALL-01"
+    ]
+  },
+  {
+    "claim_id": "FC-02",
+    "claim_type": "data_fact",
+    "text": "指数结构性分化：上证 3842.19(+0.31%)、沪深300 4357.62(+0.29%)，而深证成指 12887.62(-0.11%)、创业板指 3135.28(-0.23%)、科创50 1530.01(-2.51%)。个股宽度为负——869 只分层抽样显示涨 390/跌 452，上涨占比 44.9%；沪主板相对强（600 样本 83涨/36跌），创业板与科创板显著走弱。",
+    "evidence_ids": [
+      "market-daily-review-CALL-02",
+      "market-daily-review-CALL-04",
+      "market-daily-review-CALL-14",
+      "market-daily-review-CALL-03",
+      "a-share-market-risk-radar-CALL-02"
+    ]
+  },
+  {
+    "claim_id": "FC-03",
+    "claim_type": "derived_calculation",
+    "text": "成长端已明显破位：自 8 月中旬高点，科创50 回撤约 -14.6%、创业板指 -16.2%、深证成指 -12.3%；上证收于 3842.19，低于 MA5≈3864 / MA10≈3890 / MA20≈3906，短期均线呈空头排列，较 8/18 高点 3990.30 回撤约 3.7%。成交同步缩量（上证 8045 亿→6794 亿）。",
+    "evidence_ids": [
+      "a-share-market-risk-radar-CALL-02"
+    ]
+  },
+  {
+    "claim_id": "FC-04",
+    "claim_type": "data_fact",
+    "text": "存在 T+1 发布时滞：20260930 当日龙虎榜、大宗交易、两融、指数估值均未发布，资金类数据实际可用最新日为 20260929；北向个股持股为季度口径，最新仅到 20260630。因此 0930 当日资金截面无法获得，题材与资金的交叉验证只能以 0929 为准。",
+    "evidence_ids": [
+      "market-daily-review-CALL-09",
+      "market-daily-review-CALL-11",
+      "market-daily-review-CALL-08",
+      "a-share-market-risk-radar-CALL-04",
+      "a-share-market-risk-radar-CALL-05",
+      "smart-money-tracker-CALL-01"
+    ]
+  },
+  {
+    "claim_id": "FC-05",
+    "claim_type": "expert_judgment",
+    "text": "题材层面无加速期/高潮期：15 个重点题材的 5D 与 20D 中位动量全部为负，属普遍性退潮背景。相对最强的是反内卷概念（当日中位 +0.85%、广度 70.1%、accel +3.14%）与雅下水电概念（+0.48%、61.5%、+3.04%），可归入启动/发酵初段；但两者当日涨停家数仅 1–2 家，且成分高度重叠、不可加。",
+    "evidence_ids": [
+      "concept-rotation-CALL-05",
+      "concept-rotation-CALL-10",
+      "concept-rotation-CALL-11",
+      "concept-rotation-CALL-12",
+      "concept-rotation-CALL-15"
+    ]
+  },
+  {
+    "claim_id": "FC-06",
+    "claim_type": "expert_judgment",
+    "text": "AI 算力硬件链集体退潮：存储芯片当日中位 -2.98%（广度仅 5.5%）、先进封装 -2.33%、CPO -1.90%、光刻机 -1.90%、光通信模块 -1.44%、液冷服务器 -1.37%，accel 排名全部垫底，属明确退潮期。",
+    "evidence_ids": [
+      "concept-rotation-CALL-13",
+      "concept-rotation-CALL-14",
+      "concept-rotation-CALL-05"
+    ]
+  },
+  {
+    "claim_id": "FC-07",
+    "claim_type": "expert_judgment",
+    "text": "两项政策类题材「有价格动量、无资金确认」：0929 龙虎榜中反内卷概念仅 002205.SZ 净买 +0.43 亿、其余持平；雅下水电概念唯一上榜的 002827.SZ 为净卖 -0.12 亿且无大宗。故 0930 的板块轮入信号缺乏资金背书，不应升级为参与级。",
+    "evidence_ids": [
+      "smart-money-tracker-CALL-18",
+      "smart-money-tracker-CALL-05",
+      "smart-money-tracker-CALL-14"
+    ]
+  },
+  {
+    "claim_id": "FC-08",
+    "claim_type": "expert_judgment",
+    "text": "资金风格为「游资主导题材博弈 + 机构选择性承接」。0929 龙虎榜净买前列：002074 +3.44 亿、301716 +2.74 亿、000513 +2.36 亿、002172 +1.42 亿；两融融资余额走平或下降、北向季度口径多数减仓，杠杆与外资偏收缩。价格与资金强共振的仅电力设备/固态电池（002074 涨停+净买）与医药生物（000513 陆股通+1.332 亿、机构+0.342 亿三路同向）。",
+    "evidence_ids": [
+      "smart-money-tracker-CALL-05",
+      "smart-money-tracker-CALL-08",
+      "smart-money-tracker-CALL-15",
+      "smart-money-tracker-CALL-17",
+      "smart-money-tracker-CALL-12"
+    ]
+  },
+  {
+    "claim_id": "FC-09",
+    "claim_type": "expert_judgment",
+    "text": "综合风险等级 = 中（黄灯·偏谨慎）：指数跌破短期均线、成长股节前破位，但权重抗跌、估值中性（上证 PE_TTM≈15.56 / PB_LF≈1.33），资金与估值均未极端，故未升级为高风险。题材拥挤度为中，龙虎榜活跃但非极端。",
+    "evidence_ids": [
+      "a-share-market-risk-radar-CALL-02",
+      "a-share-market-risk-radar-CALL-13",
+      "a-share-market-risk-radar-CALL-05",
+      "a-share-market-risk-radar-CALL-06",
+      "a-share-market-risk-radar-CALL-09"
+    ]
+  },
+  {
+    "claim_id": "FC-10",
+    "claim_type": "expert_judgment",
+    "text": "长假持仓风险 = 高：休市 8 天，期间外盘与政策敞口无法盘中止损对冲，而成长股节前已走弱，放大节后跳空风险。综合建议为控制仓位、不追无资金确认的纯价格异动，待节后资金数据恢复后再判断主线。",
+    "evidence_ids": [
+      "a-share-market-risk-radar-CALL-01",
+      "a-share-market-risk-radar-CALL-02",
+      "market-daily-review-CALL-14",
+      "a-share-market-risk-radar-CALL-10"
+    ]
+  }
+]

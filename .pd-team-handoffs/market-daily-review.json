@@ -1,0 +1,63 @@
+{
+  "member_id": "market-daily-review",
+  "status": "completed",
+  "data_gate": "OPEN",
+  "auth_status": "success",
+  "as_of": "2026-09-30",
+  "calls": [
+    {"evidence_id":"market-daily-review-CALL-01","method":"get_last_trade_date","params":{},"status":"success","row_count":1,"retry_count":0,"date_range":"20260930","fields":["date"]},
+    {"evidence_id":"market-daily-review-CALL-02","method":"get_trade_cal","params":{"start_date":"20260925","end_date":"20261012"},"status":"success","row_count":18,"retry_count":0,"date_range":"20260925-20261012","fields":["nature_date","exchange","is_trade","pretrade_date","next_trade_date","month"]},
+    {"evidence_id":"market-daily-review-CALL-03","method":"get_trade_list","params":{"date":"20260930"},"status":"success","row_count":5213,"retry_count":0,"date_range":"20260930","fields":["symbol","date"]},
+    {"evidence_id":"market-daily-review-CALL-04","method":"get_index_daily","params":{"symbol":"000001.SH","start_date":"20260925","end_date":"20260930"},"status":"success","row_count":3,"retry_count":0,"date_range":"20260928-20260930","fields":["date","symbol","open","high","low","close","volume","amount","pre_close"]},
+    {"evidence_id":"market-daily-review-CALL-05","method":"get_index_indicator","params":{"symbol":"000001.SH","start_date":"20260925","end_date":"20260930"},"status":"success","row_count":2,"retry_count":0,"date_range":"20260928-20260929","fields":["date","symbol","pb_lf","pb_lyr","pb_ttm","pe_lyr","pe_ttm"]},
+    {"evidence_id":"market-daily-review-CALL-06","method":"get_stock_daily","params":{"start_date":"20260930","end_date":"20260930","fields":["date","symbol","name","close","pre_close","volume","amount","limit_up","limit_down","trade_status"]},"status":"success","row_count":1000,"retry_count":0,"date_range":"20260930","fields":["date","symbol","name","close","pre_close","volume","amount","limit_up","limit_down","trade_status"],"note":"网关硬截断：total_rows=5224, truncated=true；返回切片仅为深市 000/001/002"},
+    {"evidence_id":"market-daily-review-CALL-07","method":"get_concept_list","params":{},"status":"success","row_count":596,"retry_count":1,"date_range":"20190117-20251113","fields":["name","date"],"note":"首次带 20260925-20260930 日期窗返回 0 行，改无参后返回 596 行；为历史概念纳入记录，无 20260930 快照"},
+    {"evidence_id":"market-daily-review-CALL-08","method":"get_concept_constituents","params":{"concept":"海峡两岸","date":"20260930","fields":["concept","concept_stock","date"]},"status":"success","row_count":179,"retry_count":2,"date_range":"20251113-20260104","fields":["concept","concept_stock","date"],"note":"前两次（date=20260930 全量 / 加 fields）网关 timeout，缩窄到单概念后成功；数据源最新仅到 20260104，无 20260930 成分"},
+    {"evidence_id":"market-daily-review-CALL-09","method":"get_lhb_list","params":{"start_date":"20260901","end_date":"20260930"},"status":"success","row_count":1236,"retry_count":1,"date_range":"20260901-20260929","fields":["amount","amplitude","change_rate","date","deviation","end_date","reason","start_date","symbol","turnover","type","volume"],"note":"20260930 单日 0 行，放宽到 9/1-9/30 后仍不含 9/30"},
+    {"evidence_id":"market-daily-review-CALL-10","method":"get_lhb_detail","params":{"start_date":"20260929","end_date":"20260929"},"status":"success","row_count":640,"retry_count":0,"date_range":"20260929","fields":["agency","b_value","date","rank","reason","s_value","side","symbol","type"]},
+    {"evidence_id":"market-daily-review-CALL-11","method":"get_block_trade","params":{"start_date":"20260901","end_date":"20260930"},"status":"success","row_count":740,"retry_count":1,"date_range":"20260902-20260929","fields":["amount","buyer","date","price","seller","symbol","volume"],"note":"20260930 单日 0 行，放宽区间后仍不含 9/30；区间合计 103.71 亿元"},
+    {"evidence_id":"market-daily-review-CALL-12","method":"get_margin","params":{"start_date":"20260929","end_date":"20260930","margin_type":"cash"},"status":"success","row_count":4109,"retry_count":1,"date_range":"20260929","fields":["buy_on_margin_value","date","margin_balance","margin_repayment","margin_type","short_balance","short_balance_quantity","short_repayment_quantity","short_sell_quantity","symbol","total_balance"],"note":"首次无 margin_type 网关 timeout；仅返回 20260929，20260930 未发布"},
+    {"evidence_id":"market-daily-review-CALL-13","method":"get_hsgt_hold","params":{"start_date":"20260920","end_date":"20260930","fields":["symbol","date","shares_num","holding_ratio"]},"status":"empty_after_retry","row_count":0,"retry_count":1,"date_range":"not_returned","fields":["symbol","date","shares_num","holding_ratio"],"note":"两次均返回 size=0 的空 parquet（sha256=e3b0c442...）"},
+    {"evidence_id":"market-daily-review-CALL-14","method":"get_stock_daily","params":{"start_date":"20260930","end_date":"20260930","fields":["symbol","close","pre_close","limit_up","limit_down"],"symbol":"<869只按板块比例分层抽样代码>"},"status":"success","row_count":869,"retry_count":0,"date_range":"20260930","fields":["symbol","close","pre_close","limit_up","limit_down","date"]},
+    {"evidence_id":"market-daily-review-CALL-15","method":"get_index_daily","params":{"symbol":"000300.SH","start_date":"20260925","end_date":"20260930"},"status":"success","row_count":3,"retry_count":0,"date_range":"20260928-20260930","fields":["date","symbol","open","high","low","close","volume","amount","pre_close"]},
+    {"evidence_id":"market-daily-review-CALL-16","method":"get_index_daily","params":{"symbol":"399001.SZ","start_date":"20260925","end_date":"20260930"},"status":"success","row_count":3,"retry_count":0,"date_range":"20260928-20260930","fields":["date","symbol","open","high","low","close","volume","amount","pre_close"]},
+    {"evidence_id":"market-daily-review-CALL-17","method":"get_index_daily","params":{"symbol":"399006.SZ","start_date":"20260925","end_date":"20260930"},"status":"success","row_count":3,"retry_count":0,"date_range":"20260928-20260930","fields":["date","symbol","open","high","low","close","volume","amount","pre_close"]},
+    {"evidence_id":"market-daily-review-CALL-18","method":"get_index_daily","params":{"symbol":"399106.SZ","start_date":"20260925","end_date":"20260930"},"status":"success","row_count":3,"retry_count":0,"date_range":"20260928-20260930","fields":["date","symbol","open","high","low","close","volume","amount","pre_close"]},
+    {"evidence_id":"market-daily-review-CALL-19","method":"get_index_daily","params":{"symbol":"000688.SH","start_date":"20260925","end_date":"20260930"},"status":"success","row_count":3,"retry_count":0,"date_range":"20260928-20260930","fields":["date","symbol","open","high","low","close","volume","amount","pre_close"]},
+    {"evidence_id":"market-daily-review-CALL-20","method":"get_concept_constituents","params":{"concept":"人工智能","date":"20260930","fields":["concept","concept_stock","date"]},"status":"success","row_count":1824,"retry_count":0,"date_range":"20190130-20260104","fields":["concept","concept_stock","date"]}
+  ],
+  "claims": [
+    {"claim_id":"market-daily-review-CLAIM-01","claim_type":"data_fact","text":"最近完成交易日为 20260930；9/28-9/30 为连续交易日，10/1-10/7 休市，下一交易日 20261008。","evidence_ids":["market-daily-review-CALL-01","market-daily-review-CALL-02"]},
+    {"claim_id":"market-daily-review-CLAIM-02","claim_type":"data_fact","text":"20260930 收盘：上证 3842.1946(+0.31%)、沪深300 4357.6155(+0.29%)、深证成指 12887.6198(-0.11%)、深证综指 2404.4761(-0.23%)、创业板指 3135.2767(-0.23%)、科创50 1530.0057(-2.51%)。","evidence_ids":["market-daily-review-CALL-04","market-daily-review-CALL-15","market-daily-review-CALL-16","market-daily-review-CALL-17","market-daily-review-CALL-18","market-daily-review-CALL-19"]},
+    {"claim_id":"market-daily-review-CLAIM-03","claim_type":"data_fact","text":"20260928 为普跌日：上证 -1.67%、沪深300 -2.22%、深证成指 -3.44%、创业板指 -4.53%、科创50 -4.06%；9/29-9/30 为权重带动的弱反弹（9/29 上证 +0.18%）。","evidence_ids":["market-daily-review-CALL-04","market-daily-review-CALL-15","market-daily-review-CALL-16","market-daily-review-CALL-17","market-daily-review-CALL-19"]},
+    {"claim_id":"market-daily-review-CLAIM-04","claim_type":"derived_calculation","text":"20260930 全市场成交额≈1.438 万亿（沪 6793.99 亿 + 深 7585.90 亿），较 9/29（1.409 万亿）+2.0%，较 9/28（1.703 万亿）-15.5%。","evidence_ids":["market-daily-review-CALL-04","market-daily-review-CALL-18"]},
+    {"claim_id":"market-daily-review-CLAIM-05","claim_type":"derived_calculation","text":"869 只按板块比例分层抽样（占全市场 16.7%）显示 涨 390/跌 452/平 27，上涨占比 44.9%，外推全市场约 2340 涨/2711 跌；全市场个股宽度为负。","evidence_ids":["market-daily-review-CALL-14","market-daily-review-CALL-03"]},
+    {"claim_id":"market-daily-review-CLAIM-06","claim_type":"data_fact","text":"宽度结构分层：沪主板强（600 样本 83涨/36跌、601 31涨/6跌）、深主板 000 为 46涨/19跌；创业板（300 47涨/108跌、301 15涨/63跌）与科创板（688 29涨/73跌）显著走弱。","evidence_ids":["market-daily-review-CALL-14"]},
+    {"claim_id":"market-daily-review-CLAIM-07","claim_type":"derived_calculation","text":"涨跌停口径不一致：分层抽样 涨停 6/跌停 3（外推约 36/18）；1000 只深主板切片 涨停 21/跌停 3（外推约 110）。涨停家数仅可给区间 40-110。","evidence_ids":["market-daily-review-CALL-14","market-daily-review-CALL-06"]},
+    {"claim_id":"market-daily-review-CLAIM-08","claim_type":"data_fact","text":"20260930 当日龙虎榜与大宗交易尚未发布（单日 0 行）；9/1-9/29 龙虎榜 1236 条涉 496 股、大宗 740 笔合计 103.71 亿元；9/29 龙虎榜明细 640 条（买 320/卖 320、涉 60 股）。","evidence_ids":["market-daily-review-CALL-09","market-daily-review-CALL-10","market-daily-review-CALL-11"]},
+    {"claim_id":"market-daily-review-CLAIM-09","claim_type":"derived_calculation","text":"20260929 两融：4109 只标的 融资余额 25,529.79 亿、融券余额 292.96 亿、两融余额 25,822.75 亿；20260930 两融未发布。","evidence_ids":["market-daily-review-CALL-12"]},
+    {"claim_id":"market-daily-review-CLAIM-10","claim_type":"data_fact","text":"估值指标最新仅到 20260929：上证 PE_TTM 15.5629、PB_LF 1.3259（9/28 为 15.5367/1.3237）；20260930 估值未发布。","evidence_ids":["market-daily-review-CALL-05"]},
+    {"claim_id":"market-daily-review-CLAIM-11","claim_type":"expert_judgment","text":"市场环境判定为「震荡偏弱、结构分化」：指数靠权重微涨，个股宽度为负、成长科技杀跌、量能缩量，节前避险与风格再平衡特征明显；非上行趋势确认，亦非全面下行。","evidence_ids":["market-daily-review-CALL-04","market-daily-review-CALL-14","market-daily-review-CALL-18","market-daily-review-CALL-19"]},
+    {"claim_id":"market-daily-review-CLAIM-12","claim_type":"data_fact","text":"概念数据无法支持 20260930 截面：concept_list 最新纳入日 20251113，concept_constituents 最新 20260104，均早于目标交易日。","evidence_ids":["market-daily-review-CALL-07","market-daily-review-CALL-08","market-daily-review-CALL-20"]}
+  ],
+  "risks": [
+    "涨跌停家数两种口径差约 3 倍（36 vs 110），抽样对稀有事件估计不稳，禁止当精确值引用。",
+    "沪深股通持股（get_hsgt_hold）连续两次返回 0 字节空文件，北向资金维度完全缺失，不能判断外资节前动向。",
+    "全市场涨跌家数受网关 1000 行/次硬截断限制，只能用分层抽样估计（约 ±2pp 抽样误差），非逐笔全量。",
+    "9/30 龙虎榜/大宗/两融均未发布，任何基于当日席位或杠杆变动的结论都不可用。",
+    "指数 PE/PB 数据自带 T+1 滞后（最新 20260929），不能代表 9/30 当日估值。"
+  ],
+  "data_gaps": [
+    "get_stock_daily 单次被网关硬截断为 1000 行（total_rows=5224, truncated=true），全市场明细需分块调用。",
+    "get_hsgt_hold 空文件：20260930 及 20260920-20260930 区间均无返回。",
+    "get_margin 仅返回 20260929，20260930 缺失；且首次无 margin_type 调用超时。",
+    "get_lhb_list / get_block_trade 单日查询为空，9/30 数据尚未发布。",
+    "get_concept_list / get_concept_constituents 数据截止 20260104，无 20260930 概念截面。",
+    "get_index_indicator 无 20260930 记录。"
+  ],
+  "needs_review": [
+    "请风险雷达成员交叉核对全市场涨跌家数与涨停家数（本成员受 1000 行限制，仅能给出抽样估计）。",
+    "若需精确全市场宽度，建议主理人协调一次分块（按 symbol 列表 6 次）get_stock_daily 补齐。",
+    "北向持仓数据缺失是否因节前暂停披露，建议与其他成员结论交叉验证。"
+  ]
+}

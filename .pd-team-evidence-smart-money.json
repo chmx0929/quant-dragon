@@ -1,0 +1,62 @@
+{
+  "member_id": "smart-money-tracker",
+  "role": "PD-龙虎榜资金猎手",
+  "status": "completed",
+  "data_gate": "OPEN",
+  "auth_status": "success",
+  "as_of_trade_date": "20260930",
+  "latest_flow_data_date": "20260929",
+  "block_reason": null,
+  "calls": [
+    {"evidence_id": "smart-money-tracker-CALL-01", "method": "get_last_trade_date", "params": {}, "status": "success", "row_count": 1, "retry_count": 0, "date_range": "20260930", "fields": ["date"]},
+    {"evidence_id": "smart-money-tracker-CALL-02", "method": "get_trade_cal", "params": {"start_date": "20260924", "end_date": "20261009"}, "status": "success", "row_count": 16, "retry_count": 0, "date_range": "20260924-20261009", "fields": ["nature_date", "is_trade", "next_trade_date"]},
+    {"evidence_id": "smart-money-tracker-CALL-03", "method": "get_lhb_list", "params": {"start_date": "20260930", "end_date": "20260930"}, "status": "empty_after_retry", "row_count": 0, "retry_count": 1, "date_range": "20260930", "fields": ["not_returned"]},
+    {"evidence_id": "smart-money-tracker-CALL-04", "method": "get_lhb_list", "params": {"start_date": "20260901", "end_date": "20260930"}, "status": "success", "row_count": 1236, "retry_count": 0, "date_range": "20260901-20260929", "fields": ["symbol", "date", "type", "reason", "amount", "deviation", "volume"]},
+    {"evidence_id": "smart-money-tracker-CALL-05", "method": "get_lhb_detail", "params": {"start_date": "20260929", "end_date": "20260929"}, "status": "success", "row_count": 640, "retry_count": 0, "date_range": "20260929", "fields": ["symbol", "date", "side", "agency", "b_value", "s_value", "reason"]},
+    {"evidence_id": "smart-money-tracker-CALL-06", "method": "get_margin", "params": {"start_date": "20260929", "end_date": "20260930"}, "status": "empty_after_retry", "row_count": 0, "retry_count": 1, "date_range": "not_returned", "fields": ["not_returned"], "note": "全市场查询网关超时，返回0行，已按闸门复查后改用symbol篮子重试"},
+    {"evidence_id": "smart-money-tracker-CALL-07", "method": "get_margin", "params": {"start_date": "20260929", "end_date": "20260929"}, "status": "empty_after_retry", "row_count": 0, "retry_count": 1, "date_range": "not_returned", "fields": ["not_returned"], "note": "全市场单日查询网关超时，返回0行"},
+    {"evidence_id": "smart-money-tracker-CALL-08", "method": "get_margin", "params": {"symbol": ["002074.SZ", "301716.SZ", "000513.SZ", "002172.SZ", "000002.SZ", "600032.SH", "603042.SH", "600488.SH", "002912.SZ", "301699.SZ", "002640.SZ", "301689.SZ", "603823.SH", "600815.SH", "000011.SZ", "002815.SZ", "600519.SH", "300750.SZ", "000858.SZ", "601318.SH"], "start_date": "20260922", "end_date": "20260929"}, "status": "success", "row_count": 142, "retry_count": 0, "date_range": "20260922-20260929", "fields": ["margin_balance", "buy_on_margin_value", "total_balance", "margin_type", "short_balance"]},
+    {"evidence_id": "smart-money-tracker-CALL-09", "method": "get_hsgt_hold", "params": {"start_date": "20260929", "end_date": "20260929"}, "status": "empty_after_retry", "row_count": 0, "retry_count": 1, "date_range": "20260929", "fields": ["not_returned"], "note": "日频北向个股持股已停发，日窗口无数据"},
+    {"evidence_id": "smart-money-tracker-CALL-10", "method": "get_hsgt_hold", "params": {"symbol": ["002074.SZ", "301716.SZ", "000513.SZ", "002172.SZ", "000002.SZ", "600032.SH", "603042.SH", "600488.SH", "002912.SZ", "301699.SZ", "002640.SZ", "301689.SZ", "603823.SH", "600815.SH", "000011.SZ", "002815.SZ", "600519.SH", "300750.SZ", "000858.SZ", "601318.SH"], "start_date": "20260922", "end_date": "20260929"}, "status": "empty_after_retry", "row_count": 0, "retry_count": 2, "date_range": "not_returned", "fields": ["not_returned"], "note": "篮子日窗口仍无数据，确认北向个股披露退化为季度口径"},
+    {"evidence_id": "smart-money-tracker-CALL-11", "method": "get_hsgt_hold", "params": {"symbol": "600519.SH", "start_date": "20260101", "end_date": "20260929"}, "status": "success", "row_count": 2, "retry_count": 0, "date_range": "20260331-20260630", "fields": ["holding_ratio", "shares_num"], "note": "北向个股持股为季度口径，最新披露 20260630"},
+    {"evidence_id": "smart-money-tracker-CALL-12", "method": "get_hsgt_hold", "params": {"symbol": ["000002.SZ", "000513.SZ", "000560.SZ", "000823.SZ", "600371.SH", "601091.SH", "600721.SH", "002815.SZ", "002640.SZ", "301689.SZ", "601218.SH", "600488.SH", "301699.SZ", "002827.SZ", "301716.SZ", "300750.SZ", "000858.SZ", "002594.SZ", "601318.SH"], "start_date": "20251231", "end_date": "20260929"}, "status": "success", "row_count": 39, "retry_count": 0, "date_range": "20251231-20260630", "fields": ["holding_ratio", "adjusted_holding_ratio", "shares_num"], "note": "北向个股持股为季度口径，最新披露 20260630"},
+    {"evidence_id": "smart-money-tracker-CALL-13", "method": "get_block_trade", "params": {"start_date": "20260930", "end_date": "20260930"}, "status": "empty_after_retry", "row_count": 0, "retry_count": 1, "date_range": "20260930", "fields": ["not_returned"]},
+    {"evidence_id": "smart-money-tracker-CALL-14", "method": "get_block_trade", "params": {"start_date": "20260901", "end_date": "20260930"}, "status": "success", "row_count": 740, "retry_count": 0, "date_range": "20260902-20260929", "fields": ["symbol", "date", "price", "volume", "amount", "buyer", "seller", "sequence_id"]},
+    {"evidence_id": "smart-money-tracker-CALL-15", "method": "get_stock_industry", "params": {"stock_symbol": ["002074.SZ", "301716.SZ", "000513.SZ", "002172.SZ", "000002.SZ", "600032.SH", "603042.SH", "600488.SH", "002912.SZ", "301699.SZ", "002640.SZ", "301689.SZ", "603823.SH", "600815.SH", "000011.SZ", "002815.SZ", "301560.SZ", "002614.SZ", "301583.SZ", "301190.SZ"], "level": "L1"}, "status": "success", "row_count": 20, "retry_count": 0, "date_range": "snapshot=20260929", "fields": ["stock_symbol", "industry_code", "industry_name"]},
+    {"evidence_id": "smart-money-tracker-CALL-16", "method": "get_stock_daily", "params": {"symbol": ["300213.SZ", "000932.SZ", "301566.SZ", "600884.SH", "001221.SZ", "300785.SZ", "605018.SH", "301186.SZ", "301108.SZ", "300347.SZ", "601003.SH", "600075.SH", "002110.SZ", "688135.SH", "300041.SZ", "002074.SZ", "301716.SZ", "000513.SZ", "002172.SZ", "000002.SZ", "600032.SH", "603042.SH", "600488.SH", "002912.SZ", "301699.SZ", "002640.SZ", "301689.SZ", "603823.SH", "600815.SH", "000011.SZ", "002815.SZ"], "start_date": "20260924", "end_date": "20260929", "fields": ["date", "symbol", "close", "pre_close", "amount"]}, "status": "success", "row_count": 91, "retry_count": 0, "date_range": "20260924-20260929", "fields": ["date", "symbol", "close", "pre_close", "amount"]},
+    {"evidence_id": "smart-money-tracker-CALL-17", "method": "get_concept_constituents", "params": {"concept_stock": ["002074.SZ", "301716.SZ", "000513.SZ", "600488.SH", "002172.SZ", "301560.SZ", "002614.SZ", "002640.SZ", "301689.SZ"], "date": "20260929"}, "status": "success", "row_count": 97, "retry_count": 0, "date_range": "snapshot=20260929", "fields": ["concept", "concept_stock", "date"]},
+    {"evidence_id": "smart-money-tracker-CALL-18", "method": "get_concept_constituents", "params": {"concept": ["CPO概念", "光模块", "光通信模块", "存储芯片", "液冷服务器", "先进封装", "固态电池", "可控核聚变", "人形机器人", "反内卷概念", "雅下水电概念", "反内卷", "雅下水电概念 "], "date": "20260930"}, "status": "success", "row_count": 1044, "retry_count": 0, "date_range": "snapshot=20260930", "fields": ["concept", "concept_stock", "date"]}
+  ],
+  "claims": [
+    {"claim_id": "smart-money-tracker-CLAIM-01", "claim_type": "data_fact", "text": "日历最近完成交易日=20260930且为交易日；但龙虎榜与大宗交易当日数据未发布，实际可用最新资金日=20260929；北向个股持股为季度口径，最新=20260630。", "evidence_ids": ["smart-money-tracker-CALL-01", "smart-money-tracker-CALL-02", "smart-money-tracker-CALL-03", "smart-money-tracker-CALL-04", "smart-money-tracker-CALL-13", "smart-money-tracker-CALL-14", "smart-money-tracker-CALL-11", "smart-money-tracker-CALL-12"]},
+    {"claim_id": "smart-money-tracker-CLAIM-02", "claim_type": "data_fact", "text": "20260929 龙虎榜净买入前列：002074 +3.44亿、301716 +2.74亿、000513 +2.36亿、002172 +1.42亿、000002 +1.29亿；净卖出前列：002640 -1.67亿、301689 -1.18亿、603823 -1.17亿、600815 -1.16亿、000011 -1.12亿（全市场64只上榜）。", "evidence_ids": ["smart-money-tracker-CALL-05", "smart-money-tracker-CALL-04"]},
+    {"claim_id": "smart-money-tracker-CLAIM-03", "claim_type": "data_fact", "text": "席位性质：301716 机构专用净买+2.34亿（无机构卖出）；002614/301560/002909/301583/301699 机构主导净买；000560/301689/000823/002303/002912/002815 机构净卖；涨停的000002/002912/000011机构反为净卖，机构与游资分歧明显。席位身份为规则匹配/推断，不等于官方认定。", "evidence_ids": ["smart-money-tracker-CALL-05"]},
+    {"claim_id": "smart-money-tracker-CLAIM-04", "claim_type": "derived_calculation", "text": "两融（20只活跃样本，0922→0929）：融资余额多为走平/下降（300750 -1.93%、000858 -0.64%、601318 -0.00%、000002 -4.28%），融资买入额回落（300750 12.2亿→5.2亿、002594 3.0亿→1.6亿）；增量仅少数小盘（301699 +81.6%、601091 +39.4%、000513 +7.6%）。整体杠杆资金在减。", "evidence_ids": ["smart-money-tracker-CALL-08"]},
+    {"claim_id": "smart-money-tracker-CLAIM-05", "claim_type": "derived_calculation", "text": "北向季度口径（20260630 vs 20260331）：多数样本减仓（002640 0.90%→0.16%、601318 4.73%→4.03%、002594 3.62%→3.12%、002815 2.45%→1.67%、000858 2.10%→1.74%），仅300750显著加仓（17.27%→20.28%）。", "evidence_ids": ["smart-money-tracker-CALL-11", "smart-money-tracker-CALL-12"]},
+    {"claim_id": "smart-money-tracker-CLAIM-06", "claim_type": "derived_calculation", "text": "大宗交易20260929共41笔约3.47亿，折价为主（有收盘样本均值-4.29%，折价9笔/溢价2笔）；大额折价300213 -23.2%（同一营业部对倒）、300041 -18.2%、300785 -9.5%、605018 -8.0%；月内机构专用作买方228次 vs 卖方78次，机构整体净承接。", "evidence_ids": ["smart-money-tracker-CALL-14", "smart-money-tracker-CALL-16"]},
+    {"claim_id": "smart-money-tracker-CLAIM-07", "claim_type": "expert_judgment", "text": "题材互证：资金与价格共振=新能源/电力设备（002074涨停+净买3.44亿、301699机构净买）与医药生物（000513+2.36亿、002172+1.42亿、600488涨停+0.84亿）；仅价格动而资金未跟=房地产（000002/000011涨停但机构净卖、000011整体净卖出）与计算机（002912涨停但机构净卖-0.67亿）；电子内部分化（002815涨停却净卖-0.95亿 vs 301716机构净买+2.34亿）。", "evidence_ids": ["smart-money-tracker-CALL-05", "smart-money-tracker-CALL-15", "smart-money-tracker-CALL-17", "smart-money-tracker-CALL-16", "smart-money-tracker-CALL-08"]},
+    {"claim_id": "smart-money-tracker-CLAIM-08", "claim_type": "expert_judgment", "text": "总览：游资主导题材博弈+机构选择性承接（医药/新能源），杠杆与外资偏收缩；谨慎对待无资金确认的纯价格异动。", "evidence_ids": ["smart-money-tracker-CALL-04", "smart-money-tracker-CALL-05", "smart-money-tracker-CALL-08", "smart-money-tracker-CALL-12", "smart-money-tracker-CALL-14"]},
+    {"claim_id": "smart-money-tracker-CLAIM-09", "claim_type": "expert_judgment", "text": "题材-资金交叉验证（资金截面截至20260929，非0930）：(1)政策类题材资金端未确认——反内卷概念0929仅002205.SZ净买+0.43亿、其余持平，雅下水电概念唯一上榜002827.SZ净卖-0.12亿且无大宗，属“动量信号、资金待确认”，0930轮入无资金背书；(2)AI硬件链降温获资金印证——存储芯片/先进封装/可控核聚变0929龙虎榜0只成分上榜，CPO概念4只上榜但净流出约-0.39亿（688655+0.54亿、688685+0.33亿 vs 000823-0.31亿、002815-0.95亿）；(3)唯一强共振为固态电池，002074.SZ 0929龙虎榜净买+3.44亿（全市场第1），另有600884.SH大宗机构相关买入，但须标注其资金日口径为20260929而非0930；另注：龙虎榜仅覆盖触发披露阈值个股，“未上榜”≠“无资金”。", "evidence_ids": ["smart-money-tracker-CALL-18", "smart-money-tracker-CALL-05", "smart-money-tracker-CALL-14", "smart-money-tracker-CALL-17"]},
+    {"claim_id": "smart-money-tracker-CLAIM-10", "claim_type": "data_fact", "text": "20260929 龙虎榜明细含陆股通专用席位（56行，按(股票×类型×席位)去重后29组）：沪股通专用净买+1.091亿（买5.330亿/卖4.239亿）、深股通专用净买+0.601亿（买12.321亿/卖11.720亿），陆股通合计净买+1.692亿；逐股口径12只净买、17只净卖。该席位为日频北向代理（仅覆盖触发披露阈值的个股），与季度口径持仓（CALL-11/12）互为补充。", "evidence_ids": ["smart-money-tracker-CALL-05", "smart-money-tracker-CALL-11", "smart-money-tracker-CALL-12"]},
+    {"claim_id": "smart-money-tracker-CLAIM-11", "claim_type": "derived_calculation", "text": "以北向日频代理（陆股通专用席位）对齐国内资金：合力——000513.SZ(医药)陆股通净买+1.332亿、机构专用+0.342亿、席位合计+2.36亿，三路同向；600488.SH(医药，涨停)陆股通净买+0.691亿。分歧——002074.SZ(电力设备/固态电池)陆股通净卖-0.288亿，而游资/机构席位合计净买+3.44亿，呈内外资对打；002815.SZ(电子/CPO)陆股通净卖-0.264亿与席位净卖-0.949亿同向。", "evidence_ids": ["smart-money-tracker-CALL-05"]}
+  ],
+  "risks": [
+    "北向个股持股仅季度披露，不能代表最近交易日的外资行为，存在严重时滞",
+    "两融为20只活跃标的样本，非全市场口径（全市场查询两次超时返回0行）",
+    "大宗折溢价仅对有收盘价的样本计算，样本外未覆盖",
+    "席位身份为规则匹配/推断，不等于官方认定",
+    "龙虎榜/大宗交易存在T+1发布时滞，20260930当日无数据",
+    "概念-资金交叉验证的动量截面为20260930而资金截面为20260929，相差1个交易日",
+    "北向日频代理（陆股通专用LHB席位）仅覆盖触发披露阈值的个股，非全市场北向流量，方向仅供参考"
+  ],
+  "data_gaps": [
+    "全市场两融余额方向（网关超时，需symbol）",
+    "北向日频持股变动（接口已退化为季度）",
+    "20260930 龙虎榜与大宗交易（未发布）",
+    "大宗交易全样本收盘价（未逐只取全）"
+  ],
+  "needs_review": [
+    "与 concept-rotation 的概念涨幅排名交叉验证题材口径是否一致（已互证：AI硬件链降温/固态电池共振，反内卷与雅下水电资金待确认）",
+    "301716 为新股上市首日（无涨跌幅限制），其资金数据不代表常态，需单独标注"
+  ]
+}
