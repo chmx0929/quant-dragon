@@ -358,11 +358,121 @@ def _low_absorb_parity_checks() -> None:
         chk(f"LA 源码锁·{label}", got == expect, f"线上{got} vs 回测{expect}")
 
 
+def _portfolio_checks() -> None:
+    """★ 组合层（资金曲线）回归。
+
+    背景：2026-09-30 P3 新增 scripts/backtest_portfolio.py。逐笔统计说「B 组 +0.429%」，
+    放进只有 100 万本金、最多 5~20 仓的账户后却亏钱。差额来自三处，各需一把锁：
+
+      ① **算术均值 ≠ 几何均值**：由 σ²/2 波动拖累造成，是数学必然，必须能复现；
+      ② **重复建仓**：候选池按信号日构建，同一只票会在相邻信号日重复入选，
+         若不拦会把「加仓」当成「新交易」，污染逐笔均值（实测把最优配置从 +82.6% 打回 +65.7%）；
+      ③ **整手取整 + 双边成本**：小仓位会被 100 股门槛归零，成本漏算会整体抬升收益。
+
+    最后再加两把源码锁，防止 simulate 主循环里被删掉关键分支。
+    """
+    import collections
+    import re
+
+    import scripts.backtest_portfolio as PF
+
+    # ---- ① 整手取整（含手续费，不足 1 手归零）----
+    chk("PF 整手取整·1 手边界", PF._size_shares(2500.0, 20.0) == 100,
+        PF._size_shares(2500.0, 20.0))
+    chk("PF 整手取整·不足 1 手归零", PF._size_shares(1000.0, 20.0) == 0,
+        PF._size_shares(1000.0, 20.0))
+    # 含费算：10000/(50*1.00175)=199.65 → 只能买 1 手；漏掉 fee 就会得 200 股
+    chk("PF 整手取整·必须计入买入费", PF._size_shares(10000.0, 50.0) == 100,
+        PF._size_shares(10000.0, 50.0))
+    chk("PF 整手取整·非正价格/资金归零",
+        PF._size_shares(10000.0, 0.0) == 0 and PF._size_shares(0.0, 10.0) == 0)
+
+    # ---- ② 成本常量自洽 ----
+    chk("PF 买入费 = 佣金 + 滑点",
+        abs(PF.BUY_FEE - (PF.COMMISSION + PF.SLIPPAGE)) < 1e-12, PF.BUY_FEE)
+    chk("PF 卖出费 = 佣金 + 印花税 + 滑点",
+        abs(PF.SELL_FEE - (PF.COMMISSION + PF.STAMP_TAX + PF.SLIPPAGE)) < 1e-12,
+        PF.SELL_FEE)
+    chk("PF 往返成本 0.400%", abs(PF.BUY_FEE + PF.SELL_FEE - 0.004) < 1e-9,
+        round(PF.BUY_FEE + PF.SELL_FEE, 6))
+
+    # ---- ③ 最大回撤 ----
+    days100 = [f"2026{i:04d}" for i in range(100)]
+    m = PF._metrics([100.0, 50.0, 100.0] + [100.0] * 97, days100, [])
+    chk("PF 最大回撤·腰斩即 50%", m.get("max_drawdown_pct") == 50.0, m.get("max_drawdown_pct"))
+    m = PF._metrics([100.0 * (1.001 ** i) for i in range(100)], days100, [])
+    chk("PF 最大回撤·单调上涨为 0", m.get("max_drawdown_pct") == 0.0, m.get("max_drawdown_pct"))
+    chk("PF 长度不足返回空", PF._metrics([100.0], ["d"], []) == {})
+
+    # ---- ④ 算术均值 vs 几何均值：拖累必须为正 ----
+    # 等幅一涨一跌：算术均值 = 0，几何均值 = sqrt(0.99)-1 = -0.5013% → 拖累 +0.5013pp
+    m = PF._metrics([100.0] * 99 + [100.0], days100, [0.10, -0.10])
+    chk("PF 涨跌对冲·算术均值为 0", m.get("trade_mean_pct") == 0.0, m.get("trade_mean_pct"))
+    chk("PF 涨跌对冲·几何均值为负", m.get("trade_geo_mean_pct", 0) < -0.49,
+        m.get("trade_geo_mean_pct"))
+    chk("PF 波动拖累恒为非负且 ≈ σ²/2",
+        abs(m.get("variance_drag_pct", 0) - 0.5013) < 0.01, m.get("variance_drag_pct"))
+    m0 = PF._metrics([100.0] * 100, days100, [])
+    chk("PF 空交易序列不崩且均值为 0",
+        m0.get("trade_mean_pct") == 0.0 and m0.get("n_trades") == 0)
+
+    # 拖累方向随波动单调：相同算术均值的两组，σ 大的拖累更大
+    lo = PF._stat_block([0.01, -0.01])
+    hi = PF._stat_block([0.05, -0.05])
+    chk("PF 拖累随 σ 单调增", hi["variance_drag_pct"] > lo["variance_drag_pct"],
+        f"{lo['variance_drag_pct']} < {hi['variance_drag_pct']}")
+    chk("PF _stat_block 空列表返回 n=0", PF._stat_block([]) == {"n": 0})
+
+    # ---- ⑤ 题材轮转取票（避免被单一题材占满）----
+    cands = [("T1", "A1", 9.0), ("T1", "A2", 8.5), ("T1", "A3", 8.0),
+             ("T2", "B1", 7.5), ("T2", "B2", 7.0),
+             ("T3", "C1", 6.5)]
+    o = PF._pick_order(cands, 1, {})
+    chk("PF 轮转·每题材最多 1 只", sorted(c for _, c, _ in o) == ["A1", "B1", "C1"],
+        [c for _, c, _ in o])
+    o2 = PF._pick_order(cands, 2, {})
+    # 上限是「每题材 2 只」，T3 只有 1 只候选 → 理论上限 2+2+1 = 5，不是 6
+    chk("PF 轮转·受题材候选数封顶", len(o2) == 5, [c for _, c, _ in o2])
+    chk("PF 轮转·封顶下不重复取票", len({c for _, c, _ in o2}) == len(o2))
+    even = [("T1", "A1", 9.0), ("T1", "A2", 8.5),
+            ("T2", "B1", 7.5), ("T2", "B2", 7.0),
+            ("T3", "C1", 6.5), ("T3", "C2", 6.0)]
+    o2b = PF._pick_order(even, 2, {})
+    chk("PF 轮转·均衡池取满 6", len(o2b) == 6, len(o2b))
+    chk("PF 轮转·均衡池每题材恰好 2 只",
+        sorted(collections.Counter(t for t, _, _ in o2b).values()) == [2, 2, 2],
+        collections.Counter(t for t, _, _ in o2b))
+    o3 = PF._pick_order(cands, 1, {"T1": 1})
+    chk("PF 轮转·已持题材不再给额度", "A1" not in [c for _, c, _ in o3],
+        [c for _, c, _ in o3])
+    chk("PF 轮转·确定性（同输入同输出）", PF._pick_order(cands, 2, {}) == o2)
+    chk("PF 轮转·题材内按分数降序",
+        [c for _, c, _ in PF._pick_order([("T1", "A1", 1.0), ("T1", "A2", 9.0)], 5, {})]
+        == ["A2", "A1"])
+
+    # ---- ⑥ 源码锁：simulate 主循环的关键分支不得被删 ----
+    src = (ROOT / "scripts" / "backtest_portfolio.py").read_text(encoding="utf-8")
+    locks = [
+        ("重复建仓拦截", r"if\s+c\s+in\s+held:"),
+        ("顺延卖出（一字跌停）", r"exit_idx.*=\s*k\s*\+\s*1"),
+        ("一字涨停买不进", r"一字涨停买不进"),
+        ("T+1 开盘买入", r"开盘买入"),
+    ]
+    for label, pat in locks:
+        ok = bool(re.search(pat, src))
+        chk(f"PF 源码锁·{label}", ok, "" if ok else "未在源码中匹配到")
+    # 3 个候选源必须同时在册（B3 是对照组，删了就失去「降级为打分」的结论依据）
+    for s in ("B0_", "B2_", "B3_"):
+        chk(f"PF 候选源在册·{s.rstrip('_')}",
+            any(k.startswith(s) for k in PF.SOURCES), sorted(PF.SOURCES))
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
                _news_checks, _backtest_checks, _live_checks,
-               _optimization_checks, _qc_checks, _low_absorb_parity_checks):
+               _optimization_checks, _qc_checks, _low_absorb_parity_checks,
+               _portfolio_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

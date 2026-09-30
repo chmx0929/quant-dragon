@@ -1,0 +1,23 @@
+# quant-dragon 依赖锁定（P1-6）
+#
+# ⚠️ 必须使用 Anaconda Python 运行数据类脚本：
+#       E:/anaconda3/python.exe
+#    托管 Python（C:\Users\chmx0\.workbuddy\binaries\python\...）下的 pandas 导入时报
+#    `ImportError: DLL load failed while importing internals: 应用程序控制策略已阻止此文件`
+#    —— 这是 Windows 应用控制策略（Smart App Control / WDAC）拦截未签名扩展 DLL，
+#    不是安装问题，重装无效。
+#
+# 为什么必须锁定版本
+# ------------------
+# 回测结论对 pandas / numpy 的版本敏感：
+#   · rolling / pct_change 的 NaN 边界处理在 2.x 与 1.x 之间变过；
+#   · numpy 的 float 累加顺序与 SIMD 分派在版本间可能不同，会让 `statistics.mean`
+#     之外的自算均值出现 1e-15 级差异 —— 对"逐位比对基线"的回归检查是致命的。
+# Anaconda 一旦升级这些包，**不发任何错误但会静默改变回测数字**。
+# 因此：跑任何回测/自检前先核对下表；升级依赖后必须重跑 `selftest.py` 与
+# `backtest_ab_tx.py` 并与 `data/backtest/*.pre-*.bak.json` 逐位比对。
+#
+# 实测环境（2026-09-30 基线，CPython 3.13.9 / Windows）
+pandas==2.3.3
+numpy==2.3.5
+tushare==1.4.29
