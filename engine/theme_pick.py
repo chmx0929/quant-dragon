@@ -208,6 +208,10 @@ def brief(r: dict) -> str:
             lines.append(f"   ⚠ {b['note']}")
 
     lines.append(f"\n{'—'*66}")
+    lines.append("★ 清单顺序与推荐强度无关：低吸候选由确定性抽样取出，按代码升序排列；")
+    lines.append("  candidate_score 只是「为什么出现在这里」的解释标签，不参与选择 ——")
+    lines.append("  组合层回测已证实用它排序取 Top 是负增量（见 reports/portfolio-*.html）。")
+    lines.append("  判断优先级请用「盈亏比 rr_ratio」与 feasible，不要用候选分。")
     lines.append(f"可执行买入建议 {len(r['buy_recommendations'])} 条 / "
                  f"观望 {len(r['watch_only'])} 条")
     if not r["buy_recommendations"]:

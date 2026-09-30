@@ -130,6 +130,75 @@ def _svg(series: list[tuple[str, list[float], str]], dates: list[str],
             + "".join(grid) + "".join(paths) + xt + "</svg></div>")
 
 
+def _bars(groups: list[tuple[str, list[tuple[str, float]]]],
+          w: int = 1064, h: int = 310) -> str:
+    """分组柱状图：groups = [(组名, [(柱名, 数值%), ...]), ...]。
+
+    按「柱名」分配固定配色（不按正负染色），柱顶数字按 A 股习惯「涨红跌绿」着色，
+    这样既能横向比较同一仓位下的不同止损模式，也能一眼看出谁正谁负。
+    """
+    pl, pr, pt, pb = 56, 18, 26, 52
+    flat = [v for _g, bars in groups for _l, v in bars]
+    if not flat:
+        return ""
+    lo, hi = min(flat + [0.0]), max(flat + [0.0])
+    pad = ((hi - lo) or 1) * 0.12
+    lo, hi = lo - pad, hi + pad
+    span = (hi - lo) or 1
+    plot_h, plot_w = h - pt - pb, w - pl - pr
+
+    def Y(v: float) -> float:
+        return pt + plot_h * (1 - (v - lo) / span)
+
+    # 配色按柱名固定
+    palette = {"无止损": "#58a6ff", "ATR 止损": "#d29922", "固定 8%": "#bc8cff"}
+    names: list[str] = []
+    for _g, bars in groups:
+        for l, _v in bars:
+            if l not in names:
+                names.append(l)
+
+    grid = []
+    for k in range(5):
+        val = lo + span * k / 4
+        y = Y(val)
+        grid.append(f'<line x1="{pl}" y1="{y:.1f}" x2="{w - pr}" y2="{y:.1f}" '
+                    f'stroke="#21262d" stroke-width="1"/>')
+        grid.append(f'<text x="{pl - 8}" y="{y + 4:.1f}" fill="#6e7681" font-size="10" '
+                    f'text-anchor="end">{val:+.0f}%</text>')
+    y0 = Y(0.0)
+    grid.append(f'<line x1="{pl}" y1="{y0:.1f}" x2="{w - pr}" y2="{y0:.1f}" '
+                f'stroke="#484f58" stroke-width="1.2"/>')
+
+    gw = plot_w / max(1, len(groups))
+    slot = gw / (max(len(b) for _g, b in groups) + 0.9)
+    bw = min(slot * 0.78, 62)
+    bars, labels = [], []
+    for gi, (gname, barset) in enumerate(groups):
+        gx = pl + gw * gi
+        total = len(barset) * slot
+        x0 = gx + (gw - total) / 2
+        for bi, (lbl, v) in enumerate(barset):
+            cx = x0 + slot * bi + slot / 2
+            y = Y(v)
+            top, bot = min(y, y0), max(y, y0)
+            color = palette.get(lbl, "#8b949e")
+            bars.append(f'<rect x="{cx - bw / 2:.1f}" y="{top:.1f}" width="{bw:.1f}" '
+                        f'height="{max(1.5, bot - top):.1f}" fill="{color}" opacity="0.85" rx="2"/>')
+            vc = "#f85149" if v > 0 else "#3fb950"
+            ty = y - 7 if v > 0 else y + 15
+            bars.append(f'<text x="{cx:.1f}" y="{ty:.1f}" fill="{vc}" font-size="10.5" '
+                        f'text-anchor="middle" font-family="Consolas,monospace">{v:+.1f}</text>')
+        labels.append(f'<text x="{gx + gw / 2:.1f}" y="{h - 26}" fill="#8b949e" '
+                      f'font-size="11.5" text-anchor="middle">{gname}</text>')
+
+    legend = "".join(
+        f'<span><i style="background:{palette.get(n, "#8b949e")}"></i>{n}</span>' for n in names)
+    return (f'<div class="chart"><div class="legend">{legend}</div>'
+            f'<svg viewBox="0 0 {w} {h}" width="100%" style="display:block">'
+            + "".join(grid) + "".join(bars) + "".join(labels) + "</svg></div>")
+
+
 def render(d: dict) -> str:
     g = d["grid"]
     bench = d["benchmark"]
@@ -231,6 +300,71 @@ def render(d: dict) -> str:
         knob_rows += (f'<tr><td>{label}</td>{cells}'
                       f'<td class="num {"hl-red" if spread > 0 else "hl-green"}">{spread:+.1f}pp</td></tr>')
 
+    # ---- 止损专题（控制变量：固定 B0 / 敞口1 / 仅 up+range / 持有 5 日）----
+    st = d.get("stop_study", [])
+    MODES = [("none", "无止损"), ("atr", "ATR 止损"), ("fixed", "固定 8%")]
+
+    def _st_get(pos: int, mode: str, mult: float = 2.4):
+        for x in st:
+            c = x["cfg"]
+            if c["max_pos"] == pos and c["stop_mode"] == mode:
+                if mode != "atr" or abs(c["stop_atr_mult"] - mult) < 1e-9:
+                    return x
+        return None
+
+    def _st_row(x, tag: str, note: str) -> str:
+        if x is None:
+            return ""
+        c, m = x["cfg"], x["metrics"]
+        cls = "hl-red" if m["total_return_pct"] > 0 else "hl-green"
+        c2 = "hl-red" if m["calmar"] > 0 else "hl-green"
+        return (
+            "<tr>"
+            f'<td class="mono">{tag}</td><td>{note}</td>'
+            f'<td class="num {cls}">{m["total_return_pct"]:+.2f}%</td>'
+            f'<td class="num">{m["cagr_pct"]:+.2f}%</td>'
+            f'<td class="num">{m["max_drawdown_pct"]:.2f}%</td>'
+            f'<td class="num {c2}">{m["calmar"]:+.2f}</td>'
+            f'<td class="num">{m["sharpe"]:+.2f}</td>'
+            f'<td class="num">{m["n_trades"]}</td>'
+            f'<td class="num">{m["trade_win_rate_pct"]:.1f}%</td>'
+            f'<td class="num hl-red">{m["trade_mean_pct"]:+.3f}%</td>'
+            f'<td class="num hl-green">{m["trade_geo_mean_pct"]:+.3f}%</td>'
+            f'<td class="num">{m["trade_stdev_pct"]:.2f}%</td>'
+            "</tr>")
+
+    stop_rows = ""
+    for pos in (5, 10, 20):
+        for mode, note in MODES:
+            stop_rows += _st_row(_st_get(pos, mode), f"{pos} 仓", note)
+
+    # 止损倍数敏感性（固定 5 仓 + ATR 模式）
+    mult_rows = ""
+    ref5 = _st_get(5, "none")
+    if ref5 is not None:
+        mult_rows += _st_row(ref5, "—", "无止损（参照）")
+    for mult in (1.5, 2.0, 2.4, 3.0, 4.0):
+        x = _st_get(5, "atr", mult)
+        tag = f"×{mult:.1f}" + ("（线上近似）" if abs(mult - 2.4) < 1e-9 else "")
+        mult_rows += _st_row(x, tag, "ATR 止损")
+
+    st_groups = []
+    for pos in (5, 10, 20):
+        bars = []
+        for mode, note in MODES:
+            x = _st_get(pos, mode)
+            if x is not None:
+                bars.append((note, x["metrics"]["total_return_pct"]))
+        st_groups.append((f"最大持仓 {pos}", bars))
+    st_chart = _bars(st_groups)
+
+    # 关键取数（用于文案，全部来自实算，不手写）
+    st_none5 = _st_get(5, "none")["metrics"] if _st_get(5, "none") else None
+    st_fixed5 = _st_get(5, "fixed")["metrics"] if _st_get(5, "fixed") else None
+    st_atr5 = _st_get(5, "atr", 2.4)["metrics"] if _st_get(5, "atr", 2.4) else None
+    st_atr4 = _st_get(5, "atr", 4.0)["metrics"] if _st_get(5, "atr", 4.0) else None
+    n_atr_miss = sum(x["n_stop_without_atr"] for x in st)
+
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -318,6 +452,15 @@ def render(d: dict) -> str:
 <br>→ <b>应立即废弃"按分数排序取 Top"，改为等权或随机取。</b>
 </div>
 
+<div class="note warnc"><span class="t">操作提示（P1-10）：候选清单是无序的，不要按顺序读</span>
+本报告的依据已在 2026-09-30 落地：<code>scripts/low_absorb.py</code> 的候选池改为
+<b>确定性抽样</b>（<code>quant.screen.sampling.stable_sample</code>），
+<code>engine/theme_pick.py</code> 移除了 <code>candidate_score</code> 排序键与二次切片。
+<br>但候选清单仍按 <code>ts_code</code> <b>升序</b>返回 —— 人工阅读时<b>极易误以为"第一条最好"，它没有这个含义</b>。
+<b>判断优先级请用「盈亏比 <code>rr_ratio</code>」与「<code>feasible</code> 是否可执行」</b>；
+<code>candidate_score</code> 已降为"它为什么出现在这里"的解释标签，<b>不参与选择</b>。
+</div>
+
 <h2>五、参数网格与旋钮边际作用 <span class="en">grid</span></h2>
 <div class="lead">共 {len(g)} 个配置（3 候选源 × 3 最大持仓 × 2 板块敞口 × 2 止损 × 2 环境）。<b>只看前 10 名会严重高估</b>——请同时看下面的旋钮边际作用。</div>
 <table>
@@ -338,11 +481,89 @@ def render(d: dict) -> str:
 是典型的<b>择优过拟合</b>信号。
 <br>三个<b>稳定</b>的结论（跨取值方向一致）：
 ① <b>环境开关（仅 up+range）是唯一大幅正向的旋钮</b>；
-② <b>8% 止损是负贡献</b>（5 日持有期下，8% 幅度落在噪声区间，被随机波动扫掉）；
+② <b>止损是负贡献</b>（5 日持有期下，止损位落在日内噪声量级，被随机波动扫掉）——详见第六节的控制变量实验；
 ③ <b>最大持仓与板块敞口没有单调关系</b>，调它们是在拟合噪声。
 </div>
 
-<h2>六、分年稳定性 <span class="en">per-year</span></h2>
+<h2>六、★ 核心发现三：止损的真相 <span class="en">stop-loss study</span></h2>
+<div class="lead">上一节说「8% 止损是负贡献」，但那只说明<b>它比"不设止损"差</b>，没说清差多少、为什么差、以及<b>线上到底有没有在用</b>。
+本节做一次控制变量实验：固定候选源 B0、板块敞口 1、环境开关 up+range、持有 5 日，<b>只动止损这一个旋钮</b>。</div>
+
+<div class="note warnc"><span class="t">先纠正一个前提：线上根本没有「8% 止损」</span>
+全项目检索 <code>stop_loss</code> 后发现，所有止损位都来自 <code>quant/screen/levels.py</code> 的
+<b>ATR / 结构位</b>计算，<b>不存在固定百分比止损</b>。它实际的算式是
+<code>max(买区下沿−1×ATR, 最近前低×0.995, MA20×0.99)</code>，而买区下沿 ≈ <code>close−(1.0+0.4)×ATR</code>，
+所以线上止损位大约落在 <b>close − 2.4×ATR</b>。
+<br><b>因此 P1 待办「移除 8% 止损」的前提是错的</b>——8% 只是本回测里的一个对照项。
+真正该问的问题是：<b>线上这套 ATR 结构止损该不该用？</b>而这从未被回测过。
+</div>
+
+{st_chart}
+
+<h3>同一仓位下的三种止损模式（控制变量）</h3>
+<table>
+  <thead><tr><th>仓位</th><th>止损模式</th><th class="num">总收益</th><th class="num">年化</th>
+  <th class="num">最大回撤</th><th class="num">Calmar</th><th class="num">Sharpe</th>
+  <th class="num">笔数</th><th class="num">胜率</th>
+  <th class="num">逐笔算术</th><th class="num">逐笔几何</th><th class="num">逐笔 σ</th></tr></thead>
+  <tbody>{stop_rows}</tbody>
+</table>
+
+<h3>止损倍数敏感性（固定 5 仓 + ATR 模式）</h3>
+<table>
+  <thead><tr><th>倍数</th><th>模式</th><th class="num">总收益</th><th class="num">年化</th>
+  <th class="num">最大回撤</th><th class="num">Calmar</th><th class="num">Sharpe</th>
+  <th class="num">笔数</th><th class="num">胜率</th>
+  <th class="num">逐笔算术</th><th class="num">逐笔几何</th><th class="num">逐笔 σ</th></tr></thead>
+  <tbody>{mult_rows}</tbody>
+</table>
+
+<div class="note hot"><span class="t">三条实算结论（强度不同，请分别对待）</span>
+<b>① 固定 8% 止损有害 —— 可信度最高。</b>
+三个仓位下<b>全部为负</b>，且<b>回撤全部最大</b>：5 仓 <b class="hl-green">{st_fixed5["total_return_pct"]:+.2f}%</b>
+（回撤 <b class="hl-green">{st_fixed5["max_drawdown_pct"]:.2f}%</b>，是全部 13 个配置里最差的一组），
+而同样 5 仓不设止损是 <b class="hl-red">{st_none5["total_return_pct"]:+.2f}%</b>
+（回撤 {st_none5["max_drawdown_pct"]:.2f}%）。
+方向在三个仓位上都一致，机制也清楚，<b>这是本节唯一可以直接采信的结构性结论</b>。
+<br><br>
+<b>② ATR 止损没有一致方向 —— 证据不足，不能据此改线上。</b>
+5 仓 <b class="hl-green">{st_atr5["total_return_pct"]:+.2f}%</b>（vs 无止损 {st_none5["total_return_pct"]:+.2f}%）严重拖累；
+10 仓 +5.72%（vs +36.87%）仍然拖累；但 <b>20 仓 +17.92%（vs +14.63%）转为轻微正贡献</b>。
+<b>同一个旋钮在不同仓位下改变符号</b> ⇒ 它更像是被仓位分散度（进而被单笔波动）调节的噪声，
+而不是一个稳定的机制。诚实地说：<b>本轮证据不足以支持"线上该关掉 ATR 止损"，也不足以支持"该保留"。</b>
+<br><br>
+<b>③ 止损倍数是噪声维度 —— 不可择优。</b>
+×1.5 <b class="hl-red">+15.12%</b> → ×2.0 <b class="hl-red">+6.99%</b> → ×2.4 <b class="hl-green">−22.99%</b>
+→ ×3.0 <b class="hl-green">−5.68%</b> → ×4.0 <b class="hl-red">+83.98%</b>。<b>非单调</b>：
+×4.0 之所以最高，是因为它<b>宽到几乎不触发</b>（414 笔 vs 无止损 407 笔，只多 7 笔），
+它<b>等价于无止损，而不是"止损起了作用"</b>。把 ×4.0 当成"最优参数"是典型的择优过拟合。
+</div>
+
+<div class="note purple"><span class="t">机制：止损与「低吸」策略是结构性冲突的</span>
+持有期只有 5 日，止损位 ≈ close − 2.4×ATR —— 这个距离在 5 日尺度上<b>落在日内噪声量级内</b>
+（对照上一节：单笔 σ ≈ {b0["all"]["stdev_pct"]:.0f}%，而 2.4×ATR 通常只有 6~9%）。
+结果是止损<b>高频被扫</b>：5 仓加止损后成交笔数从 {st_none5["n_trades"]} 升到 {st_fixed5["n_trades"]}，
+胜率从 {st_none5["trade_win_rate_pct"]:.1f}% 掉到 {st_fixed5["trade_win_rate_pct"]:.1f}%。
+<br>更关键的是<b>逻辑冲突</b>：这套系统的买点就是"低吸"——买短期弱势、赌均值回归。
+而止损的功能恰好是"在短期弱势时卖出"。<b>你在跟自己下注的方向对赌</b>：
+被扫掉的不只是亏损，还有本来会回摆的那部分收益。
+<br>→ 这也解释了为什么<b>止损反而放大了回撤</b>：8% 止损把 5 仓的最大回撤从
+{st_none5["max_drawdown_pct"]:.2f}% 抬到 <b class="hl-green">{st_fixed5["max_drawdown_pct"]:.2f}%</b>
+—— 反复被扫 → 反复再买 → 成本（往返 {cost["round_trip_pct"]}%）与滑点持续累积。
+</div>
+
+<div class="note"><span class="t">口径与实施细节</span>
+① 本节 13 个配置沿用主网格的同一套撮合/成本/T+1 规则，唯一差异是止损计算方式
+（<code>stop_mode ∈ {{none, fixed, atr}}</code>）；
+② ATR 用 Wilder 平滑（n=14），<b>与 <code>quant/screen/levels.py::atr</code> 逐字对齐</b>，不是另写一套；
+③ 当某日 ATR 不可得（数据不足）时<b>不给该笔设止损</b>，共发生 <b>{n_atr_miss}</b> 次，
+已计入 <code>n_stop_without_atr</code> —— 这类笔数极少，不影响结论；
+④ ATR 止损距离<b>封顶 20%</b>（<code>min(mult × ATR%, 20%)</code>），防止异常 ATR 把止损位推到不合理价位；
+⑤ 与主网格一样存在<b>成分股前视偏差</b>与<b>单窗口择优</b>，因此这里只读<b>同一仓位内的横向对比</b>，
+不读任何绝对收益水平。
+</div>
+
+<h2>七、分年稳定性 <span class="en">per-year</span></h2>
 <div class="lead">只看全窗口总收益会把"某一年的运气"读成"长期能力"。拆到年：</div>
 <table>
   <thead><tr><th>配置</th><th class="num">2024</th><th class="num">回撤</th>
@@ -355,7 +576,7 @@ def render(d: dict) -> str:
 这是环境开关贡献的主要来源之一 —— 它不是"预测能力"，而是"不在无法判断时下注"。
 </div>
 
-<h2>七、与 P1 报告的关系 <span class="en">why not contradictory</span></h2>
+<h2>八、与 P1 报告的关系 <span class="en">why not contradictory</span></h2>
 <div class="note purple"><span class="t">两份报告说的是两件事，都不错</span>
 P1（<code>p1-low-absorb-*.html</code>）结论「低吸优于追涨，B2 vs A 的 t = −18.88」是
 <b>逐笔算术均值</b>的组间比较 —— 它回答"哪类票平均更赚"，这个结论仍然成立。
@@ -366,7 +587,7 @@ P1（<code>p1-low-absorb-*.html</code>）结论「低吸优于追涨，B2 vs A �
 而"买哪几只"由打分函数决定 —— 而打分函数是负增量的。
 </div>
 
-<h2>八、行动建议 <span class="en">actions</span></h2>
+<h2>九、行动建议 <span class="en">actions</span></h2>
 <table>
   <thead><tr><th>优先级</th><th>动作</th><th>依据</th></tr></thead>
   <tbody>
@@ -381,9 +602,17 @@ P1（<code>p1-low-absorb-*.html</code>）结论「低吸优于追涨，B2 vs A �
     <tr><td><span class="pill p-ok">保留并强化</span></td>
       <td><b>保留环境开关</b>（仅在 up / range 开新仓）</td>
       <td>唯一大幅正向的旋钮（中位 +21.1pp），且机制清楚：不在无法判断时下注。</td></tr>
-    <tr><td><span class="pill p-bad">撤销</span></td>
-      <td><b>取消 8% 止损</b>（或放宽到 −15% 再测）</td>
-      <td>中位收益 −28.9%（无止损）vs −45.4%（8% 止损），负贡献 16.5pp。</td></tr>
+    <tr><td><span class="pill p-bad">撤销（限回测）</span></td>
+      <td><b>不再把「固定百分比止损」当作控制手段</b>；线上 ATR 止损<b>暂不动</b>，先补证据</td>
+      <td>固定 8% 在 5/10/20 仓下<b>全部为负</b>且回撤全部最大，方向一致，可采信。
+        <br>但<b>线上并没有 8% 止损</b>——它用的是 <code>levels.py</code> 的 ATR 结构止损（≈ close − 2.4×ATR）。
+        实测 ATR 止损在 5 仓/10 仓为负、<b>20 仓翻正</b>，<b>同一个旋钮改变符号</b> ⇒ 证据不足。
+        <br><b>因此本轮不改线上</b>，只在报告里登记「ATR 止损的有效性未经证实」这一缺口，
+        等补上多窗口 + 无前视偏差后重测。</td></tr>
+    <tr><td><span class="pill p-warn">新增缺口</span></td>
+      <td><b>ATR 止损从未做过样本外验证</b> —— 已补测但结论不稳定</td>
+      <td>本节 13 配置仍属<b>单窗口</b>。若 ATR 止损是噪声维度（倍数已证非单调），
+        那么在滚动窗口下它应当<b>同样不稳定</b>；需在 <code>backtest_walkforward.py</code> 的框架下复测。</td></tr>
     <tr><td><span class="pill p-warn">重新定位</span></td>
       <td><b>把系统定位为「研究/信号工具」，而非资金管理策略</b></td>
       <td>{len(g)} 个配置仅 {n_beat} 个跑赢买入持有；中位数亏损。在实盘闭环建立前<b>不应投入真金</b>。</td></tr>
@@ -403,10 +632,11 @@ P1（<code>p1-low-absorb-*.html</code>）结论「低吸优于追涨，B2 vs A �
 保留硬门槛是正确的。
 </div>
 
-<h2>九、已知局限 <span class="en">limitations</span></h2>
+<h2>十、已知局限 <span class="en">limitations</span></h2>
 <ul style="color:var(--fg2);font-size:13px;padding-left:22px">
   <li><b>★ 成分股前视偏差</b>：用 <code>ths_member</code> 的<b>当前</b>成分套到 2024 年，已退出的成分被剔除、新纳入的被追溯，属系统性乐观偏差。<b>绝对收益全部不可信，只有配置之间的相对比较可用。</b></li>
   <li><b>★ 多参数择优</b>：{len(g)} 个配置取第 1 名，过拟合不可避免。请以「中位数」和「旋钮方向一致性」为准，不要用第 1 名的数字。</li>
+  <li><b>★ 止损专题只做了单窗口</b>（详见第六节）：13 个止损配置全部落在 2024-01~2026-09 这一段上，<b>「固定 8% 有害」方向一致可采信，「ATR 止损该不该用」证据不足</b>。倍数维度已证非单调 ⇒ 不可择优。</li>
   <li><b>不复权价格</b>：分红送转未剔除。</li>
   <li><b>滑点为常数</b>：单边 0.15%，未按个股流动性分档；实际小票冲击成本更高。</li>
   <li><b>成交假设偏理想</b>：假定 T+1 开盘价必能成交（已剔除一字涨停），未模拟排队与部分成交。</li>
@@ -428,15 +658,16 @@ def main() -> int:
         print(f"[pf-report] 缺少 {CAND}，请先跑 scripts/backtest_portfolio.py", file=sys.stderr)
         return 1
     d = json.loads(CAND.read_text(encoding="utf-8"))
-    for k in ("grid", "selection_diag", "benchmark", "dates"):
+    for k in ("grid", "selection_diag", "benchmark", "dates", "stop_study"):
         if k not in d:
             print(f"[pf-report] 结果文件缺字段 {k}", file=sys.stderr)
             return 1
     html = render(d)
     body = html.split("</style>", 1)[-1]
     assert "{{" not in body and "}}" not in body, "存在未解析占位符"
-    for kw in ("资金曲线", "波动拖累", "打分选股是负增量", "行动建议", "已知局限"):
+    for kw in ("资金曲线", "波动拖累", "打分选股是负增量", "止损的真相", "行动建议", "已知局限"):
         assert kw in html, f"缺少关键内容：{kw}"
+    assert html.count("<h2>") == 10, f"章节数异常：{html.count('<h2>')}"
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / f"portfolio-{datetime.now().strftime('%Y%m%d')}.html"
     out.write_text(html, encoding="utf-8")

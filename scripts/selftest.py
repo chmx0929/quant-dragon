@@ -440,9 +440,11 @@ def _portfolio_checks() -> None:
     最后再加两把源码锁，防止 simulate 主循环里被删掉关键分支。
     """
     import collections
+    import json
     import re
 
     import scripts.backtest_portfolio as PF
+    from config.settings import DATA_DIR
 
     # ---- ① 整手取整（含手续费，不足 1 手归零）----
     chk("PF 整手取整·1 手边界", PF._size_shares(2500.0, 20.0) == 100,
@@ -533,6 +535,121 @@ def _portfolio_checks() -> None:
     for s in ("B0_", "B2_", "B3_"):
         chk(f"PF 候选源在册·{s.rstrip('_')}",
             any(k.startswith(s) for k in PF.SOURCES), sorted(PF.SOURCES))
+
+    # ---- ⑦ 止损模式（stop_mode = none / fixed / atr）----
+    # 背景：2026-09-30 止损专题。★ 前提纠正：**线上没有固定 8% 止损**——
+    # 所有 stop_loss 都来自 quant/screen/levels.py 的 ATR/结构位计算。
+    # 所以这组锁的不是"8% 该不该删"，而是"回测的三种止损口径有没有算错"。
+    c_none = PF.Cfg(source="B0_旧3条硬门槛", stop_mode="none")
+    c_fix = PF.Cfg(source="B0_旧3条硬门槛", stop_mode="fixed", stop_loss=0.08)
+    c_atr = PF.Cfg(source="B0_旧3条硬门槛", stop_mode="atr", stop_atr_mult=2.4)
+    chk("PF 止损三态·none 文案", c_none.stop_desc() == "无止损", c_none.stop_desc())
+    chk("PF 止损三态·fixed 文案", c_fix.stop_desc() == "止损8%", c_fix.stop_desc())
+    chk("PF 止损三态·atr 文案", c_atr.stop_desc() == "止损2.4ATR", c_atr.stop_desc())
+    chk("PF 止损三态·name 反映模式",
+        "无止损" in c_none.name() and "止损8%" in c_fix.name() and "2.4ATR" in c_atr.name(),
+        c_atr.name())
+    # 默认值必须落在 none：否则新增 stop_mode 字段会静默改变全部 72 个主网格配置
+    chk("PF stop_mode 默认 none（不污染主网格）",
+        PF.Cfg(source="B0_旧3条硬门槛").stop_mode == "none",
+        PF.Cfg(source="B0_旧3条硬门槛").stop_mode)
+
+    # ---- ⑧ ATR% 与 quant/screen/levels.py::atr 逐字同值（回测口径 == 线上口径）----
+    # 这条是审计陷阱 136 的直接应用：线上止损位围绕 1×ATR 与结构位算，
+    # 回测若另写一套 ATR，则整个止损专题无效。
+    import quant.screen.levels as LV
+
+    nd = 22
+    days_syn = [f"202601{i:02d}" for i in range(1, nd + 1)]
+    mkt: dict = {}
+    rows_syn: list[dict] = []
+    prev = 10.0
+    for i, d in enumerate(days_syn):
+        cl = 10.0 + (i % 7) * 0.31 - (i % 3) * 0.17
+        hi = cl + 0.42 + (i % 5) * 0.03
+        lo = cl - 0.35 - (i % 4) * 0.04
+        mkt[d] = {"X": {"amount": 100000.0 + i, "close": cl, "high": hi, "low": lo,
+                        "pre_close": prev}}
+        rows_syn.append({"trade_date": d, "high": hi, "low": lo, "close": cl})
+        prev = cl
+    hh = PF.build_hist(mkt, days_syn, {"X"}).get("X", {})
+    exp_atr = LV.atr(rows_syn, 14) / rows_syn[-1]["close"]
+    got_atr = hh["atr_pct"][-1]
+    chk("PF ATR% == quant.screen.levels.atr（逐字口径）",
+        abs(got_atr - exp_atr) < 1e-12, f"{got_atr!r} vs {exp_atr!r}")
+    chk("PF ATR% 落在合理量级（0<v<0.5）", 0.0 < got_atr < 0.5, got_atr)
+
+    # ---- ⑨ _atr_pct_at 的边界（缺失必须返回 None → 该笔不设止损，不得当成 0%）----
+    chk("PF _atr_pct_at·预热期为 None（前 14 日无 ATR）",
+        PF._atr_pct_at(hh, 14) is None, PF._atr_pct_at(hh, 14))
+    chk("PF _atr_pct_at·首个有效日为第 15 日",
+        (PF._atr_pct_at(hh, 15) or 0) > 0, PF._atr_pct_at(hh, 15))
+    chk("PF _atr_pct_at·末值命中且与 levels.atr 同值",
+        abs((PF._atr_pct_at(hh, nd - 1) or 0) - exp_atr) < 1e-12,
+        PF._atr_pct_at(hh, nd - 1))
+    chk("PF _atr_pct_at·非交易日返回 None", PF._atr_pct_at(hh, 9999) is None)
+    chk("PF _atr_pct_at·空 hist 返回 None", PF._atr_pct_at({}, 0) is None)
+    chk("PF _atr_pct_at·缺 idx 键返回 None", PF._atr_pct_at({"atr_pct": [0.1]}, 0) is None)
+    # 数据不足（<15 日）→ 全 0 → 全部返回 None，止损专题应把这些笔计入 n_stop_without_atr
+    short = PF.build_hist(mkt, days_syn[:10], {"X"}).get("X", {})
+    chk("PF 数据不足 10 日 → ATR 全为 0（返回 None）",
+        all(v == 0.0 for v in short["atr_pct"]) and PF._atr_pct_at(short, 9) is None,
+        short["atr_pct"][:3])
+
+    # ---- ⑩ 源码锁 2：止损分支与可复现性 tiebreak 不得被改回 ----
+    locks2 = [
+        ("止损 fixed 分支", r'stop_mode\s*==\s*"fixed"\s+and\s+cfg\.stop_loss'),
+        ("止损 atr 分支", r'stop_mode\s*==\s*"atr"'),
+        ("ATR 缺失计数", r"n_stop_no_atr\s*\+=\s*1"),
+        ("ATR 距离封顶 20%", r"min\(cfg\.stop_atr_mult\s*\*\s*ap,\s*0\.20\)"),
+        # ★ 真缺陷修复锁：无 tiebreak 的排序 + set 迭代 = 跨进程不可复现
+        # （PYTHONHASHSEED 改变 set 顺序 → 并列票抽到不同的人）
+        ("选股诊断排序必须带 ts_code tiebreak", r"key=lambda t:\s*\(-t\[0\],\s*t\[1\]\)"),
+        ("止损专题固定候选源 B0",
+         r'Cfg\(source="B0_旧3条硬门槛",\s*max_pos=mp,\s*per_theme=1'),
+        ("止损专题固定仅 up+range",
+         r'Cfg\(source="B0_旧3条硬门槛",[\s\S]{0,260}'
+         r'allowed_regimes=\("up",\s*"range"\)'),
+    ]
+    for label, pat in locks2:
+        ok = bool(re.search(pat, src))
+        chk(f"PF 源码锁2·{label}", ok, "" if ok else "未在源码中匹配到")
+
+    # ---- ⑪ 止损专题的配置集合必须恰好 13 个且仓位×模式覆盖完整 ----
+    study_json = (DATA_DIR / "backtest" / "portfolio_20240101_20260929.json")
+    if study_json.exists():
+        sd = json.loads(study_json.read_text(encoding="utf-8"))
+        st = sd.get("stop_study", [])
+        trios = {(x["cfg"]["max_pos"], x["cfg"]["stop_mode"]) for x in st}
+        want = {(mp, md) for mp in (5, 10, 20) for md in ("none", "fixed", "atr")}
+        mults = sorted({x["cfg"]["stop_atr_mult"] for x in st if x["cfg"]["stop_mode"] == "atr"})
+        chk("PF 止损专题·13 个配置", len(st) == 13, len(st))
+        chk("PF 止损专题·3仓×3模式全覆盖", want <= trios, sorted(trios))
+        chk("PF 止损专题·ATR 倍数 5 档",
+            mults == [1.5, 2.0, 2.4, 3.0, 4.0], mults)
+        chk("PF 止损专题·固定 B0/敞1/up+range",
+            all(x["cfg"]["source"].startswith("B0") and x["cfg"]["per_theme"] == 1
+                and sorted(x["cfg"]["allowed_regimes"]) == ["range", "up"] for x in st))
+        # ★ 结构性结论锁：固定 8% 在 5/10/20 仓下**全部为负**，且**回撤全部最大**
+        fixed = {x["cfg"]["max_pos"]: x["metrics"] for x in st if x["cfg"]["stop_mode"] == "fixed"}
+        none_ = {x["cfg"]["max_pos"]: x["metrics"] for x in st if x["cfg"]["stop_mode"] == "none"}
+        chk("PF 止损·固定8%三仓位全为负",
+            all(v["total_return_pct"] < 0 for v in fixed.values()),
+            {k: v["total_return_pct"] for k, v in fixed.items()})
+        chk("PF 止损·固定8%回撤大于无止损",
+            all(fixed[k]["max_drawdown_pct"] > none_[k]["max_drawdown_pct"] for k in fixed),
+            {k: (round(fixed[k]["max_drawdown_pct"], 1), round(none_[k]["max_drawdown_pct"], 1))
+             for k in fixed})
+        # 倍数维度**非单调** ⇒ 不可择优（若哪天"变单调了"，说明数据或撮合改了，需重审）
+        by_mult = {x["cfg"]["stop_atr_mult"]: x["metrics"]["total_return_pct"]
+                   for x in st if x["cfg"]["stop_mode"] == "atr" and x["cfg"]["max_pos"] == 5}
+        sorted_mults = [by_mult[m] for m in sorted(by_mult)]
+        is_mono = all(a <= b for a, b in zip(sorted_mults, sorted_mults[1:]))
+        chk("PF 止损·倍数为噪声维度（应非单调）", not is_mono, by_mult)
+        # 选股诊断的 tiebreak 修复后，跨进程复现性锁（结果文件即证据）
+        chk("PF 选股诊断·B0 存在且字段完整",
+            {"B0_旧3条硬门槛", "B2_线上7条硬门槛", "B3_3条降级为打分"} <= set(sd["selection_diag"]),
+            sorted(sd["selection_diag"]))
 
 
 def main() -> int:

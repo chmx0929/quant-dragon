@@ -722,9 +722,9 @@
       },
       "top5": {
         "n": 3208,
-        "mean_pct": -0.801,
-        "geo_mean_pct": -1.39,
-        "variance_drag_pct": 0.589,
+        "mean_pct": -0.796,
+        "geo_mean_pct": -1.384,
+        "variance_drag_pct": 0.588,
         "stdev_pct": 11.09,
         "win_rate_pct": 40.6
       },
@@ -756,26 +756,26 @@
       },
       "top5": {
         "n": 3081,
-        "mean_pct": -0.653,
-        "geo_mean_pct": -1.014,
-        "variance_drag_pct": 0.361,
-        "stdev_pct": 8.66,
+        "mean_pct": -0.631,
+        "geo_mean_pct": -0.99,
+        "variance_drag_pct": 0.359,
+        "stdev_pct": 8.65,
         "win_rate_pct": 39.6
       },
       "top10": {
         "n": 6013,
-        "mean_pct": -0.508,
-        "geo_mean_pct": -0.892,
-        "variance_drag_pct": 0.383,
-        "stdev_pct": 8.98,
-        "win_rate_pct": 40.3
+        "mean_pct": -0.53,
+        "geo_mean_pct": -0.912,
+        "variance_drag_pct": 0.382,
+        "stdev_pct": 8.96,
+        "win_rate_pct": 40.1
       },
       "top20": {
         "n": 11418,
-        "mean_pct": -0.431,
-        "geo_mean_pct": -0.814,
-        "variance_drag_pct": 0.383,
-        "stdev_pct": 8.96,
+        "mean_pct": -0.447,
+        "geo_mean_pct": -0.827,
+        "variance_drag_pct": 0.38,
+        "stdev_pct": 8.92,
         "win_rate_pct": 41.1
       }
     },
@@ -790,30 +790,695 @@
       },
       "top5": {
         "n": 3143,
-        "mean_pct": -0.571,
-        "geo_mean_pct": -0.926,
-        "variance_drag_pct": 0.355,
+        "mean_pct": -0.526,
+        "geo_mean_pct": -0.879,
+        "variance_drag_pct": 0.353,
         "stdev_pct": 8.61,
         "win_rate_pct": 40.1
       },
       "top10": {
         "n": 6271,
-        "mean_pct": -0.404,
-        "geo_mean_pct": -0.792,
-        "variance_drag_pct": 0.388,
-        "stdev_pct": 9.07,
-        "win_rate_pct": 41.0
+        "mean_pct": -0.413,
+        "geo_mean_pct": -0.798,
+        "variance_drag_pct": 0.385,
+        "stdev_pct": 9.03,
+        "win_rate_pct": 40.9
       },
       "top20": {
         "n": 12441,
-        "mean_pct": -0.348,
-        "geo_mean_pct": -0.73,
-        "variance_drag_pct": 0.382,
-        "stdev_pct": 8.98,
-        "win_rate_pct": 41.4
+        "mean_pct": -0.38,
+        "geo_mean_pct": -0.756,
+        "variance_drag_pct": 0.376,
+        "stdev_pct": 8.9,
+        "win_rate_pct": 41.5
       }
     }
   },
+  "stop_study": [
+    {
+      "cfg": {
+        "source": "B0_旧3条硬门槛",
+        "max_pos": 5,
+        "per_theme": 1,
+        "stop_loss": null,
+        "allowed_regimes": [
+          "up",
+          "range"
+        ],
+        "hold_days": 5,
+        "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
+        "label": ""
+      },
+      "metrics": {
+        "total_return_pct": 82.61,
+        "cagr_pct": 24.73,
+        "annual_vol_pct": 32.75,
+        "sharpe": 0.75,
+        "max_drawdown_pct": 29.2,
+        "calmar": 0.85,
+        "final_equity": 1826122.0,
+        "n_trades": 407,
+        "trade_win_rate_pct": 46.4,
+        "trade_mean_pct": 0.944,
+        "trade_geo_mean_pct": 0.389,
+        "variance_drag_pct": 0.555,
+        "trade_stdev_pct": 10.88,
+        "trades_per_year": 149.3
+      },
+      "by_year": {
+        "2024": {
+          "return_pct": 20.84,
+          "max_drawdown_pct": 21.51,
+          "days": 242
+        },
+        "2025": {
+          "return_pct": 29.21,
+          "max_drawdown_pct": 29.2,
+          "days": 243
+        },
+        "2026": {
+          "return_pct": 12.04,
+          "max_drawdown_pct": 19.71,
+          "days": 180
+        }
+      },
+      "n_stop_without_atr": 0
+    },
+    {
+      "cfg": {
+        "source": "B0_旧3条硬门槛",
+        "max_pos": 10,
+        "per_theme": 1,
+        "stop_loss": null,
+        "allowed_regimes": [
+          "up",
+          "range"
+        ],
+        "hold_days": 5,
+        "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
+        "label": ""
+      },
+      "metrics": {
+        "total_return_pct": 36.87,
+        "cagr_pct": 12.2,
+        "annual_vol_pct": 27.47,
+        "sharpe": 0.44,
+        "max_drawdown_pct": 27.47,
+        "calmar": 0.44,
+        "final_equity": 1368677.0,
+        "n_trades": 801,
+        "trade_win_rate_pct": 46.6,
+        "trade_mean_pct": 0.525,
+        "trade_geo_mean_pct": -0.004,
+        "variance_drag_pct": 0.529,
+        "trade_stdev_pct": 10.56,
+        "trades_per_year": 293.9
+      },
+      "by_year": {
+        "2024": {
+          "return_pct": 6.62,
+          "max_drawdown_pct": 21.48,
+          "days": 242
+        },
+        "2025": {
+          "return_pct": 14.64,
+          "max_drawdown_pct": 15.8,
+          "days": 243
+        },
+        "2026": {
+          "return_pct": 13.44,
+          "max_drawdown_pct": 15.44,
+          "days": 180
+        }
+      },
+      "n_stop_without_atr": 0
+    },
+    {
+      "cfg": {
+        "source": "B0_旧3条硬门槛",
+        "max_pos": 20,
+        "per_theme": 1,
+        "stop_loss": null,
+        "allowed_regimes": [
+          "up",
+          "range"
+        ],
+        "hold_days": 5,
+        "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
+        "label": ""
+      },
+      "metrics": {
+        "total_return_pct": 14.63,
+        "cagr_pct": 5.14,
+        "annual_vol_pct": 24.1,
+        "sharpe": 0.21,
+        "max_drawdown_pct": 25.49,
+        "calmar": 0.2,
+        "final_equity": 1146307.0,
+        "n_trades": 1487,
+        "trade_win_rate_pct": 44.9,
+        "trade_mean_pct": 0.333,
+        "trade_geo_mean_pct": -0.167,
+        "variance_drag_pct": 0.501,
+        "trade_stdev_pct": 10.36,
+        "trades_per_year": 545.6
+      },
+      "by_year": {
+        "2024": {
+          "return_pct": 16.4,
+          "max_drawdown_pct": 19.63,
+          "days": 242
+        },
+        "2025": {
+          "return_pct": 6.39,
+          "max_drawdown_pct": 12.47,
+          "days": 243
+        },
+        "2026": {
+          "return_pct": -6.61,
+          "max_drawdown_pct": 18.14,
+          "days": 180
+        }
+      },
+      "n_stop_without_atr": 0
+    },
+    {
+      "cfg": {
+        "source": "B0_旧3条硬门槛",
+        "max_pos": 5,
+        "per_theme": 1,
+        "stop_loss": 0.08,
+        "allowed_regimes": [
+          "up",
+          "range"
+        ],
+        "hold_days": 5,
+        "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
+        "label": ""
+      },
+      "metrics": {
+        "total_return_pct": -46.34,
+        "cagr_pct": -20.42,
+        "annual_vol_pct": 31.09,
+        "sharpe": -0.66,
+        "max_drawdown_pct": 56.27,
+        "calmar": -0.36,
+        "final_equity": 536556.0,
+        "n_trades": 472,
+        "trade_win_rate_pct": 37.7,
+        "trade_mean_pct": -0.537,
+        "trade_geo_mean_pct": -0.938,
+        "variance_drag_pct": 0.401,
+        "trade_stdev_pct": 9.29,
+        "trades_per_year": 173.2
+      },
+      "by_year": {
+        "2024": {
+          "return_pct": -5.41,
+          "max_drawdown_pct": 29.27,
+          "days": 242
+        },
+        "2025": {
+          "return_pct": -19.8,
+          "max_drawdown_pct": 34.8,
+          "days": 243
+        },
+        "2026": {
+          "return_pct": -30.38,
+          "max_drawdown_pct": 33.96,
+          "days": 180
+        }
+      },
+      "n_stop_without_atr": 0
+    },
+    {
+      "cfg": {
+        "source": "B0_旧3条硬门槛",
+        "max_pos": 10,
+        "per_theme": 1,
+        "stop_loss": 0.08,
+        "allowed_regimes": [
+          "up",
+          "range"
+        ],
+        "hold_days": 5,
+        "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
+        "label": ""
+      },
+      "metrics": {
+        "total_return_pct": -10.4,
+        "cagr_pct": -3.95,
+        "annual_vol_pct": 25.98,
+        "sharpe": -0.15,
+        "max_drawdown_pct": 30.04,
+        "calmar": -0.13,
+        "final_equity": 896027.0,
+        "n_trades": 928,
+        "trade_win_rate_pct": 39.9,
+        "trade_mean_pct": -0.021,
+        "trade_geo_mean_pct": -0.49,
+        "variance_drag_pct": 0.469,
+        "trade_stdev_pct": 10.2,
+        "trades_per_year": 340.5
+      },
+      "by_year": {
+        "2024": {
+          "return_pct": 3.29,
+          "max_drawdown_pct": 24.08,
+          "days": 242
+        },
+        "2025": {
+          "return_pct": -2.3,
+          "max_drawdown_pct": 19.11,
+          "days": 243
+        },
+        "2026": {
+          "return_pct": -13.91,
+          "max_drawdown_pct": 23.26,
+          "days": 180
+        }
+      },
+      "n_stop_without_atr": 0
+    },
+    {
+      "cfg": {
+        "source": "B0_旧3条硬门槛",
+        "max_pos": 20,
+        "per_theme": 1,
+        "stop_loss": 0.08,
+        "allowed_regimes": [
+          "up",
+          "range"
+        ],
+        "hold_days": 5,
+        "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
+        "label": ""
+      },
+      "metrics": {
+        "total_return_pct": -13.58,
+        "cagr_pct": -5.22,
+        "annual_vol_pct": 22.52,
+        "sharpe": -0.23,
+        "max_drawdown_pct": 32.9,
+        "calmar": -0.16,
+        "final_equity": 864165.0,
+        "n_trades": 1680,
+        "trade_win_rate_pct": 41.4,
+        "trade_mean_pct": -0.103,
+        "trade_geo_mean_pct": -0.54,
+        "variance_drag_pct": 0.437,
+        "trade_stdev_pct": 9.79,
+        "trades_per_year": 616.4
+      },
+      "by_year": {
+        "2024": {
+          "return_pct": 4.42,
+          "max_drawdown_pct": 18.68,
+          "days": 242
+        },
+        "2025": {
+          "return_pct": 1.68,
+          "max_drawdown_pct": 11.03,
+          "days": 243
+        },
+        "2026": {
+          "return_pct": -18.6,
+          "max_drawdown_pct": 25.21,
+          "days": 180
+        }
+      },
+      "n_stop_without_atr": 0
+    },
+    {
+      "cfg": {
+        "source": "B0_旧3条硬门槛",
+        "max_pos": 5,
+        "per_theme": 1,
+        "stop_loss": null,
+        "allowed_regimes": [
+          "up",
+          "range"
+        ],
+        "hold_days": 5,
+        "init_cash": 1000000.0,
+        "stop_mode": "atr",
+        "stop_atr_mult": 2.4,
+        "label": ""
+      },
+      "metrics": {
+        "total_return_pct": -22.99,
+        "cagr_pct": -9.14,
+        "annual_vol_pct": 33.35,
+        "sharpe": -0.27,
+        "max_drawdown_pct": 36.56,
+        "calmar": -0.25,
+        "final_equity": 770088.0,
+        "n_trades": 433,
+        "trade_win_rate_pct": 44.6,
+        "trade_mean_pct": -0.089,
+        "trade_geo_mean_pct": -0.595,
+        "variance_drag_pct": 0.506,
+        "trade_stdev_pct": 10.36,
+        "trades_per_year": 158.9
+      },
+      "by_year": {
+        "2024": {
+          "return_pct": -12.32,
+          "max_drawdown_pct": 31.1,
+          "days": 242
+        },
+        "2025": {
+          "return_pct": 12.79,
+          "max_drawdown_pct": 21.8,
+          "days": 243
+        },
+        "2026": {
+          "return_pct": -24.42,
+          "max_drawdown_pct": 32.81,
+          "days": 180
+        }
+      },
+      "n_stop_without_atr": 0
+    },
+    {
+      "cfg": {
+        "source": "B0_旧3条硬门槛",
+        "max_pos": 10,
+        "per_theme": 1,
+        "stop_loss": null,
+        "allowed_regimes": [
+          "up",
+          "range"
+        ],
+        "hold_days": 5,
+        "init_cash": 1000000.0,
+        "stop_mode": "atr",
+        "stop_atr_mult": 2.4,
+        "label": ""
+      },
+      "metrics": {
+        "total_return_pct": 5.72,
+        "cagr_pct": 2.06,
+        "annual_vol_pct": 27.95,
+        "sharpe": 0.07,
+        "max_drawdown_pct": 26.11,
+        "calmar": 0.08,
+        "final_equity": 1057161.0,
+        "n_trades": 858,
+        "trade_win_rate_pct": 44.1,
+        "trade_mean_pct": 0.193,
+        "trade_geo_mean_pct": -0.367,
+        "variance_drag_pct": 0.56,
+        "trade_stdev_pct": 11.03,
+        "trades_per_year": 314.8
+      },
+      "by_year": {
+        "2024": {
+          "return_pct": -1.35,
+          "max_drawdown_pct": 26.11,
+          "days": 242
+        },
+        "2025": {
+          "return_pct": 16.41,
+          "max_drawdown_pct": 19.31,
+          "days": 243
+        },
+        "2026": {
+          "return_pct": -7.98,
+          "max_drawdown_pct": 21.71,
+          "days": 180
+        }
+      },
+      "n_stop_without_atr": 1
+    },
+    {
+      "cfg": {
+        "source": "B0_旧3条硬门槛",
+        "max_pos": 20,
+        "per_theme": 1,
+        "stop_loss": null,
+        "allowed_regimes": [
+          "up",
+          "range"
+        ],
+        "hold_days": 5,
+        "init_cash": 1000000.0,
+        "stop_mode": "atr",
+        "stop_atr_mult": 2.4,
+        "label": ""
+      },
+      "metrics": {
+        "total_return_pct": 17.92,
+        "cagr_pct": 6.24,
+        "annual_vol_pct": 23.68,
+        "sharpe": 0.26,
+        "max_drawdown_pct": 24.55,
+        "calmar": 0.25,
+        "final_equity": 1179225.0,
+        "n_trades": 1554,
+        "trade_win_rate_pct": 44.9,
+        "trade_mean_pct": 0.333,
+        "trade_geo_mean_pct": -0.166,
+        "variance_drag_pct": 0.499,
+        "trade_stdev_pct": 10.38,
+        "trades_per_year": 570.2
+      },
+      "by_year": {
+        "2024": {
+          "return_pct": 7.81,
+          "max_drawdown_pct": 20.32,
+          "days": 242
+        },
+        "2025": {
+          "return_pct": 10.47,
+          "max_drawdown_pct": 11.7,
+          "days": 243
+        },
+        "2026": {
+          "return_pct": -0.87,
+          "max_drawdown_pct": 16.53,
+          "days": 180
+        }
+      },
+      "n_stop_without_atr": 2
+    },
+    {
+      "cfg": {
+        "source": "B0_旧3条硬门槛",
+        "max_pos": 5,
+        "per_theme": 1,
+        "stop_loss": null,
+        "allowed_regimes": [
+          "up",
+          "range"
+        ],
+        "hold_days": 5,
+        "init_cash": 1000000.0,
+        "stop_mode": "atr",
+        "stop_atr_mult": 1.5,
+        "label": ""
+      },
+      "metrics": {
+        "total_return_pct": 15.12,
+        "cagr_pct": 5.3,
+        "annual_vol_pct": 33.02,
+        "sharpe": 0.16,
+        "max_drawdown_pct": 38.54,
+        "calmar": 0.14,
+        "final_equity": 1151169.0,
+        "n_trades": 484,
+        "trade_win_rate_pct": 40.1,
+        "trade_mean_pct": 0.357,
+        "trade_geo_mean_pct": -0.175,
+        "variance_drag_pct": 0.532,
+        "trade_stdev_pct": 10.86,
+        "trades_per_year": 177.6
+      },
+      "by_year": {
+        "2024": {
+          "return_pct": 18.46,
+          "max_drawdown_pct": 21.04,
+          "days": 242
+        },
+        "2025": {
+          "return_pct": 28.84,
+          "max_drawdown_pct": 17.16,
+          "days": 243
+        },
+        "2026": {
+          "return_pct": -27.0,
+          "max_drawdown_pct": 30.15,
+          "days": 180
+        }
+      },
+      "n_stop_without_atr": 0
+    },
+    {
+      "cfg": {
+        "source": "B0_旧3条硬门槛",
+        "max_pos": 5,
+        "per_theme": 1,
+        "stop_loss": null,
+        "allowed_regimes": [
+          "up",
+          "range"
+        ],
+        "hold_days": 5,
+        "init_cash": 1000000.0,
+        "stop_mode": "atr",
+        "stop_atr_mult": 2.0,
+        "label": ""
+      },
+      "metrics": {
+        "total_return_pct": 6.99,
+        "cagr_pct": 2.51,
+        "annual_vol_pct": 33.26,
+        "sharpe": 0.08,
+        "max_drawdown_pct": 30.92,
+        "calmar": 0.08,
+        "final_equity": 1069915.0,
+        "n_trades": 450,
+        "trade_win_rate_pct": 42.7,
+        "trade_mean_pct": 0.281,
+        "trade_geo_mean_pct": -0.265,
+        "variance_drag_pct": 0.546,
+        "trade_stdev_pct": 10.93,
+        "trades_per_year": 165.1
+      },
+      "by_year": {
+        "2024": {
+          "return_pct": -8.03,
+          "max_drawdown_pct": 30.92,
+          "days": 242
+        },
+        "2025": {
+          "return_pct": 42.74,
+          "max_drawdown_pct": 19.31,
+          "days": 243
+        },
+        "2026": {
+          "return_pct": -20.72,
+          "max_drawdown_pct": 28.0,
+          "days": 180
+        }
+      },
+      "n_stop_without_atr": 2
+    },
+    {
+      "cfg": {
+        "source": "B0_旧3条硬门槛",
+        "max_pos": 5,
+        "per_theme": 1,
+        "stop_loss": null,
+        "allowed_regimes": [
+          "up",
+          "range"
+        ],
+        "hold_days": 5,
+        "init_cash": 1000000.0,
+        "stop_mode": "atr",
+        "stop_atr_mult": 3.0,
+        "label": ""
+      },
+      "metrics": {
+        "total_return_pct": -5.68,
+        "cagr_pct": -2.12,
+        "annual_vol_pct": 33.32,
+        "sharpe": -0.06,
+        "max_drawdown_pct": 33.67,
+        "calmar": -0.06,
+        "final_equity": 943169.0,
+        "n_trades": 421,
+        "trade_win_rate_pct": 42.5,
+        "trade_mean_pct": 0.137,
+        "trade_geo_mean_pct": -0.41,
+        "variance_drag_pct": 0.546,
+        "trade_stdev_pct": 10.82,
+        "trades_per_year": 154.5
+      },
+      "by_year": {
+        "2024": {
+          "return_pct": -0.23,
+          "max_drawdown_pct": 24.38,
+          "days": 242
+        },
+        "2025": {
+          "return_pct": -6.11,
+          "max_drawdown_pct": 33.67,
+          "days": 243
+        },
+        "2026": {
+          "return_pct": -2.03,
+          "max_drawdown_pct": 21.03,
+          "days": 180
+        }
+      },
+      "n_stop_without_atr": 0
+    },
+    {
+      "cfg": {
+        "source": "B0_旧3条硬门槛",
+        "max_pos": 5,
+        "per_theme": 1,
+        "stop_loss": null,
+        "allowed_regimes": [
+          "up",
+          "range"
+        ],
+        "hold_days": 5,
+        "init_cash": 1000000.0,
+        "stop_mode": "atr",
+        "stop_atr_mult": 4.0,
+        "label": ""
+      },
+      "metrics": {
+        "total_return_pct": 83.98,
+        "cagr_pct": 25.07,
+        "annual_vol_pct": 33.02,
+        "sharpe": 0.76,
+        "max_drawdown_pct": 30.4,
+        "calmar": 0.82,
+        "final_equity": 1839799.0,
+        "n_trades": 414,
+        "trade_win_rate_pct": 44.7,
+        "trade_mean_pct": 0.95,
+        "trade_geo_mean_pct": 0.357,
+        "variance_drag_pct": 0.593,
+        "trade_stdev_pct": 11.32,
+        "trades_per_year": 151.9
+      },
+      "by_year": {
+        "2024": {
+          "return_pct": 20.09,
+          "max_drawdown_pct": 21.18,
+          "days": 242
+        },
+        "2025": {
+          "return_pct": 37.3,
+          "max_drawdown_pct": 30.4,
+          "days": 243
+        },
+        "2026": {
+          "return_pct": 5.41,
+          "max_drawdown_pct": 21.7,
+          "days": 180
+        }
+      },
+      "n_stop_without_atr": 1
+    }
+  ],
   "grid": [
     {
       "name": "B0_旧3条硬门槛|5|1|None|2",
@@ -828,6 +1493,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -1550,6 +2217,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -2272,6 +2941,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -2994,6 +3665,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -3716,6 +4389,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -4438,6 +5113,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -5160,6 +5837,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -5882,6 +6561,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -6604,6 +7285,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -7326,6 +8009,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -8048,6 +8733,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -8770,6 +9457,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -9492,6 +10181,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -10214,6 +10905,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -10936,6 +11629,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -11658,6 +12353,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -12380,6 +13077,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -13104,6 +13803,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -13826,6 +14527,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -14548,6 +15251,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -15272,6 +15977,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -15996,6 +16703,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -16718,6 +17427,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -17442,6 +18153,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -18164,6 +18877,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -18886,6 +19601,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -19610,6 +20327,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -20332,6 +21051,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -21056,6 +21777,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -21780,6 +22503,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -22504,6 +23229,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -23226,6 +23953,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -23950,6 +24679,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -24674,6 +25405,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -25398,6 +26131,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -26122,6 +26857,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -26844,6 +27581,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -27568,6 +28307,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -28292,6 +29033,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -29014,6 +29757,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -29736,6 +30481,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -30458,6 +31205,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -31180,6 +31929,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -31904,6 +32655,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -32628,6 +33381,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -33350,6 +34105,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -34072,6 +34829,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -34796,6 +35555,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -35518,6 +36279,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -36242,6 +37005,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -36966,6 +37731,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -37690,6 +38457,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -38414,6 +39183,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -39138,6 +39909,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -39862,6 +40635,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -40586,6 +41361,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -41310,6 +42087,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -42032,6 +42811,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -42754,6 +43535,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -43478,6 +44261,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -44200,6 +44985,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -44924,6 +45711,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -45646,6 +46435,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -46370,6 +47161,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -47094,6 +47887,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -47818,6 +48613,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -48542,6 +49339,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -49266,6 +50065,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -49990,6 +50791,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -50714,6 +51517,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "none",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -51438,6 +52243,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -52162,6 +52969,8 @@
         ],
         "hold_days": 5,
         "init_cash": 1000000.0,
+        "stop_mode": "fixed",
+        "stop_atr_mult": 2.4,
         "label": ""
       },
       "metrics": {
@@ -53539,5 +54348,5 @@
     "20260928",
     "20260929"
   ],
-  "generated_at": "2026-09-30T19:48:59"
+  "generated_at": "2026-09-30T20:29:44"
 }

@@ -179,16 +179,23 @@ def load_index(pro, start: str, end: str) -> dict[str, float]:
 
 # ============================================================ 构建信号
 def build_hist(mkt: dict, days: list[str], codes: set[str]) -> dict[str, dict]:
-    """每只票的按日序列（成交额千元 / 收盘价），用于 5 日均额与 MA20。
+    """每只票的按日序列（成交额千元 / 收盘价 / ATR14%），用于 5 日均额、MA20 与线上止损。
 
     ★ 只构建**题材成分股**的历史（约 2~3 千只），而不是全市场（约 5 千只 × 660 天
       ≈ 330 万条）—— 后者光指针就要几百 MB，且本回测根本用不到。
+
+    ★ `atr_pct` 的算法**逐字对齐** `quant/screen/levels.py::atr`（Wilder 平滑，n=14）——
+      这是「回测口径 == 线上口径」的要求（审计陷阱 136）。线上止损位就是围绕
+      `1×ATR` 与结构位算出来的，ATR 算错则整个止损实验无效。
     """
     hist: dict[str, dict] = {}
     for c in codes:
         idxs: list[int] = []
         amts: list[float] = []
         closes: list[float] = []
+        highs: list[float] = []
+        lows: list[float] = []
+        pcls: list[float] = []
         for di, d in enumerate(days):
             r = mkt.get(d, {}).get(c)
             if not r:
@@ -196,8 +203,32 @@ def build_hist(mkt: dict, days: list[str], codes: set[str]) -> dict[str, dict]:
             idxs.append(di)
             amts.append(r["amount"] or 0.0)
             closes.append(r["close"] or 0.0)
-        if idxs:
-            hist[c] = {"idx": idxs, "amt": amts, "close": closes}
+            highs.append(r.get("high") or 0.0)
+            lows.append(r.get("low") or 0.0)
+            pcls.append(r.get("pre_close") or 0.0)
+        if not idxs:
+            continue
+
+        # ---- ATR14%（Wilder 平滑，与 levels.atr 逐字一致）----
+        n = 14
+        atr_pct = [0.0] * len(idxs)
+        if len(idxs) >= n + 1:
+            trs = []
+            for i in range(1, len(idxs)):
+                h, low, pc = highs[i], lows[i], closes[i - 1]
+                trs.append(max(h - low, abs(h - pc), abs(low - pc)))
+            if len(trs) >= n:
+                a = sum(trs[:n]) / n
+                vals: list[float] = []
+                for t in trs[n:]:
+                    a = (a * (n - 1) + t) / n
+                    vals.append(a)
+                # vals[j] 对应 trs[n+j] → 序列下标 n+j+1
+                for j, v in enumerate(vals):
+                    k = n + j + 1
+                    if k < len(idxs) and closes[k] > 0:
+                        atr_pct[k] = v / closes[k]
+        hist[c] = {"idx": idxs, "amt": amts, "close": closes, "atr_pct": atr_pct}
     return hist
 
 
@@ -242,16 +273,36 @@ class Cfg:
     source: str
     max_pos: int = 10
     per_theme: int = 3
-    stop_loss: float | None = None      # 例如 0.08 表示 -8%
+    stop_loss: float | None = None      # 例如 0.08 表示 -8%（仅 stop_mode == "fixed" 时生效）
     allowed_regimes: tuple[str, ...] = ("up", "down", "range", "unknown")
     hold_days: int = 5
     init_cash: float = INIT_CASH
+    # ---- 止损模式（2026-09-30 新增，见 STOP_MODES）----
+    stop_mode: str = "none"             # none / fixed / atr
+    stop_atr_mult: float = 2.4          # stop_mode=="atr" 时的 ATR 倍数
     label: str = ""
 
+    def stop_desc(self) -> str:
+        if self.stop_mode == "fixed" and self.stop_loss:
+            return f"止损{self.stop_loss * 100:.0f}%"
+        if self.stop_mode == "atr":
+            return f"止损{self.stop_atr_mult}ATR"
+        return "无止损"
+
     def name(self) -> str:
-        sl = f"止损{self.stop_loss * 100:.0f}%" if self.stop_loss else "无止损"
         rf = "全环境" if len(self.allowed_regimes) >= 4 else "+".join(self.allowed_regimes)
-        return f"{self.source} | 仓{self.max_pos} 敞{self.per_theme} {sl} 环境:{rf}"
+        return f"{self.source} | 仓{self.max_pos} 敞{self.per_theme} {self.stop_desc()} 环境:{rf}"
+
+
+def _atr_pct_at(h: dict, day_idx: int) -> float | None:
+    """取该票在 `day_idx` 当日的 ATR%（用 bisect 对齐，避免 O(n) 扫描）。"""
+    import bisect
+    idxs = h.get("idx") or []
+    p = bisect.bisect_left(idxs, day_idx)
+    if p >= len(idxs) or idxs[p] != day_idx:
+        return None
+    v = (h.get("atr_pct") or [])[p] if p < len(h.get("atr_pct") or []) else 0.0
+    return v or None
 
 
 @dataclass
@@ -264,6 +315,7 @@ class SimResult:
     n_rejected_no_cash: int = 0
     n_blocked_by_theme: int = 0
     n_rejected_duplicate: int = 0
+    n_stop_without_atr: int = 0
     equity_curve: list = field(default_factory=list)
     dates: list = field(default_factory=list)
 
@@ -318,12 +370,13 @@ def _size_shares(alloc: float, price: float, fee: float = BUY_FEE) -> int:
 
 
 def simulate(cfg: Cfg, days: list[str], mkt: dict, signals: dict[int, list],
-             regime: dict[str, str]) -> SimResult:
+             regime: dict[str, str], hist: dict | None = None) -> SimResult:
     cash = cfg.init_cash
     open_pos: list[dict] = []           # {code, theme, entry_idx, shares, entry_px, stop_px, exit_idx}
     held: set[str] = set()              # ★ 已在手的代码：不再重复建仓
     equity_curve: list[float] = []
     n_tr, rej_slot, rej_cash, rej_theme, rej_dup = 0, 0, 0, 0, 0
+    n_stop_no_atr = 0
     trades_ret: list[float] = []
     peak_eq = cfg.init_cash
 
@@ -422,10 +475,21 @@ def simulate(cfg: Cfg, days: list[str], mkt: dict, signals: dict[int, list],
             cash -= cost
             held.add(c)
             held_theme[th] += 1
+            # ---- 止损价（按模式算；线上 ATR 止损需要信号日的 ATR%）----
+            stop_px = None
+            if cfg.stop_mode == "fixed" and cfg.stop_loss:
+                stop_px = round(op * (1 - cfg.stop_loss), 2)
+            elif cfg.stop_mode == "atr":
+                ap = _atr_pct_at(hist.get(c, {}), k) if hist else None
+                if ap:
+                    dist = min(cfg.stop_atr_mult * ap, 0.20)   # 上限 20%，防异常 ATR
+                    stop_px = round(op * (1 - dist), 2)
+                else:
+                    n_stop_no_atr += 1                          # ATR 不可得 → 本笔不设止损
             open_pos.append({
                 "code": c, "theme": th, "entry_idx": nxt, "shares": shares,
                 "entry_px": op,
-                "stop_px": round(op * (1 - cfg.stop_loss), 2) if cfg.stop_loss else None,
+                "stop_px": stop_px,
                 "exit_idx": nxt + cfg.hold_days,
             })
 
@@ -435,6 +499,7 @@ def simulate(cfg: Cfg, days: list[str], mkt: dict, signals: dict[int, list],
     res.n_rejected_no_cash = rej_cash
     res.n_blocked_by_theme = rej_theme
     res.n_rejected_duplicate = rej_dup
+    res.n_stop_without_atr = n_stop_no_atr
     res.equity_curve = [round(x, 2) for x in equity_curve]
     res.dates = list(days)
     res.metrics = _metrics(equity_curve, days, trades_ret)
@@ -479,18 +544,23 @@ def diagnose_selection(days: list[str], mkt: dict, signals: dict[int, list],
         for i, cands in sorted(byday.items()):
             if not cands:
                 continue
-            scored: list[tuple[float, float]] = []
+            scored: list[tuple[float, str, float]] = []
             for _th, c, sc in cands:
                 r = _fwd_ret(mkt, days, c, i, hold)
                 if r is None:
                     continue
                 all_r.append(r)
-                scored.append((sc, r))
+                scored.append((sc, c, r))
             if not scored:
                 continue
-            scored.sort(key=lambda t: -t[0])
+            # ★ 必须带 ts_code 作 tiebreak。`cands` 由 build_signals 遍历 **set** 得到，
+            #   迭代顺序随 PYTHONHASHSEED 变化；而打分是粗粒度的、并列极多，
+            #   仅按 -score 排序会让 Top-N 抽到不同的人 ⇒ **selection_diag 不可复现**。
+            #   （2026-09-30 由「重跑零漂移校验」抓到：B2/B3 的 top5/10/20 数字
+            #     在两次运行间发生了 0.01~0.03pp 的漂移，B0 因为并列少才没暴露。）
+            scored.sort(key=lambda t: (-t[0], t[1]))
             for n in top_ns:
-                top_r[n].extend(r for _s, r in scored[:n])
+                top_r[n].extend(r for _s, _c, r in scored[:n])
         out[sname] = {"all": _stat_block(all_r)}
         for n in top_ns:
             out[sname][f"top{n}"] = _stat_block(top_r[n])
@@ -565,7 +635,7 @@ def _by_year(eq: list[float], days: list[str]) -> dict:
 
 # ============================================================ 主流程
 def run(start: str = "20240101", end: str = "20260929", hold_days: int = 5,
-        min_limit: int = 3, max_themes: int = 40) -> dict:
+        min_limit: int = 3, max_themes: int = 40, diag_only: bool = False) -> dict:
     pro = TX._pro()
     cal = pro.trade_cal(exchange="SSE", start_date=start, end_date=end)
     days = sorted(str(d) for d in cal[cal["is_open"] == 1]["cal_date"])
@@ -603,6 +673,14 @@ def run(start: str = "20240101", end: str = "20260929", hold_days: int = 5,
               f"→ Top10 均值 {t10.get('mean_pct')}% / 几何 {t10.get('geo_mean_pct')}%",
               file=sys.stderr)
 
+    # ★ --diag-only：只跑到选股诊断就返回。用途 = 跨进程复现性校验
+    #   （不同 PYTHONHASHSEED 下 selection_diag 必须逐位一致，见 diagnose_selection 注释）。
+    if diag_only:
+        return {"window": {"start": days[0], "end": days[-1], "hold_days": hold_days},
+                "source_stat": src_stat, "selection_diag": sel_diag,
+                "dates": days,
+                "generated_at": datetime.now().isoformat(timespec="seconds")}
+
     # 基准：上证买入持有
     idx = load_index(pro, days[0], days[-1])
     bench = {}
@@ -626,11 +704,49 @@ def run(start: str = "20240101", end: str = "20260929", hold_days: int = 5,
                 for sl in (None, 0.08):
                     for rf in (("up", "down", "range", "unknown"), ("up", "range")):
                         cfg = Cfg(source=sname, max_pos=mp, per_theme=pt,
-                                  stop_loss=sl, allowed_regimes=rf, hold_days=hold_days)
-                        grid.append(simulate(cfg, days, mkt, signals[sname], regime))
+                                  stop_loss=sl,
+                                  stop_mode="fixed" if sl else "none",
+                                  allowed_regimes=rf, hold_days=hold_days)
+                        grid.append(simulate(cfg, days, mkt, signals[sname], regime, hist))
         print(f"[pf] {sname} 网格完成（{len(grid)} 个配置）", file=sys.stderr)
 
     ranked = sorted(grid, key=lambda r: (-r.metrics.get("calmar", 0), r.metrics.get("max_drawdown_pct", 99)))
+
+    # ============================================================ 止损专题（控制变量）
+    # 依据：线上**没有固定 8% 止损**（grep 确认：所有 stop_loss 都来自 levels.py 的
+    # ATR/结构止损）。所以 P1-8 的正确问法不是「移除 8%」，而是
+    # **「线上的 ATR 结构止损到底该不该用」** —— 而它从未被回测过（陷阱 136 同类缺口）。
+    #
+    # 做法：把已被证实的 4 个结构结论**固定住**（源=B0 / 敞=1 / 环境=仅up+range），
+    # 只变止损方式与仓位数 —— 控制变量，避免把止损效应与其它旋钮混在一起。
+    #
+    # atr 模式的止损距离 = mult × ATR14%，ATR 与 levels.py 逐字同算法。
+    # 线上实际止损 = max(买区下沿−1ATR, 最近前低×0.995, MA20×0.99)，
+    # 而买区下沿 ≈ close −(1.0+0.4)×ATR ⇒ 约等于 close − 2.4×ATR。
+    # 故 **mult=2.4 是线上止损的最宽近似**（其余候选位只会把止损上移=更紧）。
+    study: list[SimResult] = []
+    s_combos = ([(mp, "none", None) for mp in (5, 10, 20)]
+                + [(mp, "fixed", None) for mp in (5, 10, 20)]
+                + [(mp, "atr", 2.4) for mp in (5, 10, 20)]
+                + [(5, "atr", m) for m in (1.5, 2.0, 3.0, 4.0)])
+    for mp, mode, mult in s_combos:
+        cfg = Cfg(source="B0_旧3条硬门槛", max_pos=mp, per_theme=1,
+                  stop_loss=0.08 if mode == "fixed" else None,
+                  stop_mode=mode, stop_atr_mult=mult or 2.4,
+                  allowed_regimes=("up", "range"), hold_days=hold_days)
+        study.append(simulate(cfg, days, mkt, signals[cfg.source], regime, hist))
+    print(f"[pf] 止损专题完成（{len(study)} 个配置）", file=sys.stderr)
+    for r in sorted(study, key=lambda r: -r.metrics.get("total_return_pct", 0)):
+        print(f"[pf]   {r.cfg['max_pos']:>2}仓 {r.cfg['stop_mode']:5s}"
+              f"{('/' + str(r.cfg['stop_atr_mult']) + 'ATR') if r.cfg['stop_mode'] == 'atr' else '      '}"
+              f" 收益 {r.metrics.get('total_return_pct'):>8.2f}%"
+              f" 回撤 {r.metrics.get('max_drawdown_pct'):>6.2f}%"
+              f" Calmar {r.metrics.get('calmar'):>5.2f}"
+              f" 交易 {r.metrics.get('n_trades'):>4}"
+              f" 逐笔几何 {r.metrics.get('trade_geo_mean_pct'):>7.3f}%"
+              + (f" (ATR缺失 {r.n_stop_without_atr})" if r.n_stop_without_atr else ""),
+              file=sys.stderr)
+
     return {
         "window": {"start": days[0], "end": days[-1], "hold_days": hold_days,
                    "min_limit_per_theme": min_limit, "themes": len(th_members),
@@ -643,6 +759,9 @@ def run(start: str = "20240101", end: str = "20260929", hold_days: int = 5,
         "source_desc": SOURCE_CN,
         "source_stat": src_stat,
         "selection_diag": sel_diag,
+        "stop_study": [{"cfg": r.cfg, "metrics": r.metrics, "by_year": r.by_year,
+                        "n_stop_without_atr": r.n_stop_without_atr}
+                       for r in study],
         "grid": [{"name": r.cfg["source"] + f"|{r.cfg['max_pos']}|{r.cfg['per_theme']}|"
                           f"{r.cfg['stop_loss']}|{len(r.cfg['allowed_regimes'])}",
                   "cfg": r.cfg, "metrics": r.metrics, "by_year": r.by_year,
@@ -665,8 +784,16 @@ def main() -> int:
     ap.add_argument("--end", default="20260929")
     ap.add_argument("--hold", type=int, default=5)
     ap.add_argument("--themes", type=int, default=40)
+    ap.add_argument("--diag-only", action="store_true",
+                    help="只跑选股诊断（用于跨进程复现性校验）")
     args = ap.parse_args()
-    r = run(args.start, args.end, args.hold, max_themes=args.themes)
+    r = run(args.start, args.end, args.hold, max_themes=args.themes,
+            diag_only=args.diag_only)
+    if args.diag_only:
+        p = RESULT_DIR / f"portfolio_diag_{args.start}_{args.end}.json"
+        p.write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"[pf] (diag-only) → {p}", file=sys.stderr)
+        return 0
     p = RESULT_DIR / f"portfolio_{args.start}_{args.end}.json"
     p.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
     top = r["grid"][:5]
