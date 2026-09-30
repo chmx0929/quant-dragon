@@ -1,0 +1,429 @@
+{
+  "base_date": "20260929",
+  "generated_at": "2026-09-30T13:34:40",
+  "stages": {
+    "房地产": {
+      "stage_cn": "加速期",
+      "buy_allowed": false,
+      "position_hint": 0.3
+    },
+    "PCB": {
+      "stage_cn": "加速期",
+      "buy_allowed": false,
+      "position_hint": 0.3
+    },
+    "固态电池": {
+      "stage_cn": "高潮期",
+      "buy_allowed": false,
+      "position_hint": 0.0
+    },
+    "创新药": {
+      "stage_cn": "启动期",
+      "buy_allowed": true,
+      "position_hint": 0.5
+    },
+    "机器人": {
+      "stage_cn": "退潮期",
+      "buy_allowed": false,
+      "position_hint": 0.0
+    }
+  },
+  "cards": [
+    {
+      "ts_code": "600743.SH",
+      "name": "华远控股",
+      "theme": "房地产",
+      "tier": "推荐",
+      "route": "低吸(未涨停放量)",
+      "stage_cn": "加速期",
+      "buy_allowed": false,
+      "plan_buy": [
+        2.27,
+        2.4
+      ],
+      "plan_stop": null,
+      "live": {
+        "ts_code": "600743.SH",
+        "name": "华远控股",
+        "trade_time": "2026-09-30 13:33:34",
+        "price": 2.38,
+        "pre_close": 2.4,
+        "pct_chg": -0.83,
+        "open": 2.37,
+        "high": 2.4,
+        "low": 2.18,
+        "volume": 142979891.0,
+        "amount": 326356182.0,
+        "ask1": 2.38,
+        "ask1_v": 445900.0,
+        "bid1": 2.37,
+        "bid1_v": 378100.0
+      },
+      "verdict": "仍在买区·可低吸",
+      "verdict_cls": "ok"
+    },
+    {
+      "ts_code": "600048.SH",
+      "name": "保利发展",
+      "theme": "房地产",
+      "tier": "观察",
+      "route": "低吸(未涨停放量)",
+      "stage_cn": "加速期",
+      "buy_allowed": false,
+      "plan_buy": [
+        5.72,
+        5.87
+      ],
+      "plan_stop": null,
+      "live": {
+        "ts_code": "600048.SH",
+        "name": "保利发展",
+        "trade_time": "2026-09-30 13:33:37",
+        "price": 5.81,
+        "pre_close": 5.84,
+        "pct_chg": -0.51,
+        "open": 5.63,
+        "high": 5.88,
+        "low": 5.32,
+        "volume": 425995699.0,
+        "amount": 2373645706.0,
+        "ask1": 5.81,
+        "ask1_v": 271400.0,
+        "bid1": 5.8,
+        "bid1_v": 328000.0
+      },
+      "verdict": "仍在买区·可低吸",
+      "verdict_cls": "ok"
+    },
+    {
+      "ts_code": "000006.SZ",
+      "name": "深振业A",
+      "theme": "房地产",
+      "tier": "观察",
+      "route": "低吸(未涨停放量)",
+      "stage_cn": "加速期",
+      "buy_allowed": false,
+      "plan_buy": [
+        7.47,
+        7.66
+      ],
+      "plan_stop": null,
+      "live": {
+        "ts_code": "000006.SZ",
+        "name": "深振业Ａ",
+        "trade_time": "2026-09-30 13:33:36",
+        "price": 7.57,
+        "pre_close": 7.62,
+        "pct_chg": -0.66,
+        "open": 6.92,
+        "high": 7.59,
+        "low": 6.86,
+        "volume": 49542604.0,
+        "amount": 351647630.59,
+        "ask1": 7.58,
+        "ask1_v": 82100.0,
+        "bid1": 7.57,
+        "bid1_v": 1700.0
+      },
+      "verdict": "仍在买区·可低吸",
+      "verdict_cls": "ok"
+    },
+    {
+      "ts_code": "000002.SZ",
+      "name": "万科A",
+      "theme": "房地产",
+      "tier": "观察",
+      "route": "强势股(含涨停身位)",
+      "stage_cn": "加速期",
+      "buy_allowed": false,
+      "plan_buy": [
+        4.12,
+        4.24
+      ],
+      "plan_stop": null,
+      "live": {
+        "ts_code": "000002.SZ",
+        "name": "万 科Ａ",
+        "trade_time": "2026-09-30 13:33:36",
+        "price": 4.37,
+        "pre_close": 4.08,
+        "pct_chg": 7.11,
+        "open": 3.8,
+        "high": 4.4,
+        "low": 3.67,
+        "volume": 1128354446.0,
+        "amount": 4379537087.86,
+        "ask1": 4.38,
+        "ask1_v": 639300.0,
+        "bid1": 4.37,
+        "bid1_v": 89900.0
+      },
+      "verdict": "远离买区·不追",
+      "verdict_cls": "mute"
+    },
+    {
+      "ts_code": "002244.SZ",
+      "name": "滨江集团",
+      "theme": "房地产",
+      "tier": "观察",
+      "route": "强势股(含涨停身位)",
+      "stage_cn": "加速期",
+      "buy_allowed": false,
+      "plan_buy": [
+        9.55,
+        9.84
+      ],
+      "plan_stop": null,
+      "live": {
+        "ts_code": "002244.SZ",
+        "name": "滨江集团",
+        "trade_time": "2026-09-30 13:33:36",
+        "price": 10.28,
+        "pre_close": 9.46,
+        "pct_chg": 8.67,
+        "open": 8.99,
+        "high": 10.39,
+        "low": 8.56,
+        "volume": 153306268.0,
+        "amount": 1426575398.23,
+        "ask1": 10.28,
+        "ask1_v": 100.0,
+        "bid1": 10.27,
+        "bid1_v": 8000.0
+      },
+      "verdict": "远离买区·不追",
+      "verdict_cls": "mute"
+    },
+    {
+      "ts_code": "002745.SZ",
+      "name": "木林森",
+      "theme": "PCB",
+      "tier": "观察",
+      "route": "低吸(未涨停放量)",
+      "stage_cn": "加速期",
+      "buy_allowed": false,
+      "plan_buy": [
+        11.08,
+        11.57
+      ],
+      "plan_stop": null,
+      "live": {
+        "ts_code": "002745.SZ",
+        "name": "木林森",
+        "trade_time": "2026-09-30 13:33:36",
+        "price": 11.67,
+        "pre_close": 11.87,
+        "pct_chg": -1.68,
+        "open": 12.01,
+        "high": 12.04,
+        "low": 11.56,
+        "volume": 26051294.0,
+        "amount": 306820850.97,
+        "ask1": 11.67,
+        "ask1_v": 33700.0,
+        "bid1": 11.66,
+        "bid1_v": 13900.0
+      },
+      "verdict": "略高于买区·等回踩",
+      "verdict_cls": "warn"
+    },
+    {
+      "ts_code": "001389.SZ",
+      "name": "广合科技",
+      "theme": "PCB",
+      "tier": "观察",
+      "route": "强势股(含涨停身位)",
+      "stage_cn": "加速期",
+      "buy_allowed": false,
+      "plan_buy": [
+        182.26,
+        192.66
+      ],
+      "plan_stop": null,
+      "live": {
+        "ts_code": "001389.SZ",
+        "name": "广合科技",
+        "trade_time": "2026-09-30 13:33:36",
+        "price": 179.34,
+        "pre_close": 191.84,
+        "pct_chg": -6.52,
+        "open": 193.0,
+        "high": 193.66,
+        "low": 177.68,
+        "volume": 6238171.0,
+        "amount": 1149840274.4,
+        "ask1": 179.46,
+        "ask1_v": 300.0,
+        "bid1": 179.35,
+        "bid1_v": 300.0
+      },
+      "verdict": "跌破买区·放弃",
+      "verdict_cls": "bad"
+    },
+    {
+      "ts_code": "002815.SZ",
+      "name": "崇达技术",
+      "theme": "PCB",
+      "tier": "观察",
+      "route": "强势股(含涨停身位)",
+      "stage_cn": "加速期",
+      "buy_allowed": false,
+      "plan_buy": [
+        24.68,
+        25.42
+      ],
+      "plan_stop": null,
+      "live": {
+        "ts_code": "002815.SZ",
+        "name": "崇达技术",
+        "trade_time": "2026-09-30 13:33:36",
+        "price": 23.45,
+        "pre_close": 24.44,
+        "pct_chg": -4.05,
+        "open": 24.2,
+        "high": 24.35,
+        "low": 23.28,
+        "volume": 46327582.0,
+        "amount": 1102357086.98,
+        "ask1": 23.45,
+        "ask1_v": 7700.0,
+        "bid1": 23.43,
+        "bid1_v": 7700.0
+      },
+      "verdict": "跌破买区·放弃",
+      "verdict_cls": "bad"
+    },
+    {
+      "ts_code": "000823.SZ",
+      "name": "超声电子",
+      "theme": "PCB",
+      "tier": "观察",
+      "route": "强势股(含涨停身位)",
+      "stage_cn": "加速期",
+      "buy_allowed": false,
+      "plan_buy": [
+        24.64,
+        25.38
+      ],
+      "plan_stop": null,
+      "live": {
+        "ts_code": "000823.SZ",
+        "name": "超声电子",
+        "trade_time": "2026-09-30 13:34:36",
+        "price": 23.68,
+        "pre_close": 24.4,
+        "pct_chg": -2.95,
+        "open": 24.5,
+        "high": 24.6,
+        "low": 23.12,
+        "volume": 98219176.0,
+        "amount": 2332728740.82,
+        "ask1": 23.68,
+        "ask1_v": 5700.0,
+        "bid1": 23.67,
+        "bid1_v": 1300.0
+      },
+      "verdict": "跌破买区·放弃",
+      "verdict_cls": "bad"
+    },
+    {
+      "ts_code": "000513.SZ",
+      "name": "丽珠集团",
+      "theme": "创新药",
+      "tier": "观察",
+      "route": "低吸(未涨停放量)",
+      "stage_cn": "启动期",
+      "buy_allowed": true,
+      "plan_buy": [
+        30.18,
+        30.99
+      ],
+      "plan_stop": null,
+      "live": {
+        "ts_code": "000513.SZ",
+        "name": "丽珠集团",
+        "trade_time": "2026-09-30 13:34:36",
+        "price": 32.82,
+        "pre_close": 32.23,
+        "pct_chg": 1.83,
+        "open": 31.65,
+        "high": 33.38,
+        "low": 31.17,
+        "volume": 38827468.0,
+        "amount": 1264316631.35,
+        "ask1": 32.82,
+        "ask1_v": 6300.0,
+        "bid1": 32.8,
+        "bid1_v": 700.0
+      },
+      "verdict": "远离买区·不追",
+      "verdict_cls": "mute"
+    },
+    {
+      "ts_code": "002773.SZ",
+      "name": "康弘药业",
+      "theme": "创新药",
+      "tier": "观察",
+      "route": "低吸(未涨停放量)",
+      "stage_cn": "启动期",
+      "buy_allowed": true,
+      "plan_buy": [
+        21.05,
+        21.72
+      ],
+      "plan_stop": null,
+      "live": {
+        "ts_code": "002773.SZ",
+        "name": "康弘药业",
+        "trade_time": "2026-09-30 13:34:36",
+        "price": 22.04,
+        "pre_close": 22.35,
+        "pct_chg": -1.39,
+        "open": 21.7,
+        "high": 22.59,
+        "low": 21.5,
+        "volume": 16127783.0,
+        "amount": 354743931.47,
+        "ask1": 22.04,
+        "ask1_v": 2800.0,
+        "bid1": 22.03,
+        "bid1_v": 3900.0
+      },
+      "verdict": "略高于买区·等回踩",
+      "verdict_cls": "warn"
+    },
+    {
+      "ts_code": "603980.SH",
+      "name": "吉华集团",
+      "theme": "创新药",
+      "tier": "观察",
+      "route": "强势股(含涨停身位)",
+      "stage_cn": "启动期",
+      "buy_allowed": true,
+      "plan_buy": [
+        8.93,
+        9.19
+      ],
+      "plan_stop": null,
+      "live": {
+        "ts_code": "603980.SH",
+        "name": "吉华集团",
+        "trade_time": "2026-09-30 13:34:37",
+        "price": 9.15,
+        "pre_close": 8.84,
+        "pct_chg": 3.51,
+        "open": 8.79,
+        "high": 9.16,
+        "low": 8.71,
+        "volume": 50268640.0,
+        "amount": 448185806.0,
+        "ask1": 9.16,
+        "ask1_v": 4800.0,
+        "bid1": 9.15,
+        "bid1_v": 2100.0
+      },
+      "verdict": "仍在买区·可低吸",
+      "verdict_cls": "ok"
+    }
+  ]
+}

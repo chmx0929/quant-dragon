@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>板块初期选股 + 买卖点方案</title>
+<style>
+:root{
+  --bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;--line:#30363d;
+  --fg:#e6edf3;--fg2:#8b949e;--fg3:#6e7681;
+  --red:#f85149;--green:#3fb950;--amber:#d29922;--blue:#58a6ff;
+  --purple:#bc8cff;--cyan:#39c5cf;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 28px 80px}
+header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px}
+.kicker{font-size:12px;letter-spacing:.18em;color:var(--blue);text-transform:uppercase;margin-bottom:10px;font-weight:600}
+h1{font-size:29px;font-weight:700;letter-spacing:-.5px;margin-bottom:12px}
+.sub{color:var(--fg2)}
+.meta{margin-top:16px;display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg3)}
+.meta b{color:var(--fg2);font-weight:500}
+h2{font-size:19px;font-weight:650;margin:48px 0 8px;padding-left:12px;border-left:3px solid var(--blue)}
+h2 .en{font-size:12px;color:var(--fg3);font-weight:400;margin-left:10px}
+.lead{color:var(--fg2);margin:10px 0 20px;padding-left:15px}
+h3{font-size:15px;font-weight:600;margin:26px 0 12px}
+.grid{display:grid;gap:14px}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g2{grid-template-columns:repeat(2,1fr)}
+@media(max-width:820px){.g3,.g2{grid-template-columns:1fr}}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card .k{font-size:11px;color:var(--fg3);letter-spacing:.1em;margin-bottom:8px}
+.card .v{font-size:25px;font-weight:700;font-family:"SF Mono",Consolas,monospace;letter-spacing:-1px}
+.card .d{font-size:12px;color:var(--fg2);margin-top:6px;line-height:1.6}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+th{background:var(--bg3);color:var(--fg2);font-weight:600;text-align:left;padding:10px 12px;
+  border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid #21262d;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#161b22}
+.mono{font-family:"SF Mono",Consolas,monospace;font-size:12px}
+.num{text-align:right;font-family:"SF Mono",Consolas,monospace}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.p-ok{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.35)}
+.p-bad{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.35)}
+.p-warn{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.35)}
+.p-info{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.35)}
+.p-mute{background:rgba(110,118,129,.15);color:var(--fg2);border:1px solid var(--line)}
+.note{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--blue);
+  border-radius:8px;padding:14px 18px;margin:18px 0;color:var(--fg2);font-size:13px}
+.note.hot{border-left-color:var(--red)}
+.note.good{border-left-color:var(--green)}
+.note.warnc{border-left-color:var(--amber)}
+.note b{color:var(--fg)}
+.note .t{display:block;color:var(--fg);font-weight:600;margin-bottom:6px}
+code{background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:"SF Mono",Consolas,monospace;
+  font-size:12px;color:var(--cyan);border:1px solid var(--line)}
+.trade{background:linear-gradient(135deg,#16241a,#161b22);border:1px solid #2d4a35;border-radius:12px;
+  padding:20px 22px;margin:18px 0}
+.trade .h{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;
+  border-bottom:1px solid #2d4a35;padding-bottom:12px;margin-bottom:14px}
+.trade .nm{font-size:17px;font-weight:700}
+.trade .code{font-size:12px;color:var(--fg3);font-family:"SF Mono",Consolas,monospace}
+.price-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:14px 0}
+.pbox{background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:11px 13px}
+.pbox .l{font-size:11px;color:var(--fg3);margin-bottom:5px}
+.pbox .p{font-size:17px;font-weight:700;font-family:"SF Mono",Consolas,monospace}
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);
+  color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.hl-red{color:var(--red);font-weight:600}
+.hl-green{color:var(--green);font-weight:600}
+.hl-amber{color:var(--amber);font-weight:600}
+.hl-blue{color:var(--blue);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">QUANT-DRAGON · THEME PICK &amp; PRICE PLAN</div>
+  <h1>板块初期选股 + 买卖点方案</h1>
+  <div class="sub">回答「初期买什么」与「买卖价定在哪」——含实证检验与风控纪律</div>
+  <div class="meta">
+    <span><b>基准日</b> 2026-09-29（trade_cal 校验）</span>
+    <span><b>生成</b> 2026-09-30</span>
+    <span><b>扫描题材</b> 5 个</span>
+  </div>
+</header>
+
+<!-- 摘要 -->
+<h2>先给结论<span class="en">ANSWER FIRST</span></h2>
+
+<div class="grid g3">
+  <div class="card" style="border-left:3px solid var(--green)">
+    <div class="k">能不能选股</div>
+    <div class="v" style="color:var(--green)">能</div>
+    <div class="d">但必须先判断板块阶段<br>只在「启动期/发酵期」给推荐</div>
+  </div>
+  <div class="card" style="border-left:3px solid var(--amber)">
+    <div class="k">能不能给买卖价</div>
+    <div class="v" style="color:var(--amber)">能</div>
+    <div class="d">性质是「风险预算」<br>不是价格预测</div>
+  </div>
+  <div class="card" style="border-left:3px solid var(--red)">
+    <div class="k">实战含义</div>
+    <div class="v" style="color:var(--red);font-size:20px">买未涨的</div>
+    <div class="d">实证：追涨停 −4.21% / 低吸放量 −2.03%</div>
+  </div>
+</div>
+
+<div class="note hot">
+  <span class="t">本次跑出来的真实结果（不美化）</span>
+  5 个题材中 <b>3 个处于可买阶段</b>（房地产发酵期 / PCB发酵期 / 创新药启动期），
+  2 个不可买（固态电池高潮期 / 机器人退潮期）。<br>
+  14 个候选标的中，<b>只有 1 个满足最低风险收益比 2.0</b> ——
+  <span class="hl-green">华远控股（600743.SH）</span>，其余 13 个全部标注「不建议进场」。
+  <br><br>
+  <b>这个"少"是特性不是缺陷。</b> 经过实证检验，A 股涨停股次日追入是<b>负期望</b>的，
+  提高盈亏比门槛就是在过滤掉那些看着热闹、实际亏钱的交易。
+</div>
+
+<!-- 一、板块阶段 -->
+<h2>一、第一步：判断板块在不在「初期」<span class="en">STAGE</span></h2>
+<p class="lead">
+"板块行情初期"必须能被<b>客观判定</b>，否则一切推荐都是空谈。系统用<b>涨停家数环比变化 + 高度 + 真实炸板率 + 量能</b>四个维度定位阶段。
+</p>
+
+<table>
+<thead><tr><th>阶段</th><th>判据（量价特征）</th><th>宜买</th><th>仓位建议</th></tr></thead>
+<tbody>
+<tr><td><span class="pill p-info">启动期</span></td><td>涨停 1~2 家，最高 1~2 板，首次放量扩散</td><td><span class="pill p-ok">是</span></td><td>半仓</td></tr>
+<tr><td><span class="pill p-ok">发酵期</span></td><td>涨停 2~5 家（或环比暴增），最高 2~3 板，梯队成形</td><td><span class="pill p-ok">是</span></td><td><b>满仓</b></td></tr>
+<tr><td><span class="pill p-warn">加速期</span></td><td>最高 ≥4 板 或 涨停 ≥6 家，赚钱效应外溢</td><td><span class="pill p-bad">否</span></td><td>≤3 成</td></tr>
+<tr><td><span class="pill p-bad">高潮期</span></td><td>最高 ≥6 板 或 涨停 ≥10 家，情绪顶点</td><td><span class="pill p-bad">否</span></td><td>只卖不买</td></tr>
+<tr><td><span class="pill p-warn">分歧期</span></td><td>真实炸板率 ≥40% 且仍有涨停</td><td><span class="pill p-bad">否</span></td><td>减仓</td></tr>
+<tr><td><span class="pill p-mute">退潮期</span></td><td>涨停归零 或 连续无涨停</td><td><span class="pill p-bad">否</span></td><td>空仓</td></tr>
+</tbody>
+</table>
+
+<div class="note warnc">
+  <span class="t">★ 一次关键的判定校准（用房地产历史形态实证）</span>
+  房地产板块近 15 个交易日真实形态：<br>
+  <span class="mono" style="font-size:12px">9/16 启动(1家/1板) → 9/18 发酵(3家/3板) → 9/21 加速(7家/4板) → 9/23 分歧(4家炸板) → 9/24 退潮(0家) → 9/28-29 <b>二次启动(1→6家)</b></span><br><br>
+  9/29 单看"6 家涨停"像加速期，但前一日才 1 家、<b>环比暴增 500%</b> 且最高仅 2 板（高度断层）——
+  这是典型的<b>重启/初期</b>特征。修正判定逻辑后，房地产被正确识别为
+  <b class="hl-green">「发酵期」</b>而非「加速期」。<br>
+  <b>教训：只看绝对值会误判，必须看环比变化。</b>
+</div>
+
+<h3>本次 5 个题材的实测定位</h3>
+<table>
+<thead><tr><th>题材</th><th>阶段</th><th class="num">涨停家数</th><th class="num">最高板</th><th class="num">量比(5日/20日)</th><th>可否买入</th><th>依据</th></tr></thead>
+<tbody>
+<tr>
+  <td>房地产</td><td><span class="pill p-ok">发酵期</span></td>
+  <td class="num">6 <span class="hl-green">(前日1)</span></td><td class="num">2</td>
+  <td class="num hl-green">1.67x</td><td><span class="pill p-ok">是</span></td>
+  <td>环比+500%、放量配合、无高度</td>
+</tr>
+<tr>
+  <td>PCB</td><td><span class="pill p-ok">发酵期</span></td>
+  <td class="num">8 <span class="hl-green">(前日0)</span></td><td class="num">1</td>
+  <td class="num hl-amber">0.92x</td><td><span class="pill p-ok">是</span></td>
+  <td>首次扩散，但缩量+指数在MA20下（打折）</td>
+</tr>
+<tr>
+  <td>创新药</td><td><span class="pill p-info">启动期</span></td>
+  <td class="num">2</td><td class="num">2</td>
+  <td class="num">1.02x</td><td><span class="pill p-ok">是</span></td>
+  <td>仅2家但已有2板，量能平平</td>
+</tr>
+<tr>
+  <td>固态电池</td><td><span class="pill p-bad">高潮期</span></td>
+  <td class="num">11</td><td class="num">1</td>
+  <td class="num hl-amber">0.93x</td><td><span class="pill p-bad">否</span></td>
+  <td>11家涨停但全是首板、缩量 → 散户接力</td>
+</tr>
+<tr>
+  <td>机器人</td><td><span class="pill p-mute">退潮期</span></td>
+  <td class="num">0</td><td class="num">0</td>
+  <td class="num hl-amber">0.84x</td><td><span class="pill p-bad">否</span></td>
+  <td>连续无涨停、缩量、指数在MA20下</td>
+</tr>
+</tbody>
+</table>
+
+<!-- 二、实证 -->
+<h2>二、第二步：追涨停 vs 低吸，哪个真赚钱？<span class="en">EVIDENCE</span></h2>
+<p class="lead">
+这一节是本方案最重要的部分。<b>如果不定量搞清楚"买什么位置"，买卖点就是拍脑袋。</b>
+以下是真实回测，不是经验之谈。
+</p>
+
+<h3>检验 1：全市场涨停股，次日买入持有 N 日的收益分布</h3>
+<p style="color:var(--fg2);margin:12px 0;padding-left:15px;font-size:13px">
+样本：主板涨停股，涨停次日开盘买入，持有 3 / 5 日卖出（2025-01 至 2026-09，n=440）
+</p>
+<table>
+<thead><tr><th>持有期</th><th class="num">样本</th><th class="num">均值</th><th class="num">中位数</th><th class="num">胜率</th><th class="num">P75</th><th class="num">P90</th></tr></thead>
+<tbody>
+<tr><td>3 日</td><td class="num">440</td><td class="num hl-green">−0.50%</td><td class="num hl-green">−1.34%</td><td class="num hl-green">44.3%</td><td class="num">+5.82%</td><td class="num">+13.07%</td></tr>
+<tr><td>5 日</td><td class="num">440</td><td class="num hl-green">−2.94%</td><td class="num hl-green">−3.57%</td><td class="num hl-green">37.0%</td><td class="num">+3.38%</td><td class="num">+10.77%</td></tr>
+</tbody>
+</table>
+
+<div class="note hot">
+  <span class="t">★ 结论一：无差别追涨停是负期望的</span>
+  持有 5 日均值 <b>−2.94%</b>、胜率仅 <b>37%</b>。这说明<b>涨停本身不构成买入理由</b>。<br><br>
+  但同时注意 <b>P90 = +10.8%~13.1%</b> —— 收益是<b>右偏分布</b>：绝大多数小亏，少数大赚。
+  这意味着 <b>① 必须严格止损（否则小亏变大亏）；② 必须让盈利单跑（否则吃掉右尾）</b>。
+  这也正是本方案把盈亏比门槛设为 2.0、并把第二止盈设在 6×ATR 的原因。
+</div>
+
+<h3>检验 2：同一板块启动日，「追涨停」vs「低吸未涨停放量股」</h3>
+<p style="color:var(--fg2);margin:12px 0;padding-left:15px;font-size:13px">
+样本：房地产板块 12 个明确启动日（该日板块内涨停 ≥3 家），分别买入 A 组/B 组，持有 5 日
+</p>
+<table>
+<thead><tr><th>组别</th><th>买入对象</th><th class="num">样本</th><th class="num">均值</th><th class="num">中位数</th><th class="num">胜率</th><th class="num">P90</th></tr></thead>
+<tbody>
+<tr>
+  <td><span class="pill p-bad">A 追涨停</span></td><td>启动日已涨停的票</td>
+  <td class="num">44</td><td class="num hl-green">−4.21%</td><td class="num hl-green">−6.61%</td>
+  <td class="num hl-green">25.0%</td><td class="num">+8.62%</td>
+</tr>
+<tr>
+  <td><span class="pill p-ok">B 低吸放量</span></td><td>启动日<b>未涨停</b>、涨幅2~7%、换手≥3%的放量票</td>
+  <td class="num">50</td><td class="num" style="color:var(--amber)">−2.03%</td><td class="num" style="color:var(--amber)">−2.14%</td>
+  <td class="num" style="color:var(--amber)">36.0%</td><td class="num">+6.21%</td>
+</tr>
+</tbody>
+</table>
+
+<div class="note good">
+  <span class="t">★ 结论二：低吸显著优于追涨 —— 这就是"买未涨的"的实证依据</span>
+  低吸组比追涨组：<b>均值高 +2.18pct、中位数高 +4.47pct、胜率高 11pct</b>。<br><br>
+  <b>为什么会这样？</b> 板块启动日已涨停的票，次日要承接的是"昨天买入者的获利盘"，
+  溢价买入 = 替别人接盘。而未涨停但同步放量的票，说明<b>资金已在布局但尚未拉升</b>，
+  次日既有跟随板块的空间，又没有获利盘压力。<br><br>
+  <span style="color:var(--fg3);font-size:12px">
+  ⚠ 样本局限（如实声明）：n=44/50，样本量偏小，且仅覆盖房地产一个板块、一段时期。
+  结论方向可信（与交易直觉一致），但具体数值不宜当作精确常数。建议后续扩到全板块全时段复核。</span>
+</div>
+
+<!-- 三、可执行方案 -->
+<h2>三、第三步：可执行的买卖点方案<span class="en">PRICE PLAN</span></h2>
+<p class="lead">
+基于上述结论，系统的选股路径改为<b>以「低吸」为主、以「强势股」为辅</b>，并对每只票计算完整的价位方案。
+</p>
+
+<h3>3.1 唯一通过风控门槛的标的</h3>
+
+<div class="trade">
+  <div class="h">
+    <div>
+      <div class="nm">华远控股 <span class="code">600743.SH</span></div>
+      <div style="font-size:12px;color:var(--fg2);margin-top:4px">
+        房地产 · 发酵期 · 路径：低吸(未涨停放量) · 候选分 5.6
+      </div>
+    </div>
+    <div style="text-align:right">
+      <div style="font-size:11px;color:var(--fg3)">盈亏比</div>
+      <div style="font-size:22px;font-weight:700;color:var(--green);font-family:'SF Mono',Consolas,monospace">2.04</div>
+    </div>
+  </div>
+
+  <div class="price-grid">
+    <div class="pbox"><div class="l">现价（9/29收盘）</div><div class="p">2.40</div></div>
+    <div class="pbox" style="border-color:#2d4a35"><div class="l">买入区间</div><div class="p" style="color:var(--green)">2.27 ~ 2.40</div></div>
+    <div class="pbox"><div class="l">止损价</div><div class="p" style="color:var(--red)">2.21</div></div>
+    <div class="pbox"><div class="l">第一止盈</div><div class="p" style="color:var(--amber)">2.59</div></div>
+    <div class="pbox"><div class="l">第二止盈</div><div class="p" style="color:var(--amber)">2.84</div></div>
+  </div>
+
+  <div style="font-size:13px;color:var(--fg2);line-height:1.9">
+    <b style="color:var(--fg)">入选理由</b>：放量 1.7×、温和上涨、换手健康、站上 MA20<br>
+    <b style="color:var(--fg)">买入触发</b>：① 回踩 2.27~2.40 且分时不破（缩量止跌）→ 买入；
+    ② 或放量（&gt;5日均量1.3倍）突破 2.42 并站稳 → 突破买入（仓位减半）<br>
+    <b style="color:var(--fg)">卖出规则</b>：① 触及 2.59 减半仓；② 触及 2.84 清仓；
+    ③ 跌破 2.21 无条件止损；④ 板块转入高潮/退潮期时不论盈亏减仓
+  </div>
+
+  <div style="margin-top:14px;padding-top:12px;border-top:1px solid #2d4a35;font-size:12px;color:var(--fg3);line-height:1.8">
+    <b style="color:var(--fg2)">价位推导逻辑</b>：<br>
+    · 买点锚定最强近端支撑「缺口下沿 @ 2.33」<br>
+    · 止损取「MA20 失守 @ 2.21」（跌破即认错）<br>
+    · 第一止盈 2.59 = 1.8×ATR（快速兑现）；第二止盈 2.84 = 3.5×ATR（让利润奔跑）
+  </div>
+</div>
+
+<h3>3.2 其余标的：为什么"不建议"</h3>
+<p style="color:var(--fg2);margin:12px 0 16px;padding-left:15px;font-size:13px">
+以下标的板块阶段可买、个股质地也不差，但<b>当前价位买进去，风险收益比不够</b>——
+即"赚 1 块要冒 1 块以上的险"。系统如实标注为观望，并给出等待价位。
+</p>
+
+<table>
+<thead><tr><th>题材</th><th>标的</th><th class="num">现价</th><th class="num">建议买入区</th><th class="num">止损</th><th class="num">第一止盈</th><th class="num">盈亏比</th><th>状态</th></tr></thead>
+<tbody>
+<tr><td>房地产</td><td>万科A</td><td class="num">4.08</td><td class="num">4.12~4.24</td><td class="num">3.69</td><td class="num">4.64</td><td class="num hl-green">0.94</td><td><span class="pill p-bad">观望</span></td></tr>
+<tr><td>房地产</td><td>滨江集团</td><td class="num">9.46</td><td class="num">9.55~9.84</td><td class="num">8.59</td><td class="num">10.79</td><td class="num hl-green">0.99</td><td><span class="pill p-bad">观望</span></td></tr>
+<tr><td>房地产</td><td>保利发展</td><td class="num">5.84</td><td class="num">5.72~5.87</td><td class="num">5.52</td><td class="num">6.15</td><td class="num hl-amber">1.29</td><td><span class="pill p-bad">观望</span></td></tr>
+<tr><td>房地产</td><td>深振业A</td><td class="num">7.62</td><td class="num">7.47~7.66</td><td class="num">7.17</td><td class="num">8.11</td><td class="num hl-amber">1.38</td><td><span class="pill p-bad">观望</span></td></tr>
+<tr><td>PCB</td><td>木林森</td><td class="num">11.87</td><td class="num">11.08~11.57</td><td class="num">10.54</td><td class="num">12.40</td><td class="num hl-amber">1.37</td><td><span class="pill p-bad">观望</span></td></tr>
+<tr><td>PCB</td><td>广合科技</td><td class="num">191.84</td><td class="num">182.3~192.7</td><td class="num">171.36</td><td class="num">210.58</td><td class="num hl-amber">1.44</td><td><span class="pill p-bad">观望</span></td></tr>
+<tr><td>PCB</td><td>超声电子</td><td class="num">24.40</td><td class="num">24.64~25.38</td><td class="num">22.21</td><td class="num">29.62</td><td class="num hl-amber">1.65</td><td><span class="pill p-bad">观望</span></td></tr>
+<tr><td>创新药</td><td>丽珠集团</td><td class="num">32.23</td><td class="num">30.18~30.99</td><td class="num">29.28</td><td class="num">32.39</td><td class="num hl-amber">1.38</td><td><span class="pill p-bad">观望</span></td></tr>
+<tr><td>创新药</td><td>康弘药业</td><td class="num">22.35</td><td class="num">21.05~21.72</td><td class="num">20.31</td><td class="num">22.86</td><td class="num hl-amber">1.37</td><td><span class="pill p-bad">观望</span></td></tr>
+</tbody>
+</table>
+
+<div class="note">
+  <span class="t">为什么涨停股（万科A / 滨江集团）盈亏比特别低？</span>
+  它们 9/29 涨停，买点被迫上移到涨停价之上的溢价区（次日才买得到），
+  而止损必须在涨停板下方 —— 一进一出就是 <b>风险敞口 ≈9%</b>。
+  要满足 2:1，止盈得要求 +18% 以上，这在 A 股是少数情况。<br><br>
+  <b>这不是计算错误，是打板战法的固有成本。</b> 系统把它如实暴露出来，
+  避免"看着涨停很热闹、实际风险收益比很差"的陷阱。若要交易这类标的，
+  正确做法是<b>等它回踩到涨停板附近再介入</b>（此时止损近、盈亏比自然改善）。
+</div>
+
+<!-- 四、方法论边界 -->
+<h2>四、必须说清的边界与局限<span class="en">LIMITATIONS</span></h2>
+
+<div class="grid g2">
+  <div class="card" style="border-left:3px solid var(--amber)">
+    <div class="k">价位不是预测</div>
+    <div class="d" style="font-size:13px;color:var(--fg2);line-height:1.8">
+      系统给的是"在哪个位置进场、错了亏多少可控"的<b>风险预算</b>。
+      没有任何方法能预测"明天一定到 2.59"。价位会随行情每日重算。
+    </div>
+  </div>
+  <div class="card" style="border-left:3px solid var(--amber)">
+    <div class="k">样本量偏小</div>
+    <div class="d" style="font-size:13px;color:var(--fg2);line-height:1.8">
+      A/B 对比 n=44/50，仅覆盖房地产一个板块一段时期。
+      方向可信（与交易直觉一致），但数值不宜当精确常数。
+    </div>
+  </div>
+  <div class="card" style="border-left:3px solid var(--amber)">
+    <div class="k">未含交易成本</div>
+    <div class="d" style="font-size:13px;color:var(--fg2);line-height:1.8">
+      回测未扣佣金/印花税/冲击成本。高频交易下实际收益会再低
+      约 0.1~0.3%/次。已实现负期望的策略扣成本后更差。
+    </div>
+  </div>
+  <div class="card" style="border-left:3px solid var(--amber)">
+    <div class="k">9/30 数据未落库</div>
+    <div class="d" style="font-size:13px;color:var(--fg2);line-height:1.8">
+      本次基准日为 <b>2026-09-29</b>——9/30 当日行情尚未结算入库，
+      因此<b>无法对上述方案做 T+1 前瞻验证</b>。验证需等数据落库后回补。
+    </div>
+  </div>
+</div>
+
+<div class="note warnc">
+  <span class="t">结论的诚实表述</span>
+  <b>「能实现」的准确含义是：</b>系统能<b>客观判定板块阶段</b>、能<b>用实证筛掉负期望的追涨</b>、
+  能<b>给出带止损止盈的可执行价位</b>、能<b>用盈亏比门槛过滤掉不值得做的交易</b>。<br>
+  <b>它做不到的是：</b>保证赚钱，或给出"确定会到"的价格。<br>
+  本次 14 个候选里只推荐 1 个 —— 这恰恰说明门槛在起作用。
+</div>
+
+<!-- 五、下一步 -->
+<h2>五、下一步<span class="en">NEXT</span></h2>
+<table>
+<thead><tr><th>优先级</th><th>事项</th><th>价值</th></tr></thead>
+<tbody>
+<tr><td><span class="pill p-bad">P0</span></td><td>扩样本复核 A/B 结论：全板块、全时段（2024 至今）</td><td>把"低吸优于追涨"从方向性结论变成可信的定量系数</td></tr>
+<tr><td><span class="pill p-warn">P1</span></td><td>方案 T+1/T+3/T+5 前瞻跟踪表</td><td>用真实行情检验买卖点的有效性，而非停留在截面</td></tr>
+<tr><td><span class="pill p-warn">P1</span></td><td>接入 caihui/ifind 情感标签做题材催化过滤</td><td>把"有个股利好"叠加到板块阶段上，提高胜率</td></tr>
+<tr><td><span class="pill p-info">P2</span></td><td>分时级买点细化（当前只有日线级）</td><td>提高实际成交价质量</td></tr>
+</tbody>
+</table>
+
+<footer>
+  <div>quant-dragon · 板块初期选股 + 买卖点方案</div>
+  <div>基准日 2026-09-29 · 生成 2026-09-30</div>
+</footer>
+
+</div>
+</body>
+</html>

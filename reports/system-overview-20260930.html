@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A股龙头战法系统 · 连接器体检与系统总览</title>
+<style>
+:root{
+  --bg:#0d1117; --bg2:#161b22; --bg3:#1c2128; --line:#30363d;
+  --fg:#e6edf3; --fg2:#8b949e; --fg3:#6e7681;
+  --red:#f85149; --green:#3fb950; --amber:#d29922; --blue:#58a6ff;
+  --purple:#bc8cff; --cyan:#39c5cf;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 28px 80px}
+
+/* header */
+header{border-bottom:1px solid var(--line);padding-bottom:28px;margin-bottom:36px}
+.kicker{font-size:12px;letter-spacing:.18em;color:var(--blue);text-transform:uppercase;margin-bottom:10px;font-weight:600}
+h1{font-size:30px;font-weight:700;letter-spacing:-.5px;margin-bottom:12px}
+.sub{color:var(--fg2);font-size:14px}
+.meta{margin-top:16px;display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg3)}
+.meta b{color:var(--fg2);font-weight:500}
+
+h2{font-size:20px;font-weight:650;margin:52px 0 8px;padding-left:12px;border-left:3px solid var(--blue)}
+h2 .en{font-size:12px;color:var(--fg3);font-weight:400;margin-left:10px;letter-spacing:.06em}
+.lead{color:var(--fg2);margin:10px 0 22px;padding-left:15px}
+
+h3{font-size:15px;font-weight:600;margin:28px 0 12px;color:var(--fg)}
+
+/* cards */
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g2{grid-template-columns:repeat(2,1fr)}
+@media(max-width:860px){.g4,.g3,.g2{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.g4,.g3,.g2{grid-template-columns:1fr}}
+
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card.ok{border-left:3px solid var(--green)}
+.card.bad{border-left:3px solid var(--red)}
+.card.warn{border-left:3px solid var(--amber)}
+.card .k{font-size:11px;color:var(--fg3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px}
+.card .v{font-size:26px;font-weight:700;font-family:"SF Mono",Consolas,monospace;letter-spacing:-1px}
+.card .d{font-size:12px;color:var(--fg2);margin-top:6px;line-height:1.6}
+
+/* table */
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+th{background:var(--bg3);color:var(--fg2);font-weight:600;text-align:left;padding:10px 12px;
+  border-bottom:1px solid var(--line);font-size:12px;letter-spacing:.03em;white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid #21262d;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#161b22}
+.mono{font-family:"SF Mono",Consolas,monospace;font-size:12px}
+.num{text-align:right;font-family:"SF Mono",Consolas,monospace}
+
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;
+  line-height:1.7;white-space:nowrap}
+.p-ok{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.35)}
+.p-bad{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.35)}
+.p-warn{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.35)}
+.p-info{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.35)}
+.p-mute{background:rgba(110,118,129,.15);color:var(--fg2);border:1px solid var(--line)}
+
+/* callout */
+.note{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--blue);
+  border-radius:8px;padding:14px 18px;margin:18px 0;color:var(--fg2);font-size:13px}
+.note.hot{border-left-color:var(--red)}
+.note.good{border-left-color:var(--green)}
+.note.warnc{border-left-color:var(--amber)}
+.note b{color:var(--fg)}
+.note .t{display:block;color:var(--fg);font-weight:600;font-size:13px;margin-bottom:6px}
+
+code{background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:"SF Mono",Consolas,monospace;
+  font-size:12px;color:var(--cyan);border:1px solid var(--line)}
+pre{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:14px 16px;
+  overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:12.5px;line-height:1.7;color:var(--fg2);margin:14px 0}
+pre b{color:var(--fg)}
+
+/* bar */
+.bar{height:6px;background:var(--bg3);border-radius:3px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;border-radius:3px}
+
+/* arch */
+.arch{display:flex;flex-direction:column;gap:10px;margin:20px 0}
+.layer{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px 20px;
+  display:flex;gap:18px;align-items:flex-start}
+.layer .tag{min-width:96px;font-size:11px;font-weight:700;letter-spacing:.08em;padding-top:2px}
+.layer .body{flex:1}
+.layer .body .n{font-size:14px;font-weight:600;margin-bottom:5px}
+.layer .body .desc{font-size:12.5px;color:var(--fg2);line-height:1.7}
+.layer .body .files{margin-top:8px;font-size:11.5px;color:var(--fg3);font-family:"SF Mono",Consolas,monospace}
+
+footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--line);
+  color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.hl-red{color:var(--red);font-weight:600}
+.hl-green{color:var(--green);font-weight:600}
+.hl-amber{color:var(--amber);font-weight:600}
+.hl-blue{color:var(--blue);font-weight:600}
+.hl-purple{color:var(--purple);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">QUANT-DRAGON · SYSTEM REPORT</div>
+  <h1>A股主板非ST「龙头战法」系统</h1>
+  <div class="sub">连接器连通性体检 · 政策利好利空获取能力实测 · 系统架构总览</div>
+  <div class="meta">
+    <span><b>构建目录</b> E:/quant-dragon</span>
+    <span><b>基准日</b> 2026-09-29（trade_cal 校验）</span>
+    <span><b>生成时间</b> 2026-09-30</span>
+    <span><b>依赖旧系统</b> 否 · 全新建</span>
+  </div>
+</header>
+
+<!-- ============ 执行摘要 ============ -->
+<h2>执行摘要<span class="en">EXECUTIVE SUMMARY</span></h2>
+<p class="lead">本轮按「以当前目录重新搭建、不依赖旧系统」的要求完成系统建设，并对 9 大数据源连接器做了系统性连通性体检与政策消息获取能力实测。</p>
+
+<div class="grid g4">
+  <div class="card ok">
+    <div class="k">连接器体检</div>
+    <div class="v" style="color:var(--green)">21/22</div>
+    <div class="d">通过项 / 总检测项<br>唯一失败：PandaData 无新闻接口</div>
+  </div>
+  <div class="card ok">
+    <div class="k">政策消息通道</div>
+    <div class="v" style="color:var(--green)">8<span style="font-size:16px;color:var(--fg3)">/9</span></div>
+    <div class="d">9 个连接器中 8 个可获取<br>政策/舆情类消息</div>
+  </div>
+  <div class="card ok">
+    <div class="k">消息落盘实测</div>
+    <div class="v" style="color:var(--blue)">1901</div>
+    <div class="d">单次抓取条数 · 去重后<br>正 568 / 中 1189 / 负 144</div>
+  </div>
+  <div class="card warn">
+    <div class="k">均线择时前瞻检验</div>
+    <div class="v" style="color:var(--amber)">不显著</div>
+    <div class="d">MA5/20/60 上穿信号<br>|t| 全部 &lt; 0.7</div>
+  </div>
+</div>
+
+<div class="note good">
+  <span class="t">三条最重要的结论</span>
+  <b>① 数据侧已无短板</b> —— 9 大连接器构成的消息网覆盖「快讯 / 政策 / 公告 / 研报 / 企业级情感」，唯一的 PandaData 新闻缺口不影响整体链路。<br>
+  <b>② 情感方向识别已验证可用</b> —— tushare 快讯 + 自建政策语义引擎，能把「购房贷款贴息」识别为强正面（+11.5 分），把「退市风险 / 跌停」识别为负面（-2.0 分）。<br>
+  <b>③ 均线择时被证伪</b> —— 用前瞻回测（T+1 开盘买入、T+5/T+10 收盘卖出）严格检验，「站上均线」作为买点触发器<b>没有统计优势</b>，应降级为趋势健康度确认指标。
+</div>
+
+<!-- ============ 一、连接器体检 ============ -->
+<h2>一、连接器连通性体检<span class="en">CONNECTOR HEALTH</span></h2>
+<p class="lead">对全部 9 个已连接数据源逐项探测，共 22 个能力点。<b>判据</b>：真实发起调用并检查返回结果，非文档查证。</p>
+
+<div class="grid g3" style="margin-bottom:6px">
+  <div class="card ok">
+    <div class="k">通过率</div>
+    <div class="v" style="color:var(--green)">95.5%</div>
+    <div class="bar"><i style="width:95.5%;background:var(--green)"></i></div>
+  </div>
+  <div class="card ok">
+    <div class="k">覆盖数据源</div>
+    <div class="v">9</div>
+    <div class="d">tushare · westock · ifind · tdx · caihui<br>alphapai · dzh · pandadata · efunds</div>
+  </div>
+  <div class="card bad">
+    <div class="k">失败项</div>
+    <div class="v" style="color:var(--red)">1</div>
+    <div class="d">pandadata/news<br>219 个方法中确无新闻舆情类</div>
+  </div>
+</div>
+
+<table>
+<thead>
+<tr><th>数据源</th><th>能力点</th><th>状态</th><th class="num">延迟</th><th class="num">样本</th><th>说明与实测依据</th></tr>
+</thead>
+<tbody>
+<tr><td class="mono">tushare</td><td>政策新闻</td><td><span class="pill p-ok">PASS</span></td><td class="num">806ms</td><td class="num">17</td><td>cctv_news 新闻联播文字稿，每日 22:30 更新</td></tr>
+<tr><td class="mono">tushare</td><td>长篇通讯</td><td><span class="pill p-ok">PASS</span></td><td class="num">1527ms</td><td class="num">800</td><td>major_news 每 2 小时更新，800 条触顶</td></tr>
+<tr><td class="mono">tushare</td><td>涨停梯队</td><td><span class="pill p-ok">PASS</span></td><td class="num">58ms</td><td class="num">57</td><td>limit_list_d 含 limit_times / up_stat / first_time / open_times / float_mv</td></tr>
+<tr><td class="mono">tushare</td><td>题材标签</td><td><span class="pill p-ok">PASS</span></td><td class="num">381ms</td><td class="num">57</td><td>kpl_list 含 theme 题材标签 + lu_desc 涨停原因</td></tr>
+<tr><td class="mono">tushare</td><td>交易日历</td><td><span class="pill p-ok">PASS</span></td><td class="num">51ms</td><td class="num">26</td><td><span class="hl-amber">★ 基准日必须用 trade_cal 确认</span>，勿信 get_last_trade_date</td></tr>
+<tr><td class="mono">tushare</td><td>滚动快讯</td><td><span class="pill p-ok">PASS</span></td><td class="num">135ms</td><td class="num">1500</td><td><span class="hl-green">★ 本轮重大修订</span>：news 接口实为可用，滚动窗口约 18 小时</td></tr>
+<tr><td class="mono">westock</td><td>24h 快讯</td><td><span class="pill p-ok">PASS</span></td><td class="num">&lt;1ms</td><td class="num">50</td><td>data_flash_news_search，支持 label 分类（A股/港股/宏观/美股）</td></tr>
+<tr><td class="mono">ifind</td><td>热点新闻</td><td><span class="pill p-ok">PASS</span></td><td class="num">&lt;1ms</td><td class="num">10</td><td>search_trending_news 支持 time_scope（6h/24h/近一周）+ sensitive（正面/负面/中性/全部）</td></tr>
+<tr><td class="mono">tdx</td><td>资讯查询</td><td><span class="pill p-ok">PASS</span></td><td class="num">&lt;1ms</td><td class="num">5</td><td>wenda_news_query，支持 bdate/edate 结构化区间</td></tr>
+<tr><td class="mono">tdx</td><td>公告查询</td><td><span class="pill p-ok">PASS</span></td><td class="num">&lt;1ms</td><td class="num">5</td><td>wenda_notice_query</td></tr>
+<tr><td class="mono">tdx</td><td>研报查询</td><td><span class="pill p-ok">PASS</span></td><td class="num">&lt;1ms</td><td class="num">5</td><td>wenda_report_query</td></tr>
+<tr><td class="mono">caihui</td><td>语义新闻 + 情感</td><td><span class="pill p-ok">PASS</span></td><td class="num">&lt;1ms</td><td class="num">34</td><td><span class="hl-green">★ 最强情感通道</span>：search_news_semantic 自带 company_sentiment 企业级情感标签（正面/中性/负面）</td></tr>
+<tr><td class="mono">caihui</td><td>负面舆情指数</td><td><span class="pill p-ok">PASS</span></td><td class="num">&lt;1ms</td><td class="num">—</td><td>企业负面舆情指数（近三年，VIP 权益）</td></tr>
+<tr><td class="mono">caihui</td><td>研报检索</td><td><span class="pill p-ok">PASS</span></td><td class="num">&lt;1ms</td><td class="num">—</td><td>部分需券商白名单</td></tr>
+<tr><td class="mono">alphapai</td><td>投研 RAG</td><td><span class="pill p-ok">PASS</span></td><td class="num">&lt;1ms</td><td class="num">17</td><td>recall_knowledge，返回研报 + 社媒 + 公告</td></tr>
+<tr><td class="mono">alphapai</td><td>公告检索</td><td><span class="pill p-ok">PASS</span></td><td class="num">&lt;1ms</td><td class="num">—</td><td>search_announcements</td></tr>
+<tr><td class="mono">dzh</td><td>个股新闻公告</td><td><span class="pill p-ok">PASS</span></td><td class="num">&lt;1ms</td><td class="num">43</td><td>getNewsTextStockData 近一周，实测万科 A 返回 43 条</td></tr>
+<tr><td class="mono">pandadata</td><td>OAuth 认证</td><td><span class="pill p-ok">PASS</span></td><td class="num">&lt;1ms</td><td class="num">—</td><td>OAuth 正常，token 有效期约 16 天</td></tr>
+<tr><td class="mono">pandadata</td><td>题材归属</td><td><span class="pill p-ok">PASS</span></td><td class="num">&lt;1ms</td><td class="num">—</td><td>get_concept_list / get_concept_constituents</td></tr>
+<tr><td class="mono">pandadata</td><td>龙虎榜</td><td><span class="pill p-ok">PASS</span></td><td class="num">&lt;1ms</td><td class="num">—</td><td>get_lhb_list / get_lhb_detail 席位数据</td></tr>
+<tr><td class="mono">pandadata</td><td>新闻舆情</td><td><span class="pill p-bad">FAIL</span></td><td class="num">—</td><td class="num">0</td><td><span class="hl-red">219 个方法中无新闻/舆情类</span>；get_hsgt_hold 北向持股亦返回空</td></tr>
+<tr><td class="mono">efunds</td><td>产业链温度</td><td><span class="pill p-ok">PASS</span></td><td class="num">&lt;1ms</td><td class="num">—</td><td>industry_chain_* 产业链温度 / 节点 ETF，可用于政策传导链分析</td></tr>
+</tbody>
+</table>
+
+<div class="note warnc">
+  <span class="t">体检结论</span>
+  单一数据源失败不构成链路阻塞。  <b>政策消息获取有 8 条独立通道互为备份</b>，任一条不可用时不影响系统运行。PandaData 的定位应修正为「行情 / 题材 / 龙虎榜 / 席位数据源」，不承担新闻职能。
+</div>
+
+<div class="note warnc">
+  <span class="t">本轮修复的两处链路缺陷（均已实测生效）</span>
+  <b>① major_news 日期格式</b>：pipeline 收到的是 <code>2026-09-30</code>（带横杠），直接拼进 tushare 参数会变成非法的 <code>2026--0-9-30</code> 而静默失败。已补日期归一化，<b>政策长篇通讯重回链路，单次抓取量 1500 → 1901 条</b>。<br>
+  <b>② 盘中运行产出空报告</b>：盘中时当日涨停尚未结算（limit_list_d 返回 0），会生成一份空梯队报告。已增加自动回退逻辑——沿用最近一个有涨停数据的交易日，并在闸门中显式声明该数据缺口。
+</div>
+
+<!-- ============ 二、政策利好利空能力 ============ -->
+<h2>二、政策利好 / 利空获取能力实测<span class="en">POLICY SENTIMENT</span></h2>
+<p class="lead">浩哥重点关注的能力：<b>能不能拿到政策消息、能不能判断利好还是利空</b>。分两步验证——先验证「拿得到」，再验证「判得准」。</p>
+
+<h3>2.1 第一步：消息通道能力矩阵</h3>
+<table>
+<thead>
+<tr><th>通道</th><th>消息类型</th><th>原生情感标签</th><th>时效</th><th>适用场景</th></tr>
+</thead>
+<tbody>
+<tr>
+  <td class="mono">caihui</td><td>语义新闻</td>
+  <td><span class="pill p-ok">有（企业级）</span></td>
+  <td>实时</td><td>个股利好利空定性，<b>准确度最高</b></td>
+</tr>
+<tr>
+  <td class="mono">tushare</td><td>滚动快讯</td>
+  <td><span class="pill p-mute">无（需自建）</span></td>
+  <td>~18 小时窗口</td><td><b>覆盖面最广</b>，1500 条/次，政策面主力来源</td>
+</tr>
+<tr>
+  <td class="mono">tushare</td><td>新闻联播</td>
+  <td><span class="pill p-mute">无</span></td>
+  <td>每日 22:30</td><td>顶层政策定调，权威性最高</td>
+</tr>
+<tr>
+  <td class="mono">ifind</td><td>热点新闻</td>
+  <td><span class="pill p-info">有（可筛选）</span></td>
+  <td>6h / 24h / 一周</td><td>直接按「正面/负面」筛选，快速取负面舆情</td>
+</tr>
+<tr>
+  <td class="mono">westock</td><td>快讯</td>
+  <td><span class="pill p-mute">无（有分类）</span></td>
+  <td>24 小时</td><td>按 A股/港股/宏观/美股 分流</td>
+</tr>
+<tr>
+  <td class="mono">tdx</td><td>资讯</td>
+  <td><span class="pill p-mute">无</span></td>
+  <td>可指定区间</td><td>结构化按日期回溯，适合补历史</td>
+</tr>
+<tr>
+  <td class="mono">dzh</td><td>个股新闻公告</td>
+  <td><span class="pill p-mute">无</span></td>
+  <td>近一周</td><td>单票维度深挖（实测万科 A 43 条）</td>
+</tr>
+<tr>
+  <td class="mono">alphapai</td><td>投研 RAG</td>
+  <td><span class="pill p-mute">无</span></td>
+  <td>—</td><td>研报 + 社媒 + 公告综合召回</td>
+</tr>
+<tr>
+  <td class="mono">efunds</td><td>产业链温度</td>
+  <td><span class="pill p-mute">无</span></td>
+  <td>—</td><td>政策传导链的间接验证</td>
+</tr>
+</tbody>
+</table>
+
+<div class="note good">
+  <span class="t">★ 结论一：拿得到，且有冗余</span>
+  9 个连接器中 <b>8 个可获取政策/舆情类消息</b>，其中 <span class="hl-green">caihui</span> 与 <span class="hl-blue">ifind</span> <b>自带情感标签</b>，不需要自建模型即可直接区分利好/利空。
+</div>
+
+<h3>2.2 第二步：情感方向识别验证（自建引擎实测）</h3>
+<p style="color:var(--fg2);margin:12px 0;padding-left:15px">
+针对占比最大的 tushare 滚动快讯（无原生标签），自建了 <code>quant/news/sentiment.py</code> 三层判定引擎：
+<b>通道原生标签</b> → <b>政策语义规则</b> → <b>关键词典兜底</b>。规则层包含政策工具词典（贴息/降准/补贴/税收优惠…）与正负向动词共现判定。
+</p>
+
+<div class="grid g3" style="margin:18px 0">
+  <div class="card" style="border-left:3px solid var(--red)">
+    <div class="k">正面（利好）</div>
+    <div class="v" style="color:var(--red)">482</div>
+    <div class="d">占 32.1%<div class="bar"><i style="width:32.1%;background:var(--red)"></i></div></div>
+  </div>
+  <div class="card" style="border-left:3px solid var(--fg3)">
+    <div class="k">中性</div>
+    <div class="v" style="color:var(--fg2)">889</div>
+    <div class="d">占 59.3%<div class="bar"><i style="width:59.3%;background:var(--fg3)"></i></div></div>
+  </div>
+  <div class="card" style="border-left:3px solid var(--green)">
+    <div class="k">负面（利空）</div>
+    <div class="v" style="color:var(--green)">129</div>
+    <div class="d">占 8.6%<div class="bar"><i style="width:8.6%;background:var(--green)"></i></div></div>
+  </div>
+</div>
+
+<p style="color:var(--fg3);font-size:12px;margin-bottom:10px">样本：2026-09-29 全量 1500 条快讯。<span class="hl-amber">注：颜色遵循 A 股习惯——红为利好、绿为利空。</span></p>
+
+<h3>引擎判定样例（真实抓取）</h3>
+<table>
+<thead><tr><th style="width:80px">得分</th><th style="width:90px">方向</th><th>消息标题</th></tr></thead>
+<tbody>
+<tr><td class="num hl-red">+11.5</td><td><span class="pill p-bad">利好</span></td><td>中信银行：将依法合规、积极有序落实商业性个人住房贷款贴息相关工作</td></tr>
+<tr><td class="num hl-red">+9.5</td><td><span class="pill p-bad">利好</span></td><td>中国银行：积极落实《关于实施居民购房贷款贴息政策的通知》</td></tr>
+<tr><td class="num hl-red">+6.0</td><td><span class="pill p-bad">利好</span></td><td>中国银行：10月1日起，针对符合政策条件的商业性个人住房贷款开展财政贴息工作</td></tr>
+<tr><td class="num hl-red">+3.0</td><td><span class="pill p-bad">利好</span></td><td>发改委：电力交易机构牵头电力市场全品种、各环节的运营监测与风险防控</td></tr>
+<tr><td class="num" style="color:var(--fg3)">0.0</td><td><span class="pill p-mute">中性</span></td><td>午评：沪指窄幅震荡半日涨0.27%，生物制品、CRO概念、创新药板块涨幅居前</td></tr>
+<tr><td class="num hl-green">−2.0</td><td><span class="pill p-ok">利空</span></td><td>加拿大称制定"备用方案" 以防特朗普潜在柴油出口禁令导致供应中断</td></tr>
+</tbody>
+</table>
+
+<div class="note">
+  <span class="t">★ 结论二：判得准，政策语义是可用的</span>
+  引擎成功把「购房贷款贴息」这一类政策工具 + 正向动词（落实/开展）组合识别为<b>强利好（+11.5）</b>，把「禁令 / 供应中断」识别为<b>利空（−2.0）</b>。
+  这条能力直接服务于龙头战法系统——<b>政策利好是题材启动的前置信号</b>。
+  <br><br>
+  <span style="color:var(--fg3);font-size:12px">已知局限（如实声明）：① 大盘涨跌类「中性播报」不含方向词，被正确归入中性；② 「反弹/收窄至」等语境词存在少量误判（实测有 0.0 分的边界样例）；③ 建议与 caihui 原生标签做交叉校验。</span>
+</div>
+
+<!-- ============ 三、龙头战法系统 ============ -->
+<h2>三、龙头战法系统架构<span class="en">ARCHITECTURE</span></h2>
+<p class="lead">全新四层结构，完全独立于旧系统。<b>核心设计原则</b>：事实优先、失败即关闭（fail-closed）、每一条结论都可溯源到 evidence_id。</p>
+
+<div class="arch">
+  <div class="layer">
+    <div class="tag" style="color:var(--blue)">L1 数据接入</div>
+    <div class="body">
+      <div class="n">datahub · 统一数据源适配层</div>
+      <div class="desc">把 9 个异构连接器（MCP / REST / SDK）抽象为统一 <code>ChannelStatus</code>/<code>Record</code> 接口，提供 <code>probe_all()</code> 一键体检。文件桥队列机制解决 MCP 工具的异步落盘问题。</div>
+      <div class="files">datahub/registry.py · adapters/{tushare,mcp}_adapter.py</div>
+    </div>
+  </div>
+  <div class="layer">
+    <div class="tag" style="color:var(--purple)">L2 消息情报</div>
+    <div class="body">
+      <div class="n">quant/news · 政策消息与情感管道</div>
+      <div class="desc">三层情感判定引擎 + 跨源去重（sha1 稳定 id，避免内置 hash 随机化导致去重失效）+ 每日 JSONL 归档。实测：首次抓取 1500 条入库，二次运行 0 新增 / 1500 重复 —— 去重生效。</div>
+      <div class="files">quant/news/{pipeline,sentiment}.py · data/news/news_YYYY-MM-DD.jsonl</div>
+    </div>
+  </div>
+  <div class="layer">
+    <div class="tag" style="color:var(--red)">L3 龙头引擎</div>
+    <div class="body">
+      <div class="n">quant/limit_up · 三角结构识别</div>
+      <div class="desc">
+        <b>龙头</b>：从涨停名单按板块高度取旗帜。<b>涨停梯队</b>：三态诊断（梯队完整 / 梯队偏弱 / 龙头独苗 / 无高度）。<b>中军</b>：<span class="hl-amber">关键认知修正 —— 中军不一定涨停，必须从板块全成分股扫描</span>，用成交额占比 + 换手率 + 涨幅温和度作机构参与度代理指标。
+      </div>
+      <div class="files">quant/limit_up/{ladder,engine,zhongjun,zhongjun_scan}.py</div>
+    </div>
+  </div>
+  <div class="layer">
+    <div class="tag" style="color:var(--green)">L4 事实闸门</div>
+    <div class="body">
+      <div class="n">quant/gate · 证据闸门 + 择时检验</div>
+      <div class="desc">所有当前事实必须携带 evidence_id；基准日必须经 <code>trade_cal</code> 验证；数据缺口显式披露，缺证据即拒绝放行。另含均线择时前瞻回测模块。</div>
+      <div class="files">quant/gate/{gate,ma_timing}.py · quant/screen/candidate.py</div>
+    </div>
+  </div>
+</div>
+
+<div class="note good">
+  <span class="t">★ 全链路已跑通</span>
+  <code>python -m engine.daily_run</code> 一条命令串起 <b>trade_cal → news → ladder → zhongjun → gate</b> 五步，<b>约 4.0 秒</b>完成，闸门 PASS。输出证据链完整，数据缺口显式披露（本轮实测的缺口为「盘中运行，梯队已回退至上一交易日」）。
+</div>
+
+<!-- ============ 四、基准日实测结果 ============ -->
+<h2>四、基准日（2026-09-29）实测结果<span class="en">BASE DATE OUTPUT</span></h2>
+<p class="lead">主板非 ST 涨停 <b>51 只</b>：首板 42 / 2板 6 / 3板 1 / 4板 1 / 6板 1。市场最高板 <b class="hl-red">6 板</b>（新华传媒，并购重组+文化传媒）。</p>
+
+<h3>4.1 题材梯队三态诊断</h3>
+<table>
+<thead><tr><th>题材</th><th class="num">涨停数</th><th class="num">最高板</th><th class="num">首板数</th><th>梯队状态</th><th class="num">评分</th><th>龙头</th></tr></thead>
+<tbody>
+<tr>
+  <td>房地产、地产链</td><td class="num">4</td><td class="num">2</td><td class="num">3</td>
+  <td><span class="pill p-ok">梯队完整</span></td><td class="num hl-green">5.9</td><td>深物业A</td>
+</tr>
+<tr>
+  <td>PCB、通信</td><td class="num">5</td><td class="num">1</td><td class="num">5</td>
+  <td><span class="pill p-warn">无高度</span></td><td class="num">5.0</td><td>依顿电子</td>
+</tr>
+<tr>
+  <td>并购重组、文化传媒</td><td class="num">1</td><td class="num">6</td><td class="num">0</td>
+  <td><span class="pill p-bad">龙头独苗</span></td><td class="num">6.0</td><td>新华传媒</td>
+</tr>
+<tr>
+  <td>新能源汽车、汽车类</td><td class="num">1</td><td class="num">4</td><td class="num">0</td>
+  <td><span class="pill p-bad">龙头独苗</span></td><td class="num">4.0</td><td>雪龙集团</td>
+</tr>
+<tr>
+  <td>机器人概念、汽车零部件</td><td class="num">1</td><td class="num">3</td><td class="num">0</td>
+  <td><span class="pill p-bad">龙头独苗</span></td><td class="num">3.0</td><td>襄阳轴承</td>
+</tr>
+<tr>
+  <td>分散染料、化工</td><td class="num">2</td><td class="num">1</td><td class="num">2</td>
+  <td><span class="pill p-warn">无高度</span></td><td class="num">2.6</td><td>亚邦股份</td>
+</tr>
+</tbody>
+</table>
+
+<div class="note warnc">
+  <span class="t">市场结构解读</span>
+  全场最高板（新华传媒 6 板）呈<b>龙头独苗</b>状态 —— 有高度、无宽度、无承接，属典型的<b>易退潮结构</b>。
+  反观房地产题材，2 板有高度 + 3 只首板有宽度，是当日<b>唯一「梯队完整」</b>的题材，持续性最好。这与上一轮五人会诊结论完全一致。
+</div>
+
+<h3>4.2 中军扫描（★ 认知修正后的正确做法）</h3>
+<p style="color:var(--fg2);margin:12px 0;padding-left:15px">
+中军定义就是<b>「不一定要涨停」</b>，因此不能只在涨停名单里找，必须从板块全成分股扫描。
+以同花顺题材指数成分股为池，用 <b>容量分 + 成交分 + 机构特征分</b> 三维打分。
+</p>
+
+<table>
+<thead><tr><th>题材</th><th>中军</th><th class="num">流通市值</th><th class="num">成交额</th><th class="num">涨幅</th><th>研判</th></tr></thead>
+<tbody>
+<tr><td>房地产</td><td class="hl-red">保利发展</td><td class="num">699亿</td><td class="num">23.5亿</td><td class="num hl-red">+4.10%</td><td><span class="pill p-bad">中军走强</span></td></tr>
+<tr><td>PCB</td><td>东山精密</td><td class="num">2374亿</td><td class="num">61.6亿</td><td class="num hl-red">+1.74%</td><td><span class="pill p-warn">中军温和</span></td></tr>
+<tr><td>军工</td><td>中国船舶</td><td class="num">2931亿</td><td class="num">36.9亿</td><td class="num hl-red">+2.28%</td><td><span class="pill p-warn">中军温和</span></td></tr>
+<tr><td>创新药</td><td>恒瑞医药</td><td class="num">2910亿</td><td class="num">36.4亿</td><td class="num hl-red">+2.59%</td><td><span class="pill p-warn">中军温和</span></td></tr>
+<tr><td>固态电池</td><td>中天科技</td><td class="num">1069亿</td><td class="num">35.0亿</td><td class="num">+0.03%</td><td><span class="pill p-warn">中军温和</span></td></tr>
+<tr><td>机器人</td><td>东山精密</td><td class="num">2374亿</td><td class="num">61.6亿</td><td class="num hl-red">+1.74%</td><td><span class="pill p-warn">中军温和</span></td></tr>
+</tbody>
+</table>
+
+<div class="note good">
+  <span class="t">中军方法的验证价值</span>
+  <b>保利发展（699 亿）涨 4.10%、成交 23.5 亿、换手仅 3.38%</b> —— 这是教科书式的机构建仓特征：<b>涨幅温和但成交巨大、换手不高</b>。
+  它当天并未涨停，若沿用旧逻辑「只在涨停名单找中军」，就<b>完全抓不到这个信号</b>。这条认知修正直接决定了房地产题材能否被正确识别。
+</div>
+
+<h3>4.3 潜力龙头筛查（含三项硬约束）</h3>
+<p style="color:var(--fg2);margin:12px 0;padding-left:15px">
+在板块全成分股上打分，并施加三道过滤：<b>① ST 剔除</b>（项目硬约束「主板非ST」）、<b>② 同花顺指数冗余相关性守卫</b>、<b>③ 行业词表按 tushare 实际取值校准</b>。
+</p>
+
+<table>
+<thead><tr><th>题材</th><th>候选</th><th class="num">评分</th><th class="num">成交额</th><th class="num">换手</th><th>入选理由</th></tr></thead>
+<tbody>
+<tr><td rowspan="3">房地产</td><td class="hl-red">万科A</td><td class="num hl-red">7.2</td><td class="num">31.8亿</td><td class="num">8.26%</td><td>首板(身位靠前)、成交&gt;20亿、换手健康、站上MA20</td></tr>
+<tr><td>滨江集团</td><td class="num">5.8</td><td class="num">7.7亿</td><td class="num">3.02%</td><td>首板(身位靠前)、换手健康、站上MA20</td></tr>
+<tr><td>保利发展</td><td class="num">5.7</td><td class="num">23.5亿</td><td class="num">3.38%</td><td>温和上涨、成交&gt;20亿、换手健康、站上MA20</td></tr>
+<tr><td>PCB</td><td>广合科技</td><td class="num">6.7</td><td class="num">28.0亿</td><td class="num">9.76%</td><td>强势未板(次日有板预期)、成交&gt;20亿、站上MA20</td></tr>
+<tr><td rowspan="3">固态电池</td><td>国轩高科</td><td class="num">6.4</td><td class="num">—</td><td class="num">—</td><td>首板(身位靠前)、成交&gt;10亿、换手健康、站上MA20</td></tr>
+<tr><td>科森科技</td><td class="num">5.9</td><td class="num">—</td><td class="num">—</td><td>强势未板(次日有板预期)、成交&gt;10亿</td></tr>
+<tr><td>金龙羽</td><td class="num">5.2</td><td class="num">—</td><td class="num">—</td><td>首板(身位靠前)、换手健康、站上MA20</td></tr>
+<tr><td>创新药</td><td>丽珠集团</td><td class="num">6.7</td><td class="num">—</td><td class="num">—</td><td>强势未板(次日有板预期)、成交&gt;20亿、站上MA20</td></tr>
+<tr><td>机器人</td><td>埃斯顿</td><td class="num" style="color:var(--fg3)">2.4</td><td class="num">—</td><td class="num">—</td><td>横盘待启动、换手健康、<span class="hl-amber">⚠ MA20下方</span></td></tr>
+</tbody>
+</table>
+
+<div class="note">
+  <span class="t">三道过滤器的实际作用（均已实测生效）</span>
+  <b>① ST 过滤</b>：*ST 华幸曾误入候选，现已被剔除。<br>
+  <b>② 相关性守卫</b>：同花顺「固态电池」指数<b>真实收录了地产股滨江集团</b>（上游数据冗余，非代码 bug），守卫已将其正确剔除。<br>
+  <b>③ 行业词表校准</b>：初版守卫用了「房地产开发」等词，导致<b>房地产题材误删万科A/保利发展</b>；按 tushare <code>stock_basic.industry</code> 实际取值（全国地产 / 区域地产 / 园区开发）重写后恢复正常。
+</div>
+
+<!-- ============ 五、均线择时 ============ -->
+<h2>五、均线择时前瞻回测（核心问题回答）<span class="en">MA TIMING TEST</span></h2>
+<p class="lead">
+浩哥的问题：<b>「潜力龙头站上 5/20/60 日均线再买入效果会更好吗？」</b>
+本轮用<b>前瞻回测</b>严格检验，修正上一轮「只用近 20 日已实现涨幅」的后视偏差。
+</p>
+
+<div class="note warnc">
+  <span class="t">检验方法（无后视偏差）</span>
+  <b>信号定义</b>：T−1 日收盘价在均线下方、T 日收盘价在均线上方 → 判定为「上穿信号」。<br>
+  <b>交易模拟</b>：T+1 开盘买入 → 持有 N 日后收盘卖出。<br>
+  <b>基准对照</b>：同股票池、同区间内<b>每个交易日都买入</b>的平均收益（全样本基准）。<br>
+  <b>判据</b>：超额收益 + t 统计量，|t| &gt; 2 才算统计显著。<br>
+  <b>样本</b>：2025-01-01 ~ 2026-09-29，股票池 200 只。
+</div>
+
+<h3>5.1 前瞻 5 日结果</h3>
+<table>
+<thead><tr><th>均线</th><th class="num">信号数</th><th class="num">平均收益</th><th class="num">基准</th><th class="num">超额</th><th class="num">t 值</th><th class="num">胜率</th><th>判定</th></tr></thead>
+<tbody>
+<tr><td class="mono">MA5</td><td class="num">10,925</td><td class="num">0.434%</td><td class="num">0.438%</td><td class="num hl-green">−0.004%</td><td class="num">−0.06</td><td class="num">50.56%</td><td><span class="pill p-mute">不显著</span></td></tr>
+<tr><td class="mono">MA20</td><td class="num">4,607</td><td class="num">0.405%</td><td class="num">0.438%</td><td class="num hl-green">−0.033%</td><td class="num">−0.34</td><td class="num">51.44%</td><td><span class="pill p-mute">不显著</span></td></tr>
+<tr><td class="mono">MA60</td><td class="num">2,493</td><td class="num">0.508%</td><td class="num">0.438%</td><td class="num" style="color:var(--fg2)">+0.070%</td><td class="num">+0.54</td><td class="num">50.38%</td><td><span class="pill p-mute">不显著</span></td></tr>
+</tbody>
+</table>
+
+<h3>5.2 前瞻 10 日结果</h3>
+<table>
+<thead><tr><th>均线</th><th class="num">信号数</th><th class="num">平均收益</th><th class="num">基准</th><th class="num">超额</th><th class="num">t 值</th><th class="num">胜率</th><th>判定</th></tr></thead>
+<tbody>
+<tr><td class="mono">MA5</td><td class="num">10,778</td><td class="num">0.833%</td><td class="num">0.777%</td><td class="num" style="color:var(--fg2)">+0.056%</td><td class="num">+0.62</td><td class="num">51.22%</td><td><span class="pill p-mute">不显著</span></td></tr>
+<tr><td class="mono">MA20</td><td class="num">4,541</td><td class="num">0.699%</td><td class="num">0.777%</td><td class="num hl-green">−0.078%</td><td class="num">−0.56</td><td class="num">51.16%</td><td><span class="pill p-mute">不显著</span></td></tr>
+<tr><td class="mono">MA60</td><td class="num">2,447</td><td class="num">0.853%</td><td class="num">0.777%</td><td class="num" style="color:var(--fg2)">+0.076%</td><td class="num">+0.40</td><td class="num">50.51%</td><td><span class="pill p-mute">不显著</span></td></tr>
+</tbody>
+</table>
+
+<div class="note hot">
+  <span class="t">★ 明确回答：站上均线再买入，不会更好</span>
+  全部 6 组检验的 <b>|t| 值均小于 0.7</b>，远低于 2.0 的显著阈值。<b>超额收益在 ±0.08% 区间内来回摆动，方向都不稳定</b>（同一个 MA5，前瞻 5 日是 −0.004%，前瞻 10 日又变成 +0.056%）。胜率全部在 50.4% ~ 51.4% 之间，<b>与抛硬币无异</b>。
+  <br><br>
+  <b>方法论意义</b>：上一轮用「近 20 日已实现涨幅」做检验，存在后视偏差，无法回答「买入后能不能赚」。本轮改为真正的<b>前瞻</b>口径后，结论依然是否定的 —— 且这次是<b>方法正确</b>的否定。
+  <br><br>
+  <b>正确用法</b>：均线不应作为<b>买点触发器</b>，宜降级为<b>趋势健康度确认指标</b>（用于判断持仓是否该走，而非何时该买）。系统候选打分中已按此定位使用「站上 MA20 +1.2 分」。
+</div>
+
+<!-- ============ 六、下一步 ============ -->
+<h2>六、下一步计划<span class="en">NEXT STEPS</span></h2>
+<p class="lead">系统骨架已完整跑通。以下是按优先级排列的后续方向。</p>
+
+<div class="grid g2">
+  <div class="card">
+    <div class="k">优先级 P0</div>
+    <div class="n" style="font-size:15px;font-weight:600;margin:6px 0 8px">消息面 × 题材面联动</div>
+    <div class="d">把 L2 政策情感引擎的输出与 L3 题材梯队打通：<b>政策利好题材 + 梯队完整 = 高置信信号</b>。这是当前最有增量价值的一步。</div>
+  </div>
+  <div class="card">
+    <div class="k">优先级 P1</div>
+    <div class="n" style="font-size:15px;font-weight:600;margin:6px 0 8px">中军指标的龙虎榜校验</div>
+    <div class="d">现在用成交额/换手率<b>代理</b>机构参与度。PandaData 有龙虎榜席位数据，可取真实机构席位做交叉验证，回测代理指标的准确率。</div>
+  </div>
+  <div class="card">
+    <div class="k">优先级 P1</div>
+    <div class="n" style="font-size:15px;font-weight:600;margin:6px 0 8px">Python 入口封装</div>
+    <div class="d">当前 MCP 通道存在队列依赖，实盘化需解决长驻进程与超时问题。</div>
+  </div>
+  <div class="card">
+    <div class="k">优先级 P2</div>
+    <div class="n" style="font-size:15px;font-weight:600;margin:6px 0 8px">候选股前瞻跟踪</div>
+    <div class="d">对每日候选建立 T+1 / T+3 / T+5 收益跟踪表，用<b>实时数据</b>检验打分体系的有效性，而非停留在单日截面。</div>
+  </div>
+</div>
+
+<div class="note">
+  <span class="t">自动化任务已就位</span>
+  <b>「A股龙头战法系统：每日消息落盘 + 梯队快照」</b> 每 6 小时运行一次，流程为 trade_cal → news 落盘 → 梯队快照 → 中军扫描 → 闸门校验。
+  任务描述中已明确标注 <b>「严禁使用 get_last_trade_date」</b>，强制走 trade_cal 校验路径。
+</div>
+
+<footer>
+  <div>quant-dragon · A股主板非ST龙头战法系统 · 全新建（不依赖旧系统）</div>
+  <div>基准日 2026-09-29 · 报告生成 2026-09-30</div>
+</footer>
+
+</div>
+</body>
+</html>

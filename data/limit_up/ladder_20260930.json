@@ -1,0 +1,14 @@
+{
+  "base_date": "20260930",
+  "generated_at": "2026-09-30T16:56:05",
+  "pool": "主板非ST",
+  "overview": {
+    "total_limit_up": 0,
+    "board_distribution": {},
+    "max_boards": 0,
+    "highest_theme": "",
+    "highest_stock": "",
+    "ladder_state": "无"
+  },
+  "ladders": []
+}

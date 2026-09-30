@@ -1,0 +1,89 @@
+{
+  "base_date": "20260930",
+  "ladder_base_date": "20260929",
+  "generated_at": "2026-09-30T16:58:00",
+  "run_type": "例行采集与快照（automation）",
+  "trading_day": true,
+  "close_confirmed": true,
+  "base_date_verified_by": "tushare trade_cal (is_open=1 for 20260930)",
+  "data_status": {
+    "daily_quotes": {"ok": true, "rows": 5561},
+    "stock_st": {"ok": true, "rows": 201},
+    "limit_list_d": {"ok": false, "rows": 0, "note": "Tushare 涨停专题表 20260930 未结算，接口返回 0 行（20260929 正常返回 57 行）"},
+    "kpl_list": {"ok": false, "rows": 0, "note": "开盘啦题材标签 20260930 未结算，返回 0 行（20260929 正常返回 57 行）"},
+    "news": {"ok": true, "fetched": 2300, "new": 1327, "archived_total": 2846}
+  },
+  "gate": {
+    "final_allowed": false,
+    "verdict": "FAIL",
+    "fail_reason": "limit_list_d / kpl_list 两只 Tushare 涨停专题接口对基准日 20260930 均返回 0 行，涨停梯队无法由权威口径生成",
+    "gaps": [
+      "20260930 涨停明细数据未结算，梯队快照回退至 20260929",
+      "20260930 题材标签（kpl_list）缺失，无法做题材维度归因",
+      "事件驱动/题材标签缺口导致当日无权威梯队诊断"
+    ],
+    "verified_ok": ["trade_cal 基准日", "daily 行情 5561 条", "stock_st 201 只", "news 滚动快讯 2846 条"]
+  },
+  "news": {
+    "date": "2026-09-30",
+    "file": "data/news/news_2026-09-30.jsonl",
+    "fetched": 2300,
+    "new": 1327,
+    "dup": 973,
+    "archived_total": 2846,
+    "window": "2026-09-29 18:03:49 ~ 2026-09-30 16:54:50",
+    "by_sentiment": {"positive": 842, "neutral": 1788, "negative": 216},
+    "by_category": {"policy": 800, "flash": 527},
+    "top_positive": [
+      {"title": "【中房报：稳楼市就是稳经济 中央财政首次下场贴息购房】今年10月1日起，居民购房", "score": 34.5},
+      {"title": "【算力网等“六张网”建设被纳入PSL支持领域】", "score": 16.5},
+      {"title": "【中央财政首次贴息个人房贷落地前日，有银行已接到咨询，审批中房贷暂缓放款】", "score": 11.5},
+      {"title": "【上海农商银行：推动居民购房贷款贴息政策尽快落地实施】", "score": 10.0},
+      {"title": "【浦发银行：将积极响应并严格执行《关于实施居民购房贷款贴息政策的通知》】", "score": 9.5}
+    ],
+    "top_negative": [
+      {"title": "【*ST泉为：公司股票存在被终止上市的风险】", "score": -6.0},
+      {"title": "【盛宝银行：短期流动性需求压倒长期投资逻辑，金价大概率继续下行】", "score": -5.0},
+      {"title": "【ST中路：披露风险警示进展 控股股东仍占用798万元】", "score": -5.0},
+      {"title": "意大利尤文图斯俱乐部股价暴跌10.19%后被自动暂停交易", "score": -4.0},
+      {"title": "从全球领涨到垫底！韩国股市三季度暴跌18.8%", "score": -3.0}
+    ]
+  },
+  "market": {
+    "note": "以下为 20260929 权威口径（limit_list_d）梯队，因 20260930 专题表未结算而回退",
+    "total_limit_up": 51,
+    "board_distribution": {"首板": 42, "2板": 6, "3板": 1, "4板": 1, "6板": 1},
+    "max_boards": 6,
+    "highest_theme": "并购重组、文化传媒",
+    "highest_stock": "新华传媒",
+    "ladder_state": "龙头独苗"
+  },
+  "ladders": [
+    {"theme": "PCB、通信", "limit_count": 5, "max_boards": 1, "dragon": "依顿电子", "state": "无高度"},
+    {"theme": "房地产、地产链", "limit_count": 4, "max_boards": 2, "dragon": "深物业A", "state": "梯队完整"},
+    {"theme": "分散染料、化工", "limit_count": 2, "max_boards": 1, "dragon": "亚邦股份", "state": "无高度"},
+    {"theme": "并购重组、文化传媒", "limit_count": 1, "max_boards": 6, "dragon": "新华传媒", "state": "龙头独苗"},
+    {"theme": "新能源汽车、汽车类", "limit_count": 1, "max_boards": 4, "dragon": "雪龙集团", "state": "龙头独苗"}
+  ],
+  "zhongjun": {
+    "PCB": {"state": "中军走平", "desc": "东山精密横盘-2.23%，板块高度受限"},
+    "房地产": {"state": "中军走强", "desc": "万科A(414亿)涨4.41%、成交51.6亿，机构参与确认题材级别"},
+    "通信": {"state": "中军温和", "desc": "长飞光纤小幅上涨0.79%，承接尚可但主动性不强"},
+    "分散染料": {"state": "无数据", "desc": "未找到匹配的同花顺题材指数"}
+  },
+  "derived_20260930": {
+    "source": "pro.daily + stock_basic 自行推算（非官方涨停表，仅供参考）",
+    "file": "reports/limitup_20260930_derived.json",
+    "main_board_non_st_limit_up": 50,
+    "new_stock_included": 1,
+    "by_industry_top": {"电气设备": 6, "房产服务": 3, "汽车配件": 3, "医疗保健": 3, "化工原料": 3, "化学制药": 2, "元器件": 2, "机械基件": 2}
+  },
+  "brief": {
+    "基准日": "20260930",
+    "闸门": "FAIL",
+    "涨停总数": 51,
+    "最高板": "6板 新华传媒(并购重组、文化传媒) [口径日=20260929]",
+    "梯队状态": "龙头独苗 [口径日=20260929]",
+    "消息统计": {"利好": 842, "中性": 1788, "利空": 216, "新增归档": 1327}
+  }
+}

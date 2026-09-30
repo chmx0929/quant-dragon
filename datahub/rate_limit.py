@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""tushare 调用限流与重试 —— 统一治理频率超限问题。
+
+背景
+----
+tushare Pro 对高频接口（daily / daily_basic / limit_list_d 等）限制
+**500 次/分钟**。当多个模块并发调用，或批量回测时，极易触发：
+
+    抱歉，您访问接口(daily)频率超限(500次/分钟)
+
+解决方案
+--------
+1. **令牌桶限流（★ 按接口分别设限）**：进程内全局节流，保证任意 60 秒窗口内
+   不超过该接口的专属上限。因为 tushare 各接口额度差异极大：
+   `daily` 500/分钟，而 `rt_tick` 只有 **10/分钟**，用统一上限会误伤低频接口。
+2. **自动重试**：捕获"频率超限"后指数退避重试（2s → 4s → 8s → 16s），最多 4 次。
+3. **接口缓存**：同参数调用在短时间窗口内直接返回缓存，减少重复请求。
+   （★ 对 `rt_tick` 这类实时接口，缓存 TTL 必须为 0，否则读到的是旧价
+     —— 已由 `_PER_INTERFACE_TTL` 强制实现）
+
+用法
+----
+    from datahub.rate_limit import get_pro
+    pro = get_pro()          # 已包装的、带限流与重试的 pro_api
+    df = pro.daily(trade_date="20260929")   # 正常调用即可，限流透明生效
+
+设计取舍
+--------
+- 限流器按**进程内全局**生效，不做跨进程协调（简单可靠，够用）。
+- 默认上限设为 480/分钟（而非 500），留 4% 余量应对计数窗口偏差。
+- 缓存只对**带 trade_date/ts_code 的确定性查询**生效，避免脏读。
+"""
+from __future__ import annotations
+
+import threading
+import time
+from collections import deque
+from functools import wraps
+
+# 进程内全局状态
+_lock = threading.Lock()
+_cache: dict[tuple, tuple[float, object]] = {}
+
+MAX_PER_MIN = 480          # 留 4% 余量
+_WINDOW = 60.0
+_CACHE_TTL = 180.0         # 3 分钟内同参数直接命中缓存
+_MAX_RETRY = 4
+
+# ★ 接口级限流上限（次/分钟）。tushare 各接口额度差异极大，统一的 480 会误伤低频接口。
+#   实测（2026-09-30）：rt_tick 仅 **10 次/分钟**，超限报
+#   「抱歉，您访问接口(rt_tick)频率超限(10次/分钟)」。
+#   未列出的接口默认用 DEFAULT_PER_MIN。
+DEFAULT_PER_MIN = MAX_PER_MIN
+_PER_INTERFACE = {
+    "rt_tick": 10,        # ★ 实测仅 10/分钟，逐票快照必须串行 + 限速
+    "stk_mins": 60,       # 分钟线，较严格
+    "ticks": 10,          # 若存在
+}
+
+# ★ 接口级缓存 TTL（秒）。实时类接口必须**关掉缓存**，否则第二次调用读到旧价
+#   （scripts/live_today.py 会连续/重复取 rt_tick，180s 缓存会让它拿到上一次的快照）。
+_PER_INTERFACE_TTL = {
+    "rt_tick": 0.0,
+    "ticks": 0.0,
+}
+
+# 每个接口独立的调用时间窗口
+_call_times_by_iface: dict[str, deque] = {}
+
+
+def _limit_of(name: str) -> int:
+    return _PER_INTERFACE.get(name, DEFAULT_PER_MIN)
+
+
+def _throttle(name: str = "") -> None:
+    """令牌桶：保证 60 秒窗口内该接口调用数不超过其专属上限。"""
+    limit = _limit_of(name)
+    dq = _call_times_by_iface.setdefault(name, deque())
+    while True:
+        with _lock:
+            now = time.time()
+            while dq and now - dq[0] > _WINDOW:
+                dq.popleft()
+            if len(dq) < limit:
+                dq.append(now)
+                return
+            wait = _WINDOW - (now - dq[0]) + 0.05
+        time.sleep(max(wait, 0.05))
+
+
+# 限流错误的实际报文形态（tushare："抱歉，您访问接口(daily)频率超限(500次/分钟)"）
+# ★ 不能用裸 "rate" 做子串匹配：generate / separate / accurate 等单词都含 "rate"，
+#   会把普通异常误判成限流并触发 2+4+8+16s 的无谓退避重试。
+_RATE_ERROR_PATTERNS = ("频率超限", "每分钟", "rate limit", "ratelimit",
+                        "too many requests", "429")
+
+
+def _is_rate_error(e: Exception) -> bool:
+    s = str(e).lower()
+    return any(p in s for p in _RATE_ERROR_PATTERNS)
+
+
+class _Wrapped:
+    """包装 pro_api，对每个方法透明加限流 + 重试 + 缓存。"""
+
+    def __init__(self, pro, cache_ttl: float = _CACHE_TTL):
+        self._pro = pro
+        self._ttl = cache_ttl
+        self.stats = {"calls": 0, "cache_hits": 0, "retries": 0}
+
+    def __getattr__(self, name: str):
+        fn = getattr(self._pro, name)
+        if not callable(fn):
+            return fn
+
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            ttl = _PER_INTERFACE_TTL.get(name, self._ttl)
+            key = (name, args, tuple(sorted(kwargs.items())))
+            # 缓存命中
+            if ttl > 0:
+                with _lock:
+                    hit = _cache.get(key)
+                if hit and time.time() - hit[0] < ttl:
+                    self.stats["cache_hits"] += 1
+                    return hit[1]
+            # 限流 + 重试
+            last_err = None
+            for attempt in range(_MAX_RETRY):
+                _throttle(name)
+                try:
+                    res = fn(*args, **kwargs)
+                    self.stats["calls"] += 1
+                    if ttl > 0:
+                        with _lock:
+                            _cache[key] = (time.time(), res)
+                            if len(_cache) > 20000:
+                                _cache.clear()
+                    return res
+                except Exception as e:  # noqa: BLE001
+                    last_err = e
+                    if not _is_rate_error(e):
+                        raise
+                    self.stats["retries"] += 1
+                    back = 2.0 * (2 ** attempt)
+                    print(f"[rate_limit] {name} 频率超限，{back:.0f}s 后重试"
+                          f"（第 {attempt + 1}/{_MAX_RETRY} 次）", flush=True)
+                    time.sleep(back)
+            raise last_err  # type: ignore[misc]
+
+        return wrapper
+
+
+_singleton: _Wrapped | None = None
+_singleton_raw = None
+
+
+def get_pro(cache_ttl: float = _CACHE_TTL):
+    """获取全局单例的、带限流的 pro_api。
+
+    ★ cache_ttl 是**进程级**设置：单例已存在时再用不同值调用会同步更新其默认 TTL
+      （否则 get_pro(0) 这种"本次不要缓存"的调用会被静默忽略）。
+    """
+    global _singleton, _singleton_raw
+    if _singleton is not None and cache_ttl != _singleton._ttl:
+        _singleton._ttl = cache_ttl
+    if _singleton is None:
+        import tushare as ts
+        import sys
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+        from config.settings import tushare_token
+        ts.set_token(tushare_token())
+        _singleton_raw = ts.pro_api()
+        _singleton = _Wrapped(_singleton_raw, cache_ttl)
+    return _singleton
+
+
+def stats() -> dict:
+    return dict(_singleton.stats) if _singleton else {}
+
+
+def clear_cache() -> None:
+    with _lock:
+        _cache.clear()

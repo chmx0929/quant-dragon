@@ -1,0 +1,59 @@
+{
+  "theme": "房地产",
+  "matched_index": {
+    "code": "881153.TI",
+    "name": "房地产",
+    "members": 88
+  },
+  "date": "20260929",
+  "candidates": [
+    {
+      "ts_code": "600048.SH",
+      "name": "保利发展",
+      "float_mv_yi": 699.07,
+      "amount_yi": 23.47,
+      "pct_chg": 4.1,
+      "turnover_rate": 3.38,
+      "is_limit_up": false,
+      "score": 9.0,
+      "reason": "大盘市值、成交超20亿、上涨未涨停(从容建仓)、温和上涨、放量但换手温和(机构特征)"
+    },
+    {
+      "ts_code": "001979.SZ",
+      "name": "招商蛇口",
+      "float_mv_yi": 673.21,
+      "amount_yi": 13.13,
+      "pct_chg": 5.56,
+      "turnover_rate": 1.97,
+      "is_limit_up": false,
+      "score": 6.5,
+      "reason": "大盘市值、成交超10亿、上涨未涨停(从容建仓)"
+    },
+    {
+      "ts_code": "000002.SZ",
+      "name": "万科A",
+      "float_mv_yi": 396.38,
+      "amount_yi": 31.77,
+      "pct_chg": 9.97,
+      "turnover_rate": 8.26,
+      "is_limit_up": true,
+      "score": 5.0,
+      "reason": "中大盘市值、成交超20亿"
+    }
+  ],
+  "verdict": {
+    "state": "中军走强",
+    "desc": "保利发展(699亿)涨4.10%、成交23.5亿，机构参与确认题材级别",
+    "top": {
+      "ts_code": "600048.SH",
+      "name": "保利发展",
+      "float_mv_yi": 699.07,
+      "amount_yi": 23.47,
+      "pct_chg": 4.1,
+      "turnover_rate": 3.38,
+      "is_limit_up": false,
+      "score": 9.0,
+      "reason": "大盘市值、成交超20亿、上涨未涨停(从容建仓)、温和上涨、放量但换手温和(机构特征)"
+    }
+  }
+}

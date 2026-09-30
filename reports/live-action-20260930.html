@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>盘中操作建议 20260930</title>
+<style>
+:root{
+  --bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;--line:#30363d;
+  --fg:#e6edf3;--fg2:#8b949e;--fg3:#6e7681;
+  --red:#f85149;--green:#3fb950;--amber:#d29922;--blue:#58a6ff;
+  --purple:#bc8cff;--cyan:#39c5cf;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 28px 80px}
+header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px}
+.kicker{font-size:12px;letter-spacing:.18em;color:var(--blue);text-transform:uppercase;margin-bottom:10px;font-weight:600}
+h1{font-size:29px;font-weight:700;letter-spacing:-.5px;margin-bottom:12px}
+.sub{color:var(--fg2)}
+.meta{margin-top:16px;display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg3)}
+.meta b{color:var(--fg2);font-weight:500}
+h2{font-size:19px;font-weight:650;margin:48px 0 8px;padding-left:12px;border-left:3px solid var(--blue)}
+h2 .en{font-size:12px;color:var(--fg3);font-weight:400;margin-left:10px}
+.lead{color:var(--fg2);margin:10px 0 20px;padding-left:15px}
+h3{font-size:15px;font-weight:600;margin:26px 0 12px}
+.grid{display:grid;gap:14px}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g2{grid-template-columns:repeat(2,1fr)}
+@media(max-width:820px){.g3,.g2{grid-template-columns:1fr}}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card .k{font-size:11px;color:var(--fg3);letter-spacing:.1em;margin-bottom:8px}
+.card .v{font-size:25px;font-weight:700;font-family:"SF Mono",Consolas,monospace;letter-spacing:-1px}
+.card .d{font-size:12px;color:var(--fg2);margin-top:6px;line-height:1.6}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+th{background:var(--bg3);color:var(--fg2);font-weight:600;text-align:left;padding:10px 12px;
+  border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid #21262d;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#161b22}
+.mono{font-family:"SF Mono",Consolas,monospace;font-size:12px}
+.num{text-align:right;font-family:"SF Mono",Consolas,monospace}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.p-ok{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.35)}
+.p-bad{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.35)}
+.p-warn{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.35)}
+.p-info{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.35)}
+.p-mute{background:rgba(110,118,129,.15);color:var(--fg2);border:1px solid var(--line)}
+.note{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--blue);
+  border-radius:8px;padding:14px 18px;margin:18px 0;color:var(--fg2);font-size:13px}
+.note.hot{border-left-color:var(--red)}
+.note.good{border-left-color:var(--green)}
+.note.warnc{border-left-color:var(--amber)}
+.note b{color:var(--fg)}
+.note .t{display:block;color:var(--fg);font-weight:600;margin-bottom:6px}
+code{background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:"SF Mono",Consolas,monospace;
+  font-size:12px;color:var(--cyan);border:1px solid var(--line)}
+.stock{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0}
+.stock.buy{border-color:#2d4a35;background:linear-gradient(135deg,#16241a,#161b22)}
+.stock.skip{opacity:.72}
+.stock .h{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;
+  border-bottom:1px solid #21262d;padding-bottom:11px;margin-bottom:13px}
+.stock .nm{font-size:17px;font-weight:700}
+.stock .code{font-size:12px;color:var(--fg3);font-family:"SF Mono",Consolas,monospace}
+.pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin:12px 0}
+.pbox{background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.pbox .l{font-size:11px;color:var(--fg3);margin-bottom:4px}
+.pbox .p{font-size:16px;font-weight:700;font-family:"SF Mono",Consolas,monospace}
+.verdict{margin-top:11px;font-size:13px;font-weight:600}
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);
+  color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.hl-red{color:var(--red);font-weight:600}
+.hl-green{color:var(--green);font-weight:600}
+.hl-amber{color:var(--amber);font-weight:600}
+.hl-blue{color:var(--blue);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">Quant-Dragon · 盘中执行</div>
+  <h1>今日操作建议 · 20260930</h1>
+  <div class="sub">用实时快照对照昨日候选池的计划买区，判断今天该不该动手、动哪只、什么价位。</div>
+  <div class="meta">
+    <span><b>生成时间</b> 2026-09-30T17:56:14</span>
+    <span><b>候选基准日</b> 20260929</span>
+    <span><b>候选数</b> 12</span>
+    <span><b>数据源</b> tushare rt_tick 实时快照</span>
+  </div>
+</header>
+
+<h2>一、先看题材阶段 <span class="en">Stage Gate</span></h2>
+<div class="lead">题材阶段是<b>前置闸门</b>：不在启动/发酵期，后面的一切都不用看。</div>
+<table>
+<thead><tr><th>题材</th><th>阶段</th><th>是否可买</th><th class="num">仓位上限</th></tr></thead>
+<tbody><tr><td><b>房地产</b></td><td>发酵期</td><td><span class="pill p-ok">可买</span></td><td class='num'>1.0</td></tr><tr><td><b>PCB</b></td><td>发酵期</td><td><span class="pill p-ok">可买</span></td><td class='num'>1.0</td></tr><tr><td><b>创新药</b></td><td>启动期</td><td><span class="pill p-ok">可买</span></td><td class='num'>0.5</td></tr><tr><td><b>固态电池</b></td><td>高潮期</td><td><span class="pill p-bad">不可买</span></td><td class='num'>0.0</td></tr><tr><td><b>机器人</b></td><td>退潮期</td><td><span class="pill p-bad">不可买</span></td><td class='num'>0.0</td></tr></tbody></table>
+
+<div class='note warnc'><span class='t'>★ 关键事实：距下一个可交易日还有 8 天休市</span>下一个可交易日是 <b>20261008</b>，其后一个交易日 <b>20261009</b>（持仓风险仅 1 天）。<br>但请注意：<b>本报告的价格与买区来自休市前的快照，8 天后可能已失效</b>——届时务必以当日实时价重新对照买区，不要照搬旧价位挂单。</div>
+
+<h2>二、标的操作卡 <span class="en">Action Cards</span></h2>
+<div class="lead">
+  逐只对照「计划买区」与「今日实时价」。绿色卡片 = 仍在买区、可低吸；
+  灰色 = 已远离买区或跌破，不参与。
+</div>
+<div class="grid g3">
+  <div class="card"><div class="k">可低吸</div>
+    <div class="v hl-green">7</div>
+    <div class="d">仍在计划买区内</div></div>
+  <div class="card"><div class="k">观察/等回踩</div>
+    <div class="v hl-amber">2</div>
+    <div class="d">高于买区，等回调</div></div>
+  <div class="card"><div class="k">放弃</div>
+    <div class="v hl-green">3</div>
+    <div class="d">已跌破买区，不碰</div></div>
+</div>
+
+
+<div class="stock buy">
+  <div class="h">
+    <div><span class="nm">华远控股</span>
+      <span class="code">600743.SH · 房地产 · 发酵期</span></div>
+    <div><span class="pill p-ok">推荐</span>
+      <span class="pill p-ok" style="margin-left:6px">仍在买区·可低吸</span></div>
+  </div>
+  <div class="pg">
+    <div class="pbox"><div class="l">现价</div><div class="p">2.35</div></div>
+    <div class="pbox"><div class="l">涨跌幅</div><div class="p"><span class='hl-green'>-2.08%</span></div></div>
+    <div class="pbox"><div class="l">今开</div><div class="p">2.37</div></div>
+    <div class="pbox"><div class="l">今日高/低</div><div class="p">2.40 / 2.18</div></div>
+    <div class="pbox"><div class="l">计划买区</div><div class="p">2.27 ~ 2.40</div></div>
+    <div class="pbox"><div class="l">计划止损</div><div class="p">2.21</div></div>
+  </div>
+  <div class="verdict">仍在买区·可低吸</div>
+</div>
+<div class="stock buy">
+  <div class="h">
+    <div><span class="nm">保利发展</span>
+      <span class="code">600048.SH · 房地产 · 发酵期</span></div>
+    <div><span class="pill p-mute">观察</span>
+      <span class="pill p-ok" style="margin-left:6px">仍在买区·可低吸</span></div>
+  </div>
+  <div class="pg">
+    <div class="pbox"><div class="l">现价</div><div class="p">5.77</div></div>
+    <div class="pbox"><div class="l">涨跌幅</div><div class="p"><span class='hl-green'>-1.20%</span></div></div>
+    <div class="pbox"><div class="l">今开</div><div class="p">5.63</div></div>
+    <div class="pbox"><div class="l">今日高/低</div><div class="p">5.88 / 5.32</div></div>
+    <div class="pbox"><div class="l">计划买区</div><div class="p">5.72 ~ 5.87</div></div>
+    <div class="pbox"><div class="l">计划止损</div><div class="p">5.52</div></div>
+  </div>
+  <div class="verdict">仍在买区·可低吸</div>
+</div>
+<div class="stock buy">
+  <div class="h">
+    <div><span class="nm">深振业A</span>
+      <span class="code">000006.SZ · 房地产 · 发酵期</span></div>
+    <div><span class="pill p-mute">观察</span>
+      <span class="pill p-ok" style="margin-left:6px">仍在买区·可低吸</span></div>
+  </div>
+  <div class="pg">
+    <div class="pbox"><div class="l">现价</div><div class="p">7.51</div></div>
+    <div class="pbox"><div class="l">涨跌幅</div><div class="p"><span class='hl-green'>-1.44%</span></div></div>
+    <div class="pbox"><div class="l">今开</div><div class="p">6.92</div></div>
+    <div class="pbox"><div class="l">今日高/低</div><div class="p">7.59 / 6.86</div></div>
+    <div class="pbox"><div class="l">计划买区</div><div class="p">7.47 ~ 7.66</div></div>
+    <div class="pbox"><div class="l">计划止损</div><div class="p">7.17</div></div>
+  </div>
+  <div class="verdict">仍在买区·可低吸</div>
+</div>
+<div class="stock buy">
+  <div class="h">
+    <div><span class="nm">万科A</span>
+      <span class="code">000002.SZ · 房地产 · 发酵期</span></div>
+    <div><span class="pill p-mute">观察</span>
+      <span class="pill p-ok" style="margin-left:6px">仍在买区·可低吸</span></div>
+  </div>
+  <div class="pg">
+    <div class="pbox"><div class="l">现价</div><div class="p">4.26</div></div>
+    <div class="pbox"><div class="l">涨跌幅</div><div class="p"><span class='hl-red'>+4.41%</span></div></div>
+    <div class="pbox"><div class="l">今开</div><div class="p">3.80</div></div>
+    <div class="pbox"><div class="l">今日高/低</div><div class="p">4.40 / 3.67</div></div>
+    <div class="pbox"><div class="l">计划买区</div><div class="p">4.12 ~ 4.24</div></div>
+    <div class="pbox"><div class="l">计划止损</div><div class="p">3.69</div></div>
+  </div>
+  <div class="verdict">仍在买区·可低吸</div>
+</div>
+<div class="stock skip">
+  <div class="h">
+    <div><span class="nm">滨江集团</span>
+      <span class="code">002244.SZ · 房地产 · 发酵期</span></div>
+    <div><span class="pill p-mute">观察</span>
+      <span class="pill p-mute" style="margin-left:6px">远离买区·不追</span></div>
+  </div>
+  <div class="pg">
+    <div class="pbox"><div class="l">现价</div><div class="p">10.14</div></div>
+    <div class="pbox"><div class="l">涨跌幅</div><div class="p"><span class='hl-red'>+7.19%</span></div></div>
+    <div class="pbox"><div class="l">今开</div><div class="p">8.99</div></div>
+    <div class="pbox"><div class="l">今日高/低</div><div class="p">10.39 / 8.56</div></div>
+    <div class="pbox"><div class="l">计划买区</div><div class="p">9.55 ~ 9.84</div></div>
+    <div class="pbox"><div class="l">计划止损</div><div class="p">8.59</div></div>
+  </div>
+  <div class="verdict">远离买区·不追</div>
+</div>
+<div class="stock buy">
+  <div class="h">
+    <div><span class="nm">木林森</span>
+      <span class="code">002745.SZ · PCB · 发酵期</span></div>
+    <div><span class="pill p-mute">观察</span>
+      <span class="pill p-ok" style="margin-left:6px">仍在买区·可低吸</span></div>
+  </div>
+  <div class="pg">
+    <div class="pbox"><div class="l">现价</div><div class="p">11.56</div></div>
+    <div class="pbox"><div class="l">涨跌幅</div><div class="p"><span class='hl-green'>-2.61%</span></div></div>
+    <div class="pbox"><div class="l">今开</div><div class="p">12.01</div></div>
+    <div class="pbox"><div class="l">今日高/低</div><div class="p">12.04 / 11.55</div></div>
+    <div class="pbox"><div class="l">计划买区</div><div class="p">11.08 ~ 11.57</div></div>
+    <div class="pbox"><div class="l">计划止损</div><div class="p">10.54</div></div>
+  </div>
+  <div class="verdict">仍在买区·可低吸</div>
+</div>
+<div class="stock skip">
+  <div class="h">
+    <div><span class="nm">广合科技</span>
+      <span class="code">001389.SZ · PCB · 发酵期</span></div>
+    <div><span class="pill p-mute">观察</span>
+      <span class="pill p-bad" style="margin-left:6px">跌破买区·放弃</span></div>
+  </div>
+  <div class="pg">
+    <div class="pbox"><div class="l">现价</div><div class="p">176.66</div></div>
+    <div class="pbox"><div class="l">涨跌幅</div><div class="p"><span class='hl-green'>-7.91%</span></div></div>
+    <div class="pbox"><div class="l">今开</div><div class="p">193.00</div></div>
+    <div class="pbox"><div class="l">今日高/低</div><div class="p">193.66 / 175.87</div></div>
+    <div class="pbox"><div class="l">计划买区</div><div class="p">182.26 ~ 192.66</div></div>
+    <div class="pbox"><div class="l">计划止损</div><div class="p">171.36</div></div>
+  </div>
+  <div class="verdict">跌破买区·放弃</div>
+</div>
+<div class="stock skip">
+  <div class="h">
+    <div><span class="nm">崇达技术</span>
+      <span class="code">002815.SZ · PCB · 发酵期</span></div>
+    <div><span class="pill p-mute">观察</span>
+      <span class="pill p-bad" style="margin-left:6px">跌破买区·放弃</span></div>
+  </div>
+  <div class="pg">
+    <div class="pbox"><div class="l">现价</div><div class="p">23.01</div></div>
+    <div class="pbox"><div class="l">涨跌幅</div><div class="p"><span class='hl-green'>-5.85%</span></div></div>
+    <div class="pbox"><div class="l">今开</div><div class="p">24.20</div></div>
+    <div class="pbox"><div class="l">今日高/低</div><div class="p">24.35 / 23.01</div></div>
+    <div class="pbox"><div class="l">计划买区</div><div class="p">24.68 ~ 25.42</div></div>
+    <div class="pbox"><div class="l">计划止损</div><div class="p">21.73</div></div>
+  </div>
+  <div class="verdict">跌破买区·放弃</div>
+</div>
+<div class="stock skip">
+  <div class="h">
+    <div><span class="nm">超声电子</span>
+      <span class="code">000823.SZ · PCB · 发酵期</span></div>
+    <div><span class="pill p-mute">观察</span>
+      <span class="pill p-bad" style="margin-left:6px">跌破买区·放弃</span></div>
+  </div>
+  <div class="pg">
+    <div class="pbox"><div class="l">现价</div><div class="p">23.28</div></div>
+    <div class="pbox"><div class="l">涨跌幅</div><div class="p"><span class='hl-green'>-4.59%</span></div></div>
+    <div class="pbox"><div class="l">今开</div><div class="p">24.50</div></div>
+    <div class="pbox"><div class="l">今日高/低</div><div class="p">24.60 / 23.06</div></div>
+    <div class="pbox"><div class="l">计划买区</div><div class="p">24.64 ~ 25.38</div></div>
+    <div class="pbox"><div class="l">计划止损</div><div class="p">22.21</div></div>
+  </div>
+  <div class="verdict">跌破买区·放弃</div>
+</div>
+<div class="stock skip">
+  <div class="h">
+    <div><span class="nm">丽珠集团</span>
+      <span class="code">000513.SZ · 创新药 · 启动期</span></div>
+    <div><span class="pill p-mute">观察</span>
+      <span class="pill p-mute" style="margin-left:6px">远离买区·不追</span></div>
+  </div>
+  <div class="pg">
+    <div class="pbox"><div class="l">现价</div><div class="p">32.90</div></div>
+    <div class="pbox"><div class="l">涨跌幅</div><div class="p"><span class='hl-red'>+2.08%</span></div></div>
+    <div class="pbox"><div class="l">今开</div><div class="p">31.65</div></div>
+    <div class="pbox"><div class="l">今日高/低</div><div class="p">33.38 / 31.17</div></div>
+    <div class="pbox"><div class="l">计划买区</div><div class="p">30.18 ~ 30.99</div></div>
+    <div class="pbox"><div class="l">计划止损</div><div class="p">29.28</div></div>
+  </div>
+  <div class="verdict">远离买区·不追</div>
+</div>
+<div class="stock buy">
+  <div class="h">
+    <div><span class="nm">康弘药业</span>
+      <span class="code">002773.SZ · 创新药 · 启动期</span></div>
+    <div><span class="pill p-mute">观察</span>
+      <span class="pill p-ok" style="margin-left:6px">仍在买区·可低吸</span></div>
+  </div>
+  <div class="pg">
+    <div class="pbox"><div class="l">现价</div><div class="p">21.80</div></div>
+    <div class="pbox"><div class="l">涨跌幅</div><div class="p"><span class='hl-green'>-2.46%</span></div></div>
+    <div class="pbox"><div class="l">今开</div><div class="p">21.70</div></div>
+    <div class="pbox"><div class="l">今日高/低</div><div class="p">22.59 / 21.50</div></div>
+    <div class="pbox"><div class="l">计划买区</div><div class="p">21.05 ~ 21.72</div></div>
+    <div class="pbox"><div class="l">计划止损</div><div class="p">20.31</div></div>
+  </div>
+  <div class="verdict">仍在买区·可低吸</div>
+</div>
+<div class="stock buy">
+  <div class="h">
+    <div><span class="nm">吉华集团</span>
+      <span class="code">603980.SH · 创新药 · 启动期</span></div>
+    <div><span class="pill p-mute">观察</span>
+      <span class="pill p-ok" style="margin-left:6px">仍在买区·可低吸</span></div>
+  </div>
+  <div class="pg">
+    <div class="pbox"><div class="l">现价</div><div class="p">9.06</div></div>
+    <div class="pbox"><div class="l">涨跌幅</div><div class="p"><span class='hl-red'>+2.49%</span></div></div>
+    <div class="pbox"><div class="l">今开</div><div class="p">8.79</div></div>
+    <div class="pbox"><div class="l">今日高/低</div><div class="p">9.18 / 8.71</div></div>
+    <div class="pbox"><div class="l">计划买区</div><div class="p">8.93 ~ 9.19</div></div>
+    <div class="pbox"><div class="l">计划止损</div><div class="p">7.92</div></div>
+  </div>
+  <div class="verdict">仍在买区·可低吸</div>
+</div>
+
+<h2>三、今日结论 <span class="en">Takeaway</span></h2>
+<div class='note good'><span class='t'>给浩哥的操作建议</span>① <b>题材层面</b>：跟踪 <b>5</b> 个题材，处于可买阶段（启动/发酵期）的是：<b>房地产、PCB、创新药</b>。其余（固态电池=高潮期、机器人=退潮期）系统判定不可买。<br>② <b>标的层面</b>：候选 <b>12</b> 只（其中「推荐」1 只），实时价仍在计划买区内的 <b>7</b> 只：华远控股、保利发展、深振业A、万科A、木林森、康弘药业、吉华集团。已跌破买区、不再参与的有 3 只。<br>③ <b>时机层面</b>：距下一个可交易日还有 <b>8 天休市</b>，本报告的价位在复市时可能已失效，必须用当日实时价重新对照买区。<br>④ <b>建议</b>：复市首日先观察开盘承接再决定，不照搬旧价位挂单；本报告价位是风险预算，不是价格预测。</div>
+
+<div class="note hot">
+  <span class="t">⚠️ 必须说清楚的限制</span>
+  ① 本建议基于<b>昨日的题材阶段</b>（tushare 盘中不提供当日 `daily` / `limit_list_d`），
+  阶段本身可能已在今天发生变化，但次日才可确认；<br>
+  ② 实时价来自 `rt_tick` 快照，存在约 3 秒延迟，且节前最后一日流动性可能异常；<br>
+  ③ <b>这些价位是风险预算，不是价格预测。</b>系统的历史结论是「低吸优于追涨」，
+  其含义是统计意义上的，不保证单笔盈利；<br>
+  ④ 本报告仅供研究，不构成投资建议，决策与后果由本人承担。
+</div>
+
+<footer>
+  <span>Quant-Dragon · 龙头战法系统 · 盘中执行</span>
+  <span>数据源：tushare Pro VIP rt_tick · 仅供研究，不构成投资建议</span>
+</footer>
+
+</div>
+</body>
+</html>

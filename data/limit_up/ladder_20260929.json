@@ -1,0 +1,1648 @@
+{
+  "base_date": "20260929",
+  "generated_at": "2026-09-30T17:53:47",
+  "pool": "主板非ST",
+  "overview": {
+    "total_limit_up": 51,
+    "board_distribution": {
+      "首板": 42,
+      "2板": 6,
+      "3板": 1,
+      "4板": 1,
+      "6板": 1
+    },
+    "max_boards": 6,
+    "highest_theme": "并购重组、文化传媒",
+    "highest_stock": "新华传媒",
+    "ladder_state": "龙头独苗"
+  },
+  "ladders": [
+    {
+      "theme": "PCB、通信",
+      "limit_count": 5,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 5,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 5.0,
+      "tiers": {
+        "1": [
+          "依顿电子",
+          "协和电子",
+          "崇达技术",
+          "澳弘电子",
+          "超声电子"
+        ]
+      },
+      "dragon": "依顿电子",
+      "dragon_code": "603328.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "603328.SH",
+          "name": "依顿电子",
+          "boards": 1,
+          "theme": "PCB、通信",
+          "reason": "通信",
+          "amount": 405172096.0,
+          "float_mv": 14417511302.84,
+          "first_time": "09:34:51",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 4.05,
+          "float_mv_yi": 144.18
+        },
+        {
+          "ts_code": "605258.SH",
+          "name": "协和电子",
+          "boards": 1,
+          "theme": "PCB、通信",
+          "reason": "通信",
+          "amount": 391096704.0,
+          "float_mv": 3872880000.0,
+          "first_time": "14:07:21",
+          "open_times": 2,
+          "is_zhongjun": false,
+          "amount_yi": 3.91,
+          "float_mv_yi": 38.73
+        },
+        {
+          "ts_code": "002815.SZ",
+          "name": "崇达技术",
+          "boards": 1,
+          "theme": "PCB、通信",
+          "reason": "通信",
+          "amount": 1935714624.0,
+          "float_mv": 18993253673.16,
+          "first_time": "11:27:45",
+          "open_times": 1,
+          "is_zhongjun": false,
+          "amount_yi": 19.36,
+          "float_mv_yi": 189.93
+        },
+        {
+          "ts_code": "605058.SH",
+          "name": "澳弘电子",
+          "boards": 1,
+          "theme": "PCB、通信",
+          "reason": "通信",
+          "amount": 1236139104.0,
+          "float_mv": 8518337152.0,
+          "first_time": "14:02:52",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 12.36,
+          "float_mv_yi": 85.18
+        },
+        {
+          "ts_code": "000823.SZ",
+          "name": "超声电子",
+          "boards": 1,
+          "theme": "PCB、通信",
+          "reason": "通信",
+          "amount": 2748775888.0,
+          "float_mv": 14516344874.8,
+          "first_time": "10:31:21",
+          "open_times": 1,
+          "is_zhongjun": false,
+          "amount_yi": 27.49,
+          "float_mv_yi": 145.16
+        }
+      ]
+    },
+    {
+      "theme": "房地产、地产链",
+      "limit_count": 4,
+      "max_boards": 2,
+      "second_boards": 1,
+      "first_board_count": 3,
+      "has_zhongjun": false,
+      "state": "梯队完整",
+      "desc": "有高度(2板)有宽度(首板3只)有承接，持续性好",
+      "score": 5.9,
+      "tiers": {
+        "2": [
+          "深物业A"
+        ],
+        "1": [
+          "信达地产",
+          "华发股份",
+          "滨江集团"
+        ]
+      },
+      "dragon": "深物业A",
+      "dragon_code": "000011.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "000011.SZ",
+          "name": "深物业A",
+          "boards": 2,
+          "theme": "房地产、地产链",
+          "reason": "地产链",
+          "amount": 467722496.0,
+          "float_mv": 5859672793.59,
+          "first_time": "09:25:00",
+          "open_times": 1,
+          "is_zhongjun": false,
+          "amount_yi": 4.68,
+          "float_mv_yi": 58.6
+        },
+        {
+          "ts_code": "600657.SH",
+          "name": "信达地产",
+          "boards": 1,
+          "theme": "房地产、地产链",
+          "reason": "地产链",
+          "amount": 252867032.0,
+          "float_mv": 9639349651.1,
+          "first_time": "09:31:04",
+          "open_times": 2,
+          "is_zhongjun": false,
+          "amount_yi": 2.53,
+          "float_mv_yi": 96.39
+        },
+        {
+          "ts_code": "600325.SH",
+          "name": "华发股份",
+          "boards": 1,
+          "theme": "房地产、地产链",
+          "reason": "地产链",
+          "amount": 495959456.0,
+          "float_mv": 8118848742.2,
+          "first_time": "14:15:09",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 4.96,
+          "float_mv_yi": 81.19
+        },
+        {
+          "ts_code": "002244.SZ",
+          "name": "滨江集团",
+          "boards": 1,
+          "theme": "房地产、地产链",
+          "reason": "地产链",
+          "amount": 768002080.0,
+          "float_mv": 26086416756.4,
+          "first_time": "11:21:00",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 7.68,
+          "float_mv_yi": 260.86
+        }
+      ]
+    },
+    {
+      "theme": "分散染料、化工",
+      "limit_count": 2,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 2,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 2.6,
+      "tiers": {
+        "1": [
+          "亚邦股份",
+          "吉华集团"
+        ]
+      },
+      "dragon": "亚邦股份",
+      "dragon_code": "603188.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "603188.SH",
+          "name": "亚邦股份",
+          "boards": 1,
+          "theme": "分散染料、化工",
+          "reason": "化工",
+          "amount": 118209349.0,
+          "float_mv": 2799534700.0,
+          "first_time": "09:50:21",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 1.18,
+          "float_mv_yi": 28.0
+        },
+        {
+          "ts_code": "603980.SH",
+          "name": "吉华集团",
+          "boards": 1,
+          "theme": "分散染料、化工",
+          "reason": "化工",
+          "amount": 430466256.0,
+          "float_mv": 5983206902.4,
+          "first_time": "13:26:19",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 4.3,
+          "float_mv_yi": 59.83
+        }
+      ]
+    },
+    {
+      "theme": "并购重组、文化传媒",
+      "limit_count": 1,
+      "max_boards": 6,
+      "second_boards": 0,
+      "first_board_count": 0,
+      "has_zhongjun": false,
+      "state": "龙头独苗",
+      "desc": "6板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+      "score": 6.0,
+      "tiers": {
+        "6": [
+          "新华传媒"
+        ]
+      },
+      "dragon": "新华传媒",
+      "dragon_code": "600825.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "600825.SH",
+          "name": "新华传媒",
+          "boards": 6,
+          "theme": "并购重组、文化传媒",
+          "reason": "并购重组",
+          "amount": 147280304.0,
+          "float_mv": 9832394668.5,
+          "first_time": "09:25:00",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 1.47,
+          "float_mv_yi": 98.32
+        }
+      ]
+    },
+    {
+      "theme": "新能源汽车、汽车类",
+      "limit_count": 1,
+      "max_boards": 4,
+      "second_boards": 0,
+      "first_board_count": 0,
+      "has_zhongjun": false,
+      "state": "龙头独苗",
+      "desc": "4板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+      "score": 4.0,
+      "tiers": {
+        "4": [
+          "雪龙集团"
+        ]
+      },
+      "dragon": "雪龙集团",
+      "dragon_code": "603949.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "603949.SH",
+          "name": "雪龙集团",
+          "boards": 4,
+          "theme": "新能源汽车、汽车类",
+          "reason": "汽车类",
+          "amount": 72002446.0,
+          "float_mv": 4298697853.3,
+          "first_time": "09:25:01",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 0.72,
+          "float_mv_yi": 42.99
+        }
+      ]
+    },
+    {
+      "theme": "机器人概念、汽车零部件",
+      "limit_count": 1,
+      "max_boards": 3,
+      "second_boards": 0,
+      "first_board_count": 0,
+      "has_zhongjun": false,
+      "state": "龙头独苗",
+      "desc": "3板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+      "score": 3.0,
+      "tiers": {
+        "3": [
+          "襄阳轴承"
+        ]
+      },
+      "dragon": "襄阳轴承",
+      "dragon_code": "000678.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "000678.SZ",
+          "name": "襄阳轴承",
+          "boards": 3,
+          "theme": "机器人概念、汽车零部件",
+          "reason": "机器人概念",
+          "amount": 110756403.0,
+          "float_mv": 5386650260.84,
+          "first_time": "09:25:00",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 1.11,
+          "float_mv_yi": 53.87
+        }
+      ]
+    },
+    {
+      "theme": "机器人概念、家电",
+      "limit_count": 1,
+      "max_boards": 2,
+      "second_boards": 0,
+      "first_board_count": 0,
+      "has_zhongjun": false,
+      "state": "龙头独苗",
+      "desc": "2板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+      "score": 2.0,
+      "tiers": {
+        "2": [
+          "九阳股份"
+        ]
+      },
+      "dragon": "九阳股份",
+      "dragon_code": "002242.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "002242.SZ",
+          "name": "九阳股份",
+          "boards": 2,
+          "theme": "机器人概念、家电",
+          "reason": "机器人概念",
+          "amount": 214461390.0,
+          "float_mv": 8653657500.0,
+          "first_time": "09:30:30",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 2.14,
+          "float_mv_yi": 86.54
+        }
+      ]
+    },
+    {
+      "theme": "AI安全、AI应用",
+      "limit_count": 1,
+      "max_boards": 2,
+      "second_boards": 0,
+      "first_board_count": 0,
+      "has_zhongjun": false,
+      "state": "龙头独苗",
+      "desc": "2板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+      "score": 2.0,
+      "tiers": {
+        "2": [
+          "中新赛克"
+        ]
+      },
+      "dragon": "中新赛克",
+      "dragon_code": "002912.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "002912.SZ",
+          "name": "中新赛克",
+          "boards": 2,
+          "theme": "AI安全、AI应用",
+          "reason": "AI应用",
+          "amount": 789198016.0,
+          "float_mv": 4723928984.32,
+          "first_time": "09:33:30",
+          "open_times": 3,
+          "is_zhongjun": false,
+          "amount_yi": 7.89,
+          "float_mv_yi": 47.24
+        }
+      ]
+    },
+    {
+      "theme": "风电、绿色电力",
+      "limit_count": 1,
+      "max_boards": 2,
+      "second_boards": 0,
+      "first_board_count": 0,
+      "has_zhongjun": false,
+      "state": "龙头独苗",
+      "desc": "2板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+      "score": 2.0,
+      "tiers": {
+        "2": [
+          "浙江新能"
+        ]
+      },
+      "dragon": "浙江新能",
+      "dragon_code": "600032.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "600032.SH",
+          "name": "浙江新能",
+          "boards": 2,
+          "theme": "风电、绿色电力",
+          "reason": "风电",
+          "amount": 454863360.0,
+          "float_mv": 19646197397.08,
+          "first_time": "09:31:38",
+          "open_times": 1,
+          "is_zhongjun": false,
+          "amount_yi": 4.55,
+          "float_mv_yi": 196.46
+        }
+      ]
+    },
+    {
+      "theme": "锂电池、电源",
+      "limit_count": 1,
+      "max_boards": 2,
+      "second_boards": 0,
+      "first_board_count": 0,
+      "has_zhongjun": false,
+      "state": "龙头独苗",
+      "desc": "2板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+      "score": 2.0,
+      "tiers": {
+        "2": [
+          "时代万恒"
+        ]
+      },
+      "dragon": "时代万恒",
+      "dragon_code": "600241.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "600241.SH",
+          "name": "时代万恒",
+          "boards": 2,
+          "theme": "锂电池、电源",
+          "reason": "锂电池",
+          "amount": 151676066.0,
+          "float_mv": 2601630696.6,
+          "first_time": "09:25:02",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 1.52,
+          "float_mv_yi": 26.02
+        }
+      ]
+    },
+    {
+      "theme": "医药、创新药",
+      "limit_count": 1,
+      "max_boards": 2,
+      "second_boards": 0,
+      "first_board_count": 0,
+      "has_zhongjun": false,
+      "state": "龙头独苗",
+      "desc": "2板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+      "score": 2.0,
+      "tiers": {
+        "2": [
+          "津药药业"
+        ]
+      },
+      "dragon": "津药药业",
+      "dragon_code": "600488.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "600488.SH",
+          "name": "津药药业",
+          "boards": 2,
+          "theme": "医药、创新药",
+          "reason": "医药",
+          "amount": 955835536.0,
+          "float_mv": 7534018092.0,
+          "first_time": "09:30:06",
+          "open_times": 1,
+          "is_zhongjun": false,
+          "amount_yi": 9.56,
+          "float_mv_yi": 75.34
+        }
+      ]
+    },
+    {
+      "theme": "房地产、物业服务",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "万  科Ａ"
+        ]
+      },
+      "dragon": "万  科Ａ",
+      "dragon_code": "000002.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "000002.SZ",
+          "name": "万  科Ａ",
+          "boards": 1,
+          "theme": "房地产、物业服务",
+          "reason": "地产链",
+          "amount": 3176619104.0,
+          "float_mv": 39637661668.32,
+          "first_time": "10:08:27",
+          "open_times": 2,
+          "is_zhongjun": false,
+          "amount_yi": 31.77,
+          "float_mv_yi": 396.38
+        }
+      ]
+    },
+    {
+      "theme": "盐湖提锂、地产链",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "华联控股"
+        ]
+      },
+      "dragon": "华联控股",
+      "dragon_code": "000036.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "000036.SZ",
+          "name": "华联控股",
+          "boards": 1,
+          "theme": "盐湖提锂、地产链",
+          "reason": "锂电池",
+          "amount": 202084725.0,
+          "float_mv": 5906550982.51,
+          "first_time": "09:45:12",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 2.02,
+          "float_mv_yi": 59.07
+        }
+      ]
+    },
+    {
+      "theme": "负极、基础建设",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "华控赛格"
+        ]
+      },
+      "dragon": "华控赛格",
+      "dragon_code": "000068.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "000068.SZ",
+          "name": "华控赛格",
+          "boards": 1,
+          "theme": "负极、基础建设",
+          "reason": "锂电池",
+          "amount": 121898773.0,
+          "float_mv": 3563616982.56,
+          "first_time": "09:41:48",
+          "open_times": 1,
+          "is_zhongjun": false,
+          "amount_yi": 1.22,
+          "float_mv_yi": 35.64
+        }
+      ]
+    },
+    {
+      "theme": "AI应用、数据确权",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "华媒控股"
+        ]
+      },
+      "dragon": "华媒控股",
+      "dragon_code": "000607.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "000607.SZ",
+          "name": "华媒控股",
+          "boards": 1,
+          "theme": "AI应用、数据确权",
+          "reason": "AI应用",
+          "amount": 384255200.0,
+          "float_mv": 3655306753.84,
+          "first_time": "11:10:45",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 3.84,
+          "float_mv_yi": 36.55
+        }
+      ]
+    },
+    {
+      "theme": "固态电池、汽车零部件",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "紫竹高科"
+        ]
+      },
+      "dragon": "紫竹高科",
+      "dragon_code": "002058.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "002058.SZ",
+          "name": "紫竹高科",
+          "boards": 1,
+          "theme": "固态电池、汽车零部件",
+          "reason": "锂电池",
+          "amount": 92043597.0,
+          "float_mv": 2632196675.52,
+          "first_time": "09:38:33",
+          "open_times": 1,
+          "is_zhongjun": false,
+          "amount_yi": 0.92,
+          "float_mv_yi": 26.32
+        }
+      ]
+    },
+    {
+      "theme": "固态电池、动力电池",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "国轩高科"
+        ]
+      },
+      "dragon": "国轩高科",
+      "dragon_code": "002074.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "002074.SZ",
+          "name": "国轩高科",
+          "boards": 1,
+          "theme": "固态电池、动力电池",
+          "reason": "锂电池",
+          "amount": 1301852768.0,
+          "float_mv": 49807342549.2,
+          "first_time": "09:37:54",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 13.02,
+          "float_mv_yi": 498.07
+        }
+      ]
+    },
+    {
+      "theme": "基础建设、风电",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "国统股份"
+        ]
+      },
+      "dragon": "国统股份",
+      "dragon_code": "002205.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "002205.SZ",
+          "name": "国统股份",
+          "boards": 1,
+          "theme": "基础建设、风电",
+          "reason": "基础建设",
+          "amount": 316349680.0,
+          "float_mv": 2371359589.28,
+          "first_time": "09:35:00",
+          "open_times": 3,
+          "is_zhongjun": false,
+          "amount_yi": 3.16,
+          "float_mv_yi": 23.71
+        }
+      ]
+    },
+    {
+      "theme": "包装印刷、军工",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "美盈森"
+        ]
+      },
+      "dragon": "美盈森",
+      "dragon_code": "002303.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "002303.SZ",
+          "name": "美盈森",
+          "boards": 1,
+          "theme": "包装印刷、军工",
+          "reason": "包装印刷",
+          "amount": 953673792.0,
+          "float_mv": 7151335617.5,
+          "first_time": "14:14:39",
+          "open_times": 1,
+          "is_zhongjun": false,
+          "amount_yi": 9.54,
+          "float_mv_yi": 71.51
+        }
+      ]
+    },
+    {
+      "theme": "服装家纺、互联网营销",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "华斯股份"
+        ]
+      },
+      "dragon": "华斯股份",
+      "dragon_code": "002494.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "002494.SZ",
+          "name": "华斯股份",
+          "boards": 1,
+          "theme": "服装家纺、互联网营销",
+          "reason": "服装家纺",
+          "amount": 152720772.0,
+          "float_mv": 1525618730.16,
+          "first_time": "10:23:30",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 1.53,
+          "float_mv_yi": 15.26
+        }
+      ]
+    },
+    {
+      "theme": "字节概念、文化传媒",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "环球印务"
+        ]
+      },
+      "dragon": "环球印务",
+      "dragon_code": "002799.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "002799.SZ",
+          "name": "环球印务",
+          "boards": 1,
+          "theme": "字节概念、文化传媒",
+          "reason": "字节概念",
+          "amount": 123454340.0,
+          "float_mv": 2416270290.0,
+          "first_time": "10:07:03",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 1.23,
+          "float_mv_yi": 24.16
+        }
+      ]
+    },
+    {
+      "theme": "无人驾驶、智能座舱",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "路畅科技"
+        ]
+      },
+      "dragon": "路畅科技",
+      "dragon_code": "002813.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "002813.SZ",
+          "name": "路畅科技",
+          "boards": 1,
+          "theme": "无人驾驶、智能座舱",
+          "reason": "无人驾驶",
+          "amount": 231430418.0,
+          "float_mv": 3162752437.28,
+          "first_time": "13:05:30",
+          "open_times": 2,
+          "is_zhongjun": false,
+          "amount_yi": 2.31,
+          "float_mv_yi": 31.63
+        }
+      ]
+    },
+    {
+      "theme": "固态电池、复合集流体",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "英联股份"
+        ]
+      },
+      "dragon": "英联股份",
+      "dragon_code": "002846.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "002846.SZ",
+          "name": "英联股份",
+          "boards": 1,
+          "theme": "固态电池、复合集流体",
+          "reason": "锂电池",
+          "amount": 264519316.0,
+          "float_mv": 3224134595.88,
+          "first_time": "09:40:39",
+          "open_times": 1,
+          "is_zhongjun": false,
+          "amount_yi": 2.65,
+          "float_mv_yi": 32.24
+        }
+      ]
+    },
+    {
+      "theme": "钠电池、消费电子",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "传艺科技"
+        ]
+      },
+      "dragon": "传艺科技",
+      "dragon_code": "002866.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "002866.SZ",
+          "name": "传艺科技",
+          "boards": 1,
+          "theme": "钠电池、消费电子",
+          "reason": "钠电池",
+          "amount": 189043147.0,
+          "float_mv": 2822690211.84,
+          "first_time": "09:35:42",
+          "open_times": 1,
+          "is_zhongjun": false,
+          "amount_yi": 1.89,
+          "float_mv_yi": 28.23
+        }
+      ]
+    },
+    {
+      "theme": "固态电池、锂电池",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "金龙羽"
+        ]
+      },
+      "dragon": "金龙羽",
+      "dragon_code": "002882.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "002882.SZ",
+          "name": "金龙羽",
+          "boards": 1,
+          "theme": "固态电池、锂电池",
+          "reason": "锂电池",
+          "amount": 440898432.0,
+          "float_mv": 6053725831.38,
+          "first_time": "09:39:21",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 4.41,
+          "float_mv_yi": 60.54
+        }
+      ]
+    },
+    {
+      "theme": "PCB、算力",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "奥士康"
+        ]
+      },
+      "dragon": "奥士康",
+      "dragon_code": "002913.SZ",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "002913.SZ",
+          "name": "奥士康",
+          "boards": 1,
+          "theme": "PCB、算力",
+          "reason": "通信",
+          "amount": 806473200.0,
+          "float_mv": 27819377197.92,
+          "first_time": "09:40:27",
+          "open_times": 2,
+          "is_zhongjun": false,
+          "amount_yi": 8.06,
+          "float_mv_yi": 278.19
+        }
+      ]
+    },
+    {
+      "theme": "钠电池、储能",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "维科技术"
+        ]
+      },
+      "dragon": "维科技术",
+      "dragon_code": "600152.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "600152.SH",
+          "name": "维科技术",
+          "boards": 1,
+          "theme": "钠电池、储能",
+          "reason": "钠电池",
+          "amount": 288851152.0,
+          "float_mv": 4401940400.0,
+          "first_time": "10:49:58",
+          "open_times": 1,
+          "is_zhongjun": false,
+          "amount_yi": 2.89,
+          "float_mv_yi": 44.02
+        }
+      ]
+    },
+    {
+      "theme": "食品饮料、股权转让",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "泉阳泉"
+        ]
+      },
+      "dragon": "泉阳泉",
+      "dragon_code": "600189.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "600189.SH",
+          "name": "泉阳泉",
+          "boards": 1,
+          "theme": "食品饮料、股权转让",
+          "reason": "食品饮料",
+          "amount": 176318999.0,
+          "float_mv": 6443932286.12,
+          "first_time": "09:32:28",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 1.76,
+          "float_mv_yi": 64.44
+        }
+      ]
+    },
+    {
+      "theme": "并购重组、浙江",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "宁波能源"
+        ]
+      },
+      "dragon": "宁波能源",
+      "dragon_code": "600982.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "600982.SH",
+          "name": "宁波能源",
+          "boards": 1,
+          "theme": "并购重组、浙江",
+          "reason": "并购重组",
+          "amount": 266085327.0,
+          "float_mv": 6135774892.65,
+          "first_time": "09:31:09",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 2.66,
+          "float_mv_yi": 61.36
+        }
+      ]
+    },
+    {
+      "theme": "并购重组、汽车类",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "广汽集团"
+        ]
+      },
+      "dragon": "广汽集团",
+      "dragon_code": "601238.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "601238.SH",
+          "name": "广汽集团",
+          "boards": 1,
+          "theme": "并购重组、汽车类",
+          "reason": "并购重组",
+          "amount": 45556174.0,
+          "float_mv": 41348706532.0,
+          "first_time": "09:25:01",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 0.46,
+          "float_mv_yi": 413.49
+        }
+      ]
+    },
+    {
+      "theme": "互联网金融、金融概念",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "大智慧"
+        ]
+      },
+      "dragon": "大智慧",
+      "dragon_code": "601519.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "601519.SH",
+          "name": "大智慧",
+          "boards": 1,
+          "theme": "互联网金融、金融概念",
+          "reason": "金融概念",
+          "amount": 446681168.0,
+          "float_mv": 17922331600.0,
+          "first_time": "10:39:37",
+          "open_times": 1,
+          "is_zhongjun": false,
+          "amount_yi": 4.47,
+          "float_mv_yi": 179.22
+        }
+      ]
+    },
+    {
+      "theme": "并购重组、版权",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "新华文轩"
+        ]
+      },
+      "dragon": "新华文轩",
+      "dragon_code": "601811.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "601811.SH",
+          "name": "新华文轩",
+          "boards": 1,
+          "theme": "并购重组、版权",
+          "reason": "并购重组",
+          "amount": 992359264.0,
+          "float_mv": 16131082443.0,
+          "first_time": "11:09:30",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 9.92,
+          "float_mv_yi": 161.31
+        }
+      ]
+    },
+    {
+      "theme": "AI应用、版权",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "中国出版"
+        ]
+      },
+      "dragon": "中国出版",
+      "dragon_code": "601949.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "601949.SH",
+          "name": "中国出版",
+          "boards": 1,
+          "theme": "AI应用、版权",
+          "reason": "AI应用",
+          "amount": 508795216.0,
+          "float_mv": 11442848004.54,
+          "first_time": "13:02:08",
+          "open_times": 1,
+          "is_zhongjun": false,
+          "amount_yi": 5.09,
+          "float_mv_yi": 114.43
+        }
+      ]
+    },
+    {
+      "theme": "固态电池、病毒防治",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "上海洗霸"
+        ]
+      },
+      "dragon": "上海洗霸",
+      "dragon_code": "603200.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "603200.SH",
+          "name": "上海洗霸",
+          "boards": 1,
+          "theme": "固态电池、病毒防治",
+          "reason": "锂电池",
+          "amount": 150384757.0,
+          "float_mv": 7136775789.01,
+          "first_time": "09:30:46",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 1.5,
+          "float_mv_yi": 71.37
+        }
+      ]
+    },
+    {
+      "theme": "算力、5G",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "超讯科技"
+        ]
+      },
+      "dragon": "超讯科技",
+      "dragon_code": "603322.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "603322.SH",
+          "name": "超讯科技",
+          "boards": 1,
+          "theme": "算力、5G",
+          "reason": "算力",
+          "amount": 204083982.0,
+          "float_mv": 4585775763.6,
+          "first_time": "11:20:47",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 2.04,
+          "float_mv_yi": 45.86
+        }
+      ]
+    },
+    {
+      "theme": "字节概念、AI应用",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "掌阅科技"
+        ]
+      },
+      "dragon": "掌阅科技",
+      "dragon_code": "603533.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "603533.SH",
+          "name": "掌阅科技",
+          "boards": 1,
+          "theme": "字节概念、AI应用",
+          "reason": "字节概念",
+          "amount": 590349312.0,
+          "float_mv": 10379910147.75,
+          "first_time": "10:06:10",
+          "open_times": 1,
+          "is_zhongjun": false,
+          "amount_yi": 5.9,
+          "float_mv_yi": 103.8
+        }
+      ]
+    },
+    {
+      "theme": "AI视频、AI应用",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "引力传媒"
+        ]
+      },
+      "dragon": "引力传媒",
+      "dragon_code": "603598.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "603598.SH",
+          "name": "引力传媒",
+          "boards": 1,
+          "theme": "AI视频、AI应用",
+          "reason": "AI应用",
+          "amount": 548084560.0,
+          "float_mv": 5162372062.0,
+          "first_time": "11:13:48",
+          "open_times": 1,
+          "is_zhongjun": false,
+          "amount_yi": 5.48,
+          "float_mv_yi": 51.62
+        }
+      ]
+    },
+    {
+      "theme": "AI营销、AI应用",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "纵横通信"
+        ]
+      },
+      "dragon": "纵横通信",
+      "dragon_code": "603602.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "603602.SH",
+          "name": "纵横通信",
+          "boards": 1,
+          "theme": "AI营销、AI应用",
+          "reason": "AI应用",
+          "amount": 133441436.0,
+          "float_mv": 2936740748.74,
+          "first_time": "13:45:31",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 1.33,
+          "float_mv_yi": 29.37
+        }
+      ]
+    },
+    {
+      "theme": "美容护理、医美",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "拉芳家化"
+        ]
+      },
+      "dragon": "拉芳家化",
+      "dragon_code": "603630.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "603630.SH",
+          "name": "拉芳家化",
+          "boards": 1,
+          "theme": "美容护理、医美",
+          "reason": "美容护理",
+          "amount": 222882585.0,
+          "float_mv": 3506435310.6,
+          "first_time": "14:11:57",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 2.23,
+          "float_mv_yi": 35.06
+        }
+      ]
+    },
+    {
+      "theme": "AI应用、电子证照",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "南威软件"
+        ]
+      },
+      "dragon": "南威软件",
+      "dragon_code": "603636.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "603636.SH",
+          "name": "南威软件",
+          "boards": 1,
+          "theme": "AI应用、电子证照",
+          "reason": "AI应用",
+          "amount": 532650768.0,
+          "float_mv": 4567437316.01,
+          "first_time": "10:11:48",
+          "open_times": 1,
+          "is_zhongjun": false,
+          "amount_yi": 5.33,
+          "float_mv_yi": 45.67
+        }
+      ]
+    },
+    {
+      "theme": "覆铜板、通信",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "安德利"
+        ]
+      },
+      "dragon": "安德利",
+      "dragon_code": "605198.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "605198.SH",
+          "name": "安德利",
+          "boards": 1,
+          "theme": "覆铜板、通信",
+          "reason": "通信",
+          "amount": 387107264.0,
+          "float_mv": 17768804480.0,
+          "first_time": "14:21:43",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 3.87,
+          "float_mv_yi": 177.69
+        }
+      ]
+    },
+    {
+      "theme": "并购重组、芯片",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "园林股份"
+        ]
+      },
+      "dragon": "园林股份",
+      "dragon_code": "605303.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "605303.SH",
+          "name": "园林股份",
+          "boards": 1,
+          "theme": "并购重组、芯片",
+          "reason": "并购重组",
+          "amount": 6608885.0,
+          "float_mv": 4200234478.4,
+          "first_time": "09:25:02",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 0.07,
+          "float_mv_yi": 42.0
+        }
+      ]
+    },
+    {
+      "theme": "食品饮料、保健品",
+      "limit_count": 1,
+      "max_boards": 1,
+      "second_boards": 0,
+      "first_board_count": 1,
+      "has_zhongjun": false,
+      "state": "无高度",
+      "desc": "全是首板，尚无龙头确立",
+      "score": 1.8,
+      "tiers": {
+        "1": [
+          "均瑶健康"
+        ]
+      },
+      "dragon": "均瑶健康",
+      "dragon_code": "605388.SH",
+      "zhongjun": [],
+      "rows": [
+        {
+          "ts_code": "605388.SH",
+          "name": "均瑶健康",
+          "boards": 1,
+          "theme": "食品饮料、保健品",
+          "reason": "食品饮料",
+          "amount": 129226921.0,
+          "float_mv": 4035252480.0,
+          "first_time": "14:31:59",
+          "open_times": 0,
+          "is_zhongjun": false,
+          "amount_yi": 1.29,
+          "float_mv_yi": 40.35
+        }
+      ]
+    }
+  ]
+}

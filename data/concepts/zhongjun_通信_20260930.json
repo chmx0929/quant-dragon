@@ -1,0 +1,59 @@
+{
+  "theme": "通信",
+  "matched_index": {
+    "code": "881129.TI",
+    "name": "通信设备",
+    "members": 91
+  },
+  "date": "20260930",
+  "candidates": [
+    {
+      "ts_code": "601869.SH",
+      "name": "长飞光纤",
+      "float_mv_yi": 1670.7,
+      "amount_yi": 31.01,
+      "pct_chg": 0.79,
+      "turnover_rate": 1.85,
+      "is_limit_up": false,
+      "score": 10.0,
+      "reason": "超大市值、成交超20亿、上涨未涨停(从容建仓)、温和上涨、放量但换手温和(机构特征)"
+    },
+    {
+      "ts_code": "603083.SH",
+      "name": "剑桥科技",
+      "float_mv_yi": 566.2,
+      "amount_yi": 43.18,
+      "pct_chg": 2.16,
+      "turnover_rate": 7.61,
+      "is_limit_up": false,
+      "score": 9.0,
+      "reason": "大盘市值、成交超20亿、上涨未涨停(从容建仓)、温和上涨、放量但换手温和(机构特征)"
+    },
+    {
+      "ts_code": "002281.SZ",
+      "name": "光迅科技",
+      "float_mv_yi": 1296.01,
+      "amount_yi": 27.19,
+      "pct_chg": -1.21,
+      "turnover_rate": 2.08,
+      "is_limit_up": false,
+      "score": 8.0,
+      "reason": "超大市值、成交超20亿、放量但换手温和(机构特征)"
+    }
+  ],
+  "verdict": {
+    "state": "中军温和",
+    "desc": "长飞光纤小幅上涨0.79%，承接尚可但主动性不强",
+    "top": {
+      "ts_code": "601869.SH",
+      "name": "长飞光纤",
+      "float_mv_yi": 1670.7,
+      "amount_yi": 31.01,
+      "pct_chg": 0.79,
+      "turnover_rate": 1.85,
+      "is_limit_up": false,
+      "score": 10.0,
+      "reason": "超大市值、成交超20亿、上涨未涨停(从容建仓)、温和上涨、放量但换手温和(机构特征)"
+    }
+  }
+}

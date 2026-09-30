@@ -1,0 +1,59 @@
+{
+  "theme": "创新药",
+  "matched_index": {
+    "code": "886015.TI",
+    "name": "创新药",
+    "members": 281
+  },
+  "date": "20260929",
+  "candidates": [
+    {
+      "ts_code": "600276.SH",
+      "name": "恒瑞医药",
+      "float_mv_yi": 2910.1,
+      "amount_yi": 36.4,
+      "pct_chg": 2.59,
+      "turnover_rate": 1.25,
+      "is_limit_up": false,
+      "score": 10.0,
+      "reason": "超大市值、成交超20亿、上涨未涨停(从容建仓)、温和上涨、放量但换手温和(机构特征)"
+    },
+    {
+      "ts_code": "603259.SH",
+      "name": "药明康德",
+      "float_mv_yi": 3973.57,
+      "amount_yi": 49.28,
+      "pct_chg": -0.7,
+      "turnover_rate": 1.23,
+      "is_limit_up": false,
+      "score": 8.0,
+      "reason": "超大市值、成交超20亿、放量但换手温和(机构特征)"
+    },
+    {
+      "ts_code": "002821.SZ",
+      "name": "凯莱英",
+      "float_mv_yi": 567.59,
+      "amount_yi": 13.78,
+      "pct_chg": -0.78,
+      "turnover_rate": 2.38,
+      "is_limit_up": false,
+      "score": 5.0,
+      "reason": "大盘市值、成交超10亿"
+    }
+  ],
+  "verdict": {
+    "state": "中军温和",
+    "desc": "恒瑞医药小幅上涨2.59%，承接尚可但主动性不强",
+    "top": {
+      "ts_code": "600276.SH",
+      "name": "恒瑞医药",
+      "float_mv_yi": 2910.1,
+      "amount_yi": 36.4,
+      "pct_chg": 2.59,
+      "turnover_rate": 1.25,
+      "is_limit_up": false,
+      "score": 10.0,
+      "reason": "超大市值、成交超20亿、上涨未涨停(从容建仓)、温和上涨、放量但换手温和(机构特征)"
+    }
+  }
+}

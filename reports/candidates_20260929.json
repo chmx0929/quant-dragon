@@ -1,0 +1,502 @@
+{
+  "房地产": {
+    "theme": "房地产",
+    "matched_index": {
+      "code": "881153.TI",
+      "name": "房地产",
+      "members": 88
+    },
+    "date": "20260929",
+    "candidates": [
+      {
+        "ts_code": "000002.SZ",
+        "name": "万科A",
+        "theme": "房地产",
+        "reason": "首板(身位靠前)、成交>20亿、换手健康、站上MA20(趋势未破)",
+        "tags": [
+          "首板(身位靠前)",
+          "成交>20亿",
+          "换手健康",
+          "站上MA20(趋势未破)"
+        ],
+        "score": 7.2,
+        "metrics": {
+          "pct_chg": 9.97,
+          "amount_yi": 31.77,
+          "circ_mv_yi": 396.4,
+          "turnover": 8.26,
+          "ma20": 3.34,
+          "above_ma20": true,
+          "boards": 1
+        }
+      },
+      {
+        "ts_code": "002244.SZ",
+        "name": "滨江集团",
+        "theme": "房地产",
+        "reason": "首板(身位靠前)、换手健康、站上MA20(趋势未破)",
+        "tags": [
+          "首板(身位靠前)",
+          "换手健康",
+          "站上MA20(趋势未破)"
+        ],
+        "score": 5.8,
+        "metrics": {
+          "pct_chg": 10.0,
+          "amount_yi": 7.68,
+          "circ_mv_yi": 260.9,
+          "turnover": 3.02,
+          "ma20": 8.43,
+          "above_ma20": true,
+          "boards": 1
+        }
+      },
+      {
+        "ts_code": "600048.SH",
+        "name": "保利发展",
+        "theme": "房地产",
+        "reason": "温和上涨、成交>20亿、换手健康、站上MA20(趋势未破)",
+        "tags": [
+          "温和上涨",
+          "成交>20亿",
+          "换手健康",
+          "站上MA20(趋势未破)"
+        ],
+        "score": 5.7,
+        "metrics": {
+          "pct_chg": 4.1,
+          "amount_yi": 23.47,
+          "circ_mv_yi": 699.1,
+          "turnover": 3.38,
+          "ma20": 5.28,
+          "above_ma20": true,
+          "boards": 0
+        }
+      }
+    ],
+    "blocked_count": 49,
+    "blocked_sample": [
+      {
+        "code": "000014.SZ",
+        "name": "沙河股份",
+        "why": "流通盘28亿偏小，易被控盘"
+      },
+      {
+        "code": "000029.SZ",
+        "name": "深深房A",
+        "why": "成交仅1.8亿，资金关注不足"
+      },
+      {
+        "code": "000042.SZ",
+        "name": "中洲控股",
+        "why": "成交仅0.6亿，资金关注不足"
+      },
+      {
+        "code": "001914.SZ",
+        "name": "招商积余",
+        "why": "成交仅1.7亿，资金关注不足"
+      },
+      {
+        "code": "000090.SZ",
+        "name": "天健集团",
+        "why": "成交仅1.6亿，资金关注不足"
+      }
+    ],
+    "total_scanned": 80,
+    "generated_at": "2026-09-30T12:08:40"
+  },
+  "PCB": {
+    "theme": "PCB",
+    "matched_index": {
+      "code": "885959.TI",
+      "name": "PCB概念",
+      "members": 236
+    },
+    "date": "20260929",
+    "candidates": [
+      {
+        "ts_code": "001389.SZ",
+        "name": "广合科技",
+        "theme": "PCB概念",
+        "reason": "强势未板(次日有板预期)、成交>20亿、换手健康、站上MA20(趋势未破)",
+        "tags": [
+          "强势未板(次日有板预期)",
+          "成交>20亿",
+          "换手健康",
+          "站上MA20(趋势未破)"
+        ],
+        "score": 6.7,
+        "metrics": {
+          "pct_chg": 8.02,
+          "amount_yi": 28.04,
+          "circ_mv_yi": 292.3,
+          "turnover": 9.76,
+          "ma20": 173.09,
+          "above_ma20": true,
+          "boards": 0
+        }
+      },
+      {
+        "ts_code": "002815.SZ",
+        "name": "崇达技术",
+        "theme": "PCB概念",
+        "reason": "首板(身位靠前)、成交>10亿、换手健康、站上MA20(趋势未破)",
+        "tags": [
+          "首板(身位靠前)",
+          "成交>10亿",
+          "换手健康",
+          "站上MA20(趋势未破)"
+        ],
+        "score": 6.4,
+        "metrics": {
+          "pct_chg": 9.99,
+          "amount_yi": 19.36,
+          "circ_mv_yi": 189.9,
+          "turnover": 10.5,
+          "ma20": 20.28,
+          "above_ma20": true,
+          "boards": 1
+        }
+      },
+      {
+        "ts_code": "000823.SZ",
+        "name": "超声电子",
+        "theme": "PCB概念",
+        "reason": "首板(身位靠前)、成交>20亿、站上MA20(趋势未破)",
+        "tags": [
+          "首板(身位靠前)",
+          "成交>20亿",
+          "站上MA20(趋势未破)"
+        ],
+        "score": 6.2,
+        "metrics": {
+          "pct_chg": 10.01,
+          "amount_yi": 27.49,
+          "circ_mv_yi": 145.2,
+          "turnover": 19.56,
+          "ma20": 20.83,
+          "above_ma20": true,
+          "boards": 1
+        }
+      }
+    ],
+    "blocked_count": 58,
+    "blocked_sample": [
+      {
+        "code": "000630.SZ",
+        "name": "铜陵有色",
+        "why": "行业(铜)与题材(PCB概念)相关性不足，疑为指数收录冗余"
+      },
+      {
+        "code": "000657.SZ",
+        "name": "中钨高新",
+        "why": "行业(小金属)与题材(PCB概念)相关性不足，疑为指数收录冗余"
+      },
+      {
+        "code": "000727.SZ",
+        "name": "冠捷科技",
+        "why": "成交仅1.3亿，资金关注不足"
+      },
+      {
+        "code": "000737.SZ",
+        "name": "北方铜业",
+        "why": "行业(铜)与题材(PCB概念)相关性不足，疑为指数收录冗余"
+      },
+      {
+        "code": "000801.SZ",
+        "name": "四川九洲",
+        "why": "行业(家用电器)与题材(PCB概念)相关性不足，疑为指数收录冗余"
+      }
+    ],
+    "total_scanned": 101,
+    "generated_at": "2026-09-30T12:08:44"
+  },
+  "固态电池": {
+    "theme": "固态电池",
+    "matched_index": {
+      "code": "886032.TI",
+      "name": "固态电池",
+      "members": 297
+    },
+    "date": "20260929",
+    "candidates": [
+      {
+        "ts_code": "002074.SZ",
+        "name": "国轩高科",
+        "theme": "固态电池",
+        "reason": "首板(身位靠前)、成交>10亿、换手健康、站上MA20(趋势未破)",
+        "tags": [
+          "首板(身位靠前)",
+          "成交>10亿",
+          "换手健康",
+          "站上MA20(趋势未破)"
+        ],
+        "score": 6.4,
+        "metrics": {
+          "pct_chg": 10.01,
+          "amount_yi": 13.02,
+          "circ_mv_yi": 498.1,
+          "turnover": 2.66,
+          "ma20": 26.25,
+          "above_ma20": true,
+          "boards": 1
+        }
+      },
+      {
+        "ts_code": "603626.SH",
+        "name": "科森科技",
+        "theme": "固态电池",
+        "reason": "强势未板(次日有板预期)、成交>10亿、换手健康、站上MA20(趋势未破)",
+        "tags": [
+          "强势未板(次日有板预期)",
+          "成交>10亿",
+          "换手健康",
+          "站上MA20(趋势未破)"
+        ],
+        "score": 5.9,
+        "metrics": {
+          "pct_chg": 6.27,
+          "amount_yi": 15.76,
+          "circ_mv_yi": 132.7,
+          "turnover": 11.99,
+          "ma20": 20.84,
+          "above_ma20": true,
+          "boards": 0
+        }
+      },
+      {
+        "ts_code": "002882.SZ",
+        "name": "金龙羽",
+        "theme": "固态电池",
+        "reason": "首板(身位靠前)、换手健康、站上MA20(趋势未破)",
+        "tags": [
+          "首板(身位靠前)",
+          "换手健康",
+          "站上MA20(趋势未破)"
+        ],
+        "score": 5.2,
+        "metrics": {
+          "pct_chg": 10.01,
+          "amount_yi": 4.41,
+          "circ_mv_yi": 60.5,
+          "turnover": 7.48,
+          "ma20": 23.15,
+          "above_ma20": true,
+          "boards": 1
+        }
+      }
+    ],
+    "blocked_count": 94,
+    "blocked_sample": [
+      {
+        "code": "000009.SZ",
+        "name": "中国宝安",
+        "why": "成交仅0.9亿，资金关注不足"
+      },
+      {
+        "code": "000049.SZ",
+        "name": "德赛电池",
+        "why": "成交仅1.0亿，资金关注不足"
+      },
+      {
+        "code": "000157.SZ",
+        "name": "中联重科",
+        "why": "行业(工程机械)与题材(固态电池)相关性不足，疑为指数收录冗余"
+      },
+      {
+        "code": "000570.SZ",
+        "name": "苏常柴A",
+        "why": "行业(农用机械)与题材(固态电池)相关性不足，疑为指数收录冗余"
+      },
+      {
+        "code": "000625.SZ",
+        "name": "长安汽车",
+        "why": "行业(汽车整车)与题材(固态电池)相关性不足，疑为指数收录冗余"
+      }
+    ],
+    "total_scanned": 143,
+    "generated_at": "2026-09-30T12:08:48"
+  },
+  "机器人": {
+    "theme": "机器人",
+    "matched_index": {
+      "code": "884218.TI",
+      "name": "机器人",
+      "members": 22
+    },
+    "date": "20260929",
+    "candidates": [
+      {
+        "ts_code": "002747.SZ",
+        "name": "埃斯顿",
+        "theme": "机器人",
+        "reason": "横盘待启动、换手健康、⚠MA20下方",
+        "tags": [
+          "横盘待启动",
+          "换手健康",
+          "⚠MA20下方"
+        ],
+        "score": 2.4,
+        "metrics": {
+          "pct_chg": -1.02,
+          "amount_yi": 5.19,
+          "circ_mv_yi": 220.9,
+          "turnover": 2.35,
+          "ma20": 29.62,
+          "above_ma20": false,
+          "boards": 0
+        }
+      },
+      {
+        "ts_code": "002979.SZ",
+        "name": "雷赛智能",
+        "theme": "机器人",
+        "reason": "横盘待启动、⚠MA20下方",
+        "tags": [
+          "横盘待启动",
+          "⚠MA20下方"
+        ],
+        "score": 0.8,
+        "metrics": {
+          "pct_chg": -0.46,
+          "amount_yi": 2.12,
+          "circ_mv_yi": 116.0,
+          "turnover": 1.83,
+          "ma20": 53.4,
+          "above_ma20": false,
+          "boards": 0
+        }
+      }
+    ],
+    "blocked_count": 4,
+    "blocked_sample": [
+      {
+        "code": "002698.SZ",
+        "name": "博实股份",
+        "why": "成交仅0.6亿，资金关注不足"
+      },
+      {
+        "code": "600215.SH",
+        "name": "派斯林",
+        "why": "成交仅0.5亿，资金关注不足"
+      },
+      {
+        "code": "603416.SH",
+        "name": "信捷电气",
+        "why": "成交仅0.4亿，资金关注不足"
+      },
+      {
+        "code": "603666.SH",
+        "name": "亿嘉和",
+        "why": "成交仅0.6亿，资金关注不足"
+      }
+    ],
+    "total_scanned": 6,
+    "generated_at": "2026-09-30T12:08:49"
+  },
+  "创新药": {
+    "theme": "创新药",
+    "matched_index": {
+      "code": "886015.TI",
+      "name": "创新药",
+      "members": 281
+    },
+    "date": "20260929",
+    "candidates": [
+      {
+        "ts_code": "000513.SZ",
+        "name": "丽珠集团",
+        "theme": "创新药",
+        "reason": "强势未板(次日有板预期)、成交>20亿、换手健康、站上MA20(趋势未破)",
+        "tags": [
+          "强势未板(次日有板预期)",
+          "成交>20亿",
+          "换手健康",
+          "站上MA20(趋势未破)"
+        ],
+        "score": 6.7,
+        "metrics": {
+          "pct_chg": 6.23,
+          "amount_yi": 20.31,
+          "circ_mv_yi": 183.0,
+          "turnover": 11.17,
+          "ma20": 27.29,
+          "above_ma20": true,
+          "boards": 0
+        }
+      },
+      {
+        "ts_code": "002773.SZ",
+        "name": "康弘药业",
+        "theme": "创新药",
+        "reason": "强势未板(次日有板预期)、换手健康、站上MA20(趋势未破)",
+        "tags": [
+          "强势未板(次日有板预期)",
+          "换手健康",
+          "站上MA20(趋势未破)"
+        ],
+        "score": 5.3,
+        "metrics": {
+          "pct_chg": 5.92,
+          "amount_yi": 5.77,
+          "circ_mv_yi": 153.5,
+          "turnover": 3.8,
+          "ma20": 20.07,
+          "above_ma20": true,
+          "boards": 0
+        }
+      },
+      {
+        "ts_code": "603980.SH",
+        "name": "吉华集团",
+        "theme": "创新药",
+        "reason": "首板(身位靠前)、换手健康、站上MA20(趋势未破)",
+        "tags": [
+          "首板(身位靠前)",
+          "换手健康",
+          "站上MA20(趋势未破)"
+        ],
+        "score": 5.2,
+        "metrics": {
+          "pct_chg": 9.95,
+          "amount_yi": 4.3,
+          "circ_mv_yi": 59.8,
+          "turnover": 7.48,
+          "ma20": 8.14,
+          "above_ma20": true,
+          "boards": 1
+        }
+      }
+    ],
+    "blocked_count": 103,
+    "blocked_sample": [
+      {
+        "code": "000534.SZ",
+        "name": "万泽股份",
+        "why": "成交仅1.9亿，资金关注不足"
+      },
+      {
+        "code": "000597.SZ",
+        "name": "东北制药",
+        "why": "成交仅0.4亿，资金关注不足"
+      },
+      {
+        "code": "000623.SZ",
+        "name": "吉林敖东",
+        "why": "成交仅1.0亿，资金关注不足"
+      },
+      {
+        "code": "000650.SZ",
+        "name": "仁和药业",
+        "why": "成交仅0.4亿，资金关注不足"
+      },
+      {
+        "code": "000705.SZ",
+        "name": "浙江震元",
+        "why": "成交仅0.3亿，资金关注不足"
+      }
+    ],
+    "total_scanned": 136,
+    "generated_at": "2026-09-30T12:08:57"
+  }
+}

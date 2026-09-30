@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""回归自检 —— 覆盖 2026-09-30 审计中修复的 9 个缺陷，不联网。
+
+用法
+----
+  E:/anaconda3/python.exe scripts/selftest.py
+
+每条断言对应一个真实发生过的 bug（详见 README「审计修复」一节）。
+改动相关模块后跑一遍，避免回归。
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+_RESULTS: list[tuple[bool, str, str]] = []
+
+
+def chk(name: str, cond, extra="") -> None:
+    _RESULTS.append((bool(cond), name, str(extra) if extra != "" else ""))
+
+
+def _ladder_checks() -> None:
+    from quant.limit_up import ladder as L
+    # 1) tushare first_time 是变长无冒号串；空值曾被填成 "99:99" 并因 max 反而当选龙头
+    chk("封板时间解析 93451 -> 09:34:51",
+        L._seal_seconds("93451") == 9 * 3600 + 34 * 60 + 51)
+    chk("封板时间解析 140721", L._seal_seconds("140721") == 14 * 3600 + 7 * 60 + 21)
+    chk("封板时间缺失/占位符 -> 视为最弱",
+        L._seal_seconds("") == 24 * 3600 and L._seal_seconds("0") == 24 * 3600)
+    chk("格式化幂等", L._fmt_seal(L._fmt_seal("93451")) == "09:34:51")
+
+    rows = [L.LadderRow(ts_code="A", name="EARLY", boards=2, first_time="093151"),
+            L.LadderRow(ts_code="B", name="LATE", boards=2, first_time="145500"),
+            L.LadderRow(ts_code="C", name="UNKNOWN", boards=2, first_time="")]
+    chk("龙头取最早封板者", L.ThemeLadder(theme="T", rows=rows).dragon.name == "EARLY")
+    # 位宽不一致时字典序 != 时间序（'101500' < '92500'）
+    rows2 = [L.LadderRow(ts_code="A", name="T0925", boards=1, first_time="92500"),
+             L.LadderRow(ts_code="B", name="T1015", boards=1, first_time="101500")]
+    chk("龙头跨位宽仍取更早的 09:25",
+        L.ThemeLadder(theme="T", rows=rows2).dragon.name == "T0925")
+    rows3 = [L.LadderRow(ts_code="A", name="ONE_OPEN", boards=1,
+                         first_time="093000", open_times=1),
+             L.LadderRow(ts_code="B", name="ZERO_OPEN", boards=1,
+                         first_time="141500", open_times=0)]
+    chk("龙头优先取开板更少者",
+        L.ThemeLadder(theme="T", rows=rows3).dragon.name == "ZERO_OPEN")
+
+
+def _levels_checks() -> None:
+    import quant.screen.levels as LV
+    # 2) 涨停分支缺 buy_low/buy_high 保序：低波动票 1×ATR < 1% 涨停价时上沿会低于下沿
+    rows = [dict(trade_date="20260101", open=10.0, high=10.0, low=10.0, close=10.0,
+                 vol=1.0, amount=1.0, pct_chg=0.0) for _ in range(59)]
+    rows.append(dict(trade_date="20260929", open=10.5, high=11.0, low=10.5, close=11.0,
+                     vol=1.0, amount=1.0, pct_chg=10.0))
+    LV._get_daily = lambda pro, code, end, days=160: rows
+    LV._pro = lambda: None
+    p = LV.plan("600000.SH", "20260929")
+    chk("涨停分支买区上沿>=下沿", p.buy_low <= p.buy_high, (p.buy_low, p.buy_high))
+    chk("涨停分支被正确识别", p.metrics.get("is_limit_up") is True)
+    chk("ATR 确实很小(触发保序路径)", p.atr14 < 0.11, p.atr14)
+
+
+def _rate_limit_checks() -> None:
+    from datahub import rate_limit as RL
+
+    class FakePro:
+        def __init__(self):
+            self.n = {"rt_tick": 0, "daily": 0}
+
+        def rt_tick(self, **kw):
+            self.n["rt_tick"] += 1
+            return self.n["rt_tick"]
+
+        def daily(self, **kw):
+            self.n["daily"] += 1
+            return self.n["daily"]
+
+    # 3) rt_tick 曾被 180s 缓存 → 盘中重复取快照读到旧价
+    RL.clear_cache()
+    fp = FakePro()
+    w = RL._Wrapped(fp, cache_ttl=180.0)
+    w.rt_tick(ts_code="600000.SH")
+    w.rt_tick(ts_code="600000.SH")
+    chk("rt_tick 不缓存（两次都真打接口）", fp.n["rt_tick"] == 2, fp.n)
+    w.daily(trade_date="20260929")
+    w.daily(trade_date="20260929")
+    chk("daily 仍走缓存（只打一次接口）", fp.n["daily"] == 1, fp.n)
+    # 4) 裸 "rate" 子串会把 generate/separate 之类误判成限流并退避 30s
+    chk("限流报文被识别",
+        RL._is_rate_error(Exception("访问接口(daily)频率超限(500次/分钟)")))
+    chk("普通异常不再被误判", not RL._is_rate_error(Exception("cannot generate report")))
+
+
+def _news_checks() -> None:
+    # 5) pipeline 落盘文件名随调用方口径漂移（news_20260930 vs news_2026-09-30）
+    from quant.news.pipeline import _norm_day
+    chk("日期归一 20260930", _norm_day("20260930") == "2026-09-30")
+    chk("日期归一 2026-09-30", _norm_day("2026-09-30") == "2026-09-30")
+    chk("日期归一 None", _norm_day(None) == "")
+
+
+def _backtest_checks() -> None:
+    # 6) list(set)[:k] 依赖字符串哈希随机化 → 每次回测样本不同，结论不可复现
+    import scripts.backtest_ab_tx as TX
+    import scripts.backtest_ab_v2 as V2
+    pool = {"%06d.SH" % i for i in range(600000, 600200)}
+    s1 = V2._stable_sample(pool, 20)
+    chk("回测抽样可复现", s1 == V2._stable_sample(pool, 20))
+    chk("回测抽样长度正确", len(s1) == 20)
+    chk("回测抽样不偏向小代码前缀", s1 != sorted(pool)[:20], s1[:3])
+    chk("v2 与 tx 抽样口径一致", s1 == TX._stable_sample(pool, 20))
+
+
+def _live_checks() -> None:
+    # 7) live_today 从 theme_pick 报告里读错了键（day_stop vs stop_loss）→ 止损恒为 None
+    import json
+
+    import scripts.live_today as LT
+    pool = [{"ts_code": "600743.SH", "name": "X", "theme": "T",
+             "buy_low": 2.27, "buy_high": 2.40, "stop_loss": 2.21, "_tier": "推荐"}]
+    stages = {"T": {"stage_cn": "发酵期", "buy_allowed": True, "position_hint": 1.0}}
+    LT.load_pool = lambda date: (pool, stages)
+    LT.snap = lambda pro, code: {"price": 2.30, "name": "X", "pct_chg": 1.0,
+                                 "open": 2.28, "high": 2.35, "low": 2.25}
+    LT._pro = lambda: None
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        LT.OUT_DIR = Path(td)
+        out = LT.build("20260929")
+    chk("盘中操作卡带出计划止损", out["cards"][0]["plan_stop"] == 2.21,
+        out["cards"][0]["plan_stop"])
+    chk("计划止损落到 JSON", "plan_stop" in json.dumps(out))
+    chk("阶段取自候选池同源报告（不再用陈旧快照）",
+        out["stages"].get("T", {}).get("buy_allowed") is True,
+        out["stages"])
+
+
+def _optimization_checks() -> None:
+    """2026-09-30 优化项（批量取数 / 题材上下文 / 展示排序）的回归。"""
+    import pandas as pd
+
+    from datahub import daily_history as DH
+    from quant.limit_up import ladder as L
+    from quant.limit_up import theme_ctx as TC
+
+    # 板数分布此前按字符串排序，"10板" 会排在 "2板" 前面
+    labels = ["10板", "2板", "首板", "3板"]
+    chk("板数分布按数值排序",
+        sorted(labels, key=L._board_rank) == ["首板", "2板", "3板", "10板"],
+        sorted(labels, key=L._board_rank))
+
+    # 取数层：记录规范化 / 合并 / 覆盖判定
+    rec = DH._norm_record({"ts_code": "000001.SZ", "trade_date": 20260929,
+                           "open": 1, "high": 2, "low": 0.5, "close": 1.5,
+                           "pre_close": 1.4, "change": 0.1, "pct_chg": 7.1,
+                           "vol": 100, "amount": 200})
+    chk("记录规范化：日期转字符串且补齐全部字段",
+        rec["trade_date"] == "20260929" and rec["close"] == 1.5
+        and set(DH._FIELDS) == set(rec))
+    merged = DH._merge([{"trade_date": "20260102", "close": 1.0}],
+                       [{"trade_date": "20260101", "close": 0.9}])
+    chk("磁盘缓存按日期取并集且升序",
+        [r["trade_date"] for r in merged] == ["20260101", "20260102"])
+    chk("覆盖判定正确",
+        DH._covers(merged, "20260101", "20260102")
+        and not DH._covers(merged, "20251201", "20260102")
+        and not DH._covers([], "20260101", "20260102"))
+
+    # 题材上下文：主板过滤 / ST 过滤 / limit_times 的 NaN 兜底 / 进程内缓存
+    class FakePro:
+        def ths_index(self):
+            return pd.DataFrame([{"ts_code": "885001.TI", "name": "测试题材",
+                                  "count": 4, "type": "N"}])
+
+        def ths_member(self, ts_code=None):
+            return pd.DataFrame({"con_code": ["600001.SH", "000001.SZ",
+                                              "300001.SZ", "600002.SH"]})
+
+        def stock_basic(self, **kw):
+            return pd.DataFrame([{"ts_code": "600001.SH", "name": "甲", "industry": "元器件"},
+                                 {"ts_code": "000001.SZ", "name": "乙", "industry": "银行"}])
+
+        def daily(self, trade_date=None, **kw):
+            return pd.DataFrame([{"ts_code": c, "close": 10.0, "pct_chg": 1.0,
+                                  "amount": 1e5, "open": 10.0, "high": 10.5,
+                                  "low": 9.9} for c in
+                                 ["600001.SH", "000001.SZ", "300001.SZ", "600002.SH"]])
+
+        def daily_basic(self, trade_date=None, **kw):
+            return pd.DataFrame([{"ts_code": c, "circ_mv": 1e6, "turnover_rate": 3.0}
+                                 for c in ["600001.SH", "000001.SZ", "300001.SZ",
+                                           "600002.SH"]])
+
+        def limit_list_d(self, trade_date=None, limit_type="U"):
+            if limit_type != "U":
+                return pd.DataFrame()
+            # limit_times 故意给 NaN，检验兜底为 1
+            return pd.DataFrame([{"ts_code": "600001.SH", "limit_times": float("nan")}])
+
+        def stock_st(self, trade_date=None):
+            return pd.DataFrame({"ts_code": ["600002.SH"]})
+
+    TC.clear_cache()
+    fp = FakePro()
+    ctx = TC.build(fp, "测试题材", "20260929")
+    chk("题材上下文剔除创业板与 ST",
+        sorted(ctx.m["ts_code"]) == ["000001.SZ", "600001.SH"], list(ctx.m["ts_code"]))
+    chk("题材上下文保留全量成分股用于相关性守卫", len(ctx.members) == 4)
+    chk("limit_times 的 NaN 兜底为 1", ctx.limit_map["600001.SH"]["limit_times"] == 1)
+    chk("题材上下文进程内缓存命中", TC.build(fp, "测试题材", "20260929") is ctx)
+    chk("名称/行业映射可用",
+        ctx.name_of("600001.SH") == "甲" and ctx.industry_of("000001.SZ") == "银行")
+    TC.clear_cache()
+    # 未匹配题材要有明确错误码，供各调用方映射成自己的文案
+    fp2 = FakePro()
+    fp2.ths_index = lambda: pd.DataFrame([{"ts_code": "885999.TI", "name": "别的",
+                                           "count": 3, "type": "N"}])
+    chk("题材未匹配 -> no_index", TC.build(fp2, "测试题材", "20260929").error == "no_index")
+    TC.clear_cache()
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
+               _news_checks, _backtest_checks, _live_checks,
+               _optimization_checks):
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001
+            chk(f"{fn.__name__} 执行异常", False, f"{type(e).__name__}: {e}")
+
+    failed = [r for r in _RESULTS if not r[0]]
+    for ok, name, extra in _RESULTS:
+        print(f"[{'PASS' if ok else 'FAIL'}] {name}" + (f"  ({extra})" if extra else ""))
+    print()
+    print(f"合计 {len(_RESULTS)} 项，通过 {len(_RESULTS) - len(failed)}，失败 {len(failed)}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
