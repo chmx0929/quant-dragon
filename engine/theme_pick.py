@@ -42,11 +42,41 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from config.settings import REPORT_DIR, resolve_trade_date  # noqa: E402
+from config.settings import DATA_DIR, REPORT_DIR, resolve_trade_date  # noqa: E402
 from quant.limit_up.stage import classify  # noqa: E402
 from quant.screen.candidate import screen  # noqa: E402
 from quant.screen.levels import plan  # noqa: E402
 from quant.screen.intraday import build_plan as build_intraday_plan  # noqa: E402
+
+# ★ 消息驱动（2026-09-30 新增）：题材来源不再只有涨停梯队。
+#   用户初衷是「因为政策或利好去触发选股」，此前整条链路只读量价、
+#   消息只写不读 ⇒ 政策利好对推荐零影响。现在把消息接进来：
+#     ladder（涨停梯队） ∪ 消息（政策/利好） 两类题材来源合并。
+from quant.news.theme_map import build_map as build_news_map  # noqa: E402
+
+LADDER_DIR = DATA_DIR / "limit_up"   # ★ 与 quant/limit_up/engine.py 落盘路径一致
+
+# ---------------- 题材名归一化（★ 实测发现的一致性缺陷）----------------
+#
+# 问题：同一个板块，ladder 与消息会给出**不同名字**，被当成两个题材处理。
+#   实测（2026-09-30）：ladder 输出「房地产开发」（命中 861292.TI，仅 10 只成分股），
+#   消息映射输出「房地产」（命中 881153.TI，88 只）—— 二者是同一板块，
+#   却各自跑一遍 classify/candidate，浪费配额、且清单里出现两份地产股。
+#
+# 策略：把**已知的窄名/异名**归一到**宽名（概念段真名）**。
+#   · 只做「已验证确认等价」的映射，不猜（猜错会把无关板块合并）。
+#   · 归一化只影响**去重与展示**；`ladder` 内部数据不动，避免影响其他链路。
+THEME_ALIAS: dict[str, str] = {
+    "房地产开发": "房地产",       # 861292(10只) → 881153(88只)
+    "房地产管理和开发": "房地产",
+    "房地产服务": "房地产",
+    "住宅开发": "房地产",
+}
+
+
+def _canon(theme: str) -> str:
+    """题材名归一化：异名 → 标准名。"""
+    return THEME_ALIAS.get(theme, theme)
 
 # ★ 低吸候选器（实证：板块初期买"未涨停+放量"优于追涨停）
 import importlib.util as _ilu  # noqa: E402
@@ -56,6 +86,106 @@ _ls = _ilu.spec_from_file_location(
 _lm = _ilu.module_from_spec(_ls)
 _ls.loader.exec_module(_lm)          # type: ignore[union-attr]
 find_low_absorb = _lm.find_low_absorb
+
+
+def _ladder_themes(date: str, top: int = 5) -> list[str]:
+    """从当日涨停梯队取活跃题材名（原有的题材来源）。"""
+    import json as _json
+    p = LADDER_DIR / f"ladder_{date}.json"
+    if not p.exists():
+        return []
+    try:
+        d = _json.loads(p.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for l in (d.get("ladders") or [])[:top]:
+        th = str(l.get("theme") or "").split("、")[0].strip()
+        if th and th not in out:
+            out.append(th)
+    return out
+
+
+def resolve_themes(date: str, explicit: list[str] | None = None,
+                   source: str = "both", news_top: int = 5,
+                   ladder_top: int = 5) -> tuple[list[str], dict]:
+    """解析当日要处理的题材清单，并标注每个题材的**来源与确认路径**。
+
+    ★ 2026-09-30 改造：这是「政策/利好驱动选股」的入口。
+
+    来源
+    ----
+    source = "both"    : ladder ∪ 消息（默认，用户定稿）
+    source = "news"    : 只要消息题材（纯政策驱动）
+    source = "ladder"  : 只要涨停梯队（改造前的旧行为，保留可复现）
+
+    分层确认路径（★ 用户定稿：强信号不等涨停，弱信号等）
+    ---------------------------------------------------
+    每个题材带一个 `route`：
+      · "消息-强信号"   : 命中 STRONG_POSITIVE / 权威机构发文的政策题材
+                          → **允许在无涨停时直接进入选股**（政策首日）
+      · "消息-弱信号"   : 仅一般政策工具命中的题材
+                          → **仍要求 ladder 有涨停确认**（fail-closed，与现状一致）
+      · "涨停梯队"      : 来自 ladder 的题材，按原逻辑（classify 内部判阶段）
+
+    重要：本函数**不判断能否买入** —— 那仍由 `stage.classify` 的 fail-closed
+    闸门决定。本函数只决定「处理哪些题材」以及「该题材走哪条确认路径」。
+    """
+    meta: dict[str, dict] = {}
+
+    nm = build_news_map(date)
+    # 消息题材也归一化（防御：若 DOMAIN_MAP 未来写了窄名，这里统一）
+    news_themes = [_canon(t) for t in nm.get("themes", {}).keys()]
+    # 去重保序（归一化后可能出现重复）
+    _seen_n: set[str] = set()
+    news_themes = [t for t in news_themes if not (t in _seen_n or _seen_n.add(t))]
+    news_lookup = {_canon(k): v for k, v in nm.get("themes", {}).items()}
+    strong_themes = {_canon(t) for t in (nm.get("strong_themes") or [])}
+
+    ld_themes = [_canon(t) for t in _ladder_themes(date, top=ladder_top)]
+    _seen_l: set[str] = set()
+    ld_themes = [t for t in ld_themes if not (t in _seen_l or _seen_l.add(t))]
+
+    ordered: list[str] = []
+    if source in ("both", "news"):
+        # 消息题材优先（按强信号条数排序，build_news_map 已排好）
+        for t in news_themes[:news_top]:
+            if t in ordered:
+                continue
+            ordered.append(t)
+            d = news_lookup[t]
+            meta[t] = {
+                "source": "消息",
+                "route": "消息-强信号" if t in strong_themes else "消息-弱信号",
+                "news_count": d["count"], "news_strong": d["strong"],
+                "news_max_score": d["max_score"],
+                "news_labels": d["labels"], "news_tools": d["tools"],
+                # ★ 样例按语义标签细分 —— 报告里能说明「凭什么归到这个题材」
+                "news_by_label": {k: v for k, v in (d.get("by_label") or {}).items()},
+                "samples": d.get("strong_samples") or d.get("samples") or [],
+            }
+    if source in ("both", "ladder"):
+        for t in ld_themes:
+            if t in meta:
+                # ★ 该题材同时有消息与涨停 —— 标注为「双来源」，保留消息路径
+                meta[t]["source"] = "消息+涨停梯队"
+                continue
+            meta[t] = {"source": "涨停梯队", "route": "涨停梯队",
+                       "news_count": 0, "news_strong": 0}
+            if t not in ordered:
+                ordered.append(t)
+
+    # 无任何题材来源时给出诊断（调用方据此决定是否报错）
+    diag = {
+        "ladder_themes": ld_themes,
+        "news_themes": news_themes,
+        "news_strong_themes": sorted(strong_themes),
+        "news_rows": nm.get("news_file_rows", 0),
+        "news_policy_positive": nm.get("policy_positive", 0),
+        "news_matched_rows": nm.get("matched_rows", 0),
+        "source": source,
+    }
+    return ordered, {"by_theme": meta, **diag}
 
 
 def _name_map(pro) -> dict[str, str]:
@@ -111,10 +241,13 @@ def _mk_item(c: dict, pl, th: str, st, route: str,
     return item
 
 
-def run(date: str, themes: list[str], top_candidates: int = 3) -> dict:
+def run(date: str, themes: list[str], top_candidates: int = 3,
+        theme_meta: dict | None = None, strong_relax: bool = True) -> dict:
     from datahub.rate_limit import get_pro
     pro = get_pro()
     nm = _name_map(pro)
+
+    tmeta = (theme_meta or {}).get("by_theme", {}) or {}
 
     out: dict = {
         "date": date,
@@ -122,10 +255,39 @@ def run(date: str, themes: list[str], top_candidates: int = 3) -> dict:
         "themes": {},
         "buy_recommendations": [],
         "watch_only": [],
+        # ★ 题材来源诊断（可回溯「这个题材为什么被处理」）
+        "theme_source": {k: v for k, v in (theme_meta or {}).items() if k != "by_theme"},
     }
 
     for th in themes:
         st = classify(th, date)
+        tm = tmeta.get(th, {})
+        route = tm.get("route", "涨停梯队")
+
+        # ★★ 分层确认闸门（2026-09-30 用户定稿）
+        #   弱信号政策题材 / 涨停梯队题材：仍要求「有资金启动」= 该题材当日有涨停。
+        #   强信号政策题材：允许无涨停直接进入（政策首日），但**不豁免** stage 的阶段判定。
+        has_limit = int((st.metrics or {}).get("limit_count", 0) or 0) > 0
+        strong_news = route == "消息-强信号" and strong_relax
+        # 默认提示（仅在下面 if/elif 链都不命中时保留）
+        gate_note = (f"⚠ 该题材为政策强信号，但 --no-strong-relax 已关闭放行 —— "
+                     f"按 fail-closed 规则需涨停确认（当日 {st.metrics.get('limit_count',0)} 家）"
+                     if (route == "消息-强信号" and not strong_relax) else "")
+        if not st.buy_allowed and not strong_news:
+            gate_note = (f"板块处于「{st.stage_cn}」，不属于适合买入的阶段，"
+                         f"暂不推荐个股（建议等回踩/等阶段切换）")
+        elif not st.buy_allowed and strong_news:
+            # 强信号政策题材：阶段未达可买，但政策力度够 —— 放行并明确标注
+            gate_note = (f"⚠ 政策强信号放行：板块阶段为「{st.stage_cn}」（原本不可买），"
+                         f"因命中强政策信号（{tm.get('news_strong',0)} 条）予以放行 —— "
+                         f"这是**未经验证的激进路径**，仓位与止损须更严格")
+        elif st.buy_allowed and route.startswith("消息-弱信号") and not has_limit:
+            gate_note = (f"⚠ 弱信号政策题材但当日无涨停（缺资金确认），"
+                         f"按 fail-closed 规则降级为观望")
+        elif st.buy_allowed and route.startswith("消息") and has_limit:
+            gate_note = (f"✔ 政策题材 + 涨停确认（当日 {st.metrics.get('limit_count')} 家），"
+                         f"走「消息 + 量价双确认」路径")
+
         blk: dict = {
             "stage": st.stage, "stage_cn": st.stage_cn,
             "buy_allowed": st.buy_allowed,
@@ -134,9 +296,24 @@ def run(date: str, themes: list[str], top_candidates: int = 3) -> dict:
             "evidence": st.evidence,
             "metrics": st.metrics,
             "picks": [],
+            # ★ 来源与路径（让报告能说明「为什么推荐这个题材」）
+            "theme_source": tm.get("source", "外部传入"),
+            "confirm_route": route,
+            "news_count": tm.get("news_count", 0),
+            "news_strong": tm.get("news_strong", 0),
+            "news_tools": tm.get("news_tools", []),
+            "news_by_label": tm.get("news_by_label", {}),
+            "news_samples": (tm.get("samples") or [])[:3],
         }
 
-        if st.buy_allowed:
+        # 放行条件：stage 可买，或（强政策信号）
+        allow = st.buy_allowed or strong_news
+        if allow:
+            if strong_news and not has_limit and not st.buy_allowed:
+                blk["evidence"] = list(st.evidence) + [
+                    f"★ 政策强信号放行（{tm.get('news_strong',0)} 条强信号 / "
+                    f"{tm.get('news_count',0)} 条政策消息），无涨停确认"
+                ]
             # ★ 两条选股路径，互为补充：
             #   路径A「低吸」= 买还没涨停的（实证更优，作为主推）
             #   路径B「龙头」= 板块内已有身位的强势股（作为备选）
@@ -164,17 +341,23 @@ def run(date: str, themes: list[str], top_candidates: int = 3) -> dict:
                     _mk_item(c, pl, th, st, "强势股(含涨停身位)", intraday_day=date))
 
             for it in blk["picks"]:
-                if it["feasible"]:
+                # ★ 把来源/路径透传到每条建议上，便于报告与回溯
+                it["theme_source"] = blk["theme_source"]
+                it["confirm_route"] = route
+                it["news_strong"] = blk["news_strong"]
+                if it["feasible"] and not (route.startswith("消息-弱信号") and not has_limit):
                     out["buy_recommendations"].append(it)
                 else:
                     out["watch_only"].append(it)
         else:
-            blk["note"] = (f"板块处于「{st.stage_cn}」，不属于适合买入的阶段，"
-                           f"暂不推荐个股（建议等回踩/等阶段切换）")
+            blk["note"] = gate_note
             out["watch_only"].append({
                 "theme": th, "theme_stage": st.stage_cn,
+                "theme_source": blk["theme_source"], "confirm_route": route,
                 "reason": blk["note"],
             })
+        if allow and gate_note:
+            blk["note"] = gate_note
 
         out["themes"][th] = blk
 
@@ -221,12 +404,24 @@ def brief(r: dict) -> str:
              f"{'='*66}"]
     for th, b in r["themes"].items():
         m = b["metrics"]
+        src_tag = b.get("theme_source", "?")
+        route = b.get("confirm_route", "?")
+        news_tag = ""
+        if b.get("news_count"):
+            news_tag = f" 消息{b['news_count']}条/强{b.get('news_strong',0)}"
         lines.append(
             f"\n【{th}】{b['stage_cn']}  置信度{b['confidence']}  "
             f"涨停{m.get('limit_count',0)}家/最高{m.get('max_boards',0)}板/"
-            f"量比{m.get('vol_ratio_5v20',0)}  ┃ 可买:{'是' if b['buy_allowed'] else '否'}")
+            f"量比{m.get('vol_ratio_5v20',0)}  ┃ 可买:{'是' if b['buy_allowed'] else '否'}"
+            f"  ⟨来源:{src_tag} / 路径:{route}{news_tag}⟩")
         for e in b["evidence"]:
             lines.append(f"   · {e}")
+        # 政策依据：按语义标签分条列出（能说明「凭什么归到这个题材」）
+        for lab, ss in (b.get("news_by_label") or {}).items():
+            if ss:
+                lines.append(f"   ○ [{lab}] {ss[0]}")
+        if b.get("note"):
+            lines.append(f"   ⚠ {b['note']}")
         for p in b["picks"]:
             flag = "✔可执行" if p["feasible"] else "✗不建议"
             lines.append(
@@ -261,15 +456,44 @@ def main() -> int:
     #   不传 --date 时会自动取「最近已完成交易日」，并在 stderr 打印来源。
     ap.add_argument("--date", default=None,
                     help="目标交易日 YYYYMMDD；不传则自动取最近已完成交易日")
-    ap.add_argument("--themes", required=True)
+    ap.add_argument("--themes", default=None,
+                    help="逗号分隔的题材。**不传时自动解析**：涨停梯队 ∪ 政策/利好消息")
+    ap.add_argument("--theme-source", default="both", choices=["both", "news", "ladder"],
+                    help="题材来源：both=ladder∪消息（默认）/ news=只要政策消息 / ladder=只要涨停梯队")
+    ap.add_argument("--news-top", type=int, default=5, help="消息题材最多取几个（默认 5）")
+    ap.add_argument("--no-strong-relax", action="store_true",
+                    help="关闭「政策强信号放行」：所有题材都必须有涨停确认（fail-closed 最严）")
     ap.add_argument("--top", type=int, default=3)
     args = ap.parse_args()
 
     date, src = resolve_trade_date(args.date)
     print(f"[theme_pick] 目标交易日 {date}（{src}）", file=sys.stderr)
 
-    themes = [t.strip() for t in args.themes.split(",")]
-    r = run(date, themes, top_candidates=args.top)
+    if args.themes:
+        themes = [t.strip() for t in args.themes.split(",") if t.strip()]
+        theme_meta = {"source": "外部传入", "by_theme": {}}
+        print(f"[theme_pick] 题材来源：命令行显式传入（{len(themes)} 个）", file=sys.stderr)
+    else:
+        themes, theme_meta = resolve_themes(
+            date, source=args.theme_source, news_top=args.news_top)
+        print(f"[theme_pick] 题材来源：自动解析（{args.theme_source}）"
+              f" ladder={len(theme_meta.get('ladder_themes', []))} "
+              f"news={len(theme_meta.get('news_themes', []))} "
+              f"→ 合计 {len(themes)} 个", file=sys.stderr)
+        for t in themes:
+            m = (theme_meta.get("by_theme") or {}).get(t, {})
+            print(f"    · {t:14s} [{m.get('source','?'):4s}/{m.get('route','?'):8s}]"
+                  f" 消息{m.get('news_count',0)}条(强{m.get('news_strong',0)})",
+                  file=sys.stderr)
+        if not themes:
+            print("[theme_pick] ✗ 无可处理题材：涨停梯队与政策消息都没给出题材。\n"
+                  "    可能原因：① ladder 未生成；② news 未抓取或当天无够格政策消息。\n"
+                  "    修法：先跑 quant.limit_up.engine 与 quant.news.pipeline，"
+                  "或用 --themes 显式指定。", file=sys.stderr)
+            return 2
+
+    r = run(date, themes, top_candidates=args.top, theme_meta=theme_meta,
+            strong_relax=not args.no_strong_relax)
     txt = brief(r)
     print(txt, file=sys.stderr)
 

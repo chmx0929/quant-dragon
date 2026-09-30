@@ -176,6 +176,13 @@ def build_orders(pick: dict, env_info: dict, capital: float) -> dict:
             "max_boards": (blk.get("metrics") or {}).get("max_boards", 0),
             "vol_ratio": (blk.get("metrics") or {}).get("vol_ratio_5v20", 0),
             "n_picks": len(blk.get("picks", [])),
+            # ★ 消息驱动来源（2026-09-30）：让报告能说明「为什么处理这个题材」
+            "theme_source": blk.get("theme_source", ""),
+            "confirm_route": blk.get("confirm_route", ""),
+            "news_count": blk.get("news_count", 0),
+            "news_strong": blk.get("news_strong", 0),
+            "news_labels": list((blk.get("news_by_label") or {}).keys()),
+            "news_samples": blk.get("news_samples", []),
         })
         if not blk.get("buy_allowed"):
             for p in blk.get("picks", []):
@@ -335,16 +342,75 @@ def _fmt_themes(o: dict) -> str:
     for t in o.get("themes", []):
         pill = ('<span class="pill p-ok">可买</span>' if t["buy_allowed"]
                 else '<span class="pill p-bad">不买</span>')
+        # ★ 来源与确认路径（消息驱动 vs 涨停梯队）
+        src = t.get("theme_source") or "—"
+        route = t.get("confirm_route") or ""
+        if "消息" in str(src):
+            nc, ns = t.get("news_count", 0), t.get("news_strong", 0)
+            labs = "、".join(t.get("news_labels") or [])
+            src_cell = (f'<span class="pill p-ok">{src}</span>'
+                        f'<div class="mono" style="color:#6e7681;font-size:11px">'
+                        f'{route} · {nc}条/强{ns}{" · " + labs if labs else ""}</div>')
+        else:
+            src_cell = f'<span style="color:#8b949e">{src}</span>'
         rows.append(
             f'<tr><td><b>{t["theme"]}</b></td><td>{pill}</td>'
+            f'<td>{src_cell}</td>'
             f'<td>{t["stage_cn"]}</td>'
             f'<td class="num">{t["limit_count"]}</td>'
             f'<td class="num">{t["max_boards"]}</td>'
             f'<td class="num">{t["vol_ratio"]}</td>'
             f'<td class="num">{t["n_picks"]}</td></tr>')
-    return ('<table><thead><tr><th>题材</th><th>闸门</th><th>阶段</th>'
-            '<th>涨停家数</th><th>最高板</th><th>5日/20日量比</th><th>候选数</th>'
+    return ('<table><thead><tr><th>题材</th><th>闸门</th><th>题材来源 / 确认路径</th>'
+            '<th>阶段</th><th>涨停家数</th><th>最高板</th><th>5日/20日量比</th><th>候选数</th>'
             f'</tr></thead><tbody>{"".join(rows)}</tbody></table>')
+
+
+def _fmt_news_src_summary(o: dict) -> str:
+    """题材来源摘要（第 0 条）。"""
+    ths = o.get("themes", [])
+    n_news = sum(1 for t in ths if "消息" in str(t.get("theme_source") or ""))
+    n_ld = sum(1 for t in ths if str(t.get("theme_source") or "") == "涨停梯队")
+    n_both = sum(1 for t in ths if str(t.get("theme_source") or "") == "消息+涨停梯队")
+    n_strong_relax = sum(
+        1 for t in ths
+        if t.get("confirm_route") == "消息-强信号" and t.get("limit_count", 0) == 0)
+    return (f'消息驱动 <b>{n_news}</b> 个题材'
+            f'（其中双来源 {n_both} 个）｜涨停梯队 {n_ld} 个'
+            f'<div class="mono" style="color:#6e7681;font-size:11px">'
+            f'强信号放行（未等涨停）{n_strong_relax} 个 —— 未经验证的激进路径</div>')
+
+
+def _fmt_news_evidence(o: dict) -> str:
+    """消息驱动的政策依据（逐题材列出命中的政策标签与代表消息）。"""
+    items = []
+    for t in o.get("themes", []):
+        if "消息" not in str(t.get("theme_source") or ""):
+            continue
+        labs = t.get("news_labels") or []
+        if not labs:
+            continue
+        samp = (t.get("news_samples") or [])
+        s0 = samp[0] if samp else ""
+        relax = (t.get("confirm_route") == "消息-强信号" and t.get("limit_count", 0) == 0)
+        badge = ('<span class="pill p-bad">强信号放行·未等涨停</span>' if relax
+                 else '<span class="pill p-ok">有涨停确认</span>')
+        items.append(
+            f'<tr><td><b>{t["theme"]}</b></td>'
+            f'<td class="num">{t.get("news_count",0)}</td>'
+            f'<td class="num">{t.get("news_strong",0)}</td>'
+            f'<td>{"、".join(labs)}</td>'
+            f'<td>{badge}</td>'
+            f'<td style="color:#8b949e;font-size:12px">{s0}</td></tr>')
+    if not items:
+        return ""
+    return (
+        '<h3>政策依据 —— 消息驱动的题材凭什么入选</h3>'
+        '<div class="lead">这些题材不是从涨停梯队里来的，而是从政策/利好消息映射来的。'
+        '「强信号放行」指政策力度足够、但当日尚无涨停确认 —— <b>该分支尚未经回测验证</b>。</div>'
+        '<table><thead><tr><th>题材</th><th>政策消息数</th><th>强信号数</th>'
+        '<th>命中政策工具/标签</th><th>确认状态</th><th>代表消息</th></tr></thead>'
+        f'<tbody>{"".join(items)}</tbody></table>')
 
 
 def _fmt_dropped(o: dict) -> str:
@@ -432,6 +498,11 @@ def render(d: dict) -> str:
 <h2>二、选股规则 —— 可复现的条件，不是「感觉」<span class="en">screen</span></h2>
 <div class="lead">以下每一条都对应代码里的一次判断，没有任何人工挑选。</div>
 <table><thead><tr><th>#</th><th>条件</th><th>阈值 / 实现</th><th>本次结果</th></tr></thead><tbody>
+<tr><td class="num">0</td><td><b>题材来源</b><br><span class="mono">（2026-09-30 新增）</span></td>
+  <td class="mono">quant/news/theme_map.py（政策/利好 → 题材）<br>
+      ∪ quant/limit_up/engine.py（涨停梯队）<br>
+      消息题材优先排序</td>
+  <td>{_fmt_news_src_summary(o)}</td></tr>
 <tr><td class="num">1</td><td>股票池</td>
   <td class="mono">主板（600/601/603/605/000/001/002/003）且非 ST</td>
   <td>排除科创/创业/北交所</td></tr>
@@ -457,6 +528,7 @@ def render(d: dict) -> str:
 </tbody></table>
 <h3>本次题材闸门结果（{date}）</h3>
 {_fmt_themes(o)}
+{_fmt_news_evidence(o)}
 
 <h2>三、执行清单 —— 照着挂单 <span class="en">order list</span></h2>
 <div class="note"><span class="t">下单方式（与回测逐字一致）</span>

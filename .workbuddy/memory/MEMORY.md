@@ -62,6 +62,26 @@
     过期修法顺序**不可颠倒**：`limit_up.engine` → `theme_pick` → `build_playbook`。
     （同族：纪律 10 的缓存指纹、审计陷阱 126/130/139 —— "能跑通" ≠ "用的是最新数据"。）
 
+14. **★ 消息驱动选股（2026-09-30 架改，用户初衷）**。项目要的是
+    「**因为政策或利好去触发选股**」，不是「涨停梯队触发选股」。
+    改造前 `data/news/` **只写不读**（移走 news 目录重跑 theme_pick 输出逐位一致）
+    ⇒ 政策利好对推荐零影响，非交易日拉到重大利好也**不会**改变推荐。
+    现链路：`theme_map.build_map`（政策门槛三道 + 噪声过滤两道 + 题材名白名单）
+    → `theme_pick.resolve_themes`（ladder ∪ 消息，**消息题材优先**）
+    → `candidate.screen`/`low_absorb`（**仍是纯量价**）→ `levels`。
+    - 门槛：`positive` ∧ 非个股公告 ∧ 非境外主体 ∧（政策工具 ∧ 权威机构/policy 分类）。
+      实测 4,306 → 1,266 → 46 → 可定位 37 条 / 7 题材。
+    - **分层确认**（用户定稿）：强信号（国常会/政治局/万亿/首次，或权威机构+工具）
+      **不等涨停**；弱信号仍需涨停确认。`--no-strong-relax` 可关闭放行。
+    - **题材名必须过白名单**（`THS_VERIFIED`）。写错**不报错**，
+      只会让 classify 走到「题材指数数据缺失」静默作废该题材。
+      实测踩过：`"东数西算(算力)"`（正则吃括号）、`"基建"`（不存在）、
+      `"房地产开发"`（只 10 只，应用 `"房地产"` 88 只）。
+    - 题材名归一化 `THEME_ALIAS`（ladder 的「房地产开发」→「房地产」）。
+    - ⚠ **未验证部分（不许当成已验证）**：`data/news/` 只有 09-29/09-30 两天
+      ⇒ 增量**无样本外证据**；「强信号放行」**未经回测**。验证脚本
+      `scripts/backtest_news_driven.py` 的 `limitations` 字段写明了边界。
+
 ## 3. 交付约定
 
 - 报告：深色主题自包含 HTML → `reports/<name>-<YYYYMMDD>.html`，
@@ -74,7 +94,7 @@
 - **`--capital 0`（默认）= 不考虑本金**：只给价位与风险/收益距离，不输出股数金额。
   用户只关心价位时用这个（2026-09-30 用户明确「不需要考虑本金」）。
 - **出报告前先跑 `scripts/check_freshness.py`**（见纪律 13）。
-- 交付前 `present_files` 展示。改任何模块后跑 `scripts/selftest.py`（当前 **195 项**）。
+- 交付前 `present_files` 展示。改任何模块后跑 `scripts/selftest.py`（当前 **225 项**）。
 
 ## 4. 关键结论锚点（会被引用，改前先看依据）
 
@@ -103,6 +123,8 @@
 
 - 题材阶段：`quant/limit_up/stage.py`；编排：`engine/theme_pick.py`
 - 线上取票：`scripts/low_absorb.py`；买卖点：`quant/screen/levels.py`
+- **★ 消息驱动：`quant/news/theme_map.py`**（消息→题材）+ `theme_pick.resolve_themes`
+  （题材来源合并与分层）；对比验证 `scripts/backtest_news_driven.py`
 - **可执行层：`scripts/build_playbook.py`**（环境闸门 `ENV_POLICY` + 固定分数仓位）
 - **数据新鲜度：`scripts/check_freshness.py`**（只读体检；出报告前先跑）
 - 组合层回测：`scripts/backtest_portfolio.py`（`--diag-only` 可秒级自查）

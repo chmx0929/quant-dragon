@@ -74,13 +74,35 @@ def daily(date: str | None = None, themes: list[str] | None = None,
             ladder = fb
     gate.add("tushare", "limit_list_d", ladder["overview"]["total_limit_up"], "涨停梯队")
 
-    # 4) 中军扫描
+    # 4) 题材解析（★ 2026-09-30 改造：涨停梯队 ∪ 政策/利好消息）
+    #    此前只从 ladder 取前 3 个题材 ⇒ 政策利好对题材选择零影响，
+    #    与项目初衷（因为政策或利好触发选股）不符。
+    #    现在改为调用 engine.theme_pick.resolve_themes 统一解析（全项目唯一实现），
+    #    并在输出里带上每个题材的来源与确认路径。
+    # 回退用：与 theme_pick 同源实现（含题材名归一化），不要另写一份解析逻辑
+    from engine.theme_pick import _ladder_themes as _ld_themes
+    ladder_themes = _ld_themes(base, top=3)
+    theme_meta: dict = {"by_theme": {}}
     if themes is None:
-        themes = [l["theme"].split("、")[0] for l in ladder["ladders"][:3]]
+        try:
+            from engine.theme_pick import resolve_themes
+            themes, theme_meta = resolve_themes(
+                base, source="both", news_top=3, ladder_top=3)
+        except Exception as e:  # noqa: BLE001
+            gate.add_gap(f"题材解析（含消息）失败，回退涨停梯队: {e}")
+            themes = ladder_themes
+    if not themes:
+        themes = ladder_themes
+    print(f"[daily] 题材 {len(themes)} 个（其中含消息驱动 "
+          f"{sum(1 for t in themes if (theme_meta.get('by_theme',{}).get(t,{}) or {}).get('source')=='消息')} 个）",
+          file=sys.stderr)
+
     zj = {}
     for th in themes:
         try:
             zj[th] = scan_zhongjun(th, base)
+            zj[th]["theme_source"] = (theme_meta.get("by_theme", {}).get(th, {}) or {}).get("source", "涨停梯队")
+            zj[th]["confirm_route"] = (theme_meta.get("by_theme", {}).get(th, {}) or {}).get("route", "涨停梯队")
             gate.add("tushare", "ths_member", zj[th].get("matched_index", {}).get("members", 0),
                      f"{th} 成分股")
         except Exception as e:  # noqa: BLE001

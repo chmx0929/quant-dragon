@@ -924,13 +924,104 @@ def _freshness_checks() -> None:
             ov.get("total_limit_up", 0) > 0, f"实测 {ov.get('total_limit_up')} 家")
 
 
+def _news_theme_map_checks() -> None:
+    """消息驱动选股 —— 「政策/利好 → 题材 → 选股」链路的可执行回归。
+
+    ★ 这一组锁住 2026-09-30 的架构改造：
+      改造前消息数据只写不读，政策利好对推荐结果零影响（与项目初衷不符）。
+    """
+    import quant.news.theme_map as TM
+    import engine.theme_pick as TP
+
+    # ---- ① 映射层存在与关键接口 ----
+    chk("theme_map 有 build_map", hasattr(TM, "build_map"))
+    chk("theme_map 有 DOMAIN_MAP", hasattr(TM, "DOMAIN_MAP"))
+    chk("theme_map 有 THS_VERIFIED 白名单", hasattr(TM, "THS_VERIFIED"))
+
+    # ---- ② ★ 题材名必须在验证过的白名单里 ----
+    #    理由：题材名写错不报错 —— 会让 classify 走到「题材指数数据缺失」
+    #    静默作废该题材，而报告照样生成。实测踩过两次：
+    #      "东数西算(算力)"（正则解释括号）与 "基建"（同花顺没这个题材）。
+    bad = TM.unverified_themes()
+    chk("theme_map·所有题材名都在 THS_VERIFIED 白名单内", not bad,
+        f"未验证: {bad}" if bad else f"{len(TM.THS_VERIFIED)} 个已验证")
+
+    # ---- ③ 白名单里不许出现带括号的名字（会被正则当捕获组）----
+    paren = [n for n in TM.THS_VERIFIED if "(" in n or "（" in n]
+    chk("theme_map·题材名不含括号（避免正则误解释）", not paren, f"{paren}")
+
+    # ---- ④ 噪声过滤器存在且行为正确 ----
+    chk("theme_map 有 _is_company_announcement", hasattr(TM, "_is_company_announcement"))
+    chk("theme_map 有 _is_foreign_subject", hasattr(TM, "_is_foreign_subject"))
+    # 个股回购公告必须被拦（2026-09-30 实测噪声主力：靠"首次"+正文"交易费用"混入）
+    ann = {"title": "【红塔证券：首次回购股份103.30万股 耗资706.73万元】",
+           "content": "公司拟使用自有资金回购股份，用于集中竞价交易方式"}
+    chk("theme_map·个股回购公告被识别为非政策消息", TM._is_company_announcement(ann))
+    # 海外央行动作必须被拦
+    chk("theme_map·海外央行消息被识别为境外主体",
+        TM._is_foreign_subject("加拿大央行副行长格拉维尔：我们不会对每一次小幅偏离都做出反应"))
+    # 真政策消息不能被误杀
+    real = {"title": "【财政部、中国人民银行、金融监管总局有关负责人就实施居民购房贷款贴息政策答记者问】",
+            "content": "9月29日，财政部会同中国人民银行印发通知，实施居民购房贷款贴息政策",
+            "sentiment": "positive", "category": "policy"}
+    chk("theme_map·真政策消息未被误杀", not TM._is_company_announcement(real))
+
+    # ---- ⑤ 门槛：positive + 非公告 + 政策级证据（工具 + 权威机构/政策分类）----
+    ok, strong, tools = TM._is_policy_positive(real)
+    chk("theme_map·购房贴息政策消息够格且为强信号", ok and strong, f"tools={tools}")
+    # 有工具但无权威机构、非 policy 分类 → 不够格
+    weak = {"title": "某公司使用交易费补贴政策", "content": "交易费 利率",
+            "sentiment": "positive", "category": "flash"}
+    chk("theme_map·无权威机构的一般消息不够格", not TM._is_policy_positive(weak)[0])
+
+    # ---- ⑥ 映射：购房贴息 → 房地产（用户初衷的核心场景）----
+    labels = TM._map_themes("财政部实施居民购房贷款贴息政策，首套住房贷款给予贴息")
+    chk("theme_map·购房贴息映射到房地产标签", "购房贴息" in labels, f"{labels}")
+    chk("theme_map·触发词长词优先（购房贴息先于楼市）",
+        labels and labels[0] == "购房贴息")
+
+    # ---- ⑦ theme_pick 侧的题材来源与分层 ----
+    chk("theme_pick 有 resolve_themes", hasattr(TP, "resolve_themes"))
+    chk("theme_pick 有 _ladder_themes", hasattr(TP, "_ladder_themes"))
+    chk("theme_pick 有 THEME_ALIAS 归一化", hasattr(TP, "THEME_ALIAS"))
+    chk("theme_pick·房地产开发归一到房地产",
+        TP._canon("房地产开发") == "房地产", TP._canon("房地产开发"))
+    chk("theme_pick·未登记的题材名原样返回", TP._canon("化学制品") == "化学制品")
+
+    src = (Path(__file__).resolve().parent.parent / "engine" / "theme_pick.py").read_text(encoding="utf-8")
+    chk("theme_pick 支持 --theme-source", "--theme-source" in src)
+    chk("theme_pick 支持 --no-strong-relax（强信号放行可关）", "--no-strong-relax" in src)
+    chk("theme_pick·run 接受 strong_relax 参数", "strong_relax" in src)
+    # ★ 分层确认规则必须在代码里真的有分支（不是只写在注释）
+    chk("theme_pick·强信号放行分支存在", 'route == "消息-强信号"' in src)
+    chk("theme_pick·保留未经验证的风险声明",
+        "未经验证的激进路径" in src)
+
+    # ---- ⑧ daily_run 已接入消息题材 ----
+    dr = (Path(__file__).resolve().parent.parent / "engine" / "daily_run.py").read_text(encoding="utf-8")
+    chk("daily_run 引用 resolve_themes", "resolve_themes" in dr)
+    chk("daily_run·题材来源不再是纯 ladder[:3]",
+        'themes = [l["theme"].split("、")[0] for l in ladder["ladders"][:3]]' not in dr)
+
+    # ---- ⑨ 端到端（离线，不联网）：真实日期跑通映射 ----
+    mp = TM.build_map("20260930")
+    chk("theme_map·20260930 映射出题材", len(mp["all_themes"]) > 0,
+        f"{mp['all_themes']}")
+    chk("theme_map·20260930 房地产在列（购房贴息）", "房地产" in mp["all_themes"])
+    chk("theme_map·20260930 存在强信号题材", len(mp["strong_themes"]) > 0)
+    chk("theme_map·政策消息数被正确定位",
+        0 < mp["matched_rows"] < mp["policy_positive"] + 1,
+        f"matched={mp['matched_rows']} / policy_positive={mp['policy_positive']}")
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
                _news_checks, _backtest_checks, _live_checks,
                _optimization_checks, _qc_checks, _low_absorb_parity_checks,
                _sampling_checks, _portfolio_checks, _orderflow_checks,
-               _plan_parity_checks, _playbook_checks, _freshness_checks):
+               _plan_parity_checks, _playbook_checks, _freshness_checks,
+               _news_theme_map_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

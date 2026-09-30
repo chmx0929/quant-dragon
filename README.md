@@ -627,7 +627,7 @@ E:/anaconda3/python.exe -m scripts.check_freshness --date 20260930 --json out.js
 `quant.limit_up.engine` → `engine.theme_pick` → `scripts.build_playbook`。
 反过来跑会拿着新的题材表配上旧的候选池，比不刷新更糟。
 
-> 回归保护：`scripts/selftest.py` 合计 **195 项**
+> 回归保护：`scripts/selftest.py` 合计 **225 项**
 > （含 31 项组合层断言 + 26 项止损/ATR 口径断言 + 11 项缓存指纹/同源断言 +
 > 26 项环境闸门与固定分数仓位断言 + **14 项数据新鲜度断言**），## 3. 数据源与限流（重要工程约束）
 
@@ -646,6 +646,134 @@ E:/anaconda3/python.exe -m scripts.check_freshness --date 20260930 --json out.js
 
 ---
 
+### 2.11 ★ 消息驱动选股：「因为政策或利好去触发选股」（2026-09-30 架构改造）
+
+#### 改造前的问题（这是与项目初衷的实质性偏差）
+
+整条选股链路是**量价驱动**的：
+
+```
+ladder（涨停梯队） → 题材名 → theme_pick → candidate.screen → low_absorb → levels
+```
+
+`data/news/news_<date>.jsonl` **每天都在写，但没有任何下游消费者**。
+实证（决定性实验）：把整个 `data/news/` 目录移走后重跑 `engine.theme_pick`，
+输出与有新闻时**逐位一致** ⇒ **政策利好对推荐结果零影响**。
+「非交易日拉到重大利好，推荐会变吗？」——当时的答案是**不会**。
+
+#### 改造后的链路
+
+```
+data/news/news_<date>.jsonl
+    ↓ quant/news/theme_map.py::build_map        政策/利好 → 题材名（含噪声过滤）
+    ↓ engine/theme_pick.py::resolve_themes      ladder ∪ 消息，分层确认
+    ↓ candidate.screen / low_absorb              题材内选股（仍是量价）
+    ↓ levels.plan                                价位
+    ↓ scripts/build_playbook.py                  交易计划书
+```
+
+#### 三道门槛（消息要够格才能触发选股）
+
+| 层 | 判据 | 实测效果（20260930，4,306 条） |
+|---|---|---|
+| ① 方向 | `sentiment == positive` | 1,266 → |
+| ② 排除噪声 | 非个股公告 + 非境外主体 | → 46 条真政策消息 |
+| ③ 政策级证据 | 命中政策工具 **且**（命中权威机构 **或** `category=='policy'`） | → 可定位 **37 条 / 7 个题材** |
+
+**②的两个过滤器都是踩坑加的**：
+
+- **个股公告**：「红塔证券：**首次**回购股份…」靠 STRONG_POSITIVE 的"首次"
+  + 正文里的"交易费（用）"混进来，把「证券」题材污染成 20 条。
+  判据 = 标题「【公司名：事件】」格式（公司名不含部/委/行/局/院/会）
+  + 个股事件关键词（回购/增持/减持/中标/业绩预告/解禁/质押…）。
+- **境外主体**：39 条政策消息里 8 条是加拿大/欧洲/韩国/瑞典央行与野村 —— 
+  与 A 股主题材无关。
+
+#### 分层确认（★ 用户 2026-09-30 定稿：强信号不等涨停，弱信号等）
+
+| 路径 | 触发条件 | 是否需涨停确认 |
+|---|---|---|
+| `消息-强信号` | 命中 STRONG_POSITIVE（国常会/政治局会议/万亿/首次…）或（权威机构 + 政策工具） | ❌ **允许不等**（政策首日） |
+| `消息-弱信号` | 仅一般政策工具命中 | ✅ 需要（fail-closed） |
+| `涨停梯队` | 来自 ladder | ✅ 需要（原逻辑） |
+
+关闭放行：`--no-strong-relax`（退回最严 fail-closed）。
+实测差异（20260930）：默认 13 条可执行 → 关闭后 11 条（剔除银行 2 条，因当日 0 涨停）。
+
+#### 题材名归一化（实测发现的一致性缺陷）
+
+同一板块，ladder 与消息会给出**不同名字**：
+ladder 输出「**房地产开发**」（命中 `861292.TI`，仅 10 只成分股），
+消息输出「**房地产**」（命中 `881153.TI`，88 只）—— 被当成两个题材各跑一遍。
+
+`engine/theme_pick.py::THEME_ALIAS` 归一到宽名（概念段真名），
+只做**已验证等价**的映射。归一化后 20260930 的合并清单从 9 个降到 9 个但**无重复**。
+
+#### 题材名白名单（防止静默失效）
+
+题材名写错**不会报错** —— 会让 `stage.classify` 走到「题材指数数据缺失，无法判定」，
+该题材直接作废，而报告照样生成。2026-09-30 实测踩过两次：
+
+- `"东数西算(算力)"` → `find_ths_index` 用 `str.contains` **默认按正则解释**，括号被当捕获组 → 命中失败
+- `"基建"` → 同花顺**根本没有**这个题材指数 → 命中失败
+- `"房地产开发"` → 只命中 10 只，太窄（改用 `房地产`，88 只）
+
+因此所有题材名必须在 `THS_VERIFIED` 白名单内，且**不含括号**；自检会锁住这两条。
+
+#### 实测效果（20260930，购房贴息政策日）
+
+| 题材 | 消息条数 | 强信号 | 阶段 | 路径 | 可执行标的 |
+|---|---|---|---|---|---|
+| 房地产 | 27 | 16 | 发酵期（涨停3家） | 消息-强信号 | **金融街 000402.SZ** |
+| 银行 | 12 | 11 | 退潮期（涨停0家） | 消息-强信号（放行） | 工商银行、浦发银行 |
+| 东数西算 | 4 | 4 | 启动期 | 消息-强信号 | 大名城、雷科防务 |
+| 水利 | 4 | 4 | 启动期 | 消息-强信号 | 山东路桥、东方雨虹 |
+
+**关键价值**：「**银行**」是**涨停梯队完全没给出的题材** —— 它是购房贴息的直接
+经办方，但当日尚未涨停 ⇒ 旧链路（纯量价）**看不到它**。这正是消息驱动的增量所在。
+
+双日对比（`scripts/backtest_news_driven.py`）：
+
+| 日期 | ladder 题材 | 消息新增题材 |
+|---|---|---|
+| 09-29 | PCB、房地产、分散染料、并购重组、机器人概念、AI安全 | **银行、家用电器、东数西算、水利、半导体、证券** |
+| 09-30 | 化学制品、汽车零部件、电池、医疗服务、出版、… | **房地产、银行、东数西算、水利、家用电器、证券、新能源汽车** |
+
+#### ⚠️ 已知局限（必须连同上面的结论一起读）
+
+1. **`data/news/` 只有 2026-09-29 / 09-30 两天**（tushare news 是滚动快讯接口，
+   只能取最近约 18 小时窗口，历史未回补）⇒ 以上是**单日/双日实证，不是样本外回测**。
+   **「消息驱动能否带来组合层正增量」尚无统计证据。**
+2. **「政策强信号放行」（不等涨停）是未经验证的激进路径** —— 
+   `--no-strong-relax` 可一键关闭。任何据此的推荐都带显著标注。
+3. **消息只影响「处理哪些题材」，不影响「题材内挑哪只票」** ——
+   `candidate.py` 的打分仍是纯量价。这是有意的分层（消息定方向，量价定个股），
+   但也意味着消息的粒度止于题材级别。
+4. 映射词典 `DOMAIN_MAP` 目前**只有 10 个语义标签 / 8 个题材**，覆盖的是
+   最常见的政策工具（贴息/公积金/算力/以旧换新/货币/财政/资本市场/科技）。
+   冷门政策（如具体行业补贴）会**落不到任何题材**（宁可丢弃也不猜）。
+
+#### 常用命令
+
+```bash
+# 查看某日的「消息 → 题材」映射（含政策依据明细）
+E:/anaconda3/python.exe -m quant.news.theme_map --date 20260930
+
+# 消息驱动题材解析（不传 --themes 即自动解析 ladder ∪ 消息）
+E:/anaconda3/python.exe -m engine.theme_pick --date 20260930
+
+# 只要政策消息驱动的题材（纯消息口径）
+E:/anaconda3/python.exe -m engine.theme_pick --date 20260930 --theme-source news
+
+# 关闭「强信号放行」，退回 fail-closed 最严
+E:/anaconda3/python.exe -m engine.theme_pick --date 20260930 --no-strong-relax
+
+# 消息驱动 vs 涨停梯队 的对比验证
+E:/anaconda3/python.exe scripts/backtest_news_driven.py --date 20260930
+```
+
+---
+
 ## 4. 目录结构
 
 ```
@@ -661,7 +789,10 @@ quant/           研究逻辑（纯计算，尽量无副作用）
   screen/        候选筛选、买卖点、分时方案
     levels.py      ★ 买卖点计算器（ATR + 分形摆动点 + 缺口 + 均线 + 整数关口）
     sampling.py    ★ 确定性抽样（sha1 稳定排序），全项目唯一的抽样实现
-  news/          新闻/政策情绪
+  news/          新闻/政策情绪 —— ★ 现在**参与选股**（消息驱动题材）
+    sentiment.py   方向标注（政策工具/方向动词/强信号短语三层判定）
+    theme_map.py   ★ 「消息 → 题材」映射层（政策门槛 + 噪声过滤 + 题材名白名单）
+    pipeline.py    多源抓取 → 标注 → 去重 → 按天落盘
   gate/          风控闸门
 engine/          编排层（theme_pick / daily_run）
 scripts/         可直接执行的入口脚本
@@ -669,10 +800,11 @@ scripts/         可直接执行的入口脚本
   backtest_orderflow.py   ★ 挂单口径逐笔回测（买区挂限价 + 止盈止损）
   backtest_plan_portfolio.py ★ 组合层「照着下单」回测（唯一同时含真实下单规则与资金约束）
   backtest_walkforward.py ★ 滚动窗口样本外检验（IS/OOS 分离 + 安慰剂检验）
+  backtest_news_driven.py ★ 消息驱动 vs 涨停梯队 对比实证（含 limitations 边界声明）
   build_playbook.py       ★ 交易计划书（环境闸门 → 总仓位上限 → 逐只股数）
   check_freshness.py      ★ 数据新鲜度体检（只读：逐类列出数据终点 / 生成顺序 / 问题清单）
   build_portfolio_report.py / build_walkforward_report.py  两个回测的报告生成
-  selftest.py             ★ 回归自检（195 项，不联网）
+  selftest.py             ★ 回归自检（225 项，不联网）
 data/            数据落地（daily/ stages/ levels/ intraday/ live/ backtest/）
   backtest/cache/ 回测缓存（约 852MB，已在 .gitignore；可重建，删除代价是重跑 20+ 分钟）
 reports/         交付物（HTML 报告 + JSON 结果）
@@ -691,6 +823,18 @@ E:/anaconda3/python.exe quant/limit_up/stage.py --date 20260929 --themes 房地�
 
 # 完整管线：题材 → 候选 → 买卖点 → 分时方案
 E:/anaconda3/python.exe engine/theme_pick.py --date 20260929 --themes 房地产,PCB,创新药 --top 3
+
+# ★ 消息驱动：不传 --themes，自动取「涨停梯队 ∪ 政策/利好消息」的题材
+E:/anaconda3/python.exe -m engine.theme_pick --date 20260930
+# 只看政策消息驱动的题材（纯消息口径）
+E:/anaconda3/python.exe -m engine.theme_pick --date 20260930 --theme-source news
+# 关闭「政策强信号放行」（所有题材都需涨停确认，fail-closed 最严）
+E:/anaconda3/python.exe -m engine.theme_pick --date 20260930 --no-strong-relax
+# 查看「消息 → 题材」映射与政策依据明细
+E:/anaconda3/python.exe -m quant.news.theme_map --date 20260930
+
+# 消息驱动 vs 涨停梯队 的对比验证（含已知局限声明）
+E:/anaconda3/python.exe scripts/backtest_news_driven.py --date 20260930
 
 # ★ 交易计划书（可执行层：买什么 / 什么价 / 买多少 / 总仓位上限）
 E:/anaconda3/python.exe -m scripts.build_playbook --date 20260930 --capital 100000
@@ -863,20 +1007,20 @@ E:/anaconda3/python.exe scripts/check_data.py --fix
 - 一字板判定用 `|open−high|/open ≤ 0.5%` 的近似口径，未使用逐笔封单数据。
 - 滑点按固定 0.3% 估计，未按个股流动性分档。
 - 分时买点校准是**事后回看**，不等于实盘可复制。
-- ★★ **消息/政策数据「只写不读」，对推荐结果零影响**（2026-09-30 实证，重要）。
-  `quant/news/pipeline.py` 每轮抓取政策/快讯并做利好利空标注，落盘
-  `data/news/news_<date>.jsonl`（20260930 实测 4,306 条 / 利好 1,266 / 利空 348），
-  但**除管道自己和 `scripts/merge_news.py` 外，全项目没有任何模块读它**。
-  实证方法：把整个 `data/news/` 目录移走后重跑 `engine.theme_pick`，
-  **输出与有新闻时逐位一致** ⇒ 消息**完全不参与**选股链路。
-  ⇒ 因此：**非交易日即使拉到重大利好/利空，playbook 的推荐结果也不会变**。
-  这不是 bug（消息数据本身是为人工审阅与后续接入准备的），但
-  **不要在报告里把消息条数写成推荐依据** —— §2.10 的定时任务汇报里，
-  已明确把消息统计标注为「仅作情报参考，不影响推荐」。
-  `quant/screen/candidate.py` 的 docstring 曾声称第 1 条前提是「有政策/事件催化」，
-  与实现不符，已于 2026-09-30 更正为「本模块当前并未实现这条」。
-  → 若要真正接入，正确做法是把「题材名 → 该题材的 positive 高分消息条数」
-  作为**过滤条件或排序键**显式传进选股函数，而不是停在文档里（同陷阱 124）。
+- ★★ **消息驱动选股已接入，但增量未经样本外验证**（2026-09-30 改造 + 实证）。
+  **改造前**：`data/news/news_<date>.jsonl`（20260930 实测 4,306 条 / 利好 1,266 / 利空 348）
+  是**只写不读**的 —— 把整个 `data/news/` 目录移走后重跑 `engine.theme_pick`，
+  **输出与有新闻时逐位一致** ⇒ 当时消息完全不参与选股链路。
+  **改造后**（见 §2.11）：`quant/news/theme_map.py` → `engine/theme_pick.py::resolve_themes`
+  已把「政策/利好 → 题材」接通，消息题材**优先排序**并参与确认路径分层。
+  ⇒ **非交易日/盘后拉到重大政策利好，现在会改变推荐清单**（20260930 实测：
+  「购房贴息」把「房地产」「银行」推入题材，其中银行是涨停梯队完全没给出的）。
+  ⚠ **但仍必须如实声明三点**：
+  ① `data/news/` 只有 2026-09-29 / 09-30 两天数据 ⇒ 是单日/双日实证，
+     **「消息驱动带来组合层正增量」尚无统计证据**；
+  ② 「政策强信号放行」（不等涨停）**未经回测验证**，属激进路径，`--no-strong-relax` 可关；
+  ③ 消息只定**题材**，题材内选股仍是纯量价（`candidate.py` 打分不含消息）。
+  → 验证脚本：`scripts/backtest_news_driven.py`（输出的 `limitations` 字段写明了边界）。
   另注：本项目在**政策利好方向标注**上尚未接入 caihui / ifind 的情感标签。
 - ★ **指数成分股前视偏差**：回测用 `ths_member` 的**当前**成分套到 2024 年历史，
   已退出的成分被剔除、新纳入的被追溯，属系统性乐观偏差。彻底修正需成分股历史快照。
@@ -1011,7 +1155,7 @@ E:/anaconda3/python.exe scripts/check_data.py --fix
 11. 抽取 `quant/backtest/common.py`，消除 `backtest_ab_v2.py` 与 `backtest_ab_tx.py` 的重复
     （P1-3 后 `backtest_ab_tx.py` 更臃肿，此项紧迫性上升）。
 12. 加 `scripts/smoke.py`：用冻结的离线数据跑端到端 `theme_pick`，断无 None 泄漏、
-    阶段与候选池不矛盾（自检已到 195 项，但**全是单元级**，抓不到跨模块集成缺陷）。
+    阶段与候选池不矛盾（自检已到 225 项，但**全是单元级**，抓不到跨模块集成缺陷）。
 13. 建立每日实盘记录 jsonl（系统建议 vs 次日实际走势）。
     ★ **优先级上升**：`playbook-<date>.json` 已经是一份结构化、可结算的建议清单，
     不记录执行结果就等于放弃了唯一的实盘检验机会。
@@ -1148,7 +1292,30 @@ E:/anaconda3/python.exe scripts/check_data.py --fix
 `build_evidence.py` 的导入即写盘副作用、板数分布的字符串排序、
 `stage.py` 的死代码。
 
-回归自检：`E:/anaconda3/python.exe scripts/selftest.py` → **195 项全部通过**。
+回归自检：`E:/anaconda3/python.exe scripts/selftest.py` → **225 项全部通过**。
 （演进：34 → 48（数据质量闸门）→ 67（线上口径一致性）→ 98（组合层）→ 110（抽样合并）
 → 139（止损 / ATR 口径 / 跨进程可复现）→ 181（缓存指纹 / 环境闸门 / 固定分数仓位）
-→ **195**（数据新鲜度门 / 统一日期解析））
+→ 195（数据新鲜度门 / 统一日期解析）→ **225**（消息驱动选股 / 题材名白名单 / 噪声过滤））
+
+## 12. 架构改造记录：消息驱动选股（2026-09-30）
+
+| # | 缺陷 | 影响 | 位置 |
+|---|---|---|---|
+| 1 | ★★ 消息数据**只写不读** | 政策利好对推荐结果**零影响**，与项目初衷（政策触发选股）实质性偏离 | `quant/news/pipeline.py`（无消费者） |
+| 2 | ★ `candidate.py` 声称第 1 条前提是「有政策/事件催化」 | 文档与实现不符（陷阱 124 实例） | `quant/screen/candidate.py` |
+| 3 | ★ 映射题材名未经校验 | `"东数西算(算力)"`（正则解释括号）、`"基建"`（同花顺无此题材）**静默命中失败**，题材作废但报告照常生成 | `quant/news/theme_map.py` |
+| 4 | ★ 同一板块两个名字 | ladder 给「房地产开发」(10 只)、消息给「房地产」(88 只) → 被当成两个题材各跑一遍 | `engine/theme_pick.py` |
+| 5 | 消息噪声未过滤 | 1,266 条正面消息里大量个股回购公告与海外央行动作（靠"首次"+正文"交易费用"混入 `证券` 题材 20 条） | `quant/news/theme_map.py` |
+| 6 | `daily_run` 题材来源写死 `ladder[:3]` | 即使 `theme_pick` 支持消息驱动，日跑链路仍走纯量价 | `engine/daily_run.py` |
+
+**新增模块/能力**：
+
+- `quant/news/theme_map.py` —— 「消息 → 题材」映射层（政策门槛三道 + 噪声过滤两道 + 题材名白名单）
+- `engine/theme_pick.py::resolve_themes` —— 题材来源统一解析（ladder ∪ 消息，分层确认）
+- `engine/theme_pick.py::THEME_ALIAS` —— 题材名归一化
+- `scripts/backtest_news_driven.py` —— 消息驱动 vs 涨停梯队对比实证（含 `limitations` 边界声明）
+- `engine/theme_pick.py --theme-source / --no-strong-relax` —— 来源与放行开关
+
+**实测增量**（20260930，购房贴息政策日）：消息把「房地产」「银行」推入题材清单，
+其中**「银行」是涨停梯队完全没给出的**（贴息直接经办方，当日尚未涨停）。
+详见 §2.11 与「已知局限」。
