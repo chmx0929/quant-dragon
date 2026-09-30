@@ -42,7 +42,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from config.settings import REPORT_DIR  # noqa: E402
+from config.settings import REPORT_DIR, resolve_trade_date  # noqa: E402
 from quant.limit_up.stage import classify  # noqa: E402
 from quant.screen.candidate import screen  # noqa: E402
 from quant.screen.levels import plan  # noqa: E402
@@ -257,17 +257,23 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("--date", default="20260929")
+    # ★ 默认值不再是硬编码日期 —— 见 config.settings.resolve_trade_date 的说明。
+    #   不传 --date 时会自动取「最近已完成交易日」，并在 stderr 打印来源。
+    ap.add_argument("--date", default=None,
+                    help="目标交易日 YYYYMMDD；不传则自动取最近已完成交易日")
     ap.add_argument("--themes", required=True)
     ap.add_argument("--top", type=int, default=3)
     args = ap.parse_args()
 
+    date, src = resolve_trade_date(args.date)
+    print(f"[theme_pick] 目标交易日 {date}（{src}）", file=sys.stderr)
+
     themes = [t.strip() for t in args.themes.split(",")]
-    r = run(args.date, themes, top_candidates=args.top)
+    r = run(date, themes, top_candidates=args.top)
     txt = brief(r)
     print(txt, file=sys.stderr)
 
-    p = REPORT_DIR / f"theme_pick_{args.date}.json"
+    p = REPORT_DIR / f"theme_pick_{date}.json"
     p.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(r, ensure_ascii=False, indent=2))
     print(f"\n[theme_pick] → {p}", file=sys.stderr)

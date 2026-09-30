@@ -49,6 +49,18 @@
 12. **口径变更必须重跑全部比较对象，且结论要连着口径一起报告**。
     实测：挂单池 1 只/题材 → 3 只/题材，`tp6/stop6·120日` 从 +87.20%（第一）
     掉到 +16.59%（中下游），**名次整体翻转**。**不要把"在某一口径下最好"写成"最好"。**
+13. **任何 `--date` 不许硬编码默认值；跑报告前必须过「数据新鲜度门」**（2026-09-30 新增）。
+    事故：三个脚本各写死一个默认日期且**互相不一致**（`build_playbook`=20260930 /
+    `theme_pick`=20260929 / `low_absorb`=20260929），次日直接跑默认值会**静默拿到上一个交易日**，
+    报告照样生成、数字照样自洽。
+    修法：统一走 `config.settings.resolve_trade_date()`（不传则自动取最近已完成交易日，
+    交易日历不可用**抛错**、不兜底成今天）；`build_playbook` 内置 fail-closed 新鲜度门，
+    判据是**真实数据终点**（ladder 内部 base_date + 涨停家数>0 / theme_pick 内部日期 /
+    逐只票日线缓存的最后一根 K 线），不通过则拒绝出报告（退出码 3），
+    `--allow-stale` 是唯一的逃生口。
+    只读体检：`python -m scripts.check_freshness --date YYYYMMDD`。
+    过期修法顺序**不可颠倒**：`limit_up.engine` → `theme_pick` → `build_playbook`。
+    （同族：纪律 10 的缓存指纹、审计陷阱 126/130/139 —— "能跑通" ≠ "用的是最新数据"。）
 
 ## 3. 交付约定
 
@@ -59,7 +71,10 @@
   「A 比 B 好」这类结论必须落成可执行形态：买什么 / 什么价 / 止损止盈在哪 /
   买多少 / 总仓位上限 / 触发什么就不买。产物 = `scripts/build_playbook.py` →
   `reports/playbook-<date>.html`（**必须逐条说明口径**：这组数字是在什么池大小下跑的）。
-- 交付前 `present_files` 展示。改任何模块后跑 `scripts/selftest.py`（当前 **181 项**）。
+- **`--capital 0`（默认）= 不考虑本金**：只给价位与风险/收益距离，不输出股数金额。
+  用户只关心价位时用这个（2026-09-30 用户明确「不需要考虑本金」）。
+- **出报告前先跑 `scripts/check_freshness.py`**（见纪律 13）。
+- 交付前 `present_files` 展示。改任何模块后跑 `scripts/selftest.py`（当前 **195 项**）。
 
 ## 4. 关键结论锚点（会被引用，改前先看依据）
 
@@ -89,6 +104,7 @@
 - 题材阶段：`quant/limit_up/stage.py`；编排：`engine/theme_pick.py`
 - 线上取票：`scripts/low_absorb.py`；买卖点：`quant/screen/levels.py`
 - **可执行层：`scripts/build_playbook.py`**（环境闸门 `ENV_POLICY` + 固定分数仓位）
+- **数据新鲜度：`scripts/check_freshness.py`**（只读体检；出报告前先跑）
 - 组合层回测：`scripts/backtest_portfolio.py`（`--diag-only` 可秒级自查）
 - 挂单口径：`scripts/backtest_orderflow.py`
 - 照单回测 + 几何扫参：`scripts/backtest_plan_portfolio.py`（`--sweep --plan-per-theme N`）

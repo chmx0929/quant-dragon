@@ -62,3 +62,56 @@ SENTIMENTS = ("positive", "negative", "neutral")
 
 # ---------------- 均线组 ----------------
 MA_WINDOWS = (5, 10, 20, 60)
+
+
+# ---------------- 最新交易日解析（★ 唯一的实现，禁止各脚本各写一份） ----------------
+# 为什么必须有这个函数
+# -------------------
+# 此前 `build_playbook` / `theme_pick` / `low_absorb` 三个脚本各自写死
+# `--date` 默认值（20260930 / 20260929 / 20260929），而且**互相不一致**。
+# 后果：次日直接跑默认值会静默拿到**上一个交易日**的数据，
+# 报告照样生成、数字照样自洽、没有任何提示 —— 属于陷阱 130/139 家族
+# （"能跑通" ≠ "用的是最新数据"）。
+# 现在三个脚本共用 `resolve_trade_date()`，默认值 = 数据里真实存在的最近交易日。
+def _pro_for_cal():
+    """取一个 tushare pro（延迟导入，避免 settings 被 import 时就联网）。"""
+    from datahub.rate_limit import get_pro
+    return get_pro()
+
+
+def latest_trade_date(as_of: str | None = None, lookback_days: int = 40) -> str | None:
+    """最近一个**已完成**的交易日的 YYYYMMDD。
+
+    as_of        不传则用系统今天；传 YYYYMMDD 则视为"这一天（含）之前"
+    lookback_days 向前回溯的日历天数（覆盖长假）
+    取不到交易日历时返回 None（调用方必须显式处理，不许兜底成今天）。
+    """
+    from datetime import datetime, timedelta
+
+    end = as_of or datetime.now().strftime("%Y%m%d")
+    start = (datetime.strptime(end, "%Y%m%d")
+             - timedelta(days=lookback_days)).strftime("%Y%m%d")
+    try:
+        pro = _pro_for_cal()
+        cal = pro.trade_cal(exchange="SSE", start_date=start, end_date=end)
+        opens = sorted(str(x) for x in cal[cal["is_open"] == 1]["cal_date"])
+        return opens[-1] if opens else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def resolve_trade_date(user_value: str | None, as_of: str | None = None) -> tuple[str, str]:
+    """把 CLI 的 `--date` 解析成 (日期, 来源说明)。
+
+    - 用户显式给了日期 → 原样返回，来源 = "用户指定"
+    - 没给 → 用 `latest_trade_date()`，来源 = "自动=最近已完成交易日"
+    - 交易日历不可用 → 抛 RuntimeError（fail-closed，绝不静默用旧日期）
+    """
+    if user_value:
+        return str(user_value), "用户指定"
+    d = latest_trade_date(as_of)
+    if not d:
+        raise RuntimeError(
+            "无法解析最近交易日（交易日历不可用）。请显式传 --date YYYYMMDD，"
+            "不要依赖默认值 —— 静默用旧日期会让报告数字看起来自洽但实际过期。")
+    return d, "自动=最近已完成交易日"

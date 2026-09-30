@@ -1,0 +1,48 @@
+{
+  "theme": "化学制品",
+  "matched_index": {
+    "code": "881109.TI",
+    "name": "化学制品",
+    "members": 183
+  },
+  "date": "20260930",
+  "candidates": [
+    {
+      "ts_code": "600309.SH",
+      "name": "万华化学",
+      "float_mv_yi": 2156.89,
+      "amount_yi": 13.66,
+      "pct_chg": 1.83,
+      "turnover_rate": 0.63,
+      "is_limit_up": false,
+      "score": 8.0,
+      "reason": "超大市值、成交超10亿、上涨未涨停(从容建仓)、温和上涨"
+    },
+    {
+      "ts_code": "002407.SZ",
+      "name": "多氟多",
+      "float_mv_yi": 318.76,
+      "amount_yi": 10.56,
+      "pct_chg": -0.97,
+      "turnover_rate": 3.29,
+      "is_limit_up": false,
+      "score": 4.0,
+      "reason": "中大盘市值、成交超10亿"
+    }
+  ],
+  "verdict": {
+    "state": "中军温和",
+    "desc": "万华化学小幅上涨1.83%，承接尚可但主动性不强",
+    "top": {
+      "ts_code": "600309.SH",
+      "name": "万华化学",
+      "float_mv_yi": 2156.89,
+      "amount_yi": 13.66,
+      "pct_chg": 1.83,
+      "turnover_rate": 0.63,
+      "is_limit_up": false,
+      "score": 8.0,
+      "reason": "超大市值、成交超10亿、上涨未涨停(从容建仓)、温和上涨"
+    }
+  }
+}

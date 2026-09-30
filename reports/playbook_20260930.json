@@ -1,6 +1,6 @@
 {
   "date": "20260930",
-  "capital": 100000.0,
+  "capital": 0.0,
   "gate": {
     "tier": "defend",
     "max_pos": 10,
@@ -1521,13 +1521,13 @@
         "stage_cn": "发酵期",
         "risk_pct": 11.4,
         "reward_pct": 12.93,
-        "w_pct": 4.52,
+        "w_pct": 0.0,
         "w_target_pct": 5.0,
-        "shares": 400,
-        "amount": 4520.0,
+        "shares": 0,
+        "amount": 0.0,
         "need_capital": 22640.0,
-        "loss_at_stop": 572.0,
-        "loss_pct_of_acct": 0.57
+        "loss_at_stop": 0.0,
+        "loss_pct_of_acct": 0.0
       },
       {
         "theme": "电力",
@@ -1620,13 +1620,13 @@
         "stage_cn": "启动期",
         "risk_pct": 11.78,
         "reward_pct": 10.97,
-        "w_pct": 4.0,
+        "w_pct": 0.0,
         "w_target_pct": 5.0,
-        "shares": 200,
-        "amount": 3996.0,
+        "shares": 0,
+        "amount": 0.0,
         "need_capital": 40030.0,
-        "loss_at_stop": 522.0,
-        "loss_pct_of_acct": 0.52
+        "loss_at_stop": 0.0,
+        "loss_pct_of_acct": 0.0
       },
       {
         "theme": "医疗服务",
@@ -1849,13 +1849,13 @@
         "stage_cn": "发酵期",
         "risk_pct": 17.28,
         "reward_pct": 17.28,
-        "w_pct": 4.54,
+        "w_pct": 0.0,
         "w_target_pct": 5.0,
-        "shares": 200,
-        "amount": 4538.0,
+        "shares": 0,
+        "amount": 0.0,
         "need_capital": 45459.0,
-        "loss_at_stop": 832.0,
-        "loss_pct_of_acct": 0.83
+        "loss_at_stop": 0.0,
+        "loss_pct_of_acct": 0.0
       },
       {
         "theme": "雅下水电概念",
@@ -1964,13 +1964,13 @@
         "stage_cn": "发酵期",
         "risk_pct": 18.57,
         "reward_pct": 18.57,
-        "w_pct": 3.34,
+        "w_pct": 0.0,
         "w_target_pct": 5.0,
-        "shares": 200,
-        "amount": 3336.0,
+        "shares": 0,
+        "amount": 0.0,
         "need_capital": 33418.0,
-        "loss_at_stop": 648.0,
-        "loss_pct_of_acct": 0.65
+        "loss_at_stop": 0.0,
+        "loss_pct_of_acct": 0.0
       },
       {
         "theme": "雅下水电概念",
@@ -2079,13 +2079,13 @@
         "stage_cn": "发酵期",
         "risk_pct": 18.94,
         "reward_pct": 18.94,
-        "w_pct": 4.6,
+        "w_pct": 0.0,
         "w_target_pct": 5.0,
-        "shares": 600,
-        "amount": 4596.0,
+        "shares": 0,
+        "amount": 0.0,
         "need_capital": 15347.0,
-        "loss_at_stop": 924.0,
-        "loss_pct_of_acct": 0.92
+        "loss_at_stop": 0.0,
+        "loss_pct_of_acct": 0.0
       },
       {
         "theme": "电池",
@@ -2187,13 +2187,13 @@
         "stage_cn": "发酵期",
         "risk_pct": 20.47,
         "reward_pct": 20.47,
-        "w_pct": 2.92,
+        "w_pct": 0.0,
         "w_target_pct": 4.89,
-        "shares": 100,
-        "amount": 2917.0,
+        "shares": 0,
+        "amount": 0.0,
         "need_capital": 59815.0,
-        "loss_at_stop": 632.0,
-        "loss_pct_of_acct": 0.63
+        "loss_at_stop": 0.0,
+        "loss_pct_of_acct": 0.0
       },
       {
         "theme": "创新药",
@@ -2402,13 +2402,13 @@
         "stage_cn": "发酵期",
         "risk_pct": 21.21,
         "reward_pct": 21.21,
-        "w_pct": 4.56,
+        "w_pct": 0.0,
         "w_target_pct": 4.71,
-        "shares": 800,
-        "amount": 4560.0,
+        "shares": 0,
+        "amount": 0.0,
         "need_capital": 12111.0,
-        "loss_at_stop": 1024.0,
-        "loss_pct_of_acct": 1.02
+        "loss_at_stop": 0.0,
+        "loss_pct_of_acct": 0.0
       },
       {
         "theme": "电池",
@@ -2502,13 +2502,13 @@
         "stage_cn": "发酵期",
         "risk_pct": 21.96,
         "reward_pct": 21.96,
-        "w_pct": 3.06,
+        "w_pct": 0.0,
         "w_target_pct": 4.55,
-        "shares": 100,
-        "amount": 3065.0,
+        "shares": 0,
+        "amount": 0.0,
         "need_capital": 67425.0,
-        "loss_at_stop": 712.0,
-        "loss_pct_of_acct": 0.71
+        "loss_at_stop": 0.0,
+        "loss_pct_of_acct": 0.0
       },
       {
         "theme": "创新药",
@@ -2617,13 +2617,13 @@
         "stage_cn": "发酵期",
         "risk_pct": 29.33,
         "reward_pct": 29.33,
-        "w_pct": 2.87,
+        "w_pct": 0.0,
         "w_target_pct": 3.41,
-        "shares": 200,
-        "amount": 2874.0,
+        "shares": 0,
+        "amount": 0.0,
         "need_capital": 42221.0,
-        "loss_at_stop": 886.0,
-        "loss_pct_of_acct": 0.89
+        "loss_at_stop": 0.0,
+        "loss_pct_of_acct": 0.0
       }
     ],
     "dropped": [
@@ -3276,5 +3276,5 @@
       }
     ]
   },
-  "generated_at": "2026-09-30T22:21:10"
+  "generated_at": "2026-09-30T23:21:01"
 }

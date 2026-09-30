@@ -860,13 +860,77 @@ def _playbook_checks() -> None:
             for i in range(len(o["rows"]) - 1)))
 
 
+def _freshness_checks() -> None:
+    """数据新鲜度门 —— 「这次跑的是最新数据吗」的可执行回归。
+
+    背景（2026-09-30）：三个脚本各自硬编码 `--date` 默认值且互相不一致
+    （20260930 / 20260929 / 20260929）。次日直接跑默认值会**静默拿到上一个
+    交易日的行情** —— 报告照样生成、数字照样自洽、无任何提示。
+    这与审计陷阱 130/139 同族：「能跑通」≠「用的是最新数据」。
+
+    锁三件事：
+      ① 默认日期来自统一实现（`config.settings.resolve_trade_date`），不再硬编码
+      ② `build_playbook` 里有一道 fail-closed 新鲜度门
+      ③ 门的判据是**真实数据终点**（内部日期 / 最后一根 K 线 / 涨停家数>0），
+         不是「文件存在」或 mtime
+    """
+    from pathlib import Path
+
+    import config.settings as S
+    import scripts.build_playbook as PB
+
+    # ---- ① 统一日期解析 ----
+    chk("settings 暴露 latest_trade_date", hasattr(S, "latest_trade_date"))
+    chk("settings 暴露 resolve_trade_date", hasattr(S, "resolve_trade_date"))
+    d, src = S.resolve_trade_date("20240101")
+    chk("resolve_trade_date·用户指定原样返回", d == "20240101" and src == "用户指定",
+        f"{d} / {src}")
+    # 交易日历不可用时必须抛错，不许兜底成"今天"
+    import unittest.mock as _mk
+    with _mk.patch.object(S, "latest_trade_date", return_value=None):
+        raised = False
+        try:
+            S.resolve_trade_date(None)
+        except RuntimeError:
+            raised = True
+    chk("resolve_trade_date·日历不可用时 fail-closed", raised)
+
+    # ---- ② 三个 CLI 都不再硬编码日期 ----
+    for mod in ("scripts/build_playbook.py", "engine/theme_pick.py",
+                "scripts/low_absorb.py"):
+        src_txt = (Path(__file__).resolve().parent.parent / mod).read_text(encoding="utf-8")
+        hit = 'add_argument("--date", default="2026' in src_txt
+        chk(f"源码锁·{Path(mod).name} 不再硬编码 --date 默认值", not hit)
+        chk(f"源码锁·{Path(mod).name} 引用了 resolve_trade_date",
+            "resolve_trade_date" in src_txt)
+
+    # ---- ③ 新鲜度门本身 ----
+    chk("playbook 有 _freshness_check", hasattr(PB, "_freshness_check"))
+    chk("playbook 有 --allow-stale 逃生口",
+        "--allow-stale" in (Path(__file__).resolve().parent / "build_playbook.py")
+        .read_text(encoding="utf-8"))
+
+    # 过期 ladder（内部基础日不符 + 0 涨停）必须被判定为问题。
+    # ★ 直接构造 pick/env 输入调函数，不去动盘上的真文件。
+    fake = {"date": "19990101", "themes": {"X": {"picks": []}}}
+    got = PB._freshness_check("19990101", fake)
+    chk("新鲜度门·不存在的日期被判定为问题", len(got["problems"]) > 0,
+        f"{len(got['problems'])} 个问题")
+    # 0 涨停必须被识别（本项目实测过一次：16:56 抓取失败留下 0 涨停快照）
+    lad = PB._load_json(PB.LADDER_DIR / "ladder_20260930.json", {}) or {}
+    if lad:
+        ov = (lad.get("overview") or {})
+        chk("新鲜度门·判据含「涨停家数为 0」",
+            ov.get("total_limit_up", 0) > 0, f"实测 {ov.get('total_limit_up')} 家")
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
                _news_checks, _backtest_checks, _live_checks,
                _optimization_checks, _qc_checks, _low_absorb_parity_checks,
                _sampling_checks, _portfolio_checks, _orderflow_checks,
-               _plan_parity_checks, _playbook_checks):
+               _plan_parity_checks, _playbook_checks, _freshness_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

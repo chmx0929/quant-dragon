@@ -57,6 +57,9 @@ RESULT_DIR = DATA_DIR / "backtest"
 RESULT_DIR.mkdir(parents=True, exist_ok=True)
 CACHE_DIR = RESULT_DIR / "cache"
 
+import config.fees as F  # noqa: E402
+
+# 仓位估算的近似费率；真实费率见 config/fees.py（含最低 5 元/笔，必须按笔计算）
 BUY_FEE = 0.00175
 SELL_FEE = 0.00225
 INIT_CASH = 1_000_000.0
@@ -229,10 +232,10 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
             if px is None or px <= 0:
                 still.append(pos)
                 continue
-            cash += pos["shares"] * px * (1 - SELL_FEE)
+            gross = pos["shares"] * px
+            cash += F.sell_cash(gross, pos["code"])
             trades.append({"code": pos["code"], "theme": pos["theme"],
-                           "ret": pos["shares"] * px * (1 - SELL_FEE)
-                                  / pos["cost"] - 1,
+                           "ret": F.sell_cash(gross, pos["code"]) / pos["cost"] - 1,
                            "reason": reason, "hold": k - pos["entry_idx"]})
             held.discard(pos["code"])
         positions = still
@@ -275,10 +278,12 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
             if shares <= 0:
                 rej["no_cash"] += 1
                 continue
-            cost = shares * fill * (1 + BUY_FEE)
+            rej["notional_sum"] = rej.get("notional_sum", 0.0) + shares * fill
+            rej["notional_n"] = rej.get("notional_n", 0) + 1
+            cost = F.buy_cash(shares * fill, od["code"])
             if cost > cash:
                 shares = math.floor(cash / (fill * (1 + BUY_FEE)) / 100) * 100
-                cost = shares * fill * (1 + BUY_FEE)
+                cost = F.buy_cash(shares * fill, od["code"]) if shares > 0 else 0.0
             if shares <= 0:
                 rej["no_cash"] += 1
                 continue

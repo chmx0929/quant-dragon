@@ -379,7 +379,7 @@ quant.screen.levels.compute_levels，不复制阈值，避免审计陷阱 136）
 ⇒ **线上长期输出 0 条推荐，不是"谨慎"，是闸门选反了。**
 
 **⇒ 落地改动（已完成）**：levels.py 的 feasible 改为**风险预算闸门**
-（止损距离 ≤ MAX_RISK_PCT=12% 且 止盈距离 ≥ MIN_REWARD_PCT=2%），
+（止损距离 ≤ `MAX_RISK_PCT=30%` 且 止盈距离 ≥ `MIN_REWARD_PCT=10%`），
 rr_ratio 降级为展示字段（与 candidate_score 同样处理）。
 效果：20260929 房地产/PCB/创新药 由「**0 条可执行 / 12 条观望**」变成
 「**10 条可下单 / 2 条观望**」，每条带完整下单参数（买区 / 止损 / 止盈 / 风险% / 收益%）。
@@ -566,9 +566,70 @@ E:/anaconda3/python.exe scripts/backtest_plan_portfolio.py --sweep --plan-per-th
 E:/anaconda3/python.exe -m scripts.build_playbook --date 20260930 --capital 100000
 ```
 
----
+**`--capital 0`（默认）= 不考虑本金**：只给买区 / 止损 / 止盈 / 风险收益距离，
+不算股数与金额。适合只关心价位、或账户规模未定的场景。
+`--capital` 给正数时才输出 `股数 / 金额 / 仓位% / 触发止损的亏损`。
 
-## 3. 数据源与限流（重要工程约束）
+### 2.10 ★ 「这次跑的是最新数据吗」—— 数据新鲜度门（2026-09-30 新增）
+
+计划书的输入是**三类可重建的派生物**，它们**都不会自动刷新**：
+
+| 派生物 | 由谁写 | 过期后果 |
+|---|---|---|
+| `reports/theme_pick_<date>.json` | `engine.theme_pick` | 清单还是昨天的票 |
+| `data/limit_up/ladder_<date>.json` | `quant.limit_up.engine` | 环境档位判错（本项目实测过一次 0 涨停的失败快照） |
+| `data/daily/<code>.json` | `datahub.daily_history` | **价位算的是旧 K 线** |
+
+三者中任意一个过期，`build_playbook` 都会**照常跑通、照常出报告**，
+数字自洽、没有异常 —— 属于审计陷阱 130 / 139 家族：**"能跑通" ≠ "用的是最新数据"**。
+
+**两道防线：**
+
+**① 默认日期不再是硬编码**。此前三个脚本各写死一个默认值且互相不一致
+（`20260930` / `20260929` / `20260929`），次日跑默认值会静默拿到上一个交易日。
+现在统一走 `config/settings.resolve_trade_date()`：
+
+```bash
+# 不传 --date 时自动取「最近已完成交易日」，并在 stderr 打印来源
+E:/anaconda3/python.exe -m scripts.build_playbook            # → 20260930（自动=最近已完成交易日）
+E:/anaconda3/python.exe -m scripts.build_playbook --date 20260929   # → 20260929（用户指定）
+```
+
+交易日历不可用时**抛错**，不兜底成"今天"——静默用一个错的日期比报错危险得多。
+
+**② `build_playbook` 内置 fail-closed 新鲜度门**。判据是**真实数据终点**，
+不是「文件存在」也不是 `mtime`：
+
+- `ladder` 内部 `base_date` == 目标日，且 `total_limit_up > 0`
+- `theme_pick` 内部声明日期 == 目标日
+- 每只候选票的日线缓存**最后一根 K 线日期** ≥ 目标日（逐只核对，不只抽样）
+
+不通过则**拒绝出报告**（退出码 3）并打印修法；确要用旧数据出报告需显式
+加 `--allow-stale`（打印警告后继续）。
+
+```bash
+# 只读体检：逐类列出数据终点、生成顺序、问题清单（不会修正任何数据）
+E:/anaconda3/python.exe -m scripts.check_freshness --date 20260930
+E:/anaconda3/python.exe -m scripts.check_freshness --date 20260930 --json out.json
+```
+
+体检输出示例（20260930，四类派生物全新鲜）：
+
+```
+[2] 选股结果    落盘 22:20:44 | 内部日期 20260930 | 12 题材 / 32 候选
+[3] 涨停梯队    落盘 22:57:39 | 内部基础日 20260930 | 48 家涨停 / 最高 7 板
+[4] 个股日线缓存（playbook 实际用到的 26 只）终点 = 20260930 的：26 只
+[5] 生成顺序    playbook 晚于 theme_pick：是
+结论：**新鲜**
+```
+
+**过期时的修法（顺序不可颠倒）：**
+`quant.limit_up.engine` → `engine.theme_pick` → `scripts.build_playbook`。
+反过来跑会拿着新的题材表配上旧的候选池，比不刷新更糟。
+
+> 回归保护：`scripts/selftest.py` 合计 **195 项**
+> （含 31 项组合层断言 + 26 项止损/ATR 口径断言 + 11 项缓存指纹/同源断言 +
+> 26 项环境闸门与固定分数仓位断言 + **14 项数据新鲜度断言**），## 3. 数据源与限流（重要工程约束）
 
 - 数据源：**tushare Pro VIP**（token 见 `config/settings.py`）。
 - **所有 tushare 调用必须走 `datahub/rate_limit.get_pro()`**，不要直接 `ts.pro_api()`。
@@ -609,8 +670,9 @@ scripts/         可直接执行的入口脚本
   backtest_plan_portfolio.py ★ 组合层「照着下单」回测（唯一同时含真实下单规则与资金约束）
   backtest_walkforward.py ★ 滚动窗口样本外检验（IS/OOS 分离 + 安慰剂检验）
   build_playbook.py       ★ 交易计划书（环境闸门 → 总仓位上限 → 逐只股数）
+  check_freshness.py      ★ 数据新鲜度体检（只读：逐类列出数据终点 / 生成顺序 / 问题清单）
   build_portfolio_report.py / build_walkforward_report.py  两个回测的报告生成
-  selftest.py             ★ 回归自检（181 项，不联网）
+  selftest.py             ★ 回归自检（195 项，不联网）
 data/            数据落地（daily/ stages/ levels/ intraday/ live/ backtest/）
   backtest/cache/ 回测缓存（约 852MB，已在 .gitignore；可重建，删除代价是重跑 20+ 分钟）
 reports/         交付物（HTML 报告 + JSON 结果）
@@ -632,6 +694,12 @@ E:/anaconda3/python.exe engine/theme_pick.py --date 20260929 --themes 房地产,
 
 # ★ 交易计划书（可执行层：买什么 / 什么价 / 买多少 / 总仓位上限）
 E:/anaconda3/python.exe -m scripts.build_playbook --date 20260930 --capital 100000
+# 不考虑本金：只给价位与风险/收益，不算股数金额
+E:/anaconda3/python.exe -m scripts.build_playbook --date 20260930
+# 自动取最近已完成交易日（不传 --date）
+E:/anaconda3/python.exe -m scripts.build_playbook
+# 数据新鲜度只读体检（★ 出报告前先看这个）
+E:/anaconda3/python.exe -m scripts.check_freshness --date 20260930
 
 # 盘中实盘操作建议（用实时快照对照昨日买区）
 E:/anaconda3/python.exe scripts/live_today.py --date 20260929
@@ -929,7 +997,7 @@ E:/anaconda3/python.exe scripts/check_data.py --fix
 11. 抽取 `quant/backtest/common.py`，消除 `backtest_ab_v2.py` 与 `backtest_ab_tx.py` 的重复
     （P1-3 后 `backtest_ab_tx.py` 更臃肿，此项紧迫性上升）。
 12. 加 `scripts/smoke.py`：用冻结的离线数据跑端到端 `theme_pick`，断无 None 泄漏、
-    阶段与候选池不矛盾（自检已到 181 项，但**全是单元级**，抓不到跨模块集成缺陷）。
+    阶段与候选池不矛盾（自检已到 195 项，但**全是单元级**，抓不到跨模块集成缺陷）。
 13. 建立每日实盘记录 jsonl（系统建议 vs 次日实际走势）。
     ★ **优先级上升**：`playbook-<date>.json` 已经是一份结构化、可结算的建议清单，
     不记录执行结果就等于放弃了唯一的实盘检验机会。
@@ -1045,7 +1113,7 @@ E:/anaconda3/python.exe scripts/check_data.py --fix
      已用 `quant.limit_up.engine` 重建 → **48 家涨停 / 最高 7 板**（与专家团「40~110 家」区间吻合）。
   7. 自检 139 → **181 项**（新增 `_plan_parity_checks` 11 项 + `_playbook_checks` 26 项 +
      其余分布与健壮性断言）。
-  8. 审计 skill 新增**陷阱 138**（无 tiebreak 排序 = 跨进程不可复现）→ **158 条**。
+  8. 审计 skill 新增**陷阱 138**（无 tiebreak 排序 = 跨进程不可复现）→ 159 条。
 
 ## 11. 审计修复记录（2026-09-30）
 
@@ -1066,6 +1134,7 @@ E:/anaconda3/python.exe scripts/check_data.py --fix
 `build_evidence.py` 的导入即写盘副作用、板数分布的字符串排序、
 `stage.py` 的死代码。
 
-回归自检：`E:/anaconda3/python.exe scripts/selftest.py` → **181 项全部通过**。
+回归自检：`E:/anaconda3/python.exe scripts/selftest.py` → **195 项全部通过**。
 （演进：34 → 48（数据质量闸门）→ 67（线上口径一致性）→ 98（组合层）→ 110（抽样合并）
-→ 139（止损 / ATR 口径 / 跨进程可复现）→ **181**（缓存指纹 / 环境闸门 / 固定分数仓位））
+→ 139（止损 / ATR 口径 / 跨进程可复现）→ 181（缓存指纹 / 环境闸门 / 固定分数仓位）
+→ **195**（数据新鲜度门 / 统一日期解析））

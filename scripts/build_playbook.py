@@ -35,7 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from config.settings import DATA_DIR, REPORT_DIR  # noqa: E402
+from config.settings import DAILY_DIR, DATA_DIR, REPORT_DIR, resolve_trade_date  # noqa: E402
 from scripts.build_portfolio_report import CSS  # noqa: E402
 
 BACKTEST_DIR = DATA_DIR / "backtest"
@@ -195,11 +195,16 @@ def build_orders(pick: dict, env_info: dict, capital: float) -> dict:
             w_pct = min(RISK_PER_TRADE_PCT / risk_pct * 100 if risk_pct > 0 else 0.0, w_cap)
             mid = (p["buy_low"] + p["buy_high"]) / 2
             px = p["buy_high"] if p["buy_high"] > 0 else mid
-            amount = capital * w_pct / 100
-            shares = math.floor(amount / (px * 1.00175) / 100) * 100 if px > 0 else 0
-            real_amt = shares * px
-            real_w = real_amt / capital * 100 if capital else 0
-            loss_at_stop = shares * (px - p["stop_loss"]) if shares else 0.0
+            if capital and capital > 0:
+                amount = capital * w_pct / 100
+                shares = math.floor(amount / (px * 1.00175) / 100) * 100 if px > 0 else 0
+                real_amt = shares * px
+                real_w = real_amt / capital * 100
+                loss_at_stop = shares * (px - p["stop_loss"]) if shares else 0.0
+                loss_pct = loss_at_stop / capital * 100
+            else:
+                # ★ 不考虑本金（--capital 0）：只给价位与风险/收益，不算股数与金额
+                shares, real_amt, real_w, loss_at_stop, loss_pct = 0, 0.0, 0.0, 0.0, 0.0
             need_cap = (px * 100 * 1.00175 / (w_pct / 100)) if w_pct > 0 else 0.0
             rows.append({**p, "theme": th, "stage_cn": blk["stage_cn"],
                          "risk_pct": risk_pct,
@@ -209,11 +214,71 @@ def build_orders(pick: dict, env_info: dict, capital: float) -> dict:
                          "shares": shares, "amount": round(real_amt, 0),
                          "need_capital": round(need_cap, 0),
                          "loss_at_stop": round(loss_at_stop, 0),
-                         "loss_pct_of_acct": round(loss_at_stop / capital * 100, 2) if capital else 0})
+                         "loss_pct_of_acct": round(loss_pct, 2)})
     # 排序：止损距离升序（＝同样 1% 账户风险能放下更大的仓位），同值按代码升序。
     # ★ 这是资金效率的排序，不是收益预测；不要读成"排名越前越会涨"。
     rows.sort(key=lambda x: (x["risk_pct"], x["ts_code"]))
     return {"rows": rows, "dropped": dropped, "themes": themes_summary}
+
+
+# ============================================================ 数据新鲜度门
+def _freshness_check(date: str, pick: dict) -> dict:
+    """核对三类派生物的数据终点是否 ≥ 目标交易日。
+
+    只读，不修正。返回 {"problems": [...], "detail": {...}}。
+    ★ 判据是「**真实数据终点**」，不是「文件存在」也不是 mtime ——
+      本项目实测过一次 `ladder_20260930.json` 是 0 涨停（抓取失败）的版本，
+      文件存在、能解析、字段齐全，但内容无效。
+    """
+    problems: list[str] = []
+    detail: dict = {}
+
+    # 1) 涨停梯队：内部基础日 + 涨停家数是否为 0
+    lad = _load_json(LADDER_DIR / f"ladder_{date}.json", {}) or {}
+    ov = lad.get("overview", {}) or {}
+    base = str(lad.get("base_date") or "")
+    n_lu = ov.get("total_limit_up", 0)
+    detail["ladder"] = {"base_date": base, "total_limit_up": n_lu,
+                        "max_boards": ov.get("max_boards", 0)}
+    if not lad:
+        problems.append(f"ladder_{date}.json 不存在 → 环境闸门的涨停判据不可用")
+    else:
+        if base and base != date:
+            problems.append(f"ladder 内部基础日 {base} ≠ 目标 {date}")
+        if n_lu == 0:
+            problems.append("ladder 涨停家数为 0 → 极可能是抓取失败（本项目实测过）")
+
+    # 2) 选股结果：内部声明的日期
+    dcl = str(pick.get("date") or pick.get("base_date") or "")
+    detail["pick_date"] = dcl
+    if dcl and dcl != date:
+        problems.append(f"theme_pick 内部日期 {dcl} ≠ 目标 {date}")
+
+    # 3) 个股日线缓存的**最后一根 K 线**
+    codes = sorted({str(p["ts_code"])
+                    for b in (pick.get("themes", {}) or {}).values()
+                    for p in (b.get("picks", []) or []) if p.get("ts_code")})
+    stale, missing = [], []
+    for c in codes:
+        f = DAILY_DIR / f"{c.replace('.', '_')}.json"
+        if not f.exists():
+            missing.append(c)
+            continue
+        rows = _load_json(f, [])
+        rows = rows if isinstance(rows, list) else (rows.get("rows") or [])
+        if not rows:
+            missing.append(c)
+            continue
+        if str(rows[-1].get("trade_date", "")) < date:
+            stale.append({"code": c, "last": str(rows[-1].get("trade_date", ""))})
+    detail["daily"] = {"n": len(codes), "stale": stale, "missing": missing}
+    if stale:
+        problems.append(f"{len(stale)} 只票的日线缓存终点 < {date}（价位算的是旧 K 线）："
+                        + ", ".join(f"{s['code']}→{s['last']}" for s in stale[:5]))
+    if missing:
+        problems.append(f"{len(missing)} 只票没有日线缓存：{missing[:5]}")
+
+    return {"problems": problems, "detail": detail}
 
 
 def _fmt_gate(g: dict) -> str:
@@ -237,7 +302,7 @@ def _fmt_gate(g: dict) -> str:
 def _fmt_orders(o: dict, capital: float) -> str:
     rows = []
     for i, r in enumerate(o["rows"], 1):
-        if r["shares"] <= 0:
+        if capital and capital > 0 and r["shares"] <= 0:
             note = (f'<span class="pill p-mute">1 手即超仓</span> '
                     f'需本金 ≥ ¥{r["need_capital"]:,.0f}')
         else:
@@ -544,16 +609,41 @@ def _fmt_sweep() -> str:
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--date", default="20260930")
-    ap.add_argument("--capital", type=float, default=100000.0)
+    # ★ 默认值不再是硬编码日期。不传 --date 时自动取「最近已完成交易日」，
+    #   并在 stderr 打印来源 —— 见 config.settings.resolve_trade_date 的说明。
+    ap.add_argument("--date", default=None,
+                    help="目标交易日 YYYYMMDD；不传则自动取最近已完成交易日")
+    ap.add_argument("--capital", type=float, default=0.0,
+                    help="账户本金；0（默认）=不考虑本金，只给价位与风险/收益")
+    ap.add_argument("--allow-stale", action="store_true",
+                    help="跳过数据新鲜度检查（默认关；仅在已知数据过期但仍要出报告时用）")
     args = ap.parse_args()
-    date = args.date
+    date, src = resolve_trade_date(args.date)
+    print(f"[playbook] 目标交易日 {date}（{src}）", file=sys.stderr)
 
     pick = _load_json(REPORT_DIR / f"theme_pick_{date}.json")
     if not pick:
         print(f"[playbook] 缺少 reports/theme_pick_{date}.json，先跑 engine.theme_pick",
               file=sys.stderr)
         return 2
+
+    # ★ 数据新鲜度门（fail-closed）：派生物（选股结果 / 涨停梯队 / 日线缓存）
+    #   都不会自动刷新。若其中之一的数据终点 < 目标交易日，报告会**照常生成**
+    #   但数字是旧的 —— 这正是审计陷阱 130/139 家族。
+    #   所以这里强制体检；不通过就不出报告（--allow-stale 才可强行覆盖）。
+    fresh = _freshness_check(date, pick)
+    if fresh["problems"] and not args.allow_stale:
+        print(f"[playbook] ✗ 数据新鲜度检查未通过（{len(fresh['problems'])} 个问题）：",
+              file=sys.stderr)
+        for i, x in enumerate(fresh["problems"], 1):
+            print(f"    {i}. {x}", file=sys.stderr)
+        print("[playbook] 修法：按顺序重跑上游 —— "
+              "quant.limit_up.engine → engine.theme_pick → scripts.build_playbook。"
+              "（确要用旧数据出报告请显式加 --allow-stale）", file=sys.stderr)
+        return 3
+    if fresh["problems"]:
+        print(f"[playbook] ⚠ --allow-stale：明知有 {len(fresh['problems'])} 个新鲜度问题仍继续",
+              file=sys.stderr)
 
     env = _index_env()
     ladder = _ladder_stats(date)
@@ -584,7 +674,8 @@ def main() -> int:
     for r in orders["rows"]:
         print(f"  {r['name']:<8}{r['ts_code']:<11}{r['theme']:<10}"
               f"买{r['buy_low']}~{r['buy_high']} 损{r['stop_loss']} 盈{r['take_profit_1']}"
-              f" 风险{r['risk_pct']:.1f}% {r['shares']}股/¥{r['amount']:.0f}")
+              f" 买 {r['buy_low']}~{r['buy_high']} 止损 {r['stop_loss']} 止盈 {r['take_profit_1']} "
+          f"(风险{r['risk_pct']:.1f}% 收益{r['reward_pct']:.1f}%)")
     print(f"[playbook] → {p}")
     print(f"[playbook] → {hp}")
     return 0

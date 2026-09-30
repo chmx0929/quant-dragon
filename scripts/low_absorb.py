@@ -42,7 +42,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from config.settings import DATA_DIR  # noqa: E402
+from config.settings import DATA_DIR, resolve_trade_date  # noqa: E402
 from datahub.daily_history import load_history  # noqa: E402
 from quant.limit_up.theme_ctx import build as build_ctx  # noqa: E402
 from quant.screen.sampling import stable_sample  # noqa: E402
@@ -192,20 +192,24 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("--date", default="20260929")
+    # ★ 默认值不再是硬编码日期，见 config.settings.resolve_trade_date。
+    ap.add_argument("--date", default=None,
+                    help="目标交易日 YYYYMMDD；不传则自动取最近已完成交易日")
     ap.add_argument("--themes", required=True)
     ap.add_argument("--top", type=int, default=5,
                     help="抽样取票数量（★ 不是「按分数取前 N」，见模块 docstring）")
     args = ap.parse_args()
+    date, src = resolve_trade_date(args.date)
+    print(f"[low_absorb] 目标交易日 {date}（{src}）", file=sys.stderr)
     o = {}
     for th in [t.strip() for t in args.themes.split(",")]:
-        o[th] = find_low_absorb(th, args.date, args.top)
+        o[th] = find_low_absorb(th, date, args.top)
         print(f"\n===== {th} 低吸候选 =====", file=sys.stderr)
         print(f"  合格 {o[th].get('total_qualified', 0)} 只 → 抽样 {len(o[th]['candidates'])} 只"
               f"（score 仅作解释标签，不参与选择）", file=sys.stderr)
         for c in o[th]["candidates"]:
             print(f"  {c['score']:5.1f} {c['name']:8s} {c['reason']}", file=sys.stderr)
-    p = LEVEL_DIR / f"low_absorb_{args.date}.json"
+    p = LEVEL_DIR / f"low_absorb_{date}.json"
     p.write_text(json.dumps(o, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(o, ensure_ascii=False, indent=2))
     print(f"\n[low_absorb] → {p}", file=sys.stderr)
