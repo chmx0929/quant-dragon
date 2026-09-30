@@ -22,6 +22,21 @@ logs/
 *.pre-*.json
 *~
 
+# ---------------- 历史回补消息（可重建的派生物，禁止入库） ----------------
+# data/news/backfill/ 是 scripts/backfill_news.py 从 tushare major_news
+# 分页抓下来的历史消息（2025-10-01~2026-09-30 共 241 个文件 / 225MB）。
+# 与 data/backtest/cache/ 同类：删掉后重跑回补脚本即可恢复。
+# ★ 注意：只忽略 backfill/ 子目录，data/news/news_<date>.jsonl（实盘快讯）仍入库。
+data/news/backfill/
+
+# 回补回测的中间产物（_ab_pt*_mp*.{json,log} 扫描 / 临时 news 缓存 / 一次性脚本）
+# 主结果 news_driven_window_*.json 与汇总 _sweep_ab_result.txt 仍入库。
+data/backtest/_ab_pt*_mp*.json
+data/backtest/_ab_pt*_mp*.log
+data/backtest/_news_cache/
+data/backtest/_sweep_ab.sh
+data/backtest/_sweep_ab.log
+
 # ---------------- 可复现性校验的临时产物 ----------------
 # `backtest_portfolio.py --diag-only` 的产物 + 换种子跑出的两个副本。
 # 它们是「验证动作」的中间物、每次跑都会因 generated_at 而不同，故不入库。

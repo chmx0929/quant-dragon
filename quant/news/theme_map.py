@@ -61,9 +61,13 @@ sys.path.insert(0, str(ROOT))
 
 from config.settings import NEWS_DIR  # noqa: E402
 from quant.news.sentiment import (  # noqa: E402
+    EXPECTATION_WORDS,
+    POLICY_CONTEXT,
     POLICY_HINT,
+    POLICY_SETTLED,
     POLICY_TOOLS,
     STRONG_POSITIVE,
+    _NOT_SETTLED,
     label_policy_tools,
     score,
 )
@@ -113,10 +117,18 @@ DOMAIN_MAP: dict[str, tuple[str, tuple[str, ...]]] = {
         "动力电池更新", "新能源公交车", "新能源汽车", "动力电池",
         "充电桩", "换电",
     )),
-    # ---- 货币宽松（降准/降息）----
+    # ---- 货币宽松（★ 只认「政策性质」的货币政策，不认日常公开市场操作）----
+    # ★ 2026-10-01 修正（重要）：原触发词含 `逆回购`/`MLF`/`流动性`，
+    #   但**每日逆回购是央行的常规操作**，不是政策信号 ——
+    #   实测后果：`货币宽松` 在一年 241 个交易日里触发 **221 天**（92%），
+    #   把「央行开展6120亿元逆回购操作」当成政策题材天天送进选股，
+    #   是跨期回测中 B 路径恶化的主因之一（见 MEMORY 纪律 14）。
+    #   现在只保留**改变政策立场**的词：降准/降息/LPR 调整/准备金率。
+    #   （MLF/逆回购**利率**调整仍算政策，故保留带「利率」的组合词。）
     "货币宽松": ("证券", (
-        "降准", "降息", "存款准备金率", "逆回购", "MLF", "LPR",
-        "中期借贷便利", "流动性",
+        "降准", "降息", "存款准备金率", "下调LPR", "LPR下调",
+        "贷款市场报价利率下调", "下调利率", "中期借贷便利利率",
+        "逆回购利率", "下调MLF",
     )),
     # ---- 财政刺激（专项债/特别国债/财政支出）----
     # ★ 题材名校正：同花顺**没有**叫"基建"的题材指数（实测 find_ths_index("基建") = []）。
@@ -167,6 +179,11 @@ _FOREIGN_SUBJECTS = (
     "美联储", "欧洲央行", "欧央行", "ECB", "日本央行", "日银", "BOJ",
     "加拿大央行", "英国央行", "英格兰银行", "BOE", "韩国央行", "韩国财政部",
     "瑞典央行", "瑞士央行", "澳洲联储", "新西兰联储", "印度央行", "巴西央行",
+    # ★ 2026-10-01 补：实测跨期回测里「菲律宾央行年内连续第四次降息」
+    #   曾被判为 A 股政策（因含"降息"且无境外主体识别）。
+    "菲律宾央行", "印尼央行", "泰国央行", "越南央行", "马来亚银行", "马来央行",
+    "俄罗斯央行", "土耳其央行", "墨西哥央行", "南非央行", "新加坡金管局",
+    "沙特央行", "阿联酋央行", "以色列央行", "挪威央行", "丹麦央行",
     "野村", "高盛", "摩根士丹利", "摩根大通", "花旗", "瑞银", "巴克莱",
     "德意志银行", "美国财政部", "美国商务部", "白宫", "特朗普", "鲍威尔",
 )
@@ -247,12 +264,33 @@ def _trigger_index() -> list[tuple[str, str]]:
 _TRIGGERS = _trigger_index()
 
 
-def _load_news(date: str) -> list[dict]:
-    """读某日的消息。兼容 `news_2026-09-30.jsonl` 与 `news_20260930.jsonl` 两种命名。"""
-    cands = [
-        NEWS_DIR / f"news_{date}.jsonl",
-        NEWS_DIR / f"news_{date[:4]}-{date[4:6]}-{date[6:]}.jsonl",
-    ]
+def _load_news(date: str, news_dir: "Path | str | None" = None) -> list[dict]:
+    """读某日的消息。
+
+    查找顺序（**实盘优先**，回补助攻）：
+      1. data/news/news_<date>.jsonl            ← 实盘抓取（含 flash 快讯）
+      2. data/news/news_<YYYY-MM-DD>.jsonl      ← 实盘，另一种命名
+      3. data/news/backfill/news_<date>.jsonl   ← 历史回补（major_news 通道）
+      4. data/news/backfill/news_<YYYY-MM-DD>.jsonl
+    兼容 `news_2026-09-30.jsonl` 与 `news_20260930.jsonl` 两种命名。
+
+    ★ 实盘与回补**不混用**：有实盘就用实盘。理由 —— 两通道口径不同
+      （flash 是快讯全文，major_news 是通讯标题），混读会让同一日的
+      `count` 语义漂移。
+    ★ 传 news_dir 时**只在该目录里找**（回测用），不去碰默认查找链，
+      这是纪律 10「派生物要用显式口径」的落地。
+    """
+    iso = f"{date[:4]}-{date[4:6]}-{date[6:]}"
+    if news_dir is not None:
+        base = Path(news_dir)
+        cands = [base / f"news_{date}.jsonl", base / f"news_{iso}.jsonl"]
+    else:
+        cands = [
+            NEWS_DIR / f"news_{date}.jsonl",
+            NEWS_DIR / f"news_{iso}.jsonl",
+            NEWS_DIR / "backfill" / f"news_{date}.jsonl",
+            NEWS_DIR / "backfill" / f"news_{iso}.jsonl",
+        ]
     for p in cands:
         if p.exists():
             rows = []
@@ -264,7 +302,8 @@ def _load_news(date: str) -> list[dict]:
                             rows.append(json.loads(line))
                         except json.JSONDecodeError:
                             continue
-            return rows
+            if rows:
+                return rows
     return []
 
 
@@ -294,17 +333,61 @@ def _is_policy_positive(rec: dict) -> tuple[bool, bool, list[str]]:
     tools = label_policy_tools(text)
     has_strong = any(w in text for w in STRONG_POSITIVE)
     has_authority = any(w in text for w in POLICY_HINT)
+    has_context = any(w in text for w in POLICY_CONTEXT)
     is_policy_cat = str(rec.get("category") or "") == "policy"
 
-    # 政策级证据：必须有工具，且能确认发布方（权威机构 或 政策分类）
-    if not tools:
-        return False, False, []
-    if not (has_authority or is_policy_cat):
+    # ★ 预期/评论过滤（2026-10-01）：谈「政策预期」≠ 政策事件。
+    #   实测反例：「降息**预期**升温」「市场**押注**降息」「机构**预计**将降准」——
+    #   它们命中工具词，但讲的是市场预期/海外市场，不是 A 股政策落地。
+    #   把预期当政策送进选股 = 用情绪冒充事件。
+    #   判定：有预期词 **且** 无落地词 → 剔除（宁可少召回，不可把情绪当政策）。
+    has_expect = any(w in text for w in EXPECTATION_WORDS)
+    has_settled = any(w in text for w in POLICY_SETTLED)
+    # 未然语气（"或将实施"/"拟实施"/"央行或实施"）本身就是预期信号 ——
+    #   ★ 必须**并入** has_expect，不能只用来否决 has_settled：
+    #     2026-10-01 实测「年底前央行或实施新一轮降息降准」不含任何
+    #     EXPECTATION_WORDS 词，只有"或实施"，若不并入就会被放行。
+    has_unsettled = any(w in text for w in _NOT_SETTLED)
+    if has_unsettled:
+        has_expect = True
+        has_settled = False
+    if has_expect and not has_settled:
         return False, False, []
 
-    # 强信号：STRONG_POSITIVE 短语，或（权威机构 + 政策工具）
+    # 政策级证据（★ 2026-10-01 扩为三通道）：
+    #   必须有工具，且满足下列任一 ——
+    #     a. 有权威/执行主体（POLICY_HINT）
+    #     b. 是政策分类（category=='policy'）
+    #     c. 命中政策语境词（POLICY_CONTEXT）—— 覆盖「政策二级传播」
+    #   三通道都要求**工具先行**，所以「美国国债收益率」这类无工具词的消息仍被拦。
+    if not tools:
+        return False, False, []
+    if not (has_authority or is_policy_cat or has_context):
+        return False, False, []
+
+    # 强信号：STRONG_POSITIVE 短语，或（权威机构 + 政策工具）。
+    #   ★ 刻意**不**把 has_context 算作强信号 —— 语境通道只是二级传播，
+    #     证据强度不足以豁免涨停确认（fail-closed 纪律）。
     strong = has_strong or (has_authority and bool(tools))
     return True, strong, tools
+
+
+def _dedup_key(text: str) -> str:
+    """跨源重复消息的归一化指纹。
+
+    背景（2026-10-01 实测）：一条「中央财政下达育儿补贴补助资金999亿元」
+    会被 9 家媒体同时转载，全部通过门槛 ⇒ 题材 `count` 被虚高 9 倍，
+    排序时压过真正的题材。**同一条消息只能算一条**。
+
+    做法：去掉全部非中文字符 + 空白，取前 16 字为指纹。
+    ⚠️ 前缀长度是调出来的：太长（30字）会漏掉「正文加后缀」的转载变体，
+       实测「…资金999亿元」与「…资金999亿元支持实施育儿补贴制度」需在
+       16 字处才合并；太短（<10字）会把不同消息误并成一条。
+    不用 hash（纪律 7：跨进程随机化）；直接用字符串，确定性。
+    """
+    import re as _re
+    norm = _re.sub(r"[^\u4e00-\u9fff]", "", text or "")
+    return norm[:16]
 
 
 def _map_themes(text: str) -> list[str]:
@@ -316,19 +399,48 @@ def _map_themes(text: str) -> list[str]:
     return labels
 
 
-def build_map(date: str, use_ths: bool = False) -> dict:
+def build_map(date: str, use_ths: bool = False, news_dir: "Path | str | None" = None) -> dict:
     """构建某日的「消息 → 题材」映射。
 
     参数
     ----
-    date    : YYYYMMDD
-    use_ths : True 时额外用 ths_index 校验题材名能否命中（需联网，慢）。
-              默认 False —— 因为 DOMAIN_MAP 里的名字都已人工验证过。
+    date     : YYYYMMDD
+    use_ths  : True 时额外用 ths_index 校验题材名能否命中（需联网，慢）。
+               默认 False —— 因为 DOMAIN_MAP 里的名字都已人工验证过。
+    news_dir : ★ 显式指定消息目录（用于回测指定 `data/news/backfill/`）。
+               不传则走默认查找链（实盘优先）。**回测必须显式传**，
+               否则会静默读到实盘数据、把两套口径混在一起（纪律 10）。
     """
-    rows = _load_news(date)
+    rows = _load_news(date, news_dir=news_dir)
+    # ★ 先做跨源去重（同一消息被多家媒体转载 → 只算一条）
+    #   保留优先级：强信号 > 早发布（publish_ts 字符串可比较）。
+    #   用 dict 保序 + 显式比较，不依赖输入顺序，也不依赖 hash（纪律 7）。
+    best: dict[str, tuple[int, str, dict]] = {}
+    for rec in rows:
+        ok, strong, _t = _is_policy_positive(rec)
+        if not ok:
+            continue
+        k = _dedup_key(rec.get("title") or "")
+        if not k:
+            continue
+        cur = (1 if strong else 0, str(rec.get("publish_ts") or ""), rec)
+        prev = best.get(k)
+        # 更优 = 强信号更多；同强度取 publish_ts 更早（空字符串视为最晚）
+        if prev is None:
+            best[k] = cur
+        else:
+            if cur[0] > prev[0]:
+                best[k] = cur
+            elif cur[0] == prev[0]:
+                p_ts = prev[1] or "~"
+                c_ts = cur[1] or "~"
+                if c_ts < p_ts:
+                    best[k] = cur
+
     themes: dict[str, dict] = {}
     matched = 0
-    for rec in rows:
+    for _k in sorted(best):                     # 确定性遍历顺序
+        _sflag, _ts, rec = best[_k]
         ok, strong, tools = _is_policy_positive(rec)
         if not ok:
             continue

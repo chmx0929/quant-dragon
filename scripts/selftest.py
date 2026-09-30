@@ -966,13 +966,86 @@ def _news_theme_map_checks() -> None:
             "sentiment": "positive", "category": "policy"}
     chk("theme_map·真政策消息未被误杀", not TM._is_company_announcement(real))
 
-    # ---- ⑤ 门槛：positive + 非公告 + 政策级证据（工具 + 权威机构/政策分类）----
+    # ---- ⑤ 门槛：positive + 非公告 + 政策级证据（★ 三通道）----
     ok, strong, tools = TM._is_policy_positive(real)
     chk("theme_map·购房贴息政策消息够格且为强信号", ok and strong, f"tools={tools}")
-    # 有工具但无权威机构、非 policy 分类 → 不够格
-    weak = {"title": "某公司使用交易费补贴政策", "content": "交易费 利率",
+
+    # ★ 2026-10-01 收紧：宽词不得再被当成政策工具
+    #   反例来自实测 —— 「美国30年期国债收益率」曾因 "国债"/"利率" 混入
+    import quant.news.sentiment as SN
+    chk("sentiment·POLICY_TOOLS 不再含裸词 '利率'", "利率" not in SN.POLICY_TOOLS)
+    chk("sentiment·POLICY_TOOLS 不再含裸词 '国债'", "国债" not in SN.POLICY_TOOLS)
+    chk("sentiment·POLICY_TOOLS 不再含裸词 '交易费'", "交易费" not in SN.POLICY_TOOLS)
+    _noise = "美国30年期国债收益率升至5.62% 续刷二十四年来新高"
+    chk("sentiment·海外债市行情不被判为政策工具",
+        not SN.label_policy_tools(_noise), f"{SN.label_policy_tools(_noise)}")
+    chk("theme_map·海外债市行情不过政策门槛",
+        not TM._is_policy_positive({"title": _noise, "content": _noise,
+                                    "sentiment": "positive"})[0])
+
+    # ★ 2026-10-01 召回：政策二级传播（无中央部委名）必须能过
+    _two = {"title": "三部门实施购房贴息政策，食品饮料板块估值低位迎修复",
+            "content": "三部门实施购房贴息政策", "sentiment": "positive"}
+    chk("theme_map·三部门政策消息够格", TM._is_policy_positive(_two)[0])
+    chk("theme_map·三部门政策消息为强信号", TM._is_policy_positive(_two)[1])
+    _ctx = {"title": "建设银行落实居民购房贷款贴息政策", "content": "落实贴息政策",
+            "sentiment": "positive"}
+    chk("theme_map·政策语境通道使二级传播够格", TM._is_policy_positive(_ctx)[0])
+    chk("theme_map·政策语境通道**不**给强信号（fail-closed）",
+        not TM._is_policy_positive(_ctx)[1])
+
+    # ★ 2026-10-01 去重：跨源转载只算一条
+    _k1 = TM._dedup_key("中央财政下达育儿补贴补助资金999亿元")
+    _k2 = TM._dedup_key("中央财政下达育儿补贴补助资金999亿元支持实施育儿补贴制度")
+    _k3 = TM._dedup_key("中央财政下达育儿补贴补助资金999亿元 较上年增长10.6%")
+    chk("theme_map·跨源转载指纹一致（尾部加后缀）", _k1 == _k2 == _k3, f"{_k1}/{_k2}/{_k3}")
+    _d = {TM._dedup_key(x) for x in ("央行开展逆回购操作维护流动性",
+                                     "财政部下达专项债额度支持水利建设",
+                                     "发改委印发新能源汽车产业发展规划")}
+    chk("theme_map·不同消息指纹互异（不误并）", len(_d) == 3)
+
+    # 有工具词但既无主体、无政策语境、也非 policy 分类 → 不够格
+    #   ★ 注意用例措辞：一旦标题里出现「政策/新政/落实」等 POLICY_CONTEXT 词，
+    #     会走语境通道而够格（那是设计如此）。所以这里刻意**不含**任何语境词。
+    weak = {"title": "某上市公司公告获得退税", "content": "退税到账",
             "sentiment": "positive", "category": "flash"}
-    chk("theme_map·无权威机构的一般消息不够格", not TM._is_policy_positive(weak)[0])
+    chk("theme_map·无主体且无政策语境的消息不够格", not TM._is_policy_positive(weak)[0],
+        f"{TM._is_policy_positive(weak)}")
+
+    # ★ 2026-10-01 预期过滤：谈「政策预期」≠ 政策事件
+    _exp = [
+        "降息预期升温，市场押注美联储转向",
+        "机构预计将降准50个基点",
+        "市场普遍预期LPR将下调",
+        "年底前央行或实施新一轮降息降准",     # 未然语气（无 EXPECTATION 词）
+    ]
+    _bad_exp = [t for t in _exp
+                if TM._is_policy_positive({"title": t, "content": t,
+                                           "sentiment": "positive",
+                                           "category": "flash"})[0]]
+    chk("theme_map·「政策预期/未然语气」消息被剔除", not _bad_exp, f"{_bad_exp}")
+    _settle = ["购房贷款贴息政策落地，白酒股集体飘红",
+               "央行宣布降准0.5个百分点"]
+    _miss_settle = [t for t in _settle
+                    if not TM._is_policy_positive({"title": t, "content": t,
+                                                   "sentiment": "positive",
+                                                   "category": "flash"})[0]]
+    chk("theme_map·「已落地」的真政策未被预期过滤误杀", not _miss_settle, f"{_miss_settle}")
+
+    # ★ 2026-10-01 强信号词短语化：裸词"万亿"会把日常逆回购判为强信号
+    chk("sentiment·STRONG_POSITIVE 不含裸词 '万亿'", "万亿" not in SN.STRONG_POSITIVE,
+        f"{[w for w in SN.STRONG_POSITIVE if '万亿' in w]}")
+    chk("sentiment·保留完整的 '万亿级/万亿规模' 短语",
+        any("万亿" in w for w in SN.STRONG_POSITIVE))
+    # 日常逆回购操作**不该**算货币宽松题材（它是常规操作，不是政策事件）
+    _omt = "央行开展6120亿元7天期逆回购操作"
+    chk("theme_map·日常逆回购不再触发『货币宽松』题材",
+        "货币宽松" not in TM._map_themes(_omt), f"{TM._map_themes(_omt)}")
+    chk("theme_map·降准仍触发『货币宽松』题材",
+        "货币宽松" in TM._map_themes("央行宣布降准0.5个百分点"))
+    # 境外央行白名单扩充
+    chk("theme_map·菲律宾央行被识别为境外主体",
+        TM._is_foreign_subject("菲律宾央行年内连续第四次降息"))
 
     # ---- ⑥ 映射：购房贴息 → 房地产（用户初衷的核心场景）----
     labels = TM._map_themes("财政部实施居民购房贷款贴息政策，首套住房贷款给予贴息")
@@ -1012,6 +1085,51 @@ def _news_theme_map_checks() -> None:
     chk("theme_map·政策消息数被正确定位",
         0 < mp["matched_rows"] < mp["policy_positive"] + 1,
         f"matched={mp['matched_rows']} / policy_positive={mp['policy_positive']}")
+
+    # ---- ⑩ 历史回补通道（2026-10-01 新增）----
+    import inspect as _insp
+    _sig_bm = _insp.signature(TM.build_map)
+    chk("theme_map·build_map 支持 news_dir（回测须显式口径）",
+        "news_dir" in _sig_bm.parameters, f"{list(_sig_bm.parameters)}")
+    _sig_ln = _insp.signature(TM._load_news)
+    chk("theme_map·_load_news 支持 news_dir", "news_dir" in _sig_ln.parameters)
+    # news_dir 显式指定时**不得**回落到默认链（纪律 10）
+    _bk = _insp.getsource(TM._load_news)
+    chk("theme_map·显式 news_dir 不回落到默认链",
+        "if news_dir is not None:" in _bk and "else:" in _bk)
+    # 外挂回补脚本必须存在且是可回溯通道
+    _bf = Path(__file__).resolve().parent / "backfill_news.py"
+    chk("回补脚本 backfill_news.py 存在", _bf.exists())
+    if _bf.exists():
+        _src = _bf.read_text(encoding="utf-8")
+        chk("回补脚本·用 major_news（可回溯通道）", "major_news" in _src)
+        chk("回补脚本·不做分页会漏数据（含 offset 循环）", "offset" in _src)
+        chk("回补脚本·用 trade_cal 确认交易日", "trade_cal" in _src)
+        chk("回补脚本·落盘到 backfill 子目录（与实盘隔离）", '"backfill"' in _src)
+        chk("回补脚本·产物与实盘 news 同构（含 sentiment/category）",
+            '"sentiment"' in _src and '"category"' in _src)
+    # 跨期回测脚本的 A/B 设计必须留在代码里
+    _bd = Path(__file__).resolve().parent / "backtest_news_driven.py"
+    if _bd.exists():
+        _bs = _bd.read_text(encoding="utf-8")
+        chk("跨期回测·含 A/B 双路径", 'for path in ("A", "B")' in _bs)
+        chk("跨期回测·B 路径给政策题材开绿灯（min_limit=0）",
+            "need = 0 if" in _bs or "policy_by_day is not None" in _bs)
+        chk("跨期回测·用 allowed_regimes（键名与 simulate 一致）",
+            "allowed_regimes" in _bs)
+        chk("跨期回测·保留 limitations 声明", "limitations" in _bs)
+    # ★ 报告脚本：window.days 是 int（不是列表），绝不能再对它用 len()
+    _br = Path(__file__).resolve().parent / "build_news_backtest_report.py"
+    chk("样本外报告脚本存在", _br.exists())
+    if _br.exists():
+        _bsrc = _br.read_text(encoding="utf-8")
+        chk("报告脚本·不复用 build_portfolio_report 之外的样式（纪律：CSS/_svg 复用）",
+            "from scripts.build_portfolio_report import CSS, _svg" in _bsrc)
+        # 这个 bug 真实发生过：window.days 是交易日个数(int)，早期误用 len() 直接崩。
+        chk("报告脚本·不对 window.days 用 len()（int 不是列表）",
+            'len(d.get("window"' not in _bsrc)
+        chk("报告脚本·含『已知局限』章节", "已知局限" in _bsrc)
+        chk("报告脚本·末尾声明『不构成投资建议』", "不构成投资建议" in _bsrc)
 
 
 def main() -> int:
