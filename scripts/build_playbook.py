@@ -1,0 +1,594 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""交易计划书生成器 —— 把「研究结论」变成「照着下单的清单」。
+
+为什么单独有这个脚本
+--------------------
+此前所有交付都是**相对性研究结论**（"低吸优于追涨""宽波段优于窄波段"），
+无法直接执行。本脚本产出的是**动作清单**：
+
+  今天买不买 / 买哪几只 / 在什么价位挂单 / 止损止盈在哪 / 每只买多少钱 /
+  总仓位上限多少 / 触发什么条件就不买
+
+组成
+----
+1. **环境闸门**：由 `market_regime`（上证 vs MA20 及其斜率）+ 涨停梯队 +
+   休市天数算出「最多并发持仓数」与「总仓位上限」。规则是**政策**（写死在
+   ENV_POLICY），不是拟合参数 —— 所以它不会随样本变化。
+2. **选股规则**：直接复用线上 `low_absorb` 七条硬门槛 + 题材阶段闸门。
+3. **价位**：直接复用 `quant/screen/levels.compute_levels` —— 与回测**同一份代码**。
+4. **仓位**：固定分数风险法，单笔冒险 = 账户 × 1%，与回测的等权 1/20 同源。
+
+用法
+----
+  python -m scripts.build_playbook --date 20260930 --capital 100000
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from config.settings import DATA_DIR, REPORT_DIR  # noqa: E402
+from scripts.build_portfolio_report import CSS  # noqa: E402
+
+BACKTEST_DIR = DATA_DIR / "backtest"
+LADDER_DIR = DATA_DIR / "limit_up"
+
+# ============================================================ 环境政策（写死，不拟合）
+# 单笔风险预算：每笔交易最多亏掉账户的 1%。这条决定了单票仓位
+# （仓位 = 1% / 止损距离），也是回测"等权 1/20"在 20% 止损距离下的同一件事。
+RISK_PER_TRADE_PCT = 1.0
+
+# 环境分档 → (最多并发持仓数, 总仓位上限)
+ENV_POLICY: dict[str, tuple[int, float]] = {
+    "attack": (20, 100.0),   # 进攻：均线多头 + 无长假缺口
+    "neutral": (14, 70.0),   # 中性
+    "defend": (10, 50.0),    # 防守：空头排列 或 长假前
+}
+# 触发防守的条件（任一命中即防守；全部不命中才可能进攻）
+HOLIDAY_GAP_DAYS = 5         # 距下一交易日 >= 该天数视为"长假"
+
+
+# ============================================================ 取数
+def _load_json(p: Path, default=None):
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def _index_env(days_back: int = 60) -> dict:
+    """上证指数收盘与均线 + market_regime。取不到时返回 {}。"""
+    try:
+        import scripts.backtest_ab_tx as TX
+        pro = TX._pro()
+        df = pro.index_daily(ts_code="000001.SH",
+                             start_date="20260701", end_date="20261231")
+        df = df.sort_values("trade_date")
+        closes = [float(x) for x in df["close"]]
+        dates = [str(x) for x in df["trade_date"]]
+        if len(closes) < 25:
+            return {}
+        last = dates[-1]
+        ma = {w: sum(closes[-w:]) / w for w in (5, 10, 20)}
+        ma20_prev = sum(closes[-24:-4]) / 20
+        rg = TX.market_regime(pro, dates).get(last, "unknown")
+        return {"date": last, "close": closes[-1], "ma5": ma[5], "ma10": ma[10],
+                "ma20": ma[20], "ma20_prev": ma20_prev, "regime": rg,
+                "ma20_rising": ma[20] > ma20_prev,
+                "above_ma20": closes[-1] > ma[20],
+                "pct_chg": float(df["pct_chg"].iloc[-1])}
+    except Exception as e:  # noqa: BLE001
+        print(f"[playbook] 指数环境取数失败: {e}", file=sys.stderr)
+        return {}
+
+
+def _next_trade_gap(date: str) -> int | None:
+    """date 之后到下一交易日之间隔了几天（休市天数）。"""
+    try:
+        import scripts.backtest_ab_tx as TX
+        pro = TX._pro()
+        from datetime import datetime as _dt, timedelta as _td
+        d0 = _dt.strptime(date, "%Y%m%d")
+        end = (d0 + _td(days=40)).strftime("%Y%m%d")
+        cal = pro.trade_cal(exchange="SSE", start_date=date, end_date=end)
+        opens = sorted(str(x) for x in cal[cal["is_open"] == 1]["cal_date"])
+        nxt = [x for x in opens if x > date]
+        if not nxt:
+            return None
+        d1 = _dt.strptime(nxt[0], "%Y%m%d")
+        return (d1 - d0).days - 1
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _ladder_stats(date: str) -> dict:
+    """当日 + 前一交易日的涨停梯队概览。"""
+    today = _load_json(LADDER_DIR / f"ladder_{date}.json", {}) or {}
+    files = sorted(LADDER_DIR.glob("ladder_*.json"))
+    prevs = [f for f in files if f.name.split("_")[1][:8] < date
+             and "bak" not in f.name and "intraday" not in f.name]
+    prev = _load_json(prevs[-1], {}) if prevs else {}
+    return {
+        "today": today.get("overview", {}) or {},
+        "prev_date": prev.get("base_date", ""),
+        "prev": prev.get("overview", {}) or {},
+        "ladders": today.get("ladders", []) or [],
+    }
+
+
+# ============================================================ 环境闸门
+def env_gate(env: dict, ladder: dict, gap: int | None) -> dict:
+    """按 ENV_POLICY 判档。返回档位、上限、以及**每条判据的命中情况**。"""
+    ov, pv = ladder["today"], ladder["prev"]
+    checks: list[dict] = []
+
+    def add(name: str, hit: bool, detail: str):
+        checks.append({"name": name, "hit": hit, "detail": detail})
+
+    bear = bool(env) and (not env.get("above_ma20")) and (not env.get("ma20_rising"))
+    add("上证空头排列", bear,
+        (f"收 {env.get('close'):.2f} / MA20 {env.get('ma20'):.2f}"
+         f"（MA20 {'上行' if env.get('ma20_rising') else '下行'}）") if env else "指数数据缺失")
+
+    long_holiday = gap is not None and gap >= HOLIDAY_GAP_DAYS
+    add("长假休市 ≥ 5 天", long_holiday,
+        f"距下一交易日休市 {gap} 天" if gap is not None else "交易日历不可用")
+
+    n_t, n_p = ov.get("total_limit_up", 0), pv.get("total_limit_up", 0)
+    shrinking = bool(n_p) and n_t < n_p
+    add("涨停家数环比减少", shrinking, f"{n_p} → {n_t} 家")
+
+    mx = ov.get("max_boards", 0)
+    climax = mx >= 6
+    add("最高板 ≥ 6（情绪高位）", climax, f"最高 {mx} 板")
+
+    if bear or long_holiday:
+        tier = "defend"
+    elif climax or shrinking:
+        tier = "neutral"
+    else:
+        tier = "attack"
+    maxpos, cap = ENV_POLICY[tier]
+    return {"tier": tier, "max_pos": maxpos, "cap_pct": cap, "checks": checks,
+            "env": env, "ladder": ladder, "gap": gap}
+
+
+# ============================================================ 执行清单
+def build_orders(pick: dict, env_info: dict, capital: float) -> dict:
+    """从 theme_pick 结果抽出可下单清单，去重 + 计算股数与金额。"""
+    rows: list[dict] = []
+    dropped: list[dict] = []
+    themes_summary: list[dict] = []
+    seen: set[str] = set()
+    for th, blk in pick.get("themes", {}).items():
+        themes_summary.append({
+            "theme": th, "stage_cn": blk.get("stage_cn", ""),
+            "buy_allowed": bool(blk.get("buy_allowed")),
+            "limit_count": (blk.get("metrics") or {}).get("limit_count", 0),
+            "max_boards": (blk.get("metrics") or {}).get("max_boards", 0),
+            "vol_ratio": (blk.get("metrics") or {}).get("vol_ratio_5v20", 0),
+            "n_picks": len(blk.get("picks", [])),
+        })
+        if not blk.get("buy_allowed"):
+            for p in blk.get("picks", []):
+                dropped.append({**p, "drop_reason": f"题材处于「{blk['stage_cn']}」，不是可买阶段"})
+            continue
+        for p in blk.get("picks", []):
+            if p["ts_code"] in seen:
+                continue
+            seen.add(p["ts_code"])
+            if not p.get("feasible"):
+                dropped.append({**p, "drop_reason": p.get("verdict", "未过可下单闸门")})
+                continue
+            m = p.get("metrics", {})
+            risk_pct = float(m.get("risk_pct") or 0)
+            # 固定分数风险法：单笔冒险 = 账户 × RISK_PER_TRADE_PCT；仓位上限 1/20
+            w_cap = 100.0 / ENV_POLICY["attack"][0]
+            w_pct = min(RISK_PER_TRADE_PCT / risk_pct * 100 if risk_pct > 0 else 0.0, w_cap)
+            mid = (p["buy_low"] + p["buy_high"]) / 2
+            px = p["buy_high"] if p["buy_high"] > 0 else mid
+            amount = capital * w_pct / 100
+            shares = math.floor(amount / (px * 1.00175) / 100) * 100 if px > 0 else 0
+            real_amt = shares * px
+            real_w = real_amt / capital * 100 if capital else 0
+            loss_at_stop = shares * (px - p["stop_loss"]) if shares else 0.0
+            need_cap = (px * 100 * 1.00175 / (w_pct / 100)) if w_pct > 0 else 0.0
+            rows.append({**p, "theme": th, "stage_cn": blk["stage_cn"],
+                         "risk_pct": risk_pct,
+                         "reward_pct": float(m.get("reward_pct") or 0),
+                         "w_pct": round(real_w, 2),
+                         "w_target_pct": round(w_pct, 2),
+                         "shares": shares, "amount": round(real_amt, 0),
+                         "need_capital": round(need_cap, 0),
+                         "loss_at_stop": round(loss_at_stop, 0),
+                         "loss_pct_of_acct": round(loss_at_stop / capital * 100, 2) if capital else 0})
+    # 排序：止损距离升序（＝同样 1% 账户风险能放下更大的仓位），同值按代码升序。
+    # ★ 这是资金效率的排序，不是收益预测；不要读成"排名越前越会涨"。
+    rows.sort(key=lambda x: (x["risk_pct"], x["ts_code"]))
+    return {"rows": rows, "dropped": dropped, "themes": themes_summary}
+
+
+def _fmt_gate(g: dict) -> str:
+    env, ld, ov, pv = g["env"], g["ladder"], g["ladder"]["today"], g["ladder"]["prev"]
+    rows = []
+    for c in g["checks"]:
+        pill = ('<span class="pill p-bad">命中</span>' if c["hit"]
+                else '<span class="pill p-mute">未命中</span>')
+        rows.append(f'<tr><td>{c["name"]}</td><td>{pill}</td><td class="mono">{c["detail"]}</td></tr>')
+    tier_cn = {"attack": "进攻", "neutral": "中性", "defend": "防守"}[g["tier"]]
+    tp = {"attack": "p-ok", "neutral": "p-warn", "defend": "p-bad"}[g["tier"]]
+    return (f'<table><thead><tr><th>判据</th><th>结果</th><th>实测值</th></tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table>'
+            f'<div class="note"><span class="t">判定</span>'
+            f'档位 <span class="pill {tp}">{tier_cn}</span> '
+            f'→ 最多并发 <b>{g["max_pos"]}</b> 笔，总仓位上限 <b>{g["cap_pct"]:.0f}%</b>。'
+            f'（判据：任一「防守」条件命中即防守；否则看「高潮/缩量」是否命中定中性；'
+            f'全部未命中才进攻）</div>')
+
+
+def _fmt_orders(o: dict, capital: float) -> str:
+    rows = []
+    for i, r in enumerate(o["rows"], 1):
+        if r["shares"] <= 0:
+            note = (f'<span class="pill p-mute">1 手即超仓</span> '
+                    f'需本金 ≥ ¥{r["need_capital"]:,.0f}')
+        else:
+            note = (f'<span class="pill p-info">{r["shares"]} 股</span> '
+                    f'¥{r["amount"]:,.0f}（{r["w_pct"]:.1f}%）')
+        zone = (f'{r["buy_low"]} ~ {r["buy_high"]}'
+                + ('　<span class="pill p-warn">整段在现价上方</span>'
+                   if r["buy_low"] > r["last_close"] else ''))
+        rows.append(
+            f'<tr><td class="num">{i}</td>'
+            f'<td><b>{r["name"]}</b><div class="mono" style="color:#6e7681">{r["ts_code"]}</div></td>'
+            f'<td>{r["theme"]}<div style="color:#6e7681;font-size:11px">{r["stage_cn"]}</div></td>'
+            f'<td class="num">{r["last_close"]}</td>'
+            f'<td class="num">{zone}</td>'
+            f'<td class="num hl-green">{r["stop_loss"]}</td>'
+            f'<td class="num hl-red">{r["take_profit_1"]}</td>'
+            f'<td class="num">{r["risk_pct"]:.1f}%</td>'
+            f'<td class="num">{r["reward_pct"]:.1f}%</td>'
+            f'<td>{note}</td>'
+            f'<td class="num" style="color:#8b949e">¥{r["loss_at_stop"]:,.0f}<br>'
+            f'<span style="font-size:11px">账户 {r["loss_pct_of_acct"]:.2f}%</span></td></tr>')
+    return ('<table><thead><tr><th>#</th><th>标的</th><th>题材/阶段</th><th>现价</th>'
+            '<th>买区（在 buy_high 挂限价）</th><th>止损</th><th>止盈</th>'
+            '<th>止损距离</th><th>止盈距离</th><th>下单</th><th>触发止损的亏损</th>'
+            f'</tr></thead><tbody>{"".join(rows)}</tbody></table>')
+
+
+def _fmt_themes(o: dict) -> str:
+    rows = []
+    for t in o.get("themes", []):
+        pill = ('<span class="pill p-ok">可买</span>' if t["buy_allowed"]
+                else '<span class="pill p-bad">不买</span>')
+        rows.append(
+            f'<tr><td><b>{t["theme"]}</b></td><td>{pill}</td>'
+            f'<td>{t["stage_cn"]}</td>'
+            f'<td class="num">{t["limit_count"]}</td>'
+            f'<td class="num">{t["max_boards"]}</td>'
+            f'<td class="num">{t["vol_ratio"]}</td>'
+            f'<td class="num">{t["n_picks"]}</td></tr>')
+    return ('<table><thead><tr><th>题材</th><th>闸门</th><th>阶段</th>'
+            '<th>涨停家数</th><th>最高板</th><th>5日/20日量比</th><th>候选数</th>'
+            f'</tr></thead><tbody>{"".join(rows)}</tbody></table>')
+
+
+def _fmt_dropped(o: dict) -> str:
+    rows = []
+    for r in o["dropped"]:
+        rows.append(
+            f'<tr><td><b>{r.get("name","")}</b><div class="mono" style="color:#6e7681">'
+            f'{r.get("ts_code","")}</div></td>'
+            f'<td>{r.get("theme","")}</td>'
+            f'<td class="mono" style="color:#8b949e">{r.get("drop_reason","")}</td></tr>')
+    if not rows:
+        return '<div class="note good">本次没有被过滤的候选。</div>'
+    return ('<table><thead><tr><th>标的</th><th>题材</th><th>过滤原因</th></tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table>')
+
+
+def render(d: dict) -> str:
+    g, o, capital = d["gate"], d["orders"], d["capital"]
+    env = g["env"] or {}
+    ov, pv = g["ladder"]["today"], g["ladder"]["prev"]
+    tier_cn = {"attack": "进攻", "neutral": "中性", "defend": "防守"}[g["tier"]]
+    n_ok = len([r for r in o["rows"] if r["shares"] > 0])
+    tot_w = sum(r["w_pct"] for r in o["rows"])
+    tot_loss = sum(r["loss_at_stop"] for r in o["rows"])
+    tot_loss_pct = sum(r["loss_pct_of_acct"] for r in o["rows"])
+    gap = g["gap"]
+    nxt = "节后首个交易日"
+    date = d["date"]
+
+    grid = [
+        ("环境档位", f'{tier_cn}',
+         f'最多并发 <b>{g["max_pos"]}</b> 笔、总仓位上限 <b>{g["cap_pct"]:.0f}%</b>。'
+         f'触发的防守条件：' +
+         "、".join(c["name"] for c in g["checks"]
+                   if c["hit"] and c["name"] in ("上证空头排列", "长假休市 ≥ 5 天")) +
+         "。"),
+        ("可下单标的", f'{n_ok} 只',
+         f'清单共 {len(o["rows"])} 只过闸门，其中 {len(o["rows"]) - n_ok} 只'
+         f'因最小 1 手超过单笔仓位放不下（需要更大本金）。'),
+        ("清单合计仓位", f'{tot_w:.0f}%',
+         f'档位上限 {g["cap_pct"]:.0f}%，清单合计 {tot_w:.0f}%'
+         f'{"，未触顶 → 按清单全下" if tot_w <= g["cap_pct"] else "，已超上限 → 需按优先级截断"}。'),
+        ("最坏情况亏损", f'−{tot_loss_pct:.1f}%',
+         f'清单 {len(o["rows"])} 只**同时**触发止损时合计亏 ¥{tot_loss:,.0f}。'
+         f'这是相关性=1 的极端情形，不是期望值。'),
+    ]
+    cards = "".join(
+        f'<div class="card"><div class="k">{k}</div><div class="v">{v}</div>'
+        f'<div class="d">{t}</div></div>' for k, v, t in grid)
+
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>交易计划书 · {date} 收盘生成，{nxt}执行</title>
+<style>{CSS}</style></head>
+<body><div class="wrap">
+
+<header>
+  <div class="kicker">QUANT-DRAGON · 可执行交易计划书</div>
+  <h1>买什么、什么价、亏多少、买多少</h1>
+  <div class="sub">基准数据 <b>{date} 收盘</b>，{nxt}（{nxt == "节后首个交易日" and "休市 " + str(gap) + " 天" or ""}）开始挂单。
+  所有价位由 <code>quant/screen/levels.py::compute_levels</code> 算出 —— 与回测**同一份代码**。</div>
+  <div class="meta">
+    <span><b>账户本金</b> ¥{capital:,.0f}</span>
+    <span><b>环境档位</b> {tier_cn}</span>
+    <span><b>最多并发</b> {g["max_pos"]} 笔</span>
+    <span><b>总仓位上限</b> {g["cap_pct"]:.0f}%</span>
+    <span><b>生成</b> {d.get("generated_at", "")}</span>
+  </div>
+</header>
+
+<h2>零、动作摘要 <span class="en">do this</span></h2>
+<div class="grid g4">{cards}</div>
+<div class="note hot"><span class="t">节前最后一天（{date}）的动作</span>
+<b>不新增仓位。</b>理由不是统计结论，是机制：本策略的止损是**盘中触发**的，而
+{date} 之后休市 {gap} 天，这期间该保护完全失效 —— 持仓等于裸露 8 天的跳空风险。
+所以动作是：<b>已有持仓保留（不主动卖，因为卖出规则没触发）；新单全部等到下一个交易日再挂。</b>
+</div>
+
+<h2>一、环境闸门 —— 为什么是「{tier_cn}」而不是满仓 <span class="en">position gate</span></h2>
+<div class="lead">规则写死在 <code>scripts/build_playbook.py::ENV_POLICY</code>，是**政策**不是拟合参数：
+判据全部来自当日可复算的数据，换任何一天都能重跑出同一个答案。</div>
+{_fmt_gate(g)}
+
+<h2>二、选股规则 —— 可复现的条件，不是「感觉」<span class="en">screen</span></h2>
+<div class="lead">以下每一条都对应代码里的一次判断，没有任何人工挑选。</div>
+<table><thead><tr><th>#</th><th>条件</th><th>阈值 / 实现</th><th>本次结果</th></tr></thead><tbody>
+<tr><td class="num">1</td><td>股票池</td>
+  <td class="mono">主板（600/601/603/605/000/001/002/003）且非 ST</td>
+  <td>排除科创/创业/北交所</td></tr>
+<tr><td class="num">2</td><td>题材阶段闸门</td>
+  <td class="mono">quant/limit_up/stage.py::classify → 仅「启动期/发酵期」可买</td>
+  <td>见下表（本日 {sum(1 for t in o.get("themes", []) if t["buy_allowed"])} 个题材可买）</td></tr>
+<tr><td class="num">3</td><td>七条硬门槛</td>
+  <td class="mono">scripts/low_absorb.py::find_low_absorb<br>
+      涨幅 / 换手 / 成交额 / 流通市值 / 五日均额 / 均线位置 / 非一字板</td>
+  <td>逐条过滤，见「被过滤清单」</td></tr>
+<tr><td class="num">4</td><td>可下单闸门（风险预算）</td>
+  <td class="mono">止损距离 ≤ 30% 且 止盈距离 ≥ 10%</td>
+  <td><b>不过 rr 闸门</b> —— rr 实测无正向区分度，已降级为展示字段</td></tr>
+<tr><td class="num">5</td><td>买区</td>
+  <td class="mono">锚定近端最强支撑 ±0.4/0.5×ATR，夹在现价下方</td>
+  <td>见执行清单</td></tr>
+<tr><td class="num">6</td><td>止损</td>
+  <td class="mono">买区中值 − 6×ATR(14, Wilder)</td>
+  <td>灾难止损；结构位降级为**参考位**</td></tr>
+<tr><td class="num">7</td><td>止盈</td>
+  <td class="mono">买区中值 + 6×ATR，触及**一次性清仓**</td>
+  <td>两段式已在实测中劣于单段，故不分两段</td></tr>
+</tbody></table>
+<h3>本次题材闸门结果（{date}）</h3>
+{_fmt_themes(o)}
+
+<h2>三、执行清单 —— 照着挂单 <span class="en">order list</span></h2>
+<div class="note"><span class="t">下单方式（与回测逐字一致）</span>
+在 <b>buy_high</b> 挂限价买单，有效期 <b>3 个交易日</b>。<br>
+成交价 = <code>min(当日开盘价, buy_high)</code> —— 开盘就在买区内则按开盘价成交，
+否则等回踩到 buy_high 才成交。<b>挂不到就不成交</b>（回测实测成交率 66.9%，这是挂单口径的真实代价）。<br>
+一字涨停挂不进、当日成交额低于 5000 万元不顺延、停牌顺延。
+</div>
+{_fmt_orders(o, capital)}
+
+<h2>四、卖出规则 —— 三个条件，先触发先执行 <span class="en">exit</span></h2>
+<table><thead><tr><th>优先级</th><th>条件</th><th>动作</th><th>说明</th></tr></thead><tbody>
+<tr><td class="num">1</td><td>开盘跌破止损价</td><td>开盘价全部清仓</td>
+  <td>跳空缺口直接认损，不等盘中</td></tr>
+<tr><td class="num">2</td><td>开盘高于止盈价</td><td>开盘价全部清仓</td>
+  <td>跳空高开即落袋</td></tr>
+<tr><td class="num">3</td><td>盘中触及止损价</td><td>按止损价全部清仓</td>
+  <td>同日同时触及止盈与止损时，<b>按先止损处理</b>（保守假设）</td></tr>
+<tr><td class="num">4</td><td>盘中触及止盈价</td><td>按止盈价全部清仓</td>
+  <td>一次性清仓，不分两段</td></tr>
+<tr><td class="num">5</td><td>持有满 120 个交易日</td><td>收盘价清仓</td>
+  <td>兜底；一字跌停卖不掉则顺延</td></tr>
+</tbody></table>
+<div class="note warnc"><span class="t">另外一条不看价钱的规则</span>
+题材从「发酵期」转入<b>高潮期/退潮期</b>时，不论盈亏减仓 —— 这条是题材生命周期的判断，
+由 <code>quant/limit_up/stage.py</code> 每日给出，与个股价位无关。
+</div>
+
+<h2>五、资金管理 —— 每笔只冒险 1% <span class="en">sizing</span></h2>
+<div class="note"><span class="t">公式（固定分数风险法，与回测等权口径同源）</span>
+<code>单笔股数 = floor( 账户 × {RISK_PER_TRADE_PCT:.0f}% ÷ (挂单价 − 止损价) ÷ 100 ) × 100</code><br>
+等价写法：<code>单笔仓位 = {RISK_PER_TRADE_PCT:.0f}% ÷ 止损距离</code>，上限 5%（=1/20）。<br>
+止损距离 20% → 仓位 5%；止损距离 10% → 仓位 10% 但被上限压回 5%。
+<b>这样无论标的多"温和"，单笔最大亏损都锁定在账户的 {RISK_PER_TRADE_PCT:.0f}% 左右。</b>
+</div>
+<div class="note hot"><span class="t">必须知道的尾部风险</span>
+清单 {len(o["rows"])} 只如果<b>同时</b>触发止损（大盘系统性下跌时会发生 —— 它们高度相关），
+合计亏损 <b>¥{sum(r["loss_at_stop"] for r in o["rows"]):,.0f}</b>，
+约占账户 <b>{sum(r["loss_pct_of_acct"] for r in o["rows"]):.2f}%</b>。
+"每笔只亏 1%" 在**相关性为 1** 的极端情形下会累加成 6%~7%。这就是为什么总仓位还要被档位压住。
+</div>
+
+<h2>六、被过滤掉的 —— 为什么这几只不买 <span class="en">rejected</span></h2>
+<div class="lead">过滤本身就是风控。这一节列出被系统挡在门外、但你可能自己会想买的标的。</div>
+{_fmt_dropped(o)}
+
+<h2>七、这套方案的实证边界 —— 它不是一台赚钱机器 <span class="en">honest bounds</span></h2>
+<div class="lead">下面是这套参数在 2024-01-02 ~ 2026-09-29（665 个交易日）组合层回测里的实测分布。
+把 11 个离场几何 × 2 种挂单池大小全部列出，因为<b>只看最优那个会把预期抬到不现实的高度</b>。</div>
+{_fmt_sweep()}
+<div class="note hot"><span class="t">必须读的四条限定（这一节比上面所有内容都重要）</span>
+① <b>不要按 +87% 做心理预期。</b>那是「挂单池 1 只/题材」的结果；线上实际是 3 只/题材
+（<code>engine/theme_pick.py --top 3</code>），对应 <b>+16.59%</b>。<b>全部 16 个观测的中位是 +27.51%，
+与上证 +29.31% 基本持平，跑赢指数的只有 8/16 —— 等于抛硬币。</b><br>
+② <b>名次会翻转。</b>tp6/stop6·120日 在挂单池 1 只时是全场第一（+87.20%），
+换成 3 只后掉到中下游（+16.59%）。相邻参数对更是从 +7.5% 到 +44.5% 全都有。
+<b>这是小样本噪声的特征，不存在稳定的参数高原。</b><br>
+③ <b>代价是回撤。</b>策略最大回撤中位 <b>27.59%</b>（区间 20.0%~33.6%），
+而上证同期最大回撤只有 <b>14.73%</b>。<b>用近两倍的波动换到与指数相同的收益。</b><br>
+④ 策略侧仍有未消除的前视偏差（见 <code>reports/walkforward-20260930.html</code>），
+<b>绝对收益不可信</b>。可信的是<b>规程本身</b>：挂单价怎么定、止损放哪、每笔下多少、
+离场谁先触发 —— 这些是确定的、可重复的、不依赖预测的。
+</div>
+<div class="note good"><span class="t">那这套方案到底值什么</span>
+它的价值<b>不在收益，在亏损的上界</b>：止损距离（ATR 口径，随波动自适应）+ 固定分数仓位
+（每笔只冒账户 1%）把单笔最坏结果锁死了。上表里 13/16 个配置是正收益、单笔中位 +5%~+15%、
+胜率 47%~72% —— <b>交易层面确实是正的，只是复利到账户层面被波动和成本吃掉</b>（年换手 47~296 次）。<br>
+所以定位是：<b>「如果你决定要买这批题材股，这是怎么买才不会亏掉本金的执行规程」</b>，
+而不是「这套系统能帮你跑赢大盘」。两者不是一回事。
+</div>
+
+<footer>
+  <span>quant-dragon · 交易计划书 · 数据日 {date} · 生成 {d.get("generated_at","")}</span>
+  <span>本页所有价位是<b>风险预算</b>，不是价格预测。不构成投资建议。</span>
+</footer>
+</div></body></html>
+"""
+
+
+def _fmt_sweep() -> str:
+    """离场几何扫参表 —— 同时列「挂单池 1 只/题材」与「3 只/题材」两列。
+
+    ★ 两列并排是刻意的：只列一列会给人一种"参数已经调好了"的错觉。
+      线上实际口径是 3 只/题材（engine/theme_pick.py --top 3），
+      所以右列才是与线上对应的那一列。
+    """
+    a = _load_json(BACKTEST_DIR / "plangeom_20240101_20260929.json")
+    b = _load_json(BACKTEST_DIR / "plangeom_pt3_20240101_20260929.json")
+    if not a:
+        return '<div class="note">未找到扫参结果文件，跳过。</div>'
+    b_map = {r["label"]: r for r in (b or {}).get("results", [])}
+    live = "tp6/stop6·120日"
+    rows = []
+    xs: list[float] = []
+    for r in sorted(a["results"], key=lambda x: -x["total_return_pct"]):
+        lbl = r["label"]
+        o = b_map.get(lbl)
+        mark = (' <span class="pill p-warn">线上定稿</span>' if lbl == live else "")
+        v1 = r["total_return_pct"]
+        xs.append(v1)
+        c1 = "hl-red" if v1 >= 0 else "hl-green"
+        if o:
+            v2 = o["total_return_pct"]
+            xs.append(v2)
+            c2 = "hl-red" if v2 >= 0 else "hl-green"
+            cell2 = f'<td class="num {c2}">{v2:+.2f}%</td>'
+            flip = (' <span class="pill p-bad">排序翻转</span>'
+                    if (v1 - 29.31) * (v2 - 29.31) < 0 and abs(v1 - v2) > 20 else "")
+            cell2 = cell2.replace("</td>", flip + "</td>")
+        else:
+            cell2 = '<td class="num" style="color:#6e7681">—</td>'
+        rows.append(
+            f'<tr><td>{lbl}{mark}</td>'
+            f'<td class="num {c1}">{v1:+.2f}%</td>{cell2}'
+            f'<td class="num">{r["max_drawdown_pct"]:.2f}%</td>'
+            f'<td class="num">{r["n_trades"]}</td>'
+            f'<td class="num">{r["trade_mean_pct"]:+.3f}%</td>'
+            f'<td class="num">{r["trade_median_pct"]:+.3f}%</td>'
+            f'<td class="num">{r["trade_win_pct"]:.1f}%</td>'
+            f'<td class="num">{r["hold_mean_days"]:.1f}</td></tr>')
+    xs.sort()
+    n = len(xs)
+    med = (xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2)
+    n_beat = sum(1 for x in xs if x > 29.31)
+    mdds = [r["max_drawdown_pct"] for r in a["results"]] + \
+           [r["max_drawdown_pct"] for r in (b or {}).get("results", [])]
+    mdd_med = sorted(mdds)[len(mdds) // 2]
+    v2_live = b_map.get(live, {}).get("total_return_pct", 0.0)
+    head = ('<table><thead><tr><th>离场几何（止盈×ATR / 止损×ATR / 最长持有）</th>'
+            '<th>挂单池 1 只/题材</th><th>挂单池 3 只/题材（= 线上）</th>'
+            '<th>最大回撤</th><th>交易数</th><th>单笔均值</th><th>单笔中位</th>'
+            '<th>胜率</th><th>均持(日)</th></tr></thead><tbody>'
+            + "".join(rows) + '</tbody></table>')
+    note1 = (f'<div class="note"><span class="t">两列并排说明什么</span>'
+             f'线上定稿的 <b>{live}</b>：挂单池 1 只时 <b>+87.20%</b>（全场最好），'
+             f'挂单池 3 只时 <b>{v2_live:+.2f}%</b>（掉到中下游）。'
+             f'<b>名次整体翻转</b> —— 这说明 +87.20% 是挂单池大小的产物，不是策略优势。'
+             f'全部 {n} 个观测：中位 <b>{med:+.2f}%</b>、'
+             f'跑赢上证（+29.31%）的仅 <b>{n_beat}/{n}</b>。</div>')
+    note2 = (f'<div class="note"><span class="t">基准与代价</span>'
+             f'同期上证买入持有 <b>+{a["benchmark_index_pct"]}%（最大回撤 14.73%）</b>；'
+             f'{a["n_bench_codes"]} 只题材成分股等权买入持有 '
+             f'<b>+{a["benchmark_equal_weight_pct"]}%</b>。'
+             f'本策略最大回撤中位 <b>{mdd_med:.2f}%</b> —— <b>回撤是指数的近两倍</b>。'
+             f'窗口 {a["window"]["start"]} ~ {a["window"]["end"]}'
+             f'（{a["window"]["days"]} 个交易日），往返成本 0.4%。</div>')
+    return head + note1 + note2
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--date", default="20260930")
+    ap.add_argument("--capital", type=float, default=100000.0)
+    args = ap.parse_args()
+    date = args.date
+
+    pick = _load_json(REPORT_DIR / f"theme_pick_{date}.json")
+    if not pick:
+        print(f"[playbook] 缺少 reports/theme_pick_{date}.json，先跑 engine.theme_pick",
+              file=sys.stderr)
+        return 2
+
+    env = _index_env()
+    ladder = _ladder_stats(date)
+    gap = _next_trade_gap(date)
+    gate = env_gate(env, ladder, gap)
+    orders = build_orders(pick, gate, args.capital)
+
+    out = {"date": date, "capital": args.capital, "gate": gate, "orders": orders,
+           "generated_at": datetime.now().isoformat(timespec="seconds")}
+    p = REPORT_DIR / f"playbook_{date}.json"
+    p.write_text(json.dumps(out, ensure_ascii=False, indent=2, default=str),
+                 encoding="utf-8")
+
+    html = render(out)
+    # 硬断言：占位符没解析干净、或章节数不对，说明模板被改坏了。
+    import re
+    body = re.sub(r"<style>.*?</style>", "", html, flags=re.S)
+    if "{" in body or "}" in body:
+        bad = [ln for ln in body.splitlines() if "{" in ln or "}" in ln][:3]
+        raise AssertionError(f"存在未解析占位符：{bad}")
+    if html.count("<h2>") != 8:
+        raise AssertionError(f"章节数应为 8，实际 {html.count('<h2>')}")
+    hp = REPORT_DIR / f"playbook-{date}.html"
+    hp.write_text(html, encoding="utf-8")
+
+    print(f"[playbook] 档位={gate['tier']} 最多{gate['max_pos']}笔 总仓位≤{gate['cap_pct']}%")
+    print(f"[playbook] 可下单 {len(orders['rows'])} 只 / 被过滤 {len(orders['dropped'])} 条")
+    for r in orders["rows"]:
+        print(f"  {r['name']:<8}{r['ts_code']:<11}{r['theme']:<10}"
+              f"买{r['buy_low']}~{r['buy_high']} 损{r['stop_loss']} 盈{r['take_profit_1']}"
+              f" 风险{r['risk_pct']:.1f}% {r['shares']}股/¥{r['amount']:.0f}")
+    print(f"[playbook] → {p}")
+    print(f"[playbook] → {hp}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -652,12 +652,221 @@ def _portfolio_checks() -> None:
             sorted(sd["selection_diag"]))
 
 
+def _orderflow_checks() -> None:
+    """挂单口径与离场规则（2026-09-30 新增口径）的回归。
+
+    锁住的是「照着下单」这件事本身：成交价怎么取、T+1 制度、
+    离场模式、以及**闸门不能再退回用 rr 判定**（已实测它是反向指标）。
+    """
+    import scripts.backtest_orderflow as OF
+    from quant.screen import levels as LV
+
+    # ---- 1. 离场模式：默认单段全清；闸门不得退回 rr ----
+    chk("离场模式默认 tp1_full", LV.EXIT_MODE == "tp1_full", LV.EXIT_MODE)
+    src = Path(LV.__file__).read_text(encoding="utf-8")
+    chk("源码锁：可下单闸门不再以 rr 判定",
+        "p.feasible = p.rr_ratio >= rr_min" not in src
+        and "MAX_RISK_PCT" in src and "MIN_REWARD_PCT" in src)
+    chk("源码锁：离场文案为一次性清仓",
+        "全部清仓" in src)
+
+    # ---- 2. 闸门口径：风险预算 ----
+    rows = [{"open": 10.0, "high": 10.1, "low": 9.9, "close": 10.0,
+             "pct_chg": 0.0, "amount": 1e5} for _ in range(60)]
+    lv = LV.compute_levels(rows)
+    chk("compute_levels 纯计算可用", lv is not None and lv.atr > 0)
+    risk_pct = (lv.risk / lv.entry_mid * 100) if lv.entry_mid else 0
+    chk("结构止损距离落在风险预算内", 0 < risk_pct <= LV.MAX_RISK_PCT, round(risk_pct, 2))
+
+    # ---- 3. 挂单成交 / T+1 / 价格改善 / 不成交 ----
+    def mk_h(bars):
+        return {"idx": list(range(len(bars))),
+                "o": [b[0] for b in bars], "h": [b[1] for b in bars],
+                "l": [b[2] for b in bars], "c": [b[3] for b in bars],
+                "amt": [1e6] * len(bars), "pc": [0.0] * len(bars)}
+
+    cand = {"code": "600000.SH", "theme": "T", "day": 0, "pos": 0,
+            "buy_high": 10.0, "buy_low": 9.0, "entry_mid": 10.0,
+            "stop_struct": 9.0, "atr": 1.0, "last": 10.4, "rr_plan": 1.2}
+    cfg = {"tp_mode": "tp1", "t1": 1.0, "t2": 3.5, "stop_mode": "struct",
+           "stop_atr": 2.4, "max_hold": 60}
+
+    h = mk_h([(10.4, 10.5, 10.3, 10.4),      # 0 信号日
+              (10.0, 10.2, 9.5, 10.0),       # 1 挂单日 low<=10 → 成交
+              (10.5, 11.0, 10.4, 10.8),      # 2 触及止盈 11.0
+              (10.8, 10.9, 10.5, 10.6)])
+    r = OF.sim_trade(dict(cand), h, cfg)
+    chk("限价单在买区上沿成交", r.get("filled") and abs(r["entry"] - 10.0) < 1e-9,
+        r.get("entry"))
+    chk("触及止盈记为 tp1", "tp1" in r.get("reasons", []), r.get("reasons"))
+
+    h2 = mk_h([(10.4, 10.5, 10.3, 10.4),
+               (10.0, 12.0, 9.5, 11.5),      # 成交日盘中已到 12 > tp1
+               (10.5, 10.6, 10.4, 10.5),
+               (10.5, 10.6, 10.4, 10.5)])
+    r2 = OF.sim_trade(dict(cand), h2, cfg)
+    chk("T+1 制度：成交当日不得卖出",
+        r2.get("hold", 0) >= 1 and r2.get("entry") == 10.0, r2.get("hold"))
+
+    h3 = mk_h([(10.4, 10.5, 10.3, 10.4),
+               (9.6, 9.8, 9.4, 9.7),
+               (9.8, 11.2, 9.7, 11.0)])
+    r3 = OF.sim_trade(dict(cand), h3, cfg)
+    chk("跳空低开按开盘价成交（限价单价格改善）",
+        abs(r3.get("entry", 0) - 9.6) < 1e-9, r3.get("entry"))
+
+    h4 = mk_h([(10.4, 10.5, 10.3, 10.4)] + [(11.0, 11.2, 10.8, 11.0)] * 4)
+    chk("未进入买区则不成交", OF.sim_trade(dict(cand), h4, cfg).get("filled") is False)
+
+    # ---- 4. 几何均值 <= 算术均值（σ²/2 拖累方向）----
+    st = OF._stat([10.0, -10.0])
+    chk("几何均值不超过算术均值", st["geo"] <= st["mean"] + 1e-9,
+        (st["mean"], st["geo"]))
+
+
+def _plan_parity_checks() -> None:
+    """「线上口径 == 回测口径」这一条纪律的可执行回归（2026-09-30 新增）。
+
+    背景：`planpf_20240101_20260929.json` 曾用一份**过期止损价**跑完全部 10 个配置，
+    因为挂单计划缓存只校验了天数、没校验几何。结论从"全部亏损"翻到"全部正收益"。
+    本组把「缓存必须带指纹」「兜底持有必须同源」「仓位公式」三件事锁死。
+    """
+    import pickle
+    import scripts.backtest_plan_portfolio as PP
+    from quant.screen import levels as LV
+
+    # ---- 1. 兜底最长持有：回测与线上必须同源 ----
+    chk("回测兜底持有 == 线上 MAX_HOLD_DAYS",
+        PP.MAX_HOLD == LV.MAX_HOLD_DAYS, f"{PP.MAX_HOLD} / {LV.MAX_HOLD_DAYS}")
+
+    # ---- 2. 缓存路径必须区分几何与挂单池大小 ----
+    p1 = PP._plan_cache_path(6.0, 6.0, 1)
+    p2 = PP._plan_cache_path(6.0, 6.0, 3)
+    p3 = PP._plan_cache_path(3.5, 4.0, 1)
+    p4 = PP._plan_cache_path(None, None, 3)
+    chk("缓存路径·几何相同池不同 → 不同文件", p1 != p2, f"{p1.name} / {p2.name}")
+    chk("缓存路径·池相同几何不同 → 不同文件", p1 != p3, f"{p1.name} / {p3.name}")
+    chk("缓存路径·线上默认走 PLAN_CACHE", p4 == PP.PLAN_CACHE, p4.name)
+
+    # ---- 3. 源码锁：缓存必须校验指纹，且不得为无指纹旧格式做兼容 ----
+    src = Path(PP.__file__).read_text(encoding="utf-8")
+    chk("源码锁·缓存写入带 sig", '"sig": sig' in src)
+    chk("源码锁·缓存命中要求指纹相等", "if got == sig:" in src)
+    chk("源码锁·不得兼容无指纹旧格式",
+        'got is None and d.get("days") == len(days)' not in src)
+    chk("源码锁·run_sweep 暴露 plan_per_theme",
+        "plan_per_theme: int | None = None" in src and "plan_per_theme = per_theme" in src)
+
+    # ---- 4. 指纹内容必须覆盖全部会改变 plan 的开关 ----
+    sig_keys = ("ndays", "per_theme", "min_limit", "tp_mults", "stop_mult", "exit_mode")
+    for k in sig_keys:
+        chk(f"源码锁·指纹含 {k}", f'"{k}":' in src)
+
+    # ---- 5. 用一个真实小样本验证「指纹不同 → 一定重算」----
+    cache = PP._plan_cache_path(99.0, 99.0, 3)
+    try:
+        cache.write_bytes(pickle.dumps(
+            {"days": 1, "plan": {0: [{"code": "X"}]}}))     # 模拟无指纹旧格式
+        got = PP.build_plans(["d"], {}, {}, {}, {}, use_cache=True,
+                             tp_mult=99.0, stop_mult=99.0)
+        chk("无指纹缓存必须被丢弃并重算", got == {}, got)
+    finally:
+        try:
+            cache.unlink()
+        except OSError:
+            pass
+
+
+def _playbook_checks() -> None:
+    """交易计划书（可执行层）的规则回归。
+
+    锁的是「照着下单」这件事的三块：
+      ① 环境闸门 → 仓位上限（ENV_POLICY 必须齐全且单调）
+      ② 入场闸门 → 哪些票进清单（只用风险预算，不看 rr）
+      ③ 固定分数仓位公式（每笔账户风险恒为 RISK_PER_TRADE_PCT）
+    """
+    import scripts.build_playbook as PB
+
+    # ---- ① 环境政策：三档齐全，且「越危险额度越小」----
+    for t in ("attack", "neutral", "defend"):
+        chk(f"ENV_POLICY 含 {t}", t in PB.ENV_POLICY)
+    pa, pn, pd = (PB.ENV_POLICY["attack"], PB.ENV_POLICY["neutral"],
+                  PB.ENV_POLICY["defend"])
+    chk("环境额度单调（进攻 > 中性 > 防守）",
+        pa[0] > pn[0] > pd[0] and pa[1] > pn[1] > pd[1], f"{pa} {pn} {pd}")
+
+    def gate(env, n_today, n_prev, mx, gap):
+        ladder = {"today": {"total_limit_up": n_today, "max_boards": mx},
+                  "prev": {"total_limit_up": n_prev}, "prev_date": "x", "ladders": []}
+        return PB.env_gate(env, ladder, gap)
+
+    bull = {"close": 110.0, "ma20": 100.0, "ma20_prev": 95.0,
+            "above_ma20": True, "ma20_rising": True, "regime": "up"}
+    bear = {"close": 90.0, "ma20": 100.0, "ma20_prev": 105.0,
+            "above_ma20": False, "ma20_rising": False, "regime": "down"}
+    chk("环境闸门·多头+无长假 → 进攻",
+        gate(bull, 50, 40, 2, 1)["tier"] == "attack")
+    chk("环境闸门·空头排列 → 防守",
+        gate(bear, 50, 40, 2, 1)["tier"] == "defend")
+    chk("环境闸门·长假休市 → 防守",
+        gate(bull, 50, 40, 2, 8)["tier"] == "defend")
+    chk("环境闸门·多头+缩量+高板 → 中性",
+        gate(bull, 30, 50, 7, 1)["tier"] == "neutral")
+    chk("环境闸门·防守档额度正确",
+        gate(bear, 1, 1, 1, 1)["cap_pct"] == PB.ENV_POLICY["defend"][1])
+    chk("环境闸门·判据条数固定为 4",
+        len(gate(bear, 1, 1, 1, 1)["checks"]) == 4)
+
+    # ---- ②③ 清单构建：闸门 + 固定分数仓位 ----
+    def pick_item(code, name, risk, reward, feasible=True, px=10.0):
+        return {"ts_code": code, "name": name, "last_close": px,
+                "buy_low": px * 0.97, "buy_high": px, "stop_loss": px * 0.8,
+                "take_profit_1": px * 1.2, "take_profit_2": px * 1.3,
+                "rr_ratio": 1.0, "feasible": feasible,
+                "verdict": "" if feasible else "不建议进场：测试",
+                "metrics": {"risk_pct": risk, "reward_pct": reward}}
+
+    fake = {"themes": {"T1": {"stage_cn": "发酵期", "buy_allowed": True,
+                             "metrics": {"limit_count": 3, "max_boards": 2,
+                                         "vol_ratio_5v20": 1.1},
+                             "picks": [pick_item("600001.SH", "甲", 20.0, 20.0),
+                                       pick_item("600002.SH", "乙", 10.0, 20.0),
+                                       pick_item("600003.SH", "丙", 50.0, 20.0,
+                                                 feasible=False)]},
+                      "T2": {"stage_cn": "高潮期", "buy_allowed": False,
+                             "metrics": {}, "picks": [pick_item("600004.SH", "丁", 20.0, 20.0)]}}}
+    o = PB.build_orders(fake, {}, 100000.0)
+    codes = {r["ts_code"] for r in o["rows"]}
+    chk("清单·只收可买阶段的 feasible 票",
+        codes == {"600001.SH", "600002.SH"}, sorted(codes))
+    chk("清单·高潮期题材的票全部进被过滤",
+        any(d["ts_code"] == "600004.SH" for d in o["dropped"]))
+    by = {r["ts_code"]: r for r in o["rows"]}
+    chk("仓位公式·止损 20% → 5%",
+        abs(by["600001.SH"]["w_target_pct"] - 5.0) < 1e-9,
+        by["600001.SH"]["w_target_pct"])
+    chk("仓位公式·止损 10% 被上限压回 5%",
+        abs(by["600002.SH"]["w_target_pct"] - 5.0) < 1e-9,
+        by["600002.SH"]["w_target_pct"])
+    # 持仓股数按 100 股取整**向下**，所以实际亏损只会 <= 预算，不会超过。
+    # 这条断言的方向很关键：固定分数法的承诺是「不超预算」，不是「正好等于预算」。
+    chk("仓位公式·单笔最大亏损不超过账户 1%",
+        0 < by["600001.SH"]["loss_pct_of_acct"] <= PB.RISK_PER_TRADE_PCT,
+        by["600001.SH"]["loss_pct_of_acct"])
+
+    # ---- ④ 清单排序必须是确定性的（止损距离、代码）----
+    chk("清单排序确定性",
+        all(o["rows"][i]["risk_pct"] <= o["rows"][i + 1]["risk_pct"]
+            for i in range(len(o["rows"]) - 1)))
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
                _news_checks, _backtest_checks, _live_checks,
                _optimization_checks, _qc_checks, _low_absorb_parity_checks,
-               _sampling_checks, _portfolio_checks):
+               _sampling_checks, _portfolio_checks, _orderflow_checks,
+               _plan_parity_checks, _playbook_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

@@ -14,8 +14,11 @@
 #   · numpy 的 float 累加顺序与 SIMD 分派在版本间可能不同，会让 `statistics.mean`
 #     之外的自算均值出现 1e-15 级差异 —— 对"逐位比对基线"的回归检查是致命的。
 # Anaconda 一旦升级这些包，**不发任何错误但会静默改变回测数字**。
-# 因此：跑任何回测/自检前先核对下表；升级依赖后必须重跑 `selftest.py` 与
-# `backtest_ab_tx.py` 并与 `data/backtest/*.pre-*.bak.json` 逐位比对。
+# 因此：跑任何回测/自检前先核对下表；升级依赖后必须重跑 `selftest.py`，
+# 并**先把要做对比的结果 JSON 另存一份基线**（如 `cp x.json x.baseline.json`）再重跑，
+# 剔除 `generated_at` 后逐位比对。
+# ★ 注意：不要往仓库里长期留 `*.bak.json` —— `.gitignore` 已忽略它们，
+#   而「本仓库里有一份不知道什么时候写的备份」正是 2.8(0) 那次缓存污染的同类风险。
 #
 # 实测环境（2026-09-30 基线，CPython 3.13.9 / Windows）
 pandas==2.3.3

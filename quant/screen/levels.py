@@ -21,10 +21,17 @@
   - 均线只用于**定位支撑压力**，绝不用于"上穿即买"
   - 真正的买点是"回踩支撑不破"或"突破前高放量确认"，而非均线交叉
 
-风险收益比要求
--------------
-默认要求 (卖出价 - 买入价) / (买入价 - 止损价) >= 2.0，否则不给建议。
-这是为了让"能不能买"有客观门槛，而不是凭感觉。
+可下单门槛（2026-09-30 变更）
+--------------------------
+**旧口径**：要求 (止盈 - 买区中值) / (买区中值 - 止损) >= 2.0。
+**已废弃** —— 挂单口径回测（41,520 笔成交）实测胜率随 rr **单调下降**：
+rr∈[1.0,1.5) 中位 +2.61%/胜率 52.9%，rr∈[2.0,2.5) 中位 −3.06%/胜率 46.3%，
+rr≥3.0 中位 −2.84%/胜率 33.2%。旧闸门拦掉的正是表现最好的那一档（占样本 73%），
+导致线上长期输出 0 条推荐。
+
+**新口径**：只判断**风险预算**是否可承受（与收益预测无关）——
+止损距离 <= MAX_RISK_PCT，且止盈距离 >= MIN_REWARD_PCT。
+rr_ratio 仍计算并输出，但**仅作展示**，不参与筛选。
 """
 from __future__ import annotations
 
@@ -201,9 +208,189 @@ def build_resistances(rows: list[dict], last: float) -> list[dict]:
     return dedup[:8]
 
 
-def plan(ts_code: str, date: str, theme: str = "", name: str = "",
-         rr_min: float = 2.0) -> PricePlan:
-    """生成一只股票的买卖点方案。"""
+@dataclass
+class Levels:
+    """纯计算出来的价位结构（无 IO、无副作用）。"""
+    last: float = 0.0
+    last_pct: float = 0.0
+    atr: float = 0.0
+    atr_pct: float = 0.0
+    is_limit_up: bool = False
+    buy_low: float = 0.0
+    buy_high: float = 0.0
+    entry_mid: float = 0.0
+    stop_loss: float = 0.0
+    take_profit_1: float = 0.0
+    take_profit_2: float = 0.0
+    rr_ratio: float = 0.0
+    risk: float = 0.0
+    t1_mult: float = 0.0
+    t2_mult: float = 0.0
+    anchor_kind: str = ""
+    anchor: float = 0.0
+    sl_name: str = ""
+    sl_struct: float = 0.0
+    supports: list[dict] = field(default_factory=list)
+    resistances: list[dict] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+
+# 止盈 ATR 倍数（按信号日强度分档）。★ 回测扫参改这里，线上同步生效。
+# ★ 2026-09-30 二次标定（组合层 + 挂单口径，见 scripts/backtest_plan_portfolio.py）：
+#   单笔期望对离场几何**几乎不敏感**（可选停时定理：漂移为零的路径上任何停时期望相同），
+#   但**换手率决定总成本** —— 0.4%/次往返，年换手 296 次就是 118% 的年度成本。
+#   20 仓位组合实测（同一入场信号，只改离场几何；**挂单池 1 只/题材**）：
+#     年换手 296 次（tp2.5/stop2.5）→ 期末 −1.5%
+#     年换手 148 次（tp3.5/stop4.0）→ 期末 +19.9%
+#     年换手  71 次（tp6.0/stop6.0）→ 期末 +87.2%，回撤 21.7%
+#   ⇒ 当时读作「宽止盈 + 宽止损 + 长持有 = 少交易 = 少付成本」。
+#
+# ★★ 2026-09-30 三次复核（**推翻了上面这条结论**，见 README 2.9）：
+#   把「挂单池」从 1 只/题材换成 3 只/题材（= 线上 engine/theme_pick.py --top 3 的口径），
+#   同一几何从 +87.2% 掉到 +16.59%，名次从全场第一掉到中下游；整体名次翻转。
+#   全部 16 个观测（11 几何 × 2 池大小）中位 +27.5%，跑赢上证(+29.31%)的只有 8/16。
+#   ⇒ **不存在"最优几何"。** 上面那组数字是挂单池大小的产物，不是策略优势。
+#     保留 6.0/6.0/120 只是因为它是当前定稿值、且线上已在用，不是因为它在样本内最好。
+TP_MULTS = {"limit_up": (2.5, 6.0), "strong": (6.0, 9.0), "normal": (6.0, 9.0)}
+STOP_ATR_MULT = 6.0       # 低吸路径的执行止损：entry_mid − 6×ATR（灾难止损）
+MAX_HOLD_DAYS = 120       # 兜底最长持有（交易日）；触及止盈/止损优先
+STRONG_PCT = 5.0          # 涨幅 >= 该值视为强势股
+LIMIT_UP_PCT = 9.8        # 涨停判定
+
+# ---- 离场模式（2026-09-30 由挂单口径回测标定，见 scripts/backtest_orderflow.py）----
+#   "tp1_full" = 触及第一止盈**全部清仓**（默认）
+#   "tp12"     = 止盈1 减半 + 止盈2 清仓（改造前的默认）
+# 实测（41,520 笔成交、结构止损、其余参数完全相同）：
+#     两段式 tp12  : 中位 −1.74%、胜率 37.8%、平均持有 9.5 日
+#     单段 tp1_full: 中位 +2.11%、胜率 50.9%、平均持有 5.2 日
+# ⇒ 在止损有效的前提下，把仓位分两段反而让浮盈在第二段被打回去。
+EXIT_MODE = "tp1_full"
+
+# ---- 可下单闸门（2026-09-30 重定义）----
+# ★ 旧闸门 rr_ratio >= 2.0 已废弃。挂单口径回测按计划 rr 分桶（同一批成交样本）：
+#     rr∈[1.0,1.5) n=30461 中位 +2.61% 胜率 52.9%   ← 表现最好
+#     rr∈[1.5,2.0) n= 6642 中位 −3.36% 胜率 47.9%
+#     rr∈[2.0,2.5) n= 2222 中位 −3.06% 胜率 46.3%
+#     rr≥3.0       n= 1005 中位 −2.84% 胜率 33.2%
+#   胜率随 rr **单调下降** —— rr 只能靠「止损更近」或「止盈更远」做大，两者都不利。
+#   旧闸门恰好拦掉了表现最好、且占样本 73% 的那一档 ⇒ 线上长期输出 0 条推荐。
+#   新闸门只做**风险预算**判断（不是收益预测）：方案结构完整 + 止损距离可承受。
+#   ★ 2026-09-30 二次标定后几何变宽（止损 6×ATR ≈ 20~25%，止盈 6×ATR ≈ 20~25%），
+#     故风险预算上限同步放宽；这个数字是**单笔最大回撤预算**，不是收益预测。
+MAX_RISK_PCT = 30.0       # 止损距买区中值的上限
+MIN_REWARD_PCT = 10.0     # 止盈距离下限（须显著覆盖 0.4% 往返成本）
+
+
+def compute_levels(rows: list[dict],
+                   tp_mults: dict | None = None,
+                   stop_atr_mult: float | None = None,
+                   exit_mode: str | None = None) -> Levels | None:
+    """纯函数：由日线序列算出 **买区 / 止损 / 双止盈 / 盈亏比**。
+
+    ★ 线上 plan() 与回测 scripts/backtest_orderflow.py、backtest_plan_portfolio.py
+      **共用本函数** —— 这是「回测口径 == 线上口径」的硬要求（审计陷阱 136）。
+      哪一侧单独改倍数，都会让回测结论与实际下单方案脱钩。
+
+    rows : 按 trade_date 升序的日线，**最后一根必须是信号日**。不足 30 根返回 None。
+    tp_mults : 可选覆盖 TP_MULTS（回测扫参用），键为 limit_up / strong / normal。
+    stop_atr_mult : 可选覆盖 STOP_ATR_MULT。**<= 0 表示不设止损**（回测对照用）。
+    exit_mode : 可选覆盖 EXIT_MODE（回测扫参用）。
+    """
+    if len(rows) < 30:
+        return None
+    mm = dict(TP_MULTS)
+    if tp_mults:
+        mm.update(tp_mults)
+    sm = STOP_ATR_MULT if stop_atr_mult is None else float(stop_atr_mult)
+    xm = exit_mode or EXIT_MODE
+
+    lv = Levels()
+    last = float(rows[-1]["close"])
+    lv.last = last
+    lv.last_pct = float(rows[-1].get("pct_chg") or 0)
+    a = atr(rows, 14)
+    lv.atr = a
+    lv.atr_pct = round(a / last * 100, 2) if last else 0.0
+    if a <= 0 or last <= 0:
+        return None
+
+    lv.supports = build_supports(rows, last)
+    lv.resistances = build_resistances(rows, last)
+    lv.is_limit_up = lv.last_pct >= LIMIT_UP_PCT
+
+    # ---------------- 买入区间 ----------------
+    if lv.is_limit_up:
+        day_low = float(rows[-1]["low"])
+        lv.buy_low = round(last * 1.01, 2)
+        lv.buy_high = round(min(last * 1.04, last + 1.0 * a), 2)
+        if lv.buy_low > lv.buy_high:      # 低波动个股保序
+            lv.buy_low, lv.buy_high = lv.buy_high, lv.buy_low
+        lv.stop_loss = round(min(day_low, last * 0.95) * 0.995, 2)
+        lv.notes.append(
+            f"★ 该股当日涨停（+{lv.last_pct:.1f}%）：买点设在次日溢价区 "
+            f"{lv.buy_low}~{lv.buy_high}，止损设在涨停板最低价 "
+            f"{round(day_low, 2)} 下方（打板战的固有成本）")
+    else:
+        near_sup = [s for s in lv.supports if s["price"] >= last - 2.2 * a]
+        if near_sup:
+            best = max(near_sup, key=lambda s: s["weight"])
+            lv.anchor, lv.anchor_kind = best["price"], best["kind"]
+        else:
+            lv.anchor, lv.anchor_kind = last - 1.0 * a, "1×ATR回撤"
+        lv.buy_low = round(max(lv.anchor - 0.4 * a, last * 0.92), 2)
+        lv.buy_high = round(min(lv.anchor + 0.5 * a, last * 1.005), 2)
+        if lv.buy_low > lv.buy_high:
+            lv.buy_low, lv.buy_high = lv.buy_high, lv.buy_low
+
+        ma20 = sum(r["close"] for r in rows[-20:]) / 20
+        _, lows = find_pivots(rows[-60:])
+        recent_low = min([x for _, x in lows], default=last - 3 * a)
+        # 结构止损只作**参考位**保留；执行止损用宽 ATR 止损（结构止损 ≈1×ATR 落在日内噪声里）
+        cands = [("买区下沿-1ATR", lv.buy_low - 1.0 * a), ("最近前低", recent_low * 0.995)]
+        if ma20 < lv.buy_low:
+            cands.append(("MA20失守", ma20 * 0.99))
+        lv.sl_name, sl_struct = max(cands, key=lambda x: x[1])
+        lv.sl_struct = round(sl_struct, 2)
+        lv.notes.append(f"买点锚定于最强近端支撑：{lv.anchor_kind} @ {lv.anchor}")
+        lv.notes.append(f"结构参考位「{lv.sl_name}」= {lv.sl_struct}（跌破视为题材逻辑走坏，减仓参考）")
+
+    # ---------------- 止损 / 止盈（执行口径）----------------
+    lv.entry_mid = (lv.buy_low + lv.buy_high) / 2
+    if not lv.is_limit_up:
+        # 执行止损：宽 ATR 止损。★ 涨停股分支不适用（未参与标定），保持其结构止损
+        # sm <= 0 表示「不设止损」（仅回测对照用，线上不会传这个值）
+        lv.stop_loss = round(lv.entry_mid - sm * a, 2) if sm > 0 else 0.0
+    if lv.is_limit_up:
+        lv.t1_mult, lv.t2_mult = mm["limit_up"]
+    elif lv.last_pct >= STRONG_PCT:
+        lv.t1_mult, lv.t2_mult = mm["strong"]
+    else:
+        lv.t1_mult, lv.t2_mult = mm["normal"]
+
+    atr_t1 = lv.entry_mid + lv.t1_mult * a
+    atr_t2 = lv.entry_mid + lv.t2_mult * a
+    near_res = [r for r in lv.resistances if r["price"] > lv.entry_mid * 1.03]
+    lv.take_profit_1 = round(atr_t1, 2)
+    lv.take_profit_2 = (round(max(atr_t2, near_res[min(1, len(near_res) - 1)]["price"]), 2)
+                        if near_res else round(atr_t2, 2))
+    if xm == "tp1_full":
+        lv.notes.append(
+            f"止盈按 ATR：{lv.take_profit_1}（{lv.t1_mult}×ATR）**一次性清仓**；"
+            f"第二目标 {lv.take_profit_2}（{lv.t2_mult}×ATR）仅作参考")
+    else:
+        lv.notes.append(
+            f"止盈按 ATR：第一 {lv.take_profit_1}（{lv.t1_mult}×ATR，减半仓）、"
+            f"第二 {lv.take_profit_2}（{lv.t2_mult}×ATR，让利润奔跑）")
+
+    # ---------------- 盈亏比 ----------------
+    lv.risk = lv.entry_mid - lv.stop_loss
+    reward = lv.take_profit_1 - lv.entry_mid
+    lv.rr_ratio = round(reward / lv.risk, 2) if lv.risk > 0 else 0.0
+    return lv
+
+
+def plan(ts_code: str, date: str, theme: str = "", name: str = "") -> PricePlan:
+    """生成一只股票的买卖点方案（IO 壳：取数 → compute_levels → 文案）。"""
     pro = _pro()
     p = PricePlan(ts_code=ts_code, name=name, theme=theme, date=date)
     rows = _get_daily(pro, ts_code, date, days=160)
@@ -211,134 +398,77 @@ def plan(ts_code: str, date: str, theme: str = "", name: str = "",
         p.verdict = "历史K线不足30根，无法计算"
         return p
 
-    last = rows[-1]["close"]
-    p.last_close = round(last, 2)
-    a = atr(rows, 14)
+    lv = compute_levels(rows)
+    if lv is None:
+        p.verdict = "ATR 或收盘价不可用，无法计算"
+        return p
+
+    a = lv.atr
+    p.last_close = round(lv.last, 2)
     p.atr14 = round(a, 3)
-    p.atr_pct = round(a / last * 100, 2) if last else 0.0
-    p.metrics = {"bars": len(rows), "last_pct_chg": round(rows[-1]["pct_chg"], 2)}
+    p.atr_pct = lv.atr_pct
+    p.metrics = {"bars": len(rows), "last_pct_chg": round(lv.last_pct, 2),
+                 "is_limit_up": lv.is_limit_up}
+    p.supports = lv.supports
+    p.resistances = lv.resistances
+    p.buy_low = lv.buy_low
+    p.buy_high = lv.buy_high
+    p.stop_loss = lv.stop_loss
+    p.take_profit_1 = lv.take_profit_1
+    p.take_profit_2 = lv.take_profit_2
+    p.notes.extend(lv.notes)
 
-    p.supports = build_supports(rows, last)
-    p.resistances = build_resistances(rows, last)
-
-    # ★ 涨停股特殊性：当日涨停的股票，次日若一字板或高开则**买不到**；
-    #   若次日常规开盘，买点也应上移到"昨日涨停价之上"，因为涨停板的
-    #   收盘价本身就是最强支撑（封板资金成本线）。
-    last_pct = rows[-1]["pct_chg"]
-    is_limit_up = last_pct >= 9.8
-    limit_price = last  # 涨停价 = 当日收盘价（封板情形）
-    p.metrics["is_limit_up"] = is_limit_up
-
-    # ---- 买入区间 ----
-    if is_limit_up:
-        # 涨停股：不用"下方支撑"做买点（根本等不到），而是用"涨停板确认 + 溢价"
-        # 逻辑：次日不破涨停板最低价 = 强势延续；打板/半路买入需接受溢价
-        day_low = rows[-1]["low"]
-        p.entry_trigger = (
-            f"① 【半路买入】次日高开 1%~4% 且分时不破均价线 → 介入，买区 "
-            f"{round(limit_price*1.01,2)}~{round(limit_price*1.04,2)}；"
-            f"② 【回踩买入】次日回踩涨停板低位 {round(day_low,2)} 附近不破 → 低吸；"
-            f"③ 【放弃】次日一字板或高开 >7% 则放弃（追高风险大）"
-        )
-        p.buy_low = round(limit_price * 1.01, 2)
-        p.buy_high = round(min(limit_price * 1.04, limit_price + 1.0 * a), 2)
-        # ★ 低波动个股（1×ATR < 1% 涨停价）会让上沿低于下沿，必须保序——
-        #   非涨停分支本来就有这个保护，涨停分支此前漏了。
-        if p.buy_low > p.buy_high:
-            p.buy_low, p.buy_high = p.buy_high, p.buy_low
-        # 止损：跌破涨停板最低价（说明封板失败/资金撤退）
-        p.stop_loss = round(min(day_low, limit_price * 0.95) * 0.995, 2)
-        p.notes.append(
-            f"★ 该股当日涨停（+{last_pct:.1f}%），买点按「涨停股专用逻辑」计算："
-            f"买在次日溢价区，止损设在涨停板最低价 {round(day_low,2)} 下方")
-        p.notes.append("注意：涨停股次日若不回踩就要接受溢价，这是打板战的固有成本")
-    else:
-        # 普通股：原逻辑（买在最强近端支撑）
-        near_sup = [s for s in p.supports if s["price"] >= last - 2.2 * a]
-        if near_sup:
-            best = max(near_sup, key=lambda s: s["weight"])
-            anchor = best["price"]
-            p.notes.append(f"买点锚定于最强近端支撑：{best['kind']} @ {anchor}")
-        else:
-            anchor = last - 1.0 * a
-            p.notes.append("近端无明显支撑，买点按 1×ATR 回撤估算")
-        p.buy_low = round(max(anchor - 0.4 * a, last * 0.92), 2)
-        p.buy_high = round(min(anchor + 0.5 * a, last * 1.005), 2)
-        if p.buy_low > p.buy_high:
-            p.buy_low, p.buy_high = p.buy_high, p.buy_low
-
-        # 止损：取「买区下沿-1ATR」与「最近前低」中更高的（更早认错）
-        ma20 = sum(r["close"] for r in rows[-20:]) / 20
-        _, lows = find_pivots(rows[-60:])
-        recent_low = min([l for _, l in lows], default=last - 3 * a)
-        stop_candidates = [
-            ("买区下沿-1ATR", p.buy_low - 1.0 * a),
-            ("最近前低", recent_low * 0.995),
-        ]
-        if ma20 < p.buy_low:
-            stop_candidates.append(("MA20失守", ma20 * 0.99))
-        sl_name, sl = max(stop_candidates, key=lambda x: x[1])
-        p.stop_loss = round(sl, 2)
-        p.notes.append(f"止损位取「{sl_name}」= {p.stop_loss}（跌破即认错，不抱幻想）")
-
-    # ---- 止盈 ----
-    # ★ 方法论修正（2026-09-30 用涨停股收益分布校准）：
-    #   实测：全市场涨停股次日买入，持有3日 均值-0.50%/胜率44%，持有5日
-    #   均值-2.94%/胜率37%，但 P75=3.4~5.8%、P90=10.8~13.1%。
-    #   含义：涨停股收益是**右偏分布**——多数小亏，少数大赚。
-    #   因此止盈策略必须是「第一目标快速兑现 + 第二目标让利润奔跑」，
-    #   而不是等压力位。压力位只作为「参考锚」，最终用 ATR 与分布分位数定值。
-    entry_mid = (p.buy_low + p.buy_high) / 2
-    # 强势股（涨停/放量）给更宽空间
-    if is_limit_up:
-        t1_mult, t2_mult = 2.5, 6.0
-    elif last_pct >= 5:
-        t1_mult, t2_mult = 2.0, 4.5
-    else:
-        t1_mult, t2_mult = 1.8, 3.5
-    atr_t1 = entry_mid + t1_mult * a
-    atr_t2 = entry_mid + t2_mult * a
-
-    near_res = [r for r in p.resistances if r["price"] > entry_mid * 1.03]
-    if near_res:
-        p.take_profit_1 = round(atr_t1, 2)
-        p.notes.append(
-            f"第一止盈 {p.take_profit_1}（{t1_mult}×ATR，快速兑现；"
-            f"最近压力位 {near_res[0]['kind']}@{near_res[0]['price']} 作参考，"
-            f"若在此处滞涨可提前减仓）")
-        p.take_profit_2 = round(max(atr_t2, near_res[min(1, len(near_res)-1)]["price"]), 2)
-        p.notes.append(
-            f"第二止盈 {p.take_profit_2}（{t2_mult}×ATR / 压力位取高者）——"
-            f"★ 强势股收益右偏（历史P90≈13%），第二目标让利润奔跑")
-    else:
-        p.take_profit_1 = round(atr_t1, 2)
-        p.take_profit_2 = round(atr_t2, 2)
-        p.notes.append(f"上方无显著压力，止盈按 ATR 推算：{p.take_profit_1} / {p.take_profit_2}")
-
-    # ---- 风险收益比 ----
-    risk = entry_mid - p.stop_loss
-    reward = p.take_profit_1 - entry_mid
-    p.rr_ratio = round(reward / risk, 2) if risk > 0 else 0.0
-    p.feasible = p.rr_ratio >= rr_min and risk > 0
-
-    # ---- 触发条件 ----
-    if not is_limit_up:
+    if not lv.is_limit_up:
         p.entry_trigger = (
             f"① 回踩 {p.buy_low}~{p.buy_high} 区间且分时不破（缩量止跌）→ 买入；"
             f"② 或放量（>5日均量1.3倍）突破 "
-            f"{p.resistances[0]['price'] if p.resistances else round(last*1.03,2)} "
+            f"{p.resistances[0]['price'] if p.resistances else round(lv.last * 1.03, 2)} "
             f"并站稳 → 突破买入（仓位减半）"
         )
-    p.exit_trigger = (
-        f"① 触及 {p.take_profit_1} 减半仓；② 触及 {p.take_profit_2} 清仓；"
-        f"③ 跌破 {p.stop_loss} 无条件止损；④ 板块转入「高潮期/退潮期」时不论盈亏减仓"
-    )
-    if not p.feasible:
-        p.verdict = (f"风险收益比 {p.rr_ratio} < {rr_min}，当前价位不建议直接进场"
-                     f"（等回踩至 {p.buy_low} 附近，或换风险收益比更优的标的）")
     else:
-        p.verdict = (f"风险收益比 {p.rr_ratio}，方案可行"
-                     f"（买入区间 {p.buy_low}~{p.buy_high}，止损 {p.stop_loss}）")
+        day_low = float(rows[-1]["low"])
+        p.entry_trigger = (
+            f"① 【半路买入】次日高开 1%~4% 且分时不破均价线 → 介入，买区 "
+            f"{p.buy_low}~{p.buy_high}；"
+            f"② 【回踩买入】次日回踩涨停板低位 {round(day_low, 2)} 附近不破 → 低吸；"
+            f"③ 【放弃】次日一字板或高开 >7% 则放弃（追高风险大）"
+        )
+    if EXIT_MODE == "tp1_full":
+        p.exit_trigger = (
+            f"① 触及 {p.take_profit_1} 全部清仓；"
+            f"② 跌破 {p.stop_loss} 无条件止损；"
+            f"③ 板块转入「高潮期/退潮期」时不论盈亏减仓。"
+            f"（{p.take_profit_2} 是第二目标参考位，仅在改用两段式时使用）"
+        )
+    else:
+        p.exit_trigger = (
+            f"① 触及 {p.take_profit_1} 减半仓；② 触及 {p.take_profit_2} 清仓；"
+            f"③ 跌破 {p.stop_loss} 无条件止损；④ 板块转入「高潮期/退潮期」时不论盈亏减仓"
+        )
+
+    # ---- 可下单判定（风险预算闸门，不是收益预测）----
+    em = lv.entry_mid
+    risk_pct = (lv.risk / em * 100) if em > 0 else 0.0
+    reward_pct = ((p.take_profit_1 - em) / em * 100) if em > 0 else 0.0
+    p.metrics["risk_pct"] = round(risk_pct, 2)
+    p.metrics["reward_pct"] = round(reward_pct, 2)
+    p.metrics["rr_note"] = "rr 无正向区分度，仅作展示，不参与筛选"
+    p.rr_ratio = lv.rr_ratio
+    p.feasible = (lv.risk > 0 and risk_pct <= MAX_RISK_PCT
+                  and reward_pct >= MIN_REWARD_PCT)
+    if not p.feasible:
+        why = []
+        if lv.risk <= 0:
+            why.append("止损位不在买区下方")
+        if risk_pct > MAX_RISK_PCT:
+            why.append(f"止损距离 {risk_pct:.1f}% 超过 {MAX_RISK_PCT:.0f}% 风险预算")
+        if reward_pct < MIN_REWARD_PCT:
+            why.append(f"止盈距离仅 {reward_pct:.1f}%")
+        p.verdict = "不建议进场：" + "；".join(why)
+    else:
+        p.verdict = (f"可下单：买区 {p.buy_low}~{p.buy_high}，"
+                     f"止损 {p.stop_loss}（风险 {risk_pct:.1f}%），"
+                     f"止盈 {p.take_profit_1}（{reward_pct:+.1f}%）")
     return p
 
 
