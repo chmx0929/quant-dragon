@@ -225,11 +225,84 @@ def _optimization_checks() -> None:
     TC.clear_cache()
 
 
+def _qc_checks() -> None:
+    """2026-09-30 新增：日线缓存 OHLC 数据质量校验。"""
+    from datahub import daily_history as DH
+
+    def row(d="20260101", o=10.0, h=10.5, l=9.8, c=10.2, pct=2.0):
+        return dict(ts_code="600000.SH", trade_date=d, open=o, high=h, low=l,
+                    close=c, pre_close=10.0, change=0.2, pct_chg=pct,
+                    vol=100.0, amount=200.0)
+
+    # 正常行通过
+    chk("QC 正常行通过", DH._qc_reason(row(), idx=99) is None)
+
+    # ① 非正价格：tushare 偶发返回 0
+    chk("QC 拦截零价", "非正价格" in (DH._qc_reason(row(c=0.0), idx=99) or ""))
+    chk("QC 拦截负价", "非正价格" in (DH._qc_reason(row(l=-1.0), idx=99) or ""))
+
+    # ② OHLC 关系矛盾：high 低于 close（最典型的错位）
+    chk("QC 拦截 OHLC 关系矛盾",
+        "关系矛盾" in (DH._qc_reason(row(h=9.0, c=10.2), idx=99) or ""))
+    chk("QC 拦截 low 高于 close",
+        "关系矛盾" in (DH._qc_reason(row(l=10.9, c=10.2), idx=99) or ""))
+
+    # ③ 涨跌幅超限（仅在非上市初期生效）
+    chk("QC 拦截涨跌幅超限(成熟股)",
+        "涨跌幅超限" in (DH._qc_reason(row(pct=99.0), idx=99) or ""))
+    # ★ 关键：次新股上市首日无涨跌幅限制，实测 001221 首日 +418%、603382 首日 +387%
+    chk("QC 豁免次新股首日(pct=418%, idx=0)",
+        DH._qc_reason(row(pct=418.47), idx=0) is None)
+    chk("QC 豁免次新股上市前5日(pct=386%, idx=4)",
+        DH._qc_reason(row(pct=386.70), idx=4) is None)
+    chk("QC 第6日起恢复校验(idx=5)",
+        "涨跌幅超限" in (DH._qc_reason(row(pct=50.0), idx=5) or ""))
+    # idx=None（接口返回路径，顺序不可靠）必须豁免，否则会误删次新股
+    chk("QC idx=None 时豁免涨跌幅(避免误删次新股)",
+        DH._qc_reason(row(pct=418.47), idx=None) is None)
+
+    # ④ trade_date 非法
+    chk("QC 拦截非法日期", DH._qc_reason(row(d="2026-01-01"), idx=99) == "trade_date 非法")
+
+    # ⑤ 批量过滤：先排序再用索引判断，故传入乱序也能正确豁免
+    #    构造 11 行，全部 pct=50%（超限）；仅首行 418%。
+    #    _NEW_STOCK_GRACE=5 → 前 5 行（idx 0~4）豁免，第 6 行起（idx 5~10）被剔除。
+    rows = [row(d="202601%02d" % i, pct=(418.0 if i == 1 else 50.0))
+            for i in range(1, 12)]
+    DH.qc_reset()
+    kept = DH._filter_rows(rows, "T", where="test")
+    chk("QC 批量过滤豁免上市前5日(idx 0~4)",
+        len(kept) == 5 and [r["trade_date"] for r in kept]
+        == ["20260101", "20260102", "20260103", "20260104", "20260105"],
+        len(kept))
+    st = DH.qc_stats()
+    chk("QC 统计计数正确", st["checked"] == 11 and st["rejected"] == 6,
+        (st["checked"], st["rejected"]))
+    DH.qc_reset()
+
+    # ⑥ 真实缓存回归：487 个文件应全部通过（防止规则被改得过松/过严）
+    import json as _json
+    from config.settings import DAILY_DIR
+    files = sorted(DAILY_DIR.glob("*.json"))
+    if files:
+        n_bad = 0
+        for p in files:
+            try:
+                rs = _json.loads(p.read_text(encoding="utf-8"))
+            except Exception:  # noqa: BLE001
+                continue
+            ordered = sorted(rs, key=lambda x: str(x.get("trade_date") or ""))
+            for i, r in enumerate(ordered):
+                if DH._qc_reason(r, idx=i) is not None:
+                    n_bad += 1
+        chk(f"QC 真实缓存{len(files)}文件零脏数据", n_bad == 0, f"发现 {n_bad} 行")
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
                _news_checks, _backtest_checks, _live_checks,
-               _optimization_checks):
+               _optimization_checks, _qc_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

@@ -43,6 +43,109 @@ _FIELDS = ("ts_code", "trade_date", "open", "high", "low", "close",
 _mem: dict[str, list[dict]] = {}          # code -> rows（进程内缓存）
 _days_mem: dict[tuple[str, str], list[str]] = {}
 
+# ---------------- 数据质量校验配置 ----------------
+# 主板涨跌停理论幅度 ±10%，加上 ST/复牌等边界情况留余量。
+# ★ 注意：此规则**不适用于次新股上市初期**（首日无涨跌幅限制，
+#   实测 001221 首日 +418%、603382 首日 +387% 均为真实行情）。
+#   故校验只对「上市满 _NEW_STOCK_GRACE 个交易日之后」的行生效。
+_MAX_ABS_PCT = 11.0
+_NEW_STOCK_GRACE = 5      # 上市后前 5 个交易日豁免涨跌幅校验
+
+# 校验统计（进程级），供调用方/自检读取
+_QC_STATS = {"checked": 0, "rejected": 0, "samples": []}
+
+
+def _qc_reason(r: dict, idx: int | None = None) -> str | None:
+    """返回不合格原因；合格返回 None。
+
+    校验项（任一不通过即剔除）：
+    1. trade_date 为 8 位数字串
+    2. open / high / low / close 均为正数（0 与负数都是坏值）
+    3. low <= min(open, close) <= max(open, close) <= high（OHLC 关系自洽）
+    4. 单日涨跌幅在 ±_MAX_ABS_PCT 内 —— **仅当 idx >= _NEW_STOCK_GRACE 时检查**
+
+    ★ idx 的含义：该行在「按日期升序的序列」中的位置。
+      idx < _NEW_STOCK_GRACE 说明处于上市初期，次新股首日无涨跌幅限制
+      （实测 001221 首日 +418%、603382 首日 +387% 都是真实行情）。
+      若不豁免，会把新股上市首日数据全部误删 —— 而这些票恰恰可能出现在题材里。
+      idx=None 时（脱离序列的单行校验）默认豁免，宁可放过不可错杀。
+
+    ★ 为什么必须做：坏值一旦写进 data/daily/*.json 就会被长期复用，
+      ATR / 支撑位 / 买区全部基于它计算，而系统不会报错 ——
+      只会给出一个"看起来正常"的错误价格。
+    """
+    d = r.get("trade_date") or ""
+    if not (len(d) == 8 and d.isdigit()):
+        return "trade_date 非法"
+
+    o, h, l, c = r.get("open"), r.get("high"), r.get("low"), r.get("close")
+    if None in (o, h, l, c):
+        return "OHLC 存在空值"
+    if c <= 0 or o <= 0 or h <= 0 or l <= 0:
+        return f"存在非正价格 (o={o} h={h} l={l} c={c})"
+    if not (l <= min(o, c) <= max(o, c) <= h):
+        return f"OHLC 关系矛盾 (o={o} h={h} l={l} c={c})"
+
+    pct = r.get("pct_chg")
+    if pct is not None and idx is not None and idx >= _NEW_STOCK_GRACE:
+        if abs(float(pct)) > _MAX_ABS_PCT:
+            return f"涨跌幅超限 ({pct}%)"
+    return None
+
+
+def _filter_rows(rows: list[dict], code: str = "", where: str = "") -> list[dict]:
+    """过滤不合格行，并记录统计（最多保留 5 个样本供排查）。
+
+    ★ 先按日期升序再校验：`idx` 用于判断是否处于上市初期（次新股豁免涨跌幅）。
+      输入未排序时会先复制一份排序，不修改调用方的列表。
+    """
+    ordered = sorted(rows, key=lambda r: str(r.get("trade_date") or ""))
+    good: list[dict] = []
+    for i, r in enumerate(ordered):
+        _QC_STATS["checked"] += 1
+        reason = _qc_reason(r, idx=i)
+        if reason is None:
+            good.append(r)
+            continue
+        _QC_STATS["rejected"] += 1
+        if len(_QC_STATS["samples"]) < 5:
+            _QC_STATS["samples"].append(
+                (code, str(r.get("trade_date") or "?"), reason))
+        print(f"[qc] 剔除脏数据 {code} {r.get('trade_date')} @{where}: {reason}",
+              file=sys.stderr)
+    return good
+
+
+def qc_stats() -> dict:
+    """校验统计快照（供 selftest / 巡检使用）。"""
+    return {"checked": _QC_STATS["checked"], "rejected": _QC_STATS["rejected"],
+            "samples": list(_QC_STATS["samples"])}
+
+
+def qc_reset() -> None:
+    _QC_STATS.update({"checked": 0, "rejected": 0, "samples": []})
+
+
+def _qc_keep(r: dict, where: str, idx: int | None = None) -> bool:
+    """接口返回路径上的单行校验：合格返回 True，否则记统计并返回 False。
+
+    ★ 接口路径传 idx=None（豁免涨跌幅校验）：此处是「按票分组累积」，
+      接口返回顺序不保证按日期升序，无法可靠判断某行是否为「上市首日」。
+      若在此处做涨跌幅校验，会误删次新股首日数据。
+      结构性校验（正数、OHLC 关系）不依赖顺序，照常执行。
+      涨跌幅校验在 `_write_disk`（持有完整排序序列）处完成。
+    """
+    _QC_STATS["checked"] += 1
+    reason = _qc_reason(r, idx=idx)
+    if reason is None:
+        return True
+    _QC_STATS["rejected"] += 1
+    if len(_QC_STATS["samples"]) < 5:
+        _QC_STATS["samples"].append((r["ts_code"], r["trade_date"], reason))
+    print(f"[qc] 剔除脏数据 {r['ts_code']} {r['trade_date']} @{where}: {reason}",
+          file=sys.stderr)
+    return False
+
 
 def _norm_record(rec: dict) -> dict:
     """把 tushare 的 numpy 标量转成原生 Python 类型，保证 json.dumps 可用。"""
@@ -68,13 +171,24 @@ def _read_disk(code: str) -> list[dict]:
         rows = json.loads(p.read_text(encoding="utf-8"))
     except Exception:  # noqa: BLE001
         return []
-    return [r for r in rows if isinstance(r, dict) and r.get("trade_date")] if rows else []
+    rows = [r for r in rows if isinstance(r, dict) and r.get("trade_date")] if rows else []
+    # ★ 读盘时也要校验：历史缓存可能在本校验上线前就已写入坏值，
+    #   不清洗的话它们仍会被加载进内存并参与计算。
+    return _filter_rows(rows, code, where="read")
 
 
 def _write_disk(code: str, rows: list[dict]) -> None:
     try:
         DAILY_DIR.mkdir(parents=True, exist_ok=True)
-        _cache_path(code).write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        # ★ 落盘前最后一道闸：确保写入的永远只有合格数据。
+        #   这是"坏数据静默固化"的根治点 —— 一旦脏值进了缓存，
+        #   此后所有报告都会基于它计算，且没有任何地方会发现。
+        clean = _filter_rows(rows, code, where="write")
+        if len(clean) != len(rows):
+            print(f"[qc] {code} 落盘前剔除 {len(rows) - len(clean)} 行脏数据",
+                  file=sys.stderr)
+        _cache_path(code).write_text(json.dumps(clean, ensure_ascii=False),
+                                     encoding="utf-8")
     except Exception:  # noqa: BLE001
         pass
 
@@ -116,7 +230,7 @@ def _fetch_multi(pro, codes: list[str], start: str, end: str) -> dict[str, list[
             continue
         for rec in (df.to_dict("records") if len(df) else []):
             r = _norm_record(rec)
-            if r["ts_code"]:
+            if r["ts_code"] and _qc_keep(r, "fetch_multi"):
                 out.setdefault(r["ts_code"], []).append(r)
     for rows in out.values():
         rows.sort(key=lambda r: r["trade_date"])
@@ -134,7 +248,9 @@ def _fetch_by_day(pro, days: list[str], wanted: set[str]) -> dict[str, list[dict
         for rec in (df.to_dict("records") if len(df) else []):
             c = str(rec.get("ts_code") or "")
             if c in wanted:
-                out.setdefault(c, []).append(_norm_record(rec))
+                r = _norm_record(rec)
+                if _qc_keep(r, "fetch_by_day"):
+                    out.setdefault(c, []).append(r)
     for rows in out.values():
         rows.sort(key=lambda r: r["trade_date"])
     return out

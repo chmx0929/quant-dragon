@@ -134,6 +134,9 @@ E:/anaconda3/python.exe scripts/build_intraday_report.py --date 20260930
 # 生成项目审计 + 专家团会诊报告
 E:/anaconda3/python.exe scripts/build_audit_report.py
 
+# 日线缓存体检（--fix 清洗并备份）
+E:/anaconda3/python.exe scripts/check_data.py
+
 # 回归自检（不联网，约 2 秒；改完任何模块都建议跑一遍）
 E:/anaconda3/python.exe scripts/selftest.py
 ```
@@ -147,8 +150,50 @@ E:/anaconda3/python.exe scripts/selftest.py
 
 ---
 
-## 6. 设计纪律（不可违反）
+## 6. 数据质量闸门（2026-09-30 新增）
 
+`datahub/daily_history.py` 在**三个位置**校验 OHLC 合理性：
+
+| 位置 | 作用 |
+|---|---|
+| `_read_disk()` | 读缓存时清洗 —— 拦截本闸门上线前已写入的历史坏值 |
+| `_fetch_multi()` / `_fetch_by_day()` | 接口返回时清洗 —— 坏值不进入内存 |
+| `_write_disk()` | **落盘前最后一道闸** —— 确保写入的永远只有合格数据 |
+
+校验规则：`trade_date` 合法 → 四个价格均为正 → `low ≤ min(o,c) ≤ max(o,c) ≤ high`
+→ 涨跌幅在 ±11% 内。
+
+### ★ 关键设计决策：次新股豁免
+
+涨跌幅校验**只对上市满 5 个交易日后的行生效**（`_NEW_STOCK_GRACE = 5`）。
+
+原因来自实测：首次上线时发现 13 行"涨跌幅超限"，逐一核查后确认
+**全部是次新股上市首日的真实行情**——`001221` 首日 +418%（前收 15.43 是发行价）、
+`603382` 首日 +387%、`603232` 首日 +146%。这些行的 OHLC 关系完全自洽，
+只是次新股上市前 5 日不受 ±10% 涨跌幅限制。
+
+> 若不豁免，会把新股上市首日数据全部误删——而这些票恰恰可能出现在题材里。
+> 这是「校验规则本身制造 bug」的典型案例：**规则上线前必须先拿真实数据验一遍。**
+
+同理，接口返回路径传 `idx=None`（豁免涨跌幅校验）：因为该路径是「按票分组累积」，
+接口返回顺序不保证按日期升序，无法可靠判断某行是否为上市首日。
+
+### 巡检工具
+
+```bash
+# 只读体检（不改文件）
+E:/anaconda3/python.exe scripts/check_data.py
+
+# 体检并清洗（自动备份到 data/daily_backup_<时间戳>/）
+E:/anaconda3/python.exe scripts/check_data.py --fix
+```
+
+**当前状态（2026-09-30）**：487 个文件 / 110,841 行，**零脏数据**。
+闸门防的是未来，不是现在。
+
+---
+
+## 7. 设计纪律（不可违反）
 1. **fail-closed**：题材不在启动/发酵期 → 不给买入推荐。
 2. **盈亏比门槛 2.0**：不达标就标注「观望」+ 给出等待价位，不硬凑推荐。
 3. **无未来函数**：分组只用信号日及之前的信息。
@@ -162,7 +207,7 @@ E:/anaconda3/python.exe scripts/selftest.py
 
 ---
 
-## 7. 已知局限
+## 8. 已知局限
 
 - 回测用**不复权收盘价**计算相对收益，分红送转影响未剔除（买卖时点接近，影响小但不严格）。
 - 一字板判定用 `|open−high|/open ≤ 0.5%` 的近似口径，未使用逐笔封单数据。
@@ -183,6 +228,7 @@ E:/anaconda3/python.exe scripts/selftest.py
 - ★ **未做数据质量校验**：`data/daily/` 下 487 个缓存文件在写入前不校验 OHLC
   合理性。tushare 偶发的 0 价 / NaN 会被永久固化，并静默污染此后所有 ATR、
   支撑位、买区计算（系统不会报错，只会给出一个"看起来正常"的错误价格）。
+  → **已于 2026-09-30 修复**：见「8. 待办」P0-2 与「数据质量闸门」一节。
 - ★ **未做组合层风控**：只有个股级（盈亏比门槛、止损），没有板块敞口上限、
   没有资金曲线、没有最大回撤仿真。**「该投多少本金」这个问题目前无法回答。**
 - ★ **无实盘反馈闭环**：系统只输出建议，不记录执行结果。线上 `low_absorb`
@@ -191,15 +237,14 @@ E:/anaconda3/python.exe scripts/selftest.py
 
 ---
 
-## 8. 待办（按优先级，来源：2026-09-30 项目审计）
+## 9. 待办（按优先级，来源：2026-09-30 项目审计）
 
 完整审计报告见 `reports/project-audit-20260930.html`（10 项发现 + 六视角会诊 + 11 条行动）。
 
 **P0 — 立即**
-1. 初始化 git，**先写 `.gitignore` 再 init**：必须排除 `data/backtest/cache/`（602MB）、
-   `data/daily/`、`__pycache__/`、`logs/`。
-2. `datahub/daily_history.py` 的 `_write_disk()` 加 OHLC 校验：`close > 0` 且
-   `low ≤ min(open,close) ≤ max(open,close) ≤ high`，并校验涨跌幅不超过 ±11%。
+1. ~~初始化 git，**先写 `.gitignore` 再 init**：必须排除 `data/backtest/cache/`（602MB）、
+   `data/daily/`、`__pycache__/`、`logs/`。~~ ✅ **已完成（2026-09-30）**
+2. ~~`datahub/daily_history.py` 的 `_write_disk()` 加 OHLC 校验。~~ ✅ **已完成（2026-09-30）**
 
 **P1 — 本周**
 3. **把线上 `low_absorb` 的完整规则原样搬进回测重跑**。当前回测验的 B 组只有三条
@@ -221,7 +266,7 @@ E:/anaconda3/python.exe scripts/selftest.py
 
 ---
 
-## 9. 历史沿革
+## 10. 历史沿革
 
 - 第 1–3 轮：搭系统骨架、题材阶段判定、买卖点方案（详见 `.workbuddy/memory/`）。
 - 第 4 轮：分时买点模块（tushare 分钟级）+ 全样本 A/B 复核 + 限流器。
@@ -234,8 +279,13 @@ E:/anaconda3/python.exe scripts/selftest.py
   六个专业视角独立给出建议（量化方法论 / 工程架构 / 风控 / 实盘执行 / 数据工程 / 策略进化），
   汇总为 11 条优先级行动 → `reports/project-audit-20260930.html`。
   结论：无功能性缺陷（34 项自检全过），缺口集中在**工程基础设施**与**验证闭环**。
+- 第 7 轮·执行：**清完 P0 两项**。① `.gitignore` + `git init`，89 文件入库、
+  602MB 缓存零污染（首次提交 `2b06c6a`）+ `.gitattributes` 统一换行符；
+  ② `daily_history.py` 加三层 OHLC 数据质量闸门（读盘/接口/落盘），
+  新增 `scripts/check_data.py` 巡检工具。**关键发现：初版涨跌幅校验会误删次新股上市首日
+  数据（实测 +418% 是真实行情），故加 5 日豁免。** 自检 34 → 48 项。
 
-## 10. 审计修复记录（2026-09-30）
+## 11. 审计修复记录（2026-09-30）
 
 | # | 缺陷 | 影响 | 位置 |
 |---|---|---|---|
@@ -254,4 +304,5 @@ E:/anaconda3/python.exe scripts/selftest.py
 `build_evidence.py` 的导入即写盘副作用、板数分布的字符串排序、
 `stage.py` 的死代码。
 
-回归自检：`E:/anaconda3/python.exe scripts/selftest.py` → 34 项全部通过。
+回归自检：`E:/anaconda3/python.exe scripts/selftest.py` → 48 项全部通过。
+（原 34 项 → 2026-09-30 新增 14 项数据质量闸门测试）
