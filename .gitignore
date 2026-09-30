@@ -79,3 +79,4 @@ tmp/
 #   题材/涨停快照  data/limit_up/ data/concepts/ data/stages/
 #                 data/news/ data/levels/ data/intraday/ data/live/
 # ============================================================
+reports/_prev_playbook.json
