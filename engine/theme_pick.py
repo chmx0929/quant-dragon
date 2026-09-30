@@ -133,8 +133,12 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
             # ★ 两条选股路径，互为补充：
             #   路径A「低吸」= 买还没涨停的（实证更优，作为主推）
             #   路径B「龙头」= 板块内已有身位的强势股（作为备选）
-            la = find_low_absorb(th, date, top_n=top_candidates + 2)
-            la_cands = la.get("candidates", [])[:top_candidates]
+            # ★ 取票口径（2026-09-30 变更）：find_low_absorb 内部已用确定性抽样
+            #   取够 top_candidates 只，并**按 ts_code 升序**返回 —— 此处**不再切片**。
+            #   原先写的是 top_n=top_candidates+2 再 [:top_candidates]，
+            #   在多取 2 只后按代码序丢尾巴，等于按「沪/深」前缀做系统性剔除。
+            la = find_low_absorb(th, date, top_n=top_candidates)
+            la_cands = la.get("candidates", [])
             seen = set()
             for c in la_cands:
                 code = c["ts_code"]
@@ -168,9 +172,16 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
 
         out["themes"][th] = blk
 
-    # 排序：可买阶段 + 风险收益比优先 + 候选分
+    # 排序：风险收益比优先，同分按代码升序（确定性）。
+    #
+    # ★ 已移除 `candidate_score` 作为排序键（2026-09-30）。两个理由：
+    #   ① 组合层回测证实「按打分取 Top」是**负增量**（3 源 × 3 个 N 全为负且
+    #      随集中度单调恶化，见 reports/portfolio-20260930.html）；
+    #   ② 两条路径的 score **量纲不同**（低吸 score 与强势股 score 是两套打分），
+    #      混在一个 sort key 里比较本身就不成立。
+    #   `candidate_score` 字段保留在结果中，仅作解释信息。
     out["buy_recommendations"].sort(
-        key=lambda x: (-x["rr_ratio"], -x["candidate_score"]))
+        key=lambda x: (-x["rr_ratio"], x["ts_code"]))
     return out
 
 

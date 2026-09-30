@@ -51,6 +51,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from config.settings import DATA_DIR, MAIN_BOARD_PREFIX  # noqa: E402
+from quant.screen.sampling import stable_sample  # noqa: E402
 
 RESULT_DIR = DATA_DIR / "backtest"
 CACHE_DIR = RESULT_DIR / "cache"
@@ -122,17 +123,14 @@ def _stat(name: str, xs: list[float]) -> dict:
 
 
 def _stable_sample(pop, k: int) -> list[str]:
-    """确定性抽样：与进程哈希种子无关，且不偏向 ts_code 前缀。
+    """确定性抽样 —— 实现已抽到 `quant/screen/sampling.stable_sample`。
 
-    ★ 修正：原先写的是 `list(some_set)[:k]`。Python 的字符串哈希每进程随机化
-      （PYTHONHASHSEED），同一个 set 在不同运行里迭代顺序不同 ⇒ 每次回测抽到的子样本
-      都不一样，结论**不可复现**。这里用"按 sha1 稳定排序后取前 k 个"——可复现且无前缀偏差。
+    ★ 抽出去的原因：这段逻辑原先在本文件与 `backtest_ab_v2.py` 各写一份，
+      2026-09-30 线上 `low_absorb.py` 也需要第三份（改用抽样取票）。
+      三份实现必然漂移，而漂移的后果是**线上口径 ≠ 回测口径**。
+      保留本别名是为了不改动下方调用点，且自检会断言两者输出逐位一致。
     """
-    items = list(pop)
-    if len(items) <= k:
-        return sorted(items)
-    items.sort(key=lambda c: hashlib.sha1(str(c).encode("utf-8")).hexdigest())
-    return sorted(items[:k])
+    return stable_sample(pop, k)
 
 
 def load_market(pro, days: list[str]) -> dict:

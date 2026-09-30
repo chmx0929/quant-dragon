@@ -15,6 +15,25 @@
   5. 站上 MA20 或距 MA20 不超过 -3%（趋势未破坏或刚转好）
   6. 流通市值 30 亿以上（避免被小盘控盘）
   7. 主板非 ST
+
+★ 关于「取哪几只」（2026-09-30 重大变更）
+----------------------------------------
+本模块原先按 `score` 降序取前 `top_n` 只。**该做法已废弃**，依据：
+
+  1. P1 回测（`reports/p1-low-absorb-20260930.html`）：线上打分排序组 B2T vs 同规则
+     不排序组 B2，Welch t = **+1.43**，**无增量**。
+  2. 组合层回测（`reports/portfolio-20260930.html`）：把「按分数取 Top-N」放到
+     全局 Top-N 尺度上测，**3 个候选源 × 3 个 N 全部为负，且随集中度单调恶化**
+     （B0 Top5 −0.984pp / Top10 −0.977pp / Top20 −0.732pp）。
+     原因：打分由「放量倍数 / 涨幅位置 / 成交额 / 换手 / 距 MA20」构成，
+     **全是"已发生过的强势"的度量，在 5 日尺度上是反转信号**。
+
+现在改为 `quant.screen.sampling.stable_sample` 确定性抽样取票 ——
+**与 `scripts/backtest_ab_tx.py` 里被验证有效的 B2 组取票方式完全一致**
+（`for c in _stable_sample(cand2, per_theme_cap)`）。
+
+`score` 字段**保留但仅作解释标签**（说明"为什么这只票出现在结果里"），
+**不再参与选择**。`candidates` 按 ts_code 升序返回，便于人工核对与 diff。
 """
 from __future__ import annotations
 import json, sys
@@ -26,6 +45,7 @@ sys.path.insert(0, str(ROOT))
 from config.settings import DATA_DIR  # noqa: E402
 from datahub.daily_history import load_history  # noqa: E402
 from quant.limit_up.theme_ctx import build as build_ctx  # noqa: E402
+from quant.screen.sampling import stable_sample  # noqa: E402
 
 LEVEL_DIR = DATA_DIR / "levels"
 LEVEL_DIR.mkdir(parents=True, exist_ok=True)
@@ -151,10 +171,18 @@ def find_low_absorb(theme: str, date: str, top_n: int = 5) -> dict:
                         "ma20": round(ma20, 2), "dist_ma20_pct": round(dist_ma20, 2),
                         "close": round(last, 2)},
         })
-    out.sort(key=lambda x: -x["score"])
+    # ★ 取票改为确定性抽样（与已验证的 B2 组同口径），不再按 score 排序取 Top。
+    #   见模块 docstring「关于取哪几只」。score 仍保留在结果里，但只是解释标签。
+    qualified = sorted(c["ts_code"] for c in out)
+    picked = set(stable_sample(qualified, top_n))
+    out = sorted((c for c in out if c["ts_code"] in picked),
+                 key=lambda c: c["ts_code"])
     return {
         "theme": theme, "matched_index": {"code": ctx.ths_code, "name": ths_name},
-        "date": date, "candidates": out[:top_n],
+        "date": date, "candidates": out,
+        "total_qualified": len(qualified),
+        "selection": "stable_sample",       # 取票方式，便于审计与 diff
+        "score_used_for_selection": False,  # 显式声明：score 不参与选择
         "blocked_count": len(blocked), "blocked_sample": blocked[:5],
         "total_scanned": len(m),
     }
@@ -166,12 +194,15 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default="20260929")
     ap.add_argument("--themes", required=True)
-    ap.add_argument("--top", type=int, default=5)
+    ap.add_argument("--top", type=int, default=5,
+                    help="抽样取票数量（★ 不是「按分数取前 N」，见模块 docstring）")
     args = ap.parse_args()
     o = {}
     for th in [t.strip() for t in args.themes.split(",")]:
         o[th] = find_low_absorb(th, args.date, args.top)
         print(f"\n===== {th} 低吸候选 =====", file=sys.stderr)
+        print(f"  合格 {o[th].get('total_qualified', 0)} 只 → 抽样 {len(o[th]['candidates'])} 只"
+              f"（score 仅作解释标签，不参与选择）", file=sys.stderr)
         for c in o[th]["candidates"]:
             print(f"  {c['score']:5.1f} {c['name']:8s} {c['reason']}", file=sys.stderr)
     p = LEVEL_DIR / f"low_absorb_{args.date}.json"

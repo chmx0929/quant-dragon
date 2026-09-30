@@ -358,6 +358,74 @@ def _low_absorb_parity_checks() -> None:
         chk(f"LA 源码锁·{label}", got == expect, f"线上{got} vs 回测{expect}")
 
 
+def _sampling_checks() -> None:
+    """★ 抽样口径回归（2026-09-30 变更：三份实现合并为一份 + 线上改用抽样取票）。
+
+    背景：`_stable_sample` 原先在 `backtest_ab_v2.py` / `backtest_ab_tx.py` 各写一份，
+    本轮线上 `scripts/low_absorb.py` 也需要它（改用抽样取票），于是抽到
+    `quant/screen/sampling.stable_sample`。**委派必须零行为变化** —— 否则
+    已发布的回测数字（A/B/C 各组、全部 Welch t）会静默改变。故用逐位比对锁住。
+    """
+    import hashlib
+    import random
+
+    import scripts.backtest_ab_tx as TX
+    import scripts.backtest_ab_v2 as V2
+    from quant.screen.sampling import stable_sample as SS
+
+    def reference(pop, k: int) -> list[str]:
+        """抽取前的原始内联实现（逐字抄自改动前的 backtest_ab_tx.py）。"""
+        items = list(pop)
+        if len(items) <= k:
+            return sorted(items)
+        items.sort(key=lambda c: hashlib.sha1(str(c).encode("utf-8")).hexdigest())
+        return sorted(items[:k])
+
+    # 大池 + 多个 k，逐位比对「共享实现 == 原始内联实现」
+    pool = ["%06d.SH" % i for i in range(600000, 600400)] + \
+           ["%06d.SZ" % i for i in range(1, 401)]
+    all_same = True
+    for k in (1, 7, 50, 200, 799, 800, 801):
+        ref = reference(pool, k)
+        if not (SS(pool, k) == TX._stable_sample(pool, k)
+                == V2._stable_sample(pool, k) == ref):
+            all_same = False
+            break
+    chk("抽样·共享实现与原始内联实现逐位一致", all_same,
+        "" if all_same else "三处实现或与参考实现不一致")
+
+    # ★ 与输入顺序无关（这正是当初 `list(set)[:k]` 的 bug 面）
+    perm = list(pool)
+    random.Random(20260930).shuffle(perm)
+    chk("抽样·与输入顺序无关", SS(pool, 50) == SS(perm, 50))
+    chk("抽样·确定性（同输入同输出）", SS(pool, 50) == SS(pool, 50))
+
+    # 不偏向 ts_code 前缀（≈ 交易所）：池子沪 400 / 深 400，抽 400 只 → 期望 200 只沪市。
+    # 若退化成 `sorted(pool)[:400]`，会全部命中 000xxx 深市（SH=0），本断言立刻 FAIL。
+    picked = SS(pool, 400)
+    n_sh = sum(1 for c in picked if c.endswith(".SH"))
+    chk("抽样·不偏向交易所前缀（150~250 只）", 150 <= n_sh <= 250, f"SH={n_sh}/400")
+    chk("抽样·结果升序且无重复",
+        picked == sorted(picked) and len(set(picked)) == len(picked))
+    chk("抽样·k 不足时取全量", SS(["A", "B"], 5) == ["A", "B"])
+    chk("抽样·k 为 0 时返回空", SS(pool, 0) == [])
+
+    # ---- 源码锁：线上取票口径必须是抽样，不能回到「按分数取 Top」----
+    la_src = (ROOT / "scripts" / "low_absorb.py").read_text(encoding="utf-8")
+    chk("LA 源码锁·使用 stable_sample 取票",
+        "stable_sample(" in la_src and "from quant.screen.sampling import stable_sample" in la_src)
+    chk("LA 源码锁·已移除按分数排序取 Top",
+        "out.sort(key=lambda x: -x[\"score\"])" not in la_src)
+    chk("LA 源码锁·显式声明 score 不参与选择",
+        "score_used_for_selection" in la_src)
+
+    tp_src = (ROOT / "engine" / "theme_pick.py").read_text(encoding="utf-8")
+    chk("TP 源码锁·排序键不含 candidate_score",
+        "-x[\"candidate_score\"]" not in tp_src and "-x['candidate_score']" not in tp_src)
+    chk("TP 源码锁·不再对低吸候选二次切片",
+        "top_candidates + 2" not in tp_src)
+
+
 def _portfolio_checks() -> None:
     """★ 组合层（资金曲线）回归。
 
@@ -472,7 +540,7 @@ def main() -> int:
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
                _news_checks, _backtest_checks, _live_checks,
                _optimization_checks, _qc_checks, _low_absorb_parity_checks,
-               _portfolio_checks):
+               _sampling_checks, _portfolio_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

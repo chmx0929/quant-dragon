@@ -370,9 +370,14 @@ P1（<code>p1-low-absorb-*.html</code>）结论「低吸优于追涨，B2 vs A �
 <table>
   <thead><tr><th>优先级</th><th>动作</th><th>依据</th></tr></thead>
   <tbody>
-    <tr><td><span class="pill p-bad">立即</span></td>
-      <td><b>废弃「按分数排序取 Top-N」</b>，改为等权或随机取</td>
-      <td>三个候选源选股增量全为负（−0.98pp / −0.34pp / −0.31pp），且随 N 减小而恶化。</td></tr>
+    <tr><td><span class="pill p-ok">已落实</span></td>
+      <td><b>废弃「按分数排序取 Top-N」</b>，改为确定性抽样取 —— ✅ 2026-09-30 已上线</td>
+      <td>三个候选源选股增量全为负（−0.98pp / −0.36pp / −0.31pp），且随 N 减小而恶化。
+        <br>已改为 <code>quant/screen/sampling.stable_sample</code>（与已验证的 B2 组同口径）；
+        <code>low_absorb.py</code> 的 <code>score</code> 降为解释标签，
+        <code>theme_pick.py</code> 移除 <code>candidate_score</code> 排序键。
+        <br><b>代价</b>：候选清单看起来"没有道理"（score 低的可能排在前面）——
+        这是用「诚实的无序」换掉「虚假的优劣」。</td></tr>
     <tr><td><span class="pill p-ok">保留并强化</span></td>
       <td><b>保留环境开关</b>（仅在 up / range 开新仓）</td>
       <td>唯一大幅正向的旋钮（中位 +21.1pp），且机制清楚：不在无法判断时下注。</td></tr>

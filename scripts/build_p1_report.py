@@ -324,7 +324,11 @@ B2/B2T 是本文件内<b>按 <code>low_absorb.py</code> 逐条改写</b>的等�
   <li><b>一字板近似</b>：用 <code>|open−high|/open ≤ 0.5%</code> 近似判定一字板，未使用逐笔封单数据。</li>
   <li><b>滑点为常数</b>：统一 0.3%，未按个股流动性分档。</li>
   <li><b>样本量差异</b>：B2 的 n 比 B 少 {b.get("n", 0) - b2.get("n", 0):,}，比较结论时已用 Welch t（不假设等方差）而非朴素均值差。</li>
-  <li><b>无组合层</b>：本回测是「逐笔独立」统计，未做资金曲线、最大回撤、板块敞口上限仿真 —— <b>「该投多少本金」仍无法回答</b>。</li>
+  <li><b>无组合层</b> ✅ <b>已于 2026-09-30 补齐</b>：本回测是「逐笔独立」统计，
+    不代表资金账户收益。组合层仿真见 <code>reports/portfolio-20260930.html</code> ——
+    72 个配置里仅 3 个（4.2%）跑赢买入持有上证，中位亏 39.3%。
+    <b>逐笔的 +0.357% 在复利里消失了</b>（算术→几何的 σ²/2 拖累）。
+    看本报告结论时请务必对照那份报告。</li>
 </ul>
 
 <h2>六、行动建议 <span class="en">actions</span></h2>
@@ -334,15 +338,22 @@ B2/B2T 是本文件内<b>按 <code>low_absorb.py</code> 逐条改写</b>的等�
     <tr><td><span class="pill p-ok">保留</span></td>
       <td>继续用 <code>low_absorb</code> 作为主推路径</td>
       <td>strict 口径 t={t_a_b2:+.2f}，相对追涨停的优势经得起摩擦检验。</td></tr>
-    <tr><td><span class="pill p-bad">砍掉/降级</span></td>
-      <td>把 4 条增量约束从「硬门槛」降为「打分项」</td>
-      <td>t={t_b_b2:+.2f} 不显著，硬门槛只是缩样本。改为加分项可保留信息又不误杀。</td></tr>
-    <tr><td><span class="pill p-bad">砍掉</span></td>
-      <td>废弃当前打分函数的「排序取 Top」用法</td>
-      <td>t={t_b_b2t:+.2f}，打分对收益无区分度。要么重建因子，要么改为等权/随机。</td></tr>
-    <tr><td><span class="pill p-warn">下一步</span></td>
-      <td>补组合层风控（敞口上限 + 资金曲线 + 最大回撤）</td>
-      <td>扣成本后单笔期望 ≈ 0，<b>收益只能来自仓位管理与择时</b>，而这层目前完全缺失。</td></tr>
+    <tr><td><span class="pill p-ok">否掉</span></td>
+      <td>把 4 条增量约束从「硬门槛」降为「打分项」 —— <b>❌ 被数据否掉，不执行</b></td>
+      <td>本报告只看到 t={t_b_b2:+.2f} 不显著，据此建议降级。组合层回测
+        （<code>reports/portfolio-20260930.html</code>）把它实现为候选源 <b>B3</b> 后实测：
+        B3 最优 −2.6% <b>低于</b> B2 的 +1.8%，候选池从 6.3 万撑到 23.2 万。
+        <b>降级只是把劣质候选放进池子，而打分本身是负增量的。硬门槛保持原样。</b></td></tr>
+    <tr><td><span class="pill p-ok">已落实</span></td>
+      <td>废弃当前打分函数的「排序取 Top」用法 —— ✅ 2026-09-30 已上线</td>
+      <td>本报告看到 t={t_b_b2t:+.2f}（无区分度）；组合层进一步在<b>全局 Top-N 尺度</b>上
+        证实是<b>显著负增量</b>（3 源 × 3 个 N 全为负且随集中度单调恶化）。
+        已改为 <code>quant/screen/sampling.stable_sample</code> 确定性抽样取票
+        （与已验证的 B2 组同口径），<code>score</code> 降为解释标签。</td></tr>
+    <tr><td><span class="pill p-ok">已完成</span></td>
+      <td>补组合层风控（敞口上限 + 资金曲线 + 最大回撤）—— ✅ 2026-09-30 已完成</td>
+      <td>结果见 <code>reports/portfolio-20260930.html</code>：72 个配置里仅 3 个（4.2%）
+        跑赢买入持有上证（+29.31%），中位亏 39.3%。<b>当前形态不应投入真金。</b></td></tr>
     <tr><td><span class="pill p-info">再验证</span></td>
       <td>用「上行/下行」环境开关控制仓位</td>
       <td>分层显示 B2 在上行市 +0.277%、下行市 +0.850%，环境对绝对收益的影响大于规则本身。</td></tr>

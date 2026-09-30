@@ -8,6 +8,29 @@
     "date": "20260929",
     "candidates": [
       {
+        "ts_code": "002146.SZ",
+        "name": "荣盛发展",
+        "theme": "房地产",
+        "score": 3.9,
+        "reason": "温和放量1.4x、已有涨幅(次日需谨慎)、换手健康、站上MA20",
+        "tags": [
+          "温和放量1.4x",
+          "已有涨幅(次日需谨慎)",
+          "换手健康",
+          "站上MA20"
+        ],
+        "metrics": {
+          "pct_chg": 6.61,
+          "amount_yi": 4.83,
+          "circ_mv_yi": 50.4,
+          "turnover": 9.62,
+          "vol_ratio": 1.35,
+          "ma20": 1.2,
+          "dist_ma20_pct": 7.28,
+          "close": 1.29
+        }
+      },
+      {
         "ts_code": "600048.SH",
         "name": "保利发展",
         "theme": "房地产",
@@ -33,98 +56,32 @@
         }
       },
       {
-        "ts_code": "000006.SZ",
-        "name": "深振业A",
-        "theme": "房地产",
-        "score": 6.1,
-        "reason": "放量1.9x、温和上涨、换手健康、站上MA20",
-        "tags": [
-          "放量1.9x",
-          "温和上涨",
-          "换手健康",
-          "站上MA20"
-        ],
-        "metrics": {
-          "pct_chg": 4.1,
-          "amount_yi": 3.94,
-          "circ_mv_yi": 102.9,
-          "turnover": 3.88,
-          "vol_ratio": 1.89,
-          "ma20": 7.09,
-          "dist_ma20_pct": 7.5,
-          "close": 7.62
-        }
-      },
-      {
-        "ts_code": "600743.SH",
-        "name": "华远控股",
-        "theme": "房地产",
-        "score": 5.6,
-        "reason": "放量1.7x、温和上涨、换手健康、站上MA20",
-        "tags": [
-          "放量1.7x",
-          "温和上涨",
-          "换手健康",
-          "站上MA20"
-        ],
-        "metrics": {
-          "pct_chg": 4.35,
-          "amount_yi": 4.99,
-          "circ_mv_yi": 56.3,
-          "turnover": 9.1,
-          "vol_ratio": 1.68,
-          "ma20": 2.23,
-          "dist_ma20_pct": 7.41,
-          "close": 2.4
-        }
-      },
-      {
-        "ts_code": "600376.SH",
-        "name": "首开股份",
-        "theme": "房地产",
-        "score": 4.9,
-        "reason": "放量1.8x、已有涨幅(次日需谨慎)、换手健康、站上MA20",
-        "tags": [
-          "放量1.8x",
-          "已有涨幅(次日需谨慎)",
-          "换手健康",
-          "站上MA20"
-        ],
-        "metrics": {
-          "pct_chg": 6.94,
-          "amount_yi": 4.6,
-          "circ_mv_yi": 87.4,
-          "turnover": 5.33,
-          "vol_ratio": 1.76,
-          "ma20": 3.26,
-          "dist_ma20_pct": 4.07,
-          "close": 3.39
-        }
-      },
-      {
-        "ts_code": "002146.SZ",
-        "name": "荣盛发展",
+        "ts_code": "600266.SH",
+        "name": "城建发展",
         "theme": "房地产",
         "score": 3.9,
-        "reason": "温和放量1.4x、已有涨幅(次日需谨慎)、换手健康、站上MA20",
+        "reason": "温和放量1.5x、已有涨幅(次日需谨慎)、换手健康、站上MA20",
         "tags": [
-          "温和放量1.4x",
+          "温和放量1.5x",
           "已有涨幅(次日需谨慎)",
           "换手健康",
           "站上MA20"
         ],
         "metrics": {
-          "pct_chg": 6.61,
-          "amount_yi": 4.83,
-          "circ_mv_yi": 50.4,
-          "turnover": 9.62,
-          "vol_ratio": 1.35,
-          "ma20": 1.2,
-          "dist_ma20_pct": 7.28,
-          "close": 1.29
+          "pct_chg": 5.16,
+          "amount_yi": 3.53,
+          "circ_mv_yi": 93.0,
+          "turnover": 3.84,
+          "vol_ratio": 1.46,
+          "ma20": 4.26,
+          "dist_ma20_pct": 5.24,
+          "close": 4.48
         }
       }
     ],
+    "total_qualified": 6,
+    "selection": "stable_sample",
+    "score_used_for_selection": false,
     "blocked_count": 74,
     "blocked_sample": [
       {
@@ -182,6 +139,9 @@
         }
       }
     ],
+    "total_qualified": 1,
+    "selection": "stable_sample",
+    "score_used_for_selection": false,
     "blocked_count": 100,
     "blocked_sample": [
       {
@@ -262,6 +222,9 @@
         }
       }
     ],
+    "total_qualified": 2,
+    "selection": "stable_sample",
+    "score_used_for_selection": false,
     "blocked_count": 134,
     "blocked_sample": [
       {
