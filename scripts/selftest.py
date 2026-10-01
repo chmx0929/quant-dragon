@@ -1461,6 +1461,24 @@ def _audit_round2_checks() -> None:
             not _b.get("over_cap_pct"),
             f"keep_target_w={_b.get('keep_target_w_pct')}% vs {_b.get('cap_pct')}%")
 
+    # ---- ⑧ ★ 报告模板不得残留 Markdown 加粗字面量 ----
+    #    `**文字**` 是 Markdown 语法，**HTML 不会渲染它** ⇒ 交付件里原样显示星号。
+    #    实测 `playbook-20260930.html` 有 6 处（用户直接看到 `**同时**触发止损时…`）。
+    _bp = root / "build_playbook.py"
+    if _bp.exists():
+        _bs = _bp.read_text(encoding="utf-8")
+        chk("报告·存在 md_bold 转换（`**x**` → `<b>x</b>`）", "def md_bold" in _bs)
+        chk("报告·render 返回值经 md_bold（否则交付件显示字面星号）",
+            "return md_bold(_html)" in _bs)
+    chk("审计 Round2 报告脚本存在", (root / "build_audit_round2_report.py").exists())
+    _pbh = ROOT / "reports" / "playbook_20260930.html"
+    if _pbh.exists():
+        import re as _re2
+        _h = _re2.sub(r"<style>.*?</style>", "",
+                      _pbh.read_text(encoding="utf-8"), flags=_re2.S)
+        chk("★交付件（playbook HTML）无字面 Markdown 加粗",
+            not _re2.search(r"\*\*[^*\n]{1,60}\*\*", _h))
+
     # ---- ⑦ ★ 纪律锁：绝对收益必须带前视偏差免责 ----
     _rd = ROOT / "README.md"
     if _rd.exists():

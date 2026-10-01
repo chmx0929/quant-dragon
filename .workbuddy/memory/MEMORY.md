@@ -87,7 +87,7 @@
   总仓位上限/触发什么就不买 → `scripts/build_playbook.py` → `reports/playbook-<date>.html`。
 - **`--capital 0`（默认）= 不考虑本金**：只给价位与风险/收益距离，不输出股数金额（用户明确要求）。
 - 出报告前先跑 `scripts/check_freshness.py`。交付前 `present_files`。改任何模块后跑
-  `scripts/selftest.py`（当前 **381 项**）+ `scripts/smoke.py --date <date>`（**33 项**，端到端）。
+  `scripts/selftest.py`（当前 **384 项**）+ `scripts/smoke.py --date <date>`（**33 项**，端到端）。
 - ★★ **`config.settings.resolve_trade_date()` 返回的是元组 `(date, 来源说明)`，不是字符串**。
   必须 `date, src = resolve_trade_date(x)` 或 `resolve_trade_date(x)[0]`。
   2026-10-01 一天内踩了两次：`snapshot_members.py` 把元组拼进文件名

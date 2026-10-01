@@ -65,13 +65,13 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
   <div class="kicker">QUANT-DRAGON · 可执行交易计划书</div>
   <h1>买什么、什么价、亏多少、买多少</h1>
   <div class="sub">基准数据 <b>20260930 收盘</b>，节后首个交易日（休市 7 天）开始挂单。
-  所有价位由 <code>quant/screen/levels.py::compute_levels</code> 算出 —— 与回测**同一份代码**。</div>
+  所有价位由 <code>quant/screen/levels.py::compute_levels</code> 算出 —— 与回测<b>同一份代码</b>。</div>
   <div class="meta">
     <span><b>账户本金</b> ¥0</span>
     <span><b>环境档位</b> 防守</span>
     <span><b>最多并发</b> 10 笔</span>
     <span><b>总仓位上限</b> 50%</span>
-    <span><b>生成</b> 2026-10-01T14:12:45</span>
+    <span><b>生成</b> 2026-10-01T14:31:45</span>
   </div>
 </header>
 
@@ -85,13 +85,13 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
 <h2>零、动作摘要 <span class="en">do this</span></h2>
 <div class="grid g4"><div class="card"><div class="k">环境档位</div><div class="v">防守</div><div class="d">最多并发 <b>10</b> 笔、总仓位上限 <b>50%</b>。触发的防守条件：上证空头排列、长假休市 ≥ 5 天。</div></div><div class="card"><div class="k">可下单标的</div><div class="v">13 只</div><div class="d">清单共 13 只过闸门。<b>当前为「不考虑本金」口径（--capital 0，默认）</b>：只给价位与风险/收益距离，不输出股数与金额，故不显示「放不下 / 放得下」。</div></div><div class="card"><div class="k">清单目标仓位</div><div class="v">48%</div><div class="d">档位上限 50%；单笔权重上限 5%，按<b>目标权重</b>合计 48%（与本金无关）。<br>★ 并发上限 <b>10</b> 笔，清单 <b>13</b> 只→ 超 <b>3</b> 只。按止损距离升序（＝同样 1% 账户风险能放下更大仓位）取前 <b>10</b> 只，其余在表中标「超并发上限·放弃」。</div></div><div class="card"><div class="k">最坏情况亏损</div><div class="v">单笔 ≤27.2%</div><div class="d">不考虑本金 ⇒ 无金额口径。上表每行的「止损距离」即买入到止损占买入价的比例（最大 27.2%）；止损距离越小，同样风险预算能放的仓位越大。</div></div></div>
 <div class="note hot"><span class="t">节前最后一天（20260930）的动作</span>
-<b>不新增仓位。</b>理由不是统计结论，是机制：本策略的止损是**盘中触发**的，而
+<b>不新增仓位。</b>理由不是统计结论，是机制：本策略的止损是<b>盘中触发</b>的，而
 20260930 之后休市 7 天，这期间该保护完全失效 —— 持仓等于裸露 8 天的跳空风险。
 所以动作是：<b>已有持仓保留（不主动卖，因为卖出规则没触发）；新单全部等到下一个交易日再挂。</b>
 </div>
 
 <h2>一、环境闸门 —— 为什么是「防守」而不是满仓 <span class="en">position gate</span></h2>
-<div class="lead">规则写死在 <code>scripts/build_playbook.py::ENV_POLICY</code>，是**政策**不是拟合参数：
+<div class="lead">规则写死在 <code>scripts/build_playbook.py::ENV_POLICY</code>，是<b>政策</b>不是拟合参数：
 判据全部来自当日可复算的数据，换任何一天都能重跑出同一个答案。</div>
 <table><thead><tr><th>判据</th><th>结果</th><th>实测值</th></tr></thead><tbody><tr><td>上证空头排列</td><td><span class="pill p-bad">命中</span></td><td class="mono">收 3842.19 / MA20 3905.64（MA20 下行）</td></tr><tr><td>长假休市 ≥ 5 天</td><td><span class="pill p-bad">命中</span></td><td class="mono">距下一交易日休市 7 天</td></tr><tr><td>涨停家数环比减少</td><td><span class="pill p-bad">命中</span></td><td class="mono">51 → 48 家</td></tr><tr><td>最高板 ≥ 6（情绪高位）</td><td><span class="pill p-bad">命中</span></td><td class="mono">最高 7 板</td></tr></tbody></table><div class="note"><span class="t">判定</span>档位 <span class="pill p-bad">防守</span> → 最多并发 <b>10</b> 笔，总仓位上限 <b>50%</b>。（判据：任一「防守」条件命中即防守；否则看「高潮/缩量」是否命中定中性；全部未命中才进攻）</div>
 
@@ -121,9 +121,9 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
   <td>见执行清单</td></tr>
 <tr><td class="num">6</td><td>止损</td>
   <td class="mono">买区中值 − 6×ATR(14, Wilder)</td>
-  <td>灾难止损；结构位降级为**参考位**</td></tr>
+  <td>灾难止损；结构位降级为<b>参考位</b></td></tr>
 <tr><td class="num">7</td><td>止盈</td>
-  <td class="mono">买区中值 + 6×ATR，触及**一次性清仓**</td>
+  <td class="mono">买区中值 + 6×ATR，触及<b>一次性清仓</b></td>
   <td>两段式已在实测中劣于单段，故不分两段</td></tr>
 </tbody></table>
 <h3>本次题材闸门结果（20260930）</h3>
@@ -168,7 +168,7 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
 清单 13 只如果<b>同时</b>触发止损（大盘系统性下跌时会发生 —— 它们高度相关），
 合计亏损 <b>¥0</b>，
 约占账户 <b>0.00%</b>。
-"每笔只亏 1%" 在**相关性为 1** 的极端情形下会累加成 6%~7%。这就是为什么总仓位还要被档位压住。
+"每笔只亏 1%" 在<b>相关性为 1</b> 的极端情形下会累加成 6%~7%。这就是为什么总仓位还要被档位压住。
 </div>
 
 <h2>六、被过滤掉的 —— 为什么这几只不买 <span class="en">rejected</span></h2>
@@ -201,7 +201,7 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
 </div>
 
 <footer>
-  <span>quant-dragon · 交易计划书 · 数据日 20260930 · 生成 2026-10-01T14:12:45</span>
+  <span>quant-dragon · 交易计划书 · 数据日 20260930 · 生成 2026-10-01T14:31:45</span>
   <span>本页所有价位是<b>风险预算</b>，不是价格预测。不构成投资建议。</span>
 </footer>
 </div></body></html>

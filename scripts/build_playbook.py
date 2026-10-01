@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -40,6 +41,17 @@ from scripts.build_portfolio_report import CSS  # noqa: E402
 
 BACKTEST_DIR = DATA_DIR / "backtest"
 LADDER_DIR = DATA_DIR / "limit_up"
+
+# ★ Markdown 加粗 → HTML（2026-10-01 修）
+#   报告模板的说明文字沿用了 `**文字**` 这种 Markdown 写法，但 **HTML 不会渲染它** ——
+#   交付件里会原样显示星号（`playbook-20260930.html` 实测 6 处）。
+#   在 `render()` 返回前统一转一次：既能一次修掉存量，也能防止以后又写回 `**`。
+_BOLD_RE = re.compile(r"\*\*([^*\n]{1,80}?)\*\*")
+
+
+def md_bold(html: str) -> str:
+    """`**文字**` → `<b>文字</b>`（幂等：已是 `<b>` 的不受影响）。"""
+    return _BOLD_RE.sub(r"<b>\1</b>", html)
 
 # ============================================================ 环境政策（写死，不拟合）
 # 单笔风险预算：每笔交易最多亏掉账户的 1%。这条决定了单票仓位
@@ -577,7 +589,7 @@ def render(d: dict) -> str:
         f'<div class="card"><div class="k">{k}</div><div class="v">{v}</div>'
         f'<div class="d">{t}</div></div>' for k, v, t in grid)
 
-    return f"""<!DOCTYPE html>
+    _html = f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>交易计划书 · {date} 收盘生成，{nxt}执行</title>
@@ -729,6 +741,8 @@ def render(d: dict) -> str:
 </footer>
 </div></body></html>
 """
+    # ★ 统一把模板里的 `**加粗**` 转成 <b>（见 md_bold 说明）
+    return md_bold(_html)
 
 
 def _fmt_sweep() -> str:

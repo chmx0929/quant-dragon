@@ -1815,6 +1815,7 @@ A 跑赢上证 0/6、B 跑赢 1/6 ⇒ **组合层正增量仍无统计证据**�
 | 10 | plan 缓存**不含字段结构版本** | 改动 plan 字段后旧缓存静默命中 ⇒ 新逻辑变空操作（历史事故再现风险） | `backtest_plan_portfolio.PLAN_SCHEMA` |
 | 11 | ★★ `resolve_trade_date()` 返回**元组**却当字符串用（两处） | ① `snapshot_members.py` 产物名变成 `ths_('20260930', '用户指定').json` —— 它**已进每日任务**，不发现会天天产生垃圾文件且互不覆盖，PIT 历史作废；② `live_today.py` 的 `args.date` 变元组 ⇒ 报「未找到 <元组> 的候选池」 | `scripts/snapshot_members.py`、`scripts/live_today.py` |
 | 12 | `live_today.py::build(date="20260929")` 仍有硬编码默认值 | 纪律 13 仍有一处漏洞 | `scripts/live_today.py`（改为 `None` 走统一解析） |
+| 13 | ★ 报告模板用 `**加粗**`（Markdown 语法），**HTML 不渲染** | 交付件里**原样显示星号**（`playbook-20260930.html` 实测 6 处，用户直接看到 `清单 13 只**同时**触发止损时…`） | `scripts/build_playbook.py::md_bold`（统一转换 + selftest 防回归锁） |
 
 > **教训（新纪律 15 的由来）**：`selftest` 的「语法 + 导入通过」**完全抓不到**上面第 11 类错误 ——
 > 它只在**真正执行**时炸。⇒ **新增脚本必须真跑一次**（哪怕隔离目录 / 假参数），
@@ -1827,8 +1828,9 @@ A 跑赢上证 0/6、B 跑赢 1/6 ⇒ **组合层正增量仍无统计证据**�
 **新纪律**：§7 第 15~18 条（交付件口径自洽须机器校验 / 执行假设须显式检验且分清「算错」与「依赖什么」/
 无人值守任务须有心跳 / 无 PIT 时绝对收益降级为相对结论）。
 
-**回归自检**：`E:/anaconda3/python.exe scripts/selftest.py` → **381 项全部通过**
-（315 → 381，新增 66 项：budget 口径对齐 6 项、执行现实性开关 8 项、前视/过拟合审计 9 项、
+**回归自检**：`E:/anaconda3/python.exe scripts/selftest.py` → **384 项全部通过**
+（315 → 384，新增 69 项：budget 口径对齐 6 项、执行现实性开关 8 项、前视/过拟合审计 9 项、
 冒烟确定性锁 5 项、心跳漏跑判据 5 项、`resolve_trade_date` 元组解包锁 11 项、
-budget 产物冒烟 3 项、README 纪律锁 5 项，其余为脚本存在性与复用锁）。
+budget 产物冒烟 3 项、Markdown 加粗防回归 4 项、README 纪律锁 5 项，其余为脚本存在性与复用锁）。
 端到端冒烟：`E:/anaconda3/python.exe scripts/smoke.py --date 20260930` → **33 项全通过**。
+交付报告：`reports/audit-round2-20261001.html`（摘要 / 前视 / 过拟合 / 执行现实性 / 已知局限）。
