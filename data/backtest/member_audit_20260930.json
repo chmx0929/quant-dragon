@@ -1,0 +1,211 @@
+{
+  "window": {
+    "start": "20240101",
+    "end": "20260930"
+  },
+  "ths_member_has_pit_fields": false,
+  "ths_member_fields": [
+    "ts_code",
+    "con_code",
+    "con_name"
+  ],
+  "direct_evidence": {
+    "window_start": "20240101",
+    "n_themes": 40,
+    "n_members_total": 4158,
+    "n_listed_after_start": 102,
+    "unknown_list_date": 0,
+    "pct_listed_after_start": 2.45,
+    "top_themes": [
+      {
+        "theme": "新股与次新股",
+        "n": 41,
+        "n_listed_after_start": 41,
+        "pct": 100.0
+      },
+      {
+        "theme": "智能座舱",
+        "n": 92,
+        "n_listed_after_start": 6,
+        "pct": 6.52
+      },
+      {
+        "theme": "家用电器",
+        "n": 101,
+        "n_listed_after_start": 5,
+        "pct": 4.95
+      },
+      {
+        "theme": "参股银行",
+        "n": 172,
+        "n_listed_after_start": 8,
+        "pct": 4.65
+      },
+      {
+        "theme": "高铁",
+        "n": 97,
+        "n_listed_after_start": 4,
+        "pct": 4.12
+      },
+      {
+        "theme": "存储芯片",
+        "n": 73,
+        "n_listed_after_start": 3,
+        "pct": 4.11
+      },
+      {
+        "theme": "汽车芯片",
+        "n": 55,
+        "n_listed_after_start": 2,
+        "pct": 3.64
+      },
+      {
+        "theme": "中俄贸易概念",
+        "n": 111,
+        "n_listed_after_start": 4,
+        "pct": 3.6
+      },
+      {
+        "theme": "OLED",
+        "n": 67,
+        "n_listed_after_start": 2,
+        "pct": 2.99
+      },
+      {
+        "theme": "固废处理",
+        "n": 105,
+        "n_listed_after_start": 3,
+        "pct": 2.86
+      },
+      {
+        "theme": "共同富裕示范区",
+        "n": 138,
+        "n_listed_after_start": 3,
+        "pct": 2.17
+      },
+      {
+        "theme": "小金属概念",
+        "n": 138,
+        "n_listed_after_start": 3,
+        "pct": 2.17
+      }
+    ],
+    "sample_codes": [
+      "603341.SH(20240301)",
+      "001399.SZ(20260626)",
+      "603175.SH(20251024)",
+      "601033.SH(20240118)",
+      "001233.SZ(20251125)",
+      "001379.SZ(20240119)",
+      "001387.SZ(20240111)",
+      "001388.SZ(20250701)",
+      "603207.SH(20240826)",
+      "001246.SZ(20260930)",
+      "603194.SH(20241224)",
+      "603376.SH(20251106)",
+      "001391.SZ(20241230)",
+      "603082.SH(20240130)",
+      "603205.SH(20241107)",
+      "603207.SH(20240826)",
+      "603409.SH(20250304)",
+      "603418.SH(20250923)",
+      "001325.SZ(20251218)",
+      "001386.SZ(20251022)"
+    ]
+  },
+  "sw_churn_proxy": {
+    "n_industries": 25,
+    "span_years": 2.75,
+    "avg_churn_pct_in_window": 6.87,
+    "avg_annual_churn_pct": 2.5,
+    "top_churn": [
+      {
+        "code": "850142.SI",
+        "n": 13,
+        "changed_in_window": 4,
+        "churn_pct": 30.77
+      },
+      {
+        "code": "850172.SI",
+        "n": 13,
+        "changed_in_window": 3,
+        "churn_pct": 23.08
+      },
+      {
+        "code": "850338.SI",
+        "n": 18,
+        "changed_in_window": 4,
+        "churn_pct": 22.22
+      },
+      {
+        "code": "850324.SI",
+        "n": 27,
+        "changed_in_window": 5,
+        "churn_pct": 18.52
+      },
+      {
+        "code": "850181.SI",
+        "n": 16,
+        "changed_in_window": 2,
+        "churn_pct": 12.5
+      },
+      {
+        "code": "850113.SI",
+        "n": 9,
+        "changed_in_window": 1,
+        "churn_pct": 11.11
+      },
+      {
+        "code": "850323.SI",
+        "n": 21,
+        "changed_in_window": 2,
+        "churn_pct": 9.52
+      },
+      {
+        "code": "850382.SI",
+        "n": 11,
+        "changed_in_window": 1,
+        "churn_pct": 9.09
+      }
+    ],
+    "note": "申万 L3 为参照；同花顺概念通常更宽、换手更低 ⇒ 本值可视作上界参照"
+  },
+  "survivorship": {
+    "n_delisted_all_time": 339,
+    "n_delisted_in_window": 102,
+    "sample": [
+      "600290.SH(20240116)",
+      "002776.SZ(20240125)",
+      "000046.SZ(20240207)",
+      "002740.SZ(20240304)",
+      "002002.SZ(20240318)",
+      "603555.SH(20240329)",
+      "002089.SZ(20240418)",
+      "603603.SH(20240425)",
+      "000005.SZ(20240426)",
+      "002699.SZ(20240605)",
+      "000416.SZ(20240605)",
+      "600823.SH(20240614)",
+      "600306.SH(20240626)",
+      "600321.SH(20240627)",
+      "002087.SZ(20240628)"
+    ],
+    "note": "退市股在整个回测窗口内对 universe 完全不可见 ⇒ 幸存者偏差"
+  },
+  "conclusion": "★ 题材当前成分中 102/4158 （2.45%）的股票在回测起点后才上市 —— 这些股票在早期日期上「不可能」属于该题材，构成**可证明的前视偏差**（注意：这是**下界** —— 更早上市但后来才被纳入题材的成分，此法测不出）。另有 102 只股票在窗口内退市，对 universe 完全不可见。申万成分年化换手仅约 2.5% ⇒ 概念成分整体较稳定，偏差量级为**个位数百分比**，而非「全部失真」。",
+  "suspicious_themes": [
+    {
+      "theme": "新股与次新股",
+      "n": 41,
+      "n_listed_after_start": 41,
+      "pct": 100.0
+    }
+  ],
+  "action_items": [
+    "★ 立即：把 pct≥20% 的题材（如「新股与次新股」=100%）从回测 universe 剔除，它注入的是纯前视偏差",
+    "口径标注：把「绝对收益不可信」升级为「前视偏差 ≥ 2.45%（下界），量级个位数」",
+    "治未来：scripts/snapshot_members.py 每日快照（一年后即有真 PIT 数据）",
+    "治过去：改用申万 index_member（有 in_date/out_date）做可回溯的成分 source"
+  ],
+  "generated_at": "2026-10-01T13:46:28"
+}

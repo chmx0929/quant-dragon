@@ -71,7 +71,15 @@ ORDER_TTL = 3
 #   回测与线上若各写一个数，任何结论都无法映射到实际下单。
 MAX_HOLD = MAX_HOLD_DAYS
 WINDOW = 160
-PLAN_CACHE = CACHE_DIR / "plan_orders.pkl"
+PLAN_CACHE = CACHE_DIR / "plan_orders_s2.pkl"
+
+# ★ plan 结构版本（纪律 10「落盘派生物必须带口径指纹」）。
+#   **只要改动 plan 里放什么字段，就必须 +1** —— 否则旧缓存会静默命中，
+#   新逻辑读到缺字段的 plan 后**变成空操作而不报错**。
+#   本项目的历史事故：`plan_orders.pkl` 是「结构止损年代」写的，改代码后仍命中，
+#   结论从「全亏」翻到「全正」。
+#   v2（2026-10-01）：plan 增加 `buy_low` —— P2-H 的「价格穿透买区不成交」口径需要它。
+PLAN_SCHEMA = 2
 
 
 # ============================================================ 阶段一：候选 + 挂单价位
@@ -94,7 +102,7 @@ def _plan_cache_path(tp_mult: float | None, stop_mult: float | None,
     if tp_mult is None and stop_mult is None and not theme_sig:
         return PLAN_CACHE
     ts = f"_{theme_sig}" if theme_sig else ""
-    return CACHE_DIR / f"plan_g_{tp_mult}_{stop_mult}_pt{per_theme}{ts}.pkl"
+    return CACHE_DIR / f"plan_g_{tp_mult}_{stop_mult}_pt{per_theme}{ts}_s{PLAN_SCHEMA}.pkl"
 
 
 def build_plans(days: list[str], mkt: dict, lims: dict, th_members: dict,
@@ -184,6 +192,8 @@ def build_plans(days: list[str], mkt: dict, lims: dict, th_members: dict,
                     continue
                 plan[i].append({
                     "code": c, "theme": th_name, "buy_high": lv.buy_high,
+                    # ★ v2：buy_low 供 P2-H「价格穿透买区」口径使用
+                    "buy_low": lv.buy_low,
                     "stop": lv.stop_loss, "tp": lv.take_profit_1,
                     "atr": lv.atr, "entry_mid": lv.entry_mid,
                 })
@@ -208,6 +218,9 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
     equity_curve: list[float] = []
     trades: list[dict] = []
     rej = defaultdict(int)
+    # ★ P2-I：每笔成交的**参与率** = 名义金额 / 当日成交额（元）。
+    #   用来回答「这套策略能吃多大资金」，而不是靠拍脑袋。
+    parts: list[float] = []
 
     for k, d in enumerate(days):
         q = mkt.get(d, {})
@@ -275,6 +288,15 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
             if row["low"] > od["buy_high"]:
                 still_p.append(od)                 # 未触及买区
                 continue
+            # ★ P2-H（2026-10-01）：**价格穿透买区 ⇒ 不成交**（保守口径，默认关）。
+            #   原口径只要 low ≤ buy_high 就按 min(open, buy_high) 成交；
+            #   但当**开盘价已跌破整个买区**（open < buy_low）时，「低吸」的前提
+            #   （回踩到买区不破）已经失效 —— 真实执行者会弃单，而不是抄一个
+            #   正在崩塌的价。所以原口径在这一类日子上系统性偏乐观。
+            if (cfg.get("fill_no_penetrate") and row["open"] > 0
+                    and od.get("buy_low") and row["open"] < od["buy_low"]):
+                rej["penetrated"] += 1
+                continue
             fill = min(row["open"], od["buy_high"]) if row["open"] > 0 else od["buy_high"]
             theme_n = sum(1 for p in positions if p["theme"] == od["theme"])
             if theme_n >= cfg["per_theme"]:
@@ -285,6 +307,17 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
                 for p in positions)
             alloc = min(cash, cur_equity / cfg["max_pos"]) if cur_equity > 0 else 0.0
             shares = math.floor(alloc / (fill * (1 + BUY_FEE)) / 100) * 100
+            # ★ P2-I（2026-10-01）：**容量约束** —— 单笔名义金额不得超过
+            #   当日成交额 × capacity_pct。tushare daily.amount 单位是**千元**，
+            #   故成交额（元）= amount × 1000。
+            #   默认 None = 不钳制（只为量化容量上界，不改变主口径数字）。
+            day_amt_yuan = float(row.get("amount") or 0) * 1000.0
+            if cfg.get("capacity_pct") and day_amt_yuan > 0:
+                cap_notional = day_amt_yuan * float(cfg["capacity_pct"])
+                cap_shares = math.floor(cap_notional / (fill * (1 + BUY_FEE)) / 100) * 100
+                if cap_shares < shares:
+                    rej["capacity_clipped"] += 1
+                    shares = cap_shares
             if shares <= 0:
                 rej["no_cash"] += 1
                 continue
@@ -299,6 +332,8 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
                 continue
             cash -= cost
             held.add(od["code"])
+            if day_amt_yuan > 0:
+                parts.append(shares * fill / day_amt_yuan)
             positions.append({"code": od["code"], "theme": od["theme"],
                               "shares": shares, "cost": cost, "entry_px": fill,
                               "entry_idx": k, "stop": od["stop"], "tp": od["tp"],
@@ -349,9 +384,33 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
         "hold_mean_days": round(statistics.mean([t["hold"] for t in trades]), 1) if trades else 0.0,
         "by_reason": dict(by_reason),
         "rejects": dict(rej),
+        "participation": _part_stats(parts),
         "equity_curve": [round(x, 2) for x in equity_curve],
         "dates": list(days),
     }
+
+
+def _part_stats(parts: list[float]) -> dict:
+    """参与率分布（P2-I）。参与率 = 单笔名义金额 / 当日成交额。
+
+    ★ 这是**策略容量的直接度量**：若中位参与率是 p，则想再放大 k 倍资金、
+      仍把参与率压在 1% 以内，容量上界 ≈ 当前本金 × (0.01 / p)。
+      比「拍一个金额上限」诚实得多。
+    """
+    if not parts:
+        return {"n": 0}
+    s = sorted(parts)
+
+    def q(f):
+        i = min(len(s) - 1, max(0, int(round(f * (len(s) - 1)))))
+        return s[i]
+
+    return {"n": len(s),
+            "p50_pct": round(q(0.50) * 100, 4),
+            "p90_pct": round(q(0.90) * 100, 4),
+            "p99_pct": round(q(0.99) * 100, 4),
+            "max_pct": round(s[-1] * 100, 4),
+            "mean_pct": round(statistics.mean(s) * 100, 4)}
 
 
 def default_cfgs() -> list[dict]:

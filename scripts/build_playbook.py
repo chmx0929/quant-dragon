@@ -228,6 +228,58 @@ def build_orders(pick: dict, env_info: dict, capital: float) -> dict:
     return {"rows": rows, "dropped": dropped, "themes": themes_summary}
 
 
+# ============================================================ 预算对齐（2026-10-01）
+def compute_budget(gate: dict, orders: dict, capital: float) -> dict:
+    """★ 把「档位上限」与「清单实际规模」摊开对齐 —— `scripts/smoke.py` 抓到的交付缺陷。
+
+    为什么必须有这一层
+    ------------------
+    `ENV_POLICY` 的 `(max_pos, cap_pct)` 是一对**同义约束**：
+    单笔权重上限固定 `100/20 = 5%`（见 `build_orders` 的 `w_cap`），
+    于是 `max_pos × 5% ≡ cap_pct`（20×5=100 / 14×5=70 / 10×5=50）。
+    但 `build_orders` **不过滤候选数**，报告头部却宣称「最多并发 max_pos 笔」；
+    更要命的是默认的 `--capital 0` 模式下 `w_pct` 恒为 0，
+    报告于是输出「清单合计 0% → 未触顶 → 按清单全下」——
+    在「清单 13 只、档位上限 10 笔」时这是**自相矛盾**（2026-09-30 实际发生过）。
+
+    本函数只做口径对齐，**不改 `orders.rows`**（故不影响回测与实盘结算），
+    给出机器可校验的结论，供报告文案与 `scripts/smoke.py` 共用。
+    截断顺序**复用 `rows` 既有的优先级排序键**（`risk_pct` 升序、同值按 `ts_code`）——
+    即「同样 1% 账户风险能放下更大仓位」的资金效率序，不是收益预测。
+    """
+    rows = orders.get("rows") or []
+    n = len(rows)
+    max_pos = int(gate.get("max_pos") or 0)
+    cap_pct = float(gate.get("cap_pct") or 0)
+    per_cap = round(100.0 / ENV_POLICY["attack"][0], 2)
+    over = bool(max_pos > 0 and n > max_pos)
+    keep_n = min(n, max_pos) if max_pos > 0 else n
+    keep, drop = rows[:keep_n], rows[keep_n:]
+
+    def _sum_w(rs: list[dict]) -> float:
+        # ★ 必须用 w_target_pct（目标权重，与本金无关）——
+        #   w_pct 在 --capital 0 时恒为 0，拿它求和必然得出「未触顶」的错误结论。
+        return round(sum(float(r.get("w_target_pct") or 0) for r in rs), 2)
+
+    return {
+        "per_pos_cap_pct": per_cap,
+        "n_candidates": n,
+        "max_pos": max_pos,
+        "cap_pct": cap_pct,
+        "over_max_pos": over,
+        "keep_n": keep_n,
+        "drop_n": n - keep_n,
+        "keep_codes": [r.get("ts_code") for r in keep],
+        "drop_codes": [r.get("ts_code") for r in drop],
+        "total_target_w_pct": _sum_w(rows),
+        "keep_target_w_pct": _sum_w(keep),
+        # ★ 超上限的判据用「截断后」的目标权重 —— 截断本身就是化解手段，
+        #   用未截断的合计去判会永远为真、失去意义。
+        "over_cap_pct": bool(cap_pct > 0 and _sum_w(keep) > cap_pct),
+        "capital_considered": bool(capital and capital > 0),
+    }
+
+
 # ============================================================ 数据新鲜度门
 def _freshness_check(date: str, pick: dict) -> dict:
     """核对三类派生物的数据终点是否 ≥ 目标交易日。
@@ -306,18 +358,36 @@ def _fmt_gate(g: dict) -> str:
             f'全部未命中才进攻）</div>')
 
 
-def _fmt_orders(o: dict, capital: float) -> str:
+def _fmt_orders(o: dict, capital: float, budget: dict | None = None) -> str:
+    b = budget or {}
+    cap_considered = bool(capital and capital > 0)
+    drop_codes = set(b.get("drop_codes") or [])
     rows = []
     for i, r in enumerate(o["rows"], 1):
-        if capital and capital > 0 and r["shares"] <= 0:
+        if not cap_considered:
+            # ★ 默认 --capital 0：不按本金算股数，shares/w_pct 恒为 0。
+            #   这里若照旧显示「0 股 ¥0（0.0%）」会读成「放不下」，
+            #   实际是「用户选择不考虑本金」。改用目标权重 + 1 手所需本金。
+            note = (f'<span class="pill p-info">目标 {r["w_target_pct"]:.1f}%</span> '
+                    f'1 手需 ≥ ¥{r["need_capital"]:,.0f}')
+        elif r["shares"] <= 0:
             note = (f'<span class="pill p-mute">1 手即超仓</span> '
                     f'需本金 ≥ ¥{r["need_capital"]:,.0f}')
         else:
             note = (f'<span class="pill p-info">{r["shares"]} 股</span> '
                     f'¥{r["amount"]:,.0f}（{r["w_pct"]:.1f}%）')
+        if r["ts_code"] in drop_codes:
+            note += ' <span class="pill p-bad">超并发上限·放弃</span>'
         zone = (f'{r["buy_low"]} ~ {r["buy_high"]}'
                 + ('　<span class="pill p-warn">整段在现价上方</span>'
                    if r["buy_low"] > r["last_close"] else ''))
+        if cap_considered:
+            loss_cell = (f'¥{r["loss_at_stop"]:,.0f}<br>'
+                         f'<span style="font-size:11px">账户 {r["loss_pct_of_acct"]:.2f}%</span>')
+        else:
+            # 本金=0 ⇒ 金额口径无意义，如实留空而不是写 ¥0
+            loss_cell = ('<span style="color:#6e7681">—</span><br>'
+                         '<span style="font-size:11px">不考虑本金</span>')
         rows.append(
             f'<tr><td class="num">{i}</td>'
             f'<td><b>{r["name"]}</b><div class="mono" style="color:#6e7681">{r["ts_code"]}</div></td>'
@@ -329,8 +399,7 @@ def _fmt_orders(o: dict, capital: float) -> str:
             f'<td class="num">{r["risk_pct"]:.1f}%</td>'
             f'<td class="num">{r["reward_pct"]:.1f}%</td>'
             f'<td>{note}</td>'
-            f'<td class="num" style="color:#8b949e">¥{r["loss_at_stop"]:,.0f}<br>'
-            f'<span style="font-size:11px">账户 {r["loss_pct_of_acct"]:.2f}%</span></td></tr>')
+            f'<td class="num" style="color:#8b949e">{loss_cell}</td></tr>')
     return ('<table><thead><tr><th>#</th><th>标的</th><th>题材/阶段</th><th>现价</th>'
             '<th>买区（在 buy_high 挂限价）</th><th>止损</th><th>止盈</th>'
             '<th>止损距离</th><th>止盈距离</th><th>下单</th><th>触发止损的亏损</th>'
@@ -442,16 +511,56 @@ def _fmt_dropped(o: dict) -> str:
 
 def render(d: dict) -> str:
     g, o, capital = d["gate"], d["orders"], d["capital"]
+    b = d.get("budget") or compute_budget(g, o, capital)
     env = g["env"] or {}
     ov, pv = g["ladder"]["today"], g["ladder"]["prev"]
     tier_cn = {"attack": "进攻", "neutral": "中性", "defend": "防守"}[g["tier"]]
-    n_ok = len([r for r in o["rows"] if r["shares"] > 0])
-    tot_w = sum(r["w_pct"] for r in o["rows"])
-    tot_loss = sum(r["loss_at_stop"] for r in o["rows"])
-    tot_loss_pct = sum(r["loss_pct_of_acct"] for r in o["rows"])
+    rows = o["rows"]
+    cap_considered = bool(b.get("capital_considered"))
+    # ★ --capital 0 是**默认**口径：此时 shares / w_pct 恒为 0，
+    #   把 0 当「1 手即超仓」或「未触顶」都错。改走目标权重口径。
+    n_ok = len([r for r in rows if r["shares"] > 0]) if cap_considered else len(rows)
+    tot_w = (sum(r["w_pct"] for r in rows) if cap_considered
+             else float(b.get("keep_target_w_pct") or 0))
+    tot_loss = sum(r["loss_at_stop"] for r in rows)
+    tot_loss_pct = sum(r["loss_pct_of_acct"] for r in rows)
+    over_pos = bool(b.get("over_max_pos"))
+    max_risk = max((float(r.get("risk_pct") or 0) for r in rows), default=0.0)
     gap = g["gap"]
     nxt = "节后首个交易日"
     date = d["date"]
+
+    if over_pos:
+        budget_note = (f'<br>★ 并发上限 <b>{b["max_pos"]}</b> 笔，清单 <b>{b["n_candidates"]}</b> 只'
+                       f'→ 超 <b>{b["drop_n"]}</b> 只。按止损距离升序'
+                       f'（＝同样 1% 账户风险能放下更大仓位）取前 <b>{b["keep_n"]}</b> 只，'
+                       f'其余在表中标「超并发上限·放弃」。')
+    else:
+        budget_note = ''
+    if cap_considered:
+        stand_v, stand_d = (f'{n_ok} 只',
+                            f'清单共 {len(rows)} 只过闸门，其中 {len(rows) - n_ok} 只'
+                            f'因最小 1 手超过单笔仓位放不下（需要更大本金）。')
+        w_v, w_d = (f'{tot_w:.0f}%',
+                    f'档位上限 {g["cap_pct"]:.0f}%，清单合计 {tot_w:.0f}%'
+                    f'{"，未触顶 → 按清单全下" if tot_w <= g["cap_pct"] else "，已超上限 → 需按优先级截断"}。'
+                    f'{budget_note}')
+        loss_v, loss_d = (f'−{tot_loss_pct:.1f}%',
+                          f'清单 {len(rows)} 只**同时**触发止损时合计亏 ¥{tot_loss:,.0f}。'
+                          f'这是相关性=1 的极端情形，不是期望值。')
+    else:
+        stand_v, stand_d = (f'{n_ok} 只',
+                            f'清单共 {len(rows)} 只过闸门。<b>当前为「不考虑本金」口径'
+                            f'（--capital 0，默认）</b>：只给价位与风险/收益距离，'
+                            f'不输出股数与金额，故不显示「放不下 / 放得下」。')
+        w_v, w_d = (f'{tot_w:.0f}%',
+                    f'档位上限 {g["cap_pct"]:.0f}%；单笔权重上限 '
+                    f'{b["per_pos_cap_pct"]:.0f}%，按<b>目标权重</b>合计 {tot_w:.0f}%'
+                    f'（与本金无关）。{budget_note}')
+        loss_v, loss_d = (f'单笔 ≤{max_risk:.1f}%',
+                          f'不考虑本金 ⇒ 无金额口径。上表每行的「止损距离」即'
+                          f'买入到止损占买入价的比例（最大 {max_risk:.1f}%）；'
+                          f'止损距离越小，同样风险预算能放的仓位越大。')
 
     grid = [
         ("环境档位", f'{tier_cn}',
@@ -460,15 +569,9 @@ def render(d: dict) -> str:
          "、".join(c["name"] for c in g["checks"]
                    if c["hit"] and c["name"] in ("上证空头排列", "长假休市 ≥ 5 天")) +
          "。"),
-        ("可下单标的", f'{n_ok} 只',
-         f'清单共 {len(o["rows"])} 只过闸门，其中 {len(o["rows"]) - n_ok} 只'
-         f'因最小 1 手超过单笔仓位放不下（需要更大本金）。'),
-        ("清单合计仓位", f'{tot_w:.0f}%',
-         f'档位上限 {g["cap_pct"]:.0f}%，清单合计 {tot_w:.0f}%'
-         f'{"，未触顶 → 按清单全下" if tot_w <= g["cap_pct"] else "，已超上限 → 需按优先级截断"}。'),
-        ("最坏情况亏损", f'−{tot_loss_pct:.1f}%',
-         f'清单 {len(o["rows"])} 只**同时**触发止损时合计亏 ¥{tot_loss:,.0f}。'
-         f'这是相关性=1 的极端情形，不是期望值。'),
+        ("可下单标的", stand_v, stand_d),
+        ("清单目标仓位", w_v, w_d),
+        ("最坏情况亏损", loss_v, loss_d),
     ]
     cards = "".join(
         f'<div class="card"><div class="k">{k}</div><div class="v">{v}</div>'
@@ -557,7 +660,7 @@ def render(d: dict) -> str:
 否则等回踩到 buy_high 才成交。<b>挂不到就不成交</b>（回测实测成交率 66.9%，这是挂单口径的真实代价）。<br>
 一字涨停挂不进、当日成交额低于 5000 万元不顺延、停牌顺延。
 </div>
-{_fmt_orders(o, capital)}
+{_fmt_orders(o, capital, b)}
 
 <h2>四、卖出规则 —— 三个条件，先触发先执行 <span class="en">exit</span></h2>
 <table><thead><tr><th>优先级</th><th>条件</th><th>动作</th><th>说明</th></tr></thead><tbody>
@@ -744,6 +847,9 @@ def main() -> int:
     orders = build_orders(pick, gate, args.capital)
 
     out = {"date": date, "capital": args.capital, "gate": gate, "orders": orders,
+           # ★ 预算对齐层（2026-10-01）：单独成块，不改 orders.rows，
+           #   故不影响回测口径与实盘结算（settle_playbook 只读 orders.rows 的价位字段）。
+           "budget": compute_budget(gate, orders, args.capital),
            "generated_at": datetime.now().isoformat(timespec="seconds")}
     p = REPORT_DIR / f"playbook_{date}.json"
     p.write_text(json.dumps(out, ensure_ascii=False, indent=2, default=str),

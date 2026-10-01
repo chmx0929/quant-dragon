@@ -42,7 +42,7 @@ import scripts.backtest_ab_tx as TX  # noqa: E402
 import scripts.backtest_orderflow as OF  # noqa: E402
 import scripts.backtest_plan_portfolio as PP  # noqa: E402
 import scripts.backtest_portfolio as PF  # noqa: E402
-from config.settings import DATA_DIR  # noqa: E402
+from config.settings import DATA_DIR, latest_trade_date  # noqa: E402
 
 RESULT_DIR = DATA_DIR / "backtest"
 
@@ -212,12 +212,19 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default="20240101")
-    ap.add_argument("--end", default="20260930")
+    ap.add_argument("--end", default=None,
+                    help="不传则取最近一个已完成交易日")
     ap.add_argument("--news-dir", default="data/news/backfill")
     ap.add_argument("--geom", default="6.0,6.0,120")
     ap.add_argument("--pool", type=int, default=1)
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
+
+    # ★ 不硬编码回测终点（纪律 13）
+    args.end = args.end or latest_trade_date()
+    if not args.end:
+        print("[dyn] 无法确定交易日，请显式传 --end", file=sys.stderr)
+        return 1
 
     tp, stop, mh = [float(x) if x != "None" else None for x in args.geom.split(",")]
     mh = int(mh)

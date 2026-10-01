@@ -63,6 +63,20 @@
       `_NOT_SETTLED` **必须并入 `has_expect`**。
     - ⚠️ **`DOMAIN_MAP` 触发词必须排除「常规操作」**（每日逆回购 ≠ 货币宽松，曾 221/241 天误触发）；
       `_FOREIGN_SUBJECTS` 需覆盖境外央行（已补 15 个）。
+15. **★ 交付件口径自洽必须机器校验**（2026-10-01）：单元自检再多也抓不到跨模块矛盾。
+    `scripts/smoke.py` 用**冻结产物**做端到端断言 + **确定性锁**（离线重算 `build_orders`
+    与冻结 JSON 逐位比对）。**首次运行就抓到交付件自我矛盾**（见 §3）。
+16. **★ 执行假设必须显式检验，且分清「我算错了」与「我依赖什么」**：任何收益数字都建立在
+    一组成交假设上。`scripts/backtest_exec_reality.py` 给 V0~V4 五变体。
+    **表述纪律**：缺省口径若机制上成立，就不能写成「偏乐观」，要写成「收益来源被定位」。
+17. **★ 无人值守任务必须有心跳与失败告警**：最危险的失败是**静默失败**与**漏跑**。
+    判据是「每步是否被显式登记为 ok」，不是「文件是否存在」。
+    `scripts/daily_guard.py`（`--begin` / `--step ok|fail|skip` / `--check`，退出码 1 = 需告警）。
+    ⚠️ 本机 Agent 邮箱**未开通** ⇒ 邮件降级为 ALERT 行 + `data/live/ALERTS.md`。
+18. **★ 回测 universe 无 point-in-time ⇒ 绝对收益一律降级为相对结论**：`ths_member`
+    **无 in_date/out_date**，用当前成分套历史（下界 2.45%）。对外数字必须带免责。
+    **改 plan/缓存内容必须同时改指纹**：`backtest_plan_portfolio.PLAN_SCHEMA` 必须 +1
+    （已从 1 → 2，因为 plan 新增 `buy_low`），否则旧缓存静默命中、新逻辑变**空操作**。
 
 ## 3. 交付约定
 
@@ -73,7 +87,19 @@
   总仓位上限/触发什么就不买 → `scripts/build_playbook.py` → `reports/playbook-<date>.html`。
 - **`--capital 0`（默认）= 不考虑本金**：只给价位与风险/收益距离，不输出股数金额（用户明确要求）。
 - 出报告前先跑 `scripts/check_freshness.py`。交付前 `present_files`。改任何模块后跑
-  `scripts/selftest.py`（当前 **315 项**）。
+  `scripts/selftest.py`（当前 **381 项**）+ `scripts/smoke.py --date <date>`（**33 项**，端到端）。
+- ★★ **`config.settings.resolve_trade_date()` 返回的是元组 `(date, 来源说明)`，不是字符串**。
+  必须 `date, src = resolve_trade_date(x)` 或 `resolve_trade_date(x)[0]`。
+  2026-10-01 一天内踩了两次：`snapshot_members.py` 把元组拼进文件名
+  （`ths_('20260930', '用户指定').json`，**已进每日任务 ⇒ 会天天产生垃圾文件且互不覆盖**）、
+  `live_today.py` 把元组塞进 `args.date`（报「未找到 <元组> 的候选池」）。
+  ⚠️ **「语法+导入通过」抓不到这类错误，只在真正执行时炸** ⇒ **新增脚本必须真跑一次**；
+  selftest 已加锁（合法写法只有元组解包与 `[0]` 两种，覆盖 11 个脚本）。
+- ★ **交付件里「上限」与「清单规模」必须显式对齐**（2026-10-01 事故）：默认 `--capital 0` 下
+  `orders.rows[].w_pct` **恒为 0** ⇒ 报告曾输出「清单合计 0% → 未触顶 → 按清单全下」，
+  而头部写「最多并发 10 笔」、清单 13 行。修法是 `build_playbook.compute_budget()` →
+  playbook JSON 的 `budget` 块，**报告文案与 smoke 共用同一份判据**。`orders.rows` 不动
+  （故结算与回测不受影响）。
 
 ## 4. 关键结论锚点（改前先看依据）
 
@@ -88,10 +114,26 @@
   - 滚动 12 月窗口：主路径 **22/22 为正**（最差 +13.69%、中位 +54.38%）。
   - **不推翻**「不存在最优几何」，只是在既有几何下选池与仓位。
   - **★ 全窗口同源（398/666 日有政策消息）与部分同源结果完全一致** ⇒ 结论对消息覆盖率不敏感。
+  - ★★ **收益高度依赖「接飞刀」**（P2-H，2026-10-01）：110 次成交中 **46 次（42%）** 发生在
+    **开盘跳空跌破整个买区**（`open < buy_low`）的日子。剔除后 **+146.74% → +56.31%
+    （Δ −90.43pp）**、回撤 16.63% → **33.09%**、胜率 68.0% → 59.2%。
+    ⚠️ **表述纪律**：原口径**不算错**（买单是前一交易日预挂的可成交限价单，跳空低开会以开盘价成交），
+    正确说法是「**收益来源被定位：依赖接飞刀**」，**不是**「原口径偏乐观」。
+  - **策略容量 ≈ ¥1,546 万**（P2-I）：¥100 万参与率中位 0.0647%、max 0.239%；
+    ¥1000 万中位 0.655%；按「参与率 ≤1%」反推。¥1000 万硬钳制 1%（32 笔）⇒ −9.77pp，
+    回撤几乎不变 ⇒ 千万级不是主要约束。
+- ★★ **过拟合检验**（P0-C）：**PBO = 0.184**（<0.2 ⇒ **选参过程稳健**）但 **DSR ≈ 0.0**
+  且对 N 稳健（`{3: 0.349, 8: 0.009, 20: 0.0001, 96: 0.0}`）⇒ **不显著，无法排除「选择是运气」**。
+  纯量价对照一致（PBO 0.159）。⇒ **不宣称统计显著**，选型依据是结构稳健 + 人工风险偏好。
 - ★★ **组合层动态仓位全部是负增量**（P2-6）：状态映射 20/10/5 = +53.31%、二值 20/5 = +57.31%、
   反向 5/10/20 = +20.09%，**全部远低于固定 10 的 +146.74%**，回撤全面恶化、胜率 68%→56~57%。
   ⇒ §2.9 `ENV_POLICY`（进攻20/中性14/防守10）是**人工风险偏好，未经回测证明**。
-- ⚠️ **成分股前视偏差**（`ths_member` 用当前成分套历史）⇒ **绝对收益不可信，只用相对结论**。
+- ⚠️ **成分股前视偏差 — 已量化**（P0-A/B）：`ths_member` 字段只有 `ts_code/con_code/con_name`
+  ⇒ **无 in_date/out_date ⇒ 同花顺概念无法 PIT**（申万 `index_member` / `index_member_all` 有，可 PIT）。
+  40 题材 / 4158 成员中 **102 只（2.45%）`list_date` 晚于回测起点** = **可证明的下界**；
+  窗口内退市 **102 只**（全历史 339）⇒ 幸存者偏差**同根因**。
+  ⚠️ `stock_basic(list_status="L")` 在本项目**只做名称/行业字典**（`ctx.nmeta`），**不是 universe 过滤器**。
+  可疑题材 `新股与次新股`（41/41 次新）**建议剔除**。治本：`scripts/snapshot_members.py` 每日快照。
 - ⚠️ **止损压力测试**：95 笔中触发 23 次，MAE 中位 −12.11%、6×ATR 敏感度 16.8%
   ⇒ 6×ATR 是**宽止损**，真问题是**触发时已亏约 −30%**。
 - 样本外：**反复重选是负贡献**（每窗重选 +21.8% < 选一次 +45.81%）；4 维度 6 窗 100% 一致
@@ -117,4 +159,12 @@
   **新鲜度** `scripts/check_freshness.py`。
 - 组合层回测 `scripts/backtest_portfolio.py`；挂单口径 `scripts/backtest_orderflow.py`；
   照单回测+几何扫参 `scripts/backtest_plan_portfolio.py`；样本外 `scripts/backtest_walkforward.py`。
-- 自检 `scripts/selftest.py`；数据体检 `scripts/check_data.py`。
+- **★ P0-A/B 前视/幸存者** `scripts/member_audit.py`；**PIT 治本** `scripts/snapshot_members.py`
+  （→ `data/member_snapshots/`，每日跑）。
+- **★ P0-C 过拟合** `scripts/overfit_test.py`（`--grid data/backtest/main_path_grid_news_curves.json`
+  → PBO + DSR，**numpy 向量化**；纯 Python 版会超时）。
+- **★ P2-H/I 执行现实性/容量** `scripts/backtest_exec_reality.py`
+  （V0 **必须**复现 +146.74% —— 这是口径一致性验收）。
+- **★ P1-D 结算闭环** `scripts/settle_playbook.py`（→ `data/live/settlement.jsonl`，幂等）；
+  **P1-E 心跳** `scripts/daily_guard.py`；**P1-F 冒烟** `scripts/smoke.py`。
+- 自检 `scripts/selftest.py`（**367 项**）；数据体检 `scripts/check_data.py`。

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import statistics
 import sys
 from datetime import datetime
 from itertools import product
@@ -62,6 +63,21 @@ DEFAULT_POS = [10, 20, 30, 50]
 
 def _geom_label(tp, stop, mh) -> str:
     return f"tp{tp:g}/stop{'无' if not stop else f'{stop:g}'}·{mh}日"
+
+
+def _index_ret(pro, ts_code: str, start: str, end: str) -> float | None:
+    """指数区间收益（%）。取不到返回 None（不伪装成 0）。"""
+    try:
+        df = pro.index_daily(ts_code=ts_code, start_date=start, end_date=end)
+    except Exception as e:  # noqa: BLE001
+        print(f"[opt] index_daily({ts_code}) 失败: {str(e)[:80]}", file=sys.stderr)
+        return None
+    if not len(df):
+        return None
+    df = df.sort_values("trade_date")
+    a = float(df.iloc[0]["close"])
+    b = float(df.iloc[-1]["close"])
+    return round((b / a - 1) * 100, 2) if a > 0 else None
 
 
 def evaluate_grid(days, mkt, lims, th_members, hist, regime,
@@ -254,6 +270,25 @@ def main() -> int:
     if len(ds) >= 2:
         bench = (idx_close[ds[-1]] / idx_close[ds[0]] - 1) * 100
 
+    # ★ 2026-10-01（P2-G）：补齐基准 —— 此前主路径只有「上证」一个基准，
+    #   无法区分「策略差」与「基准选得容易」。此处对齐 backtest_plan_portfolio 的口径，
+    #   再加「等权持有全部题材成分股」与「中证500」。
+    eq_ret = 0.0
+    n_bench = 0
+    _first, _last = days[0], days[-1]
+    _codes = sorted(set().union(*th_members.values()))   # 确定性顺序（纪律 7）
+    _rets = []
+    for _c in _codes:
+        _a = (mkt.get(_first) or {}).get(_c)
+        _b = (mkt.get(_last) or {}).get(_c)
+        if _a and _b and _a["close"] > 0:
+            _rets.append(_b["close"] / _a["close"] - 1)
+    if _rets:
+        eq_ret = statistics.mean(_rets) * 100
+        n_bench = len(_rets)
+
+    csi500 = _index_ret(pro, "000905.SH", start, end)
+
     best = pick_best(results, min_win=args.min_win, min_trades=args.min_trades)
 
     out = {
@@ -276,6 +311,9 @@ def main() -> int:
         },
         "news_merge": msg_stats,
         "benchmark_index_pct": round(bench, 2),
+        "benchmark_equal_weight_pct": round(eq_ret, 2),
+        "n_bench_codes": n_bench,
+        "benchmark_csi500_pct": csi500,
         "n_combos": len(results),
         "results": results,
         "best": best,
@@ -303,6 +341,10 @@ def main() -> int:
               f"{r['total_return_pct']:>+9.2f} {r['trade_win_pct']:>7.1f} "
               f"{r['max_drawdown_pct']:>7.2f} {r['n_trades']:>5d}")
     print(f"{'买入持有上证':22s} {'':>3s} {'':>4s} {bench:>+9.2f}")
+    print(f"{'等权持有题材成分':22s} {'':>3s} {'':>4s} {eq_ret:>+9.2f}"
+          f"   （{n_bench} 只）")
+    if csi500 is not None:
+        print(f"{'买入持有中证500':22s} {'':>3s} {'':>4s} {csi500:>+9.2f}")
     print("-" * 82)
     if best["found"]:
         b = best["best"]

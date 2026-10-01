@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""★ 成分股快照（P0-A 治本路径）—— 为未来的 point-in-time 回测攒历史。
+
+为什么需要
+----------
+`pro.ths_member()` **不提供 in_date/out_date**（2026-10-01 实测字段只有
+`ts_code / con_code / con_name`）⇒ 同花顺概念**无法回溯**。
+过去的历史成分**要不到了**，但从今天起的成分**可以攒下来**。
+
+本脚本每个交易日把当前概念成分落盘到 `data/member_snapshots/ths_<YYYYMMDD>.json`。
+攒够一年后，回测就能用「当时真实存在的成分」，彻底消除前视偏差。
+
+用法
+----
+    E:/anaconda3/python.exe scripts/snapshot_members.py            # 快照全部概念
+    E:/anaconda3/python.exe scripts/snapshot_members.py --top 40   # 只快照热门 40 个
+
+建议挂到每日定时任务（与 build_playbook 同批），成本极低（~40 次接口调用）。
+
+输出结构：
+    {"date": "20260930", "n_themes": 40, "themes": {"房地产": {"code": "881398.TI",
+      "members": ["000001.SZ", ...]}}, "generated_at": "..."}
+"""
+from __future__ import annotations
+
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from config.settings import MAIN_BOARD_PREFIX  # noqa: E402
+from datahub.rate_limit import get_pro  # noqa: E402
+from scripts import backtest_ab_tx as TX  # noqa: E402
+
+SNAP_DIR = ROOT / "data" / "member_snapshots"
+
+
+def snapshot(date: str, top: int = 40, include_all: bool = False) -> dict:
+    pro = get_pro()
+    if include_all:
+        idx = pro.ths_index()
+        themes = [(str(r["ts_code"]), str(r["name"]), int(r.get("count") or 0))
+                  for _, r in idx.iterrows()]
+    else:
+        themes = TX.pick_themes(pro, max_themes=top)
+    themes.sort(key=lambda t: (-t[2], t[0]))  # 确定性 tiebreak（纪律 7）
+
+    mcache: dict = {}
+    out: dict[str, dict] = {}
+    for code, name, _n in themes:
+        mem = sorted(set(TX.members_of(pro, code, mcache)))
+        if mem:
+            out[name] = {"code": code, "members": mem}
+
+    return {"date": date, "n_themes": len(out), "themes": out,
+            "generated_at": datetime.now().isoformat(timespec="seconds")}
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    import argparse
+    from config.settings import resolve_trade_date
+    ap = argparse.ArgumentParser(description="快照当前概念成分（为未来 PIT 回测攒历史）")
+    ap.add_argument("--date", default=None, help="不传则取最近已完成交易日")
+    ap.add_argument("--top", type=int, default=40)
+    ap.add_argument("--all", action="store_true", help="快照全部概念（2517 个，慢）")
+    args = ap.parse_args()
+
+    # ★ `resolve_trade_date` 返回**元组** `(date, 来源说明)`，不是字符串。
+    #   2026-10-01 实测踩坑：直接 `date = resolve_trade_date(args.date)` 后拿去拼文件名，
+    #   产物变成 `ths_('20260930', '用户指定').json` —— 名字里带元组字面量，
+    #   若进了每日任务会天天产生一个**新的垃圾文件**且互相不覆盖。
+    #   （纪律 13：`--date` 不许硬编码；但用了统一解析后必须**取第一个元素**。）
+    date, src = resolve_trade_date(args.date)
+    print(f"[snap] 目标交易日 {date}（{src}）", file=sys.stderr)
+    d = snapshot(date, args.top, args.all)
+    SNAP_DIR.mkdir(parents=True, exist_ok=True)
+    out = SNAP_DIR / f"ths_{date}.json"
+    out.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    n_mem = sum(len(v["members"]) for v in d["themes"].values())
+    print(f"[snap] {date}: {d['n_themes']} 个概念 / {n_mem} 条成分 → {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

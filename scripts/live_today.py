@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from config.settings import DATA_DIR  # noqa: E402
+from config.settings import DATA_DIR, resolve_trade_date  # noqa: E402
 
 OUT_DIR = DATA_DIR / "live"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -135,7 +135,10 @@ def calendar_risk(pro) -> dict:
                          - datetime.strptime(today, "%Y%m%d")).days if opens else 0}
 
 
-def build(date: str = "20260929") -> dict:
+def build(date: str | None = None) -> dict:
+    """★ `date` 不设硬编码默认值（纪律 13）：不传即取最近一个已完成交易日。"""
+    if not date:
+        date = resolve_trade_date(None)[0]
     pro = _pro()
     pool, stages = load_pool(date)
     if not pool:
@@ -203,8 +206,17 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("--date", default="20260929", help="候选池基准日")
+    ap.add_argument("--date", default=None,
+                    help="候选池基准日；不传则取最近一个已完成交易日")
     args = ap.parse_args()
+
+    # ★ 2026-10-01：消除硬编码 `default="20260929"`（纪律 13）。
+    #   此前次日直接跑默认值会静默拿到上一个交易日的数据，报告照样自洽。
+    #   ⚠️ 同日踩坑：`resolve_trade_date()` 返回**元组** `(date, 来源说明)`，
+    #   写成 `args.date = resolve_trade_date(...)` 会让 args.date 变成元组，
+    #   `load_pool()` 拿它拼路径 ⇒ 直接报「未找到 <元组> 的候选池」。**必须解包**。
+    args.date, _src = resolve_trade_date(args.date)
+    print(f"[live] 基准日 {args.date}（{_src}）", file=sys.stderr)
 
     r = build(args.date)
     if r.get("error"):

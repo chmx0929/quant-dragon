@@ -36,7 +36,7 @@ import scripts.backtest_ab_tx as TX  # noqa: E402
 import scripts.backtest_orderflow as OF  # noqa: E402
 import scripts.backtest_plan_portfolio as PP  # noqa: E402
 import scripts.backtest_portfolio as PF  # noqa: E402
-from config.settings import DATA_DIR  # noqa: E402
+from config.settings import DATA_DIR, latest_trade_date  # noqa: E402
 from quant.screen.levels import EXIT_MODE, MAX_HOLD_DAYS  # noqa: E402
 
 INIT_CASH = PP.INIT_CASH
@@ -270,10 +270,17 @@ def main() -> int:
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default="20240101")
-    ap.add_argument("--end", default="20260930")
+    ap.add_argument("--end", default=None,
+                    help="不传则取最近一个已完成交易日")
     ap.add_argument("--per-theme", type=int, default=1)
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
+
+    # ★ 不硬编码回测终点（纪律 13）：默认取最近一个已完成交易日
+    args.end = args.end or latest_trade_date()
+    if not args.end:
+        print("[stress] 无法确定交易日，请显式传 --end", file=sys.stderr)
+        return 1
 
     out = run(args.start, args.end, per_theme=args.per_theme)
     p = Path(args.out) if args.out else (RESULT_DIR / f"stop_stress_{datetime.now():%Y%m%d}.json")

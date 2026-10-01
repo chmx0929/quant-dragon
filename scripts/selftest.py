@@ -1298,6 +1298,184 @@ def _expert_round_checks() -> None:
         chk("计划书·ENV_POLICY 存在（人工政策，非拟合参数）", "ENV_POLICY" in _pbs)
 
 
+def _audit_round2_checks() -> None:
+    """★ 2026-10-01 专家团审计 Round 2 的结构与纪律锁（P0-A/B/C、P1-D/E/F、P2-G/H/I）。
+
+    这一组锁四类**会静默出错**的东西：
+      - 交付件的「上限 vs 清单规模」必须由 `compute_budget` 显式对齐（否则自我矛盾）
+      - 执行假设的开关必须真的存在（`fill_no_penetrate` / `capacity_pct`）
+      - plan 缓存必须带**字段结构版本**（`PLAN_SCHEMA`，纪律 10）
+      - 无人值守任务必须有心跳与漏跑判据（`daily_guard`）
+    """
+    root = Path(__file__).resolve().parent
+
+    # ---- ① ★ 交付件口径自洽：budget 对齐层 ----
+    #    缺陷：默认 --capital 0 下 w_pct 恒为 0，render 据此判「未触顶 → 按清单全下」，
+    #    而同一份报告头部写「最多并发 10 笔」、清单 13 行 ⇒ 自我矛盾。
+    _pb = root / "build_playbook.py"
+    if _pb.exists():
+        _s = _pb.read_text(encoding="utf-8")
+        chk("计划书·存在 compute_budget 口径对齐层（交付件不得自我矛盾）",
+            "def compute_budget" in _s)
+        chk("计划书·budget 用目标权重 w_target_pct（不能用 --capital 0 下恒 0 的 w_pct）",
+            "w_target_pct" in _s and "total_target_w_pct" in _s)
+        chk("计划书·超上限时按优先级截断并落 keep_n / drop_codes",
+            "keep_n" in _s and "drop_codes" in _s)
+        chk("计划书·budget 写进落盘 JSON（供冒烟测试同源校验）",
+            '"budget": compute_budget(' in _s)
+        chk("计划书·capital=0 时不显示「0 股 / ¥0」（口径须显式说明）",
+            "不考虑本金" in _s)
+        chk("计划书·`_fmt_orders` 接受 budget 参数（放弃标记才能渲染）",
+            "def _fmt_orders(o: dict, capital: float, budget" in _s)
+
+    # ---- ② ★ 执行现实性开关（P2-H / P2-I）----
+    _pp = root / "backtest_plan_portfolio.py"
+    if _pp.exists():
+        _p = _pp.read_text(encoding="utf-8")
+        chk("组合回测·含价格穿透不成交开关 fill_no_penetrate（P2-H）",
+            "fill_no_penetrate" in _p and "penetrated" in _p)
+        chk("组合回测·穿透判据是 open < buy_low（不是 low < buy_low）",
+            'row["open"] < od["buy_low"]' in _p)
+        chk("组合回测·含容量约束 capacity_pct（P2-I）",
+            "capacity_pct" in _p and "capacity_clipped" in _p)
+        chk("组合回测·成交额单位换算 amount×1000（tushare 单位=千元）",
+            "amount\") or 0) * 1000.0" in _p)
+        chk("组合回测·记录参与率分布（容量上界的度量）",
+            "participation" in _p and "_part_stats" in _p)
+        chk("★组合回测·plan 缓存名含 PLAN_SCHEMA（改字段必须失效旧缓存，纪律 10）",
+            "PLAN_SCHEMA" in _p and "_s{PLAN_SCHEMA}" in _p)
+        chk("★组合回测·PLAN_SCHEMA ≥ 2（v2 = plan 增加 buy_low）",
+            getattr(__import__("scripts.backtest_plan_portfolio",
+                               fromlist=["PLAN_SCHEMA"]), "PLAN_SCHEMA", 0) >= 2)
+        chk("组合回测·plan 条目含 buy_low（穿透口径的输入）",
+            '"buy_low": lv.buy_low' in _p)
+
+    _er = root / "backtest_exec_reality.py"
+    chk("执行现实性敏感性脚本存在（P2-H/I）", _er.exists())
+    if _er.exists():
+        _e = _er.read_text(encoding="utf-8")
+        chk("执行现实性·含 V0~V4 五变体", all(f'"{k}"' in _e for k in
+                                             ("V0", "V1", "V2", "V3", "V4")))
+        chk("执行现实性·V0 是基准（穿透与容量开关全关）",
+            'VARIANT_LABELS["V0"]' in _e and "penetrate=True" in _e)
+        chk("执行现实性·容量对照用大本金（否则约束咬不住）",
+            "big_cash" in _e)
+        chk("执行现实性·直接给出 Δ(pp) 而不是让读者自己减",
+            "P2-H_delta_pp" in _e and "P2-I_delta_pp" in _e)
+        chk("执行现实性·复用 build_plans/simulate（不另写实现）",
+            "PP.build_plans" in _e and "PP.simulate" in _e)
+        chk("执行现实性·默认与主路径同源（--news-dir data/news/backfill）",
+            'default="data/news/backfill"' in _e)
+        chk("执行现实性·默认即主路径几何（tp6/stop6/仓10/池1）",
+            'default=6.0' in _e and 'default=10' in _e and 'default=1' in _e)
+
+    # ---- ③ ★ 前视偏差与过拟合审计（P0-A/B/C）----
+    for _n, _d in (("member_audit", "成分股前视/幸存者审计"),
+                   ("snapshot_members", "每日成分快照（PIT 治本）"),
+                   ("overfit_test", "过拟合检验（PBO+DSR）"),
+                   ("settle_playbook", "实盘结算闭环"),
+                   ("daily_guard", "心跳与失败告警"),
+                   ("smoke", "端到端冒烟")):
+        chk(f"{_d}脚本存在（{_n}.py）", (root / f"{_n}.py").exists())
+
+    _ma = root / "member_audit.py"
+    if _ma.exists():
+        _m = _ma.read_text(encoding="utf-8")
+        chk("前视审计·直接证据用 list_date > 回测起点",
+            "list_date" in _m and "WIN_START" in _m)
+        chk("前视审计·含申万 L3 换手率 proxy（量级参照）", "sw_churn" in _m)
+        chk("前视审计·含幸存者缺口（退市股）", "survivorship" in _m)
+        chk("前视审计·给出可疑题材与 action_items", "suspicious_themes" in _m
+            and "action_items" in _m)
+        chk("前视审计·明示 ths_member 无 in_date/out_date ⇒ 无 PIT",
+            "无 in_date" in _m or "in_date" in _m)
+
+    _of = root / "overfit_test.py"
+    if _of.exists():
+        _o = _of.read_text(encoding="utf-8")
+        chk("过拟合检验·含 CSCV-PBO", "cscv_pbo" in _o)
+        chk("过拟合检验·含 Deflated Sharpe", "deflated_sharpe" in _o)
+        chk("过拟合检验·DSR 对试验次数 N 做敏感性（防 N 拍脑袋）",
+            "dsr_at_n" in _o)
+        chk("过拟合检验·tiebreak 确定性（不许裸 argmax 并列）",
+            "argmax(srs +" in _o or "1e-12" in _o)
+
+    _sm = root / "smoke.py"
+    if _sm.exists():
+        _s2 = _sm.read_text(encoding="utf-8")
+        chk("冒烟·含确定性锁（离线重算 build_orders 逐位比对）",
+            "build_orders" in _s2 and "逐位一致" in _s2)
+        chk("冒烟·完全不联网（只读冻结产物）", "reports" in _s2 and "requests" not in _s2)
+        chk("★冒烟·watch_only 按异构列表处理（题材级条目无 ts_code）",
+            "w_theme" in _s2 and "w_stock" in _s2)
+        chk("冒烟·断言不可买题材的候选不得泄漏成订单", "无泄漏" in _s2)
+        chk("冒烟·校验 budget 的 keep/drop 与订单行一一对应",
+            "keep/drop 划分与订单行一一对应" in _s2)
+
+    _dg = root / "daily_guard.py"
+    if _dg.exists():
+        _d2 = _dg.read_text(encoding="utf-8")
+        chk("心跳·必跑步骤清单存在（漏跑即告警）", "REQUIRED_STEPS" in _d2)
+        chk("心跳·状态只允许 ok/fail/skip（skip 必须写原因）",
+            '"ok": "成功"' in _d2 or "_STATUS_CN" in _d2)
+        chk("心跳·含静默阈值（整轮没跑也能发现）", "max-silence-hours" in _d2)
+        chk("心跳·告警只由 ALERT 行驱动（不依赖邮件可用）",
+            "ALERT_NEEDED" in _d2 and "ALERT: " in _d2)
+        chk("心跳·可用 QD_LIVE_DIR 隔离测试（不污染真实心跳）",
+            "QD_LIVE_DIR" in _d2)
+
+    # ---- ⑤ ★ 纪律锁：`resolve_trade_date()` 返回**元组** `(date, 来源)`，必须解包 ----
+    #    2026-10-01 同日踩坑两次：`snapshot_members.py` 把元组拼进文件名
+    #    （产物 `ths_('20260930', '用户指定').json`，若进每日任务会天天产生垃圾文件且互不覆盖）；
+    #    `live_today.py` 把元组塞进 `args.date` ⇒ 直接报「未找到 <元组> 的候选池」。
+    for _n in ("snapshot_members", "live_today", "build_playbook", "low_absorb",
+               "backtest_news_driven", "settle_playbook", "smoke", "daily_guard",
+               "member_audit", "overfit_test", "optimize_main_path"):
+        _f = root / f"{_n}.py"
+        if not _f.exists():
+            continue
+        _bad = []
+        for _ln in _f.read_text(encoding="utf-8").splitlines():
+            _s = _ln.strip()
+            if "= resolve_trade_date(" not in _s or _s.startswith("#"):
+                continue
+            _lhs, _rhs = _s.split("=", 1)
+            # 合法写法只有两种：元组解包 `date, src = ...`，或显式取下标 `...[0]`
+            if "," not in _lhs and not _rhs.rstrip().endswith("[0]"):
+                _bad.append(_s)
+        chk(f"{_n}·resolve_trade_date 必须解包元组 (date, src)", not _bad,
+            "；".join(_bad[:2]))
+
+    # ---- ⑥ ★ 交付件口径自洽：budget 对齐层：verify JSON 已含 budget 块 ----
+    _pbj = ROOT / "reports" / "playbook_20260930.json"
+    if _pbj.exists():
+        import json as _json
+        _d = _json.loads(_pbj.read_text(encoding="utf-8"))
+        _b = _d.get("budget") or {}
+        chk("★计划书产物含 budget 口径对齐块（供 smoke 同源校验）", bool(_b))
+        chk("★budget.over_max_pos 为真时 keep_n == max_pos（不得静默超发）",
+            (not _b.get("over_max_pos")) or _b.get("keep_n") == _b.get("max_pos"),
+            f"over={_b.get('over_max_pos')} keep_n={_b.get('keep_n')} "
+            f"max_pos={_b.get('max_pos')}")
+        chk("★budget 截断后目标权重 ≤ 档位上限",
+            not _b.get("over_cap_pct"),
+            f"keep_target_w={_b.get('keep_target_w_pct')}% vs {_b.get('cap_pct')}%")
+
+    # ---- ⑦ ★ 纪律锁：绝对收益必须带前视偏差免责 ----
+    _rd = ROOT / "README.md"
+    if _rd.exists():
+        _r = _rd.read_text(encoding="utf-8")
+        chk("README·明示前视偏差下界 2.45%", "2.45%" in _r)
+        chk("README·明示收益依赖「接飞刀」（不给绝对收益背书）",
+            "接飞刀" in _r or "跳空" in _r)
+        chk("README·明示 DSR 不显著（不宣称统计显著）",
+            "DSR" in _r and "不显著" in _r)
+        chk("README·明示策略容量量级（避免大资金误用）",
+            "容量" in _r and ("¥1,5" in _r or "1,546" in _r or "1,500 万" in _r))
+        chk("README·§7 旧盈亏比门槛已废弃（不得残留 rr_ratio>=2 规则）",
+            "rr_ratio ≥ 2.0` 已废弃" in _r or "已废弃" in _r)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -1305,7 +1483,8 @@ def main() -> int:
                _optimization_checks, _qc_checks, _low_absorb_parity_checks,
                _sampling_checks, _portfolio_checks, _orderflow_checks,
                _plan_parity_checks, _playbook_checks, _freshness_checks,
-               _news_theme_map_checks, _expert_round_checks):
+               _news_theme_map_checks, _expert_round_checks,
+               _audit_round2_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

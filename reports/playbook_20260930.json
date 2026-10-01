@@ -3689,5 +3689,35 @@
       }
     ]
   },
-  "generated_at": "2026-10-01T07:59:58"
+  "budget": {
+    "per_pos_cap_pct": 5.0,
+    "n_candidates": 13,
+    "max_pos": 10,
+    "cap_pct": 50.0,
+    "over_max_pos": true,
+    "keep_n": 10,
+    "drop_n": 3,
+    "keep_codes": [
+      "000710.SZ",
+      "603127.SH",
+      "000498.SZ",
+      "002761.SZ",
+      "002959.SZ",
+      "002050.SZ",
+      "002074.SZ",
+      "002271.SZ",
+      "002709.SZ",
+      "600094.SH"
+    ],
+    "drop_codes": [
+      "000402.SZ",
+      "002413.SZ",
+      "000977.SZ"
+    ],
+    "total_target_w_pct": 59.23,
+    "keep_target_w_pct": 48.03,
+    "over_cap_pct": false,
+    "capital_considered": false
+  },
+  "generated_at": "2026-10-01T14:12:45"
 }
