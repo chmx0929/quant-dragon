@@ -83,8 +83,24 @@ PLAN_SCHEMA = 2
 
 
 # ============================================================ 阶段一：候选 + 挂单价位
+def _zone_sig(zone: dict | None) -> str:
+    """买区几何的缓存指纹（2026-10-01）。
+
+    `None` ⇒ 空串（表示「用 levels 默认常量」，此时与参数化前的 plan 逐位一致）；
+    否则用 8 位 md5。**不能只标 "custom"** —— 不同买区是不同的计划，
+    共用一个文件会互相覆盖、或出现「用 A 的买区跑 B 的结论」（审计陷阱 122 / 纪律 10）。
+    """
+    if not zone:
+        return ""
+    import hashlib
+    import json as _json
+    raw = _json.dumps({k: zone[k] for k in sorted(zone)}, sort_keys=True)
+    return "z" + hashlib.md5(raw.encode("utf-8")).hexdigest()[:8]
+
+
 def _plan_cache_path(tp_mult: float | None, stop_mult: float | None,
-                     per_theme: int, theme_sig: str | None = None) -> Path:
+                     per_theme: int, theme_sig: str | None = None,
+                     zone_sig: str = "") -> Path:
     """挂单计划的缓存路径。带几何、**挂单池大小**、以及**题材来源指纹**。
 
     ★ 文件名必须同时包含：
@@ -99,24 +115,31 @@ def _plan_cache_path(tp_mult: float | None, stop_mult: float | None,
       因缓存名不含题材来源，**命中了纯量价的旧 plan**，结果与不加消息**逐位一致**
       （+114.87%），差点把「消息不生效」当成「消息无效」的结论。同源教训：纪律 10。
     """
-    if tp_mult is None and stop_mult is None and not theme_sig:
+    if tp_mult is None and stop_mult is None and not theme_sig and not zone_sig:
         return PLAN_CACHE
     ts = f"_{theme_sig}" if theme_sig else ""
-    return CACHE_DIR / f"plan_g_{tp_mult}_{stop_mult}_pt{per_theme}{ts}_s{PLAN_SCHEMA}.pkl"
+    zs = f"_{zone_sig}" if zone_sig else ""
+    return CACHE_DIR / f"plan_g_{tp_mult}_{stop_mult}_pt{per_theme}{ts}{zs}_s{PLAN_SCHEMA}.pkl"
 
 
 def build_plans(days: list[str], mkt: dict, lims: dict, th_members: dict,
                 hist: dict, per_theme: int = 3, min_limit: int = 3,
                 use_cache: bool = True, tp_mult: float | None = None,
-                stop_mult: float | None = None, theme_sig: str | None = None) -> dict[int, list[dict]]:
+                stop_mult: float | None = None, theme_sig: str | None = None,
+                zone: dict | None = None) -> dict[int, list[dict]]:
     """产出 {信号日下标: [挂单计划, ...]}。与仓位/环境配置无关，只算一次并缓存。
 
     ★ 离场几何（tp_mult / stop_mult）、挂单池大小（per_theme）、以及
       **题材来源（theme_sig）** 都会改变 plan 内容，
       因此**必须按它们分文件缓存 + 记指纹** —— 共用一份缓存会把不同口径的结果混在一起，
       是审计陷阱 122「产物命名被开关覆盖」的同一类错误。
+
+    ★ 2026-10-01 追加：**买区几何（zone）同样改变 plan 内容**（它直接决定 buy_low/buy_high），
+      所以也必须进缓存名。`zone=None` ⇒ 用 `levels` 的模块常量（= 参数化之前的硬编码值），
+      此时指纹为空串、与既有的 `_s2` 缓存**同名命中**，不浪费一次重算。
     """
-    cache_path = _plan_cache_path(tp_mult, stop_mult, per_theme, theme_sig)
+    zone_sig = _zone_sig(zone)
+    cache_path = _plan_cache_path(tp_mult, stop_mult, per_theme, theme_sig, zone_sig)
 
     # 低吸路径的止盈倍数：只覆盖 strong / normal 两档（涨停股分支不参与标定，
     # 且本脚本的 plan 会直接跳过涨停股）。t2 在 tp1_full 模式下不参与模拟，仅作展示，
@@ -136,7 +159,7 @@ def build_plans(days: list[str], mkt: dict, lims: dict, th_members: dict,
     #   **题材来源（theme_sig）**。
     sig = {"ndays": len(days), "per_theme": per_theme, "min_limit": min_limit,
            "tp_mults": tpm, "stop_mult": stop_mult, "exit_mode": EXIT_MODE,
-           "theme_sig": theme_sig}
+           "theme_sig": theme_sig, "zone": zone_sig}
 
     if use_cache and cache_path.exists():
         try:
@@ -187,7 +210,7 @@ def build_plans(days: list[str], mkt: dict, lims: dict, th_members: dict,
                 h = hist[c]
                 p = bisect.bisect_left(h["idx"], i)
                 lv = compute_levels(OF._rows_window(h, p), tp_mults=tpm,
-                                    stop_atr_mult=stop_mult)
+                                    stop_atr_mult=stop_mult, zone=zone)
                 if lv is None or lv.is_limit_up or lv.buy_high <= 0 or lv.atr <= 0:
                     continue
                 plan[i].append({
@@ -221,6 +244,7 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
     # ★ P2-I：每笔成交的**参与率** = 名义金额 / 当日成交额（元）。
     #   用来回答「这套策略能吃多大资金」，而不是靠拍脑袋。
     parts: list[float] = []
+    n_fills = 0
 
     for k, d in enumerate(days):
         q = mkt.get(d, {})
@@ -285,19 +309,33 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
             if TX._is_one_word(row) and (row.get("pct_chg") or 0) > 0:
                 still_p.append(od)                 # 一字涨停挂不进
                 continue
-            if row["low"] > od["buy_high"]:
-                still_p.append(od)                 # 未触及买区
+            # ★ 挂单价（限价单价格）。默认 = 买区上沿 `buy_high`（= 线上口径，逐位一致）。
+            #   `order_px="entry_mid"` / `"buy_low"` 用来测「把限价挂低一点」的取舍：
+            #   成交价更低（单笔利润更高）但成交率下降。见 optimize_buy_zone.py 的 W 族。
+            opx = od["buy_high"]
+            if cfg.get("order_px") == "entry_mid":
+                opx = od.get("entry_mid") or od["buy_high"]
+            elif cfg.get("order_px") == "buy_low":
+                opx = od.get("buy_low") or od["buy_high"]
+            if row["low"] > opx:
+                still_p.append(od)                 # 未触及挂单价
                 continue
-            # ★ P2-H（2026-10-01）：**价格穿透买区 ⇒ 不成交**（保守口径，默认关）。
-            #   原口径只要 low ≤ buy_high 就按 min(open, buy_high) 成交；
-            #   但当**开盘价已跌破整个买区**（open < buy_low）时，「低吸」的前提
-            #   （回踩到买区不破）已经失效 —— 真实执行者会弃单，而不是抄一个
-            #   正在崩塌的价。所以原口径在这一类日子上系统性偏乐观。
-            if (cfg.get("fill_no_penetrate") and row["open"] > 0
-                    and od.get("buy_low") and row["open"] < od["buy_low"]):
-                rej["penetrated"] += 1
-                continue
-            fill = min(row["open"], od["buy_high"]) if row["open"] > 0 else od["buy_high"]
+            # ★ P2-H（2026-10-01）：**价格穿透买区**。
+            #   两个用途，必须分开记：
+            #     `fill_penetrated` = 实际发生的穿透成交笔数（**总是统计**，不改变成交）
+            #       —— 它是「买区几何是否覆盖得住跳空」的直接度量；
+            #     `penetrated`      = 仅在 `fill_no_penetrate=True` 时被**拒单**的笔数。
+            #   语义：当开盘价已跌破整个买区（open < buy_low），「回踩到买区不破」这一
+            #   低吸前提已失效；但买单是**前一交易日预挂**的可成交限价单，
+            #   跳空低开时它必然以开盘价成交 ⇒ 默认口径**在机制上是成立的**。
+            #   ⇒ 正确的应对不是事后拒单，而是**优化买区几何**（见 optimize_buy_zone.py）。
+            if (row["open"] > 0 and od.get("buy_low")
+                    and row["open"] < od["buy_low"]):
+                rej["fill_penetrated"] += 1
+                if cfg.get("fill_no_penetrate"):
+                    rej["penetrated"] += 1
+                    continue
+            fill = min(row["open"], opx) if row["open"] > 0 else opx
             theme_n = sum(1 for p in positions if p["theme"] == od["theme"])
             if theme_n >= cfg["per_theme"]:
                 rej["theme_full"] += 1
@@ -332,11 +370,22 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
                 continue
             cash -= cost
             held.add(od["code"])
+            n_fills += 1
             if day_amt_yuan > 0:
                 parts.append(shares * fill / day_amt_yuan)
+            # ★ `anchor_to_fill`：止盈/止损**随实际成交价重锚**（= 成交后再挂止盈止损，
+            #   真实交易里就是这么做的）。默认 False ⇒ 用计划里的绝对价位（逐位一致）。
+            #   跳空低开时计划价位基于 `entry_ref`，而实际成交价低得多 ⇒
+            #   单笔真实风险/收益距离被放大；重锚相当于把「6×ATR」重新对齐到成交价。
+            st_px, tp_px = od["stop"], od["tp"]
+            if cfg.get("anchor_to_fill") and od.get("stop", 0.0) > 0 and od.get("atr", 0.0) > 0:
+                sm_ = (od.get("entry_mid", 0.0) - od["stop"]) / od["atr"]
+                tm_ = (od["tp"] - od.get("entry_mid", 0.0)) / od["atr"]
+                st_px = round(fill - sm_ * od["atr"], 2) if sm_ > 0 else od["stop"]
+                tp_px = round(fill + tm_ * od["atr"], 2) if tm_ > 0 else od["tp"]
             positions.append({"code": od["code"], "theme": od["theme"],
                               "shares": shares, "cost": cost, "entry_px": fill,
-                              "entry_idx": k, "stop": od["stop"], "tp": od["tp"],
+                              "entry_idx": k, "stop": st_px, "tp": tp_px,
                               "exit_idx": k + cfg["max_hold"]})
         pending = still_p
 
@@ -385,6 +434,14 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
         "by_reason": dict(by_reason),
         "rejects": dict(rej),
         "participation": _part_stats(parts),
+        "n_fills": n_fills,
+        # ★ 穿透成交占比（不改变成交，只度量买区几何对跳空的覆盖能力）
+        "penetration": {
+            "n_penetrated_fills": rej.get("fill_penetrated", 0),
+            "n_fills": n_fills,
+            "pct": (round(100.0 * rej.get("fill_penetrated", 0) / n_fills, 2)
+                    if n_fills else 0.0),
+        },
         "equity_curve": [round(x, 2) for x in equity_curve],
         "dates": list(days),
     }

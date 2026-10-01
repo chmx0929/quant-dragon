@@ -88,6 +88,7 @@ def _brief(r: dict) -> dict:
             "trade_median_pct": r["trade_median_pct"],
             "hold_mean_days": r["hold_mean_days"],
             "participation": r.get("participation"),
+            "penetration": r.get("penetration"),
             "rejects": r.get("rejects")}
 
 

@@ -1494,6 +1494,108 @@ def _audit_round2_checks() -> None:
             "rr_ratio ≥ 2.0` 已废弃" in _r or "已废弃" in _r)
 
 
+def _buy_zone_checks() -> None:
+    """★ 2026-10-01 买区几何参数化 + 寻优（Round 3）的结构与纪律锁。
+
+    这一组锁三件**会静默出错**的事：
+      1. 买区参数化**不得改变默认口径** —— `zone_ref` 默认必须严格等价于 `entry_mid`
+         （`entry_ref` 是新增的基准价，任何漂移都会让 +146.74% 的验收基准失真）；
+      2. 买区必须进 **plan 缓存指纹**（`zone_sig`）—— 否则新几何静默命中旧缓存（纪律 10）；
+      3. 买区寻优**不得退化成「事后拒单」** —— 默认口径必须让穿透成交**照常成交**。
+    """
+    import quant.screen.levels as LV
+    root = Path(__file__).resolve().parent
+
+    # ---- ① 常量与默认等价性（功能校验，不只看字符串）----
+    chk("买区·ZONE_REF 默认 mid（= 参数化前口径，不得漂移）",
+        getattr(LV, "ZONE_REF", None) == "mid")
+    for _c in ("ZONE_LOW_ATR", "ZONE_HIGH_ATR", "ZONE_FLOOR_PCT", "ZONE_CAP_PCT",
+               "ANCHOR_FALLBACK_ATR", "ANCHOR_NEAR_ATR"):
+        chk(f"买区·常量 {_c} 存在（可被 zone 覆盖，回测扫参入口）", hasattr(LV, _c))
+
+    rows = []
+    for i in range(80):
+        px = 10.0 + (i % 7) * 0.12
+        rows.append(dict(trade_date=f"d{i:04d}", open=px, high=px * 1.02,
+                         low=px * 0.98, close=px, vol=1.0, amount=1.0,
+                         pct_chg=float((i % 5) - 2)))
+    _keys = ("buy_low", "buy_high", "entry_mid", "entry_ref", "stop_loss",
+             "take_profit_1", "take_profit_2", "rr_ratio")
+
+    def _vals(lv: object) -> tuple:
+        return tuple(getattr(lv, k) for k in _keys) if lv is not None else ()
+
+    base = LV.compute_levels(rows)
+    _defzone = {"zone_low_atr": LV.ZONE_LOW_ATR, "zone_high_atr": LV.ZONE_HIGH_ATR,
+                "zone_floor_pct": LV.ZONE_FLOOR_PCT, "zone_cap_pct": LV.ZONE_CAP_PCT,
+                "anchor_fallback_atr": LV.ANCHOR_FALLBACK_ATR,
+                "anchor_near_atr": LV.ANCHOR_NEAR_ATR}
+    chk("★买区·不传 zone 与显式默认值逐位一致（参数化未改变默认口径）",
+        base is not None and _vals(base) == _vals(LV.compute_levels(rows, zone=_defzone)))
+    chk("买区·zone={} 与不传 zone 逐位一致",
+        _vals(base) == _vals(LV.compute_levels(rows, zone={})))
+    chk("★买区·zone_ref=0.5 与默认(mid)逐位一致（数值/语义两种写法同源）",
+        _vals(base) == _vals(LV.compute_levels(rows, zone={"zone_ref": 0.5})))
+    chk("★买区·默认 entry_ref == entry_mid（基准价口径不得漂移）",
+        abs(getattr(base, "entry_ref", 0) - base.entry_mid) < 1e-9,
+        f"{getattr(base, 'entry_ref', None)} vs {base.entry_mid}")
+    _gh = LV.compute_levels(rows, zone={"zone_ref": "high"})
+    chk("买区·zone_ref=high ⇒ entry_ref == buy_high（= 挂单价，自洽口径）",
+        abs(_gh.entry_ref - _gh.buy_high) < 1e-9)
+    chk("买区·zone_ref=low ⇒ entry_ref == buy_low",
+        abs(LV.compute_levels(rows, zone={"zone_ref": "low"}).entry_ref
+            - base.buy_low) < 1e-9)
+    chk("买区·zone_ref=1.0（数值）与 \"high\"（字符串）逐位一致",
+        _vals(LV.compute_levels(rows, zone={"zone_ref": 1.0})) == _vals(_gh))
+    chk("买区·可见性：Levels 暴露 entry_ref 字段（报告/冒烟可读）",
+        hasattr(base, "entry_ref"))
+
+    # ---- ② 买区必须进 plan 缓存指纹（纪律 10）----
+    _pp = root / "backtest_plan_portfolio.py"
+    if _pp.exists():
+        _p = _pp.read_text(encoding="utf-8")
+        chk("★组合回测·买区几何进 plan 缓存指纹 _zone_sig（否则静默命中旧缓存）",
+            "def _zone_sig" in _p and "zone_sig" in _p and '"zone": zone_sig' in _p)
+        chk("组合回测·build_plans 把 zone 透传给 compute_levels（线上/回测同源）",
+            "zone=zone" in _p and "def build_plans(" in _p)
+        chk("组合回测·plan 缓存名含 zone_sig 片段", "zs}" in _p or "{zs}" in _p)
+        chk("组合回测·挂单价可配置 order_px（默认 buy_high，逐位一致）",
+            "order_px" in _p)
+        chk("组合回测·止盈止损可随实际成交价重锚 anchor_to_fill",
+            "anchor_to_fill" in _p)
+        chk("★组合回测·穿透成交默认**照常成交**（买区优化 ≠ 事后拒单）",
+            'cfg.get("fill_no_penetrate")' in _p and "fill_penetrated" in _p)
+
+    # ---- ③ 买区寻优脚本的纪律 ----
+    _bz = root / "optimize_buy_zone.py"
+    chk("买区寻优脚本存在（optimize_buy_zone.py）", _bz.exists())
+    if _bz.exists():
+        _z = _bz.read_text(encoding="utf-8")
+        chk("★买区寻优·基准必须逐位复现主路径定稿（+146.74%/16.63%/100/68.0）",
+            all(x in _z for x in ("146.74", "16.63", "100", "68.0")))
+        chk("买区寻优·含 P2-H 敏感度对照（不能只看收益，要看对跳空的依赖度）",
+            "h_sensitivity_pp" in _z)
+        chk("买区寻优·含同口径交叉校验 cross_check（数值/字符串两种写法）",
+            "cross_check" in _z)
+        chk("★买区寻优·只在全期做基准验收（短窗口记 None，不误报失败）",
+            "baseline_check_scope" in _z and "is_full" in _z)
+        chk("买区寻优·复用 build_plans/simulate（不另写一份实现）",
+            "PP.build_plans" in _z and "PP.simulate" in _z)
+        chk("买区寻优·默认与主路径同源（--news-dir data/news/backfill）",
+            'default="data/news/backfill"' in _z)
+        chk("买区寻优·默认即主路径几何（tp6/stop6/仓10/池1）",
+            "default=6.0" in _z and "default=10" in _z and "default=1" in _z)
+
+    # ---- ④ 纪律锁：README 必须把「买区几何」的结论写进去 ----
+    _rd = ROOT / "README.md"
+    if _rd.exists():
+        _r = _rd.read_text(encoding="utf-8")
+        chk("README·明示「不存在最优买区几何」（寻优无一改善主路径）",
+            "买区几何" in _r and ("最优买区" in _r or "无一" in _r))
+        chk("README·明示调整买区基准价是**负增量**（不许以「自洽」为由改动）",
+            "entry_ref" in _r or "基准价" in _r)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -1502,7 +1604,7 @@ def main() -> int:
                _sampling_checks, _portfolio_checks, _orderflow_checks,
                _plan_parity_checks, _playbook_checks, _freshness_checks,
                _news_theme_map_checks, _expert_round_checks,
-               _audit_round2_checks):
+               _audit_round2_checks, _buy_zone_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

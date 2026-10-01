@@ -219,6 +219,7 @@ class Levels:
     buy_low: float = 0.0
     buy_high: float = 0.0
     entry_mid: float = 0.0
+    entry_ref: float = 0.0   # ★ tp/stop 的基准价（默认 = entry_mid；见 ZONE_REF）
     stop_loss: float = 0.0
     take_profit_1: float = 0.0
     take_profit_2: float = 0.0
@@ -257,6 +258,31 @@ MAX_HOLD_DAYS = 120       # 兜底最长持有（交易日）；触及止盈/止
 STRONG_PCT = 5.0          # 涨幅 >= 该值视为强势股
 LIMIT_UP_PCT = 9.8        # 涨停判定
 
+# ---- ★ 买区几何（2026-10-01 参数化，默认值 = 参数化之前的硬编码值）----
+#   为什么要参数化：买区下沿原本被 `last × 0.92` 卡住 ⇒ **任何超过约 8% 的跳空低开
+#   都会「穿透整个买区」**。而买单是**前一交易日预挂**的限价单（@buy_high），
+#   跳空低开时它必然以开盘价成交 ⇒ 成交价落在你**本来没打算买**的价位上。
+#   2026-10-01 实测：110 次成交里 **46 次（42%）** 是这种穿透成交，
+#   剔除它们收益从 +146.74% 掉到 +56.31%（Δ −90.43pp）。
+#   ⇒ 正确的解法不是「事后拒单」，而是**让买区本身去覆盖跳空**
+#     （下沿放宽、宽度调整），使成交价仍然落在你愿意支付的区间内。
+#   本节所有常量都是**可选覆盖项的默认值**；不改它们 ⇒ 与参数化前逐位一致。
+#     实测验收：`scripts/backtest_exec_reality.py` 的 V0 必须仍为 +146.74%。
+ZONE_LOW_ATR = 0.4        # 买区下沿 = 锚点 − 该倍数×ATR
+ZONE_HIGH_ATR = 0.5       # 买区上沿 = 锚点 + 该倍数×ATR
+ZONE_FLOOR_PCT = 0.92     # 买区下沿的绝对地板（× 信号日收盘价）
+ZONE_CAP_PCT = 1.005      # 买区上沿的绝对天花板（× 信号日收盘价）
+ANCHOR_FALLBACK_ATR = 1.0  # 找不到近端支撑时，锚点 = last − 该倍数×ATR
+ANCHOR_NEAR_ATR = 2.2     # 「近端支撑」的搜索半径（last − 该倍数×ATR 以内）
+# ★ 止盈/止损的**基准价**（`entry_ref`）。mid = 买区中点（参数化前的口径）。
+#   2026-10-01 发现的自洽性缺陷：执行口径里买单是挂在 `buy_high` 的限价单，
+#   成交价 = min(open, buy_high) ⇒ **正常成交价就是买区上沿**；
+#   而止盈/止损却锚在买区**中点** ⇒ 每笔被买区宽度吃掉 `w/2` 的止盈
+#   ⇒ **买区越宽，止盈被侵蚀越多**（这就是「放宽地板反而单调掉收益」的机制）。
+#   `high` = 用买区上沿（= 挂单价）作基准，消除该系统性偏差。
+#   实测见 scripts/optimize_buy_zone.py 的 W 族（`zone_ref`）。
+ZONE_REF = "mid"
+
 # ---- 离场模式（2026-09-30 由挂单口径回测标定，见 scripts/backtest_orderflow.py）----
 #   "tp1_full" = 触及第一止盈**全部清仓**（默认）
 #   "tp12"     = 止盈1 减半 + 止盈2 清仓（改造前的默认）
@@ -284,7 +310,8 @@ MIN_REWARD_PCT = 10.0     # 止盈距离下限（须显著覆盖 0.4% 往返成�
 def compute_levels(rows: list[dict],
                    tp_mults: dict | None = None,
                    stop_atr_mult: float | None = None,
-                   exit_mode: str | None = None) -> Levels | None:
+                   exit_mode: str | None = None,
+                   zone: dict | None = None) -> Levels | None:
     """纯函数：由日线序列算出 **买区 / 止损 / 双止盈 / 盈亏比**。
 
     ★ 线上 plan() 与回测 scripts/backtest_orderflow.py、backtest_plan_portfolio.py
@@ -295,6 +322,12 @@ def compute_levels(rows: list[dict],
     tp_mults : 可选覆盖 TP_MULTS（回测扫参用），键为 limit_up / strong / normal。
     stop_atr_mult : 可选覆盖 STOP_ATR_MULT。**<= 0 表示不设止损**（回测对照用）。
     exit_mode : 可选覆盖 EXIT_MODE（回测扫参用）。
+    zone : ★ 可选覆盖**买区几何**（回测扫参用）。可含键：
+        zone_low_atr / zone_high_atr / zone_floor_pct / zone_cap_pct /
+        anchor_fallback_atr / anchor_near_atr / **zone_ref**。
+        `zone_ref` ∈ {"mid"(默认), "high", "low"} 或 **0~1 的数值**（在买区内的相对位置：
+        0=下沿 / 0.5=中点 / 1=上沿）—— 决定止盈/止损的**基准价** `entry_ref`。
+        **不传 = 用模块常量**，与参数化之前逐位一致（验收见 backtest_exec_reality 的 V0）。
     """
     if len(rows) < 30:
         return None
@@ -303,6 +336,22 @@ def compute_levels(rows: list[dict],
         mm.update(tp_mults)
     sm = STOP_ATR_MULT if stop_atr_mult is None else float(stop_atr_mult)
     xm = exit_mode or EXIT_MODE
+    # ★ 买区几何：不传就用常量（保证默认口径不变）
+    z = zone or {}
+    z_low = float(z.get("zone_low_atr", ZONE_LOW_ATR))
+    z_high = float(z.get("zone_high_atr", ZONE_HIGH_ATR))
+    z_floor = float(z.get("zone_floor_pct", ZONE_FLOOR_PCT))
+    z_cap = float(z.get("zone_cap_pct", ZONE_CAP_PCT))
+    z_fb = float(z.get("anchor_fallback_atr", ANCHOR_FALLBACK_ATR))
+    z_near = float(z.get("anchor_near_atr", ANCHOR_NEAR_ATR))
+    z_ref_raw = z.get("zone_ref", ZONE_REF)
+    if isinstance(z_ref_raw, (int, float)) and not isinstance(z_ref_raw, bool):
+        # 数值 = 在买区内的**相对位置**：0.0 = 下沿，0.5 = 中点，1.0 = 上沿
+        z_ref_num = min(max(float(z_ref_raw), 0.0), 1.0)
+        z_ref = f"num{z_ref_num:g}"
+    else:
+        z_ref_num = None
+        z_ref = str(z_ref_raw or ZONE_REF).strip().lower()
 
     lv = Levels()
     last = float(rows[-1]["close"])
@@ -331,14 +380,14 @@ def compute_levels(rows: list[dict],
             f"{lv.buy_low}~{lv.buy_high}，止损设在涨停板最低价 "
             f"{round(day_low, 2)} 下方（打板战的固有成本）")
     else:
-        near_sup = [s for s in lv.supports if s["price"] >= last - 2.2 * a]
+        near_sup = [s for s in lv.supports if s["price"] >= last - z_near * a]
         if near_sup:
             best = max(near_sup, key=lambda s: s["weight"])
             lv.anchor, lv.anchor_kind = best["price"], best["kind"]
         else:
-            lv.anchor, lv.anchor_kind = last - 1.0 * a, "1×ATR回撤"
-        lv.buy_low = round(max(lv.anchor - 0.4 * a, last * 0.92), 2)
-        lv.buy_high = round(min(lv.anchor + 0.5 * a, last * 1.005), 2)
+            lv.anchor, lv.anchor_kind = last - z_fb * a, f"{z_fb:g}×ATR回撤"
+        lv.buy_low = round(max(lv.anchor - z_low * a, last * z_floor), 2)
+        lv.buy_high = round(min(lv.anchor + z_high * a, last * z_cap), 2)
         if lv.buy_low > lv.buy_high:
             lv.buy_low, lv.buy_high = lv.buy_high, lv.buy_low
 
@@ -356,10 +405,21 @@ def compute_levels(rows: list[dict],
 
     # ---------------- 止损 / 止盈（执行口径）----------------
     lv.entry_mid = (lv.buy_low + lv.buy_high) / 2
+    # ★ 基准价 `entry_ref`：默认 = 买区中点（与参数化前逐位一致）。
+    #   执行口径下买单挂在买区**上沿**、成交价 = min(open, buy_high)，
+    #   故 `zone_ref="high"` 才是「按实际成交价算止盈」的自洽口径。
+    if z_ref_num is not None:
+        lv.entry_ref = lv.buy_low + (lv.buy_high - lv.buy_low) * z_ref_num
+    elif z_ref == "high":
+        lv.entry_ref = lv.buy_high
+    elif z_ref == "low":
+        lv.entry_ref = lv.buy_low
+    else:
+        lv.entry_ref = lv.entry_mid
     if not lv.is_limit_up:
         # 执行止损：宽 ATR 止损。★ 涨停股分支不适用（未参与标定），保持其结构止损
         # sm <= 0 表示「不设止损」（仅回测对照用，线上不会传这个值）
-        lv.stop_loss = round(lv.entry_mid - sm * a, 2) if sm > 0 else 0.0
+        lv.stop_loss = round(lv.entry_ref - sm * a, 2) if sm > 0 else 0.0
     if lv.is_limit_up:
         lv.t1_mult, lv.t2_mult = mm["limit_up"]
     elif lv.last_pct >= STRONG_PCT:
@@ -367,9 +427,9 @@ def compute_levels(rows: list[dict],
     else:
         lv.t1_mult, lv.t2_mult = mm["normal"]
 
-    atr_t1 = lv.entry_mid + lv.t1_mult * a
-    atr_t2 = lv.entry_mid + lv.t2_mult * a
-    near_res = [r for r in lv.resistances if r["price"] > lv.entry_mid * 1.03]
+    atr_t1 = lv.entry_ref + lv.t1_mult * a
+    atr_t2 = lv.entry_ref + lv.t2_mult * a
+    near_res = [r for r in lv.resistances if r["price"] > lv.entry_ref * 1.03]
     lv.take_profit_1 = round(atr_t1, 2)
     lv.take_profit_2 = (round(max(atr_t2, near_res[min(1, len(near_res) - 1)]["price"]), 2)
                         if near_res else round(atr_t2, 2))
@@ -383,8 +443,8 @@ def compute_levels(rows: list[dict],
             f"第二 {lv.take_profit_2}（{lv.t2_mult}×ATR，让利润奔跑）")
 
     # ---------------- 盈亏比 ----------------
-    lv.risk = lv.entry_mid - lv.stop_loss
-    reward = lv.take_profit_1 - lv.entry_mid
+    lv.risk = lv.entry_ref - lv.stop_loss
+    reward = lv.take_profit_1 - lv.entry_ref
     lv.rr_ratio = round(reward / lv.risk, 2) if lv.risk > 0 else 0.0
     return lv
 
@@ -447,7 +507,7 @@ def plan(ts_code: str, date: str, theme: str = "", name: str = "") -> PricePlan:
         )
 
     # ---- 可下单判定（风险预算闸门，不是收益预测）----
-    em = lv.entry_mid
+    em = lv.entry_ref
     risk_pct = (lv.risk / em * 100) if em > 0 else 0.0
     reward_pct = ((p.take_profit_1 - em) / em * 100) if em > 0 else 0.0
     p.metrics["risk_pct"] = round(risk_pct, 2)

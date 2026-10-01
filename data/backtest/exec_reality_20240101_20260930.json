@@ -43,11 +43,17 @@
         "max_pct": 0.2393,
         "mean_pct": 0.0774
       },
+      "penetration": {
+        "n_penetrated_fills": 33,
+        "n_fills": 110,
+        "pct": 30.0
+      },
       "rejects": {
         "notional_sum": 20114519.0,
         "notional_n": 110,
         "order_expired": 4874,
-        "theme_full": 53
+        "theme_full": 53,
+        "fill_penetrated": 33
       }
     },
     "V1": {
@@ -68,11 +74,17 @@
         "max_pct": 0.2985,
         "mean_pct": 0.0608
       },
+      "penetration": {
+        "n_penetrated_fills": 46,
+        "n_fills": 108,
+        "pct": 42.59
+      },
       "rejects": {
         "notional_sum": 16696823.0,
         "notional_n": 108,
         "order_expired": 4840,
         "theme_full": 40,
+        "fill_penetrated": 46,
         "penetrated": 46
       }
     },
@@ -94,11 +106,17 @@
         "max_pct": 2.3962,
         "mean_pct": 0.7754
       },
+      "penetration": {
+        "n_penetrated_fills": 33,
+        "n_fills": 110,
+        "pct": 30.0
+      },
       "rejects": {
         "notional_sum": 201819731.0,
         "notional_n": 110,
         "order_expired": 4874,
-        "theme_full": 53
+        "theme_full": 53,
+        "fill_penetrated": 33
       }
     },
     "V3": {
@@ -119,12 +137,18 @@
         "max_pct": 0.9982,
         "mean_pct": 0.6084
       },
+      "penetration": {
+        "n_penetrated_fills": 33,
+        "n_fills": 110,
+        "pct": 30.0
+      },
       "rejects": {
         "notional_sum": 176616114.0,
         "notional_n": 110,
         "capacity_clipped": 32,
         "order_expired": 4874,
-        "theme_full": 53
+        "theme_full": 53,
+        "fill_penetrated": 33
       }
     },
     "V4": {
@@ -145,12 +169,18 @@
         "max_pct": 0.9983,
         "mean_pct": 0.5159
       },
+      "penetration": {
+        "n_penetrated_fills": 46,
+        "n_fills": 108,
+        "pct": 42.59
+      },
       "rejects": {
         "notional_sum": 156587115.0,
         "notional_n": 108,
         "capacity_clipped": 20,
         "order_expired": 4840,
         "theme_full": 40,
+        "fill_penetrated": 46,
         "penetrated": 46
       }
     }
@@ -164,5 +194,5 @@
     "capacity_bound_yuan": 15460000.0,
     "capacity_note": "参与率中位 0.0647% ⇒ 若要求参与率 ≤ 1.0%，容量上界 ≈ ¥15,455,951"
   },
-  "generated_at": "2026-10-01T14:20:10"
+  "generated_at": "2026-10-01T16:24:16"
 }
