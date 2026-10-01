@@ -1164,6 +1164,44 @@ def _news_theme_map_checks() -> None:
         chk("报告脚本·含『已知局限』章节", "已知局限" in _bsrc)
         chk("报告脚本·末尾声明『不构成投资建议』", "不构成投资建议" in _bsrc)
 
+    # ★ 主路径寻优 / 样本外验证 / 报告（2026-10-01）
+    _opt = Path(__file__).resolve().parent / "optimize_main_path.py"
+    chk("主路径寻优脚本存在", _opt.exists())
+    if _opt.exists():
+        _os = _opt.read_text(encoding="utf-8")
+        chk("主路径寻优·复用 build_plans/simulate（不另写实现）",
+            "PP.build_plans" in _os and "PP.simulate" in _os)
+        chk("主路径寻优·三维网格（几何×池×仓位）",
+            "pools" in _os and "poss" in _os and "geoms" in _os)
+        chk("主路径寻优·结果带完整口径指纹（纪律 10）",
+            "fingerprint" in _os and "exit_mode" in _os and "order_ttl" in _os)
+        # 排序 key 必须唯一且确定（纪律 7）：末尾必须有 label 兜底
+        chk("主路径寻优·排序 tiebreak 唯一确定（末尾 label 兜底）",
+            'r["label"]))' in _os or "r['label']))" in _os)
+        chk("主路径寻优·区分 plan_per_theme 与 per_theme",
+            "plan_per_theme" in _os and "per_theme" in _os)
+
+    _oos = Path(__file__).resolve().parent / "validate_main_path_oos.py"
+    chk("主路径样本外验证脚本存在", _oos.exists())
+    if _oos.exists():
+        _ws = _oos.read_text(encoding="utf-8")
+        chk("样本外·含单次留出协议", "is_frac" in _ws or "holdout" in _ws)
+        chk("样本外·含滚动窗口协议", "rolling" in _ws.lower() or "is_days" in _ws)
+        chk("样本外·报告 OOS 分位（无预测力期望≈50%）", "oos_pct" in _ws)
+        chk("样本外·报告 Spearman(IS,OOS)", "spearman" in _ws.lower())
+        chk("样本外·不重跑仿真（切已有曲线）", "_sub_ret" in _ws and "equity_curve" in _ws)
+        chk("样本外·保留 limitations 声明", "limitations" in _ws)
+
+    _mr = Path(__file__).resolve().parent / "build_main_path_report.py"
+    chk("主路径报告脚本存在", _mr.exists())
+    if _mr.exists():
+        _ms = _mr.read_text(encoding="utf-8")
+        chk("主路径报告·复用 CSS/_svg（纪律）",
+            "from scripts.build_portfolio_report import CSS, _svg" in _ms)
+        chk("主路径报告·含『已知局限』章节", "已知局限" in _ms)
+        chk("主路径报告·末尾声明『不构成投资建议』", "不构成投资建议" in _ms)
+        chk("主路径报告·声明前视偏差（绝对收益不可信）", "前视偏差" in _ms)
+
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")

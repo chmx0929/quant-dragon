@@ -165,6 +165,22 @@
   止损 `entry_mid − 6×ATR`、兜底 `120` 个交易日、结构位仅作参考；
   **涨停股分支未参与标定**，保持结构止损。挂单方式：`buy_high` 挂限价、有效期 3 日、
   成交价 `min(open, buy_high)`、成交率实测 66.9%。
+- ★★ **主路径定稿（2026-10-01，96 组网格寻优 + 样本外验证）**：
+  **几何 `tp6/stop6·120日` + 挂单池 1 只/题材 + 仓位上限 10**（不改任何价位公式）。
+  全期（2024-01~2026-09，666 日）收益 **+112.37%** / 胜率 **60.2%** / 最大回撤 **18.39%**、
+  收益回撤比 **6.11 = 全网格第一**。
+  - **不采用网格收益率第一名**（`tp4.5/stop5·120日` 池3 仓10，+114.87%）：
+    收益只高 2.5pp，**回撤 37.16% 差一倍**；IS +120.14% → **OOS −2.62%**（12.6% 分位）；
+    滚动窗口 **6 窗 4 个不同冠军**、`Spearman(IS,OOS)=−0.114`、末窗 OOS **−30.06%（分位100%）**。
+    ⇒ **「收益率第一」是样本内择优，无预测力**（陷阱 137）。
+  - ★ 反直觉：**仓位上限 10 普遍优于 20/30/50** —— 信号少 + 单笔持有长（40~85 日），
+    过度分散把资金摊到低质量信号上。
+  - ★ 选型含**一次人工风险偏好判断**（收益并列时按回撤取舍），报告已明确标注。
+  - **不推翻**「不存在最优离场几何」—— 只是在既有几何下选池与仓位。
+  - 脚本：`optimize_main_path.py`（网格，`--save-curves` 存曲线）→
+    `validate_main_path_oos.py`（单次留出 + 滚动窗）→ `build_main_path_report.py`。
+    ★ 样本外**不重跑仿真**：子区间收益 = `eq[b-1]/eq[a-1]-1`。
+  - 定时任务 `e4f5a7e4` 已由 **6 小时 → 12 小时**（`INTERVAL=12`），绑定本主路径链路。
 
 ## 5. 关键路径
 
@@ -174,6 +190,9 @@
   （题材来源合并与分层）；**历史回补 `scripts/backfill_news.py`**（major_news → backfill/）；
   跨期 A/B 回测 `scripts/backtest_news_driven.py`（`--date` 单日对比 / `--start --end` 跨期）；
   **样本外报告 `scripts/build_news_backtest_report.py`** → `reports/news-driven-backtest-<date>.html`
+- **★ 主路径寻优链：`scripts/optimize_main_path.py`**（三维网格，`--save-curves`）→
+  `scripts/validate_main_path_oos.py`（单次留出 + 滚动窗样本外）→
+  `scripts/build_main_path_report.py` → `reports/main-path-<date>.html`
 - **可执行层：`scripts/build_playbook.py`**（环境闸门 `ENV_POLICY` + 固定分数仓位）
 - **数据新鲜度：`scripts/check_freshness.py`**（只读体检；出报告前先跑）
 - 组合层回测：`scripts/backtest_portfolio.py`（`--diag-only` 可秒级自查）

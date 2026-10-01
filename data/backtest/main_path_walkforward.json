@@ -1,0 +1,174 @@
+{
+  "mode": "main_path_walkforward",
+  "grid_file": "E:\\quant-dragon\\data\\backtest\\main_path_grid_curves.json",
+  "n_combos": 96,
+  "n_days": 666,
+  "protocol_A_holdout": {
+    "is": [
+      "20240102",
+      "20250825"
+    ],
+    "oos": [
+      "20250826",
+      "20260930"
+    ],
+    "champ": "tp4.5/stop5·120日|pool3|pos10",
+    "champ_is_ret": 120.14,
+    "champ_oos_ret": -2.62,
+    "champ_oos_pct": 12.6,
+    "oos_median": -11.13,
+    "spearman_is_oos": -0.114
+  },
+  "protocol_B_rolling": {
+    "n_windows": 6,
+    "unique_champs": 4,
+    "avg_oos_pct": 53.4,
+    "windows": [
+      {
+        "is": [
+          "20240102",
+          "20250113"
+        ],
+        "oos": [
+          "20250114",
+          "20250421"
+        ],
+        "champ": "tp4.5/stop5·120日|pool3|pos10",
+        "champ_is_ret": 70.64,
+        "champ_oos_ret": 4.89,
+        "champ_oos_pct": 35.8,
+        "oos_best": "tp3.5/stop4·120日|pool3|pos10",
+        "oos_median": 3.23,
+        "relaxed": false
+      },
+      {
+        "is": [
+          "20240410",
+          "20250421"
+        ],
+        "oos": [
+          "20250422",
+          "20250723"
+        ],
+        "champ": "tp6/stop4·120日|pool5|pos10",
+        "champ_is_ret": 66.72,
+        "champ_oos_ret": 3.29,
+        "champ_oos_pct": 93.7,
+        "oos_best": "tp8/stop8·120日|pool1|pos10",
+        "oos_median": 7.51,
+        "relaxed": false
+      },
+      {
+        "is": [
+          "20240712",
+          "20250723"
+        ],
+        "oos": [
+          "20250724",
+          "20251028"
+        ],
+        "champ": "tp6/stop4·120日|pool1|pos10",
+        "champ_is_ret": 92.1,
+        "champ_oos_ret": 5.94,
+        "champ_oos_pct": 51.6,
+        "oos_best": "tp8/stop8·120日|pool3|pos10",
+        "oos_median": 6.12,
+        "relaxed": false
+      },
+      {
+        "is": [
+          "20241018",
+          "20251028"
+        ],
+        "oos": [
+          "20251029",
+          "20260127"
+        ],
+        "champ": "tp6/stop6·120日|pool5|pos10",
+        "champ_is_ret": 75.79,
+        "champ_oos_ret": 9.35,
+        "champ_oos_pct": 37.9,
+        "oos_best": "tp6/stop6·250日|pool1|pos10",
+        "oos_median": 8.31,
+        "relaxed": false
+      },
+      {
+        "is": [
+          "20250116",
+          "20260127"
+        ],
+        "oos": [
+          "20260128",
+          "20260508"
+        ],
+        "champ": "tp6/stop4·120日|pool1|pos10",
+        "champ_is_ret": 64.61,
+        "champ_oos_ret": 9.99,
+        "champ_oos_pct": 1.1,
+        "oos_best": "tp4.5/stop5·120日|pool3|pos10",
+        "oos_median": 0.29,
+        "relaxed": false
+      },
+      {
+        "is": [
+          "20250424",
+          "20260508"
+        ],
+        "oos": [
+          "20260511",
+          "20260806"
+        ],
+        "champ": "tp4.5/stop5·120日|pool3|pos10",
+        "champ_is_ret": 69.57,
+        "champ_oos_ret": -30.06,
+        "champ_oos_pct": 100.0,
+        "oos_best": "tp6/stop6·120日|pool1|pos20",
+        "oos_median": -16.48,
+        "relaxed": false
+      }
+    ]
+  },
+  "candidate_compare": {
+    "grid_best": {
+      "label": "tp4.5/stop5·120日",
+      "pool": 3,
+      "pos": 10,
+      "full_ret": 114.87,
+      "full_dd": 37.16,
+      "full_win": 67.9,
+      "n_trades": 140,
+      "is_ret": 120.14,
+      "oos_ret": -2.62,
+      "by_year": {
+        "2024": 85.97,
+        "2025": 27.48,
+        "2026": -9.14
+      },
+      "oos_annualised": -2.4
+    },
+    "robust": {
+      "label": "tp6/stop6·120日",
+      "pool": 1,
+      "pos": 10,
+      "full_ret": 112.37,
+      "full_dd": 18.39,
+      "full_win": 60.2,
+      "n_trades": 93,
+      "is_ret": 111.63,
+      "oos_ret": 0.09,
+      "by_year": {
+        "2024": 69.01,
+        "2025": 26.72,
+        "2026": -0.79
+      },
+      "oos_annualised": 0.08
+    }
+  },
+  "benchmark_index_pct": 29.7,
+  "limitations": [
+    "窗口边界换仓不连续（假定无成本换仓）；本策略均持 40~85 日，影响比短线更大",
+    "窗口数少（≤6 个滚动窗），统计效力有限",
+    "成分股前视偏差仍在 ⇒ 绝对收益不可信，只看相对结论",
+    "本检验是对「择优过程」的检验，不推翻「无最优离场几何」这一既有结构结论"
+  ]
+}
