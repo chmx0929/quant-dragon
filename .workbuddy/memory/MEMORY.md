@@ -180,7 +180,14 @@
   - 脚本：`optimize_main_path.py`（网格，`--save-curves` 存曲线）→
     `validate_main_path_oos.py`（单次留出 + 滚动窗）→ `build_main_path_report.py`。
     ★ 样本外**不重跑仿真**：子区间收益 = `eq[b-1]/eq[a-1]-1`。
-  - 定时任务 `e4f5a7e4` 已由 **6 小时 → 12 小时**（`INTERVAL=12`），绑定本主路径链路。
+  - 定时任务 `e4f5a7e4`：**每交易日早 08:40**（`FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;
+    BYHOUR=8;BYMINUTE=40`），绑定本主路径链路。
+  - ⚠️ **口径缺口（2026-10-01 发现，未修）**：主路径寻优脚本
+    `optimize_main_path.py` 用 `PF.load_themes_cached`（**仅 40 个热门概念板块，
+    完全不读 news**），而**线上 `theme_pick.resolve_themes` 是「ladder ∪ 政策消息」**。
+    ⇒ 主路径的**参数结论（几何/池 1/仓 10）与新题源正交、大概率可迁移**，
+    但**收益数字 +112.37% 不能直接当作线上链路预期**。
+    README §2.8b 与 `main-path-<date>.html` **尚未标注该差异**（缺口待补）。
 
 ## 5. 关键路径
 
