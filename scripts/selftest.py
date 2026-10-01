@@ -748,6 +748,15 @@ def _plan_parity_checks() -> None:
     chk("缓存路径·池相同几何不同 → 不同文件", p1 != p3, f"{p1.name} / {p3.name}")
     chk("缓存路径·线上默认走 PLAN_CACHE", p4 == PP.PLAN_CACHE, p4.name)
 
+    # ---- 2b. ★ 缓存路径必须区分「题材来源」（纪律 10 同源教训，2026-10-01）----
+    # 事故：加 --news-dir 后缓存名不含题材来源 ⇒ 命中纯量价旧缓存、结果逐位一致，
+    # 差点把「消息不生效」误判成「消息无效」。
+    pn1 = PP._plan_cache_path(6.0, 6.0, 1, theme_sig="msgabc123")
+    pn2 = PP._plan_cache_path(6.0, 6.0, 1, theme_sig="msgzzz999")
+    chk("缓存路径·题材来源不同 → 不同文件", pn1 != pn2, f"{pn1.name} / {pn2.name}")
+    chk("缓存路径·纯量价 vs 含消息 → 不同文件", p1 != pn1, f"{p1.name} / {pn1.name}")
+    chk("缓存路径·题材指纹进文件名", "msgabc123" in pn1.name, pn1.name)
+
     # ---- 3. 源码锁：缓存必须校验指纹，且不得为无指纹旧格式做兼容 ----
     src = Path(PP.__file__).read_text(encoding="utf-8")
     chk("源码锁·缓存写入带 sig", '"sig": sig' in src)
@@ -758,7 +767,8 @@ def _plan_parity_checks() -> None:
         "plan_per_theme: int | None = None" in src and "plan_per_theme = per_theme" in src)
 
     # ---- 4. 指纹内容必须覆盖全部会改变 plan 的开关 ----
-    sig_keys = ("ndays", "per_theme", "min_limit", "tp_mults", "stop_mult", "exit_mode")
+    sig_keys = ("ndays", "per_theme", "min_limit", "tp_mults", "stop_mult", "exit_mode",
+                "theme_sig")   # ★ theme_sig 2026-10-01 新增（题材来源）
     for k in sig_keys:
         chk(f"源码锁·指纹含 {k}", f'"{k}":' in src)
 
@@ -1180,6 +1190,15 @@ def _news_theme_map_checks() -> None:
             'r["label"]))' in _os or "r['label']))" in _os)
         chk("主路径寻优·区分 plan_per_theme 与 per_theme",
             "plan_per_theme" in _os and "per_theme" in _os)
+        # ★ 同源口径（2026-10-01）：必须能并入回补的政策消息题材，且缓存指纹要含题材来源
+        chk("主路径寻优·支持 --news-dir 并入政策消息题材（与线上同源）",
+            "--news-dir" in _os and "news_dir" in _os)
+        chk("主路径寻优·复用 backtest_news_driven 的政策题材解析（不另写实现）",
+            "_load_policy_themes_by_day" in _os and "_resolve_policy_members" in _os)
+        chk("主路径寻优·题材来源进指纹（防旧缓存串味，纪律 10）",
+            "theme_source" in _os and "theme_sig" in _os)
+        chk("主路径寻优·题材来源指纹含哈希（不同 news-dir 不互相命中）",
+            "hashlib" in _os and "msg" in _os)
 
     _oos = Path(__file__).resolve().parent / "validate_main_path_oos.py"
     chk("主路径样本外验证脚本存在", _oos.exists())
@@ -1201,6 +1220,13 @@ def _news_theme_map_checks() -> None:
         chk("主路径报告·含『已知局限』章节", "已知局限" in _ms)
         chk("主路径报告·末尾声明『不构成投资建议』", "不构成投资建议" in _ms)
         chk("主路径报告·声明前视偏差（绝对收益不可信）", "前视偏差" in _ms)
+        # ★ 同源口径（2026-10-01）：报告必须读同源结果，并把纯量价作对照
+        chk("主路径报告·读同源结果（grid_news / walkforward_news）",
+            "main_path_grid_news_curves.json" in _ms and "main_path_walkforward_news.json" in _ms)
+        chk("主路径报告·保留纯量价口径作对照", "main_path_grid_curves.json" in _ms)
+        chk("主路径报告·含消息前后分段检验章节", "消息前后分段" in _ms)
+        chk("主路径报告·分段明示非因果归因", "不是因果" in _ms or "归因" in _ms)
+        chk("主路径报告·含口径对照章节", "口径对照" in _ms)
 
 
 def main() -> int:

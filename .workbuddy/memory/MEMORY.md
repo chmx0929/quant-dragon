@@ -165,29 +165,37 @@
   止损 `entry_mid − 6×ATR`、兜底 `120` 个交易日、结构位仅作参考；
   **涨停股分支未参与标定**，保持结构止损。挂单方式：`buy_high` 挂限价、有效期 3 日、
   成交价 `min(open, buy_high)`、成交率实测 66.9%。
-- ★★ **主路径定稿（2026-10-01，96 组网格寻优 + 样本外验证）**：
+- ★★ **主路径定稿（2026-10-01，同源口径 96 组网格寻优 + 样本外验证）**：
   **几何 `tp6/stop6·120日` + 挂单池 1 只/题材 + 仓位上限 10**（不改任何价位公式）。
-  全期（2024-01~2026-09，666 日）收益 **+112.37%** / 胜率 **60.2%** / 最大回撤 **18.39%**、
-  收益回撤比 **6.11 = 全网格第一**。
-  - **不采用网格收益率第一名**（`tp4.5/stop5·120日` 池3 仓10，+114.87%）：
-    收益只高 2.5pp，**回撤 37.16% 差一倍**；IS +120.14% → **OOS −2.62%**（12.6% 分位）；
-    滚动窗口 **6 窗 4 个不同冠军**、`Spearman(IS,OOS)=−0.114`、末窗 OOS **−30.06%（分位100%）**。
-    ⇒ **「收益率第一」是样本内择优，无预测力**（陷阱 137）。
-  - ★ 反直觉：**仓位上限 10 普遍优于 20/30/50** —— 信号少 + 单笔持有长（40~85 日），
-    过度分散把资金摊到低质量信号上。
-  - ★ 选型含**一次人工风险偏好判断**（收益并列时按回撤取舍），报告已明确标注。
+  **同源口径**（`--news-dir data/news/backfill`，题材来源 `news+ladder`，并入 7 政策题材 /
+  47 板块 / 114 交易日有政策消息）全期（2024-01~2026-09，666 日）收益 **+146.74%** /
+  胜率 **68.0%** / 最大回撤 **16.63%** / 100 笔 —— **同时是收益率第一与回撤最小档**。
+  - ★ **同源 vs 纯量价（旧口径）对照**：主路径 +112.37%→+146.74%、胜率 60.2%→68.0%、
+    回撤 18.39%→16.63%、OOS **+0.09%→+17.26%**；而纯量价口径的「收益率第一」
+    `tp4.5/stop5·池3`（+114.87%）同源后只剩 **+60.62%** ⇒ **名次整体翻转**（纪律 12）。
+    纯量价版保留作对照（`main_path_grid_curves.json` / `main_path_walkforward.json`）。
+  - **不采用「收益率第一」作选型依据**：同源单次留出冠军 `tp6/stop6|pool5|pos10`
+    IS +136.14% → **OOS −15.95%（分位 64.2%）**、`Spearman = −0.274`（负相关）；
+    滚动窗 **6 窗 3 个冠军**（几何始终 tp6、仓位始终 10，只挂单池 1↔5 摆动），4/6 窗 OOS 为正。
+    ⇒ **「收益率第一」是样本内择优，无预测力**（陷阱 137）；选型靠**结构稳健 + 一次人工风险偏好判断**。
+  - ★ **消息前后分段（天然对照）**：消息仅覆盖 **20251009 起 241 日**。
+    主路径 前段 −11.15% → 消息段 **+12.55%**；同源网格第一 前段 +15.88% → **−13.71%**。
+    ⚠️ 这是**分段描述不是因果归因**（两段市场环境不同，消息贡献与 beta 无法分离）。
+  - ★ 反直觉：**仓位上限 10 普遍优于 20/30/50** —— 信号少 + 单笔持有长（~56 日），
+    过度分散把资金摊到低质量信号上。**`tp6/stop无` 与 `tp6/stop6` 逐位一致 ⇒ 止损从未触发**（纪律 8）。
   - **不推翻**「不存在最优离场几何」—— 只是在既有几何下选池与仓位。
-  - 脚本：`optimize_main_path.py`（网格，`--save-curves` 存曲线）→
-    `validate_main_path_oos.py`（单次留出 + 滚动窗）→ `build_main_path_report.py`。
+  - 脚本：`optimize_main_path.py`（网格，`--save-curves --news-dir <dir>`）→
+    `validate_main_path_oos.py --grid <grid.json> --out <wf.json>` → `build_main_path_report.py`（9 章节）。
     ★ 样本外**不重跑仿真**：子区间收益 = `eq[b-1]/eq[a-1]-1`。
   - 定时任务 `e4f5a7e4`：**每交易日早 08:40**（`FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;
     BYHOUR=8;BYMINUTE=40`），绑定本主路径链路。
-  - ⚠️ **口径缺口（2026-10-01 发现，未修）**：主路径寻优脚本
-    `optimize_main_path.py` 用 `PF.load_themes_cached`（**仅 40 个热门概念板块，
-    完全不读 news**），而**线上 `theme_pick.resolve_themes` 是「ladder ∪ 政策消息」**。
-    ⇒ 主路径的**参数结论（几何/池 1/仓 10）与新题源正交、大概率可迁移**，
-    但**收益数字 +112.37% 不能直接当作线上链路预期**。
-    README §2.8b 与 `main-path-<date>.html` **尚未标注该差异**（缺口待补）。
+  - ⚠️ **★ 缓存指纹铁律（2026-10-01 事故，纪律 10 / 陷阱 122 同源）**：
+    `_plan_cache_path` 原只含 (几何, 池)，**不含题材来源** ⇒ 加 `--news-dir` 后仍命中
+    纯量价旧缓存，结果**逐位一致**，**差点把「消息不生效」误判成「消息无效」**。
+    修法：新增 `theme_sig` 进缓存名 + `build_plans` 指纹（`_plan_cache_path(tp,stop,pt,theme_sig)`）。
+    **任何会改变 plan 内容的开关都必须进缓存名与指纹。**
+  - 遗留：回补消息**条数偏低**（20260930 实测 回补 15 vs 实盘 48，题材集合一致）
+    ⇒ 只读「会不会有增量」，不读「增量多少」。
 
 ## 5. 关键路径
 
@@ -197,9 +205,12 @@
   （题材来源合并与分层）；**历史回补 `scripts/backfill_news.py`**（major_news → backfill/）；
   跨期 A/B 回测 `scripts/backtest_news_driven.py`（`--date` 单日对比 / `--start --end` 跨期）；
   **样本外报告 `scripts/build_news_backtest_report.py`** → `reports/news-driven-backtest-<date>.html`
-- **★ 主路径寻优链：`scripts/optimize_main_path.py`**（三维网格，`--save-curves`）→
-  `scripts/validate_main_path_oos.py`（单次留出 + 滚动窗样本外）→
+- **★ 主路径寻优链：`scripts/optimize_main_path.py`**（三维网格；`--save-curves` 存曲线；
+  `--news-dir <dir>` 并入政策消息题材与线上同源）→
+  `scripts/validate_main_path_oos.py`（`--grid <grid.json> --out <wf.json>`；单次留出 + 滚动窗样本外）→
   `scripts/build_main_path_report.py` → `reports/main-path-<date>.html`
+  （同源口径读 `main_path_grid_news_curves.json` + `main_path_walkforward_news.json`，
+  纯量价版读 `main_path_grid_curves.json` + `main_path_walkforward.json` 作对照）
 - **可执行层：`scripts/build_playbook.py`**（环境闸门 `ENV_POLICY` + 固定分数仓位）
 - **数据新鲜度：`scripts/check_freshness.py`**（只读体检；出报告前先跑）
 - 组合层回测：`scripts/backtest_portfolio.py`（`--diag-only` 可秒级自查）

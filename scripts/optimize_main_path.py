@@ -66,25 +66,27 @@ def _geom_label(tp, stop, mh) -> str:
 
 def evaluate_grid(days, mkt, lims, th_members, hist, regime,
                   geoms, pools, poss, *, min_limit, per_theme=1,
-                  save_curves: bool = False):
+                  save_curves: bool = False, theme_sig: str | None = None):
     """跑三维网格，返回扁平结果列表（每个组合一条）。
 
     ★ `save_curves=True` 时同时落 `equity_curve` / `dates` —— 样本外滚动检验
       需要按子区间切净值（见 backtest_walkforward 的做法：策略无未来函数、
       配置在窗口内固定 ⇒ 子区间收益 = eq[b-1]/eq[a-1]-1，不必重跑仿真）。
       默认 False 以控制 JSON 体积（96 组 × 666 日 ≈ 数 MB）。
+    ★ `theme_sig` 必须随题材来源变化（纯量价 / 含消息）—— 它进缓存指纹，
+      否则会命中另一口径的旧计划（纪律 10 / 陷阱 122）。
     """
     results = []
     last: dict = {}
     for pool in pools:
-        # ★ plan 只依赖 (几何, 池大小)，与仓位无关 —— 缓存复用，避免重复计算。
+        # ★ plan 只依赖 (几何, 池大小, 题材来源)，与仓位无关 —— 缓存复用。
         plan_cache: dict = {}
         for tp, stop, mh in geoms:
             key = (tp, stop, mh, pool)
             if key not in plan_cache:
                 plan_cache[key] = PP.build_plans(
                     days, mkt, lims, th_members, hist, pool, min_limit,
-                    tp_mult=tp, stop_mult=stop)
+                    tp_mult=tp, stop_mult=stop, theme_sig=theme_sig)
             plan = plan_cache[key]
             for max_pos in poss:
                 cfg = {
@@ -159,6 +161,10 @@ def main() -> int:
     ap.add_argument("--out", default=None)
     ap.add_argument("--save-curves", action="store_true",
                     help="同时保存每日资金曲线（样本外滚动检验需要）")
+    ap.add_argument("--news-dir", default=None,
+                    help="★ 并入回补消息题材的目录（默认 data/news/backfill）。"
+                         "给了它才与线上 `resolve_themes`（ladder ∪ 消息）同源；"
+                         "不给 = 保持纯量价口径（40 个热门概念板块）")
     args = ap.parse_args()
 
     if args.end is None:
@@ -187,13 +193,53 @@ def main() -> int:
     th_members = PF.load_themes_cached(pro, args.max_themes)
     idx_close = PF.load_index(pro, start, end)
     regime = TX.market_regime(pro, days)
+    print(f"[opt] 载入 {len(days)} 日 / {len(th_members)} 板块"
+          f"（纯量价口径：热门概念板块）", file=sys.stderr)
+
+    # ★★ 可选：并入政策消息题材，使回测与**线上 `resolve_themes`（ladder ∪ 消息）**
+    #    同源（2026-10-01 补）。不给 --news-dir 时保持原「纯量价」口径不变。
+    msg_stats = None
+    if args.news_dir:
+        import scripts.backtest_news_driven as ND  # noqa: E402
+        pol_by_day = ND._load_policy_themes_by_day(days, args.news_dir)
+        all_pol = set().union(*pol_by_day.values()) if pol_by_day else set()
+        n_days_msg = sum(1 for v in pol_by_day.values() if v)
+        pol_members = ND._resolve_policy_members(pro, all_pol)
+        added = 0
+        for k, v in pol_members.items():
+            if k not in th_members:
+                th_members[k] = v
+                added += 1
+        msg_stats = {
+            "news_dir": args.news_dir,
+            "days_with_policy": n_days_msg,
+            "policy_themes": sorted(all_pol),
+            "resolved_members": sorted(pol_members.keys()),
+            "new_themes_added": added,
+            "themes_total": len(th_members),
+        }
+        print(f"[opt] ★ 并入消息题材：{n_days_msg}/{len(days)} 日有政策消息，"
+              f"去重题材 {len(all_pol)} 个，解析出成分 {len(pol_members)} 个，"
+              f"新增板块 {added} 个 → 合计 {len(th_members)} 个", file=sys.stderr)
+        if not pol_members:
+            print("[opt] ⚠️ 消息题材解析出 0 个板块 —— 回测将退化为纯量价口径，"
+                  "请检查 --news-dir 与回补数据", file=sys.stderr)
+
     hist = OF.build_hist_ohlc(mkt, days, set().union(*th_members.values()))
-    print(f"[opt] 载入 {len(days)} 日 / {len(th_members)} 板块", file=sys.stderr)
+
+    # ★★ 题材来源指纹 —— 进 plan 缓存名与指纹，避免两种口径共用一份计划。
+    #    不能只写 "news"：目录不同 ⇒ 数据不同 ⇒ 必须进指纹。
+    _theme_sig = None
+    if args.news_dir:
+        import hashlib  # noqa: E402
+        h = hashlib.md5(str(args.news_dir).encode("utf-8")).hexdigest()[:8]
+        _theme_sig = f"msg{h}"
 
     results, _dates = evaluate_grid(days, mkt, lims, th_members, hist, regime,
                                     geoms, pools, poss, min_limit=args.min_limit,
                                     per_theme=args.per_theme,
-                                    save_curves=args.save_curves)
+                                    save_curves=args.save_curves,
+                                    theme_sig=_theme_sig)
     _dates = _dates or list(days)
 
     bench = 0.0
@@ -216,8 +262,12 @@ def main() -> int:
             "max_hold_days_const": MAX_HOLD_DAYS,
             "allowed_regimes": ["up", "down", "range", "unknown"],
             "min_win": args.min_win, "min_trades": args.min_trades,
+            # ★ 题材来源口径 —— 决定本结果能否与线上直接对比（纪律 10）
+            "theme_source": ("news+ladder" if args.news_dir else "quant_only"),
+            "news_dir": args.news_dir,
             "sort_rule": "收益优先 → 胜率 → 回撤 → 池 → 仓位 → 几何 → label（唯一 tiebreak）",
         },
+        "news_merge": msg_stats,
         "benchmark_index_pct": round(bench, 2),
         "n_combos": len(results),
         "results": results,

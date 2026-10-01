@@ -76,31 +76,39 @@ PLAN_CACHE = CACHE_DIR / "plan_orders.pkl"
 
 # ============================================================ 阶段一：候选 + 挂单价位
 def _plan_cache_path(tp_mult: float | None, stop_mult: float | None,
-                     per_theme: int) -> Path:
-    """挂单计划的缓存路径。带几何**和挂单池大小**。
+                     per_theme: int, theme_sig: str | None = None) -> Path:
+    """挂单计划的缓存路径。带几何、**挂单池大小**、以及**题材来源指纹**。
 
-    ★ 文件名必须同时包含两者：
+    ★ 文件名必须同时包含：
       - 几何决定 plan 里的 stop / tp **数值**；
-      - 挂单池大小决定 plan 里**有哪些票**。
+      - 挂单池大小决定 plan 里**有哪些票**；
+      - **题材来源**（纯量价 / 含政策消息）决定**有哪些题材** ——
+        它同样改变 plan 内容，是最容易被漏掉的一项。
       任一项不同就是两份不同的计划，共用一个文件会导致互相覆盖 + 每次重算，
       更糟的是「用 A 的口径算出来的计划去跑 B 的配置」而不报错（审计陷阱 122）。
+
+    ★ 2026-10-01 实测事故：给寻优脚本加 `--news-dir` 并入消息题材后，
+      因缓存名不含题材来源，**命中了纯量价的旧 plan**，结果与不加消息**逐位一致**
+      （+114.87%），差点把「消息不生效」当成「消息无效」的结论。同源教训：纪律 10。
     """
-    if tp_mult is None and stop_mult is None:
+    if tp_mult is None and stop_mult is None and not theme_sig:
         return PLAN_CACHE
-    return CACHE_DIR / f"plan_g_{tp_mult}_{stop_mult}_pt{per_theme}.pkl"
+    ts = f"_{theme_sig}" if theme_sig else ""
+    return CACHE_DIR / f"plan_g_{tp_mult}_{stop_mult}_pt{per_theme}{ts}.pkl"
 
 
 def build_plans(days: list[str], mkt: dict, lims: dict, th_members: dict,
                 hist: dict, per_theme: int = 3, min_limit: int = 3,
                 use_cache: bool = True, tp_mult: float | None = None,
-                stop_mult: float | None = None) -> dict[int, list[dict]]:
+                stop_mult: float | None = None, theme_sig: str | None = None) -> dict[int, list[dict]]:
     """产出 {信号日下标: [挂单计划, ...]}。与仓位/环境配置无关，只算一次并缓存。
 
-    ★ 离场几何（tp_mult / stop_mult）与挂单池大小（per_theme）都会改变 plan 内容，
+    ★ 离场几何（tp_mult / stop_mult）、挂单池大小（per_theme）、以及
+      **题材来源（theme_sig）** 都会改变 plan 内容，
       因此**必须按它们分文件缓存 + 记指纹** —— 共用一份缓存会把不同口径的结果混在一起，
       是审计陷阱 122「产物命名被开关覆盖」的同一类错误。
     """
-    cache_path = _plan_cache_path(tp_mult, stop_mult, per_theme)
+    cache_path = _plan_cache_path(tp_mult, stop_mult, per_theme, theme_sig)
 
     # 低吸路径的止盈倍数：只覆盖 strong / normal 两档（涨停股分支不参与标定，
     # 且本脚本的 plan 会直接跳过涨停股）。t2 在 tp1_full 模式下不参与模拟，仅作展示，
@@ -116,9 +124,11 @@ def build_plans(days: list[str], mkt: dict, lims: dict, th_members: dict,
     #   缓存的校验通过了，于是 `planpf_*.json` 用一份**过期止损价**跑完了全部 10 个配置，
     #   结论是"全部亏损 −22%~−55%" —— 与体量相同的新 plan（+59.6%）完全相反。
     #   这与审计陷阱 122「产物命名被开关覆盖」同源：**只看条数，不看内容**。
-    #   现在指纹覆盖：天数 / 候选池大小 / 题材门槛 / 止盈倍数 / 止损倍数 / 离场模式。
+    #   现在指纹覆盖：天数 / 候选池大小 / 题材门槛 / 止盈倍数 / 止损倍数 / 离场模式 /
+    #   **题材来源（theme_sig）**。
     sig = {"ndays": len(days), "per_theme": per_theme, "min_limit": min_limit,
-           "tp_mults": tpm, "stop_mult": stop_mult, "exit_mode": EXIT_MODE}
+           "tp_mults": tpm, "stop_mult": stop_mult, "exit_mode": EXIT_MODE,
+           "theme_sig": theme_sig}
 
     if use_cache and cache_path.exists():
         try:
