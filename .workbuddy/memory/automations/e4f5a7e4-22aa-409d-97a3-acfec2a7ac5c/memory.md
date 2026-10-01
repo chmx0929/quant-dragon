@@ -2,6 +2,7 @@
 
 > automation id: `e4f5a7e4-22aa-409d-97a3-acfec2a7ac5c`
 > 工作目录：`E:/quant-dragon` ｜ Python：`E:/anaconda3/python.exe`
+> 调度：**每交易日（周一~周五）早 09:00**（2026-10-01 由 08:40 调整），跑完即推送
 
 ## 稳定流程（可复用）
 

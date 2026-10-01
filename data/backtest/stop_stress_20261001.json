@@ -1,0 +1,179 @@
+{
+  "mode": "stop_stress",
+  "window": {
+    "start": "20240101",
+    "end": "20260930",
+    "days": 666
+  },
+  "config": {
+    "geom": "tp6.0/stop6.0·120日",
+    "plan_per_theme": 1,
+    "max_pos": 10
+  },
+  "n_trades": 95,
+  "stop_ever_triggered": 23,
+  "mae_pct": {
+    "mean": -13.47,
+    "median": -12.11,
+    "p05": -30.49,
+    "p10": -27.55,
+    "p25": -21.24,
+    "p50": -12.11,
+    "min": -40.62
+  },
+  "mae_in_atr_units": {
+    "note": "1.0 = 1×ATR。当前线上止损 = 6×ATR",
+    "median": 2.96,
+    "p90": 6.34,
+    "p95": 6.6,
+    "max": 8.5
+  },
+  "stop_mult_sensitivity": [
+    {
+      "stop_mult": 2.0,
+      "would_trigger": 60,
+      "trigger_pct": 63.2
+    },
+    {
+      "stop_mult": 3.0,
+      "would_trigger": 47,
+      "trigger_pct": 49.5
+    },
+    {
+      "stop_mult": 4.0,
+      "would_trigger": 32,
+      "trigger_pct": 33.7
+    },
+    {
+      "stop_mult": 5.0,
+      "would_trigger": 22,
+      "trigger_pct": 23.2
+    },
+    {
+      "stop_mult": 6.0,
+      "would_trigger": 16,
+      "trigger_pct": 16.8
+    },
+    {
+      "stop_mult": 8.0,
+      "would_trigger": 1,
+      "trigger_pct": 1.1
+    },
+    {
+      "stop_mult": 10.0,
+      "would_trigger": 0,
+      "trigger_pct": 0.0
+    }
+  ],
+  "samples": [
+    {
+      "code": "603716.SH",
+      "theme": "网络安全",
+      "reason": "stop_gap",
+      "hold": 97,
+      "ret_pct": -39.22,
+      "mae_pct": -40.62,
+      "stop_dist_pct": 38.87,
+      "mae_atr": 6.31
+    },
+    {
+      "code": "600605.SH",
+      "theme": "存储芯片",
+      "reason": "stop",
+      "hold": 78,
+      "ret_pct": -33.27,
+      "mae_pct": -35.07,
+      "stop_dist_pct": 33.02,
+      "mae_atr": 6.39
+    },
+    {
+      "code": "600884.SH",
+      "theme": "共同富裕示范区",
+      "reason": "stop",
+      "hold": 42,
+      "ret_pct": -30.87,
+      "mae_pct": -31.16,
+      "stop_dist_pct": 30.62,
+      "mae_atr": 6.17
+    },
+    {
+      "code": "600956.SH",
+      "theme": "天然气",
+      "reason": "stop",
+      "hold": 66,
+      "ret_pct": -30.83,
+      "mae_pct": -31.08,
+      "stop_dist_pct": 30.58,
+      "mae_atr": 6.1
+    },
+    {
+      "code": "603236.SH",
+      "theme": "东数西算",
+      "reason": "timeout_close",
+      "hold": 120,
+      "ret_pct": 29.05,
+      "mae_pct": -30.79,
+      "stop_dist_pct": 31.93,
+      "mae_atr": 5.16
+    },
+    {
+      "code": "002681.SZ",
+      "theme": "家用电器",
+      "reason": "stop",
+      "hold": 109,
+      "ret_pct": -30.75,
+      "mae_pct": -30.49,
+      "stop_dist_pct": 30.49,
+      "mae_atr": 6.08
+    },
+    {
+      "code": "002579.SZ",
+      "theme": "存储芯片",
+      "reason": "stop",
+      "hold": 95,
+      "ret_pct": -24.83,
+      "mae_pct": -30.34,
+      "stop_dist_pct": 24.56,
+      "mae_atr": 6.04
+    },
+    {
+      "code": "600996.SH",
+      "theme": "算力租赁",
+      "reason": "stop",
+      "hold": 58,
+      "ret_pct": -28.97,
+      "mae_pct": -30.12,
+      "stop_dist_pct": 28.71,
+      "mae_atr": 4.99
+    },
+    {
+      "code": "002049.SZ",
+      "theme": "存储芯片",
+      "reason": "stop",
+      "hold": 50,
+      "ret_pct": -29.03,
+      "mae_pct": -29.98,
+      "stop_dist_pct": 28.77,
+      "mae_atr": 5.91
+    },
+    {
+      "code": "603888.SH",
+      "theme": "文化传媒概念",
+      "reason": "timeout_close",
+      "hold": 120,
+      "ret_pct": -23.77,
+      "mae_pct": -27.55,
+      "stop_dist_pct": 34.83,
+      "mae_atr": 5.01
+    }
+  ],
+  "generated_at": "2026-10-01T11:41:30",
+  "bench_total_return_pct": 146.74,
+  "bench_win_pct": 68.0,
+  "limitations": [
+    "只统计**已成交**的持仓；未成交的挂单不进入样本（不影响 MAE 结论方向）",
+    "MAE 用日线 low 计算，日内更深但收盘拉回的情况无法捕捉",
+    "成分股前视偏差仍在 ⇒ 绝对数值不可信，只看分位与敏感度",
+    "止损敏感度表是**事后统计**，不是「改成 k×ATR 的收益」——因果需另跑回测"
+  ]
+}

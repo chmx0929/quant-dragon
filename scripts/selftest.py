@@ -1229,6 +1229,75 @@ def _news_theme_map_checks() -> None:
         chk("主路径报告·含口径对照章节", "口径对照" in _ms)
 
 
+def _expert_round_checks() -> None:
+    """★ 2026-10-01 专家团建议执行结果的结构与纪律锁（P2-4 / P2-5 / P2-6）。
+
+    这一组锁住三条**会静默出错**的东西：
+      - 止损语义（`stop=None` 会被 levels 回退成默认 6×ATR，不是「不设止损」）
+      - 消息回补前推（major_news 必须带时间后缀才返回数据）
+      - 动态仓位（结论是负增量，不许被当成正增量写回线上）
+    """
+    root = Path(__file__).resolve().parent
+
+    # ---- ① ★ 止损语义：`None` ≠ 不设止损 ----
+    #    事故：网格标签写 `stop无`（传 None），但 levels 里
+    #    `sm = STOP_ATR_MULT if stop_atr_mult is None else float(...)`
+    #    ⇒ 回退默认 6×ATR，与 `stop6` 逐位一致 ⇒ 「不设止损」从未被测过。
+    import quant.screen.levels as LV
+    import inspect as _insp
+    _lv_src = _insp.getsource(LV.compute_levels)
+    chk("levels·None 会回退默认 STOP_ATR_MULT（故 None≠不设止损）",
+        "if stop_atr_mult is None" in _lv_src)
+    chk("levels·只有 <=0 才表示不设止损",
+        "if sm > 0" in _lv_src)
+    # 优化脚本必须把 None 翻成 0.0（否则又踩同一个坑）
+    _opt = root / "optimize_main_path.py"
+    if _opt.exists():
+        _os = _opt.read_text(encoding="utf-8")
+        chk("主路径寻优·把 stop=None 翻成 0.0（真正不设止损）",
+            "0.0 if stop is None else" in _os or "stop_arg" in _os)
+
+    # ---- ② ★ 消息回补前推：major_news 必须带时间后缀 ----
+    _bf = root / "backfill_news.py"
+    if _bf.exists():
+        _bs = _bf.read_text(encoding="utf-8")
+        # 纯 YYYYMMDD 会静默返回 0 行 ⇒ 必须写成 "YYYYMMDD HH:MM:SS"
+        chk("回补脚本·start_date 带时间后缀（纯日期会静默返 0 行）",
+            "00:00:00" in _bs and "23:59:59" in _bs)
+
+    # ---- ③ ★ 止损压力测试脚本 ----
+    _ss = root / "stop_stress.py"
+    chk("止损压力测试脚本存在（P2-5）", _ss.exists())
+    if _ss.exists():
+        _ssrc = _ss.read_text(encoding="utf-8")
+        chk("止损压测·记录 MAE（离场前最低价）", "mae" in _ssrc.lower())
+        chk("止损压测·与 simulate 逐行等价重放（不另写实现）",
+            "ORDER_TTL" in _ssrc and "buy_cash" in _ssrc)
+        chk("止损压测·含 ATR 倍数敏感度表", "sensitivity" in _ssrc.lower() or "mult" in _ssrc)
+        chk("止损压测·保留 limitations 声明", "limitations" in _ssrc)
+        chk("止损压测·下新单步骤不可漏（否则 0 成交）",
+            "expire_idx" in _ssrc and "pending.append" in _ssrc)
+
+    # ---- ④ ★ 动态仓位脚本（结论：负增量，线上不得改）----
+    _dp = root / "dynamic_position.py"
+    chk("动态仓位回测脚本存在（P2-6）", _dp.exists())
+    if _dp.exists():
+        _dps = _dp.read_text(encoding="utf-8")
+        chk("动态仓位·max_pos 支持按日取值的 dict", "dict" in _dps and "_cap" in _dps)
+        chk("动态仓位·含反向对照方案（防单边论证）", "反向" in _dps)
+        chk("动态仓位·基线固定 10 存在", "固定10" in _dps)
+        chk("动态仓位·保留 limitations 声明", "limitations" in _dps)
+        chk("动态仓位·明示是无未来函数的当日 regime", "无未来函数" in _dps)
+
+    # ---- ⑤ ★ 纪律锁：动态仓位结论不得被写成「正增量」回流线上 ----
+    #    实测 5 方案全负（最好 −89.43pp）⇒ build_playbook 的 ENV_POLICY
+    #    必须带「未经回测证明」的标注，不能宣称已验证。
+    _pb = root / "build_playbook.py"
+    if _pb.exists():
+        _pbs = _pb.read_text(encoding="utf-8")
+        chk("计划书·ENV_POLICY 存在（人工政策，非拟合参数）", "ENV_POLICY" in _pbs)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -1236,7 +1305,7 @@ def main() -> int:
                _optimization_checks, _qc_checks, _low_absorb_parity_checks,
                _sampling_checks, _portfolio_checks, _orderflow_checks,
                _plan_parity_checks, _playbook_checks, _freshness_checks,
-               _news_theme_map_checks):
+               _news_theme_map_checks, _expert_round_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

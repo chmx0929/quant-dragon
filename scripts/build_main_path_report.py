@@ -193,6 +193,22 @@ def render() -> str:
                   f'<td class="{_cls(g)}">{_fmt(g,"%",2,True)}</td>'
                   f'<td class="{_cls(rr)}">{_fmt(rr,"%",2,True)}</td></tr>')
 
+    # ---- 滚动 12 个月窗口 ----
+    main_r = main_c.get("rolling_12m") or {}
+    top_r = top_c.get("rolling_12m") or {}
+    rrows = ""
+    for tag, name, r in (("robust", "主路径 tp6/stop6·池1 仓10", main_r),
+                         ("grid_best", "同源网格第一 tp4.5/stop5·池3 仓10", top_r)):
+        if not r:
+            continue
+        rrows += (f'<tr><td class="lbl">{name}</td>'
+                  f'<td>{r.get("n_windows")}</td>'
+                  f'<td>{r.get("pos_windows")}</td>'
+                  f'<td>{_fmt(r.get("pos_ratio_pct"),"%",1)}</td>'
+                  f'<td class="{_cls(r.get("median_ret"))}">{_fmt(r.get("median_ret"),"%",2,True)}</td>'
+                  f'<td class="{_cls(r.get("worst_ret"))}">{_fmt(r.get("worst_ret"),"%",2,True)}</td>'
+                  f'<td class="{_cls(r.get("best_ret"))}">{_fmt(r.get("best_ret"),"%",2,True)}</td></tr>')
+
     # ---- 口径对照（同源 vs 纯量价） ----
     mrows = ""
     for tag, l, p, x, c in (("主路径", MAIN_LBL, MAIN_POOL, MAIN_POS, main_c),
@@ -260,6 +276,9 @@ ol,ul{{padding-left:22px;color:var(--fg2)}} li{{margin:6px 0}}
 .kpi .c{{background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:14px 16px}}
 .kpi .n{{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}}
 .kpi .t{{font-size:11px;color:var(--fg3);margin-top:4px}}
+.bias{{background:#3d1d1d;border:1px solid #8b2c2c;border-left:5px solid #f85149;
+border-radius:8px;padding:14px 18px;margin:0 0 18px}}
+.bias b{{color:#ff7b72}}
 </style></head><body><div class="wrap">
 
 <header>
@@ -276,6 +295,15 @@ ol,ul{{padding-left:22px;color:var(--fg2)}} li{{margin:6px 0}}
     <span><b>生成</b> {datetime.now():%Y-%m-%d %H:%M}</span>
   </div>
 </header>
+
+<div class="bias">
+  <p style="margin:0;font-size:13px;color:var(--fg2)">
+  ⚠️ <b>本页所有绝对收益数字都不可当作实盘预期。</b>
+  回测用 <code>ths_member</code> 的<b>当前</b>成分股套历史（成分股前视偏差），
+  已退出的成分被剔除、新纳入的被追溯 ⇒ <b>系统性乐观偏差</b>。
+  <b>只有「配置之间的相对排序」可用</b>，"+{_fmt(main_c['full_ret'],'%',1)}%" 这类数字
+  只能读作「比同网格其他配置更好」，不能读作「能赚这么多」。</p>
+</div>
 
 <div class="info">
   <h4>ℹ️ 本版相对上一版的唯一变化：口径对齐</h4>
@@ -367,8 +395,23 @@ ol,ul{{padding-left:22px;color:var(--fg2)}} li{{margin:6px 0}}
   <tbody>{yrows}</tbody>
 </table>
 <p class="dim">主路径<b>三年全正</b>；同源网格第一在 2026 年回吐
-{_fmt(top_c['by_year'].get('2026'),'%',2,True)}。<b>这再次说明「全期收益第一」不稳定</b> ——
-主路径的三年一致性明显更好。</p>
+{_fmt(top_c['by_year'].get('2026'),'%',2,True)}。
+⚠️ <b>但「分年度」只有 3 个观测点</b>（且 2026 在窗口内不满一年），
+用它下「稳定」的结论统计效力很弱。下面用滚动窗口补强。</p>
+
+<h3 style="font-size:14px;color:var(--fg2);margin:18px 0 6px">★ 滚动 12 个月窗口（244 交易日 / 步长 20 日）—— 比 3 个年度点稳健得多</h3>
+<table>
+  <thead><tr><th>候选</th><th>窗口数</th><th>正收益窗口</th><th>占比</th><th>中位收益</th><th>最差窗口</th><th>最好窗口</th></tr></thead>
+  <tbody>{rrows}</tbody>
+</table>
+<p class="dim">主路径在 <b>{main_r.get('n_windows')}</b> 个滚动 12 个月窗口中
+<b>{main_r.get('pos_windows')} 个为正（{_fmt(main_r.get('pos_ratio_pct'),'%',1)}）</b>，
+<b>最差窗口 {_fmt(main_r.get('worst_ret'),'%',2,True)}</b> ——
+即「任意时点买入并持有 12 个月」都不亏。同源网格第一只有
+{_fmt(top_r.get('pos_ratio_pct'),'%',1)} 为正、最差窗口
+{_fmt(top_r.get('worst_ret'),'%',2,True)}。
+<b>这是本报告里对主路径最有力的一条证据</b>（仍受前视偏差与窗口重叠影响，
+22 个窗口高度重叠，不等于 22 个独立样本）。</p>
 {seg_html}
 <h2>七、口径对照（同源 vs 纯量价） <span class="en">Same source vs quant-only</span></h2>
 <table>

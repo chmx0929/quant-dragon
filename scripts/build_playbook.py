@@ -495,6 +495,13 @@ def render(d: dict) -> str:
   </div>
 </header>
 
+<div class="note" style="background:#3d1d1d;border:1px solid #8b2c2c;border-left:5px solid #f85149">
+<b>⚠️ 本计划书的「环境档位 / 仓位上限」来自回测，而回测的绝对收益数字不可当作实盘预期。</b>
+回测用 <code>ths_member</code> 的<b>当前</b>成分股套历史 ⇒ 系统性乐观偏差，
+只有「配置之间的相对排序」可用。<b>可信的是规程本身</b>：挂单价怎么定、止损放哪、
+每笔下多少、什么情况不下单 —— 这些是可以照着执行的；<b>收益预期不可以</b>。
+</div>
+
 <h2>零、动作摘要 <span class="en">do this</span></h2>
 <div class="grid g4">{cards}</div>
 <div class="note hot"><span class="t">节前最后一天（{date}）的动作</span>

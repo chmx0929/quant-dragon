@@ -84,9 +84,16 @@ def evaluate_grid(days, mkt, lims, th_members, hist, regime,
         for tp, stop, mh in geoms:
             key = (tp, stop, mh, pool)
             if key not in plan_cache:
+                # ★★ 2026-10-01 修正：`stop=None` 的语义是「**不设止损**」，而
+                #    `compute_levels(stop_atr_mult=None)` 会**回退到默认 STOP_ATR_MULT(=6)**，
+                #    并不是不设止损 —— 只有 `<= 0` 才表示不设（见 levels.py 文档）。
+                #    后果：网格里的 `(6.0, None, 120)`（标签「stop无」）实际用的是 6×ATR，
+                #    与 `(6.0, 6.0, 120)` **plan 内容逐位相同**，两条曲线自然逐位一致。
+                #    这会让人把「止损没被测试过」误读成「止损从未触发」。此处显式映射 0。
+                stop_arg = 0.0 if stop is None else stop
                 plan_cache[key] = PP.build_plans(
                     days, mkt, lims, th_members, hist, pool, min_limit,
-                    tp_mult=tp, stop_mult=stop, theme_sig=theme_sig)
+                    tp_mult=tp, stop_mult=stop_arg, theme_sig=theme_sig)
             plan = plan_cache[key]
             for max_pos in poss:
                 cfg = {

@@ -221,12 +221,39 @@ def main() -> int:
                 yr_idx.setdefault(f"block{i // 244}", []).append(i)
         for y, idxs in sorted(yr_idx.items()):
             by_year[y] = _seg(idxs[0], idxs[-1] + 1)
+
+        # ★ 滚动 12 个月（244 交易日）窗口收益：步长 20 日。
+        #   为什么需要：「分年度只有 3 个点」，用它判断「稳定性」统计效力太弱
+        #   （3 个观测，且末年在窗口内不满一年）。滚动窗给出 ~(n-244)/20 个观测，
+        #   可直接读「正收益窗口占比 / 最差窗口」，比 3 个年度点稳健得多。
+        ROLL, STEP = 244, 20
+        roll: list[dict] = []
+        if n > ROLL:
+            for a in range(0, n - ROLL + 1, STEP):
+                b = a + ROLL
+                v = _seg(a, b)
+                if v is None:
+                    continue
+                roll.append({"start": str(dates[a]), "end": str(dates[b - 1]),
+                             "ret": round(v, 2)})
+        roll_pos = sum(1 for x in roll if x["ret"] > 0)
+        roll_stats = {
+            "window_days": ROLL, "step_days": STEP, "n_windows": len(roll),
+            "pos_windows": roll_pos,
+            "pos_ratio_pct": round(roll_pos / len(roll) * 100, 1) if roll else None,
+            "median_ret": round(sorted(x["ret"] for x in roll)[len(roll) // 2], 2) if roll else None,
+            "worst_ret": min((x["ret"] for x in roll), default=None),
+            "best_ret": max((x["ret"] for x in roll), default=None),
+            "windows": roll,
+        }
+
         cands[tag] = {
             "label": m["label"], "pool": m["plan_per_theme"], "pos": m["max_pos"],
             "full_ret": m["total_return_pct"], "full_dd": m["max_drawdown_pct"],
             "full_win": m["trade_win_pct"], "n_trades": m["n_trades"],
             "is_ret": _seg(0, split), "oos_ret": _seg(split, n),
             "by_year": by_year,
+            "rolling_12m": roll_stats,
             "oos_annualised": None,
         }
         seg_days = n - split

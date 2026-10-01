@@ -79,6 +79,9 @@ ol,ul{padding-left:22px;color:var(--fg2)} li{margin:6px 0}
 .kpi .c{background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:14px 16px}
 .kpi .n{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 .kpi .t{font-size:11px;color:var(--fg3);margin-top:4px}
+.bias{background:#3d1d1d;border:1px solid #8b2c2c;border-left:5px solid #f85149;
+border-radius:8px;padding:14px 18px;margin:0 0 18px}
+.bias b{color:#ff7b72}
 </style></head><body><div class="wrap">
 
 <header>
@@ -92,9 +95,18 @@ ol,ul{padding-left:22px;color:var(--fg2)} li{margin:6px 0}
     <span><b>判定口径</b> 收益率优先 · 胜率 ≥ 50% 做门槛</span>
     <span><b>门槛</b> 题材涨停 ≥ 3 家 · 同题材持仓 ≤1</span>
     <span><b>成本</b> 买 0.175% / 卖 0.225%</span>
-    <span><b>生成</b> 2026-10-01 10:50</span>
+    <span><b>生成</b> 2026-10-01 11:30</span>
   </div>
 </header>
+
+<div class="bias">
+  <p style="margin:0;font-size:13px;color:var(--fg2)">
+  ⚠️ <b>本页所有绝对收益数字都不可当作实盘预期。</b>
+  回测用 <code>ths_member</code> 的<b>当前</b>成分股套历史（成分股前视偏差），
+  已退出的成分被剔除、新纳入的被追溯 ⇒ <b>系统性乐观偏差</b>。
+  <b>只有「配置之间的相对排序」可用</b>，"+146.7%%" 这类数字
+  只能读作「比同网格其他配置更好」，不能读作「能赚这么多」。</p>
+</div>
 
 <div class="info">
   <h4>ℹ️ 本版相对上一版的唯一变化：口径对齐</h4>
@@ -186,8 +198,23 @@ ol,ul{padding-left:22px;color:var(--fg2)} li{margin:6px 0}
   <tbody><tr><td class="lbl">2024</td><td class="pos">+63.61%</td><td class="pos">+67.76%</td></tr><tr><td class="lbl">2025</td><td class="pos">+22.98%</td><td class="pos">+37.48%</td></tr><tr><td class="lbl">2026</td><td class="neg">-19.63%</td><td class="pos">+7.54%</td></tr></tbody>
 </table>
 <p class="dim">主路径<b>三年全正</b>；同源网格第一在 2026 年回吐
--19.63%。<b>这再次说明「全期收益第一」不稳定</b> ——
-主路径的三年一致性明显更好。</p>
+-19.63%。
+⚠️ <b>但「分年度」只有 3 个观测点</b>（且 2026 在窗口内不满一年），
+用它下「稳定」的结论统计效力很弱。下面用滚动窗口补强。</p>
+
+<h3 style="font-size:14px;color:var(--fg2);margin:18px 0 6px">★ 滚动 12 个月窗口（244 交易日 / 步长 20 日）—— 比 3 个年度点稳健得多</h3>
+<table>
+  <thead><tr><th>候选</th><th>窗口数</th><th>正收益窗口</th><th>占比</th><th>中位收益</th><th>最差窗口</th><th>最好窗口</th></tr></thead>
+  <tbody><tr><td class="lbl">主路径 tp6/stop6·池1 仓10</td><td>22</td><td>22</td><td>100.0%</td><td class="pos">+54.38%</td><td class="pos">+13.69%</td><td class="pos">+105.61%</td></tr><tr><td class="lbl">同源网格第一 tp4.5/stop5·池3 仓10</td><td>22</td><td>19</td><td>86.4%</td><td class="pos">+28.46%</td><td class="neg">-14.83%</td><td class="pos">+63.53%</td></tr></tbody>
+</table>
+<p class="dim">主路径在 <b>22</b> 个滚动 12 个月窗口中
+<b>22 个为正（100.0%）</b>，
+<b>最差窗口 +13.69%</b> ——
+即「任意时点买入并持有 12 个月」都不亏。同源网格第一只有
+86.4% 为正、最差窗口
+-14.83%。
+<b>这是本报告里对主路径最有力的一条证据</b>（仍受前视偏差与窗口重叠影响，
+22 个窗口高度重叠，不等于 22 个独立样本）。</p>
 
 <h2>六、消息前后分段检验（天然对照） <span class="en">News on/off</span></h2>
 <p class="lead">回补消息只覆盖 <b>20251009</b> 起的 <b>241</b> 个交易日
