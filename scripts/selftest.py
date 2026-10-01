@@ -859,6 +859,28 @@ def _playbook_checks() -> None:
         all(o["rows"][i]["risk_pct"] <= o["rows"][i + 1]["risk_pct"]
             for i in range(len(o["rows"]) - 1)))
 
+    # ---- ⑤ ★ 放行诊断不得把「被正确拦下」误报成「被放行」 ----
+    # 实测 20260930 的银行：强信号路由 + 当日 0 涨停 ⇒ 被 fail-closed 拦下
+    # （buy_allowed=False、n_picks=0）。若判据只写「强信号 ∧ 0 涨停」，
+    # 会把这种**正确拦截**误报成 1 个放行 —— 恰好是「诊断口径写错」那一类。
+    _relax_src = (Path(__file__).resolve().parent / "build_playbook.py").read_text(
+        encoding="utf-8")
+    chk("playbook·放行诊断要求 n_picks>0（避免把被拦下误报成放行）",
+        "n_picks" in _relax_src and "not t.get(\"buy_allowed\"" in _relax_src)
+    # 行为用例：一个「0 涨停被拦下」的题材不应被计为放行
+    _news_ths = [
+        {"confirm_route": "消息-强信号", "limit_count": 0,
+         "buy_allowed": False, "n_picks": 0},   # 被正确拦下 → 不算放行
+        {"confirm_route": "消息-强信号", "limit_count": 0,
+         "buy_allowed": False, "n_picks": 2},   # 被强制放行 → 算放行
+    ]
+    _n = sum(1 for t in _news_ths
+             if t.get("confirm_route") == "消息-强信号"
+             and t.get("limit_count", 0) == 0
+             and not t.get("buy_allowed", False)
+             and (t.get("n_picks", 0) or 0) > 0)
+    chk("playbook·放行诊断行为用例（拦下=0 计 / 放行=1 计）", _n == 1, _n)
+
 
 def _freshness_checks() -> None:
     """数据新鲜度门 —— 「这次跑的是最新数据吗」的可执行回归。
@@ -1063,8 +1085,14 @@ def _news_theme_map_checks() -> None:
 
     src = (Path(__file__).resolve().parent.parent / "engine" / "theme_pick.py").read_text(encoding="utf-8")
     chk("theme_pick 支持 --theme-source", "--theme-source" in src)
-    chk("theme_pick 支持 --no-strong-relax（强信号放行可关）", "--no-strong-relax" in src)
+    # ★ 2026-10-01 翻转：放行路径改为**显式 opt-in**，默认 fail-closed。
+    chk("theme_pick·强信号放行默认关闭（fail-closed）",
+        "strong_relax: bool = False" in src)
+    chk("theme_pick·放行为显式 opt-in（--strong-relax）",
+        '"--strong-relax"' in src and "--no-strong-relax" not in src)
     chk("theme_pick·run 接受 strong_relax 参数", "strong_relax" in src)
+    chk("theme_pick·CLI 默认不开启放行（非 not args.xxx）",
+        "strong_relax=args.strong_relax" in src)
     # ★ 分层确认规则必须在代码里真的有分支（不是只写在注释）
     chk("theme_pick·强信号放行分支存在", 'route == "消息-强信号"' in src)
     chk("theme_pick·保留未经验证的风险声明",

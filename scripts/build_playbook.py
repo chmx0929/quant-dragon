@@ -372,13 +372,26 @@ def _fmt_news_src_summary(o: dict) -> str:
     n_news = sum(1 for t in ths if "消息" in str(t.get("theme_source") or ""))
     n_ld = sum(1 for t in ths if str(t.get("theme_source") or "") == "涨停梯队")
     n_both = sum(1 for t in ths if str(t.get("theme_source") or "") == "消息+涨停梯队")
+    # ★ 2026-10-01：放行路径已改为默认关闭（fail-closed）。这里要判「**实际被放行**」，
+    #   而不是「是强信号且当日 0 涨停」—— 后者会把「0 涨停因此被正确拦下」的题材
+    #   也算进来（实测 20260930 的银行就被误计 1 个）。真正的放行特征是：
+    #   强信号路由 ∧ 当日无涨停 ∧ **buy_allowed=False 却仍产出了候选**（即被强制放行）。
     n_strong_relax = sum(
         1 for t in ths
-        if t.get("confirm_route") == "消息-强信号" and t.get("limit_count", 0) == 0)
+        if t.get("confirm_route") == "消息-强信号"
+        and t.get("limit_count", 0) == 0
+        and not t.get("buy_allowed", False)
+        and (t.get("n_picks", 0) or 0) > 0)
+    _relax_note = (
+        f'<div class="mono" style="color:#d29922;font-size:11px">'
+        f'⚠ 强信号放行（未等涨停）{n_strong_relax} 个 —— **未经验证的激进路径**'
+        f'（样本外回测显示无正增量）</div>'
+        if n_strong_relax else
+        '<div class="mono" style="color:#6e7681;font-size:11px">'
+        '入池一律走量价闸门（fail-closed）：消息只提供题材，仍需涨停确认</div>')
     return (f'消息驱动 <b>{n_news}</b> 个题材'
             f'（其中双来源 {n_both} 个）｜涨停梯队 {n_ld} 个'
-            f'<div class="mono" style="color:#6e7681;font-size:11px">'
-            f'强信号放行（未等涨停）{n_strong_relax} 个 —— 未经验证的激进路径</div>')
+            f'{_relax_note}')
 
 
 def _fmt_news_evidence(o: dict) -> str:

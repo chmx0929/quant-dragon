@@ -242,7 +242,7 @@ def _mk_item(c: dict, pl, th: str, st, route: str,
 
 
 def run(date: str, themes: list[str], top_candidates: int = 3,
-        theme_meta: dict | None = None, strong_relax: bool = True) -> dict:
+        theme_meta: dict | None = None, strong_relax: bool = False) -> dict:
     from datahub.rate_limit import get_pro
     pro = get_pro()
     nm = _name_map(pro)
@@ -264,21 +264,26 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
         tm = tmeta.get(th, {})
         route = tm.get("route", "涨停梯队")
 
-        # ★★ 分层确认闸门（2026-09-30 用户定稿）
+        # ★★ 分层确认闸门（2026-09-30 用户定稿；2026-10-01 默认值翻转为 fail-closed）
         #   弱信号政策题材 / 涨停梯队题材：仍要求「有资金启动」= 该题材当日有涨停。
-        #   强信号政策题材：允许无涨停直接进入（政策首日），但**不豁免** stage 的阶段判定。
+        #   强信号政策题材：**默认也要求涨停确认**（fail-closed）。
+        #   ⇒ 样本外 A/B 回测（2026-10-01，241 交易日）显示「不等涨停」的放宽
+        #      **没有正增量**（Δ 4 正 2 负、无单调性、A/B 都跑输上证）。
+        #      放行路径改为**显式 opt-in**（`--strong-relax`），并保持「未经验证」标注。
         has_limit = int((st.metrics or {}).get("limit_count", 0) or 0) > 0
         strong_news = route == "消息-强信号" and strong_relax
         # 默认提示（仅在下面 if/elif 链都不命中时保留）
-        gate_note = (f"⚠ 该题材为政策强信号，但 --no-strong-relax 已关闭放行 —— "
-                     f"按 fail-closed 规则需涨停确认（当日 {st.metrics.get('limit_count',0)} 家）"
+        gate_note = (f"⚠ 该题材为政策强信号，但放行路径默认关闭（fail-closed）—— "
+                     f"需涨停确认（当日 {st.metrics.get('limit_count',0)} 家）。"
+                     f"如需做「不等涨停」实验，显式加 --strong-relax"
                      if (route == "消息-强信号" and not strong_relax) else "")
         if not st.buy_allowed and not strong_news:
             gate_note = (f"板块处于「{st.stage_cn}」，不属于适合买入的阶段，"
                          f"暂不推荐个股（建议等回踩/等阶段切换）")
         elif not st.buy_allowed and strong_news:
             # 强信号政策题材：阶段未达可买，但政策力度够 —— 放行并明确标注
-            gate_note = (f"⚠ 政策强信号放行：板块阶段为「{st.stage_cn}」（原本不可买），"
+            gate_note = (f"⚠ 政策强信号放行（--strong-relax 显式开启）：板块阶段为"
+                         f"「{st.stage_cn}」（原本不可买），"
                          f"因命中强政策信号（{tm.get('news_strong',0)} 条）予以放行 —— "
                          f"这是**未经验证的激进路径**，仓位与止损须更严格")
         elif st.buy_allowed and route.startswith("消息-弱信号") and not has_limit:
@@ -461,8 +466,11 @@ def main() -> int:
     ap.add_argument("--theme-source", default="both", choices=["both", "news", "ladder"],
                     help="题材来源：both=ladder∪消息（默认）/ news=只要政策消息 / ladder=只要涨停梯队")
     ap.add_argument("--news-top", type=int, default=5, help="消息题材最多取几个（默认 5）")
-    ap.add_argument("--no-strong-relax", action="store_true",
-                    help="关闭「政策强信号放行」：所有题材都必须有涨停确认（fail-closed 最严）")
+    ap.add_argument("--strong-relax", action="store_true",
+                    help="★ 启用「政策强信号放行」（不等涨停）—— **未经验证的激进路径**，"
+                         "默认关闭。样本外 A/B 回测（2026-10-01，241 交易日）显示消息驱动"
+                         "放宽 min_limit **没有正增量**（6 配置 4 正 2 负、无单调性）。"
+                         "仅在明确要做该实验时手动开启。")
     ap.add_argument("--top", type=int, default=3)
     args = ap.parse_args()
 
@@ -493,7 +501,7 @@ def main() -> int:
             return 2
 
     r = run(date, themes, top_candidates=args.top, theme_meta=theme_meta,
-            strong_relax=not args.no_strong_relax)
+            strong_relax=args.strong_relax)
     txt = brief(r)
     print(txt, file=sys.stderr)
 
