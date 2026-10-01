@@ -55,7 +55,7 @@ sys.path.insert(0, str(ROOT))
 
 import scripts.backtest_ab_tx as TX  # noqa: E402
 import scripts.backtest_portfolio as PF  # noqa: E402
-from config.settings import DATA_DIR  # noqa: E402
+from config.settings import DATA_DIR, resolve_trade_date  # noqa: E402
 from quant.screen.levels import compute_levels  # noqa: E402
 
 RESULT_DIR = DATA_DIR / "backtest"
@@ -381,8 +381,10 @@ def default_cfgs() -> list[dict]:
     return out
 
 
-def run(start: str = "20240101", end: str = "20260929", min_limit: int = 3,
+def run(start: str = "20240101", end: str | None = None, min_limit: int = 3,
         max_themes: int = 40, cfgs: list[dict] | None = None) -> dict:
+    # ★ end 默认 None ⇒ 取最近已完成交易日（纪律 13）；不再静默沿用固定历史日。
+    end, _src = resolve_trade_date(end)
     pro = TX._pro()
     cal = pro.trade_cal(exchange="SSE", start_date=start, end_date=end)
     days = sorted(str(d) for d in cal[cal["is_open"] == 1]["cal_date"])
@@ -420,11 +422,14 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default="20240101")
-    ap.add_argument("--end", default="20260929")
+    ap.add_argument("--end", default=None,
+                    help="YYYYMMDD；不传则取最近已完成交易日")
     ap.add_argument("--min-limit", type=int, default=3)
     ap.add_argument("--themes", type=int, default=40)
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
+    # ★ 不再硬编码默认日期（纪律 13）；resolve_trade_date 返回元组，必须解包。
+    args.end, _src = resolve_trade_date(args.end)
     r = run(args.start, args.end, args.min_limit, args.themes)
     p = Path(args.out) if args.out else RESULT_DIR / f"orderflow_{args.start}_{args.end}.json"
     p.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")

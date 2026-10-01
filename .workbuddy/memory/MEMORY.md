@@ -86,6 +86,26 @@
 20. **★ 「优化」必须交代代价，不能只报最好的一头**：`Spearman(跳空依赖度, 收益) = −0.779`
     ⇒ 「收益」与「对跳空成交的依赖度」高度同向。任何「压低穿透占比 / 降低接飞刀依赖」
     的改进都必须**同时报出收益代价**，否则等于把策略的收益来源当脏数据删掉。
+21. **★ 环境/基准类判据缺数据必须 fail-closed，不得静默落到最宽松档**（Round 3，2026-10-01）：
+    `env_gate` 旧写法 `bear = bool(env) and (...)` 在 `env == {}`（取数失败 / 窗口不含该日）时
+    返回 `False` ⇒ 直接落 **`attack`（20 笔/100% 仓位，最激进档）**。
+    **「判据取不到数」绝不能被解释成「判据不成立」。** 现已加 `env_missing` 判据 +
+    `ENV_STALE_MAX_DAYS=15`（容忍周末/长假/09:00 跑时行情未收盘），并进 `checks` 表可见。
+    同理适用于基准、成本、涨停家数等一切「缺失即可放行」的判据。
+22. **★ 报告正文的结论数字必须从产物现算，不得硬编码**（Round 3）：
+    `build_playbook` 第七节曾逐字写死 `+87.20%/+16.59%/+27.51%/8/16/14.73%` ——
+    隐蔽在于**报告一边展示新扫参表、一边引用旧口径数字**。现统一走 `_sweep_stats()`
+    （含 `_bench_mdd()` 兜底：读 `portfolio_*_<end>.json` 的 `benchmark.max_drawdown_pct`，
+    ⚠️ 注意 sweep `window.start` 是**首个交易日**、CLI `--start` 是自然日，**不能拼精确文件名**）；
+    取不到显示「—」（fail-visible），**绝不回退旧数字**。
+    同类：**输入文件选择不得用 `st_mtime`**（换文件系统即变序）；**排序不得依赖上游行序**
+    （见纪律 7；`candidate.rank_candidates` 已带 `ts_code` tiebreak）。
+23. **★ 仓库根目录不放可执行脚本；不写「就地补丁脚本」**（Round 3）：
+    3 个已入库的 `.patch_*.py/.refee.py` 用**绝对路径改写正式源码且无幂等保护**，
+    重跑会重复注入。已 `git mv` 到 `.archive/20260930/oneoff/`（带 NOTE.txt），
+    `.gitignore` 已加 `/.patch_*.py` 等规则。同类需求请**直接改正式文件**。
+    回测缓存统一走 `quant/backtest/cache.py` 的 `dump_pickle/load_pickle`（**失败不静默**）；
+    清理走 `scripts/prune_cache.py`（**默认 dry-run**，排序键 `(end↓,start↑)` 保留最新最宽那份）。
 
 ## 3. 交付约定
 
@@ -96,7 +116,7 @@
   总仓位上限/触发什么就不买 → `scripts/build_playbook.py` → `reports/playbook-<date>.html`。
 - **`--capital 0`（默认）= 不考虑本金**：只给价位与风险/收益距离，不输出股数金额（用户明确要求）。
 - 出报告前先跑 `scripts/check_freshness.py`。交付前 `present_files`。改任何模块后跑
-  `scripts/selftest.py`（当前 **384 项**）+ `scripts/smoke.py --date <date>`（**33 项**，端到端）。
+  `scripts/selftest.py`（当前 **467 项**）+ `scripts/smoke.py --date <date>`（**33 项**，端到端）。
 - ★★ **`config.settings.resolve_trade_date()` 返回的是元组 `(date, 来源说明)`，不是字符串**。
   必须 `date, src = resolve_trade_date(x)` 或 `resolve_trade_date(x)[0]`。
   2026-10-01 一天内踩了两次：`snapshot_members.py` 把元组拼进文件名
@@ -112,8 +132,28 @@
 
 ## 4. 关键结论锚点（改前先看依据）
 
-- ★★ **组合层 ≈ 买入持有上证**（16 观测中位 +27.5% vs 上证 +29.31%，跑赢 8/16，回撤中位 27.6%
-  vs 14.7%）。**不要承诺超额收益，价值在亏损上界。**
+- ★★★ **组合层 ≈ 买入持有上证 —— 而「+146.74%」是选出来的第 1 名，不是预期收益**。
+  **写任何结论都必须把「中位数」与「最好值」摆在一起**，否则读者会把最好值当前提。
+  同源 96 组合（`main_path_grid_news_curves.json`）按挂单池分组，基准 `benchmark_index_pct`
+  = **+29.70%**：
+
+  | 挂单池 | 组合数 | 最好 | 最好回撤 | 最差 | **中位** |
+  |---|---|---|---|---|---|
+  | 1 只/题材 | 32 | **+146.74%** | 16.63% | −0.83% | **+34.92%** |
+  | 3 只/题材 | 32 | +108.24% | 20.72% | +15.10% | **+29.35%** |
+  | 5 只/题材 | 32 | +97.63% | 23.04% | −1.65% | +28.03% |
+
+  ⇒ **每档中位都 ≈ 基准**（旧结论「16 观测中位 +27.5% vs 上证 +29.31%、跑赢 8/16」与此**一致**）。
+  **不要承诺超额收益，价值在亏损上界。**
+  - ⚠️ **线上口径缺口（未修）**：`playbook` 的 keep 10 只覆盖 5 题材 = **2.0 只/题材**，
+    而回测定稿是 `plan_per_theme = 1`。`build_playbook` **不过滤候选数**（只做 `max_pos` 截断）
+    ⇒ **照单全下 ≈ 池3档（最好 +108.24%、中位 +29.35%），拿不到 +146.74%。**
+    要对齐定稿需改成「每题材只挂 1 只」（确定性抽样，纪律 6）。
+  - ⚠️ **主路径的止损在样本内从未触发**（`tp6/stop6` 与 `tp6/stop无` 逐位一致）
+    ⇒ 回撤 16.63% 是「止损从未生效」下取得的，**该风控环节未被样本检验**。
+    （与 `stop_stress.py` 的「95 笔触发 23 次」不是一回事 —— 那是**结构止损**口径。）
+  - **收益逐年衰减**：2024 **+67.8%** / 2025 **+37.48%** / 2026 **+7.54%**；
+    同源网格第一在 2026 年**回吐 −19.63%**。
 - ★★ **不存在最优离场几何**（池 1↔3 名次整体翻转）。线上 6.0/6.0/120 是**定稿值**不是**最优值**。
 - ★★ **主路径定稿**：`tp6/stop6·120日` + **挂单池 1 只/题材** + **仓位上限 10**（同源口径
   `--news-dir data/news/backfill`）：全期 **+146.74% / 胜率 68.0% / 回撤 16.63% / 100 笔**
@@ -198,4 +238,9 @@
   （V0 **必须**复现 +146.74% —— 这是口径一致性验收）。
 - **★ P1-D 结算闭环** `scripts/settle_playbook.py`（→ `data/live/settlement.jsonl`，幂等）；
   **P1-E 心跳** `scripts/daily_guard.py`；**P1-F 冒烟** `scripts/smoke.py`。
-- 自检 `scripts/selftest.py`（**367 项**）；数据体检 `scripts/check_data.py`。
+- **★ Round 3 工程层（2026-10-01）**：回测公共层 `quant/backtest/cache.py`
+  （`dump_pickle`/`load_pickle`/`cache_report`/`prune_cache`，**写盘失败不静默**）；
+  缓存治理 `scripts/prune_cache.py`（**默认 dry-run**，`--keep N --yes` 真删）；
+  环境闸门 fail-closed 在 `build_playbook._index_env(date)` / `env_gate` / `ENV_STALE_MAX_DAYS`；
+  报告结论现算 `build_playbook._sweep_stats()` / `_bench_mdd()`（`LIVE_GEOM_LABEL` 必须与扫参 JSON 的 label 逐字一致）。
+- 自检 `scripts/selftest.py`（**467 项**）；数据体检 `scripts/check_data.py`。

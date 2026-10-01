@@ -6,7 +6,8 @@
 
 用法:
     python merge_news.py --input raw.json
-    python merge_news.py --input raw.json --date 2026-09-30 --out-dir E:/quant-dragon/data/news
+    python merge_news.py --input raw.json --date 2026-09-30
+    python merge_news.py --input raw.json --date 2026-09-30 --out-dir /path/to/news
 
 输入(raw.json):JSON 数组,每个元素至少包含:
     {
@@ -33,6 +34,11 @@ import json
 import sys
 from datetime import datetime
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from config.settings import NEWS_DIR  # noqa: E402
 
 VALID_CATEGORIES = {"policy", "flash", "announcement", "hot", "research"}
 
@@ -109,7 +115,10 @@ def load_existing_keys(path: Path) -> set[str]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--input", required=True, type=Path, help="原始 JSON 数组文件")
-    ap.add_argument("--out-dir", default="E:/quant-dragon/data/news", type=Path)
+    # ★ 2026-10-01：原先默认值是绝对路径 "E:/quant-dragon/data/news" ——
+    #   换机器 / 换目录就会静默写到一个不存在（或别人家）的位置。
+    #   改用 config.settings.NEWS_DIR（全项目唯一真相）。
+    ap.add_argument("--out-dir", default=str(NEWS_DIR), type=Path)
     ap.add_argument("--date", default=None, help="落盘文件日期,默认取今天")
     args = ap.parse_args()
 

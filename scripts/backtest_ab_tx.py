@@ -50,7 +50,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from config.settings import DATA_DIR, MAIN_BOARD_PREFIX  # noqa: E402
+from config.settings import DATA_DIR, MAIN_BOARD_PREFIX, resolve_trade_date  # noqa: E402
+from quant.backtest import cache as BC  # noqa: E402
 from quant.screen.sampling import stable_sample  # noqa: E402
 
 RESULT_DIR = DATA_DIR / "backtest"
@@ -146,8 +147,10 @@ def load_market(pro, days: list[str]) -> dict:
             if len(d) >= len(days) * 0.9:
                 print(f"[tx] 命中行情缓存（{len(d)} 天）", file=sys.stderr)
                 return d
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as e:  # noqa: BLE001
+            # ★ P1-2：损坏的 395MB 缓存原先静默按未命中处理 ⇒ 白重拉一遍还查不出原因。
+            print(f"[tx] 行情缓存损坏（按未命中处理）{cache_f.name}: "
+                  f"{type(e).__name__}: {str(e)[:80]}", file=sys.stderr)
 
     out: dict[str, dict] = {}
     for i, d in enumerate(days):
@@ -180,11 +183,9 @@ def load_market(pro, days: list[str]) -> dict:
         out[d] = m
         if (i + 1) % 100 == 0:
             print(f"[tx] 行情已拉 {i + 1}/{len(days)} 天", file=sys.stderr)
-    try:
-        with cache_f.open("wb") as f:
-            pickle.dump(out, f)
-    except Exception:  # noqa: BLE001
-        pass
+    # ★ 2026-10-01（P1-2）：原先 `except Exception: pass` —— 395MB 行情缓存写失败
+    #   完全无声，表现为「下次跑又要重拉」而无从排查。统一走 BC.dump_pickle。
+    BC.dump_pickle(cache_f, out, tag="tx")
     return out
 
 
@@ -198,8 +199,10 @@ def load_limits(pro, days: list[str]) -> dict:
             if len(d) >= len(days) * 0.9:
                 print(f"[tx] 命中涨停缓存（{len(d)} 天）", file=sys.stderr)
                 return d
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as e:  # noqa: BLE001
+            # ★ P1-2：缓存损坏不再静默。
+            print(f"[tx] 涨停缓存损坏（按未命中处理）{cache_f.name}: "
+                  f"{type(e).__name__}: {str(e)[:80]}", file=sys.stderr)
     out: dict[str, set] = {}
     for i, d in enumerate(days):
         try:
@@ -209,11 +212,8 @@ def load_limits(pro, days: list[str]) -> dict:
             out[d] = set()
         if (i + 1) % 100 == 0:
             print(f"[tx] 涨停已拉 {i + 1}/{len(days)} 天", file=sys.stderr)
-    try:
-        with cache_f.open("wb") as f:
-            pickle.dump(out, f)
-    except Exception:  # noqa: BLE001
-        pass
+    # ★ 2026-10-01（P1-2）：写盘失败不再静默。
+    BC.dump_pickle(cache_f, out, tag="tx")
     return out
 
 
@@ -395,10 +395,12 @@ def la_score(pct: float, circ_yi: float, amt_yi: float, tor: float,
     return s
 
 
-def run(start: str = "20240101", end: str = "20260929",
+def run(start: str = "20240101", end: str | None = None,
         hold_days: int = 5, min_limit: int = 3, max_themes: int = 40,
         per_theme_cap: int = 8, min_amount: float = MIN_AMOUNT,
         slippage: float = SLIPPAGE_PCT) -> dict:
+    # ★ end 默认 None ⇒ 取最近已完成交易日（纪律 13）；不再静默沿用固定历史日。
+    end, _src = resolve_trade_date(end)
     pro = _pro()
     cal = pro.trade_cal(exchange="SSE", start_date=start, end_date=end)
     days = sorted(str(d) for d in cal[cal["is_open"] == 1]["cal_date"])
@@ -683,7 +685,8 @@ def main() -> int:
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default="20240101")
-    ap.add_argument("--end", default="20260929")
+    ap.add_argument("--end", default=None,
+                    help="YYYYMMDD；不传则取最近已完成交易日")
     ap.add_argument("--hold", type=int, default=5)
     ap.add_argument("--min-limit", type=int, default=3)
     ap.add_argument("--themes", type=int, default=40)
@@ -691,6 +694,9 @@ def main() -> int:
     ap.add_argument("--min-amount", type=float, default=MIN_AMOUNT)
     ap.add_argument("--slippage", type=float, default=SLIPPAGE_PCT)
     args = ap.parse_args()
+
+    # ★ 不再硬编码默认日期（纪律 13）；resolve_trade_date 返回元组，必须解包。
+    args.end, _src = resolve_trade_date(args.end)
 
     r = run(args.start, args.end, args.hold, args.min_limit, args.themes,
             args.cap, args.min_amount, args.slippage)

@@ -106,7 +106,13 @@ def _theme_daily_series(pro, theme: str, start: str, end: str) -> list[dict]:
         pass
 
     # 退化：用成分股等权合成
-    members = sorted(members_of(pro, ths_code))[:60]
+    # ★ 2026-10-01 修正（P1-3）：原先写 `sorted(members_of(...))[:60]` ——
+    #   `sorted` 是按 ts_code 字典序，而 ts_code 前缀 ≈ 交易所（000xxx 深主板
+    #   排在 600xxx 沪主板之前）⇒ 前 60 只**全是深市**，沪市成分被系统性剔除，
+    #   合成的代理指数只代表半个题材。改用全项目统一实现 `stable_sample`
+    #   （sha1 稳定排序，可复现且无前缀偏差，见 quant/screen/sampling.py）。
+    from quant.screen.sampling import stable_sample
+    members = stable_sample(members_of(pro, ths_code), 60)
     if not members:
         return []
     try:
@@ -296,9 +302,14 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("--date", default="20260929")
+    ap.add_argument("--date", default=None,
+                    help="YYYYMMDD；不传则取最近已完成交易日")
     ap.add_argument("--themes", required=True)
     args = ap.parse_args()
+
+    # ★ 不再硬编码默认日期（纪律 13）；resolve_trade_date 返回元组，必须解包。
+    from config.settings import resolve_trade_date
+    args.date, _src = resolve_trade_date(args.date)
     out = {}
     for th in [t.strip() for t in args.themes.split(",")]:
         out[th] = classify(th, args.date).to_dict()

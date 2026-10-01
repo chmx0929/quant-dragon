@@ -54,6 +54,11 @@ _NEW_STOCK_GRACE = 5      # 上市后前 5 个交易日豁免涨跌幅校验
 # 校验统计（进程级），供调用方/自检读取
 _QC_STATS = {"checked": 0, "rejected": 0, "samples": []}
 
+# ★ 写盘失败统计（进程级）。原实现是 `except Exception: pass` —— 磁盘满 / 权限 /
+#   路径含非法字符时**完全静默**，调用方以为缓存已落盘，实际每次都要重取，
+#   而且「缓存命中率骤降」这个信号在日志里看不到。现在计数 + 打 stderr。
+_DISK_FAILS = {"count": 0, "samples": []}
+
 
 def _qc_reason(r: dict, idx: int | None = None) -> str | None:
     """返回不合格原因；合格返回 None。
@@ -189,8 +194,13 @@ def _write_disk(code: str, rows: list[dict]) -> None:
                   file=sys.stderr)
         _cache_path(code).write_text(json.dumps(clean, ensure_ascii=False),
                                      encoding="utf-8")
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as e:  # noqa: BLE001
+        # ★ 不再静默：写盘失败必须可见（磁盘满/权限/非法路径），否则缓存命中率
+        #   下降这一信号在日志里完全缺失，表现为「莫名其妙变慢」而无从排查。
+        _DISK_FAILS["count"] += 1
+        if len(_DISK_FAILS["samples"]) < 5:
+            _DISK_FAILS["samples"].append((code, f"{type(e).__name__}: {e}"))
+        print(f"[history] 写盘失败 {code}: {type(e).__name__}: {str(e)[:100]}", file=sys.stderr)
 
 
 def _merge(old: list[dict], new: list[dict]) -> list[dict]:
@@ -290,12 +300,20 @@ def load_history(pro, codes, start: str, end: str,
     else:
         fetched = _fetch_multi(pro, todo, start, end)
 
+    _fails_before = _DISK_FAILS["count"]
     for c in todo:
         rows = _merge(_mem.get(c) or [], fetched.get(c, []))
         _mem[c] = rows
         if rows and persist:
             _write_disk(c, rows)
         result[c] = [r for r in rows if start <= r["trade_date"] <= end]
+
+    # ★ 本次调用若出现写盘失败，明确汇总一行 —— 让「缓存没生效」可见，
+    #   而不是让下游把「每次都要重取」误当成正常的慢。
+    _new_fails = _DISK_FAILS["count"] - _fails_before
+    if _new_fails:
+        print(f"[history] 本次 {len(todo)} 只中有 {_new_fails} 只写盘失败"
+              f"（累计 {_DISK_FAILS['count']}）—— 缓存不会跨进程生效", file=sys.stderr)
 
     return result
 
@@ -304,6 +322,15 @@ def load_one(pro, code: str, start: str, end: str,
              persist: bool = True) -> list[dict]:
     """单票便捷入口。"""
     return load_history(pro, [code], start, end, persist=persist).get(str(code), [])
+
+
+def disk_failures() -> dict:
+    """返回（进程级）日线缓存写盘失败统计：`{"count": int, "samples": [...]}`。
+
+    调用方（报告生成 / 冒烟测试）可据此判断「缓存是否真的在生效」，
+    而不是只看「文件存在 + 条数相等」（README 纪律 10 的精神）。
+    """
+    return {"count": _DISK_FAILS["count"], "samples": list(_DISK_FAILS["samples"])}
 
 
 def clear_memory() -> None:

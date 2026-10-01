@@ -1261,6 +1261,9 @@ quant/           研究逻辑（纯计算，尽量无副作用）
   screen/        候选筛选、买卖点、分时方案
     levels.py      ★ 买卖点计算器（ATR + 分形摆动点 + 缺口 + 均线 + 整数关口）
     sampling.py    ★ 确定性抽样（sha1 稳定排序），全项目唯一的抽样实现
+    candidate.py   ★ 题材内候选筛选（`rank_candidates()` 带唯一 tiebreak，输出与输入行序无关）
+  backtest/      回测公共层（2026-10-01 新建，逐步收敛 scripts/ 里的重复实现）
+    cache.py       ★ 缓存 dump/load/体检/清理（写盘失败不再静默；`prune_cache` 按窗口族保留最新最宽）
   news/          新闻/政策情绪 —— ★ 现在**参与选股**（消息驱动题材）
     sentiment.py   方向标注（政策工具/方向动词/强信号短语三层判定）
     theme_map.py   ★ 「消息 → 题材」映射层（政策门槛 + 噪声过滤 + 题材名白名单）
@@ -1276,11 +1279,12 @@ scripts/         可直接执行的入口脚本
   backfill_news.py        ★ 历史消息回补（major_news 分页 → data/news/backfill/；`--reclassify` 就地重标 category）
   build_playbook.py       ★ 交易计划书（环境闸门 → 总仓位上限 → 逐只股数）
   check_freshness.py      ★ 数据新鲜度体检（只读：逐类列出数据终点 / 生成顺序 / 问题清单）
+  prune_cache.py          ★ 回测缓存体检 + 清理（**默认 dry-run**；每个窗口族保留最新最宽的一份）
   build_portfolio_report.py / build_walkforward_report.py / build_news_backtest_report.py  回测报告生成
-  selftest.py             ★ 回归自检（265 项，不联网）
+  selftest.py             ★ 回归自检（467 项，不联网）
 data/            数据落地（daily/ stages/ levels/ intraday/ live/ backtest/）
   news/backfill/  历史回补消息（与实盘 data/news/ 隔离；回测必须显式指定，避免两套口径混用）
-  backtest/cache/ 回测缓存（约 852MB，已在 .gitignore；可重建，删除代价是重跑 20+ 分钟）
+  backtest/cache/ 回测缓存（实测 1.26GB，已在 .gitignore；可重建，`scripts/prune_cache.py` 治理）
 reports/         交付物（HTML 报告 + JSON 结果）
 requirements.txt 依赖版本锁定（防止 Anaconda 升级静默改变回测数字）
 .archive/        归档（被取代但保留可追溯的历史文件；临时校验产物已清空）
@@ -1378,6 +1382,11 @@ E:/anaconda3/python.exe scripts/build_pd_consult_report.py
 
 # 日线缓存体检（--fix 清洗并备份）
 E:/anaconda3/python.exe scripts/check_data.py
+
+# ★ 回测缓存体检 + 清理（默认 **dry-run**，只打印计划不删任何东西）
+E:/anaconda3/python.exe scripts/prune_cache.py
+# 确认无误后每个窗口族只留最近 1 份（实测可释放 ~600MB）
+E:/anaconda3/python.exe scripts/prune_cache.py --keep 1 --yes
 
 # 回归自检（不联网，约 2 秒；改完任何模块都建议跑一遍）
 E:/anaconda3/python.exe scripts/selftest.py
@@ -1536,6 +1545,18 @@ E:/anaconda3/python.exe scripts/check_data.py --fix
     实测 `Spearman(依赖度, 收益) = −0.779`（n=18）⇒ 两者高度同向。
     因此任何「压低穿透占比 / 降低接飞刀依赖」的改进，都必须**同时报出收益代价**，
     否则等于把策略的收益来源当成脏数据删掉。脚本：`scripts/optimize_buy_zone.py`。
+21. **★ 环境/基准类判据缺数据时必须 fail-closed，不得静默落到最宽松档**（2026-10-01，Round 3）：
+    `env_gate` 的旧写法 `bear = bool(env) and (...)` 在 `env == {}`（取数失败 / 窗口不含该日）
+    时返回 `False` ⇒ 「空头排列」判为未命中 ⇒ 档位直接落 `attack`（**20 笔 / 100% 仓位**，
+    全系统最激进档）。**「判据取不到数」绝不能被解释成「判据不成立」。**
+    同类问题在基准/成本/涨停家数等一切「缺失即可放行」的判据上都成立。
+    修法：显式 `env_missing` 判据 + 过旧阈值（`ENV_STALE_MAX_DAYS`）+ 进 `checks` 表可见。
+22. **★ 报告正文引用的结论数字必须**从产物现算**，不得硬编码**（2026-10-01，Round 3）：
+    `build_playbook` 第七节曾**逐字写死** `+87.20% / +16.59% / +27.51% / 8/16 / 14.73%`。
+    隐蔽之处在于：**报告一边展示新扫参表、一边引用旧口径的数字**，两处不一致而读者无从察觉。
+    现在统一走 `_sweep_stats()` 现算；取不到就显示「—」（fail-visible），
+    **绝不回退到旧数字**。同理：输入文件选择不得用 `st_mtime`（换文件系统即变序），
+    排序不得依赖上游行序（纪律 7）。
 
 ---
 
@@ -1718,8 +1739,10 @@ E:/anaconda3/python.exe scripts/check_data.py --fix
     `levels.MAX_HOLD_DAYS`（=120）。**这一项单独改变了全部默认配置的结论符号。**
 
 **P2 — 本月**
-11. 抽取 `quant/backtest/common.py`，消除 `backtest_ab_v2.py` 与 `backtest_ab_tx.py` 的重复
-    （P1-3 后 `backtest_ab_tx.py` 更臃肿，此项紧迫性上升）。
+11. 抽取 `scripts/` 里 10 个逐字重复的函数（`backtest_ab_v2.py` 与 `backtest_ab_tx.py` 最臃肿）。
+    ★ **已起步（2026-10-01 Round 3）**：新建 `quant/backtest/` 包，
+    第一步收进缓存层（`cache.py`：`dump_pickle` / `load_pickle` / `cache_report` / `prune_cache`），
+    4 个回测脚本的写盘/读盘已收敛到它。**剩余 9 组函数仍待迁移**，挪动时须逐块回测对齐。
 12. 加 `scripts/smoke.py`：用冻结的离线数据跑端到端 `theme_pick`，断无 None 泄漏、
     阶段与候选池不矛盾（自检已到 265 项，但**全是单元级**，抓不到跨模块集成缺陷）。
 13. 建立每日实盘记录 jsonl（系统建议 vs 次日实际走势）。
@@ -1938,3 +1961,38 @@ A 跑赢上证 0/6、B 跑赢 1/6 ⇒ **组合层正增量仍无统计证据**�
 budget 产物冒烟 3 项、Markdown 加粗防回归 4 项、README 纪律锁 5 项，其余为脚本存在性与复用锁）。
 端到端冒烟：`E:/anaconda3/python.exe scripts/smoke.py --date 20260930` → **33 项全通过**。
 交付报告：`reports/audit-round2-20261001.html`（摘要 / 前视 / 过拟合 / 执行现实性 / 已知局限）。
+
+## 14. 第三轮工程审计修复记录（Round 3 · 2026-10-01）
+
+这一轮**不涉及策略口径**，全部是「会静默出错、但一直没人发现」的工程缺陷。
+触发方式：全项目扫描 + 逐条到源码核实（不靠记忆），共 8 项，全部已修 + 加自检锁。
+
+| # | 缺陷 | 影响（为什么是"静默"的） | 位置 |
+|---|---|---|---|
+| P0‑1 | 候选排序 `cands.sort(key=lambda c: -c.score)` **无唯一 tiebreak** | `score` 已 `round(2)`，并列时顺序随上游 `m` 的行序（tushare 返回序 / DataFrame 合并序）漂移 ⇒ 同一输入两次运行可能给出**不同候选序列**。违反纪律 7 | `quant/screen/candidate.py` → `rank_candidates()` |
+| P0‑2 | 日线缓存写盘 `except Exception: pass` | 磁盘满 / 权限 / 长路径时**完全无声**，表现为「下次跑又要重取」而无从排查 | `datahub/daily_history.py::_write_disk` → `_DISK_FAILS` + stderr |
+| P0‑3 | **11 个 CLI** 硬编码 `--date/--end` 默认值（`20260929` 等） | 忘记传参 ⇒ 静默用固定历史日，报告照样生成、数字照样自洽。纪律 13 当时只覆盖了 3 个脚本 | `candidate` / `levels` / `intraday` / `stage` / `zhongjun_scan` / `ma_timing` / 5 个回测脚本 |
+| P0‑4 | ★★ 环境闸门指数取数窗口**写死 `20260701~20261231`** | ① 跑历史日期时拿到"今天"的指数；② 窗口取空 ⇒ `env={}` ⇒ `bear=False` ⇒ **静默判成「进攻」档（20 笔/100% 仓位）** —— 本轮回测数据里最激进的一档。典型 fail-open | `scripts/build_playbook.py::_index_env/env_gate` + 新 `ENV_STALE_MAX_DAYS` |
+| P1‑1 | 盘中报告用 `st_mtime` 选输入文件、用 `datetime.now()` 当报告日期 | mtime 在 `git checkout` / 解压 / 复制目录后整体改变 ⇒ 同一批产物可能选出**不同输入**；报告日期用系统时间 ⇒ 不可复现 | `scripts/build_intraday_report.py` → `_name_date_key` + `resolve_trade_date` |
+| P1‑2 | 回测缓存：4 处写盘静默 + 读盘静默；`data/backtest/cache` **1.3GB** | 写失败无声；损坏的 395MB 缓存被静默当未命中 ⇒ 白重拉一遍；`marketx_{start}_{end}.pkl` 单份 395MB，窗口挪一天就多存一份 | 新增 `quant/backtest/cache.py` + `scripts/prune_cache.py` |
+| P1‑3 | 报告结论数字**硬编码**在 HTML 模板里（`+87.20%` / `+16.59%` / `8/16` / `14.73%` …） | 报告一边展示新扫参表、一边引用旧口径数字，**读者无从察觉**（审计清单「结论数字被硬编码进推送/文档而不回扫」） | `scripts/build_playbook.py::_sweep_stats` + `_bench_mdd` |
+| P2‑1 | 仓库根目录躺着 3 个**已入库**的一次性就地补丁脚本；`merge_news` / `build_evidence` 硬编码绝对路径 | 补丁脚本用绝对路径改写正式源码且无幂等保护，重跑会重复注入；绝对路径换机器即失效 | `.archive/20260930/oneoff/` + `.gitignore` 根目录脚本规则 |
+
+**关键证据（都是本轮实测，不是推断）**
+- P0‑4 的 fail-open 已写成断言：`env_gate({}, …)["tier"] == "defend"`；旧实现下这里是 `"attack"`。
+- P1‑3 的现算结果与原硬编码**逐位一致**（`+87.20% / +16.59% / +27.51% / +29.31% / 8/16 / 13/16 / 14.73% / 48%~83% / 47~296 次 / 665 日`）
+  ⇒ 说明原数字当时是对的，但**口径一变就会变成假数字**；改成现算后渲染结果不变（`render()` 8 个 `<h2>`、无未解析占位符）。
+- P0‑3 的锁是**全仓扫描**：任何 `--date/--end` 带 `default="20xxxxxx"` 都报错（`--start` 是刻意的回测窗口起点，豁免）。
+- P1‑2 的排序键是 `(end↓, start↑)`：若按日期元组升序取末位，会**保留 1 个月的窄窗口、删掉 1 年 9 个月的宽窗口** —— 恰好丢掉最有价值的那份。
+
+**新增工具**：`scripts/prune_cache.py`（缓存体检 + 清理，**默认 dry-run**）、
+`quant/backtest/cache.py`（`dump_pickle` / `load_pickle` / `cache_report` / `prune_cache`）——
+后者是 README「待办：抽取 `quant/backtest/common.py`」的第一步。
+
+**新纪律**：§7 第 21~22 条（环境/基准类判据缺数据必须 fail-closed，不得静默落到最宽松档；
+报告正文的结论数字必须从产物现算，不得硬编码）。
+
+**回归自检**：`E:/anaconda3/python.exe scripts/selftest.py` → **467 项全部通过**
+（415 → 467，新增 52 项：候选排序 tiebreak 6 项、日线缓存写盘 2 项、CLI 日期默认值全仓扫描 1 项 +
+14 个脚本的源码锁 28 项、环境闸门 fail-closed 5 项、盘中报告确定性 3 项、缓存层 2 项、
+结论数字现算 5 项，其余为 README/文档锁）。端到端冒烟 `scripts/smoke.py --date 20260930` → **33 项全通过**。

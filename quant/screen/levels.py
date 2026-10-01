@@ -44,7 +44,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
-from config.settings import DATA_DIR  # noqa: E402
+from config.settings import DATA_DIR, resolve_trade_date  # noqa: E402
 from datahub.daily_history import load_one  # noqa: E402
 
 LEVEL_DIR = DATA_DIR / "levels"
@@ -536,10 +536,14 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("--date", default="20260929")
+    ap.add_argument("--date", default=None,
+                    help="YYYYMMDD；不传则取最近已完成交易日")
     ap.add_argument("--codes", required=True, help="逗号分隔，如 000002.SZ,600048.SH")
     ap.add_argument("--theme", default="")
     args = ap.parse_args()
+
+    # ★ 不再硬编码默认日期（纪律 13）；resolve_trade_date 返回元组，必须解包。
+    args.date, _src = resolve_trade_date(args.date)
 
     pro = _pro()
     try:

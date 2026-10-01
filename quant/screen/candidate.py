@@ -50,7 +50,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
-from config.settings import REPORT_DIR  # noqa: E402
+from config.settings import REPORT_DIR, resolve_trade_date  # noqa: E402
 from datahub.daily_history import load_history  # noqa: E402
 from quant.limit_up.theme_ctx import build as build_ctx  # noqa: E402
 
@@ -78,6 +78,22 @@ def ma_at(closes: list[float], window: int) -> float | None:
     if len(closes) < window:
         return None
     return sum(closes[-window:]) / window
+
+
+def rank_candidates(cands: list["Candidate"]) -> list["Candidate"]:
+    """按 `(-score, ts_code)` 排序 —— **唯一 tiebreak**，输出与输入顺序无关。
+
+    README 纪律 7：`score` 已 `round(2)`，并列时若不指定次级键，顺序会随上游
+    DataFrame 行序（tushare 返回顺序 / merge・过滤后的次序）漂移 ⇒ 同一输入
+    两次运行可能给出不同候选序列。`ts_code` 唯一且稳定，作次级键。
+    ★ 抽成独立函数是为了让「打乱输入行序 → 输出逐位不变」可**离线**自检。
+    """
+    return sorted(cands, key=lambda c: (-c.score, c.ts_code))
+
+
+def order_blocked(blocked: list[dict]) -> list[dict]:
+    """被排除样本按 code 归一 —— 同样是为了 `blocked_sample` 可复现（code 唯一）。"""
+    return sorted(blocked, key=lambda d: d["code"])
 
 
 # 题材关键词 → 可接受的行业关键词（同花顺 concept 指数收录冗余的守卫表）
@@ -232,7 +248,11 @@ def screen(theme: str, date: str, top_n: int = 5) -> dict:
                      "boards": int(limit_map[code].get("limit_times") or 0) if code in limit_map else 0},
         ))
 
-    cands.sort(key=lambda c: -c.score)
+    # ★ 排序必须带**唯一 tiebreak**（README 纪律 7）：score 已 round(2)，
+    #   并列时若不指定次级键，输出顺序会随上游 `m` 的行序（tushare 返回顺序、
+    #   DataFrame 合并/过滤后的次序）漂移 ⇒ 同一输入两次运行可能给出不同候选序列。
+    cands = rank_candidates(cands)
+    blocked = order_blocked(blocked)
     return {
         "theme": theme,
         "matched_index": {"code": ctx.ths_code, "name": ths_name, "members": len(members)},
@@ -248,10 +268,14 @@ def screen(theme: str, date: str, top_n: int = 5) -> dict:
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--date", default="20260929")
+    ap.add_argument("--date", default=None,
+                    help="YYYYMMDD；不传则取最近已完成交易日（见 settings.resolve_trade_date）")
     ap.add_argument("--themes", required=True, help="逗号分隔")
     ap.add_argument("--top", type=int, default=5)
     args = ap.parse_args()
+
+    # ★ 不再硬编码默认日期（纪律 13）：`resolve_trade_date` 返回**元组**，必须解包。
+    args.date, _src = resolve_trade_date(args.date)
 
     themes = [t.strip() for t in args.themes.split(",")]
     out = {}

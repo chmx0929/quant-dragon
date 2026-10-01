@@ -165,12 +165,18 @@ def main() -> int:
     pro = get_pro()
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--start", default="20250101")
-    ap.add_argument("--end", default="20260929")
+    ap.add_argument("--start", default="20250101",
+                    help="研究窗口起始日（固定，非「当前时点」字段）")
+    ap.add_argument("--end", default=None,
+                    help="YYYYMMDD；不传则取最近已完成交易日")
     ap.add_argument("--fwd", type=int, default=5, help="前瞻持有天数")
     ap.add_argument("--limit", type=int, default=300, help="抽样股票数（控制耗时）")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
+
+    # ★ 不再硬编码默认日期（纪律 13）；resolve_trade_date 返回元组，必须解包。
+    from config.settings import resolve_trade_date
+    args.end, _src = resolve_trade_date(args.end)
 
     basic = pro.stock_basic(exchange="", list_status="L", fields="ts_code,name")
     basics = basic.to_dict("records")
@@ -189,8 +195,12 @@ def main() -> int:
             continue
         codes.append(c)
     if args.limit and len(codes) > args.limit:
-        rng = np.random.default_rng(42)
-        codes = list(rng.choice(codes, args.limit, replace=False))
+        # ★ 2026-10-01 修正（P1-3）：原先这里是**第三套抽样实现**
+        #   `np.random.default_rng(42).choice(...)` —— 虽然种子固定可复现，
+        #   但与本项目唯一实现 `stable_sample` 不同源（顺序也不升序、
+        #   元素是 numpy.str_ 而非 str）。全项目抽样必须收敛到一个实现。
+        from quant.screen.sampling import stable_sample
+        codes = stable_sample(codes, args.limit)
 
     print(f"[ma] 样本 {len(codes)} 只，区间 {args.start}~{args.end}，前瞻 {args.fwd} 日",
           file=sys.stderr)

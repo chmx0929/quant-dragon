@@ -49,7 +49,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from config.settings import DATA_DIR, MAIN_BOARD_PREFIX  # noqa: E402
+from config.settings import DATA_DIR, MAIN_BOARD_PREFIX, resolve_trade_date  # noqa: E402
+from quant.backtest import cache as BC  # noqa: E402
 from scripts import backtest_ab_tx as TX  # noqa: E402
 
 RESULT_DIR = DATA_DIR / "backtest"
@@ -148,8 +149,10 @@ def load_themes_cached(pro, max_themes: int = 40) -> dict[str, set]:
             if d:
                 print(f"[pf] 命中板块缓存（{len(d)} 个板块）", file=sys.stderr)
                 return d
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as e:  # noqa: BLE001
+            # ★ P1-2：缓存损坏不再静默（否则会莫名其妙重打 40 次接口）。
+            print(f"[pf] 板块缓存损坏（按未命中处理）{f.name}: "
+                  f"{type(e).__name__}: {str(e)[:80]}", file=sys.stderr)
     themes = TX.pick_themes(pro, max_themes=max_themes)
     mcache: dict[str, set] = {}
     out: dict[str, set] = {}
@@ -158,11 +161,8 @@ def load_themes_cached(pro, max_themes: int = 40) -> dict[str, set]:
              if c.split(".")[0][:3] in MAIN_BOARD_PREFIX}
         if len(s) >= 10:
             out[name] = s
-    try:
-        with f.open("wb") as fh:
-            pickle.dump(out, fh)
-    except Exception:  # noqa: BLE001
-        pass
+    # ★ 2026-10-01（P1-2）：写盘失败不再静默（原为 `except Exception: pass`）。
+    BC.dump_pickle(f, out, tag="pf")
     return out
 
 
@@ -634,8 +634,10 @@ def _by_year(eq: list[float], days: list[str]) -> dict:
 
 
 # ============================================================ 主流程
-def run(start: str = "20240101", end: str = "20260929", hold_days: int = 5,
+def run(start: str = "20240101", end: str | None = None, hold_days: int = 5,
         min_limit: int = 3, max_themes: int = 40, diag_only: bool = False) -> dict:
+    # ★ end 默认 None ⇒ 取最近已完成交易日（纪律 13）；不再静默沿用固定历史日。
+    end, _src = resolve_trade_date(end)
     pro = TX._pro()
     cal = pro.trade_cal(exchange="SSE", start_date=start, end_date=end)
     days = sorted(str(d) for d in cal[cal["is_open"] == 1]["cal_date"])
@@ -781,12 +783,15 @@ def main() -> int:
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default="20240101")
-    ap.add_argument("--end", default="20260929")
+    ap.add_argument("--end", default=None,
+                    help="YYYYMMDD；不传则取最近已完成交易日")
     ap.add_argument("--hold", type=int, default=5)
     ap.add_argument("--themes", type=int, default=40)
     ap.add_argument("--diag-only", action="store_true",
                     help="只跑选股诊断（用于跨进程复现性校验）")
     args = ap.parse_args()
+    # ★ 不再硬编码默认日期（纪律 13）；resolve_trade_date 返回元组，必须解包。
+    args.end, _src = resolve_trade_date(args.end)
     r = run(args.start, args.end, args.hold, max_themes=args.themes,
             diag_only=args.diag_only)
     if args.diag_only:

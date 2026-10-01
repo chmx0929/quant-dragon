@@ -824,8 +824,23 @@ def _playbook_checks() -> None:
         gate(bull, 30, 50, 7, 1)["tier"] == "neutral")
     chk("环境闸门·防守档额度正确",
         gate(bear, 1, 1, 1, 1)["cap_pct"] == PB.ENV_POLICY["defend"][1])
-    chk("环境闸门·判据条数固定为 4",
-        len(gate(bear, 1, 1, 1, 1)["checks"]) == 4)
+    chk("环境闸门·判据条数固定为 5",
+        len(gate(bear, 1, 1, 1, 1)["checks"]) == 5)
+    # ★★ 2026-10-01（P0-4）fail-closed：指数环境**取不到**时绝不能静默判成进攻档。
+    #   原实现 `bear = bool(env) and ...` ⇒ env={} 时 bear=False ⇒ 落到 attack（20 笔/100%）。
+    _miss = gate({}, 50, 40, 2, 1)
+    chk("★环境闸门·指数环境缺失 → 防守（fail-closed，不得判成进攻）",
+        _miss["tier"] == "defend" and _miss["env_missing"] is True)
+    _old = dict(bull, stale_days=PB.ENV_STALE_MAX_DAYS + 1)
+    chk("★环境闸门·指数数据过旧 → 防守（不拿过期行情判档）",
+        gate(_old, 50, 40, 2, 1)["tier"] == "defend")
+    chk("环境闸门·指数数据新鲜时不误判为缺失",
+        gate(dict(bull, stale_days=1), 50, 40, 2, 1)["tier"] == "attack")
+    # 取数窗口必须随判档日移动（结构锁：_index_env 接受 date 参数）
+    import inspect as _insp
+    _sig = _insp.signature(PB._index_env)
+    chk("★P0-4 _index_env 必须显式接收 date（窗口随判档日移动）",
+        list(_sig.parameters)[0] == "date")
 
     # ---- ②③ 清单构建：闸门 + 固定分数仓位 ----
     def pick_item(code, name, risk, reward, feasible=True, px=10.0):
@@ -927,12 +942,19 @@ def _freshness_checks() -> None:
             raised = True
     chk("resolve_trade_date·日历不可用时 fail-closed", raised)
 
-    # ---- ② 三个 CLI 都不再硬编码日期 ----
+    # ---- ② 全部 CLI 都不再硬编码日期（★ 2026-10-01 扩到全量）----
     for mod in ("scripts/build_playbook.py", "engine/theme_pick.py",
-                "scripts/low_absorb.py"):
+                "scripts/low_absorb.py", "quant/screen/candidate.py",
+                "quant/screen/levels.py", "quant/screen/intraday.py",
+                "quant/limit_up/stage.py", "quant/limit_up/zhongjun_scan.py",
+                "quant/gate/ma_timing.py",
+                "scripts/backtest_ab_tx.py", "scripts/backtest_ab_v2.py",
+                "scripts/backtest_orderflow.py", "scripts/backtest_portfolio.py",
+                "scripts/backtest_plan_portfolio.py"):
         src_txt = (Path(__file__).resolve().parent.parent / mod).read_text(encoding="utf-8")
         hit = 'add_argument("--date", default="2026' in src_txt
-        chk(f"源码锁·{Path(mod).name} 不再硬编码 --date 默认值", not hit)
+        hit = hit or 'add_argument("--end", default="2026' in src_txt
+        chk(f"源码锁·{Path(mod).name} 不再硬编码 --date/--end 默认值", not hit)
         chk(f"源码锁·{Path(mod).name} 引用了 resolve_trade_date",
             "resolve_trade_date" in src_txt)
 
@@ -1596,6 +1618,170 @@ def _buy_zone_checks() -> None:
             "entry_ref" in _r or "基准价" in _r)
 
 
+def _audit_round3_checks() -> None:
+    """★ 2026-10-01 第三轮工程审计（P0/P1/P2）的结构与纪律锁。
+
+    这一组的每一条都对应一处**会静默出错**的工程缺陷（不联网也能跑）：
+      1. P0-1 候选排序缺唯一 tiebreak ⇒ 输出序列随上游行序漂移（纪律 7）；
+      2. P0-2 日线缓存写盘失败静默 `pass` ⇒ 缓存看似命中实则没写；
+      3. P0-3 CLI `--date` 硬编码默认值 ⇒ 忘记传参时静默用固定历史日（纪律 13）；
+      4. P0-4 环境闸门取数窗口写死 ⇒ 窗口取空时把「缺 env」判成「非空头」；
+      5. P1-1 盘中报告用 `st_mtime` 选输入 + `now()` 当报告日期 ⇒ 不可复现；
+      6. P1-3 抽样实现分散 ⇒ 有的走 `stable_sample`、有的走裸 `sorted` 截断。
+    """
+    import random
+
+    # ---- ① P0-1 候选排序唯一 tiebreak（纪律 7）----
+    from quant.screen import candidate as C
+
+    _base = [C.Candidate(ts_code=f"60{i:04d}.SH", name=f"N{i}", theme="T",
+                         score=float(i % 3)) for i in range(12)]
+    _expect = [c.ts_code for c in C.rank_candidates(_base)]
+    _stable = True
+    for _seed in (1, 7, 42, 999):
+        _sh = list(_base)
+        random.Random(_seed).shuffle(_sh)
+        if [c.ts_code for c in C.rank_candidates(_sh)] != _expect:
+            _stable = False
+    chk("★P0-1 候选排序带唯一 tiebreak：打乱输入行序 → 候选序列逐位不变", _stable)
+    chk("P0-1 该用例确实含并列分数（否则测试无意义）",
+        len({c.score for c in _base}) < len(_base))
+    chk("P0-1 同分时按 ts_code 升序",
+        [c.ts_code for c in C.rank_candidates([c for c in _base if c.score == 0.0])]
+        == sorted(c.ts_code for c in _base if c.score == 0.0))
+    _top = C.rank_candidates(_base)[:3]
+    chk("P0-1 截断取的是最高分（分数降序）",
+        all(_top[i].score >= _top[i + 1].score for i in range(len(_top) - 1)))
+    chk("P0-1 blocked_sample 顺序可复现（按 code 归一）",
+        [d["code"] for d in C.order_blocked(
+            [{"code": "600002.SH"}, {"code": "600001.SH"}, {"code": "000001.SZ"}])]
+        == ["000001.SZ", "600001.SH", "600002.SH"])
+
+    _csrc = (ROOT / "quant" / "screen" / "candidate.py")
+    if _csrc.exists():
+        _cs = _csrc.read_text(encoding="utf-8")
+        chk("P0-1 源码无裸 `key=lambda c: -c.score`（回归锁）",
+            "key=lambda c: -c.score" not in _cs)
+
+    # ---- ② P0-2 日线缓存写盘失败不得静默 ----
+    from datahub import daily_history as DH
+
+    _dhsrc = Path(DH.__file__).read_text(encoding="utf-8")
+    chk("★P0-2 日线缓存写盘失败会打 stderr（不再裸 except/pass）",
+        "_write_disk" in _dhsrc and "写盘失败" in _dhsrc)
+    chk("P0-2 写盘失败有计数汇总（_DISK_FAILS）", "_DISK_FAILS" in _dhsrc)
+
+    # ---- ③ P0-3 CLI 硬编码日期默认值清零（纪律 13）----
+    # ★ 全仓扫描（排除 .archive 与 selftest 自身）：任何 `--date` / `--end` 都不得
+    #   带 `default="20xxxxxx"`。新写的脚本一旦硬编码日期，这条会立刻报警。
+    #   `--start` 是**回测窗口起点**（刻意的固定研究参数），不算缺陷，跳过。
+    _bad: list[str] = []
+    for _p in sorted(ROOT.rglob("*.py")):
+        if ".archive" in _p.parts or _p.name == "selftest.py":
+            continue
+        for _i, _line in enumerate(_p.read_text(encoding="utf-8").splitlines(), 1):
+            if "add_argument" not in _line or 'default="20' not in _line:
+                continue
+            if '"--start"' in _line:
+                continue
+            _bad.append(f"{_p.relative_to(ROOT)}:{_i}")
+    chk("★P0-3 全仓无 `--date/--end` 硬编码日期默认值（纪律 13）",
+        not _bad, ";".join(_bad[:6]))
+
+    # ---- ④ P0-4 环境闸门取数窗口随 --date 移动 ----
+    _pb = ROOT / "scripts" / "build_playbook.py"
+    if _pb.exists():
+        _pbt = _pb.read_text(encoding="utf-8")
+        # ★ 结构锁要针对**代码**而不是整份文件：旧窗口字符串会出现在「修正说明」注释里，
+        #   直接 grep 整个文件会把注释也算进去（第一版就是这么误报的）。
+        _code = "\n".join(ln.split("#")[0] for ln in _pbt.splitlines())
+        chk("★P0-4 环境闸门取数窗口不再写死 20260701~20261231",
+            '"20260701"' not in _code and '"20261231"' not in _code)
+        chk("P0-4 环境取数失败可被识别（env_missing 注入，不静默当非空头）",
+            "env_missing" in _code)
+        chk("P0-4 指数窗口由判档日推导（start_date=start / end_date=end）",
+            "start_date=start" in _code and "end_date=end" in _code)
+
+    # ---- ⑤ P1-1 盘中报告输入选择确定性 ----
+    _ir = ROOT / "scripts" / "build_intraday_report.py"
+    if _ir.exists():
+        _irt = _ir.read_text(encoding="utf-8")
+        # ★ 判据用**真实调用**而非字符串出现（修正说明注释里也会写 st_mtime）
+        chk("★P1-1 盘中报告不再按 st_mtime 选输入（mtime 不可复现）",
+            ".st_mtime" not in _irt and "st_mtime," not in _irt)
+        chk("★P1-1 盘中报告日期走 resolve_trade_date（不再 datetime.now()）",
+            "resolve_trade_date" in _irt
+            and "report_date or datetime.now()" not in _irt)
+        chk("P1-1 输入选择按文件名日期确定性排序（_name_date_key）",
+            "_name_date_key" in _irt and "max(pool, key=_name_date_key)" in _irt)
+
+    # ---- ⑥ P1-3 抽样收敛到 stable_sample ----
+    _mt = ROOT / "quant" / "gate" / "ma_timing.py"
+    if _mt.exists():
+        _mtt = _mt.read_text(encoding="utf-8")
+        chk("★P1-3 ma_timing 抽样走 stable_sample（不再自造第三套抽样）",
+            "stable_sample" in _mtt)
+    _sg = ROOT / "quant" / "limit_up" / "stage.py"
+    if _sg.exists():
+        _sgt = _sg.read_text(encoding="utf-8")
+        chk("★P1-3 stage 题材抽样走 stable_sample", "stable_sample" in _sgt)
+
+    # ---- ⑦ P1-3 计划书报告结论数字改为现算（不硬编码）----
+    if _pb.exists():
+        _pbt2 = _pb.read_text(encoding="utf-8")
+        # ★ 只在**报告模板**范围内查（`<h2>七、` 到 `</footer>`）：
+        #   `_sweep_stats` 的 docstring 里必须提到那些旧数字（留档说明为什么要去掉），
+        #   整文件 grep 会把注释也算成违规（第一版就是这么误报的）。
+        _tpl0 = _pbt2.find("<h2>七、")
+        _tpl1 = _pbt2.find("</footer>")
+        _tpl = _pbt2[_tpl0:_tpl1] if 0 <= _tpl0 < _tpl1 else ""
+        chk("P1-3 能定位到报告第七节模板", bool(_tpl))
+        _stale = ["<b>+87.20%</b>", "<b>+16.59%</b>", "+27.51%", "8/16", "13/16",
+                  "14.73%", "（区间 20.0%~33.6%）", "47~296 次", "（665 个交易日）"]
+        _hit = [s for s in _stale if s in _tpl]
+        chk("★P1-3 报告第七节模板不再硬编码回测结论数字",
+            not _hit, ",".join(_hit))
+        chk("P1-3 结论数字统一由 _sweep_stats 现算",
+            "def _sweep_stats" in _pbt2 and "_sweep_stats()" in _pbt2
+            and "T.get(" in _pbt2)
+        # 功能锁：现算结果必须真的一致（否则「现算」只是换个地方写死）
+        import scripts.build_playbook as PB
+        _sw = PB._sweep_stats()
+        chk("P1-3 _sweep_stats 能读到扫参结果并算出基准回撤",
+            bool(_sw) and (_sw or {}).get("txt", {}).get("bench_mdd", "—") != "—",
+            str((_sw or {}).get("txt", {}).get("bench_mdd")))
+        if _sw:
+            _foot = PB._fmt_sweep()
+            chk("★P1-3 扫参表注脚用的是现算值（基准回撤/中位/跑赢比）",
+                _sw["txt"]["bench_mdd"] in _foot and _sw["txt"]["med"] in _foot
+                and _sw["txt"]["beat_ratio"] in _foot)
+
+    # ---- ⑧ 基准回撤必须与策略回撤同源落盘（不再靠报告写死）----
+    _pp2 = ROOT / "scripts" / "backtest_plan_portfolio.py"
+    if _pp2.exists():
+        _ppt = _pp2.read_text(encoding="utf-8")
+        chk("★P1-3 扫参落盘 benchmark_index_mdd_pct（报告现算的来源）",
+            "benchmark_index_mdd_pct" in _ppt and "def _bh_mdd" in _ppt)
+
+    # ---- ⑨ 加粗标记残留守卫（md_bold 只配对同行 `**`，跨行/落单会漏星号）----
+    _ar3 = ROOT / "scripts" / "build_audit_round3_report.py"
+    if _ar3.exists():
+        _at = _ar3.read_text(encoding="utf-8")
+        chk("★审计报告·渲染后断言无残留 `**`（防跨行加粗漏星号）",
+            '"**" not in body' in _at)
+    _rf = ROOT / "reports" / "audit-round3-20261001.html"
+    if _rf.exists():
+        _rtxt = _rf.read_text(encoding="utf-8")
+        chk("★审计报告·交付件无残留星号", "**" not in _rtxt)
+
+    # ---- ⑧ 纪律锁：README 必须记录本轮审计 ----
+    _rd = ROOT / "README.md"
+    if _rd.exists():
+        _rt = _rd.read_text(encoding="utf-8")
+        chk("README·记录了第三轮工程审计",
+            ("第三轮" in _rt and "审计" in _rt) or "工程审计" in _rt)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -1604,7 +1790,7 @@ def main() -> int:
                _sampling_checks, _portfolio_checks, _orderflow_checks,
                _plan_parity_checks, _playbook_checks, _freshness_checks,
                _news_theme_map_checks, _expert_round_checks,
-               _audit_round2_checks, _buy_zone_checks):
+               _audit_round2_checks, _buy_zone_checks, _audit_round3_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

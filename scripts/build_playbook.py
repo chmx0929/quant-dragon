@@ -66,6 +66,10 @@ ENV_POLICY: dict[str, tuple[int, float]] = {
 }
 # 触发防守的条件（任一命中即防守；全部不命中才可能进攻）
 HOLIDAY_GAP_DAYS = 5         # 距下一交易日 >= 该天数视为"长假"
+# ★ 指数环境数据「过旧」阈值：指数最新交易日距判档日超过该天数 ⇒ 视为取数失败。
+#   取值 15 是为了容忍周末 + 长假（判档日当天 09:00 跑时行情尚未收盘，
+#   此时 last 天然落后 1~4 天，属正常，不能误判为失败）。
+ENV_STALE_MAX_DAYS = 15
 
 
 # ============================================================ 取数
@@ -76,19 +80,35 @@ def _load_json(p: Path, default=None):
         return default
 
 
-def _index_env(days_back: int = 60) -> dict:
-    """上证指数收盘与均线 + market_regime。取不到时返回 {}。"""
+def _index_env(date: str, days_back: int = 60) -> dict:
+    """上证指数收盘与均线 + market_regime。取不到时返回 {}。
+
+    ★ 2026-10-01 修正（P0-4）：原先取数窗口**写死** `20260701 ~ 20261231`，两个后果：
+      (a) 跑**历史日期**（`--date 20260910`）时拿到的仍是「今天为止」的指数
+          ⇒ 环境档位与被判日期不符，报告看起来自洽实则错配；
+      (b) `--date` 落在窗口之外时取数为空 ⇒ `env == {}` ⇒ `bear=False`
+          ⇒ 闸门**静默判成「进攻」档**（20 笔 / 100% 仓位，最激进档）—— 典型 fail-open。
+      现在窗口随 `date` 移动（`[date − N, date]`），并在数据缺失 / 过旧时由
+      `env_gate` fail-closed 降到防守档（见 `ENV_STALE_MAX_DAYS`）。
+    """
     try:
         import scripts.backtest_ab_tx as TX
+        from datetime import datetime as _dt, timedelta as _td
+        d0 = _dt.strptime(str(date), "%Y%m%d")
+        start = (d0 - _td(days=int(days_back * 2.2) + 30)).strftime("%Y%m%d")
+        end = str(date)
         pro = TX._pro()
-        df = pro.index_daily(ts_code="000001.SH",
-                             start_date="20260701", end_date="20261231")
+        df = pro.index_daily(ts_code="000001.SH", start_date=start, end_date=end)
         df = df.sort_values("trade_date")
         closes = [float(x) for x in df["close"]]
         dates = [str(x) for x in df["trade_date"]]
         if len(closes) < 25:
+            print(f"[playbook] 指数环境数据不足（{len(closes)} 根 K 线，"
+                  f"窗口 {start}~{end}）⇒ 闸门将 fail-closed 降到防守档", file=sys.stderr)
             return {}
         last = dates[-1]
+        # last 晚于 date 不可能（end_date 已封顶）；此处度量的是「落后判档日多少天」。
+        stale_days = (d0 - _dt.strptime(last, "%Y%m%d")).days
         ma = {w: sum(closes[-w:]) / w for w in (5, 10, 20)}
         ma20_prev = sum(closes[-24:-4]) / 20
         rg = TX.market_regime(pro, dates).get(last, "unknown")
@@ -96,7 +116,8 @@ def _index_env(days_back: int = 60) -> dict:
                 "ma20": ma[20], "ma20_prev": ma20_prev, "regime": rg,
                 "ma20_rising": ma[20] > ma20_prev,
                 "above_ma20": closes[-1] > ma[20],
-                "pct_chg": float(df["pct_chg"].iloc[-1])}
+                "pct_chg": float(df["pct_chg"].iloc[-1]),
+                "stale_days": stale_days, "window": [start, end]}
     except Exception as e:  # noqa: BLE001
         print(f"[playbook] 指数环境取数失败: {e}", file=sys.stderr)
         return {}
@@ -145,6 +166,15 @@ def env_gate(env: dict, ladder: dict, gap: int | None) -> dict:
     def add(name: str, hit: bool, detail: str):
         checks.append({"name": name, "hit": hit, "detail": detail})
 
+    # ★ P0-4 fail-closed：指数环境缺失或过旧时，**不得**因为 `bool(env)` 为假
+    #   就让「空头排列」判为未命中 ⇒ 静默落到最激进的进攻档。
+    stale_days = int(env.get("stale_days") or 0) if env else 0
+    env_missing = (not env) or stale_days > ENV_STALE_MAX_DAYS
+    add("指数环境缺失/过旧", env_missing,
+        (f"指数最新 {env.get('date')}，落后判档日 {stale_days} 天"
+         f"（阈值 {ENV_STALE_MAX_DAYS}）⇒ fail-closed 降防守")
+        if env else "指数取数失败或不足 25 根 K 线 ⇒ fail-closed 降防守")
+
     bear = bool(env) and (not env.get("above_ma20")) and (not env.get("ma20_rising"))
     add("上证空头排列", bear,
         (f"收 {env.get('close'):.2f} / MA20 {env.get('ma20'):.2f}"
@@ -162,7 +192,7 @@ def env_gate(env: dict, ladder: dict, gap: int | None) -> dict:
     climax = mx >= 6
     add("最高板 ≥ 6（情绪高位）", climax, f"最高 {mx} 板")
 
-    if bear or long_holiday:
+    if env_missing or bear or long_holiday:
         tier = "defend"
     elif climax or shrinking:
         tier = "neutral"
@@ -170,7 +200,7 @@ def env_gate(env: dict, ladder: dict, gap: int | None) -> dict:
         tier = "attack"
     maxpos, cap = ENV_POLICY[tier]
     return {"tier": tier, "max_pos": maxpos, "cap_pct": cap, "checks": checks,
-            "env": env, "ladder": ladder, "gap": gap}
+            "env_missing": env_missing, "env": env, "ladder": ladder, "gap": gap}
 
 
 # ============================================================ 执行清单
@@ -525,6 +555,10 @@ def render(d: dict) -> str:
     g, o, capital = d["gate"], d["orders"], d["capital"]
     b = d.get("budget") or compute_budget(g, o, capital)
     env = g["env"] or {}
+    # ★ 2026-10-01（P1-3）：第七节的结论数字**全部现算**（见 _sweep_stats）。
+    #   取不到扫参结果时 T 为空字典 ⇒ 模板显示「—」，绝不回退到旧硬编码数字。
+    _sw = _sweep_stats()
+    T: dict = (_sw or {}).get("txt") or {}
     ov, pv = g["ladder"]["today"], g["ladder"]["prev"]
     tier_cn = {"attack": "进攻", "neutral": "中性", "defend": "防守"}[g["tier"]]
     rows = o["rows"]
@@ -711,26 +745,30 @@ def render(d: dict) -> str:
 {_fmt_dropped(o)}
 
 <h2>七、这套方案的实证边界 —— 它不是一台赚钱机器 <span class="en">honest bounds</span></h2>
-<div class="lead">下面是这套参数在 2024-01-02 ~ 2026-09-29（665 个交易日）组合层回测里的实测分布。
-把 11 个离场几何 × 2 种挂单池大小全部列出，因为<b>只看最优那个会把预期抬到不现实的高度</b>。</div>
+<div class="lead">下面是这套参数在 {T.get('win_start', '—')} ~ {T.get('win_end', '—')}（{T.get('win_days', '—')} 个交易日）组合层回测里的实测分布。
+把全部离场几何 × 2 种挂单池大小全部列出，因为<b>只看最优那个会把预期抬到不现实的高度</b>。</div>
 {_fmt_sweep()}
 <div class="note hot"><span class="t">必须读的四条限定（这一节比上面所有内容都重要）</span>
-① <b>不要按 +87% 做心理预期。</b>那是「挂单池 1 只/题材」的结果；线上实际是 3 只/题材
-（<code>engine/theme_pick.py --top 3</code>），对应 <b>+16.59%</b>。<b>全部 16 个观测的中位是 +27.51%，
-与上证 +29.31% 基本持平，跑赢指数的只有 8/16 —— 等于抛硬币。</b><br>
-② <b>名次会翻转。</b>tp6/stop6·120日 在挂单池 1 只时是全场第一（+87.20%），
-换成 3 只后掉到中下游（+16.59%）。相邻参数对更是从 +7.5% 到 +44.5% 全都有。
+① <b>不要按上表冠军做心理预期。</b>冠军出现在「挂单池 1 只/题材」那一列（{T.get('live1', '—')}）；
+线上实际是 3 只/题材（<code>engine/theme_pick.py --top 3</code>），对应 <b>{T.get('live2', '—')}</b>。
+<b>全部 {T.get('n', '—')} 个观测的中位是 {T.get('med', '—')}，
+与上证 {T.get('bench', '—')} 基本持平，跑赢指数的只有 {T.get('beat_ratio', '—')} —— 等于抛硬币。</b><br>
+② <b>名次会翻转。</b>{T.get('live_label', '')} 在挂单池 1 只时是 {T.get('live1', '—')}，
+换成 3 只后掉到 {T.get('live2', '—')}。全部观测的收益跨度是 {T.get('x_lo', '—')} ~ {T.get('x_hi', '—')}。
 <b>这是小样本噪声的特征，不存在稳定的参数高原。</b><br>
-③ <b>代价是回撤。</b>策略最大回撤中位 <b>27.59%</b>（区间 20.0%~33.6%），
-而上证同期最大回撤只有 <b>14.73%</b>。<b>用近两倍的波动换到与指数相同的收益。</b><br>
+③ <b>代价是回撤。</b>策略最大回撤中位 <b>{T.get('mdd_med', '—')}</b>
+（区间 {T.get('mdd_lo', '—')}~{T.get('mdd_hi', '—')}），
+而上证同期最大回撤只有 <b>{T.get('bench_mdd', '—')}</b>。
+<b>用更高的波动换到与指数相同的收益。</b><br>
 ④ 策略侧仍有未消除的前视偏差（见 <code>reports/walkforward-20260930.html</code>），
 <b>绝对收益不可信</b>。可信的是<b>规程本身</b>：挂单价怎么定、止损放哪、每笔下多少、
 离场谁先触发 —— 这些是确定的、可重复的、不依赖预测的。
 </div>
 <div class="note good"><span class="t">那这套方案到底值什么</span>
 它的价值<b>不在收益，在亏损的上界</b>：止损距离（ATR 口径，随波动自适应）+ 固定分数仓位
-（每笔只冒账户 1%）把单笔最坏结果锁死了。上表里 13/16 个配置是正收益、单笔中位 +5%~+15%、
-胜率 47%~72% —— <b>交易层面确实是正的，只是复利到账户层面被波动和成本吃掉</b>（年换手 47~296 次）。<br>
+（每笔只冒账户 {RISK_PER_TRADE_PCT:.0f}%）把单笔最坏结果锁死了。上表里
+{T.get('n_pos', '—')}/{T.get('n', '—')} 个配置是正收益、单笔胜率区间 {T.get('win_lo', '—')}~{T.get('win_hi', '—')} ——
+<b>交易层面确实是正的，只是复利到账户层面被波动和成本吃掉</b>（年换手 {T.get('tpy_lo', '—')}~{T.get('tpy_hi', '—')} 次）。<br>
 所以定位是：<b>「如果你决定要买这批题材股，这是怎么买才不会亏掉本金的执行规程」</b>，
 而不是「这套系统能帮你跑赢大盘」。两者不是一回事。
 </div>
@@ -745,35 +783,145 @@ def render(d: dict) -> str:
     return md_bold(_html)
 
 
+#: 线上定稿的离场几何标签（必须与扫参 JSON 里的 label 逐字一致）
+LIVE_GEOM_LABEL = "tp6/stop6·120日"
+
+
+def _bench_mdd(sweep_json: dict) -> float | None:
+    """基准（上证买入持有）在本窗口的最大回撤（%）。**离线**取值，绝不联网。
+
+    取数顺序：
+      ① 扫参 JSON 自己的 `benchmark_index_mdd_pct`
+         （2026-10-01 起由 `backtest_plan_portfolio._bh_mdd` 落盘）；
+      ② 旧扫参产物没有该字段时的兜底 —— 读同窗口的
+         `portfolio_<start>_<end>.json` 的 `benchmark.max_drawdown_pct`
+         （实测该文件里是 14.73，与窗口 665 天一致）。
+         仅当 `days` 完全一致才采用，避免把不同窗口的基准回撤搬到一起。
+      ③ 都拿不到 ⇒ 返回 None，报告显示「—」（fail-visible，不回退到旧数字）。
+    """
+    v = sweep_json.get("benchmark_index_mdd_pct")
+    if v is not None:
+        return float(v)
+    w = sweep_json.get("window") or {}
+    start, end, days = w.get("start"), w.get("end"), w.get("days")
+    if not (start and end):
+        return None
+    # ★ 注意 `start` 的两种写法：回测 CLI 用 `--start 20240101`（自然日），
+    #   而 sweep JSON 的 `window.start` 是**首个交易日** `20240102`。
+    #   所以按 `portfolio_*_<end>.json` 通配，再用 `days` 严格对齐窗口，
+    #   而不是拼一个精确文件名（初版就是这么漏掉的）。
+    for p in sorted(BACKTEST_DIR.glob(f"portfolio_*_{end}.json")):
+        pf = _load_json(p) or {}
+        bm = pf.get("benchmark") or {}
+        if days is not None and bm.get("days") not in (None, days):
+            continue
+        v = bm.get("max_drawdown_pct")
+        if v is not None:
+            return float(v)
+    return None
+
+
+def _sweep_stats() -> dict | None:
+    """从扫参 JSON **现算**报告里要引用的全部结论数字。
+
+    ★ 2026-10-01（P1-3）：这些数字原先**逐字硬编码**在报告模板里
+      （`+87.20%` / `+16.59%` / 中位 `+27.51%` / `跑赢 8/16` / 回撤 `27.59%` /
+      基准回撤 `14.73%` …）。硬编码的后果极其隐蔽：
+      **报告一边展示新扫参表、一边引用旧口径的数字**，读者无从察觉 ——
+      这正是审计清单里「结论数字被硬编码进推送/文档而不回扫」那一条。
+      现在统一从 `plangeom_*.json` 现算；缺文件/缺字段时返回 None，
+      模板显示「—」而不是继续显示旧数字（**fail-visible**）。
+
+    返回的 `txt` 子字典里全是**已格式化好的字符串**，模板直接插值即可，
+    避免在巨型 f-string 里做算术。
+    """
+    a = _load_json(BACKTEST_DIR / "plangeom_20240101_20260929.json")
+    b = _load_json(BACKTEST_DIR / "plangeom_pt3_20240101_20260929.json")
+    if not a or not a.get("results"):
+        return None
+    a_res = a["results"]
+    b_res = (b or {}).get("results", [])
+    b_map = {r["label"]: r for r in b_res}
+
+    xs = [r["total_return_pct"] for r in a_res] + [r["total_return_pct"] for r in b_res]
+    xs.sort()
+    n = len(xs)
+    med = (xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2) if n else 0.0
+    bench = float(a.get("benchmark_index_pct") or 0.0)
+    n_beat = sum(1 for x in xs if x > bench)
+    n_pos = sum(1 for x in xs if x > 0)
+
+    mdds = [r["max_drawdown_pct"] for r in a_res] + [r["max_drawdown_pct"] for r in b_res]
+    mdds_s = sorted(mdds)
+    mdd_med = mdds_s[len(mdds_s) // 2] if mdds_s else 0.0
+
+    live1 = next((r["total_return_pct"] for r in a_res
+                  if r["label"] == LIVE_GEOM_LABEL), None)
+    live2 = (b_map.get(LIVE_GEOM_LABEL) or {}).get("total_return_pct")
+    # 单笔胜率区间（策略正负的「交易层面确实是正的」这句的支撑）
+    wins = [r["trade_win_pct"] for r in a_res] + [r["trade_win_pct"] for r in b_res]
+    # 年换手（「成本吃掉了交易层面的正收益」这句的支撑）
+    tpys = [r.get("trades_per_year", 0.0) for r in a_res] + \
+           [r.get("trades_per_year", 0.0) for r in b_res]
+    bench_mdd = _bench_mdd(a)
+    mdd_lo, mdd_hi = ((mdds_s[0], mdds_s[-1]) if mdds_s else (0.0, 0.0))
+
+    def _p(v, sign=True):
+        return "—" if v is None else (f"{v:+.2f}%" if sign else f"{v:.2f}%")
+
+    txt = {
+        "live_label": LIVE_GEOM_LABEL,
+        "live1": _p(live1), "live2": _p(live2),
+        "med": _p(med), "bench": _p(bench),
+        "n": str(n), "n_beat": str(n_beat), "n_pos": str(n_pos),
+        "beat_ratio": f"{n_beat}/{n}",
+        "mdd_med": _p(mdd_med, sign=False),
+        "mdd_lo": _p(mdd_lo, sign=False), "mdd_hi": _p(mdd_hi, sign=False),
+        "bench_mdd": _p(bench_mdd, sign=False),
+        "x_lo": _p(xs[0] if xs else None), "x_hi": _p(xs[-1] if xs else None),
+        "win_lo": f"{min(wins):.0f}%" if wins else "—",
+        "win_hi": f"{max(wins):.0f}%" if wins else "—",
+        "tpy_lo": f"{min(tpys):.0f}" if tpys else "—",
+        "tpy_hi": f"{max(tpys):.0f}" if tpys else "—",
+        "eq_bench": _p(a.get("benchmark_equal_weight_pct")),
+        "n_bench_codes": str(a.get("n_bench_codes", "—")),
+        "win_start": (a.get("window") or {}).get("start", "—"),
+        "win_end": (a.get("window") or {}).get("end", "—"),
+        "win_days": str((a.get("window") or {}).get("days", "—")),
+    }
+    return {"a": a, "b": b, "b_map": b_map, "bench": bench, "n": n, "med": med,
+            "n_beat": n_beat, "mdd_med": mdd_med, "txt": txt}
+
+
 def _fmt_sweep() -> str:
     """离场几何扫参表 —— 同时列「挂单池 1 只/题材」与「3 只/题材」两列。
 
     ★ 两列并排是刻意的：只列一列会给人一种"参数已经调好了"的错觉。
       线上实际口径是 3 只/题材（engine/theme_pick.py --top 3），
       所以右列才是与线上对应的那一列。
+    ★ 2026-10-01（P1-3）：本函数不再自己算统计量，统一用 `_sweep_stats()`
+      的现算结果 —— 避免报告正文与表格各算一套、两处数字对不上。
     """
-    a = _load_json(BACKTEST_DIR / "plangeom_20240101_20260929.json")
-    b = _load_json(BACKTEST_DIR / "plangeom_pt3_20240101_20260929.json")
-    if not a:
+    sw = _sweep_stats()
+    if sw is None:
         return '<div class="note">未找到扫参结果文件，跳过。</div>'
-    b_map = {r["label"]: r for r in (b or {}).get("results", [])}
-    live = "tp6/stop6·120日"
+    a, b, b_map, bench = sw["a"], sw["b"], sw["b_map"], sw["bench"]
+    t = sw["txt"]
+    live = LIVE_GEOM_LABEL
     rows = []
-    xs: list[float] = []
     for r in sorted(a["results"], key=lambda x: -x["total_return_pct"]):
         lbl = r["label"]
         o = b_map.get(lbl)
         mark = (' <span class="pill p-warn">线上定稿</span>' if lbl == live else "")
         v1 = r["total_return_pct"]
-        xs.append(v1)
         c1 = "hl-red" if v1 >= 0 else "hl-green"
         if o:
             v2 = o["total_return_pct"]
-            xs.append(v2)
             c2 = "hl-red" if v2 >= 0 else "hl-green"
             cell2 = f'<td class="num {c2}">{v2:+.2f}%</td>'
+            # 名次翻转判据也用现算基准，不再写死 29.31
             flip = (' <span class="pill p-bad">排序翻转</span>'
-                    if (v1 - 29.31) * (v2 - 29.31) < 0 and abs(v1 - v2) > 20 else "")
+                    if (v1 - bench) * (v2 - bench) < 0 and abs(v1 - v2) > 20 else "")
             cell2 = cell2.replace("</td>", flip + "</td>")
         else:
             cell2 = '<td class="num" style="color:#6e7681">—</td>'
@@ -786,32 +934,26 @@ def _fmt_sweep() -> str:
             f'<td class="num">{r["trade_median_pct"]:+.3f}%</td>'
             f'<td class="num">{r["trade_win_pct"]:.1f}%</td>'
             f'<td class="num">{r["hold_mean_days"]:.1f}</td></tr>')
-    xs.sort()
-    n = len(xs)
-    med = (xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2)
-    n_beat = sum(1 for x in xs if x > 29.31)
-    mdds = [r["max_drawdown_pct"] for r in a["results"]] + \
-           [r["max_drawdown_pct"] for r in (b or {}).get("results", [])]
-    mdd_med = sorted(mdds)[len(mdds) // 2]
-    v2_live = b_map.get(live, {}).get("total_return_pct", 0.0)
     head = ('<table><thead><tr><th>离场几何（止盈×ATR / 止损×ATR / 最长持有）</th>'
             '<th>挂单池 1 只/题材</th><th>挂单池 3 只/题材（= 线上）</th>'
             '<th>最大回撤</th><th>交易数</th><th>单笔均值</th><th>单笔中位</th>'
             '<th>胜率</th><th>均持(日)</th></tr></thead><tbody>'
             + "".join(rows) + '</tbody></table>')
     note1 = (f'<div class="note"><span class="t">两列并排说明什么</span>'
-             f'线上定稿的 <b>{live}</b>：挂单池 1 只时 <b>+87.20%</b>（全场最好），'
-             f'挂单池 3 只时 <b>{v2_live:+.2f}%</b>（掉到中下游）。'
-             f'<b>名次整体翻转</b> —— 这说明 +87.20% 是挂单池大小的产物，不是策略优势。'
-             f'全部 {n} 个观测：中位 <b>{med:+.2f}%</b>、'
-             f'跑赢上证（+29.31%）的仅 <b>{n_beat}/{n}</b>。</div>')
+             f'线上定稿的 <b>{live}</b>：挂单池 1 只时 <b>{t["live1"]}</b>（按收益排序的名次见上表），'
+             f'挂单池 3 只时 <b>{t["live2"]}</b>。'
+             f'<b>两列名次不一致</b> —— 这说明单列冠军是挂单池大小的产物，不是策略优势。'
+             f'全部 {t["n"]} 个观测：中位 <b>{t["med"]}</b>、'
+             f'跑赢上证（{t["bench"]}）的仅 <b>{t["beat_ratio"]}</b>、'
+             f'正收益 <b>{t["n_pos"]}/{t["n"]}</b>。</div>')
     note2 = (f'<div class="note"><span class="t">基准与代价</span>'
-             f'同期上证买入持有 <b>+{a["benchmark_index_pct"]}%（最大回撤 14.73%）</b>；'
-             f'{a["n_bench_codes"]} 只题材成分股等权买入持有 '
-             f'<b>+{a["benchmark_equal_weight_pct"]}%</b>。'
-             f'本策略最大回撤中位 <b>{mdd_med:.2f}%</b> —— <b>回撤是指数的近两倍</b>。'
-             f'窗口 {a["window"]["start"]} ~ {a["window"]["end"]}'
-             f'（{a["window"]["days"]} 个交易日），往返成本 0.4%。</div>')
+             f'同期上证买入持有 <b>{t["bench"]}（最大回撤 {t["bench_mdd"]}）</b>；'
+             f'{t["n_bench_codes"]} 只题材成分股等权买入持有 '
+             f'<b>{t["eq_bench"]}</b>。'
+             f'本策略最大回撤中位 <b>{t["mdd_med"]}</b>'
+             f'（区间 {t["mdd_lo"]}~{t["mdd_hi"]}）。'
+             f'窗口 {t["win_start"]} ~ {t["win_end"]}'
+             f'（{t["win_days"]} 个交易日），往返成本 0.4%。</div>')
     return head + note1 + note2
 
 
@@ -854,7 +996,7 @@ def main() -> int:
         print(f"[playbook] ⚠ --allow-stale：明知有 {len(fresh['problems'])} 个新鲜度问题仍继续",
               file=sys.stderr)
 
-    env = _index_env()
+    env = _index_env(date)
     ladder = _ladder_stats(date)
     gap = _next_trade_gap(date)
     gate = env_gate(env, ladder, gap)

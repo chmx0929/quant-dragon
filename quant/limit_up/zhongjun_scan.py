@@ -24,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
-from config.settings import CONCEPT_DIR  # noqa: E402
+from config.settings import CONCEPT_DIR, resolve_trade_date  # noqa: E402
 from quant.limit_up.theme_ctx import build as build_ctx  # noqa: E402
 from quant.limit_up.ths_index import find_ths_index, members_of  # noqa: E402,F401
 from quant.limit_up.zhongjun import find_zhongjun, zhongjun_verdict  # noqa: E402
@@ -76,10 +76,14 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--theme", required=True, help="题材关键词，如 房地产")
-    ap.add_argument("--date", default="20260929")
+    ap.add_argument("--date", default=None,
+                    help="YYYYMMDD；不传则取最近已完成交易日")
     ap.add_argument("--ths-code", default=None, help="直接指定同花顺指数代码")
     ap.add_argument("--top", type=int, default=3)
     args = ap.parse_args()
+
+    # ★ 不再硬编码默认日期（纪律 13）；resolve_trade_date 返回元组，必须解包。
+    args.date, _src = resolve_trade_date(args.date)
 
     r = scan(args.theme, args.date, top_n=args.top, ths_code=args.ths_code)
     CONCEPT_DIR.mkdir(parents=True, exist_ok=True)

@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -21,9 +22,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from config.settings import resolve_trade_date  # noqa: E402
+
 BT_DIR = ROOT / "data" / "backtest"
 INTRADAY_DIR = ROOT / "data" / "intraday"
 OUT_DIR = ROOT / "reports"
+
+
+def _name_date_key(p: Path) -> tuple[str, str]:
+    """从 `xxx_20240101_20260929.json` 里取 (start, end)。取不到返回 ("", "")。
+
+    ★ 2026-10-01 修正（P1-1）：输入选择原先按 `st_mtime` 排序取最新 ——
+      mtime 在 `git checkout` / 解压 / 复制整个目录后会整体改变，
+      同一批产物可能选出**不同的输入文件** ⇒ 报告不可复现。
+      改为按文件名里的日期确定性排序（并集顺序与文件系统无关）。
+    """
+    m = re.search(r"_(\d{8})_(\d{8})", p.stem)
+    return (m.group(1), m.group(2)) if m else ("", "")
 
 
 def _load(p: Path) -> dict | None:
@@ -370,18 +385,22 @@ def tx_reject_block(tx: dict) -> str:
 
 def build(bt_path: Path | None = None, report_date: str | None = None,
           tx_path: Path | None = None) -> Path:
-    report_date = report_date or datetime.now().strftime("%Y%m%d")
+    # ★ 2026-10-01 修正（P1-1）：报告日期不再取 `datetime.now()`。
+    #   盘中报告的「日期」是**所回溯的那段历史**的标签，用系统时间会让
+    #   同一份输入在不同日子跑出不同文件名与不同标题（不可复现）。
+    #   改走统一实现，日历不可用时 fail-closed 抛错。
+    report_date = resolve_trade_date(report_date)[0]
     if bt_path is None:
-        cands = sorted(BT_DIR.glob("ab_v2_*.json"),
-                       key=lambda p: p.stat().st_mtime, reverse=True)
-        cands = [c for c in cands if "20240101" in c.name] or cands
-        bt_path = cands[0] if cands else None
+        # 优先标准窗口（`_20240101_`），再按文件名日期确定性取最新。
+        all_bt = list(BT_DIR.glob("ab_v2_*.json"))
+        std_bt = [p for p in all_bt if "_20240101_" in p.name]
+        pool = std_bt or all_bt
+        bt_path = max(pool, key=_name_date_key) if pool else None
     bt = _load(bt_path) if bt_path else None
 
     if tx_path is None:
-        tc = sorted(BT_DIR.glob("ab_tx_20240101_*.json"),
-                    key=lambda p: p.stat().st_mtime, reverse=True)
-        tx_path = tc[0] if tc else None
+        tc = [p for p in BT_DIR.glob("ab_tx_20240101_*.json")]
+        tx_path = max(tc, key=_name_date_key) if tc else None
     tx = _load(tx_path) if tx_path else None
 
     calibs = []

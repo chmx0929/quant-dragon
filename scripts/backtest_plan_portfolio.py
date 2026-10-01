@@ -49,7 +49,8 @@ sys.path.insert(0, str(ROOT))
 import scripts.backtest_ab_tx as TX  # noqa: E402
 import scripts.backtest_orderflow as OF  # noqa: E402
 import scripts.backtest_portfolio as PF  # noqa: E402
-from config.settings import DATA_DIR  # noqa: E402
+from config.settings import DATA_DIR, resolve_trade_date  # noqa: E402
+from quant.backtest import cache as BC  # noqa: E402
 from quant.screen.levels import EXIT_MODE, MAX_HOLD_DAYS, compute_levels  # noqa: E402
 from quant.screen.sampling import stable_sample  # noqa: E402
 
@@ -80,6 +81,25 @@ PLAN_CACHE = CACHE_DIR / "plan_orders_s2.pkl"
 #   结论从「全亏」翻到「全正」。
 #   v2（2026-10-01）：plan 增加 `buy_low` —— P2-H 的「价格穿透买区不成交」口径需要它。
 PLAN_SCHEMA = 2
+
+
+def _bh_mdd(vals: list[float]) -> float:
+    """买入并持有的最大回撤（%，正数）。
+
+    ★ 2026-10-01（P1-3）：报告里「策略回撤是指数的近两倍」这句话原先靠
+      **硬编码 14.73%** 支撑，口径一变就成了假数字。抽成函数后由 `run_sweep`
+      与策略回撤一起落盘，报告现算现取。
+    """
+    if not vals:
+        return 0.0
+    peak = vals[0]
+    mdd = 0.0
+    for v in vals:
+        if v > peak:
+            peak = v
+        elif peak > 0:
+            mdd = max(mdd, (peak - v) / peak * 100)
+    return mdd
 
 
 # ============================================================ 阶段一：候选 + 挂单价位
@@ -221,11 +241,8 @@ def build_plans(days: list[str], mkt: dict, lims: dict, th_members: dict,
                     "atr": lv.atr, "entry_mid": lv.entry_mid,
                 })
     plan = dict(plan)
-    try:
-        with cache_path.open("wb") as fh:
-            pickle.dump({"sig": sig, "days": len(days), "plan": plan}, fh)
-    except Exception:  # noqa: BLE001
-        pass
+    # ★ 2026-10-01（P1-2）：写盘失败不再静默（原为 `except Exception: pass`）。
+    BC.dump_pickle(cache_path, {"sig": sig, "days": len(days), "plan": plan}, tag="plan")
     print(f"[plan] 挂单计划 {sum(len(v) for v in plan.values())} 条，"
           f"覆盖 {len(plan)} 个信号日（几何 {cache_path.stem}）", file=sys.stderr)
     return plan
@@ -527,7 +544,7 @@ def sweep_cfgs(tp: float, stop: float | None, max_hold: int,
              "init_cash": INIT_CASH, "label": lbl}]
 
 
-def run_sweep(start="20240101", end="20260929", min_limit=3, max_themes=40,
+def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
               geoms=None, per_theme=1, max_pos=20,
               regimes=("up", "down", "range", "unknown"),
               plan_per_theme: int | None = None) -> dict:
@@ -544,6 +561,8 @@ def run_sweep(start="20240101", end="20260929", min_limit=3, max_themes=40,
     """
     if plan_per_theme is None:
         plan_per_theme = per_theme
+    # ★ end 默认 None ⇒ 取最近已完成交易日（纪律 13）；不再静默沿用固定历史日。
+    end, _src = resolve_trade_date(end)
     pro = TX._pro()
     cal = pro.trade_cal(exchange="SSE", start_date=start, end_date=end)
     days = sorted(str(d) for d in cal[cal["is_open"] == 1]["cal_date"])
@@ -577,10 +596,15 @@ def run_sweep(start="20240101", end="20260929", min_limit=3, max_themes=40,
                      r["trade_median_pct"], r["hold_mean_days"]), file=sys.stderr)
 
     bench = 0.0
+    bench_mdd = 0.0
     if idx_close:
         ds = [d for d in days if d in idx_close]
         if ds:
             bench = (idx_close[ds[-1]] / idx_close[ds[0]] - 1) * 100
+            # ★ 2026-10-01（P1-3）：基准的最大回撤也落盘 —— 报告里原先**硬编码** 14.73%，
+            #   口径一变就变成假数字。基准回撤是「策略回撤是不是指数的近两倍」的判据，
+            #   必须与策略回撤同源现算。
+            bench_mdd = _bh_mdd([idx_close[d] for d in ds])
     # 等权买入持有全部题材成分股（公平基准）
     eq_ret = 0.0
     first, last = days[0], days[-1]
@@ -600,14 +624,17 @@ def run_sweep(start="20240101", end="20260929", min_limit=3, max_themes=40,
                                         "plan_per_theme": plan_per_theme,
                                         "regimes": list(regimes)}},
             "benchmark_index_pct": round(bench, 2),
+            "benchmark_index_mdd_pct": round(bench_mdd, 2),
             "benchmark_equal_weight_pct": round(eq_ret, 2),
             "n_bench_codes": len(rets),
             "results": results,
             "generated_at": datetime.now().isoformat(timespec="seconds")}
 
 
-def run(start="20240101", end="20260929", min_limit=3, max_themes=40,
+def run(start="20240101", end=None, min_limit=3, max_themes=40,
         per_theme=3, cfgs=None) -> dict:
+    # ★ end 默认 None ⇒ 取最近已完成交易日（纪律 13）；不再静默沿用固定历史日。
+    end, _src = resolve_trade_date(end)
     pro = TX._pro()
     cal = pro.trade_cal(exchange="SSE", start_date=start, end_date=end)
     days = sorted(str(d) for d in cal[cal["is_open"] == 1]["cal_date"])
@@ -651,7 +678,8 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default="20240101")
-    ap.add_argument("--end", default="20260929")
+    ap.add_argument("--end", default=None,
+                    help="YYYYMMDD；不传则取最近已完成交易日")
     ap.add_argument("--out", default=None)
     ap.add_argument("--sweep", action="store_true",
                     help="离场几何扫参模式（复现 README 2.8 的标定表）")
@@ -667,6 +695,9 @@ def main() -> int:
     ap.add_argument("--regimes", default="all",
                     help="扫参模式的环境开关：all 或 up,range")
     a = ap.parse_args()
+
+    # ★ 不再硬编码默认日期（纪律 13）；resolve_trade_date 返回元组，必须解包。
+    a.end, _src = resolve_trade_date(a.end)
 
     geoms = []
     for g in (a.geom or []):
