@@ -126,6 +126,25 @@ def run_single_date(args) -> int:
 
 
 # ============================================================ 跨期 A/B 回测
+def _path_specs(three_way: bool) -> list[tuple[str, bool]]:
+    """返回 [(path_id, policy_relax)]。
+
+    两路（默认）：A(基准) 与 B(只做题材发现、入池走量价闸门) —— **线上定稿口径**。
+    三路（--three-way）：额外加 B2 = 旧口径「政策题材放宽 min_limit」，用于诊断。
+    """
+    if three_way:
+        return [("A", False), ("B", False), ("B2", True)]
+    return [("A", False), ("B", False)]
+
+
+def _path_label(path: str, relax: bool) -> str:
+    if path == "A":
+        return "A 基准（涨停梯队）"
+    if path == "B2" or relax:
+        return "B2 消息驱动(+绿灯)"
+    return "B 消息驱动(走闸门)"
+
+
 def _load_policy_themes_by_day(days: list[str], news_dir: str) -> dict[str, set[str]]:
     """回补消息 → {交易日: {政策题材板块名, ...}}。
 
@@ -226,7 +245,7 @@ def run_window(args) -> int:
     geom = (args.tp_mult, args.stop_mult, args.max_hold)
     results = []
 
-    for path in ("A", "B"):
+    for path, relax in _path_specs(args.three_way):
         if path == "A":
             tm, hs = th_members, hist
             pol_flag = None
@@ -237,7 +256,7 @@ def run_window(args) -> int:
                                  per_theme=args.plan_per_theme,
                                  min_limit=args.min_limit,
                                  policy_by_day=pol_flag,
-                                 geom=geom, PP=PP)
+                                 geom=geom, PP=PP, policy_relax=relax)
         cfg = {
             "label": f"news-{path}", "init_cash": PP.INIT_CASH,
             "max_pos": args.max_pos, "per_theme": args.per_theme,
@@ -248,11 +267,12 @@ def run_window(args) -> int:
         }
         r = PP.simulate(cfg, days, mkt, hs, plan, regime)
         r["path"] = path
+        r["policy_relax"] = relax
         r["plan_orders"] = sum(len(v) for v in plan.values())
         r["plan_days"] = len(plan)
         r["plan_themes"] = sorted({o["theme"] for v in plan.values() for o in v})
         results.append(r)
-        print(f"[news-drv] 路径 {path}: orders={r['plan_orders']} "
+        print(f"[news-drv] 路径 {_path_label(path, relax)}: orders={r['plan_orders']} "
               f"收益 {r['total_return_pct']:+.2f}% 回撤 {r['max_drawdown_pct']:.1f}% "
               f"交易 {r['n_trades']} 单笔均 {r['trade_mean_pct']:+.3f}%",
               file=sys.stderr)
@@ -263,7 +283,9 @@ def run_window(args) -> int:
     if len(ds) >= 2:
         bench = (idx_close[ds[-1]] / idx_close[ds[0]] - 1) * 100
 
-    a, b = results[0], results[1]
+    a = results[0]
+    # 主对照口径：B(走闸门) 若存在则用它，否则退化到最后一个 B* 路径
+    b = next((r for r in results if r["path"] == "B"), results[-1])
     delta = {
         "return_pct": round(b["total_return_pct"] - a["total_return_pct"], 3),
         "max_drawdown_pct": round(b["max_drawdown_pct"] - a["max_drawdown_pct"], 3),
@@ -272,6 +294,11 @@ def run_window(args) -> int:
         "plan_orders": b["plan_orders"] - a["plan_orders"],
         "plan_themes": len(set(b["plan_themes"]) - set(a["plan_themes"])),
     }
+    deltas = {r["path"]: {
+        "return_pct": round(r["total_return_pct"] - a["total_return_pct"], 3),
+        "plan_orders": r["plan_orders"] - a["plan_orders"],
+        "max_drawdown_pct": round(r["max_drawdown_pct"] - a["max_drawdown_pct"], 3),
+    } for r in results[1:]}
 
     # ★ 关键诊断：消息驱动**额外引入的题材**（A 完全没有的）
     extra_themes = sorted(set(b["plan_themes"]) - set(a["plan_themes"]))
@@ -288,7 +315,9 @@ def run_window(args) -> int:
         "config": {"min_limit": args.min_limit, "max_pos": args.max_pos,
                    "per_theme": args.per_theme,
                    "plan_per_theme": args.plan_per_theme,
-                   "max_themes": args.max_themes},
+                   "max_themes": args.max_themes,
+                   "three_way": bool(args.three_way),
+                   "policy_relax": bool(args.policy_relax)},
         "news_coverage": {"days_with_policy": n_days_msg,
                           "policy_theme_hits": sum(len(v) for v in pol_by_day.values()),
                           "policy_themes": sorted(all_pol_names),
@@ -296,13 +325,15 @@ def run_window(args) -> int:
         "bench_hold_pct": round(bench, 3),
         "paths": {r["path"]: r for r in results},
         "delta_B_minus_A": delta,
+        "deltas_vs_A": deltas,
         "extra_themes_in_B": extra_themes,
         "shared_themes_AB": shared_themes,
         "limitations": [
             "回补通道(major_news) 与实盘通道(flash) 口径不同：题材集合实测一致，"
             "但消息条数偏低（20260930：15 vs 48）⇒ 定性可靠、幅度偏低",
             "成分股前视偏差（ths_member 用当前成分套历史）⇒ 绝对收益不可信，只看 A/B 相对结论",
-            "B 路径「政策题材放宽 min_limit」是基于用户初衷的设计，非事后择优",
+            "线上定稿口径 = B(走闸门)：消息只做题材发现，入池仍须涨停确认；"
+            "B2(+绿灯) 与 A 走闸门前的旧口径，仅作诊断",
             "未计入涨停股分支；低吸路径为主",
         ],
     }
@@ -313,31 +344,39 @@ def run_window(args) -> int:
     print(f"\n[news-drv] → {out_path}", file=sys.stderr)
 
     # ---- 控制台摘要 ----
-    print("\n" + "=" * 74)
-    print(f"跨期 A/B 回测  {days[0]} ~ {days[-1]}（{len(days)} 交易日）")
-    print(f"几何 tp×{geom[0]} / stop×{geom[1]} / 兜底 {geom[2]} 日")
-    print("-" * 74)
-    print(f"{'路径':22s} {'收益%':>9s} {'回撤%':>8s} {'交易':>6s} {'单笔均%':>9s}")
+    print("\n" + "=" * 78)
+    print(f"跨期回测  {days[0]} ~ {days[-1]}（{len(days)} 交易日）")
+    print(f"几何 tp×{geom[0]} / stop×{geom[1]} / 兜底 {geom[2]} 日 "
+          f"/ 门槛 min_limit={args.min_limit} / 池 {args.plan_per_theme} / 仓位 {args.max_pos}")
+    print("-" * 78)
+    print(f"{'路径':24s} {'收益%':>9s} {'回撤%':>8s} {'交易':>6s} {'挂单':>7s} {'单笔均%':>9s}")
     for r in results:
-        name = "A 基准（涨停梯队）" if r["path"] == "A" else "B 消息驱动(+绿灯)"
-        print(f"{name:22s} {r['total_return_pct']:>+9.2f} {r['max_drawdown_pct']:>8.1f} "
-              f"{r['n_trades']:>6d} {r['trade_mean_pct']:>+9.3f}")
-    print(f"{'买入持有上证':22s} {bench:>+9.2f}")
-    print("-" * 74)
-    print(f"增量 B−A：收益 {delta['return_pct']:+.2f}pp / 回撤 {delta['max_drawdown_pct']:+.2f}pp "
-          f"/ 交易 {delta['n_trades']:+d} / 单笔均 {delta['trade_mean_pct']:+.4f}pp")
-    print("=" * 74)
+        print(f"{_path_label(r['path'], r['policy_relax']):24s} "
+              f"{r['total_return_pct']:>+9.2f} {r['max_drawdown_pct']:>8.1f} "
+              f"{r['n_trades']:>6d} {r['plan_orders']:>7d} {r['trade_mean_pct']:>+9.3f}")
+    print(f"{'买入持有上证':24s} {bench:>+9.2f}")
+    print("-" * 78)
+    for r in results[1:]:
+        d = deltas[r["path"]]
+        print(f"增量 {_path_label(r['path'], r['policy_relax'])} − A："
+              f"收益 {d['return_pct']:+.2f}pp / 回撤 {d['max_drawdown_pct']:+.2f}pp "
+              f"/ 挂单 {d['plan_orders']:+d}")
+    print("=" * 78)
     return 0
 
 
 def _build_plans_news(days, mkt, lims, th_members, hist, *, per_theme, min_limit,
-                      policy_by_day, geom, PP):
+                      policy_by_day, geom, PP, policy_relax: bool = True):
     """`build_plans` 的消息驱动变体。
 
-    与父实现的**唯一差异**：若某题材在该日被政策消息命中，则**跳过涨停家数门槛**
-    （min_limit=0），即「政策题材不等涨停」。其余（低吸门槛、ATR 几何、
-    稳定抽样）与父实现**逐行一致** —— 复用 `PP.build_plans` 不现实（它把
-    min_limit 当全局常量），故在此复刻，并在 selftest 里锁住关键行为。
+    `policy_relax=True`（旧口径 "B+绿灯"）：若某题材在该日被政策消息命中，则
+    **跳过涨停家数门槛**（min_limit=0），即「政策题材不等涨停」。
+    `policy_relax=False`（线上定稿口径 "B 走量价闸门"）：政策题材**只提供题材
+    名单**，入池仍须满足与 A 路径完全相同的涨停门槛 —— 此时 B 与 A 的**唯一
+    差异**就是「th_members 里多了一批政策题材板块」，即「消息做题材发现」的
+    纯增量。其余（低吸门槛、ATR 几何、稳定抽样）与父实现**逐行一致** ——
+    复用 `PP.build_plans` 不现实（它把 min_limit 当全局常量），故在此复刻，
+    并在 selftest 里锁住关键行为。
 
     ⚠️ 这里的 `policy_by_day` 若为 None（A 路径）必须**严格等价于**父实现。
     """
@@ -365,7 +404,9 @@ def _build_plans_news(days, mkt, lims, th_members, hist, *, per_theme, min_limit
         for th_name, mem in th_members.items():
             is_policy = th_name in pol
             # ★ 政策题材开绿灯：不等涨停；非政策题材维持父逻辑
-            need = 0 if (policy_by_day is not None and is_policy) else min_limit
+            #   policy_relax=False 时（线上定稿）：政策题材也走同一门槛
+            relax_open = policy_by_day is not None and is_policy and policy_relax
+            need = 0 if relax_open else min_limit
             if need > 0 and len(lim & mem) < need:
                 continue
             if need == 0 and not is_policy:
@@ -417,6 +458,10 @@ def main() -> int:
     ap.add_argument("--per-theme", type=int, default=1)
     ap.add_argument("--plan-per-theme", type=int, default=3)
     ap.add_argument("--max-themes", type=int, default=40)
+    ap.add_argument("--policy-relax", action="store_true",
+                    help="B 路径对政策题材放宽 min_limit=0（旧口径；默认关闭 = 走量价闸门）")
+    ap.add_argument("--three-way", action="store_true",
+                    help="同时跑 A / B(走闸门) / B(放绿) 三条路径（诊断用）")
     ap.add_argument("--tp-mult", type=float, default=6.0, help="止盈 ATR 倍数（线上 6.0）")
     ap.add_argument("--stop-mult", type=float, default=6.0, help="止损 ATR 倍数（线上 6.0）")
     ap.add_argument("--max-hold", type=int, default=None, help="兜底持有日（默认线上 120）")

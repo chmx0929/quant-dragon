@@ -1140,9 +1140,14 @@ def _news_theme_map_checks() -> None:
     _bd = Path(__file__).resolve().parent / "backtest_news_driven.py"
     if _bd.exists():
         _bs = _bd.read_text(encoding="utf-8")
-        chk("跨期回测·含 A/B 双路径", 'for path in ("A", "B")' in _bs)
-        chk("跨期回测·B 路径给政策题材开绿灯（min_limit=0）",
-            "need = 0 if" in _bs or "policy_by_day is not None" in _bs)
+        chk("跨期回测·含 A/B 多路径（_path_specs）", "_path_specs" in _bs)
+        chk("跨期回测·B 路径默认走量价闸门（policy_relax 显式 opt-in）",
+            "--policy-relax" in _bs and "policy_relax: bool = True" in _bs)
+        chk("跨期回测·B 路径给政策题材开绿灯须显式开关",
+            "policy_relax" in _bs and "_path_specs" in _bs)
+        chk("跨期回测·默认两路 A/B（无绿灯），--three-way 才加 B2",
+            'return [("A", False), ("B", False)]' in _bs
+            and '("B2", True)' in _bs)
         chk("跨期回测·用 allowed_regimes（键名与 simulate 一致）",
             "allowed_regimes" in _bs)
         chk("跨期回测·保留 limitations 声明", "limitations" in _bs)

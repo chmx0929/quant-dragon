@@ -55,7 +55,15 @@ def _load() -> dict:
             "bench": d["bench_hold_pct"],
         })
     sweep.sort(key=lambda r: (r["pt"], r["mp"]))
-    return {"main": main, "sweep": sweep}
+    # ★ 三路对照（A / B 走闸门 / B2 放绿灯）：回答「+绿灯看着更好，那现在是不是这条路径」
+    tri = None
+    for f in sorted(DATA_DIR.glob("backtest/_ab3_pt*_mp*.json")):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        if "B2" not in (d.get("paths") or {}):
+            continue
+        if tri is None or d["window"]["days"] > tri["window"]["days"]:
+            tri = d
+    return {"main": main, "sweep": sweep, "tri": tri}
 
 
 def _fmt_num(v, suffix="", digits=2, sign=False):
@@ -76,6 +84,7 @@ def _cls(v, invert=False):
 def render(data: dict) -> str:
     main = data["main"]
     sweep = data["sweep"]
+    tri = data.get("tri")
     if main is None:
         return "<p>没有找到跨期回测结果。</p>"
 
@@ -86,6 +95,63 @@ def render(data: dict) -> str:
     delta = main["delta_B_minus_A"]
     bench = main["bench_hold_pct"]
     cov = main["news_coverage"]
+
+    # ---- 三路对照（回答「+绿灯更好，现在是不是走这条」）----
+    if tri is not None:
+        ta, tb, tb2 = tri["paths"]["A"], tri["paths"]["B"], tri["paths"]["B2"]
+        tbench = tri["bench_hold_pct"]
+        tri_rows = (
+            f'<tr><td class="lbl">A 纯涨停梯队（基准）</td>'
+            f'<td class="{_cls(ta["total_return_pct"])}">{_fmt_num(ta["total_return_pct"],"%",2,True)}</td>'
+            f'<td>{_fmt_num(ta["max_drawdown_pct"],"%",1)}</td>'
+            f'<td>{ta["plan_orders"]:,}</td><td class="dim">—</td></tr>'
+            f'<tr class="hl"><td class="lbl">B 消息驱动 · <b>走量价闸门</b>（当前线上）</td>'
+            f'<td class="{_cls(tb["total_return_pct"])}">{_fmt_num(tb["total_return_pct"],"%",2,True)}</td>'
+            f'<td>{_fmt_num(tb["max_drawdown_pct"],"%",1)}</td>'
+            f'<td>{tb["plan_orders"]:,}</td>'
+            f'<td class="{_cls(tb["total_return_pct"]-ta["total_return_pct"])}">'
+            f'{_fmt_num(tb["total_return_pct"]-ta["total_return_pct"],"pp",2,True)}</td></tr>'
+            f'<tr><td class="lbl">B2 消息驱动 · <b>政策题材放绿灯</b>（已关闭）</td>'
+            f'<td class="{_cls(tb2["total_return_pct"])}">{_fmt_num(tb2["total_return_pct"],"%",2,True)}</td>'
+            f'<td>{_fmt_num(tb2["max_drawdown_pct"],"%",1)}</td>'
+            f'<td>{tb2["plan_orders"]:,}</td>'
+            f'<td class="{_cls(tb2["total_return_pct"]-ta["total_return_pct"])}">'
+            f'{_fmt_num(tb2["total_return_pct"]-ta["total_return_pct"],"pp",2,True)}</td></tr>'
+            f'<tr class="bench"><td class="lbl">买入持有上证指数</td>'
+            f'<td class="{_cls(tbench)}">{_fmt_num(tbench,"%",2,True)}</td>'
+            f'<td colspan="3" class="dim">基准（同区间）</td></tr>')
+        d_b = tb["total_return_pct"] - ta["total_return_pct"]
+        d_b2 = tb2["total_return_pct"] - ta["total_return_pct"]
+        tri_block = f"""
+<p class="lead">主结果里「B 消息驱动（+绿灯）」比 A 好 {d_b2:+.2f}pp，看起来是最优路径。
+但那个「<b>绿灯</b>」是一项<b>具体机制</b>：政策题材<b>不等涨停确认</b>即可入池
+（<code>min_limit=0</code>）。把这一项单独拆掉、其余全部不变，就得到三条可比路径：</p>
+<table>
+  <thead><tr><th>路径</th><th>收益</th><th>最大回撤</th><th>挂单数</th><th>相对 A 增量</th></tr></thead>
+  <tbody>{tri_rows}</tbody>
+</table>
+<p class="dim">区间 {tri['window']['start']} ~ {tri['window']['end']}（{tri['window']['days']} 交易日），
+挂单池 {tri['config']['plan_per_theme']} 只/题材 · 仓位上限 {tri['config']['max_pos']} ·
+三路使用<b>完全相同</b>的成交/离场/成本规则，唯一差异是入池门槛。</p>
+<div class="warn">
+  <h4>回答：「+绿灯」不是现在的路径，而且它的优势经不起拆解</h4>
+  <ol>
+    <li><b>当前线上 = B 走闸门</b>（收益 {tb['total_return_pct']:+.2f}%）。消息<b>只做题材发现</b>：
+        告诉你「哪些题材在被政策/消息提及」，但入池仍须涨停家数确认（fail-closed）。</li>
+    <li><b>+绿灯（B2）的收益 {tb2['total_return_pct']:+.2f}% 来自放宽门槛本身</b>：
+        相对走闸门只多放 {tb2['plan_orders']-tb['plan_orders']:,} 条挂单，
+        却贡献了 {d_b2-d_b:+.2f}pp 差额 —— 这不是「消息更准」，而是「<b>门槛更松</b>」。</li>
+    <li><b>放宽门槛的代价在别处</b>：见下一节，6 配置下 Δ(B2−A) 符号翻转、无单调性；
+        且 B2 同样跑输上证。用「放宽风控」换来的收益不可复现，
+        <b>不能作为默认配置</b>（与 README §2 纪律「fail-closed」一致）。</li>
+    <li>B 走闸门的 {d_b:+.2f}pp 才是<b>消息纯题材发现</b>的增量：方向为正、
+        但幅度远小于放宽门槛带来的数字，且同样不稳健 —— 所以消息接入的价值定位是
+        <b>「多一路题材来源」</b>，不是<b>「替代涨停确认」</b>。</li>
+  </ol>
+</div>
+"""
+    else:
+        tri_block = '<p class="dim">未找到三路对照文件（可跑 <code>--three-way</code> 生成）。</p>'
 
     # ---- 资金曲线（归一化到 100）----
     dates = A.get("dates") or []
@@ -190,7 +256,8 @@ ol,ul{{padding-left:22px;color:var(--fg2)}} li{{margin:6px 0}}
   <ol>
     <li><b>6 种配置下 Δ(B−A) 方向不一致</b>：{n_pos}/{len(sweep)} 为正，
         区间 <b>{dmin:+.2f} ~ {dmax:+.2f} pp</b>，且<b>无单调性</b>
-        （同样池大小，仅改持仓上限就翻符号）⇒ 这是<b>噪声</b>，不是稳定 α。</li>
+        （同样池大小，仅改持仓上限就翻符号）⇒ 这是<b>噪声</b>，不是稳定 α。
+        注意：这里的 B 是<b>走量价闸门</b>的消息路径（即当前线上口径），不是放宽门槛的旧口径。</li>
     <li><b>两条路径都在亏钱</b>：A 跑赢上证 <b>{a_beat}/{len(sweep)}</b>、
         B 跑赢 <b>{b_beat}/{len(sweep)}</b>。
         该区间内「买入持有上证」只跌 {bench:+.2f}%，而两条路径中位收益远低于它。</li>
@@ -208,7 +275,10 @@ ol,ul{{padding-left:22px;color:var(--fg2)}} li{{margin:6px 0}}
   <tbody>{main_rows}</tbody>
 </table>
 
-<h2>三、稳健性扫描：增量随配置剧烈摆动 <span class="en">Robustness</span></h2>
+<h2>三、把「+绿灯」拆出来：消息到底该走到哪一步 <span class="en">Why not the green lane</span></h2>
+{tri_block}
+
+<h2>四、稳健性扫描：增量随配置剧烈摆动 <span class="en">Robustness</span></h2>
 <p class="lead">同一段数据、同一套规则，只改「挂单池大小」与「持仓上限」——
 若消息驱动是真实 α，Δ 应同号且量级相近。实测<b>并非如此</b>。</p>
 <table>
@@ -220,13 +290,13 @@ ol,ul{{padding-left:22px;color:var(--fg2)}} li{{margin:6px 0}}
 这与 README 记录的「同一几何在挂单池 1 只 vs 3 只下名次整体翻转」是同一现象：
 <b>组合层结论对配置的敏感度高于对信号的敏感度</b>。</p>
 
-<h2>四、口径修正的威力：一个字段让结论符号翻转 <span class="en">Why口径 matters</span></h2>
+<h2>五、口径修正的威力：一个字段让结论符号翻转 <span class="en">Why definitions matter</span></h2>
 <p class="lead">本轮首次跑出的结论是 <b>−9.15pp</b>（消息驱动更差）。排查后发现是<b>回补数据的
 <code>category</code> 字段口径错误</b>——修正后变成 <b>+6.67pp</b>。若不查，会把一个口径 bug
 写成「消息驱动有害」的结论。</p>
 {flip}
 
-<h2>五、消息驱动确实看到了别的题材（定性成立） <span class="en">Coverage</span></h2>
+<h2>六、消息驱动确实看到了别的题材（定性成立） <span class="en">Coverage</span></h2>
 <p class="lead">这是<b>可靠</b>的部分：回补通道识别出的政策题材，与实盘通道在 20260930 上
 <b>题材集合完全一致</b>；且其中多个题材是涨停梯队当天<b>完全没给出</b>的。</p>
 <table>
@@ -241,7 +311,7 @@ ol,ul{{padding-left:22px;color:var(--fg2)}} li{{margin:6px 0}}
   </tbody>
 </table>
 
-<h2>六、已知局限（必须连同结论一起读） <span class="en">Limitations</span></h2>
+<h2>七、已知局限（必须连同结论一起读） <span class="en">Limitations</span></h2>
 <ol>
   <li><b>回补通道与实盘通道口径不同</b>：<code>major_news</code>（通讯）vs
       <code>news</code>（快讯，只保留 13h 滚动窗口、<b>不可回补</b>）。
@@ -256,7 +326,7 @@ ol,ul{{padding-left:22px;color:var(--fg2)}} li{{margin:6px 0}}
   <li><b>未涉及</b>：涨停股分支；北交所/科创/创业板（已剔）。</li>
 </ol>
 
-<h2>七、所以，系统该怎么做 <span class="en">Action</span></h2>
+<h2>八、所以，系统该怎么做 <span class="en">Action</span></h2>
 <ul>
   <li><b>不要</b>因为「消息驱动」就放宽 <code>min_limit</code> —— 本回测没有证据支持它带来正增量。</li>
   <li><b>保留</b>消息驱动作为<b>题材发现</b>能力（定性可靠、能补涨停梯队盲区），
