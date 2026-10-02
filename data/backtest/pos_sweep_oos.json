@@ -1,0 +1,418 @@
+{
+  "mode": "main_path_walkforward",
+  "grid_file": "data/backtest/pos_sweep_fullsrc_curves.json",
+  "n_combos": 264,
+  "n_days": 666,
+  "protocol_A_holdout": {
+    "is": [
+      "20240102",
+      "20250825"
+    ],
+    "oos": [
+      "20250826",
+      "20260930"
+    ],
+    "champ": "tp8/stop8·120日|pool3|pos1",
+    "champ_is_ret": 325.24,
+    "champ_oos_ret": -35.32,
+    "champ_oos_pct": 87.8,
+    "oos_median": -17.33,
+    "spearman_is_oos": -0.061
+  },
+  "protocol_B_rolling": {
+    "n_windows": 6,
+    "unique_champs": 5,
+    "avg_oos_pct": 91.8,
+    "windows": [
+      {
+        "is": [
+          "20240102",
+          "20250113"
+        ],
+        "oos": [
+          "20250114",
+          "20250421"
+        ],
+        "champ": "tp4.5/stop5·120日|pool1|pos1",
+        "champ_is_ret": 107.12,
+        "champ_oos_ret": 0.6,
+        "champ_oos_pct": 81.0,
+        "oos_best": "tp6/stop4·120日|pool5|pos1",
+        "oos_median": 7.15,
+        "relaxed": false
+      },
+      {
+        "is": [
+          "20240410",
+          "20250421"
+        ],
+        "oos": [
+          "20250422",
+          "20250723"
+        ],
+        "champ": "tp8/stop8·250日|pool3|pos1",
+        "champ_is_ret": 212.78,
+        "champ_oos_ret": 0.7,
+        "champ_oos_pct": 81.7,
+        "oos_best": "tp8/stop8·120日|pool3|pos1",
+        "oos_median": 7.96,
+        "relaxed": false
+      },
+      {
+        "is": [
+          "20240712",
+          "20250723"
+        ],
+        "oos": [
+          "20250724",
+          "20251028"
+        ],
+        "champ": "tp8/stop8·120日|pool3|pos1",
+        "champ_is_ret": 197.11,
+        "champ_oos_ret": -7.1,
+        "champ_oos_pct": 96.6,
+        "oos_best": "tp3.5/stop4·120日|pool5|pos1",
+        "oos_median": 7.08,
+        "relaxed": false
+      },
+      {
+        "is": [
+          "20241018",
+          "20251028"
+        ],
+        "oos": [
+          "20251029",
+          "20260127"
+        ],
+        "champ": "tp8/stop8·120日|pool3|pos1",
+        "champ_is_ret": 143.26,
+        "champ_oos_ret": -9.01,
+        "champ_oos_pct": 97.7,
+        "oos_best": "tp6/stop6·250日|pool1|pos1",
+        "oos_median": 8.35,
+        "relaxed": false
+      },
+      {
+        "is": [
+          "20250116",
+          "20260127"
+        ],
+        "oos": [
+          "20260128",
+          "20260508"
+        ],
+        "champ": "tp8/stop8·120日|pool5|pos1",
+        "champ_is_ret": 137.73,
+        "champ_oos_ret": -29.16,
+        "champ_oos_pct": 100.0,
+        "oos_best": "tp6/stop6·120日|pool3|pos3",
+        "oos_median": -1.87,
+        "relaxed": false
+      },
+      {
+        "is": [
+          "20250424",
+          "20260508"
+        ],
+        "oos": [
+          "20260511",
+          "20260806"
+        ],
+        "champ": "tp8/stop8·250日|pool1|pos1",
+        "champ_is_ret": 101.48,
+        "champ_oos_ret": -37.83,
+        "champ_oos_pct": 93.5,
+        "oos_best": "tp6/stop无·120日|pool5|pos2",
+        "oos_median": -20.84,
+        "relaxed": false
+      }
+    ]
+  },
+  "candidate_compare": {
+    "grid_best": {
+      "label": "tp4.5/stop5·120日",
+      "pool": 3,
+      "pos": 10,
+      "full_ret": 60.62,
+      "full_dd": 30.02,
+      "full_win": 63.3,
+      "n_trades": 128,
+      "is_ret": 89.05,
+      "oos_ret": -15.79,
+      "by_year": {
+        "2024": 63.61,
+        "2025": 22.98,
+        "2026": -19.63
+      },
+      "rolling_12m": {
+        "window_days": 244,
+        "step_days": 20,
+        "n_windows": 22,
+        "pos_windows": 19,
+        "pos_ratio_pct": 86.4,
+        "median_ret": 28.46,
+        "worst_ret": -14.83,
+        "best_ret": 63.53,
+        "windows": [
+          {
+            "start": "20240102",
+            "end": "20250103",
+            "ret": 55.98
+          },
+          {
+            "start": "20240130",
+            "end": "20250210",
+            "ret": 63.28
+          },
+          {
+            "start": "20240306",
+            "end": "20250310",
+            "ret": 46.02
+          },
+          {
+            "start": "20240403",
+            "end": "20250408",
+            "ret": 23.85
+          },
+          {
+            "start": "20240508",
+            "end": "20250509",
+            "ret": 37.77
+          },
+          {
+            "start": "20240605",
+            "end": "20250609",
+            "ret": 50.41
+          },
+          {
+            "start": "20240704",
+            "end": "20250707",
+            "ret": 51.1
+          },
+          {
+            "start": "20240801",
+            "end": "20250804",
+            "ret": 45.85
+          },
+          {
+            "start": "20240829",
+            "end": "20250901",
+            "ret": 63.53
+          },
+          {
+            "start": "20240930",
+            "end": "20250929",
+            "ret": 33.32
+          },
+          {
+            "start": "20241104",
+            "end": "20251104",
+            "ret": 24.73
+          },
+          {
+            "start": "20241202",
+            "end": "20251202",
+            "ret": 9.04
+          },
+          {
+            "start": "20241230",
+            "end": "20251230",
+            "ret": 17.27
+          },
+          {
+            "start": "20250205",
+            "end": "20260129",
+            "ret": 28.46
+          },
+          {
+            "start": "20250305",
+            "end": "20260306",
+            "ret": 32.86
+          },
+          {
+            "start": "20250402",
+            "end": "20260403",
+            "ret": 16.54
+          },
+          {
+            "start": "20250506",
+            "end": "20260507",
+            "ret": 27.01
+          },
+          {
+            "start": "20250604",
+            "end": "20260604",
+            "ret": 16.43
+          },
+          {
+            "start": "20250702",
+            "end": "20260703",
+            "ret": 4.55
+          },
+          {
+            "start": "20250730",
+            "end": "20260731",
+            "ret": -9.53
+          },
+          {
+            "start": "20250827",
+            "end": "20260828",
+            "ret": -11.32
+          },
+          {
+            "start": "20250924",
+            "end": "20260928",
+            "ret": -14.83
+          }
+        ]
+      },
+      "oos_annualised": -14.53
+    },
+    "robust": {
+      "label": "tp6/stop6·120日",
+      "pool": 1,
+      "pos": 10,
+      "full_ret": 146.74,
+      "full_dd": 16.63,
+      "full_win": 68.0,
+      "n_trades": 100,
+      "is_ret": 109.17,
+      "oos_ret": 17.26,
+      "by_year": {
+        "2024": 67.76,
+        "2025": 37.48,
+        "2026": 7.54
+      },
+      "rolling_12m": {
+        "window_days": 244,
+        "step_days": 20,
+        "n_windows": 22,
+        "pos_windows": 22,
+        "pos_ratio_pct": 100.0,
+        "median_ret": 54.38,
+        "worst_ret": 13.69,
+        "best_ret": 105.61,
+        "windows": [
+          {
+            "start": "20240102",
+            "end": "20250103",
+            "ret": 59.75
+          },
+          {
+            "start": "20240130",
+            "end": "20250210",
+            "ret": 76.23
+          },
+          {
+            "start": "20240306",
+            "end": "20250310",
+            "ret": 64.34
+          },
+          {
+            "start": "20240403",
+            "end": "20250408",
+            "ret": 38.98
+          },
+          {
+            "start": "20240508",
+            "end": "20250509",
+            "ret": 55.09
+          },
+          {
+            "start": "20240605",
+            "end": "20250609",
+            "ret": 61.77
+          },
+          {
+            "start": "20240704",
+            "end": "20250707",
+            "ret": 65.75
+          },
+          {
+            "start": "20240801",
+            "end": "20250804",
+            "ret": 77.27
+          },
+          {
+            "start": "20240829",
+            "end": "20250901",
+            "ret": 105.61
+          },
+          {
+            "start": "20240930",
+            "end": "20250929",
+            "ret": 73.81
+          },
+          {
+            "start": "20241104",
+            "end": "20251104",
+            "ret": 54.48
+          },
+          {
+            "start": "20241202",
+            "end": "20251202",
+            "ret": 35.11
+          },
+          {
+            "start": "20241230",
+            "end": "20251230",
+            "ret": 32.28
+          },
+          {
+            "start": "20250205",
+            "end": "20260129",
+            "ret": 51.66
+          },
+          {
+            "start": "20250305",
+            "end": "20260306",
+            "ret": 45.12
+          },
+          {
+            "start": "20250402",
+            "end": "20260403",
+            "ret": 43.39
+          },
+          {
+            "start": "20250506",
+            "end": "20260507",
+            "ret": 54.38
+          },
+          {
+            "start": "20250604",
+            "end": "20260604",
+            "ret": 48.68
+          },
+          {
+            "start": "20250702",
+            "end": "20260703",
+            "ret": 50.98
+          },
+          {
+            "start": "20250730",
+            "end": "20260731",
+            "ret": 31.23
+          },
+          {
+            "start": "20250827",
+            "end": "20260828",
+            "ret": 26.24
+          },
+          {
+            "start": "20250924",
+            "end": "20260928",
+            "ret": 13.69
+          }
+        ]
+      },
+      "oos_annualised": 15.66
+    }
+  },
+  "benchmark_index_pct": 29.7,
+  "limitations": [
+    "窗口边界换仓不连续（假定无成本换仓）；本策略均持 40~85 日，影响比短线更大",
+    "窗口数少（≤6 个滚动窗），统计效力有限",
+    "成分股前视偏差仍在 ⇒ 绝对收益不可信，只看相对结论",
+    "本检验是对「择优过程」的检验，不推翻「无最优离场几何」这一既有结构结论"
+  ]
+}

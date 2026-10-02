@@ -7,6 +7,11 @@
     "cap_pct": 50.0,
     "checks": [
       {
+        "name": "指数环境缺失/过旧",
+        "hit": false,
+        "detail": "指数最新 20260930，落后判档日 0 天（阈值 15）⇒ fail-closed 降防守"
+      },
+      {
         "name": "上证空头排列",
         "hit": true,
         "detail": "收 3842.19 / MA20 3905.64（MA20 下行）"
@@ -27,6 +32,7 @@
         "detail": "最高 7 板"
       }
     ],
+    "env_missing": false,
     "env": {
       "date": "20260930",
       "close": 3842.1946,
@@ -37,7 +43,12 @@
       "regime": "down",
       "ma20_rising": false,
       "above_ma20": false,
-      "pct_chg": 0.3066
+      "pct_chg": 0.3066,
+      "stale_days": 0,
+      "window": [
+        "20260421",
+        "20260930"
+      ]
     },
     "ladder": {
       "today": {
@@ -3719,5 +3730,5 @@
     "over_cap_pct": false,
     "capital_considered": false
   },
-  "generated_at": "2026-10-01T14:31:45"
+  "generated_at": "2026-10-02T08:29:28"
 }

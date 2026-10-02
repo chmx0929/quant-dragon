@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -1782,6 +1783,68 @@ def _audit_round3_checks() -> None:
             ("第三轮" in _rt and "审计" in _rt) or "工程审计" in _rt)
 
 
+def _pos_cap_checks() -> None:
+    """仓位上限维度扫描（2026-10-02）—— 把结论与渲染守卫锁住。
+
+    背景：用户问「仓位上限降到 3 或 5 能否提升」。实测结论是**不能**，
+    且加密网格后"涌现"的新冠军被样本外证伪（Spearman(IS,OOS) ≈ −0.06）。
+    这里锁三件事：① 小仓位档真的被测过；② 结构结论仍成立；③ 交付件无渲染缺陷。
+    """
+    _sc = ROOT / "scripts" / "build_pos_cap_report.py"
+    if _sc.exists():
+        _st = _sc.read_text(encoding="utf-8")
+        chk("★仓位报告·渲染后断言无残留 `**`", '"**" not in body' in _st)
+        chk("★仓位报告·CSS 花括号先剥离再查占位符",
+            "re.sub(" in _st and "<style>" in _st)
+
+    _g = ROOT / "data" / "backtest" / "pos_sweep_fullsrc.json"
+    if _g.exists():
+        try:
+            _gd = json.loads(_g.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            _gd = {}
+        _poss = (_gd.get("fingerprint") or {}).get("poss") or []
+        chk("仓位扫描·含小仓位档（1~8）", all(p in _poss for p in (1, 2, 3, 5, 8)),
+            str(_poss))
+        _R = _gd.get("results") or []
+        _live = [r for r in _R if r.get("label") == "tp6/stop6·120日"
+                 and r.get("plan_per_theme") == 1 and r.get("max_pos") == 10]
+        chk("仓位扫描·复现线上定稿档（+146.74%）",
+            bool(_live) and abs(_live[0]["total_return_pct"] - 146.74) < 0.01,
+            str(_live[0]["total_return_pct"]) if _live else "缺")
+        # ★ 结论锁：定稿几何下，仓3/仓5 必须仍差于仓10
+        if _live:
+            def _at(p):
+                m = [r for r in _R if r.get("label") == "tp6/stop6·120日"
+                     and r.get("plan_per_theme") == 1 and r.get("max_pos") == p]
+                return m[0]["total_return_pct"] if m else None
+            _p3, _p5 = _at(3), _at(5)
+            chk("★仓位维度·仓3 与仓5 均差于仓10（定稿几何）",
+                _p3 is not None and _p5 is not None and _p3 < 146.74 and _p5 < 146.74,
+                f"仓3={_p3} 仓5={_p5}")
+
+    _o = ROOT / "data" / "backtest" / "pos_sweep_oos.json"
+    if _o.exists():
+        try:
+            _od = json.loads(_o.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            _od = {}
+        _A = _od.get("protocol_A_holdout") or {}
+        _sp = _A.get("spearman_is_oos")
+        chk("★仓位扫描·IS 冠军样本外为负（择优证伪）",
+            _A.get("champ_oos_ret") is not None and _A["champ_oos_ret"] < 0,
+            str(_A.get("champ_oos_ret")))
+        chk("★仓位扫描·IS↔OOS 无预测力（|Spearman| < 0.2）",
+            _sp is not None and abs(_sp) < 0.2, str(_sp))
+
+    _rf = ROOT / "reports" / "pos-cap-sweep-20261002.html"
+    if _rf.exists():
+        _rtx = _rf.read_text(encoding="utf-8")
+        chk("★仓位报告·交付件无残留星号", "**" not in _rtx)
+        chk("仓位报告·含「已知局限」章节", "已知局限" in _rtx)
+        chk("仓位报告·末尾声明『不构成投资建议』", "不构成投资建议" in _rtx)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -1790,7 +1853,8 @@ def main() -> int:
                _sampling_checks, _portfolio_checks, _orderflow_checks,
                _plan_parity_checks, _playbook_checks, _freshness_checks,
                _news_theme_map_checks, _expert_round_checks,
-               _audit_round2_checks, _buy_zone_checks, _audit_round3_checks):
+               _audit_round2_checks, _buy_zone_checks, _audit_round3_checks,
+               _pos_cap_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001
