@@ -125,6 +125,14 @@
     这类通配会把它吞掉（`smoke.py` 真把指纹文件当产物、整轮断言对空对象跑；`settle_playbook` 也会
     取错），现用 `.fingerprint` **并**给三处通配加「8 位数字」过滤；② 「已封存 + 内容一致」分支
     **必须补封**，否则指纹永不建立、保护永不武装。
+26. **★ 删已入库的报告/产物前，必须先查引用**（2026-10-03，Round 5）：
+    至少两条 —— `grep -rl <文件名> --include=*.py`（脚本硬引用）+ 查 `README.md`。
+    实测「长得很像旧报告」的文件可能是**活产线**：`live-action-20260930.html` 是
+    `scripts/live_today.py` → `build_live_report.py` 链路的输出（README 提及该链路 7 次）、
+    `intraday-and-backtest-20260930.html` 被 README 提及 2 次 ⇒ 两者初判「被取代」，实为在用。
+    **判据是「产出它的脚本还在不在、README 还提不提」，不是「日期旧不旧」。**
+    另：`reports/theme_pick_*.json` / `playbook_*.json` 是 P0-2 冻结体系的**输入/产物**，
+    连同 `.fingerprint` sidecar **一律不得删**。
 
 ## 3. 交付约定
 

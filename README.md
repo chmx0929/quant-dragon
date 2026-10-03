@@ -2160,6 +2160,73 @@ P0-1 挂单池抽样 10 项、freeze 冻结语义与接线 19 项、sidecar 命�
 **新工具**：`python -m datahub.freeze --check` / `--conflicts` / `--seal <path>` /
 `--seal-scan`（为存量产物就地补封，内容不改）。
 
-**本轮未做（如实交代）**：`data/backtest/cache` 的 1.26GB 缓存仍未真删（`--dry-run` 报可释放
-595.9MB）；仍未推送到 GitHub（用户此前明确「暂不考虑」）；代码提交哈希未纳入指纹
+**本轮未做（如实交代）**：仍未推送到 GitHub（用户明确「暂不考虑」）；代码提交哈希未纳入指纹
 （`input_fingerprint` 覆盖输入侧，两者独立）。
+★ 当时遗留的「1.26GB 缓存未真删」已于同日后续处理完毕，见 §16.2。
+
+---
+
+## 16. Round 5：待办收拢、冗余清理与剩余建议清单（2026-10-03 晚）
+
+### 16.1 待办收拢（TaskList 59 项全部 completed）
+
+逐条核对而非直接关单，结论：8 项里只有 `#20` 需要真做，其余 7 项此前已落地。
+
+| 任务 | 结论 | 核对证据 |
+|---|---|---|
+| #9 扫描整理 + 文档注释 | 已完成 | 被 #20/#21 覆盖 |
+| #12 专家团会诊报告 | 已完成 | `build_audit_report` / `round2` / `round3` / `expert_advice_r4` / `pd_consult` |
+| #20 清理无用文件 | **本轮执行** | 见 16.2 |
+| #21 文档与注释 | 已完成 | `theme_pick` docstring、`rr_ratio` 排序键移除、`MAX_HOLD_DAYS=120`、requirements 锁版本 |
+| #22 提交并展示 | 已完成 | 提交 `fcb928d` + 报告展示 |
+| #30 跨期回测 | 已完成 | `backtest_news_driven.py::run_window` + `--three-way` + `limitations` |
+| #31 文档/记忆/自检 | 已完成 | README §12 + 纪律 14 + 自检锁 |
+| #55 抽样收敛 + 数字现算 | 已完成 | `ma_timing.py:198`、`stage.py:109`、`_sweep_stats()` + 自检 7 项锁 |
+
+### 16.2 冗余产物清理
+
+前置检查：`check_data`（1517 文件 / 脏行 0）、`selftest` 521/521。
+
+**回测缓存**（`prune_cache.py --yes`，每族保留「覆盖期最长 + 最新」那份）：
+删 9 个文件、**释放 595.9 MB、1.3GB → 698 MB**；另清 6 个 `__pycache__`。
+
+**`artifacts/`（已 gitignore）**：删 22 个一次性产物、释放 2.07 MB ——
+5 张渲染校验截图（`.gitignore` 注释已声明「每次改报告都会重新生成，无归档价值」）、
+一次性探针脚本与配套日志（`probe_*.py` / `rerun.sh`）、同一动作的重复日志（每类保留最新 1 份）。
+保留 11 个：P0-1 取证 3 份（`playbook-20260930.before-p01.*`、`settlement.before-p01.jsonl`）
+与每类最新日志。
+
+**`reports/`（已入库）**：删 6 份 —— 3 份被后续版本取代的报告
+（`experts-consultation-20260929` 被 Round 2/3 审计 + `pd-consultation` 取代、
+`theme-pick-plan-20260929` 被 `playbook` 体系取代、`system-overview-20260930` 被 README §4 取代）
++ 3 个中间产物 JSON（`candidates_20260929` 已被 `theme_pick_20260929` 完整包含、
+`limitup_20260930_derived`、`daily_20260929` 被 `daily_20260930` 取代）。
+
+> ★ **删除前必查引用**：`grep -rl <文件名> --include=*.py` + 查 README。
+> 本次靠这一步挡下两起误删 —— `live-action-20260930.html`（`live_today.py` 的配套产出，
+> README 提及该链路 7 次）与 `intraday-and-backtest-20260930.html`（README 提及 2 次）
+> 初判像「旧报告」，实为**活产线**，均已保留。
+
+**刻意不动**：`data/news/backfill`（438MB）、`data/daily`（45MB）—— 可重建但重建代价高
+（需联网 / 耗 Tushare 配额），且都在 `.gitignore` 内、不影响仓库体积；
+`*.pre-rerun.bak.json`（3 份改动前取证，冻结模块 `SKIP_MARKERS` 专门跳过）。
+
+回归：`selftest` 521/521、`smoke` 32/32、`check_freshness` 新鲜。
+
+### 16.3 专家团建议：尚未落地的部分
+
+Round 4 的 P0 三项（挂单池对齐 / 输入冻结 / 失效结论修正）、P2-1（口径指纹）、
+P2-2（待办回扫）、P2-3②（`heartbeat.jsonl` 入库 —— 核实**已入库**）均已完成。剩余：
+
+1. **P1-1 策略失效监控（未做）** —— 分年收益 +67.76%(2024) → +37.48%(2025) → +7.54%(2026)，
+   同源网格第一名 2026 年回吐 −19.63%，而日报只报「今天买什么」，不报「策略还灵不灵」。
+   修法：新增 `scripts/strategy_health.py`（滚动 12 月窗 + 分年 + 相对基准 → 健康/观察/失效三档），
+   接入 `daily_guard.py` 必跑步骤。
+2. **P1-2 前视偏差治本（未做）** —— 同花顺概念成分无 `in_date/out_date` ⇒ 无法 PIT；
+   申万 `index_member` / `index_member_all` **有**。可用申万行业题材重做一版对照，
+   把「前视偏差到底值多少」量化出来（现在只有「绝对收益不可信」这一定性说法）。
+   附带：`新股与次新股`（41/41 全是次新）建议从回测 universe 剔除 —— **目前仅停在建议层**。
+3. **P2-3① `scripts/` 重复函数迁移（已起步）** —— 9 组逐字重复函数待迁入 `quant/backtest/`，
+   挪动时须逐块回测对齐。
+4. **README §9 遗留** —— P3-14（ATR 止损进 walk-forward 复测）、P3-15（`stage.py` 批量预取）、
+   P3-16（`scripts/` 按用途分目录）。
