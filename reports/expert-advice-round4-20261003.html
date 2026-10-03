@@ -1,0 +1,175 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>专家团优化建议 · Round 4 · 20261003</title><style>
+:root{--bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;--line:#30363d;--fg:#e6edf3;
+--fg2:#8b949e;--fg3:#6e7681;--red:#f85149;--green:#3fb950;--amber:#d29922;
+--blue:#58a6ff;--purple:#bc8cff;--cyan:#39c5cf}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 28px 80px}
+header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px}
+.kicker{font-size:12px;letter-spacing:.18em;color:var(--amber);text-transform:uppercase;margin-bottom:10px;font-weight:600}
+h1{font-size:29px;font-weight:700;letter-spacing:-.5px;margin-bottom:12px}
+.sub{color:var(--fg2)}
+.meta{margin-top:16px;display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg3)}
+.meta b{color:var(--fg2);font-weight:500}
+h2{font-size:19px;font-weight:650;margin:48px 0 8px;padding-left:12px;border-left:3px solid var(--amber)}
+h2 .en{font-size:12px;color:var(--fg3);font-weight:400;margin-left:10px}
+.lead{color:var(--fg2);margin:10px 0 20px;padding-left:15px}
+h3{font-size:15px;font-weight:600;margin:26px 0 12px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card .k{font-size:11px;color:var(--fg3);letter-spacing:.1em;margin-bottom:8px}
+.card .v{font-size:25px;font-weight:700;font-family:"SF Mono",Consolas,monospace;letter-spacing:-1px}
+.card .d{font-size:12px;color:var(--fg2);margin-top:6px;line-height:1.6}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+th{background:var(--bg3);color:var(--fg2);font-weight:600;text-align:left;padding:10px 12px;
+border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid #21262d;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#161b22}
+.mono{font-family:"SF Mono",Consolas,monospace;font-size:11.5px}
+.num{text-align:right;font-family:"SF Mono",Consolas,monospace}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.p-ok{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.35)}
+.p-bad{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.35)}
+.p-warn{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.35)}
+.p-info{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.35)}
+.p-mute{background:rgba(110,118,129,.15);color:var(--fg2);border:1px solid var(--line)}
+.p-purple{background:rgba(188,140,255,.15);color:var(--purple);border:1px solid rgba(188,140,255,.35)}
+.note{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--blue);
+border-radius:8px;padding:14px 18px;margin:18px 0;color:var(--fg2);font-size:13px}
+.note.good{border-left-color:var(--green)}.note.warnc{border-left-color:var(--amber)}
+.note.hot{border-left-color:var(--red)}.note.purple{border-left-color:var(--purple)}
+.note b{color:var(--fg)}.note .t{display:block;color:var(--fg);font-weight:600;margin-bottom:6px}
+code{background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:"SF Mono",Consolas,monospace;
+font-size:11.5px;color:var(--cyan);border:1px solid var(--line)}
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);
+color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.hl-red{color:var(--red);font-weight:600}.hl-green{color:var(--green);font-weight:600}
+.hl-amber{color:var(--amber);font-weight:600}.hl-blue{color:var(--blue);font-weight:600}
+.hl-purple{color:var(--purple);font-weight:600}
+.chart{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px 12px 6px;margin:18px 0}
+.legend{display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg2);padding:0 8px 10px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+</style></head><body>
+<div class="wrap">
+<h1>专家团优化建议 · Round 4</h1>
+<div class="sub">扫描基准：代码版本 <code>886cb56</code> · 线上计划书 20260930 · 2026-10-03</div>
+
+<h2>一、总览 <span class="en">summary</span></h2>
+<div class="note bad"><span class="t">本轮最要紧的两件事</span>
+① <b>线上每题材挂 2.33 只，回测定稿是 1.00 只</b> ⇒ 照单全下拿不到 +146.74%
+（详见第二节）。<br>
+② <b>同一个交易日重跑，结果不一样</b>：已提交版 13 只 →
+2026-10-02T09:11:48 被流水线覆盖成 <b>14 只</b>，题材集合也变了（详见第三节）。<br>
+③ 另外发现 <b>FINDINGS.md 有一条已失效的结论</b>（第四节）。</div>
+<div class="lead">建议按 P0 / P1 / P2 三档排列，每条都带可复核的证据与文件落点。</div>
+
+<h2>二、P0‑1 线上与回测口径不一致：每题材 2.33 只 vs 1.00 只
+<span class="en">live vs backtest</span></h2>
+<div class="note"><span class="t">事实</span>
+回测定稿是 <code>plan_per_theme = 1</code>（每题材只挂 1 只），
+而线上计划书<b>不过滤候选数</b>，只做 <code>max_pos</code> 截断。当前 20261003 基准日的实际分布：</div>
+<table><thead><tr><th>题材</th><th>只数</th></tr></thead><tbody><tr><td>机器人概念</td><td>4</td></tr><tr><td>水利</td><td>4</td></tr><tr><td>家用电器</td><td>2</td></tr><tr><td>东数西算</td><td>2</td></tr><tr><td>AI视频</td><td>1</td></tr><tr><td>房地产</td><td>1</td></tr></tbody></table>
+<div class="note bad"><span class="t">后果</span>
+合计 <b>14 行 / 6 题材 = 2.33 只/题材</b>。
+按同源网格（666 个交易日）分组看，
+实际落到哪一档、能拿到多少：</div>
+<table><thead><tr><th>挂单池</th><th>组合数</th><th>最好</th><th>最好回撤</th><th>最差</th>
+<th>中位</th></tr></thead><tbody><tr><td>1 只/题材</td><td>32</td><td>+146.74%</td><td>16.63%</td><td>-0.83%</td><td><b>+34.50%</b></td></tr><tr><td>3 只/题材</td><td>32</td><td>+108.24%</td><td>20.72%</td><td>+15.10%</td><td><b>+29.22%</b></td></tr><tr><td>5 只/题材</td><td>32</td><td>+97.63%</td><td>23.04%</td><td>-1.65%</td><td><b>+27.79%</b></td></tr></tbody></table>
+<div class="note bad"><span class="t">所以「+146.74%」不是线上应得的期望</span>
++146.74% 是 <b>池 1 只/题材</b>那一档的<b>最好值</b>；线上实际 ≈ 池 2~3 档，
+<b>中位只有 +29.22%</b>，
+而同期基准是 +29.70%。<br>
+<b>修法</b>：<code>build_playbook</code> 增加「每题材确定性抽样 1 只」
+（复用 <code>quant/screen/sampling.py::stable_sample</code>，遵守纪律 6：不用分数选）。
+影响面：持仓数会从 14 降到约 6 只，总目标仓位同步下降 —— 需你确认是否按此改。</div>
+
+<h2>三、P0‑2 同一交易日重跑结果不同 <span class="en">reproducibility</span></h2>
+<div class="lead">同一天、同一基准日（20260930）、相差约 42 分钟的两次运行：</div>
+<table><thead><tr><th>版本</th><th>建议只数</th><th>generated_at</th><th>题材集合</th></tr></thead>
+<tbody><tr><td>已提交版（<code>886cb56</code>）</td><td>13</td><td>2026-10-02T08:29:28</td><td>东数西算、医疗服务、家用电器、房地产、水利、电池</td></tr><tr><td>工作区现状（被流水线覆盖）</td><td><b>14</b></td><td>2026-10-02T09:11:48</td><td>AI视频、东数西算、家用电器、房地产、机器人概念、水利</td></tr></tbody></table>
+<div class="note bad"><span class="t">不是排序问题，是<b>输入本身在变</b></span>
+同批被改写的文件：<code>data/limit_up/ladder_20260930.json</code>、
+<code>reports/theme_pick_20260930.json</code>、
+<code>data/news/news_2026-09-30.jsonl</code>、
+<code>data/member_snapshots/ths_20260930.json</code>。<br>
+即：<b>一个已经过去的交易日，它的消息归档、概念成分快照、涨停梯队都还在被重写</b>
+（消息是滚动窗口采集，成分快照按「跑的那天」拉取）。<br>
+题材对称差：仅旧版有 <b>医疗服务、电池</b>；
+仅新版有 <b>AI视频、机器人概念</b>。</div>
+<div class="note bad"><span class="t">三个直接后果</span>
+① <b>交付件会被后台静默覆盖</b> —— 你看到的清单与磁盘上的不是同一份，且无版本提示。<br>
+② <b>结算对不上</b>：<code>data/live/settlement.jsonl</code> 结算的是 14 只那一版，
+与你实际执行的清单不是同一份 ⇒ 实盘胜率/成交率记录失去对应关系。<br>
+③ <b>回测↔线上无法对齐</b>：回测用的是某一次冻结的题材集合，线上每次跑都会漂移。<br>
+<b>修法建议</b>（按性价比排序）：<br>
+a) 历史基准日的输入<b>冻结</b>：对 <code>ladder_*</code> / <code>theme_pick_*</code> /
+<code>news_&lt;date&gt;.jsonl</code> / <code>member_snapshots/ths_&lt;date&gt;.json</code>
+写内容哈希，重跑命中不同哈希时<b>拒绝覆盖并告警</b>（而非静默 .bak）。<br>
+b) <code>playbook</code> 落盘加「输入指纹 + 版本号」，交付后打 <code>delivered_at</code> 标记，
+自动流水线遇到已交付版本只允许追加新版本、不改名覆盖。<br>
+c) 明确<b>重跑规则</b>：只有上游 FAIL（如 Tushare 结算延迟）才允许重跑，且必须登记原因。</div>
+
+<h2>四、P0‑3 一条已失效的文档结论 <span class="en">stale claim</span></h2>
+<div class="note bad"><span class="t">FINDINGS.md 写着「止损在样本内从未触发」——与数据矛盾</span>
+原文：「⚠️ <b>主路径的止损在样本内从未触发</b>（<code>tp6/stop6</code> 与 <code>tp6/stop无</code>
+逐位一致）⇒ 回撤 16.63% 是「止损从未生效」下取得的」。<br>
+实测（264 组网格，仓 10）：</div>
+<table><thead><tr><th>挂单池</th><th>stop6 收益</th><th>stop6 笔数</th><th>stop6 回撤</th>
+<th>stop无 收益</th><th>stop无 笔数</th><th>stop无 回撤</th><th>判定</th></tr></thead>
+<tbody><tr><td>池 1</td><td>+146.74%</td><td>100</td><td>16.63%</td><td>+101.57%</td><td>84</td><td>26.02%</td><td><span class='pill p-ok'>止损确有触发</span></td></tr><tr><td>池 3</td><td>+18.86%</td><td>97</td><td>38.05%</td><td>+108.24%</td><td>83</td><td>20.72%</td><td><span class='pill p-ok'>止损确有触发</span></td></tr><tr><td>池 5</td><td>+97.63%</td><td>100</td><td>23.04%</td><td>+69.99%</td><td>83</td><td>23.69%</td><td><span class='pill p-ok'>止损确有触发</span></td></tr></tbody></table>
+<div class="note good"><span class="t">结论</span>
+两者<b>不逐位一致</b>：池1 仓10 下 stop6 <b>+146.74%（100 笔，回撤 16.63%）</b>
+vs stop无 <b>+101.57%（84 笔，回撤 26.02%）</b> ⇒ <b>止损确实触发，且是正贡献</b>。<br>
+该陈述应是 <code>stop_atr_mult=None</code> 回退默认 6×ATR 那个 bug 修复<b>之前</b>的遗留
+（当时 <code>stop无</code> 实际等于 <code>stop6</code>，所以「逐位一致」成立）。
+修复后没有回扫这条结论。<br>
+<b>修法</b>：修正 FINDINGS.md；并按修复后数据重新登记「止损有效性」——
+目前证据是<b>样本内正贡献、未过样本外</b>，措辞要如实。</div>
+
+<h2>五、P1 策略有效性 <span class="en">P1</span></h2>
+<div class="note"><span class="t">P1‑1 收益逐年衰减，缺失效监控</span>
+分年：2024 <b>+67.76%</b> → 2025 <b>+37.48%</b> → 2026 至今 <b>+7.54%</b>；
+同源网格第一名在 2026 年<b>回吐 −19.63%</b>。目前<b>没有任何失效监控</b>：
+日报只报「今天买什么」，不报「策略还灵不灵」。<br>
+<b>建议</b>：新增 <code>scripts/strategy_health.py</code> —— 滚动 12 月窗 + 分年 + 相对基准，
+输出「健康 / 观察 / 失效」三档，接入 <code>daily_guard.py</code> 的必跑步骤。</div>
+<div class="note"><span class="t">P1‑2 前视偏差的治本路径已识别但未做</span>
+同花顺概念成分<b>没有 in_date/out_date ⇒ 无法 PIT</b>；申万
+<code>index_member</code> / <code>index_member_all</code> <b>有</b>。
+⇒ 可用申万行业题材<b>重做一版对照</b>，把「前视偏差到底值多少」量化出来
+（现在的说法只有「绝对收益不可信」，没有数量级）。<br>
+另外：可疑题材 <code>新股与次新股</code>（41/41 全是次新）建议直接剔除。</div>
+
+<h2>六、P2 工程与交付 <span class="en">P2</span></h2>
+<div class="note"><span class="t">P2‑1 报告缺「口径指纹」</span>
+README 待办已列（原 P3‑18）但未做。现在一份报告只有日期，看不出
+<b>数据窗口 / 池大小 / 几何 / 代码提交</b>。本报告已带头部指纹，可作为模板推广。</div>
+<div class="note"><span class="t">P2‑2 待办标记滞后（文档与实际不一致）</span>
+<code>scripts/smoke.py</code> 已完成（33 项）但待办 P2‑12 未标 ✅；
+CLI <code>--date</code> 统一默认值已完成（Round 3）但 P3‑17 未标 ✅。
+⇒ 建议做一次待办回扫。</div>
+<div class="note"><span class="t">P2‑3 其余</span>
+① <code>scripts/</code> 里 9 组逐字重复函数仍待迁移（待办 P2‑11，已起步）；
+② <code>data/live/</code> 的 <code>heartbeat.jsonl</code> 未纳入版本控制，
+它是「流水线到底跑没跑」的唯一证据，建议入库。</div>
+
+<h2>七、已知局限 <span class="en">limitations</span></h2>
+<div class="note"><span class="t">必须如实读</span>
+① 本报告是<b>建议清单</b>，不是已执行的修复；除第四节外未改动任何策略逻辑。<br>
+② 第三节的「不一致」证据来自 <b>两次运行的产物对比</b>，未做第三次复现确认
+（重跑依赖 Tushare 网络，成本较高）。<br>
+③ 第二节的池档期望来自<b>同源网格的历史回测</b>，含成分股前视偏差 ⇒
+绝对收益不可信，<b>只能用相对比较</b>（线上口径 vs 回测口径谁更接近定稿）。<br>
+④ 一档与三档的差距也可能部分来自<b>样本内择优</b>：池 1 档的最好值 +146.74%
+是 32 个组合里的最大值，中位只有 +34.92%。</div>
+
+<footer>本报告为策略研究与工程审计产物，<b>不构成投资建议</b>。
+代码版本 <code>886cb56</code>。建议逐条的落点文件已在正文标出。
+</footer>
+</div></body></html>

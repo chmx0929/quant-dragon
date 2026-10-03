@@ -1845,6 +1845,51 @@ def _pos_cap_checks() -> None:
         chk("仓位报告·末尾声明『不构成投资建议』", "不构成投资建议" in _rtx)
 
 
+def _advice_r4_checks() -> None:
+    """专家团 Round 4 建议清单（2026-10-03）—— 锁住一条防回归事实。
+
+    历史事故：`stop_atr_mult=None` 会**回退默认 6×ATR**（只有 `<=0` 才是真不设止损），
+    导致网格标签 `stop无` 与 `stop6` 逐位一致 ⇒「不设止损」从未被测过。
+    这里锁死「两者必须不同」，防止该 bug 回归；同时锁交付件渲染。
+    """
+    _sw = ROOT / "data" / "backtest" / "pos_sweep_fullsrc.json"
+    if _sw.exists():
+        try:
+            _d = json.loads(_sw.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            _d = {}
+        _R = _d.get("results") or []
+
+        def _g(lb, pool, pos):
+            for r in _R:
+                if (r.get("label") == lb and r.get("plan_per_theme") == pool
+                        and r.get("max_pos") == pos):
+                    return r
+            return None
+
+        _a, _b = _g("tp6/stop6·120日", 1, 10), _g("tp6/stop无·120日", 1, 10)
+        if _a and _b:
+            chk("★止损口径·`stop无` 必须真不设止损（与 stop6 不同，防 None 回退回归）",
+                not all(abs(_a[f] - _b[f]) < 1e-9 for f in
+                        ("total_return_pct", "max_drawdown_pct",
+                         "trade_win_pct", "n_trades")),
+                f"stop6={_a['total_return_pct']} stop无={_b['total_return_pct']}")
+
+    _sc = ROOT / "scripts" / "build_expert_advice_r4_report.py"
+    if _sc.exists():
+        _t = _sc.read_text(encoding="utf-8")
+        chk("★建议清单报告·渲染后断言无残留 `**`", '"**" not in body' in _t)
+        chk("★建议清单报告·有 None 泄漏守卫（只抓真泄漏形态）",
+            ">None<" in _t and "None%" in _t)
+    _rf = ROOT / "reports" / "expert-advice-round4-20261003.html"
+    if _rf.exists():
+        _rt = _rf.read_text(encoding="utf-8")
+        chk("★建议清单报告·交付件无残留星号", "**" not in _rt)
+        chk("★建议清单报告·登记了「线上每题材只数 ≠ 回测定稿」缺口",
+            "只/题材" in _rt and "回测定稿" in _rt)
+        chk("建议清单报告·末尾声明『不构成投资建议』", "不构成投资建议" in _rt)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -1854,7 +1899,7 @@ def main() -> int:
                _plan_parity_checks, _playbook_checks, _freshness_checks,
                _news_theme_map_checks, _expert_round_checks,
                _audit_round2_checks, _buy_zone_checks, _audit_round3_checks,
-               _pos_cap_checks):
+               _pos_cap_checks, _advice_r4_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

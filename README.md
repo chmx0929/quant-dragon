@@ -1281,8 +1281,9 @@ scripts/         可直接执行的入口脚本
   check_freshness.py      ★ 数据新鲜度体检（只读：逐类列出数据终点 / 生成顺序 / 问题清单）
   prune_cache.py          ★ 回测缓存体检 + 清理（**默认 dry-run**；每个窗口族保留最新最宽的一份）
   build_pos_cap_report.py 仓位上限维度扫描结论报告（2026-10-02，回答「降仓到 3/5 能否提升」）
+  build_expert_advice_r4_report.py  专家团优化建议清单 Round 4（2026-10-03）
   build_portfolio_report.py / build_walkforward_report.py / build_news_backtest_report.py  回测报告生成
-  selftest.py             ★ 回归自检（477 项，不联网）
+  selftest.py             ★ 回归自检（483 项，不联网）
 data/            数据落地（daily/ stages/ levels/ intraday/ live/ backtest/）
   news/backfill/  历史回补消息（与实盘 data/news/ 隔离；回测必须显式指定，避免两套口径混用）
   backtest/cache/ 回测缓存（实测 1.26GB，已在 .gitignore；可重建，`scripts/prune_cache.py` 治理）
@@ -1993,7 +1994,7 @@ budget 产物冒烟 3 项、Markdown 加粗防回归 4 项、README 纪律锁 5 
 **新纪律**：§7 第 21~22 条（环境/基准类判据缺数据必须 fail-closed，不得静默落到最宽松档；
 报告正文的结论数字必须从产物现算，不得硬编码）。
 
-**回归自检**：`E:/anaconda3/python.exe scripts/selftest.py` → **477 项全部通过**
-（415 → 477，新增 62 项：候选排序 tiebreak 6 项、日线缓存写盘 2 项、CLI 日期默认值全仓扫描 1 项 +
+**回归自检**：`E:/anaconda3/python.exe scripts/selftest.py` → **483 项全部通过**
+（415 → 483，新增 68 项：候选排序 tiebreak 6 项、日线缓存写盘 2 项、CLI 日期默认值全仓扫描 1 项 +
 14 个脚本的源码锁 28 项、环境闸门 fail-closed 5 项、盘中报告确定性 3 项、缓存层 2 项、
 结论数字现算 5 项，其余为 README/文档锁）。端到端冒烟 `scripts/smoke.py --date 20260930` → **33 项全通过**。
