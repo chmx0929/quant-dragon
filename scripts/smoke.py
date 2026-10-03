@@ -229,8 +229,14 @@ def main() -> int:
     if args.date:
         date = args.date
     else:
-        cands = sorted(p.stem.replace("theme_pick_", "")
-                       for p in REPORT_DIR.glob("theme_pick_*.json"))
+        # ★ 只认 `theme_pick_<8位数字>.json`。此前直接取 `stem`，
+        #   任何伴随文件（指纹 sidecar / 备份件）都会被当成一个「日期」——
+        #   2026-10-03 实测：加了指纹 sidecar 后冒烟取到的是
+        #   `theme_pick_20260930.json.fingerprint`，整轮断言全部对空跑。
+        cands = sorted(s for s in
+                       (p.stem.replace("theme_pick_", "") for p in
+                        REPORT_DIR.glob("theme_pick_*.json"))
+                       if len(s) == 8 and s.isdigit())
         if not cands:
             print("[smoke] reports/ 下没有 theme_pick_*.json", file=sys.stderr)
             return 1

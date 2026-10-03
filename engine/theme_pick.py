@@ -43,6 +43,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from config.settings import DATA_DIR, REPORT_DIR, resolve_trade_date  # noqa: E402
+from datahub.freeze import REFUSED_STATUSES, frozen_write_json  # noqa: E402
 from quant.limit_up.stage import classify  # noqa: E402
 from quant.screen.candidate import screen  # noqa: E402
 from quant.screen.levels import plan  # noqa: E402
@@ -472,6 +473,8 @@ def main() -> int:
                          "放宽 min_limit **没有正增量**（6 配置 4 正 2 负、无单调性）。"
                          "仅在明确要做该实验时手动开启。")
     ap.add_argument("--top", type=int, default=3)
+    ap.add_argument("--force-refreeze", action="store_true",
+                    help="强制改写已封存（跨日）交易日的选题结果（默认拒绝）")
     args = ap.parse_args()
 
     date, src = resolve_trade_date(args.date)
@@ -506,9 +509,16 @@ def main() -> int:
     print(txt, file=sys.stderr)
 
     p = REPORT_DIR / f"theme_pick_{date}.json"
-    p.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
+    # ★ 内容冻结（2026-10-03）：跨日的选题结果不许被重跑静默改写。
+    #   实测 20260930 的 theme_pick 被后来的重跑从「13 只/6 题材」改成了
+    #   「14 只/6 题材」且题材集合都变了，连带 playbook 一起漂移。
+    st, det = frozen_write_json(p, r, label="theme_pick", artifact_date=date,
+                                force=args.force_refreeze)
+    if st in REFUSED_STATUSES:
+        print(f"\n[theme_pick] ⚠ 未更新 {p.name}（{st}）—— 已保留旧文件；"
+              f"确要改写请加 --force-refreeze", file=sys.stderr)
     print(json.dumps(r, ensure_ascii=False, indent=2))
-    print(f"\n[theme_pick] → {p}", file=sys.stderr)
+    print(f"\n[theme_pick] → {p}（{st}）", file=sys.stderr)
     return 0
 
 

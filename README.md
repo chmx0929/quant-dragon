@@ -1280,10 +1280,11 @@ scripts/         可直接执行的入口脚本
   build_playbook.py       ★ 交易计划书（环境闸门 → 总仓位上限 → 逐只股数）
   check_freshness.py      ★ 数据新鲜度体检（只读：逐类列出数据终点 / 生成顺序 / 问题清单）
   prune_cache.py          ★ 回测缓存体检 + 清理（**默认 dry-run**；每个窗口族保留最新最宽的一份）
+  ../datahub/freeze.py    ★ 派生物内容冻结 + 体检（`python -m datahub.freeze --check / --conflicts / --seal-scan`）
   build_pos_cap_report.py 仓位上限维度扫描结论报告（2026-10-02，回答「降仓到 3/5 能否提升」）
   build_expert_advice_r4_report.py  专家团优化建议清单 Round 4（2026-10-03）
   build_portfolio_report.py / build_walkforward_report.py / build_news_backtest_report.py  回测报告生成
-  selftest.py             ★ 回归自检（483 项，不联网）
+  selftest.py             ★ 回归自检（521 项，不联网）
 data/            数据落地（daily/ stages/ levels/ intraday/ live/ backtest/）
   news/backfill/  历史回补消息（与实盘 data/news/ 隔离；回测必须显式指定，避免两套口径混用）
   backtest/cache/ 回测缓存（实测 1.26GB，已在 .gitignore；可重建，`scripts/prune_cache.py` 治理）
@@ -1559,6 +1560,35 @@ E:/anaconda3/python.exe scripts/check_data.py --fix
     现在统一走 `_sweep_stats()` 现算；取不到就显示「—」（fail-visible），
     **绝不回退到旧数字**。同理：输入文件选择不得用 `st_mtime`（换文件系统即变序），
     排序不得依赖上游行序（纪律 7）。
+23. **★ 「每题材挂几只」是策略参数，必须与回测定稿同源；抽样只许用 `stable_sample`**（2026-10-03，Round 4）：
+    回测造计划写的是 `stable_sample(sorted(ok), per_theme)`，定稿 `per_theme=1`；
+    而线上 `build_playbook` 此前**完全不按题材筛选**，只做全局 `max_pos` 截断
+    ⇒ 实测 20260930 出 14 只 / 6 个题材 = **2.33 只/题材**。同源 96 组按挂单池分组，
+    池 1 最好 +146.74% / 中位 +34.92%，池 5 中位 +28.03%（基准 +29.70%）
+    ⇒ **池越大，中位越向基准塌**。现在默认每题材 1 只、只取「低吸」路径
+    （回测 `la_check` 的宇宙；强势股路径需显式 `--include-strong`）。
+    **顺序是「先过完入场过滤、再抽样」** —— 与回测 `ok` 池的定义一致；
+    反过来写会造出「抽到的那只刚好不可下单 ⇒ 该题材空仓」的伪约束
+    （实测会从 5 只缩到 3 只）。
+    附：`stable_sample(stable_sample(Q,3),1) == stable_sample(Q,1)`（sha1 升序取前缀），
+    所以**不必改上游 `low_absorb`/`theme_pick`** 就能与回测选中同一只票。
+24. **★ 已经交付的派生物不许被重跑静默改写 —— 输入也要冻结**（2026-10-03，Round 4）：
+    实测同一个基准日 `20260930`，相隔 42 分钟跑两次每日流水线，
+    `playbook` 从 **13 只变成 14 只**、题材集合也变了
+    （`{东数西算,医疗服务,家用电器,房地产,水利,电池}` →
+    `{AI视频,东数西算,家用电器,房地产,机器人概念,水利}`）。
+    根因全在**输入侧**：消息走滚动窗口（`pro.news()` 不可回补）、
+    成分快照按「跑的那天」拉 `ths_member`（返回**当前**成分）。
+    报告自身看不出异常 —— 时间戳、字段、格式全正常。
+    修法：`datahub/freeze.py` 给每份派生物落 sidecar 指纹（`<artifact>.fingerprint`），
+    **封存判据 = `artifact_date < today`**（★ 刻意**不用**「早于最近交易日」：
+    长假期间「最近已完成交易日」会一直停在节前那天，会误判节后首日的正常运行），
+    跨日重写默认**拒绝并保留旧文件**，要改必须显式 `--force-refreeze`。
+    计划书另带 `input_fingerprint`（四类上游内容哈希 + 口径开关）与 `delivered_at`。
+    **★ sidecar 后缀绝不能以 `.json` / `.jsonl` 结尾** —— `theme_pick_*.json`
+    这类通配会把 `xxx.json.fingerprint.json` 一起吞掉，实测 `scripts/smoke.py`
+    真的把指纹文件当成了产物（整轮断言对空跑），`settle_playbook` 也会取错。
+    **派生物污染下游**与「静默改写」是同一类失效，命名与通配都要防。
 
 ---
 
@@ -1755,10 +1785,20 @@ E:/anaconda3/python.exe scripts/check_data.py --fix
 14. 把 ATR 止损放进 walk-forward 框架复测（P1-8 遗留）。
 15. `stage.py` 批量预取：一次算多题材，避免逐题材重复拉取。
 16. `scripts/` 按用途分目录（backtest / report / ops）。
-17. 给 CLI 的 `--date` 统一默认值为「最近完成交易日」（现为硬编码 `20260929`）。
-18. **给每份报告加「口径指纹」**：报告顶部固定打印生成它的
+17. ~~给 CLI 的 `--date` 统一默认值为「最近完成交易日」（现为硬编码 `20260929`）。~~
+    ✅ **已完成（2026-10-01）**：统一走 `config.settings.resolve_trade_date()`；
+    自检新增「全仓扫描：任何 `--date/--end` 带 `default="20xxxxxx"` 都报错」。
+18. ~~**给每份报告加「口径指纹」**：报告顶部固定打印生成它的
     数据窗口 / 池大小 / 几何 / 代码提交哈希，避免再出现 2.8(0) 那种
-    「数字对不上、但没人知道是哪一版跑出来的」。
+    「数字对不上、但没人知道是哪一版跑出来的」。~~
+    ✅ **已完成（2026-10-03，Round 4）**：两层实现 ——
+    (a) `datahub/freeze.py` 给**所有**派生落盘点（ladder / theme_pick / playbook /
+    news / member_snapshot）落 sidecar 指纹，跨日重写默认拒绝（纪律 24）；
+    (b) 计划书正文新增「交付件溯源」块：**首次交付时间 / 本次生成时间 /
+    输入指纹 / 四类上游的内容哈希 / 口径开关 / 重写次数**，
+    并写进 `<footer>` 上方的报告头部，读者可直接核对「这一份是对着哪一版输入算的」。
+    ★ 未做：代码提交哈希（需 git 调用，且容器化跑批时不可靠）——
+    `input_fingerprint` 已覆盖「输入侧」，提交哈希只覆盖「代码侧」，两者独立。
 
 ---
 
@@ -1994,7 +2034,112 @@ budget 产物冒烟 3 项、Markdown 加粗防回归 4 项、README 纪律锁 5 
 **新纪律**：§7 第 21~22 条（环境/基准类判据缺数据必须 fail-closed，不得静默落到最宽松档；
 报告正文的结论数字必须从产物现算，不得硬编码）。
 
-**回归自检**：`E:/anaconda3/python.exe scripts/selftest.py` → **483 项全部通过**
-（415 → 483，新增 68 项：候选排序 tiebreak 6 项、日线缓存写盘 2 项、CLI 日期默认值全仓扫描 1 项 +
+**回归自检**：`E:/anaconda3/python.exe scripts/selftest.py` → **521 项全部通过**
+（415 → 521，新增 106 项：候选排序 tiebreak 6 项、日线缓存写盘 2 项、CLI 日期默认值全仓扫描 1 项 +
 14 个脚本的源码锁 28 项、环境闸门 fail-closed 5 项、盘中报告确定性 3 项、缓存层 2 项、
-结论数字现算 5 项，其余为 README/文档锁）。端到端冒烟 `scripts/smoke.py --date 20260930` → **33 项全通过**。
+结论数字现算 5 项，其余为 README/文档锁；2026-10-03 Round 4 再新增 38 项：
+P0-1 挂单池抽样 10 项、freeze 冻结语义与接线 19 项、sidecar 命名/通配守卫 4 项、
+溯源块 5 项）。端到端冒烟 `scripts/smoke.py --date 20260930` → **32 项全通过**
+（清单 5 只已不超并发上限 ⇒ 「超发须明示截断」那条条件断言不再触发，故 33 → 32）。
+
+---
+
+## 15. 专家团优化落地（Round 4 · 2026-10-03）
+
+来源：`reports/expert-advice-round4-20261003.html` 的三项取证发现 + 建议清单。
+本轮执行其中的 **P0-1（挂单池对齐）** 与 **P0-2（输入冻结）**。
+
+> ⚠️ 编号说明：本项目在 Round 3 里也用了 `P0-1/P0-2` 指代**另外两件事**
+> （候选排序 tiebreak / 日线缓存写盘）。本节的 P0-1 / P0-2 指 **Round 4 建议清单**里的编号。
+
+### P0-1 挂单池对齐：线上「每题材只数」≠ 回测定稿口径
+
+| 项 | 回测（定稿） | 线上（改前） |
+|---|---|---|
+| 每题材候选数 | `build_plans(..., per_theme=1)` | **无限制**，只做全局 `max_pos` 截断 |
+| 候选宇宙 | `la_check` = 低吸 7 条门槛 ∧ 非涨停 | 低吸（3 只）+ 强势股（3 只）并集 |
+| 实测 20260930 | — | **14 只 / 6 题材 = 2.33 只/题材** |
+
+**为什么必须在计划书这一层抽样就够**（不必改 `low_absorb` / `theme_pick`）：
+`stable_sample(Q, k)` 的语义是「按 sha1 升序取前 k 个」，因此
+`stable_sample(stable_sample(Q,3),1) == stable_sample(Q,1)` —— 取的是同一只。
+而 `picks` 里「低吸」路径正是 `low_absorb` 内部 `stable_sample(qualified, 3)` 的结果，
+池子与回测的 `ok` 同源 ⇒ 本层抽 1 只 ≡ 回测抽 1 只。
+
+**顺序修正（本轮自查抓到）**：必须「**先过完入场过滤、再抽样**」。
+回测的 `ok` 池是「已过完入场过滤」的集合，抽样在其后；线上对应的入场过滤是
+`低吸路径 ∧ feasible`。若写成「先抽 1 只再判 `feasible`」，会造出
+「抽到的那只刚好不可下单 ⇒ 该题材空仓」的伪约束 —— 实测 20260930 会从 **5 只缩到 3 只**
+（挂单池实际只有 0.5 只/题材），而回测里这类候选本来就进不了 `ok` 池。
+
+**改后实测（20260930）**：14 只 → **5 只**（6 个有候选的题材各 1 只，AI视频 唯一低吸候选不可下单 ⇒ 0 只）。
+`engine/theme_pick.py --top 3` 与回测口径的差异不再影响结论。
+
+**新增开关**：`--per-theme N`（默认 1；0 = 旧行为）、`--include-strong`
+（把强势股路径也纳入挂单池；★ 该路径不在回测候选宇宙内，未经验证）。
+报告第三节新增「挂单池口径」说明块，题材表新增「候选 → 可下单 → 入选」三级计数列。
+
+### P0-2 输入冻结：同一交易日重跑会得到不同结果
+
+**硬证据（本轮新发现）**：基准日同为 `20260930`，相隔 42 分钟跑两次每日流水线：
+
+```
+已提交 886cb56（generated_at 2026-10-02T08:29:28）  → 13 只
+  题材 {东数西算, 医疗服务, 家用电器, 房地产, 水利, 电池}
+被流水线覆盖（09:11:48）                          → 14 只
+  题材 {AI视频, 东数西算, 家用电器, 房地产, 机器人概念, 水利}
+```
+
+同批被改写的文件：`data/limit_up/ladder_20260930.json`、`reports/theme_pick_20260930.json`、
+`data/news/news_2026-09-30.jsonl`、`data/member_snapshots/ths_20260930.json`。
+
+**根因全在输入侧，不在计算侧**：
+1. 消息走滚动窗口采集（`pro.news()` 不可回补）⇒ 越晚跑拿到越多；
+2. 成分快照按「跑的那天」拉 `ths_member` ⇒ 返回的是**当前**成分。
+
+**后果**：已经交付、可能已被照着下单的计划书，会被后来的重跑**悄悄改写**，
+而报告自身（时间戳 / 字段 / 格式）看不出任何异常。
+
+**修法**：新增 `datahub/freeze.py`。
+
+| 设计点 | 取值 | 理由 |
+|---|---|---|
+| 指纹载体 | sidecar `<artifact>.fingerprint` | 产物结构零改动 ⇒ 既有读取方零改动 |
+| 封存判据 | `artifact_date < today` | ★ **刻意不用**「早于最近交易日」：长假期间「最近已完成交易日」会一直停在节前那天，会误判节后首日的正常运行 |
+| 冲突动作 | **拒绝覆盖**、保留旧文件、打印告警、记流水 | 本项目的失效模式是**静默改写**，不是丢数据 |
+| 逃生口 | `--force-refreeze` / `QUANT_FREEZE=0` | 显式、可审计 |
+| 内容比对 | 剔除 `generated_at` | 不剔除 ⇒ 任何重跑都「像变了」，机制退化成「凡重跑必拒绝」 |
+
+接线点 5 处：`quant/limit_up/engine.py`（ladder）、`engine/theme_pick.py`、
+`scripts/build_playbook.py`（计划书本身）、`quant/news/pipeline.py`（追加型：已封存日期**不许追加**）、
+`scripts/snapshot_members.py`（成分快照 —— 前视偏差的源头之一）。
+
+计划书新增溯源字段：`input_fingerprint`（四类上游内容哈希 + 口径开关）、
+`input_sources`、`input_knobs`、`delivered_at`（**首次**交付时间，非本次生成时间）、
+`restatements`（被重写次数）；报告头部新增「交付件溯源」块。
+
+**★ 本轮踩到的两个真 bug（都是自查抓出来的，已写成自检锁）**
+1. **sidecar 命名被通配吞掉**：初版用 `xxx.json.fingerprint.json`，
+   被 `theme_pick_*.json` / `playbook_*.json` / `ladder_*.json` 命中 ——
+   `scripts/smoke.py` 真的把指纹文件当成了产物（「日期」解析成 `20260930.json.fingerprint`，
+   整轮断言对空对象跑）；`settle_playbook` 排序后也会取到指纹文件当计划书。
+   ⇒ 后缀改为不带扩展名的 `.fingerprint`，**并**给三处通配加「8 位数字」过滤
+   （不依赖「命名恰好不撞」这一条守卫）。
+2. **「已封存 + 内容一致」时漏建指纹**：这条分支原本直接 early-return，
+   于是保护**永远武装不上** —— 每次重跑都走这条路，指纹永远不建立。
+   ⇒ 该分支必须补封。
+
+**同批次一致性维护**：计划书改版后 `data/live/settlement.jsonl` 里 20260930 的记录仍是旧计划的
+14 条 `pending`。已重跑 `scripts/settle_playbook.py --date 20260930` 同步为 5 条
+（全部仍是 `pending`：执行日是 20261008，10-01~10-07 休市，**未有任何成交**，
+故不构成事实冲突）。改前的记录留在 `artifacts/settlement.before-p01.jsonl`。
+
+**新纪律**：§7 第 23~24 条（每题材只数须与回测定稿同源且只许 `stable_sample`；
+已交付派生物不许被静默改写，输入也要冻结）。
+
+**新工具**：`python -m datahub.freeze --check` / `--conflicts` / `--seal <path>` /
+`--seal-scan`（为存量产物就地补封，内容不改）。
+
+**本轮未做（如实交代）**：`data/backtest/cache` 的 1.26GB 缓存仍未真删（`--dry-run` 报可释放
+595.9MB）；仍未推送到 GitHub（用户此前明确「暂不考虑」）；代码提交哈希未纳入指纹
+（`input_fingerprint` 覆盖输入侧，两者独立）。

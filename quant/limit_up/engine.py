@@ -28,6 +28,7 @@ sys.path.insert(0, str(ROOT))
 
 from config.settings import LIMIT_UP_DIR  # noqa: E402
 from datahub.adapters.tushare_adapter import TushareAdapter  # noqa: E402
+from datahub.freeze import REFUSED_STATUSES, frozen_write_json  # noqa: E402
 from quant.limit_up.ladder import build_ladders, market_overview  # noqa: E402
 
 
@@ -36,7 +37,8 @@ def resolve_base_date(ts: TushareAdapter, today: str | None = None) -> str:
     return ts.resolve_base_date(today)
 
 
-def run(date: str | None = None, save: bool = True) -> dict:
+def run(date: str | None = None, save: bool = True,
+        force_refreeze: bool = False) -> dict:
     ts = TushareAdapter()
     base = date or resolve_base_date(ts)
     print(f"[engine] 基准日 = {base}", file=sys.stderr)
@@ -78,8 +80,17 @@ def run(date: str | None = None, save: bool = True) -> dict:
     if save:
         LIMIT_UP_DIR.mkdir(parents=True, exist_ok=True)
         out = LIMIT_UP_DIR / f"ladder_{base}.json"
-        out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-        result["_file"] = str(out).replace("\\", "/")
+        # ★ 内容冻结（2026-10-03）：该交易日的梯队一旦落盘并跨日，就不许被重跑
+        #   静默改写 —— 实测 20260930 的 ladder 被后来的重跑覆盖过，
+        #   连带 theme_pick 与 playbook 一起变（13 只 → 14 只）。
+        st, det = frozen_write_json(out, result, label="ladder",
+                                    artifact_date=base, force=force_refreeze)
+        result["_freeze"] = {"status": st, **det}
+        if st not in REFUSED_STATUSES:
+            result["_file"] = str(out).replace("\\", "/")
+        else:
+            print(f"[engine] ⚠ ladder_{base}.json 未更新（{st}）—— 已保留旧文件；"
+                  f"确要改写请加 --force-refreeze", file=sys.stderr)
 
     return result
 
@@ -89,9 +100,12 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=None, help="YYYYMMDD，默认最近完成交易日")
     ap.add_argument("--no-save", action="store_true")
+    ap.add_argument("--force-refreeze", action="store_true",
+                    help="强制改写已封存（跨日）的交易日的 ladder（默认拒绝）")
     args = ap.parse_args()
 
-    r = run(date=args.date, save=not args.no_save)
+    r = run(date=args.date, save=not args.no_save,
+            force_refreeze=args.force_refreeze)
     ov = r["overview"]
     print(json.dumps({
         "base_date": r["base_date"],

@@ -17,6 +17,12 @@ data/daily/*.json
 logs/
 *.log
 
+# 输入冻结的冲突日志（P0-2，datahub/freeze.py 追加写）。
+# 与 logs/ 同类：真实重写冲突会随运行增长，入库只会产生 diff 噪音。
+# ★ 冻结状态本身由各产物旁的 *.fingerprint（sidecar）承载 —— 那些【必须入库】，
+#   否则 clone 下来所有派生物都处于「未武装」状态，保护形同虚设。
+data/freeze/
+
 # 一次性备份残留
 *.bak.json
 *.pre-*.json

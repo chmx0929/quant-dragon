@@ -844,8 +844,12 @@ def _playbook_checks() -> None:
         list(_sig.parameters)[0] == "date")
 
     # ---- ②③ 清单构建：闸门 + 固定分数仓位 ----
-    def pick_item(code, name, risk, reward, feasible=True, px=10.0):
-        return {"ts_code": code, "name": name, "last_close": px,
+    def pick_item(code, name, risk, reward, feasible=True, px=10.0,
+                  route="低吸(未涨停放量)"):
+        # ★ route 必须给：`build_orders` 的挂单池按路径过滤
+        #   （「低吸」= 回测候选宇宙；「强势股」不在宇宙内）。夹具要镜像真实数据，
+        #   真实 `reports/theme_pick_*.json` 的 picks 100% 带 route。
+        return {"ts_code": code, "name": name, "last_close": px, "route": route,
                 "buy_low": px * 0.97, "buy_high": px, "stop_loss": px * 0.8,
                 "take_profit_1": px * 1.2, "take_profit_2": px * 1.3,
                 "rr_ratio": 1.0, "feasible": feasible,
@@ -861,7 +865,9 @@ def _playbook_checks() -> None:
                                                  feasible=False)]},
                       "T2": {"stage_cn": "高潮期", "buy_allowed": False,
                              "metrics": {}, "picks": [pick_item("600004.SH", "丁", 20.0, 20.0)]}}}
-    o = PB.build_orders(fake, {}, 100000.0)
+    # ★ 旧口径用例固定用 per_theme=0：这一组断言测的是「闸门 + 仓位公式」本身，
+    #   不应被 P0-1 的每题材抽样改动（抽样有单独一组断言，见 ⑧）。
+    o = PB.build_orders(fake, {}, 100000.0, per_theme=0)
     codes = {r["ts_code"] for r in o["rows"]}
     chk("清单·只收可买阶段的 feasible 票",
         codes == {"600001.SH", "600002.SH"}, sorted(codes))
@@ -879,6 +885,62 @@ def _playbook_checks() -> None:
     chk("仓位公式·单笔最大亏损不超过账户 1%",
         0 < by["600001.SH"]["loss_pct_of_acct"] <= PB.RISK_PER_TRADE_PCT,
         by["600001.SH"]["loss_pct_of_acct"])
+
+    # ---- ⑧ ★ P0-1：挂单池按题材确定性抽样（对齐回测定稿 per_theme=1）----
+    from quant.screen.sampling import stable_sample as _ss
+    o1 = PB.build_orders(fake, {}, 100000.0)          # 默认 per_theme=1
+    chk("★P0-1 默认每题材只留 1 只（对齐回测 plan_per_theme=1）",
+        len(o1["rows"]) == 1, [r["ts_code"] for r in o1["rows"]])
+    chk("★P0-1 抽样用 stable_sample（不是按分数取前 1）",
+        [r["ts_code"] for r in o1["rows"]]
+        == _ss(sorted(["600001.SH", "600002.SH"]), 1),
+        [r["ts_code"] for r in o1["rows"]])
+    chk("P0-1 sampling 元信息可审计（口径/抽样法/打分不参与）",
+        (o1["sampling"]["selection"] == "stable_sample"
+         and o1["sampling"]["score_used_for_selection"] is False
+         and o1["sampling"]["per_theme"] == 1),
+        o1["sampling"])
+    chk("★P0-1 抽样前先过门槛：不可下单的候选在抽样之前就被剔除",
+        # T1 的 600003 不可下单 ⇒ 落进「被过滤」且原因是**闸门判定**，
+        # 而不是「同题材已抽样选出…」—— 证明顺序是「先过滤再抽」。
+        any(d["ts_code"] == "600003.SH" and d["drop_reason"] == "不建议进场：测试"
+            for d in o1["dropped"]),
+        [d["drop_reason"] for d in o1["dropped"] if d["ts_code"] == "600003.SH"])
+    chk("P0-1 题材摘要回填「候选 → 可下单 → 入选」三级计数",
+        [(t.get("n_cand"), t.get("n_pool"), t.get("n_selected"))
+         for t in o1["themes"] if t["theme"] == "T1"] == [(3, 2, 1)],
+        [(t.get("n_cand"), t.get("n_pool"), t.get("n_selected"))
+         for t in o1["themes"]])
+    # 非低吸路径（强势股）默认不进挂单池；显式 --include-strong 才恢复
+    fake2 = {"themes": {"T1": {"stage_cn": "发酵期", "buy_allowed": True,
+                              "metrics": {}, "picks": [
+                                  pick_item("600001.SH", "甲", 20.0, 20.0),
+                                  pick_item("600009.SH", "戊", 20.0, 20.0,
+                                            route="强势股(含涨停身位)")]}}}
+    o2 = PB.build_orders(fake2, {}, 0.0, per_theme=0)
+    chk("★P0-1 强势股路径默认不进挂单池（不在回测候选宇宙内）",
+        [r["ts_code"] for r in o2["rows"]] == ["600001.SH"],
+        [r["ts_code"] for r in o2["rows"]])
+    o3 = PB.build_orders(fake2, {}, 0.0, per_theme=0, include_strong=True)
+    chk("P0-1 --include-strong 可恢复双路径（标注为未经验证）",
+        {r["ts_code"] for r in o3["rows"]} == {"600001.SH", "600009.SH"},
+        sorted(r["ts_code"] for r in o3["rows"]))
+    # route 缺失 ⇒ fail-closed（不猜：猜成低吸会静默偏离定稿口径）
+    _nr = pick_item("600010.SH", "己", 20.0, 20.0)
+    _nr.pop("route")
+    o4 = PB.build_orders({"themes": {"T1": {"stage_cn": "发酵期",
+                                          "buy_allowed": True, "metrics": {},
+                                          "picks": [_nr]}}}, {}, 0.0)
+    chk("★P0-1 候选缺 route 字段 ⇒ fail-closed 不进挂单池",
+        o4["rows"] == [] and o4["sampling"]["n_picks_missing_route"] == 1,
+        o4["sampling"]["n_picks_missing_route"])
+    # ★ 二次抽样 ≡ 一次抽样（sha1 前缀性质）：这是「只在计划书层抽样就够」的全部依据
+    _Q = sorted(["600001.SH", "600002.SH", "600003.SH", "600004.SH", "600005.SH"])
+    chk("★P0-1 double-sample == single-sample（sha1 升序前缀性质）",
+        _ss(_ss(_Q, 3), 1) == _ss(_Q, 1), (_ss(_ss(_Q, 3), 1), _ss(_Q, 1)))
+    chk("★P0-1 抽样顺序：先过入场过滤再抽（回测 `ok` 池也是过滤后的）",
+        "先过完入场过滤、再抽样" in (Path(__file__).resolve().parent
+                                    / "build_playbook.py").read_text(encoding="utf-8"))
 
     # ---- ④ 清单排序必须是确定性的（止损距离、代码）----
     chk("清单排序确定性",
@@ -1890,6 +1952,128 @@ def _advice_r4_checks() -> None:
         chk("建议清单报告·末尾声明『不构成投资建议』", "不构成投资建议" in _rt)
 
 
+def _freeze_checks() -> None:
+    """★ P0-2（2026-10-03）派生物内容冻结。
+
+    背景（硬证据）：基准日 20260930 相隔 42 分钟跑两次流水线，
+    playbook 从 13 只变成 14 只、题材集合也变了 —— 输入（滚动窗口消息、
+    按当天拉取的成分快照）在重写已过去交易日的产物。
+    """
+    import json as _json
+    import tempfile
+    from datahub import freeze as F
+
+    chk("freeze·模块提供 frozen_write_json / frozen_append_lines / seal",
+        all(hasattr(F, n) for n in ("frozen_write_json", "frozen_append_lines",
+                                    "seal", "check", "is_sealed")))
+
+    # ---- 封存判据：artifact_date < today（★ 不能用「早于最近交易日」）----
+    chk("★freeze·封存判据 = artifact_date < today",
+        F.is_sealed("20260930", "20261003") is True
+        and F.is_sealed("20261003", "20261003") is False
+        and F.is_sealed("20261008", "20261003") is False)
+    chk("★freeze·日期缺失不封存（无法判定就放行，不猜）",
+        F.is_sealed(None) is False and F.is_sealed("") is False)
+    _fp = (Path(__file__).resolve().parent.parent / "datahub" / "freeze.py").read_text(
+        encoding="utf-8")
+    chk("★freeze·明确拒绝用「早于最近交易日」当判据（长假会误判节后首日）",
+        "刻意不用" in _fp and "最近已完成交易日" in _fp)
+
+    # ---- 语义哈希必须剔除 generated_at ----
+    _a = F.sha1_text(F.canonical(F.strip_volatile({"x": 1, "generated_at": "A"})))
+    _b = F.sha1_text(F.canonical(F.strip_volatile({"x": 1, "generated_at": "B"})))
+    chk("★freeze·内容比对剔除 generated_at（否则每次重跑都「像变了」）", _a == _b)
+    chk("freeze·VOLATILE_KEYS 含 generated_at", "generated_at" in F.VOLATILE_KEYS)
+
+    # ---- 行为：跨日拒绝 / 当日放行 / force 覆盖 ----
+    with tempfile.TemporaryDirectory() as td:
+        t = Path(td) / "x.json"
+        s1, _ = F.frozen_write_json(t, {"a": 1, "generated_at": "1"},
+                                    label="t", artifact_date="20260930")
+        chk("★freeze·全新产物写跨日日期应放行（没有旧内容就无「改写」可言）",
+            s1 == F.STATUS_WRITTEN, s1)
+        s2, _ = F.frozen_write_json(t, {"a": 1, "generated_at": "2"},
+                                    label="t", artifact_date="20260930")
+        chk("freeze·同语义内容 → same（不重写）", s2 == F.STATUS_SAME, s2)
+        s3, _ = F.frozen_write_json(t, {"a": 2}, label="t", artifact_date="20260930")
+        chk("★freeze·跨日改写被拒绝，且磁盘旧内容保留",
+            s3 in F.REFUSED_STATUSES and _json.loads(t.read_text(encoding="utf-8"))["a"] == 1,
+            s3)
+        s4, _ = F.frozen_write_json(t, {"a": 2}, label="t", artifact_date="20261003")
+        chk("freeze·当日改写放行（当天重跑是流水线的正常用法）",
+            s4 == F.STATUS_OVERWRITTEN, s4)
+        s5, _ = F.frozen_write_json(t, {"a": 3}, label="t",
+                                    artifact_date="20260930", force=True)
+        chk("freeze·--force-refreeze 可强制改写已封存产物",
+            s5 == F.STATUS_OVERWRITTEN
+            and _json.loads(t.read_text(encoding="utf-8"))["a"] == 3, s5)
+        # 幂等补封：已封存 + 内容一致 + 无指纹 ⇒ 必须建立指纹（否则保护永不武装）
+        t2 = Path(td) / "y.json"
+        t2.write_text('{"a": 1}', encoding="utf-8")
+        F.frozen_write_json(t2, {"a": 1}, label="t", artifact_date="20260930")
+        chk("★freeze·已封存且内容一致时也要补封（否则保护永不武装）",
+            F.read_fingerprint(t2) is not None)
+        # 追加型：跨日拒绝
+        j = Path(td) / "n.jsonl"
+        F.frozen_append_lines(j, ["x\n"], label="t", artifact_date="20261003")
+        st, _ = F.frozen_append_lines(j, ["y\n"], label="t", artifact_date="20260930")
+        chk("★freeze·已封存日期拒绝追加（补消息 = 改写历史输入）",
+            st in F.REFUSED_STATUSES
+            and len(j.read_text(encoding="utf-8").splitlines()) == 1, st)
+        # 关闭开关
+        import os as _os
+        _os.environ[F.ENV_SWITCH] = "0"
+        try:
+            chk("freeze·QUANT_FREEZE=0 可全局关闭（排障用）", F.enabled() is False)
+        finally:
+            _os.environ.pop(F.ENV_SWITCH, None)
+
+    # ---- 接线：四个落盘点都必须走冻结 ----
+    _root = Path(__file__).resolve().parent.parent
+    # ★★ sidecar 命名不得被通配吞掉（2026-10-03 实测踩坑）：
+    #   `xxx.json.fingerprint.json` 会被 `theme_pick_*.json` / `playbook_*.json` /
+    #   `ladder_*.json` 命中 —— 冒烟当时取到的「日期」是 `20260930.json.fingerprint`，
+    #   整轮断言对着空对象跑；`settle_playbook` 排序后也会取到指纹文件当计划书。
+    chk("★freeze·sidecar 后缀不以 .json / .jsonl 结尾（防被通配吞掉）",
+        not F.SUFFIX.endswith((".json", ".jsonl")), F.SUFFIX)
+    for rel, pat in (("scripts/smoke.py", "theme_pick_*.json"),
+                     ("scripts/settle_playbook.py", "playbook_*.json"),
+                     ("scripts/build_playbook.py", "ladder_*.json")):
+        _s = (_root / rel).read_text(encoding="utf-8")
+        chk(f"★freeze·{rel} 的通配带「8 位数字」过滤（不依赖命名恰好不撞）",
+            "isdigit()" in _s and ("len(s) == 8" in _s or "[:8].isdigit()" in _s
+                                   or "isdigit()" in _s),
+            pat)
+    for rel, api in (("quant/limit_up/engine.py", "frozen_write_json"),
+                     ("engine/theme_pick.py", "frozen_write_json"),
+                     ("quant/news/pipeline.py", "frozen_append_lines"),
+                     ("scripts/snapshot_members.py", "frozen_write_json"),
+                     ("scripts/build_playbook.py", "frozen_write_json")):
+        src = (_root / rel).read_text(encoding="utf-8")
+        chk(f"★P0-2 落盘点已接冻结：{rel}", api in src and "--force-refreeze" in src)
+
+    # ---- 计划书的输入指纹与首次交付时间 ----
+    _pb = (_root / "scripts" / "build_playbook.py").read_text(encoding="utf-8")
+    chk("★P0-2 计划书落盘带 input_fingerprint / delivered_at",
+        "input_fingerprint" in _pb and "delivered_at" in _pb)
+    chk("★P0-2 输入指纹覆盖四类上游产物（ladder/theme_pick/news/member）",
+        all(k in _pb for k in ('"ladder"', '"theme_pick"', '"news"', '"member_snapshot"')))
+    _pj = _root / "reports" / "playbook_20260930.json"
+    if _pj.exists():
+        _d = _json.loads(_pj.read_text(encoding="utf-8"))
+        chk("★P0-2 计划书 JSON 含输入指纹与首次交付时间",
+            bool(_d.get("input_fingerprint")) and bool(_d.get("delivered_at")),
+            _d.get("input_fingerprint", "")[:12])
+        chk("★P0-2 输入指纹含四类来源哈希",
+            set(_d.get("input_sources", {})) ==
+            {"ladder", "theme_pick", "news", "member_snapshot"},
+            list((_d.get("input_sources") or {}).keys()))
+    _ph = _root / "reports" / "playbook-20260930.html"
+    if _ph.exists():
+        _h = _ph.read_text(encoding="utf-8")
+        chk("★P0-2 报告含「交付件溯源」块", "交付件溯源" in _h and "输入指纹" in _h)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -1899,7 +2083,7 @@ def main() -> int:
                _plan_parity_checks, _playbook_checks, _freshness_checks,
                _news_theme_map_checks, _expert_round_checks,
                _audit_round2_checks, _buy_zone_checks, _audit_round3_checks,
-               _pos_cap_checks, _advice_r4_checks):
+               _pos_cap_checks, _advice_r4_checks, _freeze_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

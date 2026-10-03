@@ -33,6 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from config.settings import MAIN_BOARD_PREFIX  # noqa: E402
+from datahub.freeze import REFUSED_STATUSES, frozen_write_json  # noqa: E402
 from datahub.rate_limit import get_pro  # noqa: E402
 from scripts import backtest_ab_tx as TX  # noqa: E402
 
@@ -68,6 +69,8 @@ def main() -> int:
     ap.add_argument("--date", default=None, help="不传则取最近已完成交易日")
     ap.add_argument("--top", type=int, default=40)
     ap.add_argument("--all", action="store_true", help="快照全部概念（2517 个，慢）")
+    ap.add_argument("--force-refreeze", action="store_true",
+                    help="强制改写已封存（跨日）交易日的成分快照（默认拒绝）")
     args = ap.parse_args()
 
     # ★ `resolve_trade_date` 返回**元组** `(date, 来源说明)`，不是字符串。
@@ -80,9 +83,16 @@ def main() -> int:
     d = snapshot(date, args.top, args.all)
     SNAP_DIR.mkdir(parents=True, exist_ok=True)
     out = SNAP_DIR / f"ths_{date}.json"
-    out.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    # ★ 内容冻结（2026-10-03）：`ths_member` 返回的是**当前**成分 —— 跨日重跑会让
+    #   同一天的成分快照悄悄变化（这是一条**前视偏差**的源头，也是计划书漂移的根因之一）。
+    #   所以已封存日期的快照不许被重跑覆盖。
+    st, det = frozen_write_json(out, d, label="member_snapshot", artifact_date=date,
+                                force=args.force_refreeze, indent=None)
     n_mem = sum(len(v["members"]) for v in d["themes"].values())
-    print(f"[snap] {date}: {d['n_themes']} 个概念 / {n_mem} 条成分 → {out}")
+    if st in REFUSED_STATUSES:
+        print(f"[snap] ⚠ 未更新 ths_{date}.json（{st}）—— 已保留旧文件；"
+              f"确要改写请加 --force-refreeze", file=sys.stderr)
+    print(f"[snap] {date}: {d['n_themes']} 个概念 / {n_mem} 条成分 → {out}（{st}）")
     return 0
 
 

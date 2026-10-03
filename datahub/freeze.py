@@ -1,0 +1,521 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""派生物内容冻结 —— 同一交易日的产物不允许被**静默**重写。
+
+为什么需要它（2026-10-03 实测硬证据）
+------------------------------------
+基准日同为 `20260930`，相隔 42 分钟跑两次每日流水线：
+
+    已提交 886cb56 的版本（generated_at 2026-10-02T08:29:28）
+        playbook 13 只，题材 {东数西算, 医疗服务, 家用电器, 房地产, 水利, 电池}
+    被流水线覆盖的版本（09:11:48）
+        playbook 14 只，题材 {AI视频, 东数西算, 家用电器, 房地产, 机器人概念, 水利}
+
+同批被改写的还有 `data/limit_up/ladder_20260930.json`、
+`reports/theme_pick_20260930.json`、`data/news/news_2026-09-30.jsonl`、
+`data/member_snapshots/ths_20260930.json`。
+
+根因都在**输入侧**，不在计算侧：
+  1. 消息走滚动窗口采集（`pro.news()` 不可回补）⇒ 越晚跑拿到越多；
+  2. 成分快照按「跑的那天」拉取 ⇒ `ths_member` 返回的是**当前**成分。
+
+后果极隐蔽：**已经交付、可能已被照着下单的计划书，被后来的重跑悄悄改写**，
+而报告本身（时间戳、字段、格式）看不出任何异常。
+
+做法
+----
+每写一个派生文件，就在旁边落一份 sidecar 指纹 `<artifact>.fingerprint.json`：
+
+    {"label": ..., "artifact": ..., "sha1": ..., "bytes": ...,
+     "written_at": ..., "first_written_at": ..., "restatements": N}
+
+写入时比较 sha1：
+  - 无变化                     → `same`（不重写，保留 mtime）
+  - 允许写                     → `written` / `overwritten`（restatements+1）
+  - **已封存 ∧ 内容变了**       → `refused`（**保留旧文件**，打印告警，记流水）
+  - 已封存 ∧ 从未封存过         → `sealed-existing`（就地封存**旧**内容，拒绝新内容）
+  - `force=True`               → `overwritten` 并记一条 `forced` 流水
+
+★ **sidecar 而不是把指纹塞进文件本身**：产物结构零改动 ⇒ 所有既有读取方零改动。
+★ **拒绝而不是「写一份新的版本」**：本项目的失效模式是**静默改写**，不是丢数据。
+  「保留旧值 + 大声告警 + 留痕」把决定权交回人手里；要改就显式 `--force-refreeze`。
+
+「已封存」的判据（★ 这里是唯一容易写错的地方）
+--------------------------------------------
+    sealed  ⇔  artifact_date < today
+
+**刻意不用** `artifact_date < 最近已完成交易日`：长假期间「最近已完成交易日」会一直
+停在节前那天，用它当判据会把**节后第一天的正常运行**也误判成事后改写。
+用「今天」则天然满足：当天可以随便重跑（盘中重跑是流水线的正常用法），
+跨日就不许再改（那才是事后改写历史）。
+
+用法
+----
+    python -m datahub.freeze --check              # 体检：哪些历史产物还没封存
+    python -m datahub.freeze --conflicts          # 看改写冲突流水
+    python -m datahub.freeze --seal <path>        # 为已存在产物就地补封（不修改内容）
+
+环境变量 `QUANT_FREEZE=0` 可全局关闭冻结（仅排障用）。
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+#: 全局开关。生产默认开启；排障时可 `QUANT_FREEZE=0` 关闭。
+ENV_SWITCH = "QUANT_FREEZE"
+#: 改写冲突流水（每次拒绝/强制改写都追加一行，供审计与每日守卫读取）
+CONFLICT_LOG = ROOT / "data" / "freeze" / "conflicts.jsonl"
+#: sidecar 后缀。
+# ★★ **绝不能以 `.json` 结尾**（2026-10-03 实测踩坑）：`theme_pick_*.json` /
+#    `playbook_*.json` / `ladder_*.json` 这些通配会把 `xxx.json.fingerprint.json`
+#    一起吞掉 —— `scripts/smoke.py` 真的把指纹文件当成了产物去解析，
+#    `settle_playbook` 排序后也会取到指纹文件。**派生物污染下游**正是本项目最防的事，
+#    所以后缀用不带扩展名的 `.fingerprint`。
+SUFFIX = ".fingerprint"
+#: 体检时跳过的文件名标记（备份件 / 盘中件不是「某日的正式产物」）
+SKIP_MARKERS = ("bak", "pre-rerun", "intraday", ".fingerprint")
+
+STATUS_WRITTEN = "written"
+STATUS_SAME = "same"
+STATUS_OVERWRITTEN = "overwritten"
+STATUS_SEALED_EXISTING = "sealed-existing"
+STATUS_REFUSED = "refused"
+
+#: 「未写入」的两种终态 —— 调用方据此判断**磁盘上的旧文件仍是有效的**，
+#: 不要再去改 `_file` / 不要假装写成功了。
+REFUSED_STATUSES = (STATUS_REFUSED, STATUS_SEALED_EXISTING)
+
+#: JSON 产物里天然每次都会变、**不应**参与「内容是否变化」判断的字段。
+#: 不含它 ⇒ 任何一次重跑都会因时间戳被判成「内容变了」，封存机制会退化成
+#: 「凡重跑必拒绝」，既吵又没用。
+VOLATILE_KEYS = ("generated_at",)
+
+#: 体检默认扫描的产物集合（glob 相对 ROOT）
+DEFAULT_TARGETS = (
+    "data/limit_up/ladder_*.json",
+    "reports/theme_pick_*.json",
+    "reports/playbook_*.json",
+    "data/news/news_*.jsonl",
+    "data/member_snapshots/ths_*.json",
+)
+
+#: 体检时跳过的文件名标记（备份件 / 盘中件不是「某日的正式产物」）
+SKIP_MARKERS = ("bak", "pre-rerun", "intraday", ".fingerprint.")
+
+#: 从文件名里抽「所属交易日」的规则（前缀 → 正则形式的前缀）
+_DATE_PREFIXES = ("ladder_", "theme_pick_", "playbook_", "news_", "ths_")
+
+
+# ============================================================ 基础哈希
+def canonical(obj) -> str:
+    """规范化 JSON 文本（键排序、无空白）—— 保证同内容同哈希。"""
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True,
+                      separators=(",", ":"), default=str)
+
+
+def sha1_text(s: str) -> str:
+    return hashlib.sha1(s.encode("utf-8")).hexdigest()
+
+
+def sha1_bytes(b: bytes) -> str:
+    return hashlib.sha1(b).hexdigest()
+
+
+def sha1_of_file(p) -> str | None:
+    try:
+        return sha1_bytes(Path(p).read_bytes())
+    except OSError:
+        return None
+
+
+def strip_volatile(obj, drop_keys=VOLATILE_KEYS):
+    """递归剔除易变字段后返回新对象（不改原对象）。"""
+    if isinstance(obj, dict):
+        return {k: strip_volatile(v, drop_keys) for k, v in obj.items()
+                if k not in drop_keys}
+    if isinstance(obj, list):
+        return [strip_volatile(v, drop_keys) for v in obj]
+    return obj
+
+
+def sha1_of_json_file(p, drop_keys=VOLATILE_KEYS) -> str | None:
+    """磁盘上 JSON 文件的「去易变字段」哈希。读不出/非 JSON 时回退到整文件哈希。"""
+    try:
+        obj = json.loads(Path(p).read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return sha1_of_file(p)
+    return sha1_text(canonical(strip_volatile(obj, drop_keys)))
+
+
+def enabled() -> bool:
+    return os.environ.get(ENV_SWITCH, "1").strip().lower() not in (
+        "0", "off", "false", "no", "")
+
+
+def is_sealed(artifact_date, today: str | None = None) -> bool:
+    """产物所属交易日是否已封存：`artifact_date < today`。
+
+    ★ 空值 ⇒ 不封存（无法判定就放行，并在调用侧记 `artifact_date` 缺失）。
+    """
+    if not artifact_date:
+        return False
+    return str(artifact_date) < str(today or datetime.now().strftime("%Y%m%d"))
+
+
+def date_of(path) -> str:
+    """从产物文件名里抽所属交易日（抽不到返回空串）。"""
+    name = Path(path).name
+    for pre in _DATE_PREFIXES:
+        if name.startswith(pre):
+            tail = name[len(pre):]
+            d = "".join(ch for ch in tail[:10] if ch.isdigit())
+            # `news_2026-09-30.jsonl` 要把短横线去掉
+            if len(d) >= 8:
+                return d[:8]
+    return ""
+
+
+# ============================================================ sidecar 读写
+def fingerprint_path(p) -> Path:
+    p = Path(p)
+    return p.with_name(p.name + SUFFIX)
+
+
+def read_fingerprint(p) -> dict | None:
+    try:
+        d = json.loads(fingerprint_path(p).read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _write_fingerprint(p, sha1: str, label: str, *, restatements: int = 0,
+                       first_written_at: str | None = None,
+                       extra: dict | None = None) -> dict:
+    p = Path(p)
+    fp = fingerprint_path(p)
+    fp.parent.mkdir(parents=True, exist_ok=True)
+    now = datetime.now().isoformat(timespec="seconds")
+    rec = {"label": label, "artifact": p.name, "sha1": sha1,
+           "bytes": (p.stat().st_size if p.exists() else 0),
+           "written_at": now, "first_written_at": first_written_at or now,
+           "restatements": int(restatements or 0)}
+    if extra:
+        rec["extra"] = extra
+    fp.write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding="utf-8")
+    return rec
+
+
+def _log_conflict(p, label: str, status: str, old_sha, new_sha, note: str) -> None:
+    CONFLICT_LOG.parent.mkdir(parents=True, exist_ok=True)
+    with CONFLICT_LOG.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({
+            "at": datetime.now().isoformat(timespec="seconds"),
+            "artifact": str(p).replace("\\", "/"), "label": label,
+            "artifact_date": date_of(p), "status": status,
+            "old_sha1": old_sha, "new_sha1": new_sha,
+            "note": note}, ensure_ascii=False) + "\n")
+
+
+def _warn(p, label, status, note) -> None:
+    print(f"[freeze] ✗ {status}：{label} → {Path(p).name}\n"
+          f"         {note}\n"
+          f"         旧内容<b>已保留</b>。确要改写请显式加 --force-refreeze"
+          f"（或临时 QUANT_FREEZE=0）。", file=sys.stderr)
+
+
+def seal(p, label: str, extra: dict | None = None) -> dict:
+    """为**已存在**的产物就地补封（不修改内容）。返回 sidecar 记录。"""
+    p = Path(p)
+    h = sha1_of_json_file(p) if p.suffix == ".json" else sha1_of_file(p)
+    if h is None:
+        raise FileNotFoundError(f"产物不存在或不可读：{p}")
+    return _write_fingerprint(p, h, label, extra=extra)
+
+
+# ============================================================ 冻结写入
+def frozen_write_text(path, text: str, *, label: str, artifact_date: str | None = None,
+                      force: bool = False, extra: dict | None = None
+                      ) -> tuple[str, dict]:
+    """冻结写文本。返回 `(status, detail)`。
+
+    status ∈ {written, same, overwritten, sealed-existing, refused}
+    """
+    path = Path(path)
+    new_sha = sha1_text(text)
+    if not enabled():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        _write_fingerprint(path, new_sha, label, extra=extra)
+        return STATUS_WRITTEN, {"sha1": new_sha, "freeze": "disabled"}
+
+    old_sha = sha1_of_file(path)
+    fp = read_fingerprint(path)
+    sealed = is_sealed(artifact_date)
+    old_decl = (fp or {}).get("sha1") or old_sha
+
+    if old_sha is not None and old_sha == new_sha:
+        if fp is None:
+            _write_fingerprint(path, new_sha, label, extra=extra)
+            return STATUS_SAME, {"sha1": new_sha, "sealed": sealed,
+                                 "fingerprint": "created"}
+        return STATUS_SAME, {"sha1": new_sha, "sealed": sealed}
+
+    if sealed and not force:
+        if fp is None:
+            # 产物已存在但从未封存：就地封存**旧**内容，并拒绝新内容。
+            # ★ 不能反过来「先覆盖再封存」——那正好就是我们要防的静默改写。
+            if old_sha is None:
+                # 文件也不存在 ⇒ 该日期的产物压根没做过，没有「改写」可言
+                pass
+            else:
+                _write_fingerprint(path, old_decl, label, extra=extra)
+                _log_conflict(path, label, STATUS_SEALED_EXISTING, old_decl, new_sha,
+                              "该交易日产物已存在且未封存；就地封存旧内容并拒绝改写")
+                _warn(path, label, STATUS_SEALED_EXISTING,
+                      f"该交易日（{artifact_date}）早于今天，且旧产物未经封存。")
+                return STATUS_SEALED_EXISTING, {"old_sha1": old_decl,
+                                                "new_sha1": new_sha}
+        else:
+            _log_conflict(path, label, STATUS_REFUSED, old_decl, new_sha,
+                          "跨日重写被拒绝（内容已变化）")
+            _warn(path, label, STATUS_REFUSED,
+                  f"内容与已封存版本不同（已封存 {str(old_decl)[:12]}… "
+                  f"≠ 本次 {new_sha[:12]}…）。")
+            return STATUS_REFUSED, {"old_sha1": old_decl, "new_sha1": new_sha}
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    changed = old_sha is not None and old_sha != new_sha
+    restate = int((fp or {}).get("restatements") or 0) + (1 if changed else 0)
+    st = STATUS_OVERWRITTEN if changed else STATUS_WRITTEN
+    if changed and sealed and force:
+        _log_conflict(path, label, "forced", old_decl, new_sha,
+                      "--force-refreeze 强制改写已封存产物")
+    _write_fingerprint(path, new_sha, label, restatements=restate,
+                       first_written_at=(fp or {}).get("first_written_at"),
+                       extra=extra)
+    return st, {"sha1": new_sha, "sealed": sealed, "restatements": restate}
+
+
+def frozen_write_json(path, obj, *, label: str, artifact_date: str | None = None,
+                      force: bool = False, indent: int = 2,
+                      drop_keys=VOLATILE_KEYS, extra: dict | None = None
+                      ) -> tuple[str, dict]:
+    """冻结写 JSON。内容比对**剔除 `VOLATILE_KEYS`**（`generated_at` 每次都会变）。
+
+    ★ 为什么要剔除：不剔除的话任何一次重跑都被判成「内容变了」，
+      封存机制会退化成「凡重跑必拒绝」—— 既吵又掩盖真正的差异。
+    """
+    path = Path(path)
+    new_sha = sha1_text(canonical(strip_volatile(obj, drop_keys)))
+    if not enabled():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(obj, ensure_ascii=False, indent=indent,
+                                   default=str), encoding="utf-8")
+        _write_fingerprint(path, new_sha, label, extra=extra)
+        return STATUS_WRITTEN, {"sha1": new_sha, "freeze": "disabled"}
+
+    old_sem = sha1_of_json_file(path, drop_keys) if path.exists() else None
+    fp = read_fingerprint(path)
+    sealed = is_sealed(artifact_date)
+    old_decl = (fp or {}).get("sha1") or old_sem
+
+    if old_sem is not None and old_sem == new_sha:
+        # 语义内容一致（只有 generated_at 之类的差异）
+        if sealed:
+            # ★ 即便内容一致，也必须**补封**（`old_sem` 说明旧文件是「从未封存」状态）。
+            #   漏掉这一步保护就永远武装不上：每次重跑都走这条 early-return，
+            #   指纹永远不会建立，文件一直裸着。实测第二次跑 ladder_20260930 时踩到。
+            if fp is None:
+                _write_fingerprint(path, old_sem, label, extra=extra)
+                return STATUS_SAME, {"sha1": new_sha, "sealed": True,
+                                     "fingerprint": "created"}
+            return STATUS_SAME, {"sha1": new_sha, "sealed": True,
+                                 "note": "语义内容一致；已封存不再触碰"}
+        path.write_text(json.dumps(obj, ensure_ascii=False, indent=indent,
+                                   default=str), encoding="utf-8")
+        if fp is None:
+            _write_fingerprint(path, new_sha, label, extra=extra)
+        return STATUS_SAME, {"sha1": new_sha, "sealed": False,
+                             "note": "语义内容一致，仅刷新易变字段"}
+
+    if sealed and not force:
+        if fp is None:
+            if old_sem is not None:
+                # 产物已存在但从未封存：就地封存**旧**内容，并拒绝新内容。
+                # ★ 不能反过来「先覆盖再封存」——那正好就是我们要防的静默改写。
+                _write_fingerprint(path, old_decl, label, extra=extra)
+                _log_conflict(path, label, STATUS_SEALED_EXISTING, old_decl, new_sha,
+                              "该交易日产物已存在且未封存；就地封存旧内容并拒绝改写")
+                _warn(path, label, STATUS_SEALED_EXISTING,
+                      f"该交易日（{artifact_date}）早于今天，且旧产物未经封存。")
+                return STATUS_SEALED_EXISTING, {"old_sha1": old_decl,
+                                                "new_sha1": new_sha}
+            # ★ 文件压根不存在（`old_sem is None`）⇒ 该日期的产物从未生成过，
+            #   不存在「改写」这回事，**必须放行**（补历史产物是合法操作）。
+        else:
+            _log_conflict(path, label, STATUS_REFUSED, old_decl, new_sha,
+                          "跨日重写被拒绝（内容已变化）")
+            _warn(path, label, STATUS_REFUSED,
+                  f"内容与已封存版本不同（已封存 {str(old_decl)[:12]}… "
+                  f"≠ 本次 {new_sha[:12]}…）。")
+            return STATUS_REFUSED, {"old_sha1": old_decl, "new_sha1": new_sha}
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj, ensure_ascii=False, indent=indent,
+                               default=str), encoding="utf-8")
+    changed = old_sem is not None and old_sem != new_sha
+    restate = int((fp or {}).get("restatements") or 0) + (1 if changed else 0)
+    st = STATUS_OVERWRITTEN if changed else STATUS_WRITTEN
+    if changed and sealed and force:
+        _log_conflict(path, label, "forced", old_decl, new_sha,
+                      "--force-refreeze 强制改写已封存产物")
+    _write_fingerprint(path, new_sha, label, restatements=restate,
+                       first_written_at=(fp or {}).get("first_written_at"),
+                       extra=extra)
+    return st, {"sha1": new_sha, "sealed": sealed, "restatements": restate}
+
+
+def frozen_append_lines(path, lines: list[str], *, label: str,
+                        artifact_date: str | None = None, force: bool = False,
+                        extra: dict | None = None) -> tuple[str, dict]:
+    """冻结追加行（JSONL 用）。
+
+    ★ 追加型产物的「封存」语义与整体重写不同：**已封存的日期不允许再追加**。
+      因为往 `news_2026-09-30.jsonl` 里补行 = 改写历史输入，
+      而下游 `theme_map` 会据此重新映射题材 ⇒ 计划书随之改变。
+    """
+    path = Path(path)
+    lines = list(lines or [])
+    if not lines:
+        return STATUS_SAME, {"appended": 0}
+    if not enabled():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as fh:
+            fh.writelines(lines)
+        _write_fingerprint(path, sha1_of_file(path) or "", label, extra=extra)
+        return STATUS_WRITTEN, {"appended": len(lines), "freeze": "disabled"}
+
+    fp = read_fingerprint(path)
+    sealed = is_sealed(artifact_date)
+    if sealed and not force and path.exists():
+        old_sha = fp.get("sha1") if fp else sha1_of_file(path)
+        _log_conflict(path, label, STATUS_REFUSED, old_sha, None,
+                      f"已封存日期不允许追加 {len(lines)} 行")
+        _warn(path, label, STATUS_REFUSED,
+              f"该交易日（{artifact_date}）已早于今天，本次要追加 {len(lines)} 行。")
+        return STATUS_REFUSED, {"appended": 0, "wanted": len(lines)}
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    existed = path.exists()
+    with path.open("a", encoding="utf-8") as fh:
+        fh.writelines(lines)
+    restate = int((fp or {}).get("restatements") or 0) + 1
+    _write_fingerprint(path, sha1_of_file(path) or "", label,
+                       restatements=restate,
+                       first_written_at=(fp or {}).get("first_written_at"),
+                       extra={"append_runs": restate, **(extra or {})})
+    if sealed and force:
+        _log_conflict(path, label, "forced", (fp or {}).get("sha1"), None,
+                      f"--force-refreeze 强制向已封存日期追加 {len(lines)} 行")
+    return (STATUS_OVERWRITTEN if existed else STATUS_WRITTEN), {
+        "appended": len(lines), "sealed": sealed, "append_runs": restate}
+
+
+# ============================================================ 体检 / CLI
+def check(targets=DEFAULT_TARGETS) -> dict:
+    """体检：历史产物有没有未封存的（= 随时可能被静默改写的风险点）。"""
+    today = datetime.now().strftime("%Y%m%d")
+    rows = []
+    for pat in targets:
+        for p in sorted(ROOT.glob(pat)):
+            if any(m in p.name for m in SKIP_MARKERS):
+                continue
+            d = date_of(p)
+            fp = read_fingerprint(p)
+            rows.append({
+                "file": str(p.relative_to(ROOT)).replace("\\", "/"),
+                "artifact_date": d, "sealed": is_sealed(d, today),
+                "has_fingerprint": fp is not None,
+                "fingerprint_match": (
+                    None if fp is None else
+                    fp.get("sha1") == (sha1_of_json_file(p)
+                                       if p.suffix == ".json" else sha1_of_file(p))),
+                "restatements": (fp or {}).get("restatements", 0),
+                "written_at": (fp or {}).get("written_at"),
+            })
+    risky = [r for r in rows if r["sealed"] and not r["has_fingerprint"]]
+    drift = [r for r in rows if r["has_fingerprint"] and r["fingerprint_match"] is False]
+    return {"today": today, "n_files": len(rows), "rows": rows,
+            "unsealed": risky, "drifted": drift}
+
+
+def _print_check(r: dict) -> None:
+    print(f"[freeze] 体检基准日 {r['today']}，扫描 {r['n_files']} 个产物")
+    print(f"[freeze] 已封存但**无指纹**（存在被静默改写的风险）：{len(r['unsealed'])} 个")
+    for x in r["unsealed"]:
+        print(f"   · {x['file']}  (日期 {x['artifact_date']})")
+    print(f"[freeze] 有指纹但**内容已漂移**：{len(r['drifted'])} 个")
+    for x in r["drifted"]:
+        print(f"   · {x['file']}  (restatements={x['restatements']}, "
+              f"written_at={x['written_at']})")
+    if not r["unsealed"] and not r["drifted"]:
+        print("[freeze] 全部产物均已封存且内容一致。")
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser(description="派生物内容冻结 / 体检")
+    ap.add_argument("--check", action="store_true", help="体检历史产物的封存状态")
+    ap.add_argument("--conflicts", type=int, nargs="?", const=20, default=None,
+                    help="打印最近 N 条改写冲突（默认 20）")
+    ap.add_argument("--seal", default=None, help="为指定产物就地补封（不改内容）")
+    ap.add_argument("--seal-scan", action="store_true",
+                    help="为体检发现的**全部**「已封存但无指纹」产物补封（bootstrap）")
+    ap.add_argument("--label", default="manual-seal", help="--seal 用的标签")
+    args = ap.parse_args()
+
+    if args.seal_scan:
+        r = check()
+        n = 0
+        for x in r["unsealed"]:
+            rec = seal(ROOT / x["file"], f"bootstrap-{x['artifact_date']}")
+            print(f"[freeze] 已补封 {rec['artifact']}  sha1={rec['sha1'][:12]}…"
+                  f"  日期 {x['artifact_date']}")
+            n += 1
+        print(f"[freeze] 共补封 {n} 个产物（内容未改动）。")
+        if r["drifted"]:
+            print(f"[freeze] ⚠ 另有 {len(r['drifted'])} 个已封存产物内容已漂移，"
+                  f"请用 --conflicts 查看流水。")
+        return 0
+
+    if args.conflicts is not None:
+        if not CONFLICT_LOG.exists():
+            print("[freeze] 无冲突记录。")
+            return 0
+        lines = CONFLICT_LOG.read_text(encoding="utf-8").splitlines()
+        for ln in lines[-args.conflicts:]:
+            print(ln)
+        return 0
+
+    if args.seal:
+        rec = seal(ROOT / args.seal if not Path(args.seal).is_absolute() else args.seal,
+                   args.label)
+        print(f"[freeze] 已封存 {rec['artifact']}  sha1={rec['sha1'][:12]}…")
+        return 0
+
+    _print_check(check())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

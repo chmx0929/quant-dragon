@@ -37,7 +37,18 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from config.settings import DAILY_DIR, DATA_DIR, REPORT_DIR, resolve_trade_date  # noqa: E402
+from datahub.freeze import (REFUSED_STATUSES, canonical,  # noqa: E402
+                           frozen_write_json, read_fingerprint,
+                           sha1_of_json_file as freeze_sha1_of_json_file,
+                           sha1_text, strip_volatile)
+from quant.screen.sampling import stable_sample  # noqa: E402
 from scripts.build_portfolio_report import CSS  # noqa: E402
+
+
+def _semantic_sha1(obj) -> str:
+    """语义内容哈希（剔除 `generated_at` 等易变字段）—— 判「内容是否真的变了」。"""
+    return sha1_text(canonical(strip_volatile(obj)))
+
 
 BACKTEST_DIR = DATA_DIR / "backtest"
 LADDER_DIR = DATA_DIR / "limit_up"
@@ -146,7 +157,11 @@ def _ladder_stats(date: str) -> dict:
     """当日 + 前一交易日的涨停梯队概览。"""
     today = _load_json(LADDER_DIR / f"ladder_{date}.json", {}) or {}
     files = sorted(LADDER_DIR.glob("ladder_*.json"))
-    prevs = [f for f in files if f.name.split("_")[1][:8] < date
+    # ★ 只认 8 位数字交易日结尾的文件。此前只挡 `bak` / `intraday`，
+    #   任何新增的伴随文件（如指纹 sidecar `ladder_x.json.fingerprint`）
+    #   都会混进「前一交易日」的挑选里 —— 不再依赖命名恰好不撞。
+    prevs = [f for f in files if f.stem.split("_")[-1][:8] < date
+             and f.stem.split("_")[-1][:8].isdigit()
              and "bak" not in f.name and "intraday" not in f.name]
     prev = _load_json(prevs[-1], {}) if prevs else {}
     return {
@@ -203,21 +218,96 @@ def env_gate(env: dict, ladder: dict, gap: int | None) -> dict:
             "env_missing": env_missing, "env": env, "ladder": ladder, "gap": gap}
 
 
+#: 回测定稿口径：每个题材每天留几只候选进挂单池。
+#: 对齐 `scripts/backtest_plan_portfolio.py::build_plans(...)` 的 `per_theme=1`
+#: （定稿档 `tp6/stop6·120日 | 池1 | 仓10` → 全期 +146.74%）。
+#: ★ 这是「每题材挂 1 只」的抽样，**不是**「按分数取前 1 只」——见 build_orders。
+DEFAULT_PLAN_PER_THEME = 1
+
+#: 回测的候选宇宙 = 「低吸」路径（涨跌幅 −1%~+7% 的非涨停股 ∧ 过 7 条硬门槛）。
+#: `scripts/backtest_ab_tx.py::la_check` 与 `scripts/low_absorb.py` 是**逐条对齐**的
+#: 等价实现 ⇒ 线上「低吸」路径的候选池 ≡ 回测 `build_plans` 的 `ok` 池。
+#: 「强势股(含涨停身位)」路径**不在**回测宇宙里（涨停股被 la_check 的涨幅上限剔除），
+#: 故默认不进计划书；要恢复旧行为用 `--include-strong`。
+LOW_ABSORB_ROUTE_PREFIX = "低吸"
+
+
+def _route_state(p: dict) -> str:
+    """判定候选来自哪条路径：`low` / `strong` / `unknown`。
+
+    ★ `unknown`（缺 `route` 字段）必须 **fail-closed 排除**，不能猜。
+      猜成 low 会把未经回测的强势股放进挂单池（静默偏离定稿口径）；
+      猜成 strong 又会静默清空计划书。两条都是「猜」。所以：排除 + 在
+      第六节写明「缺少 route 字段 ⇒ 不进挂单池」。实测仓内所有
+      `reports/theme_pick_*.json` 的 picks **都带 route**（20260929/20260930 各 12/30 条，
+      缺 0 条），所以这条分支只在格式损坏时命中。
+    """
+    r = p.get("route")
+    if r is None or str(r) == "":
+        return "unknown"
+    return "low" if str(r).startswith(LOW_ABSORB_ROUTE_PREFIX) else "strong"
+
+
+def _is_low_absorb(p: dict) -> bool:
+    return _route_state(p) == "low"
+
+
 # ============================================================ 执行清单
-def build_orders(pick: dict, env_info: dict, capital: float) -> dict:
-    """从 theme_pick 结果抽出可下单清单，去重 + 计算股数与金额。"""
+def build_orders(pick: dict, env_info: dict, capital: float,
+                 per_theme: int = DEFAULT_PLAN_PER_THEME,
+                 include_strong: bool = False) -> dict:
+    """从 theme_pick 结果抽出可下单清单：**按题材确定性抽样** + 去重 + 算股数金额。
+
+    ★★ P0-1（2026-10-03）：每题材只留 `per_theme` 只 —— 对齐回测定稿口径
+    ---------------------------------------------------------------------
+    回测造计划（`scripts/backtest_plan_portfolio.py::build_plans`）写的是：
+
+        for c in stable_sample(sorted(ok), per_theme):   # 定稿 per_theme = 1
+
+    即「**每个题材**确定性抽 1 只」。线上此前**完全没有按题材筛选**，只做全局
+    `max_pos` 截断 ⇒ 实测 20260930 出 14 只 / 6 个题材 = **2.33 只/题材**
+    （机器人概念 4、水利 4、家用电器 2、东数西算 2、AI视频 1、房地产 1）。
+    「每题材几只」在实测里是**有明确影响**的：同源 96 组按挂单池分组，
+    池 1 最好 +146.74% / 中位 +34.92%；池 3 最好 +108.24% / 中位 +29.35%；
+    池 5 中位 +28.03%；基准 +29.70% ⇒ **池越大，中位越向基准塌**。
+
+    ★ 为什么不用「按分数排序取前 1」：纪律 6 —— 按打分取 Top-N 在 3 个候选源 ×
+      3 个 N 上**全部为负**。抽样只用 `quant.screen.sampling.stable_sample`
+      （全项目唯一实现，sha1 稳定排序，可复现且不偏向交易所前缀）。
+
+    ★ 为什么**在计划书这一层**抽样就够了（不必改 theme_pick / low_absorb）：
+      `stable_sample(Q, k)` 的语义是「按 sha1 升序取前 k 个」，因此
+
+          stable_sample(stable_sample(Q, 3), 1)  ==  stable_sample(Q, 1)
+
+      —— 取的是**同一只**（Q 中 sha1 最小的那个）。而 `picks` 里「低吸」路径
+      正是 `low_absorb` 内部 `stable_sample(qualified, top_n=3)` 的结果，
+      与回测的 `ok` 同池 ⇒ **本层抽 1 只 ≡ 回测 `stable_sample(ok, 1)`**。
+
+    ★ 已知残余口径差异（如实登记，本轮不消除）：
+      回测 `build_plans` 对抽样结果**只看** `compute_levels` 能否算出来
+      （`lv is None / is_limit_up / buy_high<=0 / atr<=0`），**不看**风险收益闸门；
+      线上这里仍保留 `feasible`（止损距离 ≤30% ∧ 止盈距离 ≥10%）—— 那是纪律 2
+      的可下单闸门。抽样之后**不回填**：抽到不可行的，该题材当日就是 0 只
+      （这一点与回测一致）。
+    """
     rows: list[dict] = []
     dropped: list[dict] = []
     themes_summary: list[dict] = []
     seen: set[str] = set()
+    sel_by_theme: dict[str, list[str]] = {}
+    pool_by_theme: dict[str, int] = {}
+    cand_by_theme: dict[str, int] = {}
+    n_unknown_route = 0
     for th, blk in pick.get("themes", {}).items():
+        all_picks = blk.get("picks", []) or []
         themes_summary.append({
             "theme": th, "stage_cn": blk.get("stage_cn", ""),
             "buy_allowed": bool(blk.get("buy_allowed")),
             "limit_count": (blk.get("metrics") or {}).get("limit_count", 0),
             "max_boards": (blk.get("metrics") or {}).get("max_boards", 0),
             "vol_ratio": (blk.get("metrics") or {}).get("vol_ratio_5v20", 0),
-            "n_picks": len(blk.get("picks", [])),
+            "n_picks": len(all_picks),
             # ★ 消息驱动来源（2026-09-30）：让报告能说明「为什么处理这个题材」
             "theme_source": blk.get("theme_source", ""),
             "confirm_route": blk.get("confirm_route", ""),
@@ -227,16 +317,64 @@ def build_orders(pick: dict, env_info: dict, capital: float) -> dict:
             "news_samples": blk.get("news_samples", []),
         })
         if not blk.get("buy_allowed"):
-            for p in blk.get("picks", []):
+            for p in all_picks:
                 dropped.append({**p, "drop_reason": f"题材处于「{blk['stage_cn']}」，不是可买阶段"})
             continue
-        for p in blk.get("picks", []):
-            if p["ts_code"] in seen:
-                continue
-            seen.add(p["ts_code"])
+
+        # ---------- ★ P0-1：先过入场过滤，再按题材确定性抽样 ----------
+        #   ★ 顺序很重要（2026-10-03 修正）：回测的候选池 `ok` 是
+        #     「**已经过完入场过滤**的候选」（未涨停 ∧ 过 7 条低吸门槛），
+        #     抽样发生在过滤**之后**。线上与之对应的入场过滤有两道：
+        #       ① 路径过滤：「低吸」路径 ≡ 回测 la_check 的宇宙
+        #       ② 可下单闸门：feasible（止损 ≤30% ∧ 止盈 ≥10%）
+        #     两道都过完，再抽 1 只 —— 这才是「每题材挂 1 只」。
+        #     ⚠ 若改成「先抽 1 只再判 feasible」，会出现
+        #       「抽到的那只恰好不可下单 ⇒ 该题材空仓」的**伪约束**：
+        #       实测 20260930 会因此从 5 只缩到 3 只（挂单池实际只有 0.5 只/题材），
+        #       而回测里这样的候选本来就进不了 `ok` 池。**不回填**的原则不受影响：
+        #       抽完不再换下一只。
+        if include_strong:
+            cand_raw = list(all_picks)
+        else:
+            cand_raw = []
+            for p in all_picks:
+                _st = _route_state(p)
+                if _st == "low":
+                    cand_raw.append(p)
+                elif _st == "strong":
+                    dropped.append({**p, "drop_reason":
+                                    "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内："
+                                    "回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池"
+                                    "（要恢复旧行为：--include-strong）"})
+                else:
+                    n_unknown_route += 1
+                    dropped.append({**p, "drop_reason":
+                                    "缺少 route 字段，无法判定是否在回测候选宇宙内 "
+                                    "⇒ fail-closed 不进挂单池"})
+        cand_by_theme[th] = len(cand_raw)
+        # 入选门槛：可下单（风险预算闸门）
+        pool: list[dict] = []
+        for p in cand_raw:
             if not p.get("feasible"):
                 dropped.append({**p, "drop_reason": p.get("verdict", "未过可下单闸门")})
                 continue
+            pool.append(p)
+        pool_by_theme[th] = len(pool)
+        if per_theme and per_theme > 0 and len(pool) > per_theme:
+            keep = sorted(stable_sample(sorted({p["ts_code"] for p in pool}), per_theme))
+            keep_set = set(keep)
+            for p in pool:
+                if p["ts_code"] not in keep_set:
+                    dropped.append({**p, "drop_reason":
+                                    f"同题材已确定性抽样选出 {'、'.join(keep)}，本只未入选"
+                                    f"（挂单池 {per_theme} 只/题材，对齐回测定稿；抽样非打分）"})
+            pool = [p for p in pool if p["ts_code"] in keep_set]
+        sel_by_theme[th] = [p["ts_code"] for p in pool]
+
+        for p in pool:
+            if p["ts_code"] in seen:
+                continue
+            seen.add(p["ts_code"])
             m = p.get("metrics", {})
             risk_pct = float(m.get("risk_pct") or 0)
             # 固定分数风险法：单笔冒险 = 账户 × RISK_PER_TRADE_PCT；仓位上限 1/20
@@ -264,10 +402,93 @@ def build_orders(pick: dict, env_info: dict, capital: float) -> dict:
                          "need_capital": round(need_cap, 0),
                          "loss_at_stop": round(loss_at_stop, 0),
                          "loss_pct_of_acct": round(loss_pct, 2)})
+    # ★ 把「候选 → 可下单 → 抽样入选」三级回填到题材摘要，报告里一眼看出筛掉了什么
+    for t in themes_summary:
+        t["n_cand"] = cand_by_theme.get(t["theme"], 0)
+        t["n_pool"] = pool_by_theme.get(t["theme"], 0)
+        t["n_selected"] = len(sel_by_theme.get(t["theme"], []))
+        t["selected_codes"] = sel_by_theme.get(t["theme"], [])
     # 排序：止损距离升序（＝同样 1% 账户风险能放下更大的仓位），同值按代码升序。
     # ★ 这是资金效率的排序，不是收益预测；不要读成"排名越前越会涨"。
     rows.sort(key=lambda x: (x["risk_pct"], x["ts_code"]))
-    return {"rows": rows, "dropped": dropped, "themes": themes_summary}
+    return {"rows": rows, "dropped": dropped, "themes": themes_summary,
+            # ★ P0-1 口径元信息（可审计：报告正文与落盘 JSON 共用同一份说法）
+            "sampling": {
+                "per_theme": per_theme,
+                "include_strong": include_strong,
+                "pool_route": "全部路径" if include_strong else "低吸(未涨停放量)",
+                "selection": "stable_sample",
+                "score_used_for_selection": False,
+                "n_rows": len(rows),
+                "n_themes_with_pool": sum(1 for v in pool_by_theme.values() if v),
+                "n_picks_missing_route": n_unknown_route,
+                "backtest_ref": "backtest_plan_portfolio.build_plans(per_theme=%d)" % per_theme,
+            }}
+
+
+# ============================================================ 输入指纹（P0-2）
+def _input_fingerprint(date: str, knobs: dict) -> dict:
+    """对「这份计划书是怎么算出来的」做一次内容哈希。
+
+    ★ 为什么要有它（2026-10-03）
+      实测同一个基准日 20260930，相隔 42 分钟两次运行产出了**不同的计划书**
+      （13 只 → 14 只，题材集合也变了）。报告自身看不出异常，因为时间戳、
+      字段、格式全都正常 —— 变的只有**输入**（滚动窗口的消息、按「跑的那天」
+      拉取的成分快照）。所以必须把输入的内容哈希写进交付件，让「这一份是对着
+      哪一版输入算的」可被核对。
+
+    覆盖范围：
+      - 三类上游派生物的内容哈希（**剔除 `generated_at`** —— 否则每次重跑都算变）
+      - 影响结论的代码侧开关（挂单池口径、环境政策、线上几何、风险预算…）
+    """
+    from datahub.freeze import sha1_of_file, sha1_of_json_file  # noqa: PLC0415
+
+    d_dash = f"{date[:4]}-{date[4:6]}-{date[6:8]}"
+    srcs: dict[str, str] = {
+        "ladder": str(LADDER_DIR / f"ladder_{date}.json"),
+        "theme_pick": str(REPORT_DIR / f"theme_pick_{date}.json"),
+        "news": str(DATA_DIR / "news" / f"news_{d_dash}.jsonl"),
+        "member_snapshot": str(DATA_DIR / "member_snapshots" / f"ths_{date}.json"),
+    }
+    detail: dict[str, str] = {}
+    for k, v in srcs.items():
+        p = Path(v)
+        h = None
+        if p.exists():
+            h = sha1_of_json_file(p) if p.suffix == ".json" else sha1_of_file(p)
+        detail[k] = (h or "MISSING")[:12]
+    payload = {"sources": {k: detail[k] for k in sorted(detail)},
+               "knobs": {k: knobs[k] for k in sorted(knobs)}}
+    from datahub.freeze import canonical, sha1_text  # noqa: PLC0415
+    return {"sha1": sha1_text(canonical(payload)), "sources": detail,
+            "knobs": payload["knobs"]}
+
+
+def _fmt_provenance(d: dict) -> str:
+    """交付件溯源块：第一次交付时间 / 本次生成时间 / 重写次数 / 输入指纹。"""
+    srcs = d.get("input_sources") or {}
+    knobs = d.get("input_knobs") or {}
+    n_re = int(d.get("restatements") or 0)
+    chips = "".join(
+        f'<span><b>{k}</b> {v}</span>' for k, v in sorted(srcs.items()))
+    kn = "、".join(f"{k}={v}" for k, v in sorted(knobs.items()))
+    if n_re > 0:
+        re_note = (f'<b style="color:#d29922">本日计划书已被重写 {n_re} 次</b>'
+                   f'（每次重写都记在 <code>data/freeze/conflicts.jsonl</code> 与 '
+                   f'<code>reports/playbook_{d.get("date")}.json.fingerprint.json</code>）。'
+                   f'<b>若你已按早先那一版下过单，以早先那一版为准。</b>')
+    else:
+        re_note = '本日计划书自首次交付起<b>未被重写</b>。'
+    return (f'<div class="note"><span class="t">交付件溯源</span>'
+            f'首次交付 <b>{d.get("delivered_at", "—")}</b>　'
+            f'本次生成 <b>{d.get("generated_at", "—")}</b>　'
+            f'输入指纹 <code>{str(d.get("input_fingerprint", "—"))[:16]}…</code><br>'
+            f'输入内容哈希（前 12 位）：{chips}<br>'
+            f'口径开关：<span class="mono">{kn}</span><br>{re_note}<br>'
+            f'<span class="mono" style="color:#6e7681">'
+            f'哈希已剔除 <code>generated_at</code> —— 否则每次重跑都会「看起来变了」。'
+            f'输入指纹不同 ⇒ 这是另一份计划，不是同一份的重算。</span></div>')
+
 
 
 # ============================================================ 预算对齐（2026-10-01）
@@ -471,10 +692,57 @@ def _fmt_themes(o: dict) -> str:
             f'<td class="num">{t["limit_count"]}</td>'
             f'<td class="num">{t["max_boards"]}</td>'
             f'<td class="num">{t["vol_ratio"]}</td>'
-            f'<td class="num">{t["n_picks"]}</td></tr>')
+            f'<td class="num">{t.get("n_cand", t["n_picks"])} → {t.get("n_pool", t["n_picks"])}'
+            f' → {t.get("n_selected", t["n_picks"])}</td></tr>')
     return ('<table><thead><tr><th>题材</th><th>闸门</th><th>题材来源 / 确认路径</th>'
-            '<th>阶段</th><th>涨停家数</th><th>最高板</th><th>5日/20日量比</th><th>候选数</th>'
-            f'</tr></thead><tbody>{"".join(rows)}</tbody></table>')
+            '<th>阶段</th><th>涨停家数</th><th>最高板</th><th>5日/20日量比</th>'
+            '<th>候选 → 可下单 → 入选</th>'
+            f'</tr></thead><tbody>{"".join(rows)}</tbody></table>'
+            '<div class="note" style="margin-top:8px">'
+            '「候选」列 = <b>低吸路径</b>的候选数。注意它本身已经是 '
+            '<code>engine/theme_pick --top 3</code> 在低吸层抽样后的结果（3 只），'
+            '不是全部合格数 —— 但因为 <code>stable_sample</code> 是「按 sha1 升序取前 k」，'
+            '<code>stable_sample(stable_sample(Q,3),1) == stable_sample(Q,1)</code>，'
+            '所以<b>本层再抽 1 只与直接从全部合格候选里抽 1 只是同一只股票</b>。'
+            '（合格总数可在 <code>data/levels/low_absorb_&lt;date&gt;.json</code> 的 '
+            '<code>total_qualified</code> 里查。）</div>')
+
+
+def _fmt_sampling_note(o: dict) -> str:
+    """★ P0-1（2026-10-03）：把「每题材挂几只」的口径与依据写在清单正上方。
+
+    这一节存在的理由：`build_orders` 会按题材抽样，**读者必须知道被抽掉了哪些**，
+    否则看到「候选池 6 → 入选 1」会以为是过滤规则变了。被抽掉的票在第六节
+    「被过滤清单」里逐条列出（原因写「同题材已确定性抽样选出 …」）。
+    """
+    s = o.get("sampling") or {}
+    if not s:
+        return ""
+    pt = s.get("per_theme")
+    route = s.get("pool_route", "—")
+    if pt and pt > 0:
+        head = f'本日<b>每个题材只挂 {pt} 只</b>'
+        why = (f'与回测定稿口径对齐 —— 回测造计划用的是 '
+               f'<code>{s.get("backtest_ref", "")}</code>，'
+               f'即每个题材确定性抽样 {pt} 只。此前线上**没有按题材筛选**，'
+               f'只做全局并发上限截断，实测 20260930 出 14 只 / 6 个题材 = 2.33 只/题材。')
+    else:
+        head = '本日<b>未按题材抽样</b>（<code>--per-theme 0</code>）'
+        why = ('这是**未对齐回测**的旧口径：每题材候选数不受限，只做全局并发上限截断。'
+               '回测定稿用的是每题材 1 只。')
+    how = (f'抽样用 <code>quant/screen/sampling.stable_sample</code>'
+           f'（sha1 稳定排序，可复现、不偏向交易所前缀、<b>不使用任何打分</b>）—— '
+           f'因为「按分数取 Top-N」在 3 个候选源 × 3 个 N 上实测<b>全部为负</b>。'
+           f'候选池取<b>{route}</b>路径：「强势股/含涨停身位」不在回测候选宇宙里'
+           f'（回测 <code>la_check</code> 已按涨幅上限把涨停股剔除），故不进挂单池。')
+    tail = ('顺序是<b>先过完入场过滤、再抽样</b>：候选必须先过可下单闸门'
+            '（止损距离 ≤ 30% ∧ 止盈距离 ≥ 10%），再从「可下单」的那些里抽；'
+            '抽完<b>不回填</b>，该题材当天就这些。'
+            '回测的候选池同样是「已过完入场过滤」的集合'
+            '（非涨停 ∧ 过 7 条低吸门槛），抽样也在过滤之后 —— <b>两边顺序一致</b>。'
+            '上表的「候选 → 可下单 → 入选」三列就是这条过滤链的逐题材账。')
+    return (f'<div class="note hot"><span class="t">挂单池口径：{head}</span>'
+            f'{why}<br>{how}<br>{tail}</div>')
 
 
 def _fmt_news_src_summary(o: dict) -> str:
@@ -651,6 +919,8 @@ def render(d: dict) -> str:
 每笔下多少、什么情况不下单 —— 这些是可以照着执行的；<b>收益预期不可以</b>。
 </div>
 
+{_fmt_provenance(d)}
+
 <h2>零、动作摘要 <span class="en">do this</span></h2>
 <div class="grid g4">{cards}</div>
 <div class="note hot"><span class="t">节前最后一天（{date}）的动作</span>
@@ -706,6 +976,7 @@ def render(d: dict) -> str:
 否则等回踩到 buy_high 才成交。<b>挂不到就不成交</b>（回测实测成交率 66.9%，这是挂单口径的真实代价）。<br>
 一字涨停挂不进、当日成交额低于 5000 万元不顺延、停牌顺延。
 </div>
+{_fmt_sampling_note(o)}
 {_fmt_orders(o, capital, b)}
 
 <h2>四、卖出规则 —— 三个条件，先触发先执行 <span class="en">exit</span></h2>
@@ -968,6 +1239,15 @@ def main() -> int:
                     help="账户本金；0（默认）=不考虑本金，只给价位与风险/收益")
     ap.add_argument("--allow-stale", action="store_true",
                     help="跳过数据新鲜度检查（默认关；仅在已知数据过期但仍要出报告时用）")
+    # ★ P0-1：挂单池口径。默认 1 = 回测定稿口径（每题材只挂 1 只）。
+    ap.add_argument("--per-theme", type=int, default=DEFAULT_PLAN_PER_THEME,
+                    help=f"每个题材进挂单池的候选数（默认 {DEFAULT_PLAN_PER_THEME}，"
+                         f"对齐回测定稿；0 = 不按题材限制，即旧行为）")
+    ap.add_argument("--include-strong", action="store_true",
+                    help="把「强势股(含涨停身位)」路径也纳入挂单池"
+                         "（★ 该路径不在回测候选宇宙内，未经验证）")
+    ap.add_argument("--force-refreeze", action="store_true",
+                    help="强制改写已封存（跨日）交易日的计划书（默认拒绝）")
     args = ap.parse_args()
     date, src = resolve_trade_date(args.date)
     print(f"[playbook] 目标交易日 {date}（{src}）", file=sys.stderr)
@@ -1000,16 +1280,59 @@ def main() -> int:
     ladder = _ladder_stats(date)
     gap = _next_trade_gap(date)
     gate = env_gate(env, ladder, gap)
-    orders = build_orders(pick, gate, args.capital)
+    orders = build_orders(pick, gate, args.capital,
+                          per_theme=args.per_theme,
+                          include_strong=args.include_strong)
+    _smp = orders["sampling"]
+    print(f"[playbook] 挂单池口径：每题材 {_smp['per_theme'] or '不限'} 只"
+          f"（{_smp['pool_route']}；抽样 {_smp['selection']}，"
+          f"打分参与选择={_smp['score_used_for_selection']}）", file=sys.stderr)
+    print(f"[playbook] 候选 → 可下单 → 入选：" + "、".join(
+        f"{t['theme']} {t.get('n_cand', 0)}→{t.get('n_pool', 0)}→{t.get('n_selected', 0)}"
+        for t in orders["themes"]), file=sys.stderr)
+    if _smp.get("n_picks_missing_route"):
+        print(f"[playbook] ⚠ {_smp['n_picks_missing_route']} 条候选缺少 route 字段，"
+              f"已 fail-closed 排除（不进挂单池）", file=sys.stderr)
 
+    # ★ P0-2：口径开关进指纹（只放**标量**，字典会破坏报告的占位符守卫）
+    knobs = {
+        "per_theme": args.per_theme,
+        "include_strong": bool(args.include_strong),
+        "risk_per_trade_pct": RISK_PER_TRADE_PCT,
+        "env_policy": "/".join(f"{k}:{v[0]}x{v[1]:.0f}" for k, v in
+                               sorted(ENV_POLICY.items())),
+        "holiday_gap_days": HOLIDAY_GAP_DAYS,
+        "env_stale_max_days": ENV_STALE_MAX_DAYS,
+        "live_geom": LIVE_GEOM_LABEL,
+        "exit_rule": "tp1_full",
+    }
+    fp = _input_fingerprint(date, knobs)
+    p = REPORT_DIR / f"playbook_{date}.json"
+    _prev = read_fingerprint(p) or {}
+    delivered_at = (_prev.get("first_written_at")
+                    or datetime.now().isoformat(timespec="seconds"))
     out = {"date": date, "capital": args.capital, "gate": gate, "orders": orders,
            # ★ 预算对齐层（2026-10-01）：单独成块，不改 orders.rows，
            #   故不影响回测口径与实盘结算（settle_playbook 只读 orders.rows 的价位字段）。
            "budget": compute_budget(gate, orders, args.capital),
+           # ★ 交付件溯源（P0-2，2026-10-03）
+           "input_fingerprint": fp["sha1"],
+           "input_sources": fp["sources"],
+           "input_knobs": fp["knobs"],
+           "delivered_at": delivered_at,
+           "restatements": int(_prev.get("restatements") or 0),
            "generated_at": datetime.now().isoformat(timespec="seconds")}
-    p = REPORT_DIR / f"playbook_{date}.json"
-    p.write_text(json.dumps(out, ensure_ascii=False, indent=2, default=str),
-                 encoding="utf-8")
+    # 重写次数：内容（剔除 generated_at）与磁盘上一版不同 ⇒ +1
+    _old_sem = freeze_sha1_of_json_file(p) if p.exists() else None
+    if _old_sem is not None and _old_sem != _semantic_sha1(out):
+        out["restatements"] += 1
+    # ★ 计划书本身也走冻结：跨日重写直接拒绝（这是最该保护的一份交付件）
+    st, det = frozen_write_json(p, out, label="playbook", artifact_date=date,
+                                force=args.force_refreeze, indent=2)
+    if st in REFUSED_STATUSES:
+        print(f"[playbook] ✗ 未更新 playbook_{date}.json（{st}）—— 已保留旧计划书。"
+              f"若确认要改写（例如修了 bug 要重出计划），显式加 --force-refreeze。",
+              file=sys.stderr)
 
     html = render(out)
     # 硬断言：占位符没解析干净、或章节数不对，说明模板被改坏了。
@@ -1018,6 +1341,8 @@ def main() -> int:
     if "{" in body or "}" in body:
         bad = [ln for ln in body.splitlines() if "{" in ln or "}" in ln][:3]
         raise AssertionError(f"存在未解析占位符：{bad}")
+    if "**" in body:
+        raise AssertionError("存在未闭合的 markdown 加粗标记（`**`）")
     if html.count("<h2>") != 8:
         raise AssertionError(f"章节数应为 8，实际 {html.count('<h2>')}")
     hp = REPORT_DIR / f"playbook-{date}.html"
@@ -1025,6 +1350,8 @@ def main() -> int:
 
     print(f"[playbook] 档位={gate['tier']} 最多{gate['max_pos']}笔 总仓位≤{gate['cap_pct']}%")
     print(f"[playbook] 可下单 {len(orders['rows'])} 只 / 被过滤 {len(orders['dropped'])} 条")
+    print(f"[playbook] 输入指纹 {fp['sha1'][:16]}… 首次交付 {delivered_at} "
+          f"重写 {out['restatements']} 次（写入状态 {st}）")
     for r in orders["rows"]:
         print(f"  {r['name']:<8}{r['ts_code']:<11}{r['theme']:<10}"
               f"买{r['buy_low']}~{r['buy_high']} 损{r['stop_loss']} 盈{r['take_profit_1']}"

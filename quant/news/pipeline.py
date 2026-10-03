@@ -66,6 +66,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 from config.settings import LOG_DIR, NEWS_DIR  # noqa: E402
+from datahub.freeze import frozen_append_lines  # noqa: E402
 from quant.news.sentiment import label_policy_tools, score  # noqa: E402
 from scripts import merge_news as mn  # noqa: E402
 
@@ -132,7 +133,8 @@ def _norm_day(value: str | None) -> str:
 
 
 def run(date: str | None = None, dry_run: bool = False,
-        channels: tuple[str, ...] = ("tushare",)) -> dict:
+        channels: tuple[str, ...] = ("tushare",),
+        force_refreeze: bool = False) -> dict:
     day = _norm_day(date) or datetime.now().strftime("%Y-%m-%d")
     raw_items = fetch_live(date=date, channels=channels)
 
@@ -155,10 +157,16 @@ def run(date: str | None = None, dry_run: bool = False,
         existing.add(rec["dedup_key"])
         new_records.append(rec)
 
+    # ★ 内容冻结（2026-10-03）：已封存（跨日）的新闻文件**不允许再追加**。
+    #   往 news_2026-09-30.jsonl 里补行 = 改写历史输入 —— 下游 theme_map 会据此
+    #   重新映射题材、连带计划书改变（实测 13 只 → 14 只就是这么来的）。
+    #   追加型产物的封存语义与整体重写不同，见 datahub/freeze 的说明。
+    append_status, append_det = "same", {"appended": 0}
     if new_records and not dry_run:
-        with out_file.open("a", encoding="utf-8") as fh:
-            for rec in new_records:
-                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        lines = [json.dumps(rec, ensure_ascii=False) + "\n" for rec in new_records]
+        append_status, append_det = frozen_append_lines(
+            out_file, lines, label="news",
+            artifact_date=day.replace("-", ""), force=force_refreeze)
 
     by_cat = Counter(r["category"] for r in new_records)
     by_dir = Counter(r["sentiment"] for r in new_records)
@@ -170,6 +178,7 @@ def run(date: str | None = None, dry_run: bool = False,
         "dup": dup,
         "dry_run": dry_run,
         "file": str(out_file).replace("\\", "/"),
+        "freeze": {"status": append_status, **append_det},
         "by_category": dict(by_cat),
         "by_sentiment": dict(by_dir),
         "top_positive": [
@@ -202,10 +211,13 @@ def main() -> int:
     ap.add_argument("--date", default=None, help="YYYY-MM-DD，默认今天")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--channels", default="tushare")
+    ap.add_argument("--force-refreeze", action="store_true",
+                    help="强制向已封存（跨日）的新闻文件追加（默认拒绝）")
     args = ap.parse_args()
 
     chans = tuple(c.strip() for c in args.channels.split(",") if c.strip())
-    s = run(date=args.date, dry_run=args.dry_run, channels=chans)
+    s = run(date=args.date, dry_run=args.dry_run, channels=chans,
+            force_refreeze=args.force_refreeze)
     print(json.dumps(s, ensure_ascii=False, indent=2))
     return 0
 

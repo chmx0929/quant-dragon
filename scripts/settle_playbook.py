@@ -230,17 +230,23 @@ def main() -> int:
     args = ap.parse_args()
 
     dates = []
+    # ★ 只认文件名形如 `playbook_<8位数字>.json` 的产物 —— 防止伴随文件
+    #   （指纹 sidecar / 备份件）被当成计划书（派生物污染下游）。
+    def _pb_date(p) -> str | None:
+        s = p.stem.replace("playbook_", "")
+        return s if (len(s) == 8 and s.isdigit()) else None
+
     if args.all:
-        dates = sorted(p.stem.replace("playbook_", "")
-                       for p in REPORT_DIR.glob("playbook_*.json"))
+        dates = sorted(d for d in (_pb_date(p) for p in
+                                   REPORT_DIR.glob("playbook_*.json")) if d)
     elif args.date:
         dates = [args.date]
     else:
-        cand = sorted(REPORT_DIR.glob("playbook_*.json"))
+        cand = sorted(p for p in REPORT_DIR.glob("playbook_*.json") if _pb_date(p))
         if not cand:
             print("[settle] reports/ 下没有 playbook_*.json", file=sys.stderr)
             return 1
-        dates = [cand[-1].stem.replace("playbook_", "")]
+        dates = [_pb_date(cand[-1])]
 
     pro = get_pro()
     done = 0

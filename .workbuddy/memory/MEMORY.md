@@ -101,6 +101,27 @@
     改写正式源码且无幂等保护，重跑会重复注入；已 `git mv` 到 `.archive/20260930/oneoff/` 并加
     `.gitignore`）⇒ **同类需求直接改正式文件**。回测缓存统一走 `quant/backtest/cache.py` 的
     `dump_pickle`/`load_pickle`（**失败不静默**）；清理走 `scripts/prune_cache.py`（**默认 dry-run**）。
+24. **★ 「每题材挂几只」是策略参数，必须与回测定稿同源**（2026-10-03，Round 4 P0-1）：
+    回测是 `build_plans(per_theme=1)`，线上此前**完全不按题材筛**（只做 `max_pos` 截断）
+    ⇒ 实测 2.33 只/题材；池 1 最好 +146.74%/中位 +34.92%，池 5 中位 +28.03%（基准 +29.70%）
+    ⇒ **池越大中位越向基准塌**。现默认每题材 1 只、池取「低吸」路径（＝回测 `la_check` 宇宙，
+    强势股路径须 `--include-strong`）。**顺序必须「先过完入场过滤、再抽样」**（回测 `ok` 池
+    即过滤后的集合）；反过来写会造出「抽到的那只刚好不可下单 ⇒ 该题材空仓」的伪约束。
+    ★ 可用性质：`stable_sample(stable_sample(Q,3),1) == stable_sample(Q,1)`（sha1 升序取前缀）
+    ⇒ **不必改 `low_absorb`/`theme_pick`** 就能与回测选中同一只票。
+    ⚠️ 残余差异：回测 `build_plans` **不看**风险收益闸门 ⇒ 线上订单会**更少**（方向更保守）。
+25. **★ 已交付的派生物不许被重跑静默改写（输入也要冻结）**（2026-10-03，Round 4 P0-2）：
+    实测同一基准日 `20260930` 相隔 42 分钟两次运行，playbook **13 只 → 14 只**、题材集合都变了；
+    根因在**输入侧**（`pro.news()` 滚动窗口不可回补 + `ths_member` 按「跑的那天」返回**当前**成分）。
+    修法 `datahub/freeze.py`：sidecar `<artifact>.fingerprint`，**封存判据 `artifact_date < today`**
+    （★ 刻意**不用**「早于最近交易日」—— 长假会误判节后首日的正常运行）；跨日重写默认**拒绝并保留
+    旧文件** + 记 `data/freeze/conflicts.jsonl`；`--force-refreeze` / `QUANT_FREEZE=0` 是仅有的逃生口；
+    内容比对**剔除 `generated_at`**。接线 5 处：ladder / theme_pick / playbook / news（追加型：已封存
+    日期不许追加）/ member_snapshot。CLI `python -m datahub.freeze --check|--conflicts|--seal-scan`。
+    ⚠️ **两个已踩的坑**：① **sidecar 后缀绝不能以 `.json`/`.jsonl` 结尾** —— `theme_pick_*.json`
+    这类通配会把它吞掉（`smoke.py` 真把指纹文件当产物、整轮断言对空对象跑；`settle_playbook` 也会
+    取错），现用 `.fingerprint` **并**给三处通配加「8 位数字」过滤；② 「已封存 + 内容一致」分支
+    **必须补封**，否则指纹永不建立、保护永不武装。
 
 ## 3. 交付约定
 
@@ -115,7 +136,11 @@
   报告文案与 smoke 共用同一判据；`orders.rows` 不动（结算与回测不受影响）。
   **汇报必须说明「按止损距离升序取前 `budget.keep_n` 只，其余标『超并发上限·放弃』」。**
 - 出报告前跑 `scripts/check_freshness.py`；交付前 `present_files`；改任何模块后跑
-  `scripts/selftest.py`（当前 **483 项**）+ `scripts/smoke.py --date <date>`（**33 项**，端到端）。
+  `scripts/selftest.py`（当前 **521 项**）+ `scripts/smoke.py --date <date>`（**32 项**，端到端；
+  ⚠️ 项数会随数据浮动：有一条断言只在清单超并发上限时触发）。
+- ★ **计划书带「交付件溯源」块**（P0-2）：`input_fingerprint`（ladder/theme_pick/news/
+  member_snapshot 四类内容哈希 + 口径开关）、`delivered_at`（**首次**交付时间）、`restatements`
+  （被重写次数）。**若重写次数 > 0 且用户已按早先那版下过单，以早先那版为准。**
 - ★★ **`resolve_trade_date()` 返回元组 `(date, 来源说明)`，不是字符串** ⇒ 必须
   `date, src = resolve_trade_date(x)` 或 `resolve_trade_date(x)[0]`。2026-10-01 一天踩两次
   （元组拼进文件名 ⇒ **天天产生垃圾文件且互不覆盖**；元组塞进 `args.date`）。
@@ -132,8 +157,9 @@
   各挂单池**中位 ≈ 基准 +29.70%**（池1 +34.92% / 池3 +29.35% / 池5 +28.03%）。
   **报数字必须「中位数」与「最好值」并列；不承诺超额收益，价值在亏损上界。**
 - ★★ 定稿 = `tp6/stop6·120日` + 池 **1 只/题材** + 仓位 **10**：+146.74% / 胜率 68.0% /
-  回撤 16.63% / 100 笔；OOS **+17.26%**。⚠️ **线上 playbook 不过滤候选数（keep 10 覆盖 5 题材
-  = 2.0 只/题材）⇒ 照单全下 ≈ 池3档，拿不到 +146.74%（要对齐需「每题材只挂 1 只」）。**
+  回撤 16.63% / 100 笔；OOS **+17.26%**。✅ **线上已对齐（2026-10-03 P0-1）**：`build_playbook`
+  默认 `per_theme=1` 且池取「低吸」路径 ⇒ 实测 20260930 **14 只 → 5 只**。
+  残余差异：回测不看风险收益闸门，线上保留 `feasible` ⇒ 订单**更少**（方向更保守）。
 - ★★ **不存在最优离场几何，也不存在普适最优仓位**（仓 8/10/12 是宽度 ≥3 的平台）；线上
   6.0/6.0/120 与仓位上限 10 是**定稿值不是最优值**。**不要在仓位维度继续择优**（网格扩容会
   「涌现」假冠军，样本外全线证伪）。
@@ -144,12 +170,15 @@
   选型依据 = 结构稳健 + 一次人工风险偏好判断 ⇒ **用结构结论定配置，一次定死**。
 - ⚠️ **绝对收益含成分股前视偏差**：`ths_member` 无 PIT，40 题材 / 4158 成员中 **102 只（2.45%）**
   `list_date` 晚于回测起点 = **可证明的下界** ⇒ **对外数字必须带免责**。
-- ⚠️ **主路径的止损在样本内从未触发** ⇒ 回撤 16.63% 是在「止损未生效」下取得的，
-  **该风控环节未被样本检验**。
+- ⚠️ **止损并非「从未触发」**（2026-10-03 修正，旧陈述已作废）：那是 `stop_atr_mult=None`
+  回退默认 6×ATR 那个 bug **修复前**的残留。修复后池1仓10 实测 `stop6` **+146.74%**（100 笔，
+  回撤 16.63%）vs `stop无` **+101.57%**（84 笔，回撤 26.02%）；池3 反向（+18.86% vs +108.24%）
+  ⇒ 结论只能是「**方向随挂单池变号**」，与纪律 8 一致，**不是稳定正增量**；仍**未过样本外**。
 
 ## 5. 关键路径
 
 - 编排 `engine/theme_pick.py`；买卖点 `quant/screen/levels.py`；可执行层 `scripts/build_playbook.py`；
-  新鲜度 `scripts/check_freshness.py`；自检 `scripts/selftest.py`（477 项）+ `scripts/smoke.py`（33 项）；
+  新鲜度 `scripts/check_freshness.py`；**内容冻结** `datahub/freeze.py`；
+  自检 `scripts/selftest.py`（521 项）+ `scripts/smoke.py`（32 项）；
   闭环 `scripts/settle_playbook.py` / `scripts/snapshot_members.py` / `scripts/daily_guard.py`。
   **完整脚本地图（回测/寻优/校验/报告一一对应）见 `FINDINGS.md` §B。**

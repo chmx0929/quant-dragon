@@ -19,13 +19,21 @@
 
   ⇒ **每档中位都 ≈ 基准**（旧结论「16 观测中位 +27.5% vs 上证 +29.31%、跑赢 8/16」与此**一致**）。
   **不要承诺超额收益，价值在亏损上界。**
-  - ⚠️ **线上口径缺口（未修）**：`playbook` 的 keep 10 只覆盖 5 题材 = **2.0 只/题材**，
-    而回测定稿是 `plan_per_theme = 1`。`build_playbook` **不过滤候选数**（只做 `max_pos` 截断）
-    ⇒ **照单全下 ≈ 池3档（最好 +108.24%、中位 +29.35%），拿不到 +146.74%。**
-    要对齐定稿需改成「每题材只挂 1 只」（确定性抽样，纪律 6）。
-    ★ **2026-10-03 实测复核**：基准日 20260930 的实际分布是 **14 行 / 6 题材 = 2.33 只/题材**
-    （机器人概念 4 / 水利 4 / 家用电器 2 / 东数西算 2 / AI视频 1 / 房地产 1）
-    ⇒ 缺口**确认存在且比记录的 2.0 更严重**。
+  - ✅ **线上口径缺口 —— 已修（2026-10-03，Round 4 P0-1）**：`build_playbook` 现在默认
+    **每题材 1 只**（`--per-theme 1`）、池子取**低吸路径**（＝回测 `la_check` 宇宙），
+    抽样复用 `stable_sample`（纪律 6，不用分数）。**顺序是「先过完入场过滤、再抽样」**
+    —— 与回测 `ok` 池的定义一致；反过来写会造出「抽到的那只刚好不可下单 ⇒ 该题材空仓」
+    的伪约束（实测 20260930 会从 5 只缩到 3 只）。
+    实测 20260930：**14 只 → 5 只**。
+    ★ 关键性质（本轮实证 + 已入自检锁）：
+    `stable_sample(stable_sample(Q,3),1) == stable_sample(Q,1)`（sha1 升序取前缀），
+    所以**不必改上游 `low_absorb`/`theme_pick`** 就能与回测选中同一只票。
+    ★ 旧记录（已作废）：`playbook` 覆盖 2.0~2.33 只/题材、`build_playbook` **不过滤候选数**
+    ⇒ 照单全下 ≈ 池3档（最好 +108.24%、中位 +29.35%），拿不到 +146.74%。
+  - **残余口径差异（如实登记，本轮未消除）**：回测 `build_plans` 对抽样结果**只看**
+    `compute_levels` 能否算出来（`lv is None / is_limit_up / buy_high<=0 / atr<=0`），
+    **不看**风险收益闸门；线上计划书仍保留 `feasible`（止损 ≤30% ∧ 止盈 ≥10%，纪律 2）。
+    ⇒ 线上会比回测**更少**订单。不影响纪律 2 的地位，方向上更保守。
   - ★ **止损确有触发，且样本内是正贡献**（2026-10-03 复核 —— **本条修正下方已作废的旧陈述**）：
     池1 仓10 实测 `stop6` **+146.74%（100 笔，回撤 16.63%）** vs `stop无`
     **+101.57%（84 笔，回撤 26.02%）** ⇒ 笔数与收益都不同，**止损生效**。
@@ -128,8 +136,24 @@
   **概念成分快照按「跑的那天」拉取** ⇒ 一个已经过去的交易日，它的输入仍在被重写。
   后果：① 交付件会被后台静默覆盖（你看到 ≠ 磁盘上）；② `settlement.jsonl`
   结算的清单与实际执行清单不对应；③ 回测↔线上无法对齐。
-  **修法方向（未修）**：历史日输入写内容哈希、重跑冲突时拒绝覆盖并告警；
-  playbook 落盘带输入指纹 + `delivered_at`，覆盖只允许追加新版本。
+  **修法（✅ 已于 2026-10-03 Round 4 P0-2 落地）**：新增 `datahub/freeze.py` ——
+  每份派生物落 sidecar `<artifact>.fingerprint`（内容 sha1，**剔除 `generated_at`**），
+  **封存判据 = `artifact_date < today`**（★ 刻意**不用**「早于最近交易日」：
+  长假期间「最近已完成交易日」会一直停在节前那天，会误判节后首日的正常运行），
+  跨日重写默认**拒绝并保留旧文件** + 告警 + 记 `data/freeze/conflicts.jsonl`；
+  要改必须显式 `--force-refreeze`（或 `QUANT_FREEZE=0` 全局关）。
+  接线 5 处：ladder / theme_pick / playbook / news（追加型：已封存日期不许追加）/ member_snapshot。
+  playbook 另带 `input_fingerprint`（四类上游内容哈希 + 口径开关）、`delivered_at`（**首次**交付时间）、
+  `restatements`，报告头部新增「交付件溯源」块。
+  ⚠️ **两个必须记住的坑（已写成自检锁）**：
+  ① **sidecar 后缀绝不能以 `.json`/`.jsonl` 结尾** —— `theme_pick_*.json` 这类通配会把
+     `xxx.json.fingerprint.json` 吞掉，实测 `scripts/smoke.py` 真的把指纹文件当产物
+     （「日期」解析成 `20260930.json.fingerprint`，整轮断言对空对象跑），
+     `settle_playbook` 排序后也会取到指纹文件。现用 `.fingerprint`（无扩展名），
+     并给三处通配加「8 位数字」过滤 —— **不依赖「命名恰好不撞」这一条守卫**。
+  ② **「已封存 + 内容一致」分支必须补封** —— 原写法直接 early-return，导致指纹永远不建立、
+     保护永远武装不上（每次重跑都走这条路）。
+  另：`--seal-scan` 可为存量产物就地补封（不改内容），本轮已把 8 份存量产物全部封存。
 ## B. 关键路径
 
 - 题材阶段 `quant/limit_up/stage.py`；编排 `engine/theme_pick.py`；线上取票 `scripts/low_absorb.py`；
@@ -165,4 +189,4 @@
   缓存治理 `scripts/prune_cache.py`（**默认 dry-run**，`--keep N --yes` 真删）；
   环境闸门 fail-closed 在 `build_playbook._index_env(date)` / `env_gate` / `ENV_STALE_MAX_DAYS`；
   报告结论现算 `build_playbook._sweep_stats()` / `_bench_mdd()`（`LIVE_GEOM_LABEL` 必须与扫参 JSON 的 label 逐字一致）。
-- 自检 `scripts/selftest.py`（**483 项**）；数据体检 `scripts/check_data.py`。
+- 自检 `scripts/selftest.py`（**521 项**）；数据体检 `scripts/check_data.py`。
