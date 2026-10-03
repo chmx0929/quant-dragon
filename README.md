@@ -1287,7 +1287,8 @@ scripts/         可直接执行的入口脚本
   selftest.py             ★ 回归自检（521 项，不联网）
 data/            数据落地（daily/ stages/ levels/ intraday/ live/ backtest/）
   news/backfill/  历史回补消息（与实盘 data/news/ 隔离；回测必须显式指定，避免两套口径混用）
-  backtest/cache/ 回测缓存（实测 1.26GB，已在 .gitignore；可重建，`scripts/prune_cache.py` 治理）
+  backtest/cache/ 回测缓存（2026-10-03 清理后 **698MB**；曾在 1.3GB，已在 .gitignore；
+                  可重建，`scripts/prune_cache.py` 按窗口族治理）
 reports/         交付物（HTML 报告 + JSON 结果）
 requirements.txt 依赖版本锁定（防止 Anaconda 升级静默改变回测数字）
 .archive/        归档（被取代但保留可追溯的历史文件；临时校验产物已清空）
@@ -1388,7 +1389,7 @@ E:/anaconda3/python.exe scripts/check_data.py
 
 # ★ 回测缓存体检 + 清理（默认 **dry-run**，只打印计划不删任何东西）
 E:/anaconda3/python.exe scripts/prune_cache.py
-# 确认无误后每个窗口族只留最近 1 份（实测可释放 ~600MB）
+# 确认无误后每个窗口族只留最近 1 份（2026-10-03 实测：删 9 个文件、释放 595.9MB、1.3GB→698MB）
 E:/anaconda3/python.exe scripts/prune_cache.py --keep 1 --yes
 
 # 回归自检（不联网，约 2 秒；改完任何模块都建议跑一遍）
@@ -1775,11 +1776,13 @@ E:/anaconda3/python.exe scripts/check_data.py --fix
     ★ **已起步（2026-10-01 Round 3）**：新建 `quant/backtest/` 包，
     第一步收进缓存层（`cache.py`：`dump_pickle` / `load_pickle` / `cache_report` / `prune_cache`），
     4 个回测脚本的写盘/读盘已收敛到它。**剩余 9 组函数仍待迁移**，挪动时须逐块回测对齐。
-12. 加 `scripts/smoke.py`：用冻结的离线数据跑端到端 `theme_pick`，断无 None 泄漏、
-    阶段与候选池不矛盾（自检已到 265 项，但**全是单元级**，抓不到跨模块集成缺陷）。
-13. 建立每日实盘记录 jsonl（系统建议 vs 次日实际走势）。
-    ★ **优先级上升**：`playbook-<date>.json` 已经是一份结构化、可结算的建议清单，
-    不记录执行结果就等于放弃了唯一的实盘检验机会。
+12. ~~加 `scripts/smoke.py`：用冻结的离线数据跑端到端 `theme_pick`，断无 None 泄漏、
+    阶段与候选池不矛盾（自检已到 265 项，但**全是单元级**，抓不到跨模块集成缺陷）。~~
+    ✅ **已完成**：`scripts/smoke.py`（32 项，条件断言会随数据浮动）。除 None 泄漏外，
+    还带**确定性锁**（离线重算 `build_orders` 与冻结产物逐位一致）与 HTML 渲染守卫。
+13. ~~建立每日实盘记录 jsonl（系统建议 vs 次日实际走势）。~~
+    ✅ **已完成**：`data/live/settlement.jsonl` + `scripts/settle_playbook.py`
+    （按 `playbook_<date>.json` 结算，只认 8 位数字日期的计划书文件）。
 
 **P3 — 择机**
 14. 把 ATR 止损放进 walk-forward 框架复测（P1-8 遗留）。
@@ -1799,6 +1802,23 @@ E:/anaconda3/python.exe scripts/check_data.py --fix
     并写进 `<footer>` 上方的报告头部，读者可直接核对「这一份是对着哪一版输入算的」。
     ★ 未做：代码提交哈希（需 git 调用，且容器化跑批时不可靠）——
     `input_fingerprint` 已覆盖「输入侧」，提交哈希只覆盖「代码侧」，两者独立。
+
+**✅ 待办收拢（2026-10-03 晚：逐条核对 TaskList 里长期悬挂的 8 项）**
+
+- **#9 / #12 / #21** —— 项目扫描整理、专家团会诊报告（Round 1~4 已产出）、文档与注释更新
+  （README 2.8 扫参表 + 非单调证据、`theme_pick` docstring 与 `rr_ratio` 排序键移除、
+  `MAX_HOLD_DAYS = 120`、`requirements.txt` 锁版本）—— 均在本轮之前已完成，本次仅补核对。
+- **#30 / #31** —— `scripts/backtest_news_driven.py` 已升级为跨期 A/B（`run_window`
+  + `--three-way` + `limitations` 前视偏差声明）；文档 / 记忆 / 自检同步。
+- **#55** —— 抽样实现收敛：`quant/gate/ma_timing.py` 去掉第三套 `default_rng(42)`；
+  `quant/limit_up/stage.py` 的 `sorted(members_of(...))[:60]`（ts_code 字典序 ≈ 交易所前缀，
+  前 60 只全是深市）改用 `stable_sample`；`build_playbook` 回测结论数字改为
+  `_sweep_stats()` **现算**（取不到显示「—」，fail-visible）+ 自检 7 项锁。
+- **#20 —— 本轮实际执行的唯一动作**：回测缓存体检（`check_data` 1517 文件 / 脏行 0）
+  → `prune_cache.py --yes`（删 9 个文件、释放 **595.9MB**、**1.3GB → 698MB**，
+  每族保留「覆盖期最长 + 最新」那份）→ 清 6 个 `__pycache__`。
+  保留策略刻意**不动**：`*.pre-rerun.bak.json`（P0-1 取证，冻结模块 `SKIP_MARKERS` 专门跳过）、
+  `artifacts/`（已 gitignore 的本地取证）。回归：`selftest` 521/521、`smoke` 32/32。
 
 ---
 

@@ -100,7 +100,10 @@
 23. **★ 仓库根目录不放可执行脚本；不写「就地补丁脚本」**（`.patch_*.py`/`.refee.py` 用绝对路径
     改写正式源码且无幂等保护，重跑会重复注入；已 `git mv` 到 `.archive/20260930/oneoff/` 并加
     `.gitignore`）⇒ **同类需求直接改正式文件**。回测缓存统一走 `quant/backtest/cache.py` 的
-    `dump_pickle`/`load_pickle`（**失败不静默**）；清理走 `scripts/prune_cache.py`（**默认 dry-run**）。
+    `dump_pickle`/`load_pickle`（**失败不静默**）；清理走 `scripts/prune_cache.py`（**默认 dry-run**；
+    2026-10-03 实跑：**1.3GB → 698MB**，每族保留「覆盖期最长 + 最新」那份）。
+    ★ **别顺手清掉** `*.pre-rerun.bak.json`（改动前取证，冻结模块 `SKIP_MARKERS` 专门跳过）
+    与 `artifacts/`（本地取证，已 gitignore）。
 24. **★ 「每题材挂几只」是策略参数，必须与回测定稿同源**（2026-10-03，Round 4 P0-1）：
     回测是 `build_plans(per_theme=1)`，线上此前**完全不按题材筛**（只做 `max_pos` 截断）
     ⇒ 实测 2.33 只/题材；池 1 最好 +146.74%/中位 +34.92%，池 5 中位 +28.03%（基准 +29.70%）
