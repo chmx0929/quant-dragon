@@ -2259,6 +2259,128 @@ def _freeze_checks() -> None:
         chk("★P0-2 报告含「交付件溯源」块", "交付件溯源" in _h and "输入指纹" in _h)
 
 
+def _upstream_gate_checks() -> None:
+    """★ P1-1（2026-10-04）上游内容合理性闸门（`scripts/check_data.py`）。
+
+    为什么需要：`scan()` 只管 `data/daily/*.json` 的 OHLC，`smoke.py` 只管
+    theme_pick ↔ playbook 的**跨模块一致性**，**两者都不检查「上游数据本身是否合理」**
+    —— 真出过的事故：`ladder_20260930.json` 曾是 **0 涨停**的坏版本
+    （文件存在、能解析、字段齐全、内容无效），一路穿过所有步骤照常出报告。
+    """
+    import json as _j
+    import tempfile
+    from scripts import check_data as C
+
+    # ---- ① 接线与 API ----
+    _src = (Path(__file__).resolve().parent / "check_data.py").read_text(encoding="utf-8")
+    chk("★上游闸门·四类检查器齐备（ladder/news/member/stages）",
+        all(f"def check_{k}(" in _src for k in ("ladder", "news", "member", "stages")))
+    chk("★上游闸门·提供 --upstream-only（可作每日前置门）",
+        "--upstream-only" in _src and "check_upstream" in _src)
+    chk("★上游闸门·问题时退出码非 0（fail-closed，可被自动化判读）",
+        "return 1 if n_problems else 0" in _src)
+
+    # ---- ② 同源锁：目录与阶段白名单都不得在本文件重抄一份 ----
+    from config.settings import DATA_DIR as _DD
+    from quant.limit_up import stage as _ST
+    chk("★上游闸门·STAGE_DIR 与 quant.limit_up.stage.STAGE_DIR 同源",
+        C.STAGE_DIR == _ST.STAGE_DIR, f"{C.STAGE_DIR}")
+    try:
+        from scripts import snapshot_members as _SM
+        chk("★上游闸门·MEMBER_DIR 与 scripts.snapshot_members.SNAP_DIR 同源",
+            C.MEMBER_DIR == _SM.SNAP_DIR, f"{C.MEMBER_DIR}")
+    except Exception as e:  # noqa: BLE001
+        chk("★上游闸门·MEMBER_DIR 同源校验可执行", False, f"{type(e).__name__}")
+    chk("★上游闸门·阶段白名单取自 STAGE_META（不重抄）",
+        C._valid_stages() == set(_ST.STAGE_META), sorted(C._valid_stages()))
+    chk("上游闸门·news 去重比阈值在 (0,1) 之间", 0 < C.NEWS_DEDUP_MIN_RATIO < 1,
+        C.NEWS_DEDUP_MIN_RATIO)
+
+    # ---- ③ 日期解析：必须同时认 8 位 与 ISO，且必须排除旁挂/备份 ----
+    chk("★上游闸门·日期解析认 8 位（ladder_20260930.json）",
+        C._date_part("ladder_20260930.json", "ladder_", ".json") == "20260930")
+    chk("★上游闸门·日期解析认 ISO（news_2026-09-30.jsonl）—— 只认 8 位会静默跳过全部 news",
+        C._date_part("news_2026-09-30.jsonl", "news_", ".jsonl") == "20260930")
+    chk("★上游闸门·排除 .pre-rerun.bak 备份（不得当成正式产物）",
+        C._date_part("ladder_20260930.pre-rerun.bak.json", "ladder_", ".json") is None)
+    chk("★上游闸门·排除 .fingerprint 旁挂",
+        C._date_part("ladder_20260930.json.fingerprint", "ladder_", ".json") is None)
+
+    # ---- ④ 行为矩阵：闸门必须真的抓得住坏数据（含真出过的事故形态）----
+    with tempfile.TemporaryDirectory() as td:
+        t = Path(td)
+
+        def _w(name, obj):
+            p = t / name
+            p.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+            return p
+
+        def _wl(name, rows):
+            p = t / name
+            p.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows),
+                         encoding="utf-8")
+            return p
+
+        good_l = {"overview": {"total_limit_up": 2,
+                               "board_distribution": {"首板": 1, "2板": 1}},
+                  "ladders": [{"limit_count": 2, "rows": [{}, {}]}]}
+        cases = [
+            # (说明, 可调用, 期望「有失败」)
+            ("ladder 正常放行", lambda: C.check_ladder(_w("a.json", good_l)), False),
+            ("★ladder 0 涨停必须拦（真出过的事故形态）",
+             lambda: C.check_ladder(_w("b.json",
+                                       {"overview": {"total_limit_up": 0,
+                                                     "board_distribution": {}},
+                                        "ladders": []})), True),
+            ("ladder 计数矛盾必须拦",
+             lambda: C.check_ladder(_w("c.json",
+                                       {"overview": {"total_limit_up": 5,
+                                                     "board_distribution": {"首板": 5}},
+                                        "ladders": [{"limit_count": 1,
+                                                     "rows": [{}]}]})), True),
+            ("news 正常放行",
+             lambda: C.check_news(_wl("d.jsonl",
+                                      [{"dedup_key": f"k{i}"} for i in range(5)])), False),
+            ("★news 去重比过低必须拦（一条转载使 count 虚高 9 倍）",
+             lambda: C.check_news(_wl("e.jsonl",
+                                      [{"dedup_key": "same"} for _ in range(10)])), True),
+            ("★news 空文件必须拦（会被当成「今日无消息」静默吃掉）",
+             lambda: C.check_news(_wl("f.jsonl", [])), True),
+            ("member 正常放行",
+             lambda: C.check_member(_w("g.json", {"n_themes": 1,
+                                                  "themes": {"A": ["x"]}})), False),
+            ("member 自述与明细矛盾必须拦",
+             lambda: C.check_member(_w("h.json", {"n_themes": 3,
+                                                  "themes": {"A": ["x"]}})), True),
+            ("member 空心题材必须拦",
+             lambda: C.check_member(_w("i.json", {"n_themes": 2,
+                                                  "themes": {"A": ["x"], "B": []}})), True),
+            ("stages 正常放行",
+             lambda: C.check_stages(_w("j.json", {"房地产": {"stage": "early",
+                                                            "buy_allowed": True}})), False),
+            ("★stages 非法档必须拦（写错不报错，下游静默当不可买）",
+             lambda: C.check_stages(_w("k.json", {"房地产": {"stage": "earlyish",
+                                                            "buy_allowed": True}})), True),
+            ("★stages buy_allowed 与 STAGE_META 矛盾必须拦",
+             lambda: C.check_stages(_w("l.json", {"房地产": {"stage": "climax",
+                                                            "buy_allowed": True}})), True),
+        ]
+        for name, fn, want in cases:
+            try:
+                probs, _stats = fn()
+                got = bool(probs)
+            except Exception as e:  # noqa: BLE001
+                got, probs = False, [f"{type(e).__name__}: {e}"]
+            chk(f"★上游闸门·{name}", got == want,
+                (probs[0][:70] if got else ""))
+
+    # ---- ⑤ 真实产物必须全绿（否则线上已在用坏数据）----
+    _real = C.check_upstream()
+    _bad = {k: v["problems"] for k, v in _real.items() if v["problems"]}
+    chk("★上游闸门·现有真实产物全绿", not _bad,
+        "；".join(f"{k}:{p[0][:40]}" for k, p in list(_bad.items())[:2]))
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -2269,7 +2391,7 @@ def main() -> int:
                _news_theme_map_checks, _expert_round_checks,
                _audit_round2_checks, _buy_zone_checks, _audit_round3_checks,
                _pos_cap_checks, _advice_r4_checks, _advice_r5_checks,
-               _freeze_checks):
+               _freeze_checks, _upstream_gate_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

@@ -158,6 +158,18 @@
     被自己判冲突 ⇒ 结算永远无法前进。正解：无 `closed` 行时 `locked_facts()` 返回 `None`、
     调用方**不落键**。★ 另加 fail-closed：`facts` 键不在 `rows` 主键里（写错键名）会
     **静默失效** ⇒ 直接抛 `ValueError`。文件 `datahub/freeze.py::frozen_write_jsonl_locked`。
+29. **★ 「文件存在 + 能解析 + 字段齐全」**≠**「内容有效」—— 必须有内容级闸门**
+    （2026-10-04，Round 5 P1-1）：`scripts/check_data.py --upstream-only`（退出码 1 = 有问题）。
+    分工：本闸门只管**内容**；「文件在不在」归 `daily_guard`（漏跑）与 `check_freshness`（新鲜度）；
+    跨模块一致性归 `smoke.py`。四类判据：ladder（`total_limit_up>0` 且 **三个独立来源**的
+    计数都等于它）/ news（行数>0、`dedup_key` 去重比 ≥0.5）/ member（`n_themes>0` 且自述==明细、
+    无空概念）/ stages（`stage ∈ STAGE_META`**同源引用**、`buy_allowed` 一致）。
+    已接入每日自动化 `e4f5a7e4` 第二步第 3 项。
+    - ★ 踩坑①：**news 文件名是 ISO**（`news_2026-09-30.jsonl`），其余是 8 位
+      （`ladder_20260930.json`）。只认 8 位 ⇒ news 被**全部跳过却仍显示 ✓**（静默漏检）。
+    - ★ 踩坑②：必须排除 `.fingerprint` / `.pre-rerun.bak` 旁挂，否则把备份当正式产物。
+    - ★ `data/stages/stage_<date>.json` **不是每日产出**（每日链路只在内存算 stage），
+      指定日期无文件属正常 ⇒ 标 `[—] 不判`，不得当故障（否则天天假警报）。
 
 ## 3. 交付约定
 
@@ -216,7 +228,8 @@
 - 编排 `engine/theme_pick.py`；买卖点 `quant/screen/levels.py`；可执行层 `scripts/build_playbook.py`；
   新鲜度 `scripts/check_freshness.py`；**内容冻结** `datahub/freeze.py`（整文件 `frozen_write_json`
   / 分片锁定 `frozen_write_jsonl_locked`）；
-  自检 `scripts/selftest.py`（550 项）+ `scripts/smoke.py`（32 项）；
+  自检 `scripts/selftest.py`（574 项）+ `scripts/smoke.py`（32 项）；
+  数据体检 `scripts/check_data.py`（OHLC + **上游内容闸门** `--upstream-only`）；
   闭环 `scripts/settle_playbook.py` / `scripts/snapshot_members.py` / `scripts/daily_guard.py`
   （`--check` 本轮健康 + `--watchdog` 独立看门狗）。
   **完整脚本地图（回测/寻优/校验/报告一一对应）见 `FINDINGS.md` §B。**

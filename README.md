@@ -1284,7 +1284,7 @@ scripts/         可直接执行的入口脚本
   build_pos_cap_report.py 仓位上限维度扫描结论报告（2026-10-02，回答「降仓到 3/5 能否提升」）
   build_expert_advice_r4_report.py  专家团优化建议清单 Round 4（2026-10-03）
   build_portfolio_report.py / build_walkforward_report.py / build_news_backtest_report.py  回测报告生成
-  selftest.py             ★ 回归自检（531 项，不联网）
+  selftest.py             ★ 回归自检（574 项，不联网）
 data/            数据落地（daily/ stages/ levels/ intraday/ live/ backtest/）
   news/backfill/  历史回补消息（与实盘 data/news/ 隔离；回测必须显式指定，避免两套口径混用）
   backtest/cache/ 回测缓存（2026-10-03 清理后 **698MB**；曾在 1.3GB，已在 .gitignore；
@@ -2265,7 +2265,7 @@ P2-2（待办回扫）、P2-3②（`heartbeat.jsonl` 入库 —— 核实**已�
 |:--|:--|:--|
 | P0-1 | 结算记录冻结（closed 行封存） | ✅ 已完成（自检锁 7 项） |
 | P0-2 | 告警外推 Agent Mail + 独立看门狗 | ✅ 已完成（自检锁 9 项；邮箱外推待开通） |
-| P1-1 | 上游内容合理性闸门 | ⏳ 待办 |
+| P1-1 | 上游内容合理性闸门 | ✅ 已完成（自检锁 25 项；已接入每日任务第二步） |
 | P1-2 | 冻结覆盖扩展 | ⏳ 待办 |
 | P2-1 | 策略冻结期约定 | ⏳ 待办 |
 | P2-2 | 消息驱动题材发现指标 | ⏳ 待办 |
@@ -2293,6 +2293,33 @@ P2-2（待办回扫）、P2-3②（`heartbeat.jsonl` 入库 —— 核实**已�
 ⇒ **邮件目前仍不可用**（原判断的结论对、理由错）。docstring 已按事实改写为
 「连接器连通 / 邮箱未开通」；主自动化 prompt 本就写成「邮箱未开通则只在回复里高亮，
 不要卡住」⇒ **回复本身即有效告警通道**，邮箱开通后该分支自动生效，脚本无需改动。
+
+**P1-1 落地说明（2026-10-04）**：`scripts/check_data.py` 扩出**上游内容合理性闸门**
+（`--upstream-only`，退出码 1 = 有问题，默认两段都跑）。
+为什么必须有：`scan()` 只校验 `data/daily/*.json` 的 **OHLC**，`smoke.py` 只校验
+theme_pick ↔ playbook 的**跨模块一致性**，**两者都不检查「上游数据本身是否合理」**
+—— 真出过的事故：`ladder_20260930.json` 曾是 **0 涨停**的坏版本
+（文件存在、能解析、字段齐全、**内容无效**），一路穿过所有步骤照常出报告。
+`daily_guard` 解决「**没跑**」，解决不了「**跑了但喂进来的是坏数据**」。
+
+| 类别 | 内容级判据 |
+|:--|:--|
+| `ladder` | `total_limit_up > 0`；且 `sum(limit_count)` / `sum(len(rows))` / `sum(board_distribution)` **三个独立来源**都等于 `total_limit_up` |
+| `news` | 行数 > 0；`dedup_key` 去重比 ≥ `NEWS_DEDUP_MIN_RATIO`(0.5，实测基线 1.000)；无坏行 |
+| `member` | `n_themes > 0` 且 == `len(themes)`；成分总数 > 0；无空概念 |
+| `stages` | `stage` ∈ `STAGE_META`（**同源引用**，不重抄）；`buy_allowed` 与 `STAGE_META` 一致 |
+
+★ 两个实测踩坑（都已加自检锁）：
+1. news 文件名是 ISO `news_2026-09-30.jsonl`，其余是 8 位 `ladder_20260930.json`
+   —— 第一版只认 8 位 ⇒ **news 被全部跳过**却仍显示 ✓（**静默漏检**）。
+2. 必须排除 `.fingerprint` / `.pre-rerun.bak` 旁挂，否则会把备份当正式产物。
+
+★ 职责边界（刻意不重叠，避免假警报）：本闸门**只管内容**；「文件在不在」是
+`daily_guard`（漏跑）与 `check_freshness`（新鲜度）的职责。故 `stages` 这类
+**按需生成**、并非每日产出的产物，在指定日期无文件时标 `[—] 不判` 而非报错
+（实测 `stage_20260930.json` 本就不存在 —— 每日链路只在内存里算 stage，不落盘）。
+★ 已接入每日自动化 `e4f5a7e4` 的**第二步第 3 项**（跑完 ladder+news 后、theme_pick 之前），
+判定与登记规则写在该 prompt 里；`ladder` 不合格 ⇒ `limit_up = fail` 并停止。
 
 **P0-1 落地说明（2026-10-04）**：新增 `datahub/freeze.py::frozen_write_jsonl_locked`
 ——**分片锁定写入**，与 `frozen_write_json`（整文件哈希）刻意不同：
@@ -2388,3 +2415,22 @@ member_snapshot（概念数、成分数 >0）/ stages（`stage` 字段在白名�
 
 **自检** 521 → **531** 项（`_advice_r5_checks()` 8 项 + freeze 文案一致性锁 2 项；
 前者含一条功能锁：报告里的心跳次数必须与 `heartbeat.jsonl` 现算一致）。
+
+### 17.1 「执行全部建议」的进展（2026-10-04）
+
+| 轮次 | 提交 | 内容 | 自检 |
+|:--|:--|:--|:--|
+| P0-1 | `2e3fab3` | 结算记录冻结（分片锁定写入）+ 堵住自锁死陷阱 | 531 → **541** |
+| P0-2 | `c259eae` | 独立看门狗 `--watchdog` + 更正邮箱状态前提 + 新建自动化 `5ad33aa8` | 541 → **550** |
+| P1-1 | 待提交 | 上游内容合理性闸门 + 接入每日自动化第二步 | 550 → **574** |
+
+**回归（P1-1 后）**：`selftest` **574/574**、`smoke` **32/32**、
+`check_data.py` 两段全绿（1517 个日线文件 / 210,621 行 / 0 脏行；
+四类上游产物内容全部通过）。
+
+★ 三项都在实现过程中**当场发现并修掉**一个「只有当它真的跑起来才暴露」的缺陷：
+- P0-1：全 `pending` 日落**空集哈希**会让结算**永远无法前进**（自锁死）——
+  要等首笔真实平仓才暴露，是**最坏的一类 bug**。
+- P0-2：报告说「Agent Mail 已连通、docstring 前提过时」，实测**连接器连通但邮箱未开通**
+  （`not_bound`）—— **纸面推演会得出错误的前提，必须实际调用一次**。
+- P1-1：news 用 ISO 命名，闸门第一版只认 8 位 ⇒ **news 被全部跳过却仍显示 ✓**（静默漏检）。
