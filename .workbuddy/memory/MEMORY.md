@@ -186,6 +186,22 @@
     - ★ 坑③：`.json` 产物**不能**用 `frozen_write_text` —— `seal()`/`check()` 走
       `sha1_of_json_file`（剔除 `generated_at`），text 版是含它的整文件哈希
       ⇒ 口径不一致，`check` 会把每个 `.json` 产物误报成「已漂移」。一律用 json 版。
+31. **★ 策略冻结期：零实盘样本下不许再调策略参数**（2026-10-04，Round 5 P2-1）：
+    Round 1~5 的优化**全部依据回测**，线上至今 `n_closed = 0`。
+    在零实盘样本下继续调参，正是本项目**自己已用数据证明过**的危险动作
+    （反复重选是负贡献 / 网格扩容涌现假冠军 / 不存在最优几何）
+    ⇒ 继续回测调参的期望收益**不是「可能有帮助」而是「已知有害」**。
+    - 阈值 `SAMPLE_TARGET = 20`（人工风险偏好，**不是**拟合参数；
+      依据主路径 100 笔/666 交易日 ≈ 每 6.6 交易日 1 笔 ⇒ 约 4~5 个月）。
+    - ✅ 允许：修 bug / 加校验告警冻结 / 补文档自检 / 性能与可维护性 /
+      **口径对齐（不改数值）** / 新增**信息类**指标（不参与选股排序）。
+    - ❌ 不许：改选股规则、**几何**（`6.0/6.0/120` 是定稿值不是待调参数）、
+      池只数（1）、仓位档位（10）、题材发现阈值。
+      例外：实盘样本已指出方向错 ⇒ 可改，但必须写清依据是实盘。
+    - 进度由 `daily_guard --check` 每日输出（读 `data/live/settlement.jsonl`，
+      按 `details[].status=="closed"` **逐条**计数，不读各日自述的 `n_closed`；
+      读不到 ⇒ 记 0，**fail-closed**）。详见 README §18。
+      ★ 20 笔统计功效**很低**（16 个观测就能让名次翻转）⇒ 达标后也只能做方向性判断。
 
 ## 3. 交付约定
 
@@ -244,7 +260,7 @@
 - 编排 `engine/theme_pick.py`；买卖点 `quant/screen/levels.py`；可执行层 `scripts/build_playbook.py`；
   新鲜度 `scripts/check_freshness.py`；**内容冻结** `datahub/freeze.py`（整文件 `frozen_write_json`
   / 分片锁定 `frozen_write_jsonl_locked` / 覆盖 10 类产物 + `daily_guard` 判据 D 查漂移）；
-  自检 `scripts/selftest.py`（597 项）+ `scripts/smoke.py`（32 项）；
+  自检 `scripts/selftest.py`（607 项）+ `scripts/smoke.py`（32 项）；
   数据体检 `scripts/check_data.py`（OHLC + **上游内容闸门** `--upstream-only`）；
   闭环 `scripts/settle_playbook.py` / `scripts/snapshot_members.py` / `scripts/daily_guard.py`
   （`--check` 本轮健康 + `--watchdog` 独立看门狗）。

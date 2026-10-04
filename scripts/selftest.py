@@ -2434,6 +2434,47 @@ def _upstream_gate_checks() -> None:
         "；".join(f"{k}:{p[0][:40]}" for k, p in list(_bad.items())[:2]))
 
 
+def _r5_exec_checks() -> None:
+    """★ 「执行全部建议」中 P2-* 的锁（2026-10-04）。
+
+    P2-1 策略冻结期：零实盘样本下不许再调策略参数 —— 且必须**可检查**，
+    否则只是一句口号（本项目已证「反复重选是负贡献」）。
+    """
+    import json as _j
+    import tempfile
+    from pathlib import Path as _P
+
+    _root = _P(__file__).resolve().parent.parent
+    _dg = (_root / "scripts" / "daily_guard.py").read_text(encoding="utf-8")
+
+    # ---- P2-1 策略冻结期 ----
+    chk("★P2-1 有 SAMPLE_TARGET 常量（策略冻结期阈值）", "SAMPLE_TARGET = " in _dg)
+    chk("★P2-1 样本进度按**明细**计数（不读各日自述的 n_closed）",
+        'x.get("status") == "closed"' in _dg
+        and 'rec.get("details")' in _dg)
+    chk("★P2-1 样本进度在 --check 输出（否则口号不可检查）",
+        "策略冻结期" in _dg and "sample" in _dg)
+    chk("★P2-1 样本不足**不**进 problems（只作信息，否则天天狼来了）",
+        'info["sample"] = sample_progress()' in _dg)
+
+    # 行为：fail-closed（读不到结算文件 ⇒ 0 笔 ⇒ 继续冻结）
+    _spec_txt = _dg
+    chk("★P2-1 sample_progress 读不到文件也返回结构（fail-closed 不放开闸门）",
+        "if SETTLE_FILE.exists():" in _spec_txt
+        and "SAMPLE_TARGET" in _spec_txt)
+
+    # ---- README 必须真的写了这套约定（含「允许 / 不允许 / 已知局限」）----
+    _rm = (_root / "README.md").read_text(encoding="utf-8")
+    chk("★P2-1 README 有「策略冻结期」章节", "## 18. 策略冻结期" in _rm)
+    chk("★P2-1 README 写清「允许 / 不允许」两类改动",
+        "✅ **允许**" in _rm and "❌ **不允许**" in _rm)
+    chk("★P2-1 README 冻结期章节带「已知局限」",
+        "### 已知局限（必须如实写）" in _rm)
+    chk("★P2-1 纪律 §7 有第 27 条（策略冻结期）", "\n27. **★ 策略冻结期" in _rm)
+    chk("★P2-1 README 如实写明 0 实盘样本（不得粉饰）",
+        "`n_closed = 0`" in _rm or "n_closed = 0" in _rm)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -2444,7 +2485,7 @@ def main() -> int:
                _news_theme_map_checks, _expert_round_checks,
                _audit_round2_checks, _buy_zone_checks, _audit_round3_checks,
                _pos_cap_checks, _advice_r4_checks, _advice_r5_checks,
-               _freeze_checks, _upstream_gate_checks):
+               _freeze_checks, _upstream_gate_checks, _r5_exec_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

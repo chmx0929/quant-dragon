@@ -106,6 +106,44 @@ REQUIRED_STEPS = ("limit_up", "theme_pick", "playbook", "settle", "snapshot", "s
 
 _STATUS_CN = {"ok": "成功", "fail": "失败", "skip": "跳过（已说明原因）"}
 
+#: ★ 策略冻结期阈值（P2-1，2026-10-04）—— 已平仓的**实盘/影子盘**样本达到该笔数前，
+#:   只允许「工程与监控类」改动，不许再调选股规则 / 几何 / 池只数 / 仓位档位。
+#:   ★ 这是**人工风险偏好**，不是拟合出来的参数（本项目已证：网格扩容会涌现假冠军）。
+#:   为何是 20：主路径回测 100 笔 / 666 个交易日 ≈ 每 6.6 个交易日 1 笔
+#:   ⇒ 20 笔约需 4~5 个月。够长到能看出「实盘是否与回测同向」，
+#:   又不至于长到让监控与修 bug 都被迫停摆。可按用户风险偏好调整。
+SAMPLE_TARGET = 20
+#: 结算文件（读每日已平仓笔数，用于样本进度）
+SETTLE_FILE = DATA_DIR / "live" / "settlement.jsonl"
+
+
+def sample_progress() -> dict:
+    """★ 策略冻结期的**样本进度**（P2-1）：已平仓明细笔数 / `SAMPLE_TARGET`。
+
+    读 `data/live/settlement.jsonl`，按 `details[].status == "closed"` 计数
+    （**不是**读 `n_closed` 字段本身 —— 那是各日自述值，逐日累加口径可能与明细不符；
+    明细是事实，自述是摘要，事实优先）。
+
+    边界：文件缺失 / 解析失败一律返回 `n_closed=0`（样本不足 ⇒ 冻结继续），
+    **fail-closed**：宁可多冻结，不可因读不到就把闸门放开。
+    """
+    n = 0
+    days = 0
+    if SETTLE_FILE.exists():
+        for ln in SETTLE_FILE.read_text(encoding="utf-8").splitlines():
+            if not ln.strip():
+                continue
+            try:
+                rec = json.loads(ln)
+            except json.JSONDecodeError:
+                continue
+            days += 1
+            n += sum(1 for x in (rec.get("details") or [])
+                     if isinstance(x, dict) and x.get("status") == "closed")
+    return {"n_closed": n, "target": SAMPLE_TARGET, "settle_days": days,
+            "frozen": n < SAMPLE_TARGET,
+            "remaining": max(0, SAMPLE_TARGET - n)}
+
 
 def _now() -> datetime:
     return datetime.now().replace(microsecond=0)
@@ -252,6 +290,10 @@ def check(max_silence_hours: float, with_freeze: bool = True
         fz_probs, freeze_info = _freeze_drift()
         problems.extend(fz_probs)
     info["freeze"] = freeze_info
+
+    # ★ 策略冻结期样本进度（P2-1）—— 只作**信息**输出，**不**进 problems：
+    #   样本不足是**预期状态**而非故障；把它做成告警只会天天响（狼来了）。
+    info["sample"] = sample_progress()
     return (not problems), problems, info
 
 
@@ -393,9 +435,13 @@ def main() -> int:
     ok, problems, info = check(args.max_silence_hours)
     if ok:
         _fz = info.get("freeze") or {}
+        _sp = info.get("sample") or {}
+        _freeze_txt = (f"策略冻结期：实盘样本 {_sp.get('n_closed')}/{_sp.get('target')}"
+                       f"（{'仍冻结，只做工程与监控改动' if _sp.get('frozen') else '已达标，可评估策略改动'}）")
         print(f"[guard] ✓ 本轮健康（{info['n_steps']} 步全非 fail，无漏跑；"
               f"距上次健康运行 {info['silence_hours']}h；"
               f"冻结产物 {_fz.get('n_freeze_files', '?')} 个 / 漂移 {_fz.get('n_drifted', '?')} 个）")
+        print(f"[guard] {_freeze_txt}")
         if ALERTS.exists():
             ALERTS.unlink()  # 恢复正常就清掉旧告警，避免狼来了
         print("ALERT_NEEDED=0")
