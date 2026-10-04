@@ -1952,6 +1952,40 @@ def _advice_r4_checks() -> None:
         chk("建议清单报告·末尾声明『不构成投资建议』", "不构成投资建议" in _rt)
 
 
+def _advice_r5_checks() -> None:
+    """专家团 Round 5 建议清单（2026-10-04）—— 锁住「运行态」结论。
+
+    与 Round 4 的差别：本轮从**运行态**取证（heartbeat / settlement / 冻结覆盖 /
+    脚本清单），所以锁的重点是「报告引用的运行态数字必须**现算**」——
+    心跳一变、结算一推进，硬编码的数字就会变成假证据（纪律 22 那一类陷阱）。
+    """
+    _sc = ROOT / "scripts" / "build_expert_advice_r5_report.py"
+    if _sc.exists():
+        _t = _sc.read_text(encoding="utf-8")
+        chk("★建议清单R5·渲染后断言无残留 `**`", '"**" not in body' in _t)
+        chk("★建议清单R5·有 None 泄漏守卫", ">None<" in _t and "None%" in _t)
+        chk("★建议清单R5·心跳/结算数字现算（不得硬编码运行次数与笔数）",
+            "heartbeat.jsonl" in _t and "settlement.jsonl" in _t
+            and "n_runs" in _t and "n_closed" in _t)
+        chk("★建议清单R5·冻结覆盖从 sidecar 现算（不得写死份数）",
+            '"*.fingerprint"' in _t)
+    _rf = ROOT / "reports" / "expert-advice-round5-20261004.html"
+    if _rf.exists():
+        _rt = _rf.read_text(encoding="utf-8")
+        chk("★建议清单R5·交付件无残留星号", "**" not in _rt)
+        chk("★建议清单R5·含「已知局限」章节", "已知局限" in _rt)
+        chk("★建议清单R5·登记两条 P0（结算未冻结 / 监测盲区）",
+            "实盘检验记录未受冻结保护" in _rt and "无人值守的监测盲区" in _rt)
+
+    # ---- 功能锁：报告里的心跳次数必须与 heartbeat.jsonl 现算一致 ----
+    _hb = ROOT / "data" / "live" / "heartbeat.jsonl"
+    if _rf.exists() and _hb.exists():
+        _n = sum(1 for ln in _hb.read_text(encoding="utf-8").splitlines()
+                 if ln.strip() and '"run_begin"' in ln)
+        chk("★建议清单R5·报告心跳次数与 heartbeat.jsonl 现算一致",
+            f"心跳只有 <b>{_n} 次</b>" in _rt, f"心跳 {_n} 次")
+
+
 def _freeze_checks() -> None:
     """★ P0-2（2026-10-03）派生物内容冻结。
 
@@ -1999,7 +2033,14 @@ def _freeze_checks() -> None:
         chk("★freeze·跨日改写被拒绝，且磁盘旧内容保留",
             s3 in F.REFUSED_STATUSES and _json.loads(t.read_text(encoding="utf-8"))["a"] == 1,
             s3)
-        s4, _ = F.frozen_write_json(t, {"a": 2}, label="t", artifact_date="20261003")
+        # ★ 「当日」必须**动态取**，不能写死日期。
+        #   2026-10-04 实测：原写法硬编码 "20261003"，隔天它就成了「过去日」，
+        #   被封存判据 `artifact_date < today` 判成跨日改写 ⇒ 本条**必然误报 FAIL**。
+        #   （这正是纪律 13「不许硬编码日期」在**测试**里的翻版 ——
+        #    测试同样只能有一个日期来源，就是系统时钟。）
+        from datetime import datetime as _dt
+        _today = _dt.now().strftime("%Y%m%d")
+        s4, _ = F.frozen_write_json(t, {"a": 2}, label="t", artifact_date=_today)
         chk("freeze·当日改写放行（当天重跑是流水线的正常用法）",
             s4 == F.STATUS_OVERWRITTEN, s4)
         s5, _ = F.frozen_write_json(t, {"a": 3}, label="t",
@@ -2015,7 +2056,7 @@ def _freeze_checks() -> None:
             F.read_fingerprint(t2) is not None)
         # 追加型：跨日拒绝
         j = Path(td) / "n.jsonl"
-        F.frozen_append_lines(j, ["x\n"], label="t", artifact_date="20261003")
+        F.frozen_append_lines(j, ["x\n"], label="t", artifact_date=_today)
         st, _ = F.frozen_append_lines(j, ["y\n"], label="t", artifact_date="20260930")
         chk("★freeze·已封存日期拒绝追加（补消息 = 改写历史输入）",
             st in F.REFUSED_STATUSES
@@ -2044,6 +2085,18 @@ def _freeze_checks() -> None:
             "isdigit()" in _s and ("len(s) == 8" in _s or "[:8].isdigit()" in _s
                                    or "isdigit()" in _s),
             pat)
+    # ★ 文案一致性（2026-10-04 实测踩坑）：报告里提示的 sidecar 路径曾写成
+    #   `xxx.json.fingerprint.json`（改名前的旧后缀），**改名后文案没跟着改** ——
+    #   结果报告把用户指向一个根本不存在的文件。提示文案必须与 SUFFIX 同源。
+    _bp = _root / "scripts" / "build_playbook.py"
+    if _bp.exists():
+        _bt = _bp.read_text(encoding="utf-8")
+        chk("★freeze·报告提示的 sidecar 后缀与 SUFFIX 同源（不得写回 .fingerprint.json）",
+            ".fingerprint.json" not in _bt and f"{F.SUFFIX}</code>" in _bt, F.SUFFIX)
+    _fz = _root / "datahub" / "freeze.py"
+    if _fz.exists():
+        chk("★freeze·模块 docstring 的 sidecar 后缀说明已更新",
+            "<artifact>.fingerprint.json" not in _fz.read_text(encoding="utf-8"))
     for rel, api in (("quant/limit_up/engine.py", "frozen_write_json"),
                      ("engine/theme_pick.py", "frozen_write_json"),
                      ("quant/news/pipeline.py", "frozen_append_lines"),
@@ -2083,7 +2136,8 @@ def main() -> int:
                _plan_parity_checks, _playbook_checks, _freshness_checks,
                _news_theme_map_checks, _expert_round_checks,
                _audit_round2_checks, _buy_zone_checks, _audit_round3_checks,
-               _pos_cap_checks, _advice_r4_checks, _freeze_checks):
+               _pos_cap_checks, _advice_r4_checks, _advice_r5_checks,
+               _freeze_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

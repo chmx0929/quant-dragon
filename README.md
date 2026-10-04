@@ -1284,7 +1284,7 @@ scripts/         可直接执行的入口脚本
   build_pos_cap_report.py 仓位上限维度扫描结论报告（2026-10-02，回答「降仓到 3/5 能否提升」）
   build_expert_advice_r4_report.py  专家团优化建议清单 Round 4（2026-10-03）
   build_portfolio_report.py / build_walkforward_report.py / build_news_backtest_report.py  回测报告生成
-  selftest.py             ★ 回归自检（521 项，不联网）
+  selftest.py             ★ 回归自检（531 项，不联网）
 data/            数据落地（daily/ stages/ levels/ intraday/ live/ backtest/）
   news/backfill/  历史回补消息（与实盘 data/news/ 隔离；回测必须显式指定，避免两套口径混用）
   backtest/cache/ 回测缓存（2026-10-03 清理后 **698MB**；曾在 1.3GB，已在 .gitignore；
@@ -1590,6 +1590,20 @@ E:/anaconda3/python.exe scripts/check_data.py --fix
     这类通配会把 `xxx.json.fingerprint.json` 一起吞掉，实测 `scripts/smoke.py`
     真的把指纹文件当成了产物（整轮断言对空跑），`settle_playbook` 也会取错。
     **派生物污染下游**与「静默改写」是同一类失效，命名与通配都要防。
+25. **★ 删除已入库的报告/产物前，必须先查引用**（2026-10-03）：
+    至少两条 —— `grep -rl <文件名> --include=*.py`（脚本硬引用）+ 查 README 提及。
+    实测「长得很像旧报告」的文件可能是**活产线**：`live-action-20260930.html` 是
+    `scripts/live_today.py` → `build_live_report.py` 链路的输出（README 提及该链路 7 次）、
+    `intraday-and-backtest-20260930.html` 被 README 提及 2 次 ⇒ 两者初判「被取代」，
+    实为在用。**判据是「产出它的脚本还在不在、README 还提不提」，不是「日期旧不旧」。**
+    另：`reports/theme_pick_*.json` / `playbook_*.json` 是冻结体系的输入/产物，
+    连同 `.fingerprint` sidecar **一律不得删**。
+26. **★ 测试里的日期也必须动态取，不得硬编码**（2026-10-04）：
+    纪律 13（CLI 不许硬编码 `--date` 默认值）在**测试**里的翻版 —— 测试同样只能有
+    一个日期来源，就是系统时钟。实测 `selftest.py` 的「freeze·当日改写放行」曾写
+    `artifact_date="20261003"` 当「当日」，**隔天它就成了过去日**，
+    被 `artifact_date < today` 的封存判据判成跨日改写 ⇒ 本条**必然误报 FAIL**。
+    凡是要与 `datetime.now()` 比较的测试，**两侧必须取自同一个时钟**。
 
 ---
 
@@ -2166,7 +2180,7 @@ P0-1 挂单池抽样 10 项、freeze 冻结语义与接线 19 项、sidecar 命�
 
 ---
 
-## 16. Round 5：待办收拢、冗余清理与剩余建议清单（2026-10-03 晚）
+## 16. 运维记录：待办收拢与冗余清理（2026-10-03 晚）
 
 ### 16.1 待办收拢（TaskList 59 项全部 completed）
 
@@ -2230,3 +2244,96 @@ P2-2（待办回扫）、P2-3②（`heartbeat.jsonl` 入库 —— 核实**已�
    挪动时须逐块回测对齐。
 4. **README §9 遗留** —— P3-14（ATR 止损进 walk-forward 复测）、P3-15（`stage.py` 批量预取）、
    P3-16（`scripts/` 按用途分目录）。
+
+---
+
+## 17. 专家团优化建议 Round 5（2026-10-04）
+
+> **与 Round 4 的区别**：Round 4 从「线上 vs 回测**口径**」切入（比对两份 JSON 找差异）；
+> 本轮从**运行态**切入 —— 直接读 `data/live/heartbeat.jsonl`、`settlement.jsonl`、
+> `.fingerprint` sidecar 与 `scripts/` 清单。因此本轮问题**全部**是
+> 「系统已建成、但从未在交易日真正跑起来」才暴露出来的，不是纸面推演。
+> 报告 `reports/expert-advice-round5-20261004.html`；
+> 脚本 `scripts/build_expert_advice_r5_report.py`（数字全现算，纪律 22）。
+
+**P0-1 实盘检验记录未受冻结保护。** `scripts/settle_playbook.py:220` 每次
+`SETTLE_FILE.write_text(...)` **整体重写** `data/live/settlement.jsonl`，
+而它**不在** P0-2 的 5 类冻结目标里。文件名后缀 `.jsonl` 暗示 append-only，
+实际语义是「按 `playbook_date` 覆盖同一行」⇒ 一条已 `closed`（已有真实盈亏）的记录
+会在后续任何一次重跑中被**静默改写**。而这是**整个项目唯一的实盘检验证据** ——
+回测可以重跑，实盘不能。
+→ 修法：按 `(playbook_date, ts_code)` 粒度冻结，`closed` 行写入即封存、
+`pending/open` 允许随行情推进；复用 `datahub/freeze.py`，不引入第二套机制。
+
+**P0-2 无人值守的监测盲区。** `heartbeat.jsonl` 只有 **1 次**运行记录
+（`run_id=20261002T091046`），`ALERTS.md` **从未生成**。
+`daily_guard --check` 的三条判据（步骤无 fail / 必跑步骤齐全 / 未超静默阈值）方向都对，
+但**全部依赖有人来调用它**，而它自己被设计成由**同一个自动化**在结尾调用 ⇒
+自动化被停用 / 机器关机 / 一整轮中断时，**没有任何代码路径会报警**。
+★ `daily_guard` 的 docstring 写着「本机 Agent 邮箱当前未开通」——
+**该前提已过时**：本会话 Agent Mail 连接器是连通的。
+→ 修法：① 判定需告警时把 `ALERT:` 行经 Agent Mail 推送；② 另建**独立的**看门狗自动化，
+只读 `heartbeat.json` 的 `updated_at`。独立性是关键 —— 主流水线整体挂掉时，
+只有「另一个任务」才可能发现。
+
+**P1-1 上游数据没有内容合理性闸门。** `check_data.py` 只校验 `data/daily/*.json`（1517 个）
+的 OHLC；`smoke.py` 校验的是 theme_pick ↔ playbook 的**跨模块一致性**。
+**两者都不检查「上游数据本身是否合理」** —— 而这正是真出过的事故：
+`ladder_20260930.json` 曾是 **0 涨停**的坏版本（文件存在、能解析、字段齐全、内容无效），
+一路穿过所有步骤照常出报告。`daily_guard` 解决的是「**没跑**」，
+解决不了「**跑了但喂进来的是坏数据**」。
+→ 修法：给 ladder（涨停数 >0）/ news（条数 >0、去重比 ≥ 阈值）/
+member_snapshot（概念数、成分数 >0）/ stages（`stage` 字段在白名单内）各加内容级断言。
+
+**P1-2 冻结覆盖不全。** 仍暴露在外：`data/stages/stage_*.json`、`data/levels/*.json`、
+`data/concepts/zhongjun_*.json`、`data/live/live_*.json`。
+→ 修法：补进 `DEFAULT_TARGETS` + `python -m datahub.freeze --seal-scan` 补封即可。
+⚠️ `live_*.json` 是**盘中**产物、天然随交易时段更新，应比照 `news` 走「追加型」，
+**不能**照搬「整文件拒绝」。
+
+**P2-1 零实盘样本下已经做了 5 轮优化。** 结算显示 `n_closed = 0`、`n_pending = 5`
+（执行日 20261008），计划书只落盘过 **1 个交易日**。而 Round 1~4 的优化全部依据回测 ——
+在零实盘样本下继续调参，正是本项目自己已经证明过的危险动作
+（「反复重选是负贡献」「网格扩容会涌现假冠军」）。
+→ 建议设**策略冻结期**：积累到 N 笔实盘/影子盘样本前，只做工程与监控类改动。
+
+**P2-2 消息驱动的价值指标可能选错（与用户初衷直接相关）。** 初衷是
+「**因为政策/利好触发选股**」，但已有 A/B 实测是**用收益做指标**（6 配置 Δ 4 正 2 负、
+无单调性 ⇒ 无统计证据）。可消息的价值本来就不该体现在**同样持有期的收益**上，
+而该体现在「**更早发现题材**」。
+→ 建议换指标：① 消息路径**独家率先发现**的题材占比；② 两路径发现同一题材的**天数差**分布；
+③ 消息题材在「启动期」被选中的比例。三者都能复用 `backtest_news_driven.py`
+已采集的双路径题材集合，**不需要新数据、不需要重跑回测**。
+⚠️ 这样得到的是**题材发现能力**的结论，**不能**当收益证明；若测出不领先，
+正确做法是如实记录「消息未带来题材发现优势」。
+
+**P2-3 `scripts/` 里 46 个脚本没有「活性」标注。** 本次做冗余清理时，
+靠人工 grep 引用才挡下两起误删。→ 建议加一行头部标记
+（`# STATUS: active | historical`）或建 `scripts/README.md` 清单。
+不改任何逻辑，但能让「能不能删」变成可查询的问题。
+
+### ★ 顺带修掉两个真 bug（都是重跑/运行态才暴露的）
+
+**① 测试里的日期硬编码 —— 会让自检必然误报**
+
+`selftest.py` 的断言「freeze·当日改写放行」用 `artifact_date="20261003"` 当作「当日」——
+**隔天它就变成了过去日**，被 `artifact_date < today` 的封存判据判成跨日改写
+⇒ 本条**必然误报 FAIL**（2026-10-04 实测确认）。
+已改为从系统时钟现取（`datetime.now().strftime("%Y%m%d")`）。
+这是纪律 13「不许硬编码日期」在**测试**里的翻版 ——
+测试同样只能有一个日期来源，就是系统时钟。纪律已补为 §7 第 26 条
+（同批新增第 25 条「删除已入库产物前必查引用」）。
+
+**② 报告文案指向一个不存在的文件 —— 改名没同步文案**
+
+`build_playbook` 的「交付件溯源」块里写着，重写流水记录在
+`reports/playbook_<date>.json.fingerprint.json` —— 这是 P0-2 **改名前的旧后缀**。
+侧车文件早已改成 `.fingerprint`（**正因为** `.json` 结尾会被 `playbook_*.json` 这类
+通配吞掉，才特意去掉的），但**报告里的提示文案没跟着改** ⇒
+报告把用户指向一个根本不存在的路径。
+本次是重跑计划书、比对 diff 时才发现的（又一类「只有运行态才暴露」的问题）。
+已修 `build_playbook.py` 文案 + `datahub/freeze.py` 的模块 docstring，
+并加自检锁：`build_playbook` 提示的后缀必须与 `freeze.SUFFIX` 逐字一致。
+
+**自检** 521 → **531** 项（`_advice_r5_checks()` 8 项 + freeze 文案一致性锁 2 项；
+前者含一条功能锁：报告里的心跳次数必须与 `heartbeat.jsonl` 现算一致）。

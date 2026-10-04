@@ -71,7 +71,7 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
     <span><b>环境档位</b> 防守</span>
     <span><b>最多并发</b> 10 笔</span>
     <span><b>总仓位上限</b> 50%</span>
-    <span><b>生成</b> 2026-10-03T15:46:37</span>
+    <span><b>生成</b> 2026-10-04T09:41:49</span>
   </div>
 </header>
 
@@ -82,7 +82,7 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
 每笔下多少、什么情况不下单 —— 这些是可以照着执行的；<b>收益预期不可以</b>。
 </div>
 
-<div class="note"><span class="t">交付件溯源</span>首次交付 <b>2026-10-03T15:46:25</b>　本次生成 <b>2026-10-03T15:46:37</b>　输入指纹 <code>aeb7dc16a0b12d39…</code><br>输入内容哈希（前 12 位）：<span><b>ladder</b> 6f0b439c3b4a</span><span><b>member_snapshot</b> 6f8bf00fa8d5</span><span><b>news</b> 63e9b6b2a55c</span><span><b>theme_pick</b> c67ba7ac6e2c</span><br>口径开关：<span class="mono">env_policy=attack:20x100/defend:10x50/neutral:14x70、env_stale_max_days=15、exit_rule=tp1_full、holiday_gap_days=5、include_strong=False、live_geom=tp6/stop6·120日、per_theme=1、risk_per_trade_pct=1.0</span><br><b style="color:#d29922">本日计划书已被重写 1 次</b>（每次重写都记在 <code>data/freeze/conflicts.jsonl</code> 与 <code>reports/playbook_20260930.json.fingerprint.json</code>）。<b>若你已按早先那一版下过单，以早先那一版为准。</b><br><span class="mono" style="color:#6e7681">哈希已剔除 <code>generated_at</code> —— 否则每次重跑都会「看起来变了」。输入指纹不同 ⇒ 这是另一份计划，不是同一份的重算。</span></div>
+<div class="note"><span class="t">交付件溯源</span>首次交付 <b>2026-10-03T15:46:25</b>　本次生成 <b>2026-10-04T09:41:49</b>　输入指纹 <code>aeb7dc16a0b12d39…</code><br>输入内容哈希（前 12 位）：<span><b>ladder</b> 6f0b439c3b4a</span><span><b>member_snapshot</b> 6f8bf00fa8d5</span><span><b>news</b> 63e9b6b2a55c</span><span><b>theme_pick</b> c67ba7ac6e2c</span><br>口径开关：<span class="mono">env_policy=attack:20x100/defend:10x50/neutral:14x70、env_stale_max_days=15、exit_rule=tp1_full、holiday_gap_days=5、include_strong=False、live_geom=tp6/stop6·120日、per_theme=1、risk_per_trade_pct=1.0</span><br><b style="color:#d29922">本日计划书已被重写 1 次</b>（每次重写都记在 <code>data/freeze/conflicts.jsonl</code> 与 <code>reports/playbook_20260930.json.fingerprint</code>）。<b>若你已按早先那一版下过单，以早先那一版为准。</b><br><span class="mono" style="color:#6e7681">哈希已剔除 <code>generated_at</code> —— 否则每次重跑都会「看起来变了」。输入指纹不同 ⇒ 这是另一份计划，不是同一份的重算。</span></div>
 
 <h2>零、动作摘要 <span class="en">do this</span></h2>
 <div class="grid g4"><div class="card"><div class="k">环境档位</div><div class="v">防守</div><div class="d">最多并发 <b>10</b> 笔、总仓位上限 <b>50%</b>。触发的防守条件：上证空头排列、长假休市 ≥ 5 天。</div></div><div class="card"><div class="k">可下单标的</div><div class="v">5 只</div><div class="d">清单共 5 只过闸门。<b>当前为「不考虑本金」口径（--capital 0，默认）</b>：只给价位与风险/收益距离，不输出股数与金额，故不显示「放不下 / 放得下」。</div></div><div class="card"><div class="k">清单目标仓位</div><div class="v">22%</div><div class="d">档位上限 50%；单笔权重上限 5%，按<b>目标权重</b>合计 22%（与本金无关）。</div></div><div class="card"><div class="k">最坏情况亏损</div><div class="v">单笔 ≤26.4%</div><div class="d">不考虑本金 ⇒ 无金额口径。上表每行的「止损距离」即买入到止损占买入价的比例（最大 26.4%）；止损距离越小，同样风险预算能放的仓位越大。</div></div></div>
@@ -208,7 +208,7 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
 </div>
 
 <footer>
-  <span>quant-dragon · 交易计划书 · 数据日 20260930 · 生成 2026-10-03T15:46:37</span>
+  <span>quant-dragon · 交易计划书 · 数据日 20260930 · 生成 2026-10-04T09:41:49</span>
   <span>本页所有价位是<b>风险预算</b>，不是价格预测。不构成投资建议。</span>
 </footer>
 </div></body></html>

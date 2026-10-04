@@ -24,7 +24,8 @@
 
 做法
 ----
-每写一个派生文件，就在旁边落一份 sidecar 指纹 `<artifact>.fingerprint.json`：
+每写一个派生文件，就在旁边落一份 sidecar 指纹 `<artifact>.fingerprint`
+（★ 后缀**不带** `.json` —— 见下方常量的说明：`.json` 结尾会被通配吞掉）：
 
     {"label": ..., "artifact": ..., "sha1": ..., "bytes": ...,
      "written_at": ..., "first_written_at": ..., "restatements": N}

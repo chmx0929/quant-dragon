@@ -133,6 +133,11 @@
     **判据是「产出它的脚本还在不在、README 还提不提」，不是「日期旧不旧」。**
     另：`reports/theme_pick_*.json` / `playbook_*.json` 是 P0-2 冻结体系的**输入/产物**，
     连同 `.fingerprint` sidecar **一律不得删**。
+27. **★ 测试里的日期也必须动态取**（2026-10-04）：纪律 13 在**测试**里的翻版 ——
+    测试同样只能有一个日期来源，就是系统时钟。实测 `selftest.py` 的
+    「freeze·当日改写放行」曾写 `artifact_date="20261003"` 当「当日」，
+    **隔天即成都过去日**，被 `artifact_date < today` 判成跨日改写 ⇒ **必然误报 FAIL**。
+    凡与 `datetime.now()` 比较的测试，**两侧必须取自同一个时钟**。
 
 ## 3. 交付约定
 
@@ -147,7 +152,7 @@
   报告文案与 smoke 共用同一判据；`orders.rows` 不动（结算与回测不受影响）。
   **汇报必须说明「按止损距离升序取前 `budget.keep_n` 只，其余标『超并发上限·放弃』」。**
 - 出报告前跑 `scripts/check_freshness.py`；交付前 `present_files`；改任何模块后跑
-  `scripts/selftest.py`（当前 **521 项**）+ `scripts/smoke.py --date <date>`（**32 项**，端到端；
+  `scripts/selftest.py`（当前 **531 项**）+ `scripts/smoke.py --date <date>`（**32 项**，端到端；
   ⚠️ 项数会随数据浮动：有一条断言只在清单超并发上限时触发）。
 - ★ **计划书带「交付件溯源」块**（P0-2）：`input_fingerprint`（ladder/theme_pick/news/
   member_snapshot 四类内容哈希 + 口径开关）、`delivered_at`（**首次**交付时间）、`restatements`
@@ -190,6 +195,6 @@
 
 - 编排 `engine/theme_pick.py`；买卖点 `quant/screen/levels.py`；可执行层 `scripts/build_playbook.py`；
   新鲜度 `scripts/check_freshness.py`；**内容冻结** `datahub/freeze.py`；
-  自检 `scripts/selftest.py`（521 项）+ `scripts/smoke.py`（32 项）；
+  自检 `scripts/selftest.py`（531 项）+ `scripts/smoke.py`（32 项）；
   闭环 `scripts/settle_playbook.py` / `scripts/snapshot_members.py` / `scripts/daily_guard.py`。
   **完整脚本地图（回测/寻优/校验/报告一一对应）见 `FINDINGS.md` §B。**

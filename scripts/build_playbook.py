@@ -475,7 +475,7 @@ def _fmt_provenance(d: dict) -> str:
     if n_re > 0:
         re_note = (f'<b style="color:#d29922">本日计划书已被重写 {n_re} 次</b>'
                    f'（每次重写都记在 <code>data/freeze/conflicts.jsonl</code> 与 '
-                   f'<code>reports/playbook_{d.get("date")}.json.fingerprint.json</code>）。'
+                   f'<code>reports/playbook_{d.get("date")}.json.fingerprint</code>）。'
                    f'<b>若你已按早先那一版下过单，以早先那一版为准。</b>')
     else:
         re_note = '本日计划书自首次交付起<b>未被重写</b>。'

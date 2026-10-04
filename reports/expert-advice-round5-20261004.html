@@ -1,0 +1,200 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>专家团优化建议 · Round 5 · 20261004</title><style>
+:root{--bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;--line:#30363d;--fg:#e6edf3;
+--fg2:#8b949e;--fg3:#6e7681;--red:#f85149;--green:#3fb950;--amber:#d29922;
+--blue:#58a6ff;--purple:#bc8cff;--cyan:#39c5cf}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 28px 80px}
+header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px}
+.kicker{font-size:12px;letter-spacing:.18em;color:var(--amber);text-transform:uppercase;margin-bottom:10px;font-weight:600}
+h1{font-size:29px;font-weight:700;letter-spacing:-.5px;margin-bottom:12px}
+.sub{color:var(--fg2)}
+.meta{margin-top:16px;display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg3)}
+.meta b{color:var(--fg2);font-weight:500}
+h2{font-size:19px;font-weight:650;margin:48px 0 8px;padding-left:12px;border-left:3px solid var(--amber)}
+h2 .en{font-size:12px;color:var(--fg3);font-weight:400;margin-left:10px}
+.lead{color:var(--fg2);margin:10px 0 20px;padding-left:15px}
+h3{font-size:15px;font-weight:600;margin:26px 0 12px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card .k{font-size:11px;color:var(--fg3);letter-spacing:.1em;margin-bottom:8px}
+.card .v{font-size:25px;font-weight:700;font-family:"SF Mono",Consolas,monospace;letter-spacing:-1px}
+.card .d{font-size:12px;color:var(--fg2);margin-top:6px;line-height:1.6}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+th{background:var(--bg3);color:var(--fg2);font-weight:600;text-align:left;padding:10px 12px;
+border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid #21262d;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#161b22}
+.mono{font-family:"SF Mono",Consolas,monospace;font-size:11.5px}
+.num{text-align:right;font-family:"SF Mono",Consolas,monospace}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.p-ok{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.35)}
+.p-bad{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.35)}
+.p-warn{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.35)}
+.p-info{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.35)}
+.p-mute{background:rgba(110,118,129,.15);color:var(--fg2);border:1px solid var(--line)}
+.p-purple{background:rgba(188,140,255,.15);color:var(--purple);border:1px solid rgba(188,140,255,.35)}
+.note{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--blue);
+border-radius:8px;padding:14px 18px;margin:18px 0;color:var(--fg2);font-size:13px}
+.note.good{border-left-color:var(--green)}.note.warnc{border-left-color:var(--amber)}
+.note.hot{border-left-color:var(--red)}.note.purple{border-left-color:var(--purple)}
+.note b{color:var(--fg)}.note .t{display:block;color:var(--fg);font-weight:600;margin-bottom:6px}
+code{background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:"SF Mono",Consolas,monospace;
+font-size:11.5px;color:var(--cyan);border:1px solid var(--line)}
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);
+color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.hl-red{color:var(--red);font-weight:600}.hl-green{color:var(--green);font-weight:600}
+.hl-amber{color:var(--amber);font-weight:600}.hl-blue{color:var(--blue);font-weight:600}
+.hl-purple{color:var(--purple);font-weight:600}
+.chart{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px 12px 6px;margin:18px 0}
+.legend{display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg2);padding:0 8px 10px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+</style></head><body>
+<div class="wrap">
+<h1>专家团优化建议 · Round 5</h1>
+<div class="sub">切入角度：<b>系统运行态</b> · 基准日 20261004 · 与 Round 4（口径对比）不重叠</div>
+
+<h2>一、总览 <span class="en">summary</span></h2>
+<div class="note bad"><span class="t">本轮最要紧的两件事</span>
+① <b>实盘检验记录（唯一的一份）没有冻结保护</b> —— <code>settlement.jsonl</code> 每次结算都
+<b>整体重写</b>，而已平仓的历史结果本应是不可改的事实（详见第二节）。<br>
+② <b>流水线停了，没有任何人会知道</b> —— 心跳只有 <b>1 次</b>运行记录，
+最后一条停在 <code>2026-10-02 09:10:46</code>（距今 <b>48.4 小时</b>），
+而告警文件 <code>ALERTS.md</code> <b>从未生成</b>；
+判据只在被人主动调用时才生效（详见第三节）。</div>
+<div class="lead">本轮所有结论都来自<b>实际运行痕迹</b>，不是纸面推演；每条都带可复核的文件与行号。</div>
+
+<h2>二、P0‑1 实盘检验记录未受冻结保护 <span class="en">settlement not frozen</span></h2>
+<div class="note"><span class="t">事实</span>
+Round 4 的 P0‑2 给 5 类派生物落了 <code>.fingerprint</code> 冻结（
+ladder、theme_pick、playbook、news、member_snapshot），但 <b>没有包含结算记录</b>。
+<code>scripts/settle_playbook.py:220</code> 的写法是：</div>
+<pre>SETTLE_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")</pre>
+<div class="note bad"><span class="t">后果</span>
+文件后缀是 <code>.jsonl</code>（通常意味着 append-only），实际语义却是
+<b>「按 <code>playbook_date</code> 覆盖同一行」</b>。也就是说：<br>
+· 一条已经 <b>closed</b>（已平仓、已有真实盈亏）的记录，会在后续任何一次重跑中
+被<b>静默改写</b>；<br>
+· 而这份记录是<b>整个项目唯一的实盘检验证据</b> —— 回测可以重跑，实盘不能。<br>
+当前状态：建议 <b>5 笔</b>、
+待结算 <b>5</b>、
+已平仓 <b>0</b>、
+成交率 <b>0.0%</b>（基准日 20260930，数据终点 20261003）。</div>
+<div class="note good"><span class="t">修法</span>
+按 <b>(playbook_date, ts_code)</b> 粒度冻结：<code>status=closed</code> 的行写入后即封存，
+后续重跑<b>拒绝改写并告警</b>；<code>pending / open</code> 允许随行情推进。
+实现上可直接复用 <code>datahub/freeze.py</code> 的 <code>canonical/sha1/strip_volatile</code>，
+把「已封存行集合」存进同一个 sidecar —— 与 P0‑2 同源，不引入第二套机制。</div>
+
+<h2>三、P0‑2 无人值守的监测盲区 <span class="en">watchdog gap</span></h2>
+<div class="note"><span class="t">事实：流水线只跑过 1 次</span>
+定时任务声明为「每交易日 09:00」，但心跳里只有以下记录
+（<code>run_id=20261002T091046</code>，最后一次运行 <code>2026-10-02 09:10:46</code>，距今 <b>48.4 小时</b>，
+<code>daily_guard</code> 的默认静默阈值是 80 小时
+—— 尚未超出）：</div>
+<table><thead><tr><th>步骤</th><th>状态</th><th>时间</th><th>说明</th></tr></thead>
+<tbody><tr><td>limit_up</td><td>ok</td><td class='num'>2026-10-02 09:11:21</td><td>涨停48家，最高7板新华传媒（并购重组/文化传媒），龙头独苗</td></tr><tr><td>theme_pick</td><td>ok</td><td class='num'>2026-10-02 09:11:38</td><td>自动解析9题材(ladder4∪news6)；可买5个：房地产/水利/东数西算/家用电器/机器人概念/AI视频</td></tr><tr><td>playbook</td><td>ok</td><td class='num'>2026-10-02 09:11:52</td><td>defend档/最多10笔/总仓位50%；可下单14只(超并发上限)</td></tr><tr><td>settle</td><td>ok</td><td class='num'>2026-10-02 09:11:59</td><td>20260930建议14只/待结算14/已平仓0；尚无平仓样本，累计jsonl已写入</td></tr><tr><td>snapshot</td><td>ok</td><td class='num'>2026-10-02 09:12:04</td><td>40个概念/7005条成分 → data/member_snapshots/ths_20260930.json</td></tr><tr><td>smoke</td><td>ok</td><td class='num'>2026-10-02 09:12:09</td><td>33项全通过(0失败)，含离线重算逐位一致</td></tr></tbody></table>
+<div class="note bad"><span class="t">为什么现有的告警不够</span>
+<code>daily_guard --check</code> 的三条判据（步骤无 fail / 必跑步骤齐全 / 未超静默阈值）
+方向都是对的，但<b>全部依赖有人来调用它</b>。而它自己被设计成由
+<b>同一个自动化</b>在结尾调用 —— 于是：<br>
+· 自动化<b>被停用</b>、机器关机、Tushare 挂掉导致整轮中断 ⇒ <b>没有任何代码路径会报警</b>；<br>
+· 告警产物 <code>ALERTS.md</code> 目前 <b>从未生成过</b>，
+即使生成了，也需要有人<b>主动去翻这个文件</b>。<br>
+另外 <code>daily_guard</code> 的 docstring 写着「本机 Agent 邮箱当前未开通」——
+但本次会话里 <b>Agent Mail 连接器是连通的</b>，这条前提已经过时。</div>
+<div class="note good"><span class="t">修法（两层）</span>
+① <b>把告警推出去</b>：<code>--check</code> 判定需要告警时，把 <code>ALERT:</code> 行经
+Agent Mail 发给用户（连接器已连通，脚本本身无需改判据，只加一个发送出口）；<br>
+② <b>加一个独立的看门狗</b>：另建一条<b>与主流水线不同的</b>自动化，
+只做一件事 —— 读 <code>heartbeat.json</code> 的 <code>updated_at</code>，
+超过阈值就告警。独立性是关键：主流水线整体挂掉时，
+只有「另一个任务」才可能发现。</div>
+
+<h2>四、P1‑1 上游数据没有「内容合理性」闸门 <span class="en">content gate</span></h2>
+<div class="note"><span class="t">现状：闸门只覆盖日线</span>
+<code>scripts/check_data.py</code> 只校验 <code>data/daily/*.json</code>（当前
+<b>1517 个文件</b>）的 OHLC 合理性；
+<code>scripts/smoke.py</code> 校验的是 <b>theme_pick ↔ playbook 之间的跨模块一致性</b>
+（题材集合、订单 ⊆ 推荐池、价位有序、确定性…）。<br>
+<b>两者都不检查「上游数据本身是否合理」</b> —— 而这正是本项目真出过的事故：</div>
+<div class="note bad"><span class="t">已知事故（daily_guard 自己的 docstring 记着）</span>
+<code>ladder_20260930.json</code> 曾是一个 <b>0 涨停</b>的坏版本：
+文件存在、能 JSON 解析、字段齐全，<b>内容无效</b>。它一路穿过所有步骤，
+下游照常出报告。<br>
+<code>daily_guard</code> 的判据是「步骤是否被显式登记为 ok」，
+解决的是「<b>没跑</b>」，解决不了「<b>跑了但喂进来的是坏数据</b>」。</div>
+<div class="note good"><span class="t">修法</span>
+给四类上游产物各加一条<b>内容级</b>断言，纳入 <code>smoke.py</code> 或
+<code>check_freshness.py</code>（都已是必跑步骤，不新增流程）：<br>
+· <code>ladder_*.json</code>：涨停家数 &gt; 0，且 <code>max_boards ≥ 1</code>；<br>
+· <code>news_*.jsonl</code>：条数 &gt; 0，且去重后条数与原始条数之比 ≥ 阈值（防转载灌水）；<br>
+· <code>member_snapshots/ths_*.json</code>：概念数 &gt; 0 且成分总数 &gt; 0；<br>
+· <code>stages/stage_*.json</code>：每个题材的 <code>stage</code> 字段必须在白名单内
+（防字段缺失被静默当成某一档）。</div>
+
+<h2>五、P1‑2 冻结覆盖不全 <span class="en">freeze coverage</span></h2>
+<div class="note"><span class="t">现状</span>
+冻结 sidecar 共 <b>8 份</b>，分布如下：</div>
+<table><thead><tr><th>目录</th><th>sidecar 数</th></tr></thead><tbody><tr><td><code>data/limit_up/</code></td><td class='num'>2</td></tr><tr><td><code>data/member_snapshots/</code></td><td class='num'>1</td></tr><tr><td><code>data/news/</code></td><td class='num'>2</td></tr><tr><td><code>reports/</code></td><td class='num'>3</td></tr></tbody></table>
+<div class="note bad"><span class="t">仍暴露在外的派生物</span>
+以下几类同样会随重跑变化、同样属于「已交付派生物」，但<b>未接冻结</b>：</div>
+<table><thead><tr><th>落点</th><th>写入处</th></tr></thead><tbody><tr><td><code>data/live/settlement.jsonl</code></td><td>scripts/settle_playbook.py:220 整体 write_text 重写</td></tr><tr><td><code>data/live/heartbeat.jsonl</code></td><td>scripts/daily_guard.py:106/120 覆盖写快照</td></tr><tr><td><code>data/live/live_*.json</code></td><td>scripts/live_today.py:200</td></tr><tr><td><code>data/stages/stage_*.json</code></td><td>engine/theme_pick.py 落盘</td></tr><tr><td><code>data/levels/*.json</code></td><td>engine/theme_pick.py 落盘</td></tr><tr><td><code>data/concepts/zhongjun_*.json</code></td><td>engine/theme_pick.py 落盘</td></tr></tbody></table>
+<div class="note good"><span class="t">修法</span>
+把上述路径补进 <code>datahub/freeze.py::DEFAULT_TARGETS</code>，跑一次
+<code>python -m datahub.freeze --seal-scan</code> 为存量补封即可 —— 与 P0‑2 完全同源。
+⚠️ 注意 <code>data/live/live_*.json</code> 是<b>盘中</b>产物、天然要随交易时段更新，
+应比照 <code>news</code> 的「追加型」处理，不要照搬「整文件拒绝」。</div>
+
+<h2>六、P2 三项（含一条与用户初衷直接相关） <span class="en">P2</span></h2>
+<div class="note"><span class="t">P2‑1 零实盘样本 —— 已经在回测上做了 5 轮优化</span>
+结算显示：<b>已平仓 0 笔</b>、
+待结算 5 笔。
+计划书只落盘过 <b>1 个交易日</b>（20260930）。
+而项目已经做完 Round 1~4 的优化，全部依据回测 ——
+在<b>零实盘样本</b>下继续调参，正是本项目自己已经证明过的危险动作
+（「反复重选是负贡献」「网格扩容会涌现假冠军」）。<br>
+<b>建议</b>：设一个<b>策略冻结期</b> —— 在积累到 N 笔实盘（或影子盘）样本之前，
+只做工程与监控类改动，不再动策略参数。这条不影响任何已定稿结论，只是给优化动作设闸。</div>
+<div class="note"><span class="t">P2‑2 消息驱动的价值指标可能选错了 ← 与初衷直接相关</span>
+项目初衷是「<b>因为政策/利好触发选股</b>」。但已有的 A/B 实测结论是
+「6 配置 Δ 4 正 2 负、无单调性 ⇒ 无统计证据」——<b>用收益做指标</b>。<br>
+可消息的价值本来就不该体现在<b>同样的持有期收益</b>上，而该体现在
+「<b>更早发现题材</b>」：一个题材是消息先发现、还是涨停梯队先发现？领先几天？<br>
+<b>建议换指标</b>：复用 <code>scripts/backtest_news_driven.py</code> 已经采集的双路径题材集合，
+统计 ① 消息路径<b>独家率先发现</b>的题材占比；② 两路径发现同一题材的<b>天数差</b>分布；
+③ 消息题材在「启动期」被选中的比例。这三项不需要新数据、不需要重跑回测。
+⚠️ 这样得到的是<b>题材发现能力</b>的结论，<b>不能</b>拿来当收益证明。</div>
+<div class="note"><span class="t">P2‑3 <code>scripts/</code> 里 47 个脚本没有「活性」标注</span>
+本次做冗余清理时，靠人工 grep 引用才挡下两起误删（
+<code>live-action-20260930.html</code> 与 <code>intraday-and-backtest-20260930.html</code>
+初判像旧报告、实为活产线）。<br>
+<b>建议</b>：给每个脚本加一行头部标记（<code># STATUS: active | historical</code>），
+或建一份 <code>scripts/README.md</code> 清单说明「谁是流水线的一环、谁是一次性报告生成器」。
+这件事<b>不改任何逻辑</b>，但能让「能不能删」变成可查询的问题，而不是每次靠 grep 猜。</div>
+
+<h2>七、已知局限 <span class="en">limitations</span></h2>
+<div class="note"><span class="t">必须如实读</span>
+① 本报告是<b>建议清单</b>，不是已执行的修复；本轮<b>未改动任何策略逻辑或代码</b>。<br>
+② 第二节「结算会被静默改写」是由<b>代码语义</b>推断（<code>write_text</code> 整体重写 +
+未接冻结），<b>未做「先 closed 再重跑」的实测复现</b> —— 因为当前 5 笔全是 pending，
+构造不出 closed 样本。<b>该风险的性质成立，但触发条件尚未实测。</b><br>
+③ 第三节的「流水线只跑了 1 次」是<b>观测事实</b>，但<b>原因未查明</b>：
+可能是自动化刚建、可能是被停用、也可能是假期休市不触发 —— 本报告不猜原因，
+只指出「无论哪种原因，都没有机制会让用户知道」。<br>
+④ 第四节的内容闸门阈值（如「消息去重比 ≥ 阈值」）<b>尚未标定</b>，
+需先用历史数据看正常波动范围，否则会变成新的误报源。<br>
+⑤ P2‑2 的指标建议<b>没有先验证据</b>支持「消息确实领先」——它是<b>待验证假设</b>，
+不是结论。若测出来不领先，正确做法是如实记录「消息未带来题材发现优势」。</div>
+
+<footer>本报告为策略研究与工程审计产物，<b>不构成投资建议</b>。
+本轮结论全部来自运行态取证（heartbeat / settlement / sidecar / 脚本清单），
+落点文件与行号已在正文标出。
+</footer>
+</div></body></html>
