@@ -72,9 +72,19 @@
     不能写成「偏乐观」，要写成「**收益来源被定位**」。
 17. **★ 无人值守任务必须有心跳与失败告警**（最危险的是**静默失败**与**漏跑**；判据是「每步是否
     被显式登记为 ok」，**不是**「文件是否存在」）：`scripts/daily_guard.py`（`--begin` /
-    `--step ok|fail|skip` / `--check`，退出码 1 = 需告警）。⚠️ 本机 Agent 邮箱**未开通** ⇒ 邮件
-    降级为 ALERT 行 + `data/live/ALERTS.md`。**软依赖失败记 `skip` 不记 `fail`**；上游失败后
-    下游步骤也要**显式记 `skip`**，不许留空。
+    `--step ok|fail|skip` / `--check`，退出码 1 = 需告警）。**软依赖失败记 `skip` 不记 `fail`**；
+    上游失败后下游步骤也要**显式记 `skip`**，不许留空。
+    - ★★ **`--check` 有致命盲区**（P0-2，2026-10-04）：它必须由主流水线**自己在最后一步**调用
+      ⇒ 主流水线整体没跑（自动化停用 / 关机 / 半路中断）就**无人调用、无人告警**
+      （监测者与被监测者是同一个进程）。修法 = `--watchdog`：不依赖任何「本轮」状态、
+      只读心跳最后活动时间，判「**今天工作日但心跳今天没更新过**」，放进**另一个独立自动化**
+      （`5ad33aa8`，每交易日 11:00）。⚠️ 判据用**日期**不用小时数（小时阈值**周一必然误报**：
+      周五 09:00→周一 11:00 已隔 74h）；用 **weekday(Mon~Fri)** 不用交易日历（主流水线在
+      非交易日**也会跑**并全记 `skip`，心跳照样更新）。⚠️ 判定写**独立文件**
+      `data/live/watchdog.json`，**绝不写回 heartbeat**（否则自掩断档）。
+    - **邮箱状态实测（2026-10-04）**：Agent Mail **连接器连通**，但**邮箱本体未开通**
+      （`GetMe` → `{"_agentmail_meta":{"status":"not_bound"}}`）⇒ **邮件仍不可用**。
+      主自动化 prompt 写成「未开通则只在回复里高亮，不要卡住」⇒ **回复即有效告警通道**。
 18. **★ 回测 universe 无 PIT ⇒ 绝对收益一律降级为相对结论**：`ths_member` 无 in_date/out_date，
     用当前成分套历史（下界 2.45%），**对外数字必须带免责**。**改 plan/缓存内容必须同时改指纹**：
     `backtest_plan_portfolio.PLAN_SCHEMA` 必须 +1（已 1→2，因 plan 新增 `buy_low`），
@@ -204,7 +214,10 @@
 ## 5. 关键路径
 
 - 编排 `engine/theme_pick.py`；买卖点 `quant/screen/levels.py`；可执行层 `scripts/build_playbook.py`；
-  新鲜度 `scripts/check_freshness.py`；**内容冻结** `datahub/freeze.py`；
-  自检 `scripts/selftest.py`（531 项）+ `scripts/smoke.py`（32 项）；
-  闭环 `scripts/settle_playbook.py` / `scripts/snapshot_members.py` / `scripts/daily_guard.py`。
+  新鲜度 `scripts/check_freshness.py`；**内容冻结** `datahub/freeze.py`（整文件 `frozen_write_json`
+  / 分片锁定 `frozen_write_jsonl_locked`）；
+  自检 `scripts/selftest.py`（550 项）+ `scripts/smoke.py`（32 项）；
+  闭环 `scripts/settle_playbook.py` / `scripts/snapshot_members.py` / `scripts/daily_guard.py`
+  （`--check` 本轮健康 + `--watchdog` 独立看门狗）。
   **完整脚本地图（回测/寻优/校验/报告一一对应）见 `FINDINGS.md` §B。**
+- **定时任务**：主流水线 `e4f5a7e4`（每交易日 09:00）；看门狗 `5ad33aa8`（每交易日 11:00，只读）。

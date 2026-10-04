@@ -1509,6 +1509,68 @@ def _audit_round2_checks() -> None:
         chk("心跳·可用 QD_LIVE_DIR 隔离测试（不污染真实心跳）",
             "QD_LIVE_DIR" in _d2)
 
+        # ---- ★ P0-2（2026-10-04）独立看门狗 ----
+        # 背景：`--check` 由主流水线**自己在最后一步**调用 ⇒ 主流水线整体没跑
+        # （自动化被停用 / 机器关机 / 半路中断）就**没有任何代码路径会报警**。
+        # 修法：`--watchdog` 不依赖任何「本轮」状态，只读心跳最后活动时间，
+        # 放进**另一个独立自动化** —— 这是主流水线整体挂掉时唯一能报警的路径。
+        chk("★看门狗·提供 --watchdog（不依赖本轮状态，供独立自动化调用）",
+            "--watchdog" in _d2 and "WATCHDOG_ALERT_NEEDED" in _d2)
+        chk("★看门狗·判定写独立文件（绝不写回 heartbeat，否则自掩断档）",
+            "WATCHDOG = LIVE_DIR" in _d2 and "watchdog.json" in _d2)
+        # ★ docstring 更正：Agent Mail **连接器连通**但**邮箱未开通**（GetMe → not_bound）。
+        #   旧文案「邮箱当前未开通」结论对、理由不对；且必须写清退化为「回复即通道」。
+        chk("★看门狗·docstring 已更正邮箱状态（连接器连通 / 邮箱未开通 not_bound）",
+            "not_bound" in _d2 and "未开通" in _d2)
+
+        # 行为矩阵：判据依赖星期几 ⇒ 必须注入固定时钟（注入的是**同一个函数**的时钟，
+        # 不是另立第二个日期来源，纪律 27 不违反）。
+        import importlib.util as _ilu
+        import json as _j3
+        import os as _os3
+        import tempfile as _tf3
+        from datetime import datetime as _dt3
+        with _tf3.TemporaryDirectory() as _td3:
+            _prev3 = _os3.environ.get("QD_LIVE_DIR")
+            _os3.environ["QD_LIVE_DIR"] = _td3          # 必须在 import 前设
+            try:
+                _spec = _ilu.spec_from_file_location("_dg_iso", _dg)
+                _m3 = _ilu.module_from_spec(_spec)
+                _spec.loader.exec_module(_m3)           # 独立实例，不污染已加载的
+                _snap3 = Path(_td3) / "heartbeat.json"
+
+                def _hb3(v):
+                    if v is None:
+                        if _snap3.exists():
+                            _snap3.unlink()
+                    else:
+                        _snap3.write_text(_j3.dumps(
+                            {"updated_at": v, "started_at": v, "steps": {}},
+                            ensure_ascii=False), encoding="utf-8")
+
+                for _name, _now3, _val3, _want3 in (
+                        ("周三+心跳停在上周五→告警",
+                         _dt3(2026, 10, 7, 11), "2026-10-02 09:12:09", True),
+                        ("周三+心跳就在今天→不告警",
+                         _dt3(2026, 10, 7, 11), "2026-10-07 09:10:46", False),
+                        ("周三+心跳在昨天→告警（今天没跑）",
+                         _dt3(2026, 10, 7, 11), "2026-10-06 09:10:46", True),
+                        ("周六+心跳停上周五→不告警（周末不判）",
+                         _dt3(2026, 10, 10, 11), "2026-10-02 09:12:09", False),
+                        ("周一+心跳上周五→告警（跨周末不得误判为正常）",
+                         _dt3(2026, 10, 5, 11), "2026-10-02 09:12:09", True),
+                        ("周三+完全没有心跳→告警",
+                         _dt3(2026, 10, 7, 11), None, True)):
+                    _hb3(_val3)
+                    _ok3, _pb3, _info3 = _m3.watchdog(now=_now3)
+                    chk(f"★看门狗·{_name}", (not _ok3) == _want3,
+                        f"alert={not _ok3} last={_info3['last_activity']}")
+            finally:
+                if _prev3 is None:
+                    _os3.environ.pop("QD_LIVE_DIR", None)
+                else:
+                    _os3.environ["QD_LIVE_DIR"] = _prev3
+
     # ---- ⑤ ★ 纪律锁：`resolve_trade_date()` 返回**元组** `(date, 来源)`，必须解包 ----
     #    2026-10-01 同日踩坑两次：`snapshot_members.py` 把元组拼进文件名
     #    （产物 `ths_('20260930', '用户指定').json`，若进每日任务会天天产生垃圾文件且互不覆盖）；

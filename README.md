@@ -1419,6 +1419,9 @@ E:/anaconda3/python.exe scripts/settle_playbook.py --all
 E:/anaconda3/python.exe scripts/daily_guard.py --begin
 E:/anaconda3/python.exe scripts/daily_guard.py --step playbook --status ok --detail "13 只"
 E:/anaconda3/python.exe scripts/daily_guard.py --check      # 退出码 1 = 需告警
+
+# ★ 独立看门狗（**另一个**自动化调用，与上面三步无关；只读心跳）
+E:/anaconda3/python.exe scripts/daily_guard.py --watchdog   # 退出码 1 = 主流水线今天没跑
 ```
 > **落盘文件名口径**：新闻按 `data/news/news_<YYYY-MM-DD>.jsonl` 归档，
 > 无论调用方传 `20260930` 还是 `2026-09-30` 都会归一到同一条路径
@@ -2260,13 +2263,36 @@ P2-2（待办回扫）、P2-3②（`heartbeat.jsonl` 入库 —— 核实**已�
 
 | 编号 | 事项 | 状态 |
 |:--|:--|:--|
-| P0-1 | 结算记录冻结（closed 行封存） | ✅ 已完成（541 项自检锁 7 项） |
-| P0-2 | 告警外推 Agent Mail + 独立看门狗 | ⏳ 待办 |
+| P0-1 | 结算记录冻结（closed 行封存） | ✅ 已完成（自检锁 7 项） |
+| P0-2 | 告警外推 Agent Mail + 独立看门狗 | ✅ 已完成（自检锁 9 项；邮箱外推待开通） |
 | P1-1 | 上游内容合理性闸门 | ⏳ 待办 |
 | P1-2 | 冻结覆盖扩展 | ⏳ 待办 |
 | P2-1 | 策略冻结期约定 | ⏳ 待办 |
 | P2-2 | 消息驱动题材发现指标 | ⏳ 待办 |
 | P2-3 | scripts 活性清单 | ⏳ 待办 |
+
+**P0-2 落地说明（2026-10-04）**：新增 `daily_guard.py --watchdog` ——
+**独立看门狗**，只判「今天是工作日、心跳今天却没更新过」。
+与 `--check` 的分工是本项存在的**唯一理由**：`--check` 判「本轮是否 fail/漏跑」，
+必须由主流水线**自己在最后一步**调用 ⇒ 主流水线整体没跑（自动化被停用 / 机器关机 /
+半路中断）就**没有任何代码路径会报警**（监测者与被监测者是同一个进程）。
+`--watchdog` 不依赖任何「本轮」状态、只读心跳最后活动时间，已放进**另一个独立自动化**
+（`5ad33aa8`，每交易日 11:00，比主流水线的 09:00 晚 2h）。
+- 判据刻意用**日期**而非小时数：小时阈值在**周一必然误报**（周五 09:00→周一 11:00 已隔 74h）。
+- 用 **weekday(Mon~Fri)** 而非交易日历：主流水线在非交易日**也会跑**并把 6 步全记 `skip`，
+  心跳照样更新 ⇒ 用日历反而引入新的耦合点。
+- 判定写**独立文件** `data/live/watchdog.json`，**绝不写回 heartbeat** ——
+  否则看门狗会「自己给自己续命」，把该报的断档掩盖掉。
+
+★ **邮箱外推的实测更正（重要）**：原报告写「`daily_guard` docstring 的前提已过时
+（Agent Mail 已连通）」，**实测结论要分两层**：
+- Agent Mail **连接器**确实已连通；
+- 但**邮箱本体尚未开通** —— 调 `GetMe` 返回 `{"_agentmail_meta":{"status":"not_bound"}}`，
+  服务端提示「Agent 邮箱尚未开通，请引导用户在开通面板中完成开通」。
+
+⇒ **邮件目前仍不可用**（原判断的结论对、理由错）。docstring 已按事实改写为
+「连接器连通 / 邮箱未开通」；主自动化 prompt 本就写成「邮箱未开通则只在回复里高亮，
+不要卡住」⇒ **回复本身即有效告警通道**，邮箱开通后该分支自动生效，脚本无需改动。
 
 **P0-1 落地说明（2026-10-04）**：新增 `datahub/freeze.py::frozen_write_jsonl_locked`
 ——**分片锁定写入**，与 `frozen_write_json`（整文件哈希）刻意不同：

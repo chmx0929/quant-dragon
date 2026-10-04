@@ -28,7 +28,11 @@
     # ③ 结尾：判定是否需要告警（需要则打印 ALERT 行、写 ALERTS.md）
     E:/anaconda3/python.exe scripts/daily_guard.py --check
 
-`--check` 退出码：**0 = 健康；1 = 需要告警**。
+    # ④ ★ 独立看门狗（**另一个自动化**调用，与上面三步无关）
+    E:/anaconda3/python.exe scripts/daily_guard.py --watchdog
+
+`--check`     退出码：**0 = 健康；1 = 需要告警**；打印 `ALERT_NEEDED=0/1`。
+`--watchdog`  退出码相同；打印 `WATCHDOG_ALERT_NEEDED=0/1`，写 `data/live/watchdog.json`。
 
 健康判据（任一不满足即告警）
 ----------------------------
@@ -40,11 +44,33 @@ C. 距离上一次健康运行不超过 `--max-silence-hours`（默认 80h，覆
 ----
 - `data/live/heartbeat.jsonl`  每步一行，append-only，历史全留；
 - `data/live/heartbeat.json`   最近一次运行的汇总快照（人/机快速读）；
-- `data/live/ALERTS.md`        需要告警时的醒目清单（人可读）。
+- `data/live/ALERTS.md`        需要告警时的醒目清单（人可读）；
+- `data/live/watchdog.json`    **独立看门狗**最近一次判定（与心跳文件分开，见下）。
 
-★ 关于邮件告警：本机 Agent 邮箱当前**未开通**，故本脚本**只**产出告警清单与
-   机器可读的 `ALERT:` 行；把 `ALERT:` 行转成邮件由编排层（自动化 prompt）决定。
-   若日后开通邮箱，直接在 prompt 里把 `ALERT:` 行发出即可，本脚本无需改动。
+★★ 「独立性」为什么是必需的（P0-2，2026-10-04）
+------------------------------------------------
+上面 A/B/C 三条判据全部要在**本轮已经跑起来**的前提下才有意义 ——
+而 `--check` 被设计成由主流水线**自己在最后一步**调用。
+于是存在一个致命盲区：**主流水线整体没跑 / 半路中断 / 自动化被停用** ⇒
+没人调用 `--check` ⇒ **没有任何代码路径会报警**。
+「监测者与被监测者是同一个进程」= 它死了就没人发现它死了。
+
+故新增 `--watchdog`：**不假设任何「本轮」状态**，只读心跳文件的
+**最后一次活动时间**，判断「今天是工作日、但心跳今天没更新过」。
+它可以（也应该）放在**另一个独立的自动化**里、在别的时点运行 ——
+这是主流水线整体挂掉时**唯一**还能报警的路径。
+
+★ 关于邮件告警（2026-10-04 实测更正）
+------------------------------------
+之前此处写「本机 Agent 邮箱当前**未开通**」。实测结论要分两层说：
+- Agent Mail **连接器已连通**（会话 connector 状态为 connected）；
+- 但**邮箱本体尚未开通**：调用 `GetMe` 返回 `{"_agentmail_meta":{"status":"not_bound"}}`，
+  服务端提示「Agent 邮箱尚未开通，请引导用户在开通面板中完成开通」。
+⇒ 所以**邮件目前仍不可用**，原判断结果没错、理由不同。
+   本脚本**只**产出 `ALERT:` 行与 `ALERTS.md`；把 `ALERT:` 行转成邮件**由编排层
+   （自动化 prompt）决定**。自动化 prompt 已写明「邮箱未开通/不可用则只在回复里
+   高亮，不要卡住」—— 在邮箱开通之前，**回复本身**就是有效告警通道。
+   邮箱开通后无需改本脚本，prompt 里的分支会自动生效。
 """
 from __future__ import annotations
 
@@ -67,6 +93,9 @@ LIVE_DIR = Path(os.environ["QD_LIVE_DIR"]) if os.environ.get("QD_LIVE_DIR") \
 JSONL = LIVE_DIR / "heartbeat.jsonl"
 SNAP = LIVE_DIR / "heartbeat.json"
 ALERTS = LIVE_DIR / "ALERTS.md"
+# ★ 看门狗**另写一个文件**，绝不写回心跳 —— 否则它会「自己给自己续命」，
+#   把该报的「主流水线没跑」掩盖掉（这正是独立性要求的一部分）。
+WATCHDOG = LIVE_DIR / "watchdog.json"
 
 # ★ 漏跑判据：这些步骤每一轮都必须被显式登记（ok / fail / skip 三选一）。
 #   顺序即上游→下游的真实依赖顺序。
@@ -192,6 +221,75 @@ def check(max_silence_hours: float) -> tuple[bool, list[str], dict]:
     return (not problems), problems, info
 
 
+def _last_activity() -> str | None:
+    """心跳的**最后一次活动时间**（`YYYY-MM-DD HH:MM:SS`）。
+
+    优先 `heartbeat.json.updated_at`（`record()` 每次都刷新），
+    缺失则回退 `started_at`，再缺则回退到 JSONL 最后一行的 `at`。
+    """
+    st = _load(SNAP, None) or {}
+    for k in ("updated_at", "started_at"):
+        if st.get(k):
+            return str(st[k])
+    if JSONL.exists():
+        for ln in reversed(JSONL.read_text(encoding="utf-8").splitlines()):
+            try:
+                at = json.loads(ln).get("at")
+            except json.JSONDecodeError:
+                continue
+            if at:
+                return str(at)
+    return None
+
+
+def watchdog(now: datetime | None = None) -> tuple[bool, list[str], dict]:
+    """★ 独立看门狗（P0-2，2026-10-04）：只判「今天是工作日、心跳今天却没更新过」。
+
+    与 `check()` 的分工（这是本函数存在的**唯一理由**）
+    -------------------------------------------------
+    · `check()` 判「**本轮**是否 fail / 漏跑」—— 它需要本轮已经跑起来，
+      因此只能由主流水线**自己在最后一步**调用。
+      主流水线整体没跑（自动化被停用 / 机器关机 / 半路中断）⇒ 无人调用 ⇒ 无人告警。
+    · `watchdog()` **不依赖任何「本轮」状态**，只读心跳文件的最后活动时间 ⇒
+      可以放在**另一个独立自动化**里。**这是主流水线整体挂掉时唯一能报警的路径。**
+
+    判据刻意只有一条：`last_activity` 的**日期** < 今天（且今天是 Mon~Fri）。
+    · 用「日期」而非「小时数」：主流水线每交易日 09:00 跑、周末不跑，
+      用小时阈值在**周一必然误报**（周五 09:00 → 周一 11:00 已隔 74h）。
+    · 用 **weekday(Mon~Fri)** 而非交易日历：主流水线**在非交易日也会跑**并把
+      6 步全记 `skip`（心跳照样更新）⇒ 用日历反而引入新的耦合与故障点。
+
+    `now` 只为**测试**注入固定时钟（判据依赖星期几，无法靠「用真实时钟」覆盖）。
+    注意：注入的是**同一个函数**的时钟，不是测试里另立第二个日期来源（纪律 27）。
+    """
+    now = now or _now()
+    today = now.strftime("%Y%m%d")
+    is_workday = now.weekday() < 5  # Mon=0 … Fri=4
+    last = _last_activity()
+    last_day = None
+    if last:
+        try:
+            last_day = datetime.fromisoformat(last).strftime("%Y%m%d")
+        except ValueError:
+            last_day = None
+
+    problems: list[str] = []
+    if not is_workday:
+        pass  # 周末不判（主流水线周末本就不跑）
+    elif last is None:
+        problems.append("[看门狗] 从未有任何心跳记录"
+                        "（heartbeat.json 与 heartbeat.jsonl 均无活动时间）")
+    elif last_day is not None and last_day < today:
+        problems.append(
+            f"[看门狗] 今天是工作日（{today}），但心跳最后一次活动是 **{last}** —— "
+            f"主流水线今天**完全没有跑**（不是「跑了但失败」，是根本没启动）。"
+            f"请先确认自动化「A股龙头战法系统:每交易日09:00…」是否被停用、机器是否关机")
+
+    info = {"checked_at": str(now), "today": today, "is_workday": is_workday,
+            "last_activity": last, "last_activity_day": last_day}
+    return (not problems), problems, info
+
+
 def _write_alerts(problems: list[str], info: dict) -> None:
     lines = ["# ⚠ quant-dragon 每日任务告警", "",
              f"- 判定时间：{info['checked_at']}",
@@ -213,6 +311,9 @@ def main() -> int:
     g.add_argument("--begin", action="store_true", help="开一轮新运行")
     g.add_argument("--step", help="登记某一步的名字")
     g.add_argument("--check", action="store_true", help="判定是否需要告警")
+    g.add_argument("--watchdog", action="store_true",
+                   help="★ 独立看门狗：只判「今天是工作日、心跳今天却没更新过」"
+                        "（不依赖本轮状态，供**另一个**自动化调用）")
     ap.add_argument("--status", choices=list(_STATUS_CN), help="配合 --step")
     ap.add_argument("--detail", default="", help="配合 --step")
     ap.add_argument("--max-silence-hours", type=float, default=80.0,
@@ -233,6 +334,27 @@ def main() -> int:
               f"{'　' + args.detail if args.detail else ''}"
               f"（本档已登记 {len(st.get('steps') or {})}/{len(REQUIRED_STEPS)} 步）")
         return 0
+
+    if args.watchdog:
+        ok, problems, info = watchdog()
+        LIVE_DIR.mkdir(parents=True, exist_ok=True)
+        WATCHDOG.write_text(json.dumps(
+            {**info, "alert_needed": (not ok), "problems": problems},
+            ensure_ascii=False, indent=2), encoding="utf-8")
+        if ok:
+            state = "工作日" if info["is_workday"] else "非工作日（不判）"
+            print(f"[watchdog] ✓ 心跳正常（{state}；最后活动 {info['last_activity']}）")
+            print("WATCHDOG_ALERT_NEEDED=0")
+            return 0
+        print(f"[watchdog] ✗ 主流水线疑似**整体未运行**（{len(problems)} 条）：")
+        for i, p in enumerate(problems, 1):
+            print(f"    {i}. {p}")
+        print(f"[watchdog] 判定已写入 {WATCHDOG}"
+              f"（注意：**不**写回 heartbeat，以免掩盖真实断档）")
+        for p in problems:
+            print(f"ALERT: {p}")
+        print("WATCHDOG_ALERT_NEEDED=1")
+        return 1
 
     ok, problems, info = check(args.max_silence_hours)
     if ok:
