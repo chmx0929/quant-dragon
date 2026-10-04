@@ -46,7 +46,7 @@ sys.path.insert(0, str(ROOT))
 
 from config.settings import DATA_DIR, resolve_trade_date  # noqa: E402
 from datahub.daily_history import load_one  # noqa: E402
-
+from datahub.freeze import REFUSED_STATUSES, frozen_write_json  # noqa: E402
 LEVEL_DIR = DATA_DIR / "levels"
 LEVEL_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -564,7 +564,12 @@ def main() -> int:
         print(f"   风险收益比: {p.rr_ratio}  -> {p.verdict}", file=sys.stderr)
 
     pth = LEVEL_DIR / f"levels_{args.date}.json"
-    pth.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    # ★ P1-2（2026-10-04）：接入内容冻结（CLI 落盘路径；`compute_levels`/`plan()`
+    #   的**计算**完全不受影响 —— 线上与回测仍共用同一份实现，纪律 11）。
+    _st, _det = frozen_write_json(pth, out, label="levels", artifact_date=args.date)
+    if _st in REFUSED_STATUSES:
+        print(f"[levels] ⚠ 未写入（{_st}）—— 该日价位已封存且内容不同；"
+              f"旧内容已保留。确要覆盖请加 QUANT_FREEZE=0 重跑。", file=sys.stderr)
     print(json.dumps(out, ensure_ascii=False, indent=2))
     print(f"\n[levels] → {pth}", file=sys.stderr)
     return 0

@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from config.settings import DATA_DIR, resolve_trade_date  # noqa: E402
+from datahub.freeze import REFUSED_STATUSES, frozen_write_json  # noqa: E402
 
 OUT_DIR = DATA_DIR / "live"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -197,7 +198,17 @@ def build(date: str | None = None) -> dict:
         "cards": cards,
     }
     p = OUT_DIR / f"live_{datetime.now().strftime('%Y%m%d_%H%M')}.json"
-    p.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    # ★ P1-2（2026-10-04）：接入内容冻结。盘中快照**事后无法重建**（要当时的行情），
+    #   价值最高，最不该被后来的重跑覆盖。文件名带 HHMM ⇒ 每次运行是新文件；
+    #   `generated_at` 在 VOLATILE_KEYS 里 ⇒ 同一分钟内重跑也不会被误判成「内容漂移」。
+    # ★ 用 `frozen_write_json`（**不是** `frozen_write_text`）：`.json` 产物的
+    #   `seal()` / `check()` 走的是 `sha1_of_json_file`（会剔除 `generated_at`），
+    #   用 text 版记的是**含 generated_at 的整文件哈希** ⇒ 两者对不上，
+    #   `check` 会把每一个 live 快照都误报成「已漂移」。
+    _st, _det = frozen_write_json(p, out, label="live", artifact_date=date)
+    if _st in REFUSED_STATUSES:
+        print(f"[live] ⚠ 未写入（{_st}）—— 该快照已封存且内容不同；"
+              f"旧内容已保留。确要覆盖请加 QUANT_FREEZE=0 重跑。", file=sys.stderr)
     out["_path"] = str(p)
     return out
 

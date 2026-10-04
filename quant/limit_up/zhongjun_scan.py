@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 from config.settings import CONCEPT_DIR, resolve_trade_date  # noqa: E402
+from datahub.freeze import REFUSED_STATUSES, frozen_write_json  # noqa: E402
 from quant.limit_up.theme_ctx import build as build_ctx  # noqa: E402
 from quant.limit_up.ths_index import find_ths_index, members_of  # noqa: E402,F401
 from quant.limit_up.zhongjun import find_zhongjun, zhongjun_verdict  # noqa: E402
@@ -88,7 +89,11 @@ def main() -> int:
     r = scan(args.theme, args.date, top_n=args.top, ths_code=args.ths_code)
     CONCEPT_DIR.mkdir(parents=True, exist_ok=True)
     out = CONCEPT_DIR / f"zhongjun_{args.theme}_{args.date}.json"
-    out.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
+    # ★ P1-2（2026-10-04）：接入内容冻结（同 stage.py 的理由）。
+    _st, _det = frozen_write_json(out, r, label="zhongjun", artifact_date=args.date)
+    if _st in REFUSED_STATUSES:
+        print(f"[zhongjun] ⚠ 未写入（{_st}）—— 该日该题材已封存且内容不同；"
+              f"旧内容已保留。确要覆盖请加 QUANT_FREEZE=0 重跑。", file=sys.stderr)
     print(json.dumps(r, ensure_ascii=False, indent=2))
     return 0
 

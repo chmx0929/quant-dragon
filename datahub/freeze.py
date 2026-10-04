@@ -64,6 +64,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -81,8 +82,6 @@ CONFLICT_LOG = ROOT / "data" / "freeze" / "conflicts.jsonl"
 #    `settle_playbook` 排序后也会取到指纹文件。**派生物污染下游**正是本项目最防的事，
 #    所以后缀用不带扩展名的 `.fingerprint`。
 SUFFIX = ".fingerprint"
-#: 体检时跳过的文件名标记（备份件 / 盘中件不是「某日的正式产物」）
-SKIP_MARKERS = ("bak", "pre-rerun", "intraday", ".fingerprint")
 
 STATUS_WRITTEN = "written"
 STATUS_SAME = "same"
@@ -100,19 +99,37 @@ REFUSED_STATUSES = (STATUS_REFUSED, STATUS_SEALED_EXISTING)
 VOLATILE_KEYS = ("generated_at",)
 
 #: 体检默认扫描的产物集合（glob 相对 ROOT）
+# ★ P1-2（2026-10-04）扩展：原集合只覆盖 P0-2 已接线的 5 类，
+#   `data/stages/`、`data/levels/`、`data/concepts/`、`data/live/` **全在冻结之外**
+#   —— 它们同样会被「重跑已过去交易日」悄悄改写（与 P0-2 事故同源），
+#   且 `live_<date>_<HHMM>.json` 是**盘中快照**，事后无法重建、价值尤其高。
 DEFAULT_TARGETS = (
     "data/limit_up/ladder_*.json",
     "reports/theme_pick_*.json",
     "reports/playbook_*.json",
     "data/news/news_*.jsonl",
     "data/member_snapshots/ths_*.json",
+    # ↓ P1-2 新增
+    "data/stages/stage_*.json",
+    "data/levels/levels_*.json",
+    "data/levels/low_absorb_*.json",
+    "data/concepts/zhongjun_*.json",
+    "data/live/live_*.json",
 )
 
 #: 体检时跳过的文件名标记（备份件 / 盘中件不是「某日的正式产物」）
+# ★ 只允许存在**一份**（此前本文件里重复定义了两次、第二份静默覆盖第一份 ——
+#   改第一份不生效，是典型的「改了但没生效」陷阱）。
 SKIP_MARKERS = ("bak", "pre-rerun", "intraday", ".fingerprint.")
 
 #: 从文件名里抽「所属交易日」的规则（前缀 → 正则形式的前缀）
-_DATE_PREFIXES = ("ladder_", "theme_pick_", "playbook_", "news_", "ths_")
+# ★ P1-2 新增 `stage_` / `levels_` / `low_absorb_` / `zhongjun_` / `live_`。
+_DATE_PREFIXES = ("ladder_", "theme_pick_", "playbook_", "news_", "ths_",
+                  "stage_", "levels_", "low_absorb_", "zhongjun_", "live_")
+
+#: `20260930` / `2026-09-30` 两种日期形态
+_RE_D8 = re.compile(r"(?<!\d)(\d{8})(?!\d)")
+_RE_ISO = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 
 
 # ============================================================ 基础哈希
@@ -172,16 +189,23 @@ def is_sealed(artifact_date, today: str | None = None) -> bool:
 
 
 def date_of(path) -> str:
-    """从产物文件名里抽所属交易日（抽不到返回空串）。"""
+    """从产物文件名里抽所属交易日（抽不到返回空串）。
+
+    ★ P1-2（2026-10-04）重写。原实现是「取前缀后前 10 个字符、剔掉非数字、取前 8 位」，
+      对 `zhongjun_PCB_20260930.json` 会取到 `PCB_202609` ⇒ 只剩 6 位 ⇒ **返回空串**
+      ⇒ 该文件 `is_sealed()` 恒为 False ⇒ **永远不会被封存**（静默漏保护）。
+      改为「在文件名里找**最后一个** 8 位数字组」；`live_20260930_1331.json` 取到
+      `20260930`（不是 `1331`，因为 `1331` 不足 8 位）也正确。
+      仍要求文件名以**已知前缀**开头，避免给无关文件瞎安日期。
+    """
     name = Path(path).name
-    for pre in _DATE_PREFIXES:
-        if name.startswith(pre):
-            tail = name[len(pre):]
-            d = "".join(ch for ch in tail[:10] if ch.isdigit())
-            # `news_2026-09-30.jsonl` 要把短横线去掉
-            if len(d) >= 8:
-                return d[:8]
-    return ""
+    if not any(name.startswith(pre) for pre in _DATE_PREFIXES):
+        return ""
+    m = _RE_ISO.search(name)          # news_2026-09-30.jsonl
+    if m:
+        return f"{m.group(1)}{m.group(2)}{m.group(3)}"
+    hits = _RE_D8.findall(name)
+    return hits[-1] if hits else ""
 
 
 # ============================================================ sidecar 读写

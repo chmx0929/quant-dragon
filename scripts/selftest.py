@@ -2237,6 +2237,59 @@ def _freeze_checks() -> None:
         'if not closed:' in _st and "return None" in _st.split("def locked_facts")[1]
         .split("def _write")[0])
 
+    # ---- ★ P1-2（2026-10-04）冻结覆盖扩展 ----
+    #  背景：原 DEFAULT_TARGETS 只覆盖 P0-2 已接线的 5 类，stages / levels /
+    #  concepts / live **全在冻结之外**；而 live_<date>_<HHMM>.json 是盘中快照、
+    #  事后无法重建，最不该被后来的重跑覆盖。
+    for pat in ("data/stages/stage_*.json", "data/levels/levels_*.json",
+                "data/levels/low_absorb_*.json", "data/concepts/zhongjun_*.json",
+                "data/live/live_*.json"):
+        chk(f"★P1-2 冻结覆盖含 {pat}", pat in F.DEFAULT_TARGETS)
+    # ★ SKIP_MARKERS 曾在本文件里**重复定义两次**（第二份静默覆盖第一份，
+    #   改第一份不生效）—— 锁死「只允许一份」。
+    _fzt = (_root / "datahub" / "freeze.py").read_text(encoding="utf-8")
+    chk("★P1-2 SKIP_MARKERS 只定义一次（此前重复定义导致改第一份不生效）",
+        _fzt.count("SKIP_MARKERS = (") == 1, _fzt.count("SKIP_MARKERS = ("))
+    # ★ 日期解析必须认得新命名 —— 原实现取「前缀后前 10 字符剔非数字」，
+    #   对 zhongjun_PCB_20260930.json 只剥出 6 位 ⇒ 返回空 ⇒ **永不被封存**。
+    for _fn, _want in (("stage_20260929.json", "20260929"),
+                       ("levels_20260929.json", "20260929"),
+                       ("low_absorb_20260929.json", "20260929"),
+                       ("zhongjun_PCB_20260930.json", "20260930"),
+                       ("zhongjun_军工_20260929.json", "20260929"),
+                       ("live_20260930_1331.json", "20260930"),
+                       ("news_2026-09-30.jsonl", "20260930"),
+                       ("ths_20260930.json", "20260930")):
+        chk(f"★P1-2 date_of 认得 {_fn}", F.date_of(_fn) == _want, F.date_of(_fn))
+    chk("★P1-2 date_of 不给未知前缀文件瞎安日期",
+        F.date_of("random_thing_20260930.json") == "")
+
+    # 五个产出点都必须接线（否则新产物不会有指纹 ⇒ 漂移检测永远为 0）
+    for rel, label in (("quant/limit_up/stage.py", "stage"),
+                       ("quant/limit_up/zhongjun_scan.py", "zhongjun"),
+                       ("quant/screen/levels.py", "levels"),
+                       ("scripts/low_absorb.py", "low_absorb"),
+                       ("scripts/live_today.py", "live")):
+        _s2 = (_root / rel).read_text(encoding="utf-8")
+        chk(f"★P1-2 落盘点已接冻结：{rel}",
+            "frozen_write_json" in _s2 and f'label="{label}"' in _s2)
+    # ★ live_*.json 必须用 json 版（不是 text 版）：`.json` 的 seal()/check() 走
+    #   `sha1_of_json_file`（剔除 generated_at），text 版记的是含 generated_at 的
+    #   整文件哈希 ⇒ 两者对不上，check 会把**每个** live 快照误报成「已漂移」。
+    _lt = (_root / "scripts" / "live_today.py").read_text(encoding="utf-8")
+    _lt_imp = next((ln for ln in _lt.splitlines()
+                    if ln.startswith("from datahub.freeze import")), "")
+    chk("★P1-2 live 快照用 frozen_write_json（text 版会与 check 的哈希口径不一致）",
+        "frozen_write_json" in _lt_imp and "frozen_write_text" not in _lt_imp,
+        _lt_imp[:70])
+
+    # 每日告警必须并入「内容漂移」（否则扩展了覆盖也没人看）
+    _dg2 = (_root / "scripts" / "daily_guard.py").read_text(encoding="utf-8")
+    chk("★P1-2 daily_guard 已并入冻结漂移判定",
+        "_freeze_drift" in _dg2 and "内容漂移" in _dg2)
+    chk("★P1-2 告警只看 drifted、不看 unsealed（后者每天都有 ⇒ 噪声/狼来了）",
+        'r.get("drifted")' in _dg2 and 'r.get("unsealed")' not in _dg2)
+
     # ---- 计划书的输入指纹与首次交付时间 ----
     _pb = (_root / "scripts" / "build_playbook.py").read_text(encoding="utf-8")
     chk("★P0-2 计划书落盘带 input_fingerprint / delivered_at",

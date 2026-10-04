@@ -170,6 +170,22 @@
     - ★ 踩坑②：必须排除 `.fingerprint` / `.pre-rerun.bak` 旁挂，否则把备份当正式产物。
     - ★ `data/stages/stage_<date>.json` **不是每日产出**（每日链路只在内存算 stage），
       指定日期无文件属正常 ⇒ 标 `[—] 不判`，不得当故障（否则天天假警报）。
+30. **★ 冻结覆盖 10 类，且「体检名单」必须与「产出方接线」一起改**
+    （2026-10-04，Round 5 P1-2）：`DEFAULT_TARGETS` = ladder / theme_pick / playbook /
+    news / member_snapshots / **stages / levels / low_absorb / concepts(zhongjun) / live**。
+    只加体检名单而产出方仍 `write_text` ⇒ 新产物没指纹 ⇒ 漂移检测恒为 0（等于没保护）。
+    五个产出方已接线：`quant/limit_up/stage.py`、`quant/limit_up/zhongjun_scan.py`、
+    `quant/screen/levels.py`、`scripts/low_absorb.py`、`scripts/live_today.py`。
+    `daily_guard --check` 判据 D 并入**内容漂移**（只报 `drifted`，不报 `unsealed`
+    —— 后者每天都有，会是噪声/狼来了）。
+    - ★ 坑①：`date_of()` 原实现「取前缀后前 10 字符剔非数字」对
+      `zhongjun_PCB_20260930.json` 只剥出 6 位 ⇒ **返回空 ⇒ 永不被封存**（静默漏保护）。
+      已改为「找最后一个 8 位数字组」。
+    - ★ 坑②：`SKIP_MARKERS` 曾在同文件重复定义**两次**，第二份静默覆盖第一份
+      ⇒ 改第一份不生效。**同一常量只允许一份。**
+    - ★ 坑③：`.json` 产物**不能**用 `frozen_write_text` —— `seal()`/`check()` 走
+      `sha1_of_json_file`（剔除 `generated_at`），text 版是含它的整文件哈希
+      ⇒ 口径不一致，`check` 会把每个 `.json` 产物误报成「已漂移」。一律用 json 版。
 
 ## 3. 交付约定
 
@@ -227,8 +243,8 @@
 
 - 编排 `engine/theme_pick.py`；买卖点 `quant/screen/levels.py`；可执行层 `scripts/build_playbook.py`；
   新鲜度 `scripts/check_freshness.py`；**内容冻结** `datahub/freeze.py`（整文件 `frozen_write_json`
-  / 分片锁定 `frozen_write_jsonl_locked`）；
-  自检 `scripts/selftest.py`（574 项）+ `scripts/smoke.py`（32 项）；
+  / 分片锁定 `frozen_write_jsonl_locked` / 覆盖 10 类产物 + `daily_guard` 判据 D 查漂移）；
+  自检 `scripts/selftest.py`（597 项）+ `scripts/smoke.py`（32 项）；
   数据体检 `scripts/check_data.py`（OHLC + **上游内容闸门** `--upstream-only`）；
   闭环 `scripts/settle_playbook.py` / `scripts/snapshot_members.py` / `scripts/daily_guard.py`
   （`--check` 本轮健康 + `--watchdog` 独立看门狗）。

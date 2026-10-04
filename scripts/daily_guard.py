@@ -38,7 +38,10 @@
 ----------------------------
 A. 本轮**所有已登记步骤**都不为 `fail`；
 B. 本轮**必须包含 `REQUIRED_STEPS` 的全部步骤**（漏跑即告警 —— 静默跳过最危险）；
-C. 距离上一次健康运行不超过 `--max-silence-hours`（默认 80h，覆盖周末 72h + 余量）。
+C. 距离上一次健康运行不超过 `--max-silence-hours`（默认 80h，覆盖周末 72h + 余量）；
+D. ★ **冻结体系无内容漂移**（P1-2，2026-10-04）—— 已封存产物的内容与指纹不一致
+   ⇒ 说明「已过去交易日的产物被改写了」。（只看 `drifted`，不看 `unsealed`：
+   后者在检测型覆盖的目录上每天都有，并入会变成噪声。）
 
 产出
 ----
@@ -181,7 +184,31 @@ def _last_ok_end() -> str | None:
     return last_begin.get(ok[-1]) or None
 
 
-def check(max_silence_hours: float) -> tuple[bool, list[str], dict]:
+def _freeze_drift() -> tuple[list[str], dict]:
+    """★ P1-2（2026-10-04）：把冻结体系的**内容漂移**并入每日告警。
+
+    只报 `drifted`（**有指纹但内容已变** ⇒ 已封存产物被改写 —— 真信号），
+    **不报** `unsealed`（已封存但无指纹）：
+    后者在「检测型覆盖」（见 `datahub/freeze.DEFAULT_TARGETS`）的目录上
+    **每天都会出现**，一旦并入就会把告警变成噪声（狼来了），
+    反而会淹掉真正的失败。要看全量请跑 `python -m datahub.freeze --check`。
+    """
+    try:
+        from datahub import freeze as _FZ
+        r = _FZ.check()
+    except Exception as e:  # noqa: BLE001
+        # 冻结体系本身出问题不该让心跳判定崩掉；记为一条独立问题（fail-visible）。
+        return ([f"[冻结体检失败] {type(e).__name__}: {str(e)[:80]}"],
+                {"error": True})
+    probs = [f"[内容漂移] {x['file']} 与已封存版本不一致"
+             f"（restatements={x['restatements']}，written_at={x['written_at']}）"
+             for x in (r.get("drifted") or [])]
+    return probs, {"n_freeze_files": r.get("n_files"),
+                   "n_drifted": len(r.get("drifted") or [])}
+
+
+def check(max_silence_hours: float, with_freeze: bool = True
+          ) -> tuple[bool, list[str], dict]:
     st = _load(SNAP, None) or {}
     steps = st.get("steps") or {}
     problems: list[str] = []
@@ -218,6 +245,13 @@ def check(max_silence_hours: float) -> tuple[bool, list[str], dict]:
             "n_steps": len(steps), "failed": failed, "missing": missing,
             "last_ok_at": last, "silence_hours": (round(silence_h, 1) if silence_h else None),
             "checked_at": str(_now())}
+
+    # D. 冻结体系内容漂移（P1-2）
+    freeze_info: dict = {}
+    if with_freeze:
+        fz_probs, freeze_info = _freeze_drift()
+        problems.extend(fz_probs)
+    info["freeze"] = freeze_info
     return (not problems), problems, info
 
 
@@ -358,8 +392,10 @@ def main() -> int:
 
     ok, problems, info = check(args.max_silence_hours)
     if ok:
+        _fz = info.get("freeze") or {}
         print(f"[guard] ✓ 本轮健康（{info['n_steps']} 步全非 fail，无漏跑；"
-              f"距上次健康运行 {info['silence_hours']}h）")
+              f"距上次健康运行 {info['silence_hours']}h；"
+              f"冻结产物 {_fz.get('n_freeze_files', '?')} 个 / 漂移 {_fz.get('n_drifted', '?')} 个）")
         if ALERTS.exists():
             ALERTS.unlink()  # 恢复正常就清掉旧告警，避免狼来了
         print("ALERT_NEEDED=0")

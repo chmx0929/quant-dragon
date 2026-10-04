@@ -39,6 +39,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 from config.settings import DATA_DIR  # noqa: E402
+from datahub.freeze import REFUSED_STATUSES, frozen_write_json  # noqa: E402
 
 STAGE_DIR = DATA_DIR / "stages"
 STAGE_DIR.mkdir(parents=True, exist_ok=True)
@@ -319,7 +320,12 @@ def main() -> int:
         for e in r["evidence"]:
             print(f"   · {e}", file=sys.stderr)
     p = STAGE_DIR / f"stage_{args.date}.json"
-    p.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    # ★ P1-2（2026-10-04）：接入内容冻结 —— 不传则改了代码重跑会**悄悄改写**
+    #   已过去交易日的阶段结论（与 P0-2「重跑产出不同结果」同源）。
+    _st, _det = frozen_write_json(p, out, label="stage", artifact_date=args.date)
+    if _st in REFUSED_STATUSES:
+        print(f"[stage] ⚠ 未写入（{_st}）—— 该日阶段已封存且内容不同；"
+              f"旧内容已保留。确要覆盖请加 QUANT_FREEZE=0 重跑。", file=sys.stderr)
     print(json.dumps(out, ensure_ascii=False, indent=2))
     return 0
 

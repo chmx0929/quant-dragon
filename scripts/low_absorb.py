@@ -44,6 +44,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from config.settings import DATA_DIR, resolve_trade_date  # noqa: E402
 from datahub.daily_history import load_history  # noqa: E402
+from datahub.freeze import REFUSED_STATUSES, frozen_write_json  # noqa: E402
 from quant.limit_up.theme_ctx import build as build_ctx  # noqa: E402
 from quant.screen.sampling import stable_sample  # noqa: E402
 
@@ -210,7 +211,11 @@ def main() -> int:
         for c in o[th]["candidates"]:
             print(f"  {c['score']:5.1f} {c['name']:8s} {c['reason']}", file=sys.stderr)
     p = LEVEL_DIR / f"low_absorb_{date}.json"
-    p.write_text(json.dumps(o, ensure_ascii=False, indent=2), encoding="utf-8")
+    # ★ P1-2（2026-10-04）：接入内容冻结。
+    _st, _det = frozen_write_json(p, o, label="low_absorb", artifact_date=date)
+    if _st in REFUSED_STATUSES:
+        print(f"[low_absorb] ⚠ 未写入（{_st}）—— 该日候选已封存且内容不同；"
+              f"旧内容已保留。确要覆盖请加 QUANT_FREEZE=0 重跑。", file=sys.stderr)
     print(json.dumps(o, ensure_ascii=False, indent=2))
     print(f"\n[low_absorb] → {p}", file=sys.stderr)
     return 0
