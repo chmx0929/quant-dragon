@@ -48,6 +48,7 @@ sys.path.insert(0, str(ROOT))
 
 import config.fees as F  # noqa: E402
 from config.settings import REPORT_DIR  # noqa: E402
+from datahub import freeze as FZ  # noqa: E402
 from datahub.daily_history import load_one  # noqa: E402
 from datahub.rate_limit import get_pro  # noqa: E402
 from scripts import backtest_ab_tx as TX  # noqa: E402
@@ -57,6 +58,12 @@ from quant.screen.levels import MAX_HOLD_DAYS  # noqa: E402
 LIVE_DIR = ROOT / "data" / "live"
 SETTLE_FILE = LIVE_DIR / "settlement.jsonl"
 SETTLE_NOTIONAL = 100_000.0  # 结算用固定名义本金（只算 % 收益，与用户真实本金无关）
+
+# ★ 结算事实锁定（P0-1，2026-10-04）：只有这些字段算「已经发生的事实」。
+#   刻意**不含** `status` —— `pending → open → closed` 是**正常推进**，必须放行；
+#   也不含 `name / theme / buy_low / buy_high / ...`（那些是计划侧输入，不是结算结果）。
+LOCKED_FIELDS = ("ts_code", "fill_date", "fill_px", "exit_date", "exit_px",
+                 "reason", "days_held", "ret_pct", "gross_ret_pct", "win")
 
 
 def _shares(fill: float, notional: float = SETTLE_NOTIONAL) -> int:
@@ -201,23 +208,52 @@ def settle_one_date(date: str, pro, end: str | None = None) -> dict | None:
     }
 
 
-def _write(rec: dict) -> None:
-    """幂等写入：同一 playbook_date 只保留最新一行。"""
+def locked_facts(rec: dict) -> str | None:
+    """★ 把一天记录里「已经发生的事实」投影成一个 sha1（P0-1 结算冻结）。
+
+    只取 `status == "closed"` 的明细，且只取 `LOCKED_FIELDS` 这些**结果字段** ——
+    成交价/日期、离场价/日期/原因、持有天数、收益率、胜负。
+    按 `ts_code` 排序后再哈希，保证与明细顺序无关（排序必须确定性）。
+
+    ★★ 返回 `None` 表示**这一天还没有任何已发生的事实**（全 pending / 未成交）——
+    此时**绝不能**落一个「空集哈希」：等第一笔真正平仓时 facts 就会变化，
+    被自己的锁定判成「冲突」⇒ **结算永远无法前进**（自锁死）。
+    不落键 = 未锁定任何东西 = 首次平仓放行。
+    """
+    closed = [{k: x.get(k) for k in LOCKED_FIELDS}
+              for x in (rec.get("details") or []) if x.get("status") == "closed"]
+    if not closed:
+        return None
+    closed.sort(key=lambda d: str(d.get("ts_code")))
+    return FZ.sha1_text(FZ.canonical(closed))
+
+
+def _write(rec: dict, force: bool = False) -> tuple[str, dict]:
+    """幂等写入 + **事实锁定**。
+
+    同一 `playbook_date` 只保留最新一行（幂等）；
+    但**已 closed 的结果写入后即封存** —— 后续重跑若改动它，拒绝写入并保留磁盘旧行。
+    未成交 / 持有中 / 待结算这些**会随时间推进**的部分不受影响。
+    """
     LIVE_DIR.mkdir(parents=True, exist_ok=True)
-    lines: list[str] = []
+    rows: list[dict] = []
     if SETTLE_FILE.exists():
         for ln in SETTLE_FILE.read_text(encoding="utf-8").splitlines():
             if not ln.strip():
                 continue
             try:
-                if json.loads(ln).get("playbook_date") == rec["playbook_date"]:
-                    continue
+                rows.append(json.loads(ln))
             except Exception:  # noqa: BLE001
-                pass
-            lines.append(ln)
-    lines.append(json.dumps(rec, ensure_ascii=False))
-    lines.sort(key=lambda s: json.loads(s).get("playbook_date", ""))
-    SETTLE_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                continue
+    rows = [r for r in rows if r.get("playbook_date") != rec["playbook_date"]]
+    rows.append(rec)
+    rows.sort(key=lambda r: str(r.get("playbook_date") or ""))
+    # ★ 只有「已经有平仓事实」的主键才落锁定；尚未平仓的**不落键**（见 locked_facts）
+    fact = locked_facts(rec)
+    facts = {rec["playbook_date"]: fact} if fact else {}
+    return FZ.frozen_write_jsonl_locked(
+        SETTLE_FILE, rows, key="playbook_date", facts=facts,
+        label="settlement", force=force)
 
 
 def main() -> int:
@@ -227,6 +263,8 @@ def main() -> int:
     ap.add_argument("--date", default=None, help="YYYYMMDD；不传且不给 --all 则结算最近一个")
     ap.add_argument("--all", action="store_true", help="结算 reports/ 下全部 playbook_*.json")
     ap.add_argument("--end", default=None, help="行情截止日（默认今天）")
+    ap.add_argument("--force-refreeze", action="store_true",
+                    help="★ 危险：允许改写**已锁定**（已平仓）的历史结算事实")
     args = ap.parse_args()
 
     dates = []
@@ -255,12 +293,20 @@ def main() -> int:
         if rec is None:
             print(f"[settle] {dt}: 无 playbook 或 orders 为空，跳过", file=sys.stderr)
             continue
-        _write(rec)
+        st, det = _write(rec, force=args.force_refreeze)
+        if st in FZ.REFUSED_STATUSES:
+            print(f"[settle] ⚠ {dt}: **未写入**（{st}）—— 已锁定的事实被改动："
+                  f"{'、'.join(det.get('conflict_keys') or [])}\n"
+                  f"         已平仓结果是**历史事实**，不该被重跑改写；"
+                  f"确要覆盖请显式加 --force-refreeze。", file=sys.stderr)
+            continue
         done += 1
+        forced = "  ★ 已强制覆盖锁定事实" if det.get("conflict_keys") else ""
         print(f"[settle] {dt}: 建议 {rec['n_orders']} 只 / 已平仓 {rec['n_closed']} / "
               f"持有中 {rec['n_open']} / 未成交 {rec['n_not_filled']} / 待结算 {rec['n_pending']}"
               + (f" → 胜率 {rec['win_rate_pct']}% 均值 {rec['mean_ret_pct']}%"
-                 if rec["n_closed"] else " → 尚无平仓样本"))
+                 if rec["n_closed"] else " → 尚无平仓样本")
+              + f"  [{st}]{forced}")
     print(f"\n[settle] {done} 个日期已写入 {SETTLE_FILE}")
     return 0
 

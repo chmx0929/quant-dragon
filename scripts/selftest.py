@@ -2061,6 +2061,65 @@ def _freeze_checks() -> None:
         chk("★freeze·已封存日期拒绝追加（补消息 = 改写历史输入）",
             st in F.REFUSED_STATUSES
             and len(j.read_text(encoding="utf-8").splitlines()) == 1, st)
+
+        # ★★ P0-1 分片锁定写入（2026-10-04）—— settlement 这类
+        #    「每行一主键（playbook_date）+ 行内状态随时间 pending→open→closed 推进」
+        #    的产物：整文件哈希冻结会把**正常推进**判成改写 ⇒ 结算永远停在第一天；
+        #    一律放行则**唯一实盘证据（已平仓真实盈亏）会被静默改写**。
+        #    正解 = 只按主键锁「已经发生的事实」。以下逐条锁死语义。
+        lk = Path(td) / "settle.jsonl"
+        _rows = lambda s: [{"d": "20260930", "status": s}]  # noqa: E731
+        _fx = lambda h: {"20260930": h}  # noqa: E731
+        st1, _ = F.frozen_write_jsonl_locked(lk, _rows("pending"), key="d", facts={},
+                                             label="t")
+        chk("★lockJSONL·全新产物放行", st1 == F.STATUS_WRITTEN, st1)
+        # 尚未平仓 ⇒ 调用方不落键（facts={}）⇒ 首次真正平仓是「新增主键」必须放行。
+        # ★ 若这里落了空集哈希，首笔平仓就会改变 facts ⇒ 被自己判成冲突 ⇒ 自锁死。
+        st2, _ = F.frozen_write_jsonl_locked(lk, _rows("closed"), key="d",
+                                             facts=_fx("h1"), label="t")
+        chk("★lockJSONL·首次落锁定键放行（空集哈希会自锁死）",
+            st2 == F.STATUS_OVERWRITTEN, st2)
+        # 锁定事实没变、行内其余字段（统计/状态）变化 ⇒ 必须放行
+        st3, _ = F.frozen_write_jsonl_locked(lk, _rows("closed"), key="d",
+                                             facts=_fx("h1"), label="t")
+        chk("★lockJSONL·锁定事实不变则放行（统计口径变化不该拦）",
+            st3 not in F.REFUSED_STATUSES, st3)
+        # 已 locked 的事实被改 ⇒ 拒绝，且磁盘保留旧行（不得先写后拒）
+        _old = lk.read_text(encoding="utf-8")
+        st4, det4 = F.frozen_write_jsonl_locked(lk, _rows("closed"), key="d",
+                                                facts=_fx("h9"), label="t")
+        chk("★lockJSONL·已锁定事实被改动 → 拒绝且磁盘保留旧行",
+            st4 in F.REFUSED_STATUSES and lk.read_text(encoding="utf-8") == _old
+            and det4.get("conflict_keys") == ["20260930"], st4)
+        st5, _ = F.frozen_write_jsonl_locked(lk, _rows("closed"), key="d",
+                                             facts=_fx("h9"), label="t", force=True)
+        _fx5 = ((F.read_fingerprint(lk) or {}).get("extra") or {}).get("facts")
+        # force 的本质 = 「接受新事实为准」⇒ 指纹里的锁定值必须随之迁移到 h9。
+        # 之后再拿旧的 h1 写，就必须被拒（证明锁确实动了，不是只回了个状态码）。
+        st5b, _ = F.frozen_write_jsonl_locked(lk, _rows("closed"), key="d",
+                                              facts=_fx("h1"), label="t")
+        chk("★lockJSONL·force 放行并**迁移**锁定事实（显式逃生口）",
+            st5 not in F.REFUSED_STATUSES and _fx5 == _fx("h9")
+            and st5b in F.REFUSED_STATUSES, f"{st5}/{_fx5}/{st5b}")
+        # 已锁定主键从新内容中消失 ⇒ 拒绝（记录不得被整行抹掉）
+        lk2 = Path(td) / "settle2.jsonl"
+        F.frozen_write_jsonl_locked(lk2, _rows("closed"), key="d", facts=_fx("h1"),
+                                    label="t")
+        st6, _ = F.frozen_write_jsonl_locked(
+            lk2, [{"d": "20260930", "status": "closed"}], key="d", facts={}, label="t")
+        chk("★lockJSONL·已锁定主键从内容中消失 → 拒绝（记录不得被整行抹掉）",
+            st6 in F.REFUSED_STATUSES, st6)
+        # ★ fail-closed 自检：facts 键名写错（不在 rows 主键里）会让冲突检测**静默失效**
+        #   —— 正是本机制最该防的失效模式 ⇒ 必须抛异常，不得放行。
+        _stray = False
+        try:
+            F.frozen_write_jsonl_locked(lk2, _rows("closed"), key="d",
+                                        facts={"20260101": "h1"}, label="t")
+        except ValueError:
+            _stray = True
+        chk("★lockJSONL·facts 键名不在 rows 主键里必须抛异常（防锁定检测静默失效）",
+            _stray)
+
         # 关闭开关
         import os as _os
         _os.environ[F.ENV_SWITCH] = "0"
@@ -2104,6 +2163,17 @@ def _freeze_checks() -> None:
                      ("scripts/build_playbook.py", "frozen_write_json")):
         src = (_root / rel).read_text(encoding="utf-8")
         chk(f"★P0-2 落盘点已接冻结：{rel}", api in src and "--force-refreeze" in src)
+
+    # ★ P0-1（2026-10-04）结算落盘点：必须走**分片锁定**写入（不是整文件冻结）
+    _st = (_root / "scripts" / "settle_playbook.py").read_text(encoding="utf-8")
+    chk("★P0-1 结算落盘点已接分片锁定写入（settle_playbook.py）",
+        "frozen_write_jsonl_locked" in _st and "--force-refreeze" in _st)
+    _lf = _st.split("LOCKED_FIELDS = (")[1].split(")")[0]
+    chk("★P0-1 锁定字段不含 status（pending→open→closed 是正常推进，必须放行）",
+        "LOCKED_FIELDS" in _st and '"status"' not in _lf, _lf.replace("\n", " ")[:60])
+    chk("★P0-1 locked_facts 在无已平仓时返回 None（防「空集哈希」自锁死）",
+        'if not closed:' in _st and "return None" in _st.split("def locked_facts")[1]
+        .split("def _write")[0])
 
     # ---- 计划书的输入指纹与首次交付时间 ----
     _pb = (_root / "scripts" / "build_playbook.py").read_text(encoding="utf-8")

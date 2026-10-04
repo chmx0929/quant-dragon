@@ -432,6 +432,83 @@ def frozen_append_lines(path, lines: list[str], *, label: str,
         "appended": len(lines), "sealed": sealed, "append_runs": restate}
 
 
+def frozen_write_jsonl_locked(path, rows: list, *, key: str, facts: dict,
+                              label: str, force: bool = False
+                              ) -> tuple[str, dict]:
+    """★ 分片锁定写入（2026-10-04）—— 只冻结「已经发生的事实」，放行正常推进。
+
+    为什么需要（它和 `frozen_write_json` 不是一回事）
+    -------------------------------------------------
+    适用对象是 `data/live/settlement.jsonl` 这类产物：**每行一个主键**
+    （`playbook_date`），行内每只票随时间 `pending → open → closed` 推进。
+
+    · 若照 `frozen_write_json` 那样做**整文件哈希冻结** ⇒ 会把「正常推进」
+      判成改写并拒绝，结算就**永远停在第一次跑的那天**；
+    · 若一律放行 ⇒ 已 `closed` 的结果（真实盈亏）会被后续重跑**静默改写** ——
+      而它是整个项目**唯一的实盘检验证据**（回测可以重跑，实盘不能）。
+
+    判据（只比对 `facts`，即 `{主键值: 该行已锁定事实的 sha1}`）
+    ----------------------------------------------------------
+    · 新增主键                   → 放行（新的一天开始结算）
+    · 已有主键、sha1 相同         → 放行（推进未触碰已锁定事实）
+    · 已有主键、sha1 **不同**     → **拒绝**（已发生的事实被改动）
+    · 已有主键在新内容中**消失**  → **拒绝**（记录不该被整行抹掉）
+
+    `facts` 之外的一切（统计均值、`n_pending`、`generated_at`…）**一律放行**。
+    ★ 调用方负责把「已发生的事实」投影成可哈希的 dict 并算 sha1 ——
+      本函数**不猜**哪些字段算事实（那属于业务语义，不属于冻结机制）。
+    """
+    path = Path(path)
+    text = "".join(json.dumps(r, ensure_ascii=False, default=str) + "\n" for r in rows)
+    new_sha = sha1_bytes(text.encode("utf-8"))
+
+    # ★ fail-closed 自检：`facts` 的键必须是 rows 里真实存在的主键值。
+    #   写错键名（例如把 `playbook_date` 写成 `date`）会让冲突检测**静默失效** ——
+    #   已锁定事实改了也不会报，正是本机制最该防的失效模式 ⇒ 宁可抛异常。
+    if facts:
+        present = {str(r.get(key)) for r in rows}
+        stray = sorted(str(k) for k in facts if str(k) not in present)
+        if stray:
+            raise ValueError(
+                f"facts 的主键在 rows 中不存在（key={key}）：{stray}，"
+                f"这会让锁定检测静默失效，拒绝写入")
+
+    if not enabled():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        _write_fingerprint(path, new_sha, label, extra={"facts": dict(facts)})
+        return STATUS_WRITTEN, {"sha1": new_sha, "freeze": "disabled"}
+
+    fp = read_fingerprint(path)
+    old_facts = ((fp or {}).get("extra") or {}).get("facts") or {}
+    # ★ `old_facts[k] != facts.get(k)` 同时覆盖「值变了」与「键消失了」两种冲突
+    conflicts = sorted(k for k in old_facts if old_facts[k] != facts.get(k))
+
+    if conflicts and not force:
+        _log_conflict(path, label, STATUS_REFUSED, (fp or {}).get("sha1"), new_sha,
+                      f"已锁定事实被改动：{'、'.join(conflicts)}")
+        _warn(path, label, STATUS_REFUSED,
+              f"已 locked 的历史事实发生变化（{len(conflicts)} 个主键："
+              f"{'、'.join(conflicts)}）。已平仓结果是**历史事实**，不该被重跑改写。")
+        return STATUS_REFUSED, {"conflict_keys": conflicts, "sha1": new_sha}
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    merged = {**old_facts, **facts}
+    old_sha = (fp or {}).get("sha1")
+    changed = old_sha is not None and old_sha != new_sha
+    restate = int((fp or {}).get("restatements") or 0) + (1 if changed else 0)
+    if conflicts and force:
+        _log_conflict(path, label, "forced", old_sha, new_sha,
+                      f"--force-refreeze 强制改写已锁定事实：{'、'.join(conflicts)}")
+    _write_fingerprint(path, new_sha, label, restatements=restate,
+                       first_written_at=(fp or {}).get("first_written_at"),
+                       extra={"facts": merged})
+    return (STATUS_OVERWRITTEN if changed else STATUS_WRITTEN), {
+        "sha1": new_sha, "locked_keys": sorted(merged), "restatements": restate,
+        "conflict_keys": conflicts}
+
+
 # ============================================================ 体检 / CLI
 def check(targets=DEFAULT_TARGETS) -> dict:
     """体检：历史产物有没有未封存的（= 随时可能被静默改写的风险点）。"""

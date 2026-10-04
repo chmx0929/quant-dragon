@@ -138,6 +138,16 @@
     「freeze·当日改写放行」曾写 `artifact_date="20261003"` 当「当日」，
     **隔天即成都过去日**，被 `artifact_date < today` 判成跨日改写 ⇒ **必然误报 FAIL**。
     凡与 `datetime.now()` 比较的测试，**两侧必须取自同一个时钟**。
+28. **★ 「冻结」有两种，别混用**（2026-10-04，Round 5 P0-1）：`frozen_write_json` = 整文件
+    哈希（适合「一次生成、不再变」的派生物）；`frozen_write_jsonl_locked` = **按主键分片**
+    锁定（适合 `settlement.jsonl` 这类「每行一主键 + 行内状态随时间推进」的产物）。
+    **对推进型产物用整文件哈希 = 把正常推进判成改写 ⇒ 永远停在第一次跑的那天。**
+    判据只比对 `facts = {主键值: 该行已锁定事实 sha1}`；新增主键放行、事实不变放行、
+    事实变了或主键消失则拒绝。`LOCKED_FIELDS` **刻意不含 `status`**（推进不是改写）。
+    ★★ **「空集哈希」是自锁死陷阱**：全 `pending` 日若落了哈希，等首笔平仓 facts 必变 ⇒
+    被自己判冲突 ⇒ 结算永远无法前进。正解：无 `closed` 行时 `locked_facts()` 返回 `None`、
+    调用方**不落键**。★ 另加 fail-closed：`facts` 键不在 `rows` 主键里（写错键名）会
+    **静默失效** ⇒ 直接抛 `ValueError`。文件 `datahub/freeze.py::frozen_write_jsonl_locked`。
 
 ## 3. 交付约定
 

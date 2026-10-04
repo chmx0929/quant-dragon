@@ -2256,6 +2256,31 @@ P2-2（待办回扫）、P2-3②（`heartbeat.jsonl` 入库 —— 核实**已�
 > 报告 `reports/expert-advice-round5-20261004.html`；
 > 脚本 `scripts/build_expert_advice_r5_report.py`（数字全现算，纪律 22）。
 
+### 17.0 执行状态
+
+| 编号 | 事项 | 状态 |
+|:--|:--|:--|
+| P0-1 | 结算记录冻结（closed 行封存） | ✅ 已完成（541 项自检锁 7 项） |
+| P0-2 | 告警外推 Agent Mail + 独立看门狗 | ⏳ 待办 |
+| P1-1 | 上游内容合理性闸门 | ⏳ 待办 |
+| P1-2 | 冻结覆盖扩展 | ⏳ 待办 |
+| P2-1 | 策略冻结期约定 | ⏳ 待办 |
+| P2-2 | 消息驱动题材发现指标 | ⏳ 待办 |
+| P2-3 | scripts 活性清单 | ⏳ 待办 |
+
+**P0-1 落地说明（2026-10-04）**：新增 `datahub/freeze.py::frozen_write_jsonl_locked`
+——**分片锁定写入**，与 `frozen_write_json`（整文件哈希）刻意不同：
+`settlement.jsonl` 每行一个主键（`playbook_date`）、行内状态随时间
+`pending → open → closed` 推进，整文件哈希会把**正常推进**判成改写 ⇒ 结算永远停在第一天。
+判据：`facts = {主键值: 该行已锁定事实的 sha1}`；新增主键放行 / 事实不变放行 /
+事实变了或主键消失则**拒绝**。`LOCKED_FIELDS` **刻意不含 `status`**（状态推进必须放行），
+只含成交与离场的**结果字段**。
+★ 踩坑（当场发现并修复）：全 `pending` 日若落一个**空集哈希**，等首笔平仓时 facts
+必然变化 ⇒ 被自己判成冲突 ⇒ **自锁死**。故 `locked_facts()` 在无 `closed` 行时
+返回 `None`、调用方**不落键**（未锁定任何东西 = 首次平仓放行）。
+★ 另一个 fail-closed 自检：`facts` 的键若不在 `rows` 主键里（键名写错）会**静默失效**，
+故直接抛 `ValueError`。
+
 **P0-1 实盘检验记录未受冻结保护。** `scripts/settle_playbook.py:220` 每次
 `SETTLE_FILE.write_text(...)` **整体重写** `data/live/settlement.jsonl`，
 而它**不在** P0-2 的 5 类冻结目标里。文件名后缀 `.jsonl` 暗示 append-only，
