@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>消息驱动 · 题材发现指标 20251009~20260930</title>
+<style>
+:root{--bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;--line:#30363d;--fg:#e6edf3;
+--fg2:#8b949e;--fg3:#6e7681;--red:#f85149;--green:#3fb950;--amber:#d29922;
+--blue:#58a6ff;--purple:#bc8cff;--cyan:#39c5cf}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 28px 80px}
+header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px}
+.kicker{font-size:12px;letter-spacing:.18em;color:var(--amber);text-transform:uppercase;margin-bottom:10px;font-weight:600}
+h1{font-size:29px;font-weight:700;letter-spacing:-.5px;margin-bottom:12px}
+.sub{color:var(--fg2)}
+.meta{margin-top:16px;display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg3)}
+.meta b{color:var(--fg2);font-weight:500}
+h2{font-size:19px;font-weight:650;margin:48px 0 8px;padding-left:12px;border-left:3px solid var(--amber)}
+h2 .en{font-size:12px;color:var(--fg3);font-weight:400;margin-left:10px}
+.lead{color:var(--fg2);margin:10px 0 20px;padding-left:15px}
+h3{font-size:15px;font-weight:600;margin:26px 0 12px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card .k{font-size:11px;color:var(--fg3);letter-spacing:.1em;margin-bottom:8px}
+.card .v{font-size:25px;font-weight:700;font-family:"SF Mono",Consolas,monospace;letter-spacing:-1px}
+.card .d{font-size:12px;color:var(--fg2);margin-top:6px;line-height:1.6}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+th{background:var(--bg3);color:var(--fg2);font-weight:600;text-align:left;padding:10px 12px;
+border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid #21262d;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#161b22}
+.mono{font-family:"SF Mono",Consolas,monospace;font-size:11.5px}
+.num{text-align:right;font-family:"SF Mono",Consolas,monospace}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.p-ok{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.35)}
+.p-bad{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.35)}
+.p-warn{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.35)}
+.p-info{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.35)}
+.p-mute{background:rgba(110,118,129,.15);color:var(--fg2);border:1px solid var(--line)}
+.p-purple{background:rgba(188,140,255,.15);color:var(--purple);border:1px solid rgba(188,140,255,.35)}
+.note{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--blue);
+border-radius:8px;padding:14px 18px;margin:18px 0;color:var(--fg2);font-size:13px}
+.note.good{border-left-color:var(--green)}.note.warnc{border-left-color:var(--amber)}
+.note.hot{border-left-color:var(--red)}.note.purple{border-left-color:var(--purple)}
+.note b{color:var(--fg)}.note .t{display:block;color:var(--fg);font-weight:600;margin-bottom:6px}
+code{background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:"SF Mono",Consolas,monospace;
+font-size:11.5px;color:var(--cyan);border:1px solid var(--line)}
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);
+color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.hl-red{color:var(--red);font-weight:600}.hl-green{color:var(--green);font-weight:600}
+.hl-amber{color:var(--amber);font-weight:600}.hl-blue{color:var(--blue);font-weight:600}
+.hl-purple{color:var(--purple);font-weight:600}
+.chart{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px 12px 6px;margin:18px 0}
+.legend{display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg2);padding:0 8px 10px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+</style></head><body><div class="wrap">
+<header>
+  <div class="kicker">P2-2 · 信息类指标（不参与选股排序）</div>
+  <h1>消息驱动 —— 题材发现能力指标</h1>
+  <div class="sub">窗口 20251009 ~ 20260930（241 交易日）·
+    对照口径：政策消息路径 vs 涨停量价路径</div>
+  <div class="meta">
+    <span><b>生成</b> 2026-10-04T10:31:57</span>
+    <span><b>消息源</b> E:/quant-dragon/data/news/backfill</span>
+    <span><b>涨停缓存</b> limits_20240102_20260930.pkl</span>
+    <span><b>板块缓存</b> portfolio_themes_40.pkl</span>
+    <span><b>量价发现门槛</b> ≥ 3 家涨停</span>
+    <span><b>联网</b> 是</span>
+  </div>
+</header>
+
+<div class="note warnc"><span class="t">⚠ 本报告是「发现能力」结论，不是收益证明</span>
+  它只回答「政策消息是否比涨停量价<b>更早</b>把题材提出来」。<b>不得</b>据此宣称消息能提高收益
+  —— 收益维度的 A/B 实测是 6 配置 Δ 4 正 2 负、无单调性（<b>无统计证据</b>）。
+  若下表显示消息并不领先，正确结论就是「<b>消息未带来题材发现优势</b>」。</div>
+
+<h2>一、结论速览 <span class="en">verdict</span></h2>
+<div class="grid g3">
+  <div class="card"><div class="k">① 消息率先发现率</div><div class="v ">37.5%</div><div class="d">3 / 8 个消息题材在量价之前出现（其中 1 个量价侧从未达标）</div></div>
+  <div class="card"><div class="k">② 消息中位领先天数</div><div class="v ">-35.0 天</div><div class="d">两路径共同题材 7 个；领先 2 / 持平 0 / 落后 5（正=消息更快）</div></div>
+  <div class="card"><div class="k">③ 消息命中时的早段率</div><div class="v ">75.3%</div><div class="d">131 / 174 次消息命中时，题材处于「未启动或启动期」</div></div>
+</div>
+<div class="note hot"><span class="t">三句话结论（三者回答的是<b>不同</b>问题，不矛盾）</span>
+<b>①② 「这个题材，量价是不是早就动过了？」</b> 消息只在 <b>3/8</b> 个政策题材上先于量价出现 —— <b>不构成系统性领先优势</b>。 两路径共同题材 7 个，中位<b>落后 35 个交易日</b>（量价更早），其中领先 2 / 落后 5 个。<br>
+<b>③ 「消息落地的当下，题材是不是还在早段？」</b> 消息命中的<b>当下</b>，75.3% 的题材仍处于「未启动或启动期」（按题材首次命中口径：6/8 = 75%）。
+⇒ 合起来读：消息<b>不是</b>「发现器」（窗口内首次出现普遍晚于量价），
+更像「<b>对已在池内题材的早段确认信号</b>」。唯一明确的独家先发现案例见 §二。</div>
+
+<h2>二、① 消息独家率先发现 <span class="en">exclusive lead</span></h2>
+<p class="lead">分母 = 消息路径确实提出过、且成分可评估的题材（8 个）。
+分子 = 其中首次出现在<b>涨停达标日之前</b>的题材。</p>
+<table><thead><tr><th>题材</th><th>消息首次出现</th><th>量价首次达标</th></tr></thead>
+<tbody><tr><td class="mono">家用电器</td><td class="mono">20251010</td><td class="mono">20251013</td></tr><tr><td class="mono">证券</td><td class="mono">20251017</td><td class="mono">20260622</td></tr><tr><td class="mono">银行</td><td class="mono">20260930</td><td class="mono">从未</td></tr></tbody></table>
+<div class="note">对照：量价侧率先出现的题材 <b>44</b> 个，
+而消息侧率先 <b>3</b> 个。成分未能解析（无法评估）的消息题材
+<b>0</b> 个：无。</div>
+
+<h3>阈值敏感性 —— 口径一变结论就变，必须连着口径读</h3>
+<p class="lead">「量价发现」的判据是「该题材当日涨停家数 ≥ N」。N=1 时，
+<b>银行 / 证券 / 半导体</b> 这类大盘行业几乎每天都有 1 家涨停 ⇒ 量价「必然」更早发现，
+指标退化成同义反复。故下表把 N 从 1 扫到 5。</p>
+<table><thead><tr><th>涨停门槛</th><th class="num">消息率先率</th><th class="num">分子/分母</th>
+<th class="num">量价从未达标</th><th class="num">中位天数差</th><th class="num">共同题材</th></tr></thead>
+<tbody><tr><td class="num">≥ 1 家</td><td class="num">12.5%</td><td class="num">1 / 8</td><td class="num">0</td><td class="num">-53.0 天</td><td class="num">8</td></tr><tr><td class="num">≥ 2 家</td><td class="num">25.0%</td><td class="num">2 / 8</td><td class="num">1</td><td class="num">-35.0 天</td><td class="num">7</td></tr><tr><td class="num">≥ 3 家</td><td class="num">37.5%</td><td class="num">3 / 8</td><td class="num">1</td><td class="num">-35.0 天</td><td class="num">7</td></tr><tr><td class="num">≥ 5 家</td><td class="num">37.5%</td><td class="num">3 / 8</td><td class="num">2</td><td class="num">-31.0 天</td><td class="num">6</td></tr></tbody></table>
+<div class="note warnc"><b>读法：</b>「消息率先率」随 N 上升而上升、且「量价从未达标」同步上升，
+说明消息的价值集中在 <b>不会出现涨停潮的窄题材</b>上 —— 这类题材量价路径<b>本来就发现不了</b>。
+本报告正文采用 <b>N = 3</b>（对齐线上 <code>min_limit</code>）。</div>
+
+<h2>三、② 两路径发现同一题材的天数差 <span class="en">lead days</span></h2>
+<p class="lead">天数差 = 量价首次达标序号 − 消息首次出现序号。<b>正数 = 消息更快</b>；
+负数 = 消息慢于量价（消息只是「跟着涨停跑」）。</p>
+<div class="grid g4">
+  <div class="card"><div class="k">中位</div><div class="v ">-35.0 天</div><div class="d">n=7</div></div>
+  <div class="card"><div class="k">最小</div><div class="v ">-103 天</div><div class="d">最滞后的一例</div></div>
+  <div class="card"><div class="k">最大</div><div class="v ">+163 天</div><div class="d">最领先的一例</div></div>
+  <div class="card"><div class="k">领先 >0</div><div class="v ">2 个</div><div class="d">消息确实更早</div></div>
+</div>
+<table><thead><tr><th>题材</th><th>消息首次</th><th>量价首次达标</th><th class="num">天数差</th></tr></thead>
+<tbody><tr><td class="mono">东数西算</td><td class="mono">20260306</td><td class="mono">20251009</td><td class="num" style="color:var(--green)">-98</td></tr><tr><td class="mono">半导体</td><td class="mono">20260313</td><td class="mono">20251009</td><td class="num" style="color:var(--green)">-103</td></tr><tr><td class="mono">家用电器</td><td class="mono">20251010</td><td class="mono">20251013</td><td class="num" style="color:var(--red)">+1</td></tr><tr><td class="mono">房地产</td><td class="mono">20251128</td><td class="mono">20251010</td><td class="num" style="color:var(--green)">-35</td></tr><tr><td class="mono">新能源汽车</td><td class="mono">20260120</td><td class="mono">20251009</td><td class="num" style="color:var(--green)">-71</td></tr><tr><td class="mono">水利</td><td class="mono">20251031</td><td class="mono">20251009</td><td class="num" style="color:var(--green)">-16</td></tr><tr><td class="mono">证券</td><td class="mono">20251017</td><td class="mono">20260622</td><td class="num" style="color:var(--red)">+163</td></tr></tbody></table>
+
+<h2>四、③ 消息命中日，题材所处阶段 <span class="en">stage at hit</span></h2>
+<p class="lead">口径是 <code>quant/limit_up/stage.py</code> 的<b>降级代理</b>：离线缓存只有涨停名单（无最高板数据），
+故用「当日涨停家数」近似 —— 未启动＝0 家、启动期＝1~2 家、发酵期＝3~5 家、中后期≥6 家。</p>
+<div class="card"><div class="k">全部消息命中事件（174 次，另有 0 次成分未知）</div>
+<div style="display:flex;align-items:center;gap:10px;margin:7px 0"><span style="width:78px;color:var(--fg2);font-size:12px">未启动</span><span style="flex:1;background:var(--bg3);border-radius:4px;height:16px;overflow:hidden"><span style="display:block;height:100%;width:41%;background:#3fb950;opacity:.75"></span></span><span class="mono" style="width:76px;text-align:right">72（41.4%）</span></div><div style="display:flex;align-items:center;gap:10px;margin:7px 0"><span style="width:78px;color:var(--fg2);font-size:12px">启动期</span><span style="flex:1;background:var(--bg3);border-radius:4px;height:16px;overflow:hidden"><span style="display:block;height:100%;width:34%;background:#58a6ff;opacity:.75"></span></span><span class="mono" style="width:76px;text-align:right">59（33.9%）</span></div><div style="display:flex;align-items:center;gap:10px;margin:7px 0"><span style="width:78px;color:var(--fg2);font-size:12px">发酵期</span><span style="flex:1;background:var(--bg3);border-radius:4px;height:16px;overflow:hidden"><span style="display:block;height:100%;width:20%;background:#d29922;opacity:.75"></span></span><span class="mono" style="width:76px;text-align:right">34（19.5%）</span></div><div style="display:flex;align-items:center;gap:10px;margin:7px 0"><span style="width:78px;color:var(--fg2);font-size:12px">中后期</span><span style="flex:1;background:var(--bg3);border-radius:4px;height:16px;overflow:hidden"><span style="display:block;height:100%;width:5%;background:#f85149;opacity:.75"></span></span><span class="mono" style="width:76px;text-align:right">9（5.2%）</span></div></div>
+<div class="card" style="margin-top:14px"><div class="k">每题材<b>首次</b>命中（8 个题材，避免反复命中放大样本）</div>
+<div style="display:flex;align-items:center;gap:10px;margin:7px 0"><span style="width:78px;color:var(--fg2);font-size:12px">未启动</span><span style="flex:1;background:var(--bg3);border-radius:4px;height:16px;overflow:hidden"><span style="display:block;height:100%;width:38%;background:#3fb950;opacity:.75"></span></span><span class="mono" style="width:76px;text-align:right">3（37.5%）</span></div><div style="display:flex;align-items:center;gap:10px;margin:7px 0"><span style="width:78px;color:var(--fg2);font-size:12px">启动期</span><span style="flex:1;background:var(--bg3);border-radius:4px;height:16px;overflow:hidden"><span style="display:block;height:100%;width:38%;background:#58a6ff;opacity:.75"></span></span><span class="mono" style="width:76px;text-align:right">3（37.5%）</span></div><div style="display:flex;align-items:center;gap:10px;margin:7px 0"><span style="width:78px;color:var(--fg2);font-size:12px">发酵期</span><span style="flex:1;background:var(--bg3);border-radius:4px;height:16px;overflow:hidden"><span style="display:block;height:100%;width:12%;background:#d29922;opacity:.75"></span></span><span class="mono" style="width:76px;text-align:right">1（12.5%）</span></div><div style="display:flex;align-items:center;gap:10px;margin:7px 0"><span style="width:78px;color:var(--fg2);font-size:12px">中后期</span><span style="flex:1;background:var(--bg3);border-radius:4px;height:16px;overflow:hidden"><span style="display:block;height:100%;width:12%;background:#f85149;opacity:.75"></span></span><span class="mono" style="width:76px;text-align:right">1（12.5%）</span></div></div>
+<table><thead><tr><th>题材</th><th>首次命中日</th><th class="num">当日涨停家数</th><th>桶别</th></tr></thead>
+<tbody><tr><td class="mono">东数西算</td><td class="mono">20260306</td><td class="num">11</td><td>中后期</td></tr><tr><td class="mono">半导体</td><td class="mono">20260313</td><td class="num">0</td><td>未启动</td></tr><tr><td class="mono">家用电器</td><td class="mono">20251010</td><td class="num">1</td><td>启动期</td></tr><tr><td class="mono">房地产</td><td class="mono">20251128</td><td class="num">1</td><td>启动期</td></tr><tr><td class="mono">新能源汽车</td><td class="mono">20260120</td><td class="num">4</td><td>发酵期</td></tr><tr><td class="mono">水利</td><td class="mono">20251031</td><td class="num">1</td><td>启动期</td></tr><tr><td class="mono">证券</td><td class="mono">20251017</td><td class="num">0</td><td>未启动</td></tr><tr><td class="mono">银行</td><td class="mono">20260930</td><td class="num">0</td><td>未启动</td></tr></tbody></table>
+
+<h2>五、已知局限 <span class="en">limitations</span></h2>
+<div class="note hot"><span class="t">必须与结论一起读</span>
+<ul style="margin-left:18px">
+<li><b>口径依赖严重</b>：「量价发现」的涨停门槛从 1 家改到 3 家，结论会显著变化（见 §二 敏感性表）。
+    本报告默认 ≥3 家（对齐线上 <code>min_limit</code>）；<b>其他口径下的结论不得与本表混用</b>。</li>
+<li><b>题材粒度不对等</b>：政策题材里「银行 / 证券 / 半导体 / 新能源汽车」是<b>宽行业</b>，
+    与 40 个「热门概念」不是同一粒度 ⇒ 跨粒度比较天然偏向量价一侧。</li>
+<li><b>这是发现能力指标，不是收益证明。</b>不得把它当作「消息能提高收益」的证据。</li>
+<li><b>③ 是降级代理</b>：缺少「最高几板 / 真实炸板率」，与 <code>stage.classify</code> 的正式结论会有出入；
+    代理口径只用于<b>分布观察</b>，不用于单点判定。</li>
+<li><b>同日前视</b>：③ 用的是<b>当日</b>收盘后的涨停家数。若消息在盘前已发布，这一口径近似
+    「当日反应」；若消息在盘后，则应视为「次日反应」。逐条消息的发布时刻未纳入。</li>
+<li><b>回补通道 ≠ 实盘通道</b>：<code>major_news</code> 是通讯口径，条数与实盘 flash 不同 ⇒ 
+    消息首次出现日<b>可能偏晚</b>（对本指标是<b>不利</b>方向，即真实领先幅度可能被低估）。</li>
+<li><b>成分股前视偏差</b>：<code>ths_member</code> 用当前成分套历史。</li>
+<li><b>未解析题材被排除在 ①② 之外</b>（只计入 ③ 的「成分未知」桶），会低估消息覆盖面。</li>
+<li><b>策略冻结期</b>：本指标为信息类，不参与选股排序（README §18）。</li>
+</ul></div>
+
+<footer>
+  <span>quant-dragon · P2-2 消息题材发现指标 · 生成于 2026-10-04T10:31:57</span>
+  <span>本报告为研究用途，<b>不构成投资建议</b></span>
+</footer>
+</div></body></html>

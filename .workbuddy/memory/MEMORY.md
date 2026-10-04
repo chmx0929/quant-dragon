@@ -254,14 +254,26 @@
   回退默认 6×ATR 那个 bug **修复前**的残留。修复后池1仓10 实测 `stop6` **+146.74%**（100 笔，
   回撤 16.63%）vs `stop无` **+101.57%**（84 笔，回撤 26.02%）；池3 反向（+18.86% vs +108.24%）
   ⇒ 结论只能是「**方向随挂单池变号**」，与纪律 8 一致，**不是稳定正增量**；仍**未过样本外**。
+- ★★ **消息「题材发现能力」结论：消息没有发现优势**（P2-2 实测，`news_discovery_metrics.py`）：
+  窗口 20251009~20260930（241 日 / 政策题材 8 个）—— ① 消息率先发现率 **3/8=37.5%**；
+  ② 天数差中位 **−35 日**（落后 5 / 领先 2）；③ 消息命中时**早段率 75.3%**（首次命中 7/8）。
+  ⇒ **消息不是「发现器」，是「对已在池内题材的早段确认信号」**；①② 与 ③ 问的是**不同问题**
+  （窗口内首次先后 vs 落地当下位置），不矛盾。**收益维度的 A/B 仍是 Δ4正2负、无证据。**
+- ★ **发现类指标的铁律：结论强依赖「发现」的阈值，必须连着阈值一起报**。`min_up=1` 时
+  银行/证券/半导体几乎每天都有 1 家涨停 ⇒ 量价「必然」更早 ⇒ ①② 退化成**同义反复**。
+  默认对齐线上 `min_limit=3`，并出 1/2/3/5 敏感性表（率先率 12.5%→37.5%）。
+- ⚠️ **阈值化数据不得用于「原始状态」判定**：③ 若用**按 min_up 过滤后**的涨停字典，
+  1~2 家的题材会算成 0 家、整批落进「未启动」（`min_up=3` 时**启动期桶恒为 0**，
+  极具欺骗性）。必须另取 `min_up=1` 的原始家数 —— 已加自检回归锁。
 
 ## 5. 关键路径
 
 - 编排 `engine/theme_pick.py`；买卖点 `quant/screen/levels.py`；可执行层 `scripts/build_playbook.py`；
   新鲜度 `scripts/check_freshness.py`；**内容冻结** `datahub/freeze.py`（整文件 `frozen_write_json`
   / 分片锁定 `frozen_write_jsonl_locked` / 覆盖 10 类产物 + `daily_guard` 判据 D 查漂移）；
-  自检 `scripts/selftest.py`（607 项）+ `scripts/smoke.py`（32 项）；
+  自检 `scripts/selftest.py`（624 项）+ `scripts/smoke.py`（32 项）；
   数据体检 `scripts/check_data.py`（OHLC + **上游内容闸门** `--upstream-only`）；
+  **消息题材发现指标** `scripts/news_discovery_metrics.py`（信息类，不入排序）；
   闭环 `scripts/settle_playbook.py` / `scripts/snapshot_members.py` / `scripts/daily_guard.py`
   （`--check` 本轮健康 + `--watchdog` 独立看门狗）。
   **完整脚本地图（回测/寻优/校验/报告一一对应）见 `FINDINGS.md` §B。**

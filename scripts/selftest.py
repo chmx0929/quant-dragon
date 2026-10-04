@@ -2475,6 +2475,96 @@ def _r5_exec_checks() -> None:
         "`n_closed = 0`" in _rm or "n_closed = 0" in _rm)
 
 
+def _news_discovery_checks() -> None:
+    """★ P2-2 消息题材发现指标（2026-10-04）—— 全部用**合成数据**，离线且确定。
+
+    重点锁住两个「看起来对、其实错」的陷阱：
+      1. `min_up` 必须真的进入计算（否则阈值敏感性表全是假的）；
+      2. ③ 的阶段桶必须用**原始**涨停家数，不能用按 `min_up` 过滤后的字典
+         （否则 1~2 家的题材会被算成 0 家、整批落进「未启动」，实测踩到过）。
+    """
+    import json as _j
+    from pathlib import Path as _P
+
+    _root = _P(__file__).resolve().parent.parent
+    src = (_root / "scripts" / "news_discovery_metrics.py").read_text(encoding="utf-8")
+
+    # ---- 源代码级：纪律与合规 ----
+    chk("★P2-2 是信息类：不写 data/live、data/levels（策略冻结期合规）",
+        'DATA_DIR / "live"' not in src and 'DATA_DIR / "levels"' not in src)
+    chk("★P2-2 CLI 无硬编码日期默认值（纪律 26 延伸到新脚本）",
+        '"--start", default=None' in src and '"--end", default=None' in src)
+    chk("★P2-2 产物走 frozen_write_json（带口径指纹）",
+        "frozen_write_json(out, res" in src)
+    chk("★P2-2 报告模板含「已知局限」章节",
+        "已知局限" in src and "limitations" in src)
+    chk("★P2-2 报告模板含免责声明", "不构成投资建议" in src)
+    chk("★P2-2 报告复用统一 CSS（`build_portfolio_report.CSS`）",
+        "from scripts.build_portfolio_report import CSS" in src)
+    chk("★P2-2 缓存不可读**不静默**（打印告警）",
+        "缓存不可读，跳过" in src)
+
+    # ---- 行为级：合成数据 ----
+    import scripts.news_discovery_metrics as ND
+
+    days = ["20250101", "20250102", "20250103", "20250104", "20250105"]
+    news_by_day = {"20250101": {"新题材"}, "20250103": {"宽行业"},
+                   "20250105": {"老题材"}}
+    members = {"新题材": {"A"}, "老题材": {"B", "B2", "B3"}, "宽行业": {"C"}}
+    limits = {
+        "20250101": set(),
+        "20250102": {"B", "B2", "B3"},          # 老题材 idx1 起就 ≥3 家
+        "20250103": {"A", "C"},
+        "20250104": {"B", "C"},
+        "20250105": {"A", "B", "C", "B2", "B3"},
+    }
+
+    r3 = ND.compute_metrics(days, news_by_day, members, limits, min_up=3)
+    r1 = ND.compute_metrics(days, news_by_day, members, limits, min_up=1)
+
+    chk("★P2-2 min_up 进入结果（口径可追溯）",
+        r3["min_up"] == 3 and r1["min_up"] == 1)
+    # min_up=3：新题材/宽行业 量价从未达标 ⇒ 消息独家率先；老题材量价 idx1 更早
+    chk("★P2-2 ① min_up=3：2/3 消息率先（老题材由量价先发现）",
+        r3["m1_exclusive_lead"]["ratio"] == round(2 / 3, 4)
+        and r3["m1_exclusive_lead"]["ladder_first_earlier"] == ["老题材"]
+        and r3["m1_exclusive_lead"]["of_which_ladder_never"] == 2)
+    # min_up=1 ⇒ 老题材/宽行业 量价不再落后 ⇒ 率先率下降（敏感性方向）
+    chk("★P2-2 ★ min_up 真的改变结论（1 家门槛把「量价先」变成同义反复）",
+        r1["m1_exclusive_lead"]["ratio"] < r3["m1_exclusive_lead"]["ratio"])
+    chk("★P2-2 ② 天数差：老题材为负（消息落后 3 个交易日）",
+        [x["lead_days"] for x in r3["m2_lead_days"]["per_theme"]
+         if x["theme"] == "老题材"] == [-3]
+        and r3["m2_lead_days"]["n_both"] == 1)
+    # ★ 回归锁：③ 用原始家数 —— 20250103 宽行业仅 1 家，min_up=3 下
+    #   若误用过滤后的字典会得 0 家 ⇒ 落进「未启动」。
+    m3 = r3["m3_hit_stage"]
+    first = {e["theme"]: e for e in m3["per_theme_first"]}
+    chk("★P2-2 ★③ 阶段桶用原始涨停家数（1 家 = 启动期，不是未启动）",
+        first["宽行业"]["up"] == 1 and first["宽行业"]["bucket"] == ND.BUCKET_IGN)
+    chk("★P2-2 ③ 桶别与早段率自洽",
+        m3["buckets"] == {ND.BUCKET_OFF: 1, ND.BUCKET_IGN: 1,
+                          ND.BUCKET_EARLY: 1}
+        and m3["lead_or_ignition_n"] == 2
+        and m3["lead_or_ignition_ratio"] == round(2 / 3, 4))
+    chk("★P2-2 ③ 每题材只取首次命中（不放大样本）",
+        m3["n_first_hits"] == 3 and len(m3["per_theme_first"]) == 3)
+
+    # ---- 确定性：两次运行逐位一致 ----
+    a = _j.dumps(r3, ensure_ascii=False, sort_keys=True)
+    b = _j.dumps(ND.compute_metrics(days, news_by_day, members, limits,
+                                    min_up=3), ensure_ascii=False, sort_keys=True)
+    chk("★P2-2 同输入两次运行结果逐位一致（确定性）", a == b)
+
+    # ---- 边界：空窗口 / 无消息不得崩 ----
+    chk("★P2-2 无消息时不崩（分母 0 ⇒ ratio=None）",
+        ND.compute_metrics(days, {}, members, limits,
+                           min_up=3)["m1_exclusive_lead"]["ratio"] is None)
+    chk("★P2-2 无成分可评估时不崩（isinstance 语义：返回 dict）",
+        isinstance(ND.compute_metrics(days, news_by_day, {}, limits, min_up=3),
+                   dict))
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -2485,7 +2575,8 @@ def main() -> int:
                _news_theme_map_checks, _expert_round_checks,
                _audit_round2_checks, _buy_zone_checks, _audit_round3_checks,
                _pos_cap_checks, _advice_r4_checks, _advice_r5_checks,
-               _freeze_checks, _upstream_gate_checks, _r5_exec_checks):
+               _freeze_checks, _upstream_gate_checks, _r5_exec_checks,
+               _news_discovery_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001
