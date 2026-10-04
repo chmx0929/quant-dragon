@@ -265,15 +265,26 @@
 - ⚠️ **阈值化数据不得用于「原始状态」判定**：③ 若用**按 min_up 过滤后**的涨停字典，
   1~2 家的题材会算成 0 家、整批落进「未启动」（`min_up=3` 时**启动期桶恒为 0**，
   极具欺骗性）。必须另取 `min_up=1` 的原始家数 —— 已加自检回归锁。
+- ★ **P2-3 `scripts/` 活性清单**：`scripts/README.md` 由 `scripts/gen_scripts_index.py`
+  **机械生成**（49 脚本：A 线上 10 / B 工具 39 / C 孤儿 0），`--check` 校验一致（不一致退 3），
+  自检**当场锁**「改了脚本不重跑生成器即失败」。清单刻意**不含时间戳** ⇒ 是代码结构的纯函数。
+- ★ **引用判定不能用「整文件文本搜索」**：注释/docstring 里随口一提就会被算成依赖
+  （实测 `selftest.py` 因此被误判为「被 `datahub/` 引用」而上到 A 档）。必须走
+  **AST 代码标记**（剔注释与 docstring，但**保留字符串常量** —— importlib 动态加载
+  与 `ROOT/"scripts"/"x.py"` 两类真实依赖都藏在字符串里）。
+- ⚠️ **自动化「提示词」在应用侧，仓库里只有「执行记录」**（`automations/*/memory.md`）
+  ⇒ 记录里未必提到脚本名，**不能**用它自动推导「哪些脚本在线上跑」。
+  正确做法：**人为明列 `DAILY_PIPELINE` 且每条附依据**（可审计），并锁「文件真实存在 + 带依据」。
 
 ## 5. 关键路径
 
 - 编排 `engine/theme_pick.py`；买卖点 `quant/screen/levels.py`；可执行层 `scripts/build_playbook.py`；
   新鲜度 `scripts/check_freshness.py`；**内容冻结** `datahub/freeze.py`（整文件 `frozen_write_json`
   / 分片锁定 `frozen_write_jsonl_locked` / 覆盖 10 类产物 + `daily_guard` 判据 D 查漂移）；
-  自检 `scripts/selftest.py`（624 项）+ `scripts/smoke.py`（32 项）；
+  自检 `scripts/selftest.py`（640 项）+ `scripts/smoke.py`（32 项）；
   数据体检 `scripts/check_data.py`（OHLC + **上游内容闸门** `--upstream-only`）；
   **消息题材发现指标** `scripts/news_discovery_metrics.py`（信息类，不入排序）；
+  **`scripts/` 活性清单** `scripts/README.md`（机械生成 `gen_scripts_index.py --check`）；
   闭环 `scripts/settle_playbook.py` / `scripts/snapshot_members.py` / `scripts/daily_guard.py`
   （`--check` 本轮健康 + `--watchdog` 独立看门狗）。
   **完整脚本地图（回测/寻优/校验/报告一一对应）见 `FINDINGS.md` §B。**

@@ -189,4 +189,6 @@
   缓存治理 `scripts/prune_cache.py`（**默认 dry-run**，`--keep N --yes` 真删）；
   环境闸门 fail-closed 在 `build_playbook._index_env(date)` / `env_gate` / `ENV_STALE_MAX_DAYS`；
   报告结论现算 `build_playbook._sweep_stats()` / `_bench_mdd()`（`LIVE_GEOM_LABEL` 必须与扫参 JSON 的 label 逐字一致）。
-- 自检 `scripts/selftest.py`（**521 项**）；数据体检 `scripts/check_data.py`。
+- 自检 `scripts/selftest.py`（**640 项**）；数据体检 `scripts/check_data.py`（OHLC + 上游内容闸门）。
+- ★ **`scripts/` 活性清单**见 `scripts/README.md`（**机械生成**，`scripts/gen_scripts_index.py`；
+  `--check` 校验一致性）—— 本节的「关键路径」是**手写导读**，清单才是「能不能删」的**可查询**答案。

@@ -2565,6 +2565,72 @@ def _news_discovery_checks() -> None:
                    dict))
 
 
+def _scripts_index_checks() -> None:
+    """★ P2-3 `scripts/` 活性清单（2026-10-04）—— 锁「不漏、不漂、不误删」。
+
+    Round 5 原文：本次冗余清理靠人工 grep 引用才挡下两起误删 ⇒
+    要把「能不能删」变成**可查询**的问题。可查询的前提是清单**与代码同步** ——
+    所以这里锁的是「每个脚本都被列到」+「生成器可自查一致性」。
+    """
+    from pathlib import Path as _P
+
+    import scripts.gen_scripts_index as GI
+
+    _root = _P(__file__).resolve().parent.parent
+    idx = _root / "scripts" / "README.md"
+    chk("★P2-3 存在 scripts/README.md 活性清单", idx.exists())
+    txt = idx.read_text(encoding="utf-8") if idx.exists() else ""
+
+    scripts = sorted(p.name for p in (_root / "scripts").glob("*.py"))
+    missing = [n for n in scripts if f"`{n}`" not in txt]
+    chk("★P2-3 每个 scripts/*.py 都在清单里（新脚本漏登记即失败）",
+        not missing, f"未登记：{missing}" if missing else None)
+
+    chk("★P2-3 清单声明了三档规则与判据",
+        all(k in txt for k in ("**A**", "**B**", "**C**",
+                               "线上活跃", "工具活跃", "疑似孤儿")))
+    chk("★P2-3 清单带「已知局限」章节", "## 已知局限（必须如实写）" in txt)
+    chk("★P2-3 清单声明 C 档**不等于**可以删（避免被当成删除授权）",
+        "C 档不等于可以删" in txt)
+    chk("★P2-3 清单声明 DAILY_PIPELINE 是人为维护、无法自动推导",
+        "人为维护" in txt and "提示词在应用侧" in txt)
+
+    # ---- 清单必须与代码**当下**一致（否则「可查询」只是过期快照）----
+    ok, note = GI.check_sync()
+    chk("★P2-3 清单与代码现状一致（改了脚本必须重跑生成器）", ok, note)
+
+    # ---- 生成器行为：--check 必须能发现不一致（否则「可校验」是空话）----
+    _gi_src = (_root / "scripts" / "gen_scripts_index.py").read_text(encoding="utf-8")
+    chk("★P2-3 生成器提供 --check 一致性校验（不一致退 3）",
+        '"--check"' in _gi_src and "return 3" in _gi_src)
+    chk("★P2-3 生成器只读、不动任何产物（不 unlink / 不 move）",
+        "unlink(" not in _gi_src and "shutil.move" not in _gi_src)
+    chk("★P2-3 生成器有 --print 干跑（不写盘即可预览）", '"--print"' in _gi_src)
+
+    # ---- 引用判定必须剔注释/docstring（否则「提过」被当「依赖」）----
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        p = _P(td) / "probe.py"
+        p.write_text('"""这是 docstring，提到 smoke 不算依赖。"""\n'
+                     '# 注释提到 daily_guard 也不算\n'
+                     'X = "scripts/low_absorb.py"\n'
+                     'import json\n', encoding="utf-8")
+        toks = GI._code_tokens(p)
+        chk("★P2-3 引用判定剔 docstring（docstring 里的脚本名不算依赖）",
+            toks is not None and not GI._tok_hits(toks, "smoke"))
+        chk("★P2-3 引用判定剔行注释", not GI._tok_hits(toks, "daily_guard"))
+        chk("★P2-3 引用判定保留字符串常量（importlib / 路径拼装靠它）",
+            GI._tok_hits(toks, "low_absorb") == 1)
+        chk("★P2-3 import 名被计入标记", "json" in toks)
+
+    # ---- 每日流水线清单必须真的存在这些文件（写错名会静默漏档）----
+    bad = [n for n in GI.DAILY_PIPELINE if not (_root / "scripts" / n).exists()]
+    chk("★P2-3 DAILY_PIPELINE 里的文件都真实存在（写错名不静默）",
+        not bad, f"不存在：{bad}" if bad else None)
+    chk("★P2-3 DAILY_PIPELINE 每条都带依据（可审计）",
+        all(len(v) >= 8 for v in GI.DAILY_PIPELINE.values()))
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -2576,7 +2642,7 @@ def main() -> int:
                _audit_round2_checks, _buy_zone_checks, _audit_round3_checks,
                _pos_cap_checks, _advice_r4_checks, _advice_r5_checks,
                _freeze_checks, _upstream_gate_checks, _r5_exec_checks,
-               _news_discovery_checks):
+               _news_discovery_checks, _scripts_index_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001
