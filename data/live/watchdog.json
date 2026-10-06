@@ -1,9 +1,9 @@
 {
-  "checked_at": "2026-10-04 09:55:55",
-  "today": "20261004",
-  "is_workday": false,
-  "last_activity": "2026-10-02 09:12:09",
-  "last_activity_day": "20261002",
+  "checked_at": "2026-10-06 11:48:12",
+  "today": "20261006",
+  "is_workday": true,
+  "last_activity": "2026-10-06 11:46:26",
+  "last_activity_day": "20261006",
   "alert_needed": false,
   "problems": []
 }

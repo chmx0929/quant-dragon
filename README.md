@@ -1284,8 +1284,10 @@ scripts/         可直接执行的入口脚本
   ../datahub/freeze.py    ★ 派生物内容冻结 + 体检（`python -m datahub.freeze --check / --conflicts / --seal-scan`）
   build_pos_cap_report.py 仓位上限维度扫描结论报告（2026-10-02，回答「降仓到 3/5 能否提升」）
   build_expert_advice_r4_report.py  专家团优化建议清单 Round 4（2026-10-03）
+  build_expert_advice_r5_report.py  专家团优化建议清单 Round 5（2026-10-04，运行态取证）
+  build_expert_advice_r6_report.py  ★ 专家团优化建议清单 Round 6（2026-10-06，**闸门自审**：AST 静态扫描 + 六个闸门当场重跑）
   build_portfolio_report.py / build_walkforward_report.py / build_news_backtest_report.py  回测报告生成
-  selftest.py             ★ 回归自检（640 项，不联网）
+  selftest.py             ★ 回归自检（656 项，不联网）
   gen_scripts_index.py    ★ `scripts/` 活性清单生成 + 一致性校验（`--check`）；产物 `scripts/README.md`
 data/            数据落地（daily/ stages/ levels/ intraday/ live/ backtest/）
   news/backfill/  历史回补消息（与实盘 data/news/ 隔离；回测必须显式指定，避免两套口径混用）
@@ -2626,3 +2628,81 @@ Round 1~5 一共做了 **5 轮优化**，而线上至今 **`n_closed = 0`**
 - 20 笔的**统计功效很低**（本项目已证 16 个观测就能让名次翻转）⇒
   达标后也**只能**做「方向性」判断，不足以支持参数微调。
 - 该阈值只约束**本项目自己**的改动纪律，**不构成**对任何人的投资建议。
+
+---
+
+## 19. 专家团优化建议 Round 6（2026-10-06）
+
+> **与 Round 4 / 5 的区别**：Round 4 从「线上 vs 回测**口径**」切入；
+> Round 5 从「**运行态**」切入（读 heartbeat / settlement / sidecar）。
+> 本轮从「**代码库自身的静态一致性**」切入 —— 用 AST 扫描代码，
+> 并**把全部校验闸门当场重跑一遍**，看「结论的载体」（测试 / 生成物 / 交付件）
+> 有没有跟代码脱节。
+>
+> 报告 `reports/expert-advice-round6-20261006.html`；
+> 脚本 `scripts/build_expert_advice_r6_report.py`（数字全现算，纪律 22；
+> 闸门结果是**当场 subprocess 跑出来的**，不是抄历史结论）。
+
+### 19.0 本轮最要紧的结论
+
+**跑完全部 6 个闸门，发现 2 个是红的 —— 但两处红都不是策略问题**，
+而是「**结论的载体跟代码脱了节**」：
+
+| # | 现象 | 性质 | 状态 |
+|:--|:--|:--|:--|
+| ① | Round 5 交付件把「心跳 1 次」**封进静态 HTML**，`selftest` 又用「与现算相等」锁死 ⇒ 心跳涨到 3 次后**必然红** | 断言**选错了不变式** | ✅ 本轮已修 |
+| ② | `scripts/README.md` 未随代码重跑（新增脚本 / 新增引用即失效）⇒ `gen_scripts_index --check` 红 | 生成物**未接入必跑闸门** | ✅ 本轮已修 |
+
+⇒ 共同教训：前几轮都在审计「**策略与数据**」，这一轮审计的是「**闸门自己**」。
+**闸门也需要被审计**，否则「全绿」只说明闸门没在测真东西。
+
+### 19.1 本轮已修的两处工程回归（策略逻辑零改动）
+
+1. **`scripts/selftest.py` 的 R5 心跳断言：相等 → 单调**
+   - 原写法 `f"心跳只有 <b>{_n} 次</b>" in 报告正文`，其中 `_n` 是**现算**值、
+     报告是**一次性写入的静态交付件** ⇒ 系统每跑一次就红一次。
+   - 改为：从报告里解析出**封存的整数次数** `_rec`，断言 `_rec <= _n`
+     （**快照不可能大于活计数器**，大于就说明数字是编的），并保留结构锁。
+   - 新增**反向锁**：`★建议清单R6·R5 心跳断言保持单调（不得回退成 == 现算）`
+     —— 防止将来有人「顺手改回去」把假红重新引入。
+   - 同时新增自检规则：**冻结 / 一次性交付件不得嵌入会随运行增长的计数**；
+     必须展示运行态数字时须写出「截至 <时间戳>」，且测试**只能断言单调性或结构**。
+
+2. **`scripts/README.md` 活性清单重跑**
+   - 现算 **50 个脚本：A 10 / B 40 / C 0**（R6 报告脚本自身已登记）。
+   - 附带结论（已写进报告正文）：该清单是「代码结构 + 文档收录」的**纯函数**，
+     因此**任何一次改动都可能让它失效** ⇒ 它必须进**必跑闸门**
+     （建议与 `smoke` 同级登记进 `daily_guard`），否则天天要人工重跑。
+
+**回归（R6 修完）**：`selftest` **656/656**、`smoke` **32/32**、
+`check_freshness --date 20260930` 新鲜、
+`gen_scripts_index --check` 一致、`freeze --check` 28 个产物全封存 / 漂移 0、
+`daily_guard --check` → `ALERT_NEEDED=0`（策略冻结期 样本 0/20）。
+
+### 19.2 待办建议（本轮**未**实施，按优先级）
+
+| 编号 | 事项 | 依据（位置） | 验收方式 |
+|:--|:--|:--|:--|
+| **P0-A** | `trade_cal` 窗口起点硬编码 `20260101` ⇒ **2027 年起基准日被静默冻结在 2026-12-31**（不报错） | `datahub/adapters/tushare_adapter.py:251,258`；调用点 `engine/daily_run.py:46,66`、`quant/limit_up/engine.py:37,43` | mock `today=20270104`，解析结果必须 ≠ 硬编码常量 |
+| **P0-B** | `data/freeze/conflicts.jsonl` **157/157 条全部来自临时目录**（selftest 制造）⇒ 真实生产冲突 0 条，**运维信号已失效** | `datahub/freeze.py` 无差别写冲突日志 | 加 `origin` 字段；跑完 selftest 后文件行数不变 |
+| **P1-C** | `build_live_report.py` **仍按 `st_mtime` 选输入** —— 同链路 `build_intraday_report.py` 已修（README P1-1），此处漏改 | `scripts/build_live_report.py:221-222` | 打乱 `live_*.json` 的 mtime，选中输入不变 |
+| **P1-D** | 「CLI 硬编码日期已清零」**口径被夸大**：锁里 `if '"--start"' in _line: continue` 显式跳过，实测 `--start` 族 **12 处**（其中 1 处在 `quant/`：`ma_timing.py:168`） | `scripts/selftest.py:1810` | 文档改口径 + 把「跳过」改成「豁免清单 + 防扩大断言」 |
+| **P1-E** | 4 处生产落盘绕过 `datahub.freeze`，不在 `DEFAULT_TARGETS` 覆盖内 | `quant/screen/candidate.py:289`、`engine/daily_run.py:126`、`datahub/registry.py:44`、`quant/gate/ma_timing.py:210` | `freeze --check` 产物数上升；同日重跑字节不变 |
+| **P2-F** | 排名并列无唯一 tiebreak（违反纪律 7） | `scripts/backtest_walkforward.py:374` | `PYTHONHASHSEED=1` 与 `=999` 两跑逐位一致 |
+| **P2-G** | `data/` **1.16 GB** + `artifacts/` 遗留文件（既未入库也未清理）；`prune_cache --dry-run` 可释放 ≈ 0 MB ⇒ 体量在**单份大文件** | 当机测量 | 加 `.gitignore` + 清理规则；**清理前必须查引用**（纪律 25/26） |
+| **P2-H** | 3 处 `except Exception: pass` 静默形态（ST 名单 / `ths_daily` 回退 / 政策工具标签） | `quant/gate/ma_timing.py:187`、`quant/limit_up/stage.py:106`、`scripts/backfill_news.py:164` | 至少各加一行 note / 计数 |
+
+### 19.3 已知局限（必须如实写）
+
+- 本轮**未改动任何策略逻辑、参数或几何**；除 19.1 的两处工程回归外，19.2 全部**未实施**。
+- **P0-A 的「2027 年起基准日冻结」是由代码语义推断**（固定 `start_date` + `[-1]` 取值），
+  **未做时间旅行实测** ⇒ 风险性质成立，触发后的具体表现需 2027 年首次运行时确认。
+- **P0-B 的「157 条全是测试噪音」是对现存记录的实测统计**，不代表将来生产不会冲突；
+  修法落地前该文件**不能**作为告警判据。
+- **P1-C 的「选错输入」是机制性推断**，未构造「mtime 顺序与文件名顺序相反」的实测用例。
+- **P1-D 的 12 处 `--start` 日期默认值不全是缺陷** —— 研究窗口固定是**有意设计**；
+  本条的意见是「**口径要写准**」，**不是**要求全部改成动态。
+- **P2-G 的体积数字是当机快照**，会随使用变化；清理动作**未执行**。
+- 「代码内 8 位日期字面量 196 处」为 **AST 统计**（已剔 docstring / 注释），
+  其中 `build_evidence.py`（专家团证据登记表）占绝大比例 —— 属**一次性脚本**，
+  按纪律 23 建议归档；`selftest.py` 的属测试夹具（合理）。

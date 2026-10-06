@@ -1,0 +1,319 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>专家团优化建议 · Round 6 · 20261006</title><style>
+:root{--bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;--line:#30363d;--fg:#e6edf3;
+--fg2:#8b949e;--fg3:#6e7681;--red:#f85149;--green:#3fb950;--amber:#d29922;
+--blue:#58a6ff;--purple:#bc8cff;--cyan:#39c5cf}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 28px 80px}
+header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px}
+.kicker{font-size:12px;letter-spacing:.18em;color:var(--amber);text-transform:uppercase;margin-bottom:10px;font-weight:600}
+h1{font-size:29px;font-weight:700;letter-spacing:-.5px;margin-bottom:12px}
+.sub{color:var(--fg2)}
+.meta{margin-top:16px;display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg3)}
+.meta b{color:var(--fg2);font-weight:500}
+h2{font-size:19px;font-weight:650;margin:48px 0 8px;padding-left:12px;border-left:3px solid var(--amber)}
+h2 .en{font-size:12px;color:var(--fg3);font-weight:400;margin-left:10px}
+.lead{color:var(--fg2);margin:10px 0 20px;padding-left:15px}
+h3{font-size:15px;font-weight:600;margin:26px 0 12px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card .k{font-size:11px;color:var(--fg3);letter-spacing:.1em;margin-bottom:8px}
+.card .v{font-size:25px;font-weight:700;font-family:"SF Mono",Consolas,monospace;letter-spacing:-1px}
+.card .d{font-size:12px;color:var(--fg2);margin-top:6px;line-height:1.6}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+th{background:var(--bg3);color:var(--fg2);font-weight:600;text-align:left;padding:10px 12px;
+border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid #21262d;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#161b22}
+.mono{font-family:"SF Mono",Consolas,monospace;font-size:11.5px}
+.num{text-align:right;font-family:"SF Mono",Consolas,monospace}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.p-ok{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.35)}
+.p-bad{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.35)}
+.p-warn{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.35)}
+.p-info{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.35)}
+.p-mute{background:rgba(110,118,129,.15);color:var(--fg2);border:1px solid var(--line)}
+.p-purple{background:rgba(188,140,255,.15);color:var(--purple);border:1px solid rgba(188,140,255,.35)}
+.note{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--blue);
+border-radius:8px;padding:14px 18px;margin:18px 0;color:var(--fg2);font-size:13px}
+.note.good{border-left-color:var(--green)}.note.warnc{border-left-color:var(--amber)}
+.note.hot{border-left-color:var(--red)}.note.purple{border-left-color:var(--purple)}
+.note b{color:var(--fg)}.note .t{display:block;color:var(--fg);font-weight:600;margin-bottom:6px}
+code{background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:"SF Mono",Consolas,monospace;
+font-size:11.5px;color:var(--cyan);border:1px solid var(--line)}
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);
+color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.hl-red{color:var(--red);font-weight:600}.hl-green{color:var(--green);font-weight:600}
+.hl-amber{color:var(--amber);font-weight:600}.hl-blue{color:var(--blue);font-weight:600}
+.hl-purple{color:var(--purple);font-weight:600}
+.chart{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px 12px 6px;margin:18px 0}
+.legend{display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg2);padding:0 8px 10px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+</style></head><body>
+<div class="wrap">
+<h1>专家团优化建议 · Round 6</h1>
+<div class="sub">切入角度：<b>代码库的静态一致性 + 闸门自审</b> · 基准日 20261006 ·
+与 Round 4（口径对比）、Round 5（运行态）均不重叠</div>
+
+<h2>一、总览 <span class="en">summary</span></h2>
+<div class="note hot"><span class="t">本轮最要紧的一句话</span>
+跑完全部闸门，<b>6 个全绿</b> —— 但请注意：这是<b>本轮修完 2 处之后</b>的结果。修之前，<code>selftest</code> 与 <code>gen_scripts_index --check</code> 都是红的；而且第一处红<b>用当前数据现算就能复现</b> —— <b>旧断言（相等）现在必然失败</b>：封存 <b>1</b> ≠ 现算 <b>3</b>。这两处红<b>都不是策略问题</b>，而是「<b>结论的载体跟代码脱了节</b>」：<br>
+① <b>把会增长的「活计数器」封进了静态交付件</b>，再用「与现算一致」把断言锁死
+（Round 5 自己引入的负债）⇒ 系统每跑一次，断言就必然失效一次；<br>
+② <b>机械生成的清单没有随代码重跑</b> ⇒ 与代码现状不符。<br>
+共同教训：前几轮都在审计「<b>策略与数据</b>」，这一轮审计的是
+「<b>闸门自己</b>」—— <b>闸门也需要被审计</b>，否则「全绿」只说明闸门没在测真东西。</div>
+<div class="lead">本轮所有数字<b>现算</b>：静态审计走 AST（剔 docstring / 注释），
+闸门结果当场跑（见第二节），运行态数字读文件。每条建议都带<b>可复核的文件与行号</b>、
+<b>依据</b>与<b>验收方式</b>。本轮<b>未改动任何策略逻辑</b>，只修了两处工程回归（已标注）。</div>
+
+<h2>二、本轮运行态体检（当场跑） <span class="en">gate health</span></h2>
+<div class="note"><span class="t">六个闸门的现场结果</span>
+下表是<b>本报告生成时刻</b>实际跑出来的结果（不是抄来的历史结论）：</div>
+<table><thead><tr><th>闸门</th><th>结果</th><th>末行输出</th></tr></thead>
+<tbody><tr><td>自检 selftest</td><td class='num'>绿 (rc=0)</td><td>合计 656 项，通过 656，失败 0</td></tr><tr><td>冒烟 smoke</td><td class='num'>绿 (rc=0)</td><td>合计 32 项，通过 32，失败 0</td></tr><tr><td>新鲜度 check_freshness</td><td class='num'>绿 (rc=0)</td><td>结论：<b>新鲜</b> —— 三类派生物的数据终点都 ≥ 目标交易日，playbook 可用。</td></tr><tr><td>心跳 daily_guard</td><td class='num'>绿 (rc=0)</td><td>ALERT_NEEDED=0</td></tr><tr><td>脚本清单 gen_scripts_index</td><td class='num'>绿 (rc=0)</td><td>[scripts-index] 50 个脚本：A 10 / B 40 / C 0</td></tr><tr><td>冻结 freeze</td><td class='num'>绿 (rc=0)</td><td>[freeze] 体检基准日 20261006，扫描 28 个产物</td></tr></tbody></table>
+<div class="note"><span class="t">运行态数字（现算）</span>
+心跳 <code>run_begin</code> <b>3 次</b>；
+结算最近一条：建议 <b>5</b> 笔 / 待结算 <b>5</b> / 已平仓 <b>0</b>；
+冻结扫描 <b>28</b> 个产物，无指纹 <b>0</b> 个、
+内容漂移 <b>0</b> 个；冻结目标类 <b>10</b> 个。</div>
+
+<h2>三、P0‑1 把「活计数器」封进了静态交付件 <span class="en">frozen snapshot vs live counter</span>
+<span style="background:#1e7a3c;color:#fff;padding:1px 9px;border-radius:9px;font-size:12px;font-weight:400;vertical-align:middle">本轮已修</span></h2>
+<div class="note"><span class="t">事实（实测，红）</span>
+Round 5 的交付件 <code>reports/expert-advice-round5-20261004.html</code> 里写着
+「心跳只有 <b>1 次</b>运行记录」；而 <code>data/live/heartbeat.jsonl</code> 现在现算
+<b>3 次</b>。<b>旧断言（相等）现在必然失败</b>：封存 <b>1</b> ≠ 现算 <b>3</b>。<br>
+<code>scripts/selftest.py</code> 里对它的断言原本是：</div>
+<pre>_n = 心跳里 "run_begin" 的行数            # 现算，随时间增长
+断言：报告正文里必须存在字符串 "心跳只有 &lt;b&gt;N 次&lt;/b&gt;"，其中 N = _n
+      —— 即用<b>现算值</b>去比报告里的<b>封存值</b></pre>
+<div class="note hot"><span class="t">为什么必然失效</span>
+报告是<b>一次性写入、之后不再更新的静态交付件</b>，而心跳是<b>只增不减的活计数器</b>。
+把两者用「相等」锁在一起 ⇒ <b>只要系统再跑一次，断言就红一次</b>。
+这不是报告写错了，是<b>断言选错了不变式</b>：<br>
+· 它想防的是「报告里的数字是硬编码编的」（纪律 22）—— 这个目标本身是对的；<br>
+· 但「用现算值去比封存值」无法实现该目标，只会制造假红。而假红比没有红更危险：
+它会训练人「红是正常的」，于是真红也被忽略。</div>
+<div class="note good"><span class="t">修法（本轮已落地）</span>
+把「相等」改成<b>单调不变式</b> —— 封存快照<b>不可能大于</b>活计数器
+（大于就说明数字是编的），并保留结构锁（必须能解析出整数次数）：</div>
+<pre>_rec = 从报告里解析出的整数次数
+chk("报告封存的心跳次数 &lt;= 现算（快照不得大于活计数器）",
+    _rec is not None and _rec &lt;= _n)</pre>
+<div class="note"><span class="t">更一般的机制建议</span>
+把这条写成<b>全项目规则</b>并纳入 R6 自检：
+「<b>冻结 / 一次性交付件里不得嵌入任何会随运行增长的计数</b>；
+若必须展示运行态数字，须同时写出<b>「截至 &lt;时间戳&gt;」</b>，
+且测试只能断言<b>单调性或结构</b>，不得断言<b>相等</b>。」</div>
+
+<h2>四、P0‑2 交易日历窗口起点硬编码 ⇒ 2027 年起基准日被静默冻结
+<span class="en">trade_cal window</span></h2>
+<div class="note"><span class="t">事实</span>
+<code>datahub/adapters/tushare_adapter.py</code> 里解析「最近完成交易日」的两个函数，
+<code>trade_cal</code> 的窗口起点写死为 <code>20260101</code>：</div>
+<pre>resolve_base_date(): self.pro.trade_cal(exchange="SSE", start_date="20260101", end_date=today)
+prev_trade_date():  self.pro.trade_cal(exchange="SSE", start_date="20260101", end_date=date)</pre>
+<div class="note hot"><span class="t">后果：不是报错，是「静默返回一个固定的旧日期」</span>
+<code>start_date</code> 固定 + <code>end_date=today</code> ⇒ 2027 年以后返回集仍<b>止于 2026 年末</b>，
+于是 <code>sorted(...)[-1]</code> 恒等于 <code>20261231</code>。<br>
+也就是说：<b>每天都会「成功」解析出一个 2026-12-31 的基准日，全程不报错</b>。
+这比返空更隐蔽 —— 返空至少会炸，这个是<b>悄悄用了 4 个月前的数据</b>。<br>
+而这两个函数<b>在生产链路上</b>：<code>engine/daily_run.py:46,66</code>、
+<code>quant/limit_up/engine.py:37,43</code>。</div>
+<div class="note good"><span class="t">修法</span>
+窗口起点随 <code>--date</code> 移动，例如 <code>start_date=(today - 90 天)</code>
+（保证跨长假仍能取到上一个交易日），并加一条<b>输出级</b>断言：
+「解析结果必须 <code>&lt; today</code> 且 <code>&gt;= today − 15 天</code>」。</div>
+<div class="note"><span class="t">验收方式</span>
+新增自检：mock <code>today=20270104</code>，要求解析结果 <code>&gt;= 20261231</code>
+且<b>不等于硬编码常量</b>（即证明窗口真的随日期移动）。
+另有 <code>trade_cal(start_date="20260920", end_date="20261015")</code>（同文件 114 行）
+属<b>连接器体检探针</b>，窗口固定可接受，但同样建议改为相对当天。</div>
+
+<h2>五、P0‑3 冻结冲突日志 100% 是测试噪音 ⇒ 运维信号已失效
+<span class="en">conflict log polluted</span></h2>
+<div class="note"><span class="t">事实</span>
+<code>data/freeze/conflicts.jsonl</code> 是冻结机制的<b>冲突记录</b>
+（跨日重写被拒绝 / 被强制改写时写入），累计 <b>220 条</b>。
+按 <code>artifact</code> 路径分类：<b>220 条来自 Windows 临时目录</b>，
+<b>0 条来自真实产物</b> —— <b>全部都是测试噪音</b>。</div>
+<div class="note hot"><span class="t">为什么会这样</span>
+<code>scripts/selftest.py</code> 的冻结用例会在 <code>tempfile</code> 目录里
+<b>故意</b>制造「跨日重写 → 拒绝」「追加已封存文件 → 拒绝」「强制改写」等场景，
+而 <code>datahub/freeze.py</code> 把冲突<b>无差别</b>写进了同一个生产日志文件。
+结果：这个文件的绝大部分内容是<b>测试自证</b>，真正需要人关注的「生产冲突」被淹没。
+更糟的是，<b>把红当常态</b>正是 P0‑1 同一个病。</div>
+<div class="note good"><span class="t">修法</span>
+给记录加一个 <code>origin</code> 字段（<code>selftest</code> / <code>prod</code>），
+或让测试通过环境变量把冲突日志重定向到 <code>tempfile</code>；
+体检 / 告警只看 <code>origin=prod</code>。同时给该文件加清理或轮转规则
+（它不在 <code>DEFAULT_TARGETS</code> 里，也不在 <code>check_data</code> 体检范围内）。</div>
+<div class="note"><span class="t">验收方式</span>
+跑完 <code>selftest</code> 后 <code>conflicts.jsonl</code> 行数<b>不变</b>；
+新增自检断言「<code>origin=prod</code> 的记录数 == 文件里 artifact 在项目内的条数」。</div>
+
+<h2>六、P1‑1 同一链路的 mtime 缺陷只修了一半 <span class="en">mtime input selection</span></h2>
+<div class="note"><span class="t">事实</span>
+根 <code>README.md</code> 的 P1‑1 条目记录了：<code>build_intraday_report.py</code>
+用 <code>st_mtime</code> 选输入文件是缺陷（<code>git checkout</code> / 解压 / 复制目录会整体改变
+mtime ⇒ 同一批产物可能选出<b>不同输入</b>），已改为按<b>文件名里的日期</b>确定性选择。<br>
+但<b>同一条链路的另一个脚本没改</b>：
+<code>scripts/build_live_report.py</code> 仍然写着</div>
+<pre>cands = sorted(LIVE_DIR.glob("live_*.json"),
+               key=lambda p: p.stat().st_mtime, reverse=True)
+live_path = cands[0] if cands else None</pre>
+<div class="note hot"><span class="t">为什么算缺陷</span>
+<code>README</code> 自己写了这条链路是
+<code>live_today.py → build_live_report.py</code>（提及 7 次），
+且 <code>build_intraday_report.py</code> 的修正用的就是「按文件名日期取」
+（<code>_name_date_key</code>）—— <b>同因同源同修法，却只在一处落地</b>。
+这是「修复不彻底」的典型：修完之后的下一次审计若只看「有没有改过」，
+会以为这个bug族已经清零。</div>
+<div class="note good"><span class="t">修法 / 验收</span>
+复用 <code>build_intraday_report</code> 的 <code>_name_date_key</code> /
+<code>resolve_trade_date()</code>，按文件名日期取最新 input。
+验收：把 <code>live_*.json</code> 的 mtime 人为打乱（<code>touch</code> 成相反顺序），
+选出的输入文件<b>不变</b>。</div>
+
+<h2>七、P1‑2 机械生成的清单与代码脱节 <span class="en">generated index drift</span>
+<span style="background:#1e7a3c;color:#fff;padding:1px 9px;border-radius:9px;font-size:12px;font-weight:400;vertical-align:middle">本轮已修</span></h2>
+<div class="note"><span class="t">事实（实测，红）</span>
+<code>scripts/gen_scripts_index.py --check</code> 报
+「<code>scripts/README.md 与代码现状不一致</code>」，<code>selftest</code> 同源失败。
+diff 显示两处真实差异：新增的看门狗自动化 <code>5ad33aa8</code> 未被收录，
+以及一行空行。也就是说：<b>清单是 P2‑3 刚建的，一天后就跟代码对不上了。</b></div>
+<div class="note hot"><span class="t">为什么会发生（值得记下的机制）</span>
+生成器是「<b>纯函数</b>」设计（不含时间戳、只依赖代码结构 + 文档收录），
+所以它<b>能</b>做一致性校验 —— 这是设计对的。<br>
+但它<b>没有被接入任何自动流程</b>：清单是<b>手动</b>跑出来的，
+于是「代码变了」与「清单重跑」之间没有任何强绑定。
+<b>只要校验不是必跑步骤，它与不存在的区别就只是「多一个会红的按钮」。</b></div>
+<div class="note good"><span class="t">修法（本轮已重跑；机制建议）</span>
+已重跑生成器（现算 <b>50 个脚本：A 10 / B 40 / C 0</b>）。
+更根本的：把 <code>gen_scripts_index.py --check</code> 加进
+<code>daily_guard</code> 的<b>每步显式登记</b>（与 <code>smoke</code> 同级），
+让「清单陈旧」成为一个<b>必跑且会被心跳记录</b>的失败。</div>
+<div class="note"><span class="t">附带发现：生成物头部仍留了一个「每天都会变」的字段</span>
+<code>render()</code> 写入「生成日 2026‑10‑06」，靠 <code>_norm()</code> 用正则把它抹掉
+才能稳定比较。<b>能抹掉不等于应该存在</b>：建议把它移到不参与比较的位置，
+或直接删除 —— 少一个「每天都会变」的字段，就少一处将来会误报的地方。</div>
+
+<h2>八、P1‑3 「CLI 硬编码日期已清零」的口径被夸大了 <span class="en">scope of the date lock</span></h2>
+<div class="note"><span class="t">事实</span>
+根 <code>README</code> 把「CLI 硬编码日期默认值」列为<b>已清零</b>的成果，
+<code>selftest</code> 也有一条对应的锁。但该锁的实现里有一行
+<code>if '"--start"' in _line: continue</code> —— <b>显式跳过 <code>--start</code></b>。
+AST 实测：CLI 上带日期默认值的参数共 <b>12 处</b>，
+其中 <code>--start</code> 族 <b>12 处</b>：</div>
+<table><thead><tr><th>文件</th><th>行</th><th>参数</th><th>默认值</th></tr></thead>
+<tbody><tr><td><code>quant/gate/ma_timing.py</code></td><td class='num'>168</td><td><code>--start</code></td><td class='num'>20250101</td></tr><tr><td><code>scripts/backtest_ab_tx.py</code></td><td class='num'>687</td><td><code>--start</code></td><td class='num'>20240101</td></tr><tr><td><code>scripts/backtest_ab_v2.py</code></td><td class='num'>364</td><td><code>--start</code></td><td class='num'>20240101</td></tr><tr><td><code>scripts/backtest_exec_reality.py</code></td><td class='num'>188</td><td><code>--start</code></td><td class='num'>20240101</td></tr><tr><td><code>scripts/backtest_orderflow.py</code></td><td class='num'>424</td><td><code>--start</code></td><td class='num'>20240101</td></tr><tr><td><code>scripts/backtest_plan_portfolio.py</code></td><td class='num'>680</td><td><code>--start</code></td><td class='num'>20240101</td></tr><tr><td><code>scripts/backtest_portfolio.py</code></td><td class='num'>785</td><td><code>--start</code></td><td class='num'>20240101</td></tr><tr><td><code>scripts/dynamic_position.py</code></td><td class='num'>214</td><td><code>--start</code></td><td class='num'>20240101</td></tr><tr><td><code>scripts/optimize_buy_zone.py</code></td><td class='num'>269</td><td><code>--start</code></td><td class='num'>20240101</td></tr><tr><td><code>scripts/optimize_main_path.py</code></td><td class='num'>171</td><td><code>--start</code></td><td class='num'>20240101</td></tr><tr><td><code>scripts/stop_stress.py</code></td><td class='num'>272</td><td><code>--start</code></td><td class='num'>20240101</td></tr><tr><td><code>scripts/zone_parity.py</code></td><td class='num'>141</td><td><code>--start</code></td><td class='num'>20240101</td></tr></tbody></table>
+<div class="note hot"><span class="t">为什么这是问题（不是 bug，是口径）</span>
+12 处里有 <b>1 处落在 <code>quant/</code> 生产目录</b>：<code>quant/gate/ma_timing.py:168</code>。
+它的注释写着「固定研究窗口，非『当前时点』字段」—— <b>这个解释是合理的</b>。
+但问题在于：<b>锁用「跳过」而不是「豁免清单」实现</b>，
+于是「清零」这个结论<b>没有准确的适用范围</b>：<br>
+· 报告读者会理解成「全部清零」；<br>
+· 将来新加一个 `quant/` 里的 <code>--start</code> 也不会被发现（同样被跳过）。<br>
+这正是纪律 12 说的「结论必须连着口径报」—— 一个用 <code>continue</code> 实现的豁免，
+在结论里变成了「已清零」。</div>
+<div class="note good"><span class="t">修法 / 验收</span>
+① 文档改口径：「<code>--date</code> 族清零；<b>研究窗口 <code>--start</code> 族 12 处保留</b>
+（其中 <code>quant/</code> 1 处，固定窗口有注释说明）」。<br>
+② 自检里把「跳过」改成「<b>豁免清单 + 断言清单未被悄悄扩大</b>」：
+新增一个 <code>--start</code> 日期默认值时必须同时更新清单，否则报警。</div>
+
+<h2>九、P1‑4 生产落盘仍有多处绕过冻结 <span class="en">freeze bypass</span></h2>
+<div class="note"><span class="t">事实</span>
+冻结目标类共 <b>10</b> 个 glob，扫描到 <b>28</b> 个产物。
+但在 <code>quant/</code> / <code>engine/</code> / <code>datahub/</code> 里直接
+<code>write_text</code> 落盘的写入点另有 <b>8</b> 处：</div>
+<ul><li><code>quant/gate/ma_timing.py:210</code></li><li><code>quant/screen/candidate.py:289</code></li><li><code>quant/screen/intraday.py:358</code></li><li><code>engine/daily_run.py:126</code></li><li><code>datahub/daily_history.py:195</code></li><li><code>datahub/registry.py:44</code></li><li><code>datahub/adapters/mcp_adapters.py:55</code></li><li><code>datahub/adapters/mcp_adapters.py:62</code></li></ul>
+<div class="note hot"><span class="t">判定</span>
+其中与「<b>已交付派生物</b>」相关、且<b>不在</b> <code>DEFAULT_TARGETS</code> 覆盖内的是
+<b>4 处</b>（人工判定，依据：产物<b>按日命名</b>、会被重跑覆盖，符合冻结对象特征）：<br>
+· <code>quant/screen/candidate.py:289</code> → <code>reports/candidates_&lt;date&gt;.json</code>；<br>
+· <code>engine/daily_run.py:126</code> → 当日运行结果；<br>
+· <code>datahub/registry.py:44</code> → 注册表 payload；<br>
+· <code>quant/gate/ma_timing.py:210</code> → 择时回测结果。<br>
+（<code>quant/screen/intraday.py:358</code> 是<b>盘中件</b>，<code>SKIP_MARKERS</code> 已按设计排除；
+<code>datahub/daily_history.py</code> 是日线缓存，<code>mcp_adapters</code> 是调用队列，均非派生物。）</div>
+<div class="note good"><span class="t">修法 / 验收</span>
+把符合条件的路径补进 <code>DEFAULT_TARGETS</code>，落盘改用
+<code>frozen_write_json()</code>。验收：<code>freeze --check</code> 扫描产物数
+由 <b>28</b> 上升；同一天重跑两遍，产物<b>字节不变</b>，冲突日志出现 1 条 <code>prod</code> 记录。</div>
+
+<h2>十、P2 四项 <span class="en">P2</span></h2>
+<div class="note"><span class="t">P2‑1 排名并列没有唯一 tiebreak（违反纪律 7）</span>
+<code>scripts/backtest_walkforward.py</code> 里
+<code>sorted(set(chosen), key=chosen.count, reverse=True)</code> ——
+<code>set</code> 的迭代序在不同进程里是随机的（哈希随机化），
+<b>并列时结果不可复现</b>。修法：加 <code>ts_code</code> 兜底。
+验收：<code>PYTHONHASHSEED=1</code> 与 <code>=999</code> 各跑一次，结果<b>逐位一致</b>。</div>
+<div class="note"><span class="t">P2‑2 磁盘与遗留文件治理</span>
+<code>data/</code> <b>1.16 GB</b>、<code>artifacts/</code> <b>1.0 MB</b>
+（<b>39</b> 个文件，且 <code>git ls-files artifacts</code> = <b>0</b> ⇒
+既未入库、也未清理）。体积构成：</div>
+<table><thead><tr><th>目录</th><th>占用</th></tr></thead><tbody><tr><td><code>data/backtest/</code></td><td class='num'>709.2 MB</td></tr><tr><td><code>data/news/</code></td><td class='num'>441.8 MB</td></tr><tr><td><code>data/daily/</code></td><td class='num'>41.0 MB</td></tr><tr><td><code>data/limit_up/</code></td><td class='num'>0.1 MB</td></tr></tbody></table>
+<div class="note"><span class="t">P2‑2 续</span>
+<code>prune_cache --dry-run</code> 显示窗口族<b>各只有 1 份</b>（可释放 ≈ 0 MB）⇒
+体量来自<b>单份大文件</b>，不是冗余副本，因此「清缓存」解决不了问题。
+建议：<code>data/news/</code> 按月归档、<code>artifacts/</code> 加 <code>.gitignore</code> 条目 +
+一次性清理规则（保留最近 N 天）。⚠️ 清理前必须查引用（纪律 25 / 26），
+<b>不得顺手删</b> <code>*.pre-rerun.bak.json</code> 与仍被报告引用的件。</div>
+<div class="note"><span class="t">P2‑3 「静默吞异常」的 3 处形态</span>
+全项目 <code>except Exception</code> 共 <b>112</b> 处
+（AST 统计的 handler 数；纯文本 grep 会略多，因为注释 / 字符串里的同名字样也被计入），
+其中<b>函数体只有 <code>pass</code></b> 的静默形态 <b>3</b> 处：</div>
+<ul><li><code>quant/gate/ma_timing.py:187</code></li><li><code>quant/limit_up/stage.py:106</code></li><li><code>scripts/backfill_news.py:164</code></li></ul>
+<div class="note"><span class="t">P2‑3 续</span>
+不必全量改造 <b>112</b> 处（多数是有意的「单通道降级」）。但上面 3 处至少应各写一行
+<code>note</code> / 计数，便于事后归因 —— 它们分别掩盖的是
+「ST 名单缺失」「<code>ths_daily</code> 回退合成」「政策工具标签解析失败」。</div>
+<div class="note"><span class="t">P2‑4 <code>datetime.now()</code> 直接当「数据集日期 / 基准日」</span>
+含 <code>datetime.now()</code> / <code>date.today()</code> 的文件 <b>49</b> 个。
+人工核对后属「<b>当数据集日期用</b>」的是：<code>scripts/build_audit_round2_report.py</code>、
+<code>scripts/build_buy_zone_report.py</code>（后者用 <code>datetime.now()</code> 当数据集日期）。
+它们都是<b>历史报告脚本</b>、风险低；建议统一走
+<code>config.settings.resolve_trade_date()</code> 并允许 <code>--date</code> 覆盖，
+以免将来被当成「当日」用于线上判断。</div>
+<div class="note"><span class="t">P2‑5 顺带记录：代码内仍有 196 个 8 位日期字面量</span>
+（AST 统计，已剔 docstring / 注释；分布在 <b>23</b> 个文件）：
+</div>
+<table><thead><tr><th>文件</th><th>字面量数</th></tr></thead><tbody><tr><td><code>scripts/build_evidence.py</code></td><td class='num'>85</td></tr><tr><td><code>scripts/selftest.py</code></td><td class='num'>72</td></tr><tr><td><code>datahub/adapters/tushare_adapter.py</code></td><td class='num'>7</td></tr><tr><td><code>scripts/backtest_plan_portfolio.py</code></td><td class='num'>3</td></tr><tr><td><code>scripts/build_expert_advice_r6_report.py</code></td><td class='num'>3</td></tr></tbody></table>
+<div class="note"><span class="t">P2‑5 续</span>
+其中 <code>scripts/build_evidence.py</code> 占绝大多数，属于
+「<b>专家团证据登记表</b>」（把每次取证的方法参数与日期区间写死在脚本里）——
+按纪律 23「不写一次性脚本」的精神，建议<b>归档</b>或把证据外置为 JSON。
+其余分布在 <code>selftest.py</code>（测试夹具，合理）与回测脚本的窗口常量（可接受）。</div>
+
+<h2>十一、已知局限 <span class="en">limitations</span></h2>
+<div class="note"><span class="t">必须如实读</span>
+① 本报告是<b>建议清单</b>；除第三节、第七节标注「本轮已修」的两处工程回归外，
+<b>本轮未改动任何策略逻辑、参数或几何</b>。<br>
+② 第四节的「2027 年起基准日冻结」是<b>由代码语义推断</b>（固定 <code>start_date</code> +
+<code>ends[-1]</code>），<b>未做时间旅行实测</b>（无法把系统时钟推到 2027）。
+该风险的<b>性质成立</b>，但<b>触发后的具体表现仍需在 2027 年首次运行时确认</b>。<br>
+③ 第五节的「冲突日志全是测试噪音」是<b>对现存 220 条的实测统计</b>，
+不代表将来生产不会产生冲突；修法（加 <code>origin</code> 字段）落地前，
+该文件<b>不能</b>作为告警判据。<br>
+④ 第六节的「mtime 缺陷会导致选错输入」是<b>机制性推断</b>，
+未构造「mtime 顺序与文件名顺序相反」的实测用例复现；
+验收方式里已给出可执行的复现步骤。<br>
+⑤ 第八节的 12 处 <code>--start</code> 日期默认值<b>不全是缺陷</b> ——
+其中研究窗口固定是<b>有意设计</b>。本报告的意见是「<b>口径要写准</b>」，
+<b>不是</b>要求把它们全部改成动态。<br>
+⑥ 第十节的体积 / 遗留文件数字是<b>当机快照</b>，会随使用变化；
+清理动作<b>未执行</b>（仅建议），执行前若涉及已入库产物必须查引用。
+</div>
+
+<footer>本报告为策略研究与工程审计产物，<b>不构成投资建议</b>。
+本轮取证方式：AST 静态扫描 + 六个校验闸门当场重跑 + 运行态文件现算；
+落点文件与行号已在正文标出。</footer>
+</div></body></html>

@@ -2039,13 +2039,26 @@ def _advice_r5_checks() -> None:
         chk("★建议清单R5·登记两条 P0（结算未冻结 / 监测盲区）",
             "实盘检验记录未受冻结保护" in _rt and "无人值守的监测盲区" in _rt)
 
-    # ---- 功能锁：报告里的心跳次数必须与 heartbeat.jsonl 现算一致 ----
+    # ---- 功能锁：报告里的心跳次数是「**生成时刻的快照**」 ----
+    # ★ Round 6 修正（2026-10-06）：原断言是「报告次数 == 现算次数」——
+    #   但报告是**冻结的静态交付件**（一次性写入、不再更新），而 heartbeat.jsonl
+    #   会随每次运行增长 ⇒ 该断言**必然**在系统继续运行后 FAIL。
+    #   实测：R5 封存值 1、现算 3 ⇒ 638/640（红）。这不是报告错了，是**断言选错了不变式**。
+    #   正确的不变式是**单调性**：快照不可能**大于**活计数器（大于 ⇒ 报告里的数字是编的）。
     _hb = ROOT / "data" / "live" / "heartbeat.jsonl"
     if _rf.exists() and _hb.exists():
         _n = sum(1 for ln in _hb.read_text(encoding="utf-8").splitlines()
                  if ln.strip() and '"run_begin"' in ln)
-        chk("★建议清单R5·报告心跳次数与 heartbeat.jsonl 现算一致",
-            f"心跳只有 <b>{_n} 次</b>" in _rt, f"心跳 {_n} 次")
+        _mark = "心跳只有 <b>"
+        _i = _rt.find(_mark)
+        _rec = None
+        if _i >= 0:
+            _j = _rt.find(" 次</b>", _i)
+            _seg = _rt[_i + len(_mark):_j] if _j > 0 else ""
+            if _seg.strip().isdigit():
+                _rec = int(_seg.strip())
+        chk("★建议清单R5·报告封存的心跳次数 ≤ 现算（快照不得大于活计数器）",
+            _rec is not None and _rec <= _n, f"报告 {_rec} / 现算 {_n}")
 
 
 def _freeze_checks() -> None:
@@ -2631,6 +2644,67 @@ def _scripts_index_checks() -> None:
         all(len(v) >= 8 for v in GI.DAILY_PIPELINE.values()))
 
 
+def _advice_r6_checks() -> None:
+    """专家团 Round 6 建议清单（2026-10-06）—— 锁「闸门自审」这一层。
+
+    ★ 本组**刻意只做结构性断言**，**不做任何「与现算值相等」的断言** ——
+      因为 Round 6 的核心教训正是：把活数据封进静态交付件、再用「相等」锁死，
+      必然随系统运行而失效（R5 报告心跳断言就是这么红的）。
+      自检必须自己遵守这条规则，否则就是把同一个坑再挖一遍。
+    """
+    import re as _re
+
+    _root = Path(__file__).resolve().parent.parent
+    _st_src = Path(__file__).read_text(encoding="utf-8")
+    _sc = _root / "scripts" / "build_expert_advice_r6_report.py"
+    chk("★建议清单R6·生成脚本存在", _sc.exists())
+    if _sc.exists():
+        _t = _sc.read_text(encoding="utf-8")
+        # 运行态数字必须**现算**：读文件 + 当场跑闸门
+        chk("★建议清单R6·运行态数字现算（读 heartbeat / settlement）",
+            "heartbeat.jsonl" in _t and "settlement.jsonl" in _t)
+        chk("★建议清单R6·闸门结果当场跑（不抄历史结论）",
+            "subprocess.run" in _t and "--check" in _t)
+        chk("★建议清单R6·冻结覆盖从 freeze 现算（不写死份数）",
+            "DEFAULT_TARGETS" in _t and "F.check()" in _t)
+        chk("★建议清单R6·冲突日志按来源分类（不只看总数）",
+            "conflicts.jsonl" in _t and "origin" in _t)
+        chk("★建议清单R6·静态审计走 AST（剔 docstring）",
+            "ast.parse" in _t and "get_docstring" in _t)
+        chk("★建议清单R6·无 None 泄漏守卫", ">None<" in _t and "None%" in _t)
+
+    _rf = _root / "reports" / "expert-advice-round6-20261006.html"
+    chk("★建议清单R6·交付件存在", _rf.exists())
+    if _rf.exists():
+        _rt = _rf.read_text(encoding="utf-8")
+        # ★ 只断言结构，不断言任何运行态数字（见本函数 docstring）
+        chk("★建议清单R6·交付件无残留星号", "**" not in _rt)
+        chk("★建议清单R6·含「已知局限」章节", "已知局限" in _rt)
+        chk("★建议清单R6·含免责 footer", "不构成投资建议" in _rt)
+        chk("★建议清单R6·章节数 ≥ 9（P0/P1/P2 全覆盖）",
+            _rt.count("<h2>") >= 9, f"实际 {_rt.count('<h2>')}")
+        chk("★建议清单R6·无未解析占位符（无裸花括号）",
+            "{" not in _re.sub(r"<style>.*?</style>", "", _rt, flags=_re.S))
+        # ★★ 反向锁：R5 的心跳断言必须保持「单调」，不得回退成「相等」
+        #    （回退即重新引入「必然失效」的假红 —— 这是本轮修的回归）
+        #    注：待查串在运行时拼接，避免本文件自身命中该模式。
+        _legacy = "心跳只有 <b>" + "{_n}" + " 次</b>"
+        chk("★建议清单R6·R5 心跳断言保持单调（不得回退成 == 现算）",
+            "_rec <= _n" in _st_src and _legacy not in _st_src)
+        # ★ 新脚本必须已被活性清单收录（否则 manifest 立刻又陈旧）
+        chk("★建议清单R6·生成脚本已登记进 scripts/README.md",
+            (_root / "scripts" / "README.md").exists()
+            and "build_expert_advice_r6_report.py" in
+            (_root / "scripts" / "README.md").read_text(encoding="utf-8"))
+        # ★ 本轮修的第二处回归：清单必须与代码一致
+        try:
+            import scripts.gen_scripts_index as _GI2
+            _ok, _note = _GI2.check_sync()
+        except Exception as e:  # noqa: BLE001
+            _ok, _note = False, f"{type(e).__name__}: {e}"
+        chk("★建议清单R6·脚本清单与代码一致（新脚本必须重跑生成器）", _ok, _note if not _ok else None)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -2642,7 +2716,8 @@ def main() -> int:
                _audit_round2_checks, _buy_zone_checks, _audit_round3_checks,
                _pos_cap_checks, _advice_r4_checks, _advice_r5_checks,
                _freeze_checks, _upstream_gate_checks, _r5_exec_checks,
-               _news_discovery_checks, _scripts_index_checks):
+               _news_discovery_checks, _scripts_index_checks,
+               _advice_r6_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001
