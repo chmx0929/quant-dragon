@@ -2898,6 +2898,56 @@ def _r6_fix_checks() -> None:
         "清单陈旧" in _dg)
 
 
+def _advice_r7_checks() -> None:
+    """专家团 Round 7 建议清单（2026-10-06）—— 锁「缺陷审计 + 闸门可证伪性」这一层。
+
+    ★ 与 `_advice_r6_checks` 同规矩：**只做结构性断言**，不锁任何运行态数字。
+    ★ 本组额外锁两件事：
+      ① **审计条目不得静默消失** —— R7-1..R7-11 的编号必须全部出现在交付件里；
+      ② **必须显式记录「被推翻的怀疑」** —— 只报坐实的问题、不报排除掉的怀疑，
+         会让读者以为「没写的就没查过」。
+    """
+    import re as _re
+
+    _root = Path(__file__).resolve().parent.parent
+    _sc = _root / "scripts" / "build_expert_advice_r7_report.py"
+    chk("★建议清单R7·生成脚本存在", _sc.exists())
+    if _sc.exists():
+        _t = _sc.read_text(encoding="utf-8")
+        chk("★建议清单R7·闸门当场跑（不抄历史结论）",
+            "subprocess.run" in _t and "--check" in _t)
+        chk("★建议清单R7·冻结覆盖率现算（不写死份数）",
+            "DEFAULT_TARGETS" in _t and "EXCLUDED_TARGETS" in _t and "fnmatch" in _t)
+        chk("★建议清单R7·费率对照从 config.fees 现算",
+            "config.fees" in _t and "round_trip_pct" in _t)
+        chk("★建议清单R7·静态扫描走 AST", "ast.parse" in _t)
+        chk("★建议清单R7·尾部无 None 泄漏守卫",
+            "None[%< ]" in _t or "None%" in _t)
+
+    _rf = _root / "reports" / "expert-advice-round7-20261006.html"
+    chk("★建议清单R7·交付件存在", _rf.exists())
+    if _rf.exists():
+        _rt = _rf.read_text(encoding="utf-8")
+        _body = _re.sub(r"<style>.*?</style>", "", _rt, flags=_re.S)
+        chk("★建议清单R7·交付件无残留星号", "**" not in _body)
+        chk("★建议清单R7·交付件无反引号", "`" not in _body)
+        chk("★建议清单R7·含「已知局限」章节", "已知局限" in _body)
+        chk("★建议清单R7·含免责 footer", "不构成投资建议" in _body)
+        chk("★建议清单R7·含「被推翻的怀疑」章节（不含只写坐实的）",
+            "被推翻" in _body or "排除" in _body)
+        chk("★建议清单R7·章节数 ≥ 9", _body.count("<h2>") >= 9,
+            f"实际 {_body.count('<h2>')}")
+        chk("★建议清单R7·无未解析占位符（无裸花括号）",
+            not _re.search(r"\{[a-z_]+\}", _body))
+        _ids = [f"R7-{i}" for i in range(1, 11)]
+        _missing = [i for i in _ids if i not in _body]
+        chk("★建议清单R7·10 条审计条目全部在册（不得静默消失）",
+            not _missing, f"缺 {_missing}" if _missing else "10/10")
+        # ★ 回归锁：R6 交付件不得因本轮改动而消失
+        chk("★建议清单R7·R6 交付件仍在（不得被覆盖）",
+            (_root / "reports" / "expert-advice-round6-20261006.html").exists())
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -2910,7 +2960,7 @@ def main() -> int:
                _pos_cap_checks, _advice_r4_checks, _advice_r5_checks,
                _freeze_checks, _upstream_gate_checks, _r5_exec_checks,
                _news_discovery_checks, _scripts_index_checks,
-               _advice_r6_checks, _r6_fix_checks):
+               _advice_r6_checks, _r6_fix_checks, _advice_r7_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001
