@@ -191,7 +191,7 @@
   缓存治理 `scripts/prune_cache.py`（**默认 dry-run**，`--keep N --yes` 真删）；
   环境闸门 fail-closed 在 `build_playbook._index_env(date)` / `env_gate` / `ENV_STALE_MAX_DAYS`；
   报告结论现算 `build_playbook._sweep_stats()` / `_bench_mdd()`（`LIVE_GEOM_LABEL` 必须与扫参 JSON 的 label 逐字一致）。
-- 自检 `scripts/selftest.py`（**656 项**）；数据体检 `scripts/check_data.py`（OHLC + 上游内容闸门）。
+- 自检 `scripts/selftest.py`（**683 项**）；数据体检 `scripts/check_data.py`（OHLC + 上游内容闸门）。
 - ★ **`scripts/` 活性清单**见 `scripts/README.md`（**机械生成**，`scripts/gen_scripts_index.py`；
   `--check` 校验一致性）—— 本节的「关键路径」是**手写导读**，清单才是「能不能删」的**可查询**答案。
 
@@ -486,7 +486,7 @@
 - 编排 `engine/theme_pick.py`；买卖点 `quant/screen/levels.py`；可执行层 `scripts/build_playbook.py`；
   新鲜度 `scripts/check_freshness.py`；**内容冻结** `datahub/freeze.py`（整文件 `frozen_write_json`
   / 分片锁定 `frozen_write_jsonl_locked` / 覆盖 10 类产物 + `daily_guard` 判据 D 查漂移）；
-  自检 `scripts/selftest.py`（656 项）+ `scripts/smoke.py`（32 项）；
+  自检 `scripts/selftest.py`（683 项）+ `scripts/smoke.py`（32 项）；
   数据体检 `scripts/check_data.py`（OHLC + **上游内容闸门** `--upstream-only`）；
   **消息题材发现指标** `scripts/news_discovery_metrics.py`（信息类，不入排序）；
   **`scripts/` 活性清单** `scripts/README.md`（机械生成 `gen_scripts_index.py --check`）；

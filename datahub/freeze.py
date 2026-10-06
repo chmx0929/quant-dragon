@@ -75,6 +75,10 @@ ROOT = Path(__file__).resolve().parent.parent
 ENV_SWITCH = "QUANT_FREEZE"
 #: 改写冲突流水（每次拒绝/强制改写都追加一行，供审计与每日守卫读取）
 CONFLICT_LOG = ROOT / "data" / "freeze" / "conflicts.jsonl"
+#: **测试来源**的冲突记录单独落盘（`.log` 后缀，刻意不用 `.jsonl` —— 见本文件
+#  关于「sidecar 后缀」的纪律）。生产日志必须保持「只有生产事件」，
+#  否则测试噪音会把真实冲突淹掉（2026-10-06 实测：157 条噪音 vs 0 条真实）。
+CONFLICT_LOG_TEST = ROOT / "data" / "freeze" / "conflicts-selftest.log"
 #: sidecar 后缀。
 # ★★ **绝不能以 `.json` 结尾**（2026-10-03 实测踩坑）：`theme_pick_*.json` /
 #    `playbook_*.json` / `ladder_*.json` 这些通配会把 `xxx.json.fingerprint.json`
@@ -115,7 +119,22 @@ DEFAULT_TARGETS = (
     "data/levels/low_absorb_*.json",
     "data/concepts/zhongjun_*.json",
     "data/live/live_*.json",
+    # ↓ P1-E 新增（2026-10-06）：按日命名、会被重跑覆盖的生产落盘。
+    #   用 `[0-9]` 字符类精确锁定「日期命名」，避免命中 `ma_timing_fwd10.json`
+    #   这类非日期命名（`date_of()` 对它们返回空串 ⇒ 会被误判成"已封存"）。
+    "reports/candidates_[0-9]*.json",
+    "reports/daily_[0-9]*.json",
+    "reports/ma_timing_[0-9]*.json",
 )
+
+#: **显式排除**清单（P1-E）：同样是 `write_text` 落盘，但**刻意不冻结**。
+#  ★ 为什么要写成清单：纪律要求「豁免必须是清单，不得用 `continue` 静默跳过」——
+#    静默跳过会让「冻结覆盖到哪几类」这个结论失去准确范围。
+EXCLUDED_TARGETS = {
+    "logs/connector_health_*.json":
+        "连接器体检**诊断日志**（文件名带秒级时间戳、含 volatile `checked_at`、"
+        "落在 gitignore 的 logs/）—— 不是「某个交易日的交付件」，冻结无意义。",
+}
 
 #: 体检时跳过的文件名标记（备份件 / 盘中件不是「某日的正式产物」）
 # ★ 只允许存在**一份**（此前本文件里重复定义了两次、第二份静默覆盖第一份 ——
@@ -124,8 +143,11 @@ SKIP_MARKERS = ("bak", "pre-rerun", "intraday", ".fingerprint.")
 
 #: 从文件名里抽「所属交易日」的规则（前缀 → 正则形式的前缀）
 # ★ P1-2 新增 `stage_` / `levels_` / `low_absorb_` / `zhongjun_` / `live_`。
+# ★ P1-E 新增 `candidates_` / `daily_` / `ma_timing_` —— 漏加前缀会让 `date_of()`
+#   返回空串 ⇒ `is_sealed()` 判成「已封存」⇒ 反而要求指纹（漏保护的另一种形态）。
 _DATE_PREFIXES = ("ladder_", "theme_pick_", "playbook_", "news_", "ths_",
-                  "stage_", "levels_", "low_absorb_", "zhongjun_", "live_")
+                  "stage_", "levels_", "low_absorb_", "zhongjun_", "live_",
+                  "candidates_", "daily_", "ma_timing_")
 
 #: `20260930` / `2026-09-30` 两种日期形态
 _RE_D8 = re.compile(r"(?<!\d)(\d{8})(?!\d)")
@@ -239,11 +261,30 @@ def _write_fingerprint(p, sha1: str, label: str, *, restatements: int = 0,
     return rec
 
 
+def _conflict_log_for(p) -> Path:
+    """冲突记录写到哪里：**仓库内的产物 → 生产日志；仓库外的（测试临时件）→ 单独日志**。
+
+    ★ 2026-10-06 审计修复：`scripts/selftest.py` 会在 tempfile 目录里**故意**制造
+      「跨日重写 → 拒绝」「追加已封存文件 → 拒绝」「--force-refreeze 强制改写」等场景，
+      而这些记录原本**无差别**写进同一个生产日志 —— 实测该文件 157 条**全是测试噪音**、
+      真实生产冲突 **0 条** ⇒ 这个日志作为运维信号已完全失效（把红当常态）。
+      判据用「产物是否在仓库内」：真实派生物一定在 `ROOT` 下，测试件一定在系统临时目录。
+    """
+    try:
+        Path(p).resolve().relative_to(ROOT)
+        return CONFLICT_LOG
+    except (ValueError, OSError):
+        return CONFLICT_LOG_TEST
+
+
 def _log_conflict(p, label: str, status: str, old_sha, new_sha, note: str) -> None:
-    CONFLICT_LOG.parent.mkdir(parents=True, exist_ok=True)
-    with CONFLICT_LOG.open("a", encoding="utf-8") as fh:
+    target = _conflict_log_for(p)
+    origin = "prod" if target == CONFLICT_LOG else "selftest"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps({
             "at": datetime.now().isoformat(timespec="seconds"),
+            "origin": origin,
             "artifact": str(p).replace("\\", "/"), "label": label,
             "artifact_date": date_of(p), "status": status,
             "old_sha1": old_sha, "new_sha1": new_sha,
@@ -601,12 +642,19 @@ def main() -> int:
         return 0
 
     if args.conflicts is not None:
+        # ★ 生产日志只含 origin=prod 的记录（测试来源另落 CONFLICT_LOG_TEST）。
         if not CONFLICT_LOG.exists():
-            print("[freeze] 无冲突记录。")
-            return 0
-        lines = CONFLICT_LOG.read_text(encoding="utf-8").splitlines()
-        for ln in lines[-args.conflicts:]:
-            print(ln)
+            print("[freeze] 无**生产**冲突记录。")
+        else:
+            lines = [x for x in CONFLICT_LOG.read_text(encoding="utf-8").splitlines()
+                     if x.strip()]
+            for ln in lines[-args.conflicts:]:
+                print(ln)
+        n_test = (len(CONFLICT_LOG_TEST.read_text(encoding="utf-8").splitlines())
+                  if CONFLICT_LOG_TEST.exists() else 0)
+        if n_test:
+            print(f"[freeze] 另有 {n_test} 条**测试来源**记录（selftest 制造），"
+                  f"已隔离到 {CONFLICT_LOG_TEST.name} —— 不计入运维信号。")
         return 0
 
     if args.seal:

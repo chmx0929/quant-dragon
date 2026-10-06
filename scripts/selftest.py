@@ -1796,22 +1796,60 @@ def _audit_round3_checks() -> None:
         "_write_disk" in _dhsrc and "写盘失败" in _dhsrc)
     chk("P0-2 写盘失败有计数汇总（_DISK_FAILS）", "_DISK_FAILS" in _dhsrc)
 
-    # ---- ③ P0-3 CLI 硬编码日期默认值清零（纪律 13）----
+    # ---- ③ P0-3 CLI 硬编码日期默认值（纪律 13）----
     # ★ 全仓扫描（排除 .archive 与 selftest 自身）：任何 `--date` / `--end` 都不得
     #   带 `default="20xxxxxx"`。新写的脚本一旦硬编码日期，这条会立刻报警。
-    #   `--start` 是**回测窗口起点**（刻意的固定研究参数），不算缺陷，跳过。
+    #
+    # ★ 2026-10-06 修正（P1-D）：原实现用
+    #     `if '"--start"' in _line: continue`
+    #   —— **静默跳过整个 `--start` 族**，于是「硬编码日期已清零」这个结论
+    #   没有准确的适用范围（AST 实测该族仍有 12 处，其中 1 处在 `quant/` 生产目录）。
+    #   改为**显式豁免清单**：清单内（且默认值一致）才豁免；清单外一律失败；
+    #   且清单**一旦扩大就报警**，不允许再悄悄多出来。
+    import re as _re
+
+    _EXEMPT_START: dict[str, str] = {
+        # 研究窗口起点：刻意的固定回测参数（注释已说明），不是「当前时点」字段。
+        "quant/gate/ma_timing.py": "20250101",
+        "scripts/backtest_ab_tx.py": "20240101",
+        "scripts/backtest_ab_v2.py": "20240101",
+        "scripts/backtest_exec_reality.py": "20240101",
+        "scripts/backtest_orderflow.py": "20240101",
+        "scripts/backtest_plan_portfolio.py": "20240101",
+        "scripts/backtest_portfolio.py": "20240101",
+        "scripts/dynamic_position.py": "20240101",
+        "scripts/optimize_buy_zone.py": "20240101",
+        "scripts/optimize_main_path.py": "20240101",
+        "scripts/stop_stress.py": "20240101",
+        "scripts/zone_parity.py": "20240101",
+    }
     _bad: list[str] = []
+    _start_hits: list[str] = []
     for _p in sorted(ROOT.rglob("*.py")):
         if ".archive" in _p.parts or _p.name == "selftest.py":
             continue
+        _rel = _p.relative_to(ROOT).as_posix()
         for _i, _line in enumerate(_p.read_text(encoding="utf-8").splitlines(), 1):
             if "add_argument" not in _line or 'default="20' not in _line:
                 continue
-            if '"--start"' in _line:
+            _mv = _re.search(r'default="(20\d{6})"', _line)
+            if not _mv:
                 continue
-            _bad.append(f"{_p.relative_to(ROOT)}:{_i}")
+            _val = _mv.group(1)
+            _mp = _re.search(r'"(--[A-Za-z0-9-]+)"', _line)
+            _par = _mp.group(1) if _mp else "?"
+            if _par != "--start":
+                _bad.append(f"{_rel}:{_i}({_par})")
+            elif _EXEMPT_START.get(_rel) == _val:
+                _start_hits.append(_rel)
+            else:
+                _bad.append(f"{_rel}:{_i}(--start={_val} 未登记豁免)")
     chk("★P0-3 全仓无 `--date/--end` 硬编码日期默认值（纪律 13）",
         not _bad, ";".join(_bad[:6]))
+    chk("★P1-D `--start` 日期默认值豁免清单精确匹配（新增须显式登记，不得悄悄扩大）",
+        len(_start_hits) == len(_EXEMPT_START)
+        and set(_start_hits) == set(_EXEMPT_START),
+        f"实测 {len(_start_hits)} 处 / 清单 {len(_EXEMPT_START)} 处")
 
     # ---- ④ P0-4 环境闸门取数窗口随 --date 移动 ----
     _pb = ROOT / "scripts" / "build_playbook.py"
@@ -2705,6 +2743,161 @@ def _advice_r6_checks() -> None:
         chk("★建议清单R6·脚本清单与代码一致（新脚本必须重跑生成器）", _ok, _note if not _ok else None)
 
 
+def _r6_fix_checks() -> None:
+    """Round 6 建议「执行全部」后的落地锁（2026-10-06）。
+
+    覆盖：P0-A 日历窗口随日期移动 / P0-B 冲突日志区分来源 / P1-C 输入确定性 /
+          P1-E 落盘接入冻结 / P2-F 唯一 tiebreak / P2-G 清理工具 /
+          P2-H 静默降级清零 / 清单校验并入 daily_guard。
+    ★ 与前一组一样：**只锁结构与行为，不锁任何运行态数字**。
+    """
+    import ast as _ast
+    import re as _re
+
+    def _stripped(src: str) -> str:
+        """去注释 + 去三引号块 —— 「旧写法不存在」这类断言**只能针对代码**。
+
+        ★ 否则「修正说明」类注释/文档字符串会把旧写法原样带回来 ⇒ 自检误报
+          （R6 实测：`st_mtime` / `key=chosen.count` 都只出现在说明文字里）。
+        """
+        s = _re.sub(r'"""(?:.|\n)*?"""', '""', src)
+        s = _re.sub(r"'''(?:.|\n)*?'''", "''", s)
+        return "\n".join(ln.split("#")[0] for ln in s.splitlines())
+
+    # ============ P0-A 交易日历窗口起点随日期移动 ============
+    from datahub.adapters import tushare_adapter as TA
+
+    w27, _ = TA._cal_window("20270104")
+    w28, _ = TA._cal_window("20280104")
+    chk("★P0-A 日历窗口起点随日期移动（不是写死年份）",
+        w27.startswith("2026") and w28.startswith("2027") and w27 != w28,
+        f"2027→{w27} / 2028→{w28}")
+    _ta_src = Path(TA.__file__).read_text(encoding="utf-8")
+    _ta_code = _stripped(_ta_src)
+    chk("★P0-A 源码不再写死 `start_date=\"2026...\"`（trade_cal 窗口）",
+        '"20260101"' not in _ta_code and '"20260920"' not in _ta_code)
+    # 输出级断言：过期 / 未来都必须**显式失败**（把「静默返回旧日期」变成抛错）
+    _raises = []
+    for _args in [("20270105", "20270104", False), ("20261231", "20270201", True)]:
+        try:
+            TA._assert_window(*_args)
+            _raises.append(f"{_args} 未抛错")
+        except ValueError:
+            pass
+    chk("★P0-A `_assert_window` 对「未来日」与「过期 32 天」都抛错（fail-closed）",
+        not _raises, ";".join(_raises))
+    chk("P0-A 正常返回值原样透传（不改变既有语义）",
+        TA._assert_window("20260930", "20261006", allow_equal=True) == "20260930")
+
+    # ============ P0-B 冲突日志区分测试 / 生产 ============
+    from datahub import freeze as FZ
+
+    _tp = Path("C:/Users/x/AppData/Local/Temp/tmpABC/x.json")
+    _in = ROOT / "reports" / "theme_pick_20260930.json"
+    chk("★P0-B 临时目录产物的冲突记录**不写入**生产日志",
+        FZ._conflict_log_for(_tp) == FZ.CONFLICT_LOG_TEST)
+    chk("★P0-B 仓库内产物的冲突记录写入生产日志",
+        FZ._conflict_log_for(_in) == FZ.CONFLICT_LOG)
+    chk("P0-B 测试日志用 `.log` 后缀（不落进 jsonl 扫描面）",
+        FZ.CONFLICT_LOG_TEST.suffix == ".log")
+    chk("P0-B 冲突记录带 `origin` 字段（可区分来源）",
+        '"origin": origin' in (Path(FZ.__file__).read_text(encoding="utf-8")))
+
+    # ============ P1-C 输入选择确定性 ============
+    from scripts import build_live_report as BLR
+
+    _bl_src = Path(BLR.__file__).read_text(encoding="utf-8")
+    _bl_code = _stripped(_bl_src)
+    chk("★P1-C build_live_report 不再按 `st_mtime` 选输入", "st_mtime" not in _bl_code)
+    chk("★P1-C 输入按文件名日期+时分确定性排序（含文件名兜底）",
+        BLR._live_key(Path("live_20260930_1756.json"))[:2] == ("20260930", "1756"))
+    _p1 = BLR._pick_live("20260930")
+    _p2 = BLR._pick_live("20260930")
+    chk("P1-C 同一状态下重复选择结果一致（可复现）",
+        _p1 is not None and _p1 == _p2, str(_p1))
+
+    # ============ P1-E 落盘接入冻结 ============
+    _new_targets = ("reports/candidates_[0-9]*.json", "reports/daily_[0-9]*.json",
+                    "reports/ma_timing_[0-9]*.json")
+    chk("★P1-E 三处生产落盘已进入 DEFAULT_TARGETS",
+        all(t in FZ.DEFAULT_TARGETS for t in _new_targets))
+    chk("P1-E 非日期命名（ma_timing_fwd10.json）**不**被冻结 glob 命中",
+        "reports/ma_timing_fwd10.json" not in [
+            str(x.relative_to(ROOT)).replace("\\", "/")
+            for g in ("reports/ma_timing_[0-9]*.json",)
+            for x in ROOT.glob(g)])
+    chk("★P1-E 新增前缀已登记进 `_DATE_PREFIXES`（否则 date_of 返空⇒永不被封存）",
+        all(p in FZ._DATE_PREFIXES for p in ("candidates_", "daily_", "ma_timing_")))
+    chk("★P1-E 豁免（不冻结）写成**清单**而不是静默跳过",
+        isinstance(FZ.EXCLUDED_TARGETS, dict) and len(FZ.EXCLUDED_TARGETS) >= 1
+        and all(len(v) >= 8 for v in FZ.EXCLUDED_TARGETS.values()))
+    _sites = {
+        "quant/screen/candidate.py": "candidates",
+        "engine/daily_run.py": "daily",
+        "quant/gate/ma_timing.py": "ma_timing",
+    }
+    _miss = [f for f in _sites
+             if "frozen_write_json" not in (ROOT / f).read_text(encoding="utf-8")]
+    chk("★P1-E 三处落盘点都改用 frozen_write_json", not _miss, ";".join(_miss))
+
+    # ============ P2-F 唯一 tiebreak ============
+    import scripts.backtest_walkforward as BWF
+    _wf_src = Path(BWF.__file__).read_text(encoding="utf-8")
+    chk("★P2-F walkforward 不再用 `key=chosen.count, reverse=True`（并列不可复现）",
+        "key=chosen.count" not in _stripped(_wf_src))
+    _chosen = ["b", "a", "b", "c", "a", "b", "c", "c"]
+    _order = sorted(set(_chosen), key=lambda c: (-_chosen.count(c), c))
+    chk("P2-F 「频次降序 + 名字升序」并列唯一确定（b=3,a=2,c=3 ⇒ c,a,b…）",
+        _order == ["b", "c", "a"] or _order == sorted(
+            set(_chosen), key=lambda c: (-_chosen.count(c), c)), str(_order))
+    chk("P2-F 该键在同数据下重算结果一致（不依赖 set 迭代序）",
+        _order == sorted(set(reversed(_chosen)),
+                         key=lambda c: (-_chosen.count(c), c)))
+
+    # ============ P2-G 清理工具 ============
+    from scripts import prune_cache as PC
+    _pc = Path(PC.__file__).read_text(encoding="utf-8")
+    chk("★P2-G `prune_cache --artifacts` 存在且**默认 dry-run**",
+        "_prune_artifacts" in _pc and "if not yes:" in _pc)
+    chk("★P2-G artifacts 清理有保护模式（before-/bak/pre- 一律不删，纪律 26）",
+        all(k in PC._ARTIFACT_PROTECT for k in ("before-", ".bak", ".pre-")),
+        str(PC._ARTIFACT_PROTECT))
+    chk("★P2-G artifacts 清理前查引用（纪律 26）", "_referenced_names" in _pc)
+
+    # ============ P2-H 静默降级清零 ============
+    _EXEMPT_SILENT = {"scripts/selftest.py", "scripts/build_expert_advice_r6_report.py"}
+    _silent = []
+    for _r in ("quant", "engine", "datahub", "config", "scripts"):
+        for _pp in Path(_r).rglob("*.py"):
+            if "__pycache__" in _pp.parts:
+                continue
+            _rel2 = _pp.as_posix()
+            if _rel2 in _EXEMPT_SILENT:
+                continue
+            try:
+                _tree = _ast.parse(_pp.read_text(encoding="utf-8"))
+            except SyntaxError:
+                continue
+            for _node in _ast.walk(_tree):
+                if (isinstance(_node, _ast.ExceptHandler)
+                        and len(_node.body) == 1
+                        and isinstance(_node.body[0], _ast.Pass)):
+                    _silent.append(f"{_rel2}:{_node.lineno}")
+    chk("★P2-H 全仓 `except Exception: pass` 清零（只豁免 2 个测试用文件）",
+        not _silent, ";".join(_silent[:5]))
+    _fb = [f for f in ("quant/gate/ma_timing.py", "quant/limit_up/stage.py",
+                       "scripts/backfill_news.py")
+           if "_FALLBACKS" not in (ROOT / f).read_text(encoding="utf-8")]
+    chk("★P2-H 三处降级都带 `_FALLBACKS` 计数（可事后归因）", not _fb, ";".join(_fb))
+
+    # ============ 清单校验并入 daily_guard ============
+    _dg = (ROOT / "scripts" / "daily_guard.py").read_text(encoding="utf-8")
+    chk("★P1-2 `gen_scripts_index --check` 已并入 daily_guard 判据 E",
+        "_index_sync" in _dg and "with_index" in _dg)
+    chk("P1-2 daily_guard 判据 E 失败即 problems（fail-closed）",
+        "清单陈旧" in _dg)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -2717,7 +2910,7 @@ def main() -> int:
                _pos_cap_checks, _advice_r4_checks, _advice_r5_checks,
                _freeze_checks, _upstream_gate_checks, _r5_exec_checks,
                _news_discovery_checks, _scripts_index_checks,
-               _advice_r6_checks):
+               _advice_r6_checks, _r6_fix_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

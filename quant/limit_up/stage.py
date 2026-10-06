@@ -41,6 +41,12 @@ sys.path.insert(0, str(ROOT))
 from config.settings import DATA_DIR  # noqa: E402
 from datahub.freeze import REFUSED_STATUSES, frozen_write_json  # noqa: E402
 
+#: **降级计数器**（P2-H，2026-10-06）：口径降级必须留痕、可被事后归因。
+#  ★ 原先三处 `except Exception: pass` 会把「口径悄悄变了」这件事完全吞掉：
+#    ST 名单缺失 ⇒ 样本混入 ST；指数取数失败 ⇒ 滑到合成代理指数；
+#    政策标签解析失败 ⇒ category 静默降级。这些都属纪律 12 那一类。
+_FALLBACKS: dict[str, int] = {}
+
 STAGE_DIR = DATA_DIR / "stages"
 STAGE_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -103,8 +109,13 @@ def _theme_daily_series(pro, theme: str, start: str, end: str) -> list[dict]:
                      "vol": float(r.get("vol") or 0),
                      "amount": float(r.get("vol") or 0)}
                     for _, r in df.iterrows()]
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as e:  # noqa: BLE001
+        # ★ P2-H（2026-10-06）：原先静默 `pass` ⇒ 静默滑到「成分股等权合成」这条
+        #   **口径降级**路径（合成代理指数的波动幅度与真实板块指数不同），
+        #   而调用方完全看不出来。改为**可见降级**：打 stderr + 计数。
+        _FALLBACKS["index_synth"] = _FALLBACKS.get("index_synth", 0) + 1
+        print(f"[stage] ⚠ ths_daily 取数失败（{type(e).__name__}: {e}）—— "
+              f"改用成分股等权合成代理指数（口径降级）", file=sys.stderr)
 
     # 退化：用成分股等权合成
     # ★ 2026-10-01 修正（P1-3）：原先写 `sorted(members_of(...))[:60]` ——

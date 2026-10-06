@@ -371,7 +371,12 @@ def main() -> int:
         "n_windows_beat_benchmark": sum(1 for w in roll
                                         if w["oos_return_pct"] > w["oos_benchmark_pct"]),
         "n_distinct_chosen": len(set(chosen)),
-        "chosen_freq": {c: chosen.count(c) for c in sorted(set(chosen), key=chosen.count, reverse=True)},
+        # ★ P2-F（2026-10-06）：原先写 `key=chosen.count, reverse=True` ——
+        #   频次并列时排序取决于 `set` 的迭代序（**哈希随机化 ⇒ 每进程不同**），
+        #   违反纪律 7。改为「频次降序 + 配置名升序」的**唯一确定**键
+        #   （配置名天然唯一，无需再补 `ts_code` 一类兜底）。
+        "chosen_freq": {c: chosen.count(c) for c in
+                        sorted(set(chosen), key=lambda c: (-chosen.count(c), c))},
         "dim_analysis": dim_analysis,
         "wf_selection": _summarize(wf_curve, oos_days),
         "wf_selected_once": _summarize(once_curve, oos_days),

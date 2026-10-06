@@ -28,6 +28,11 @@ data/freeze/
 *.pre-*.json
 *~
 
+# 压缩前记忆备份（MEMORY.md 超出注入上限被压缩前的原文）。
+# 内容已零删减归档进 .workbuddy/memory/FINDINGS.md §C，无需重复入库；
+# 保留在本地仅供人工追溯，故显式忽略（不删）。
+.workbuddy/memory/*.pre-compact.bak
+
 # ---------------- 历史回补消息（可重建的派生物，禁止入库） ----------------
 # data/news/backfill/ 是 scripts/backfill_news.py 从 tushare major_news
 # 分页抓下来的历史消息（2025-10-01~2026-09-30 共 241 个文件 / 225MB）。

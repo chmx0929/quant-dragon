@@ -39,6 +39,12 @@ sys.path.insert(0, str(ROOT))
 from config.settings import MAIN_BOARD_PREFIX  # noqa: E402
 from datahub.daily_history import load_one  # noqa: E402
 
+#: **降级计数器**（P2-H，2026-10-06）：口径降级必须留痕、可被事后归因。
+#  ★ 原先三处 `except Exception: pass` 会把「口径悄悄变了」这件事完全吞掉：
+#    ST 名单缺失 ⇒ 样本混入 ST；指数取数失败 ⇒ 滑到合成代理指数；
+#    政策标签解析失败 ⇒ category 静默降级。这些都属纪律 12 那一类。
+_FALLBACKS: dict[str, int] = {}
+
 
 @dataclass
 class TimingResult:
@@ -172,6 +178,8 @@ def main() -> int:
     ap.add_argument("--fwd", type=int, default=5, help="前瞻持有天数")
     ap.add_argument("--limit", type=int, default=300, help="抽样股票数（控制耗时）")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--force-refreeze", action="store_true",
+                    help="显式改写已封存的历史日产物（默认拒绝）")
     args = ap.parse_args()
 
     # ★ 不再硬编码默认日期（纪律 13）；resolve_trade_date 返回元组，必须解包。
@@ -184,8 +192,13 @@ def main() -> int:
     try:
         sdf = pro.stock_st(trade_date=args.end)
         st = {str(c) for c in sdf["ts_code"]} if len(sdf) else set()
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as e:  # noqa: BLE001
+        # ★ P2-H（2026-10-06）：原先静默 `pass` ⇒ ST 名单取不到时，样本会**悄悄多出 ST 股**，
+        #   「主板非 ST」这个口径被无声破坏，而报告不会显示任何异常。
+        #   改为**可见降级**：打 stderr + 计数（口径降级必须留痕）。
+        _FALLBACKS["stock_st_fail"] = _FALLBACKS.get("stock_st_fail", 0) + 1
+        print(f"[ma] ⚠ stock_st 取数失败（{type(e).__name__}: {e}）—— "
+              f"本次样本**未剔除 ST**（口径降级）", file=sys.stderr)
 
     codes = []
     for r in basics:
@@ -207,7 +220,13 @@ def main() -> int:
     r = evaluate(pro, codes, args.start, args.end, fwd=args.fwd)
 
     out = Path(args.out) if args.out else (ROOT / "reports" / f"ma_timing_{args.end}.json")
-    out.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
+    # ★ 内容冻结（2026-10-06，P1-E）：按日命名的择时结果属「已交付派生物」。
+    from datahub.freeze import REFUSED_STATUSES, frozen_write_json
+    _st, _ = frozen_write_json(out, r, label="ma_timing", artifact_date=args.end,
+                               force=args.force_refreeze)
+    if _st in REFUSED_STATUSES:
+        print(f"[ma] ⚠ 未更新 {out.name}（{_st}）—— 已保留旧文件；"
+              f"确要改写请加 --force-refreeze", file=sys.stderr)
     print(json.dumps(r, ensure_ascii=False, indent=2))
     print(f"\n[ma] 已保存 {out}", file=sys.stderr)
     return 0

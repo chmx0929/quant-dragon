@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -215,12 +216,39 @@ def takeaway(stages: dict, cards: list[dict], cal: dict) -> str:
             f"④ <b>建议</b>：{t4}</div>")
 
 
+def _live_key(p: Path) -> tuple[str, str, str]:
+    """从 `live_<YYYYMMDD>_<HHMM>.json` 取 (日期, 时分, 文件名)。
+
+    ★ 2026-10-06 修正（P1-C）：输入选择原先按 `st_mtime` 排序取最新 ——
+      与 `build_intraday_report.py` 的 P1-1 是**同一类缺陷**：mtime 在
+      `git checkout` / 解压 / 复制整个目录后会整体改变，同一批产物可能选出
+      **不同的输入文件**（报告不可复现）。那张报告当时已修，这里**漏改**，
+      本次补齐：改为按**文件名里的日期 + 时分**确定性排序，文件名兜底保证唯一。
+    """
+    m = re.search(r"_(\d{8})_(\d{4})", p.stem)
+    if m:
+        return (m.group(1), m.group(2), p.name)
+    m = re.search(r"(\d{8})", p.stem)
+    return (m.group(1) if m else "", "", p.name)
+
+
+def _pick_live(report_date: str | None = None) -> Path | None:
+    """确定性选出 live 快照：优先**日期等于 report_date** 的最新一份，
+    否则取**日期最大**的一份（同日多份由时分 + 文件名决定，不依赖文件系统顺序）。"""
+    cands = sorted(LIVE_DIR.glob("live_*.json"), key=_live_key)
+    if not cands:
+        return None
+    if report_date:
+        same = [p for p in cands if _live_key(p)[0] == str(report_date)]
+        if same:
+            return same[-1]
+    return cands[-1]
+
+
 def build(live_path: Path | None = None, report_date: str | None = None) -> Path:
     report_date = report_date or datetime.now().strftime("%Y%m%d")
     if live_path is None:
-        cands = sorted(LIVE_DIR.glob("live_*.json"),
-                       key=lambda p: p.stat().st_mtime, reverse=True)
-        live_path = cands[0] if cands else None
+        live_path = _pick_live(report_date)
     d = json.loads(live_path.read_text(encoding="utf-8")) if live_path else None
     if not d:
         raise SystemExit("未找到 live_*.json，请先运行 scripts/live_today.py")

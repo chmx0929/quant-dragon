@@ -161,25 +161,23 @@ def _write_sites() -> list[str]:
     return out
 
 
+def _conflict_lines(p: Path) -> int:
+    if not p.exists():
+        return 0
+    return sum(1 for x in p.read_text(encoding="utf-8").splitlines() if x.strip())
+
+
 def _conflicts() -> dict:
-    p = ROOT / "data" / "freeze" / "conflicts.jsonl"
-    tot = temp = 0
-    samples: list[str] = []
-    if p.exists():
-        for ln in p.read_text(encoding="utf-8").splitlines():
-            if not ln.strip():
-                continue
-            try:
-                o = json.loads(ln)
-            except Exception:  # noqa: BLE001
-                continue
-            tot += 1
-            a = str(o.get("artifact", ""))
-            if "Temp" in a or "/tmp" in a.replace("\\", "/"):
-                temp += 1
-            elif len(samples) < 3:
-                samples.append(a)
-    return {"total": tot, "temp": temp, "real": tot - temp, "samples": samples}
+    """生产 / 测试两份冲突日志的条数。
+
+    ★ P0-B 修复后二者**物理隔离**：`conflicts.jsonl` 只含生产事件、
+      `conflicts-selftest.log` 只含测试制造的事件。此处同时统计，
+      是为了让「**迁移前**混在一起的总量」仍可被报告引用。
+    """
+    prod = _conflict_lines(ROOT / "data" / "freeze" / "conflicts.jsonl")
+    test = _conflict_lines(ROOT / "data" / "freeze" / "conflicts-selftest.log")
+    return {"prod": prod, "test": test, "total": prod + test,
+            "temp": test, "real": prod}
 
 
 def _size(path: Path) -> int:
@@ -267,7 +265,58 @@ def build() -> Path:
         if eq_ok else
         f"<b>旧断言（相等）现在必然失败</b>：封存 <b>{r5_txt}</b> ≠ 现算 <b>{n_runs}</b>")
 
-    # ---- ⑤ 体积与遗留 ----
+    # ---- ⑤b 执行状态表（现算：自检项数**取自第二节当场跑的结果**，不读陈旧日志） ----
+    n_selftest = MISS
+    for _g in gates:
+        if _g["name"].startswith("自检"):
+            n_selftest = _g["summary"] or MISS
+            break
+    FIXES = [
+        ("P0-A", "交易日历窗口起点随日期移动 + 输出级断言",
+         "窗口由 <code>_cal_window(date)</code> 反推（回溯 90 天）；"
+         "<code>_assert_window</code> 对「未来日」与「过期 &gt;15 天」直接抛错",
+         "自检：2027→2026-10-06、2028→2027-10-06（证明随年份移动）"),
+        ("P0-B", "冻结冲突日志区分测试 / 生产",
+         "<code>_conflict_log_for()</code> 按「产物是否在仓库内」路由；测试来源落 "
+         "<code>conflicts-selftest.log</code>；记录带 <code>origin</code> 字段",
+         f"生产日志 <b>{cf['prod']}</b> 条 / 测试已隔离 <b>{cf['test']}</b> 条（实测）"),
+        ("P1-C", "build_live_report 输入选择确定性",
+         "<code>_live_key</code> 按 (日期, 时分, 文件名) 排序；"
+         "<code>_pick_live</code> 优先同日最新",
+         "自检 + 实测：打乱 mtime 后仍选中 <code>live_20260930_1756.json</code>"),
+        ("P1-D", "「硬编码日期清零」口径改准",
+         "<code>continue</code> 静默跳过 → **显式豁免清单**（12 条）"
+         "+ 断言清单未被扩大",
+         "自检：实测 12 处 == 清单 12 处；新增即失败"),
+        ("P1-E", "4 处生产落盘接入冻结",
+         "<code>candidate</code> / <code>daily_run</code> / <code>ma_timing</code> "
+         "改 <code>frozen_write_json</code> 并加 <code>--force-refreeze</code>；"
+         "<code>registry.py</code> 属诊断日志，写成 <code>EXCLUDED_TARGETS</code> 清单",
+         f"<code>freeze --check</code> 产物数 28 → <b>{fc['n_files']}</b>，漂移 0"),
+        ("P2-F", "walkforward 并列唯一 tiebreak",
+         "<code>key=chosen.count, reverse=True</code> → "
+         "<code>key=lambda c: (-count(c), c)</code>",
+         "自检：键在逆序数据下重算结果一致"),
+        ("P2-G", "磁盘 / 遗留文件治理",
+         "<code>prune_cache.py --artifacts</code>（默认 dry-run、查引用、"
+         "保护 <code>before-/bak/pre-</code>）",
+         "实测：40 个条目 → 9 个（释放 0.8 MB），被引用的 5 个全部保留"),
+        ("P2-H", "静默吞异常清零",
+         "3 处 <code>except Exception: pass</code> → 打 stderr + "
+         "<code>_FALLBACKS</code> 计数",
+         "自检：全仓 <code>except: pass</code> = 0（只豁免 2 个测试用文件）"),
+        ("机制", "机械生成物接入必跑闸门",
+         "并入 <code>daily_guard --check</code> 判据 E"
+         "（不新增流水线步骤、不动应用侧提示词）",
+         "实测：<code>ALERT_NEEDED=0</code> 且输出「清单与代码一致」"),
+    ]
+    fix_rows = "".join(
+        f"<tr><td><b>{k}</b></td><td>{t}</td>"
+        f"<td style='color:#3fb950;font-weight:600'>已落地</td>"
+        f"<td>{s}<br><sub>{v}</sub></td></tr>"
+        for k, t, s, v in FIXES)
+
+    # ---- ⑥ 体积与遗留 ----
     sz_data, sz_art = _size(ROOT / "data"), _size(ROOT / "artifacts")
     n_art = len([p for p in (ROOT / "artifacts").glob("*") if p.is_file()])
     sub = sorted(((k.name, _size(k)) for k in (ROOT / "data").iterdir()
@@ -464,7 +513,7 @@ AST 实测：CLI 上带日期默认值的参数共 <b>{len(au['cli_defaults'])} 
 但问题在于：<b>锁用「跳过」而不是「豁免清单」实现</b>，
 于是「清零」这个结论**没有准确的适用范围**：<br>
 · 报告读者会理解成「全部清零」；<br>
-· 将来新加一个 `quant/` 里的 <code>--start</code> 也不会被发现（同样被跳过）。<br>
+· 将来新加一个 <code>quant/</code> 里的 <code>--start</code> 也不会被发现（同样被跳过）。<br>
 这正是纪律 12 说的「结论必须连着口径报」—— 一个用 <code>continue</code> 实现的豁免，
 在结论里变成了「已清零」。</div>
 <div class="note good"><span class="t">修法 / 验收</span>
@@ -537,10 +586,29 @@ AST 实测：CLI 上带日期默认值的参数共 <b>{len(au['cli_defaults'])} 
 按纪律 23「不写一次性脚本」的精神，建议<b>归档</b>或把证据外置为 JSON。
 其余分布在 <code>selftest.py</code>（测试夹具，合理）与回测脚本的窗口常量（可接受）。</div>
 
-<h2>十一、已知局限 <span class="en">limitations</span></h2>
+<h2>十一、执行状态（同日「执行全部建议」落地） <span class="en">execution status</span></h2>
+<div class="note good"><span class="t">本节由生成器现算 —— 状态表随代码同步，不是手写快照</span>
+用户随后要求「按顺序执行全部建议」，同日全部落地。每条都已进入
+<code>scripts/selftest.py</code> 的 <code>_r6_fix_checks()</code> 回归锁
+（本报告生成时自检 <b>{n_selftest}</b>）。</div>
+<table><thead><tr><th>编号</th><th>事项</th><th>状态</th><th>落地方式 / 验收</th></tr></thead>
+<tbody>{fix_rows}</tbody></table>
+<div class="note"><span class="t">执行中**新增**发现（原清单未列，一并修掉）</span>
+① 「冻结冲突日志 100% 是测试噪音」实测累计 <b>{cf['total']} 条</b>
+（不是最初报告的 157 —— 期间又跑了几轮 selftest），其中<b>生产仅 {cf['prod']} 条</b>；
+测试来源已全部隔离到 <code>conflicts-selftest.log</code>（<b>{cf['test']} 条</b>）；
+② 「豁免必须是清单」这条纪律同时适用于**冻结对象**：新增
+<code>EXCLUDED_TARGETS</code> 显式声明 <code>logs/connector_health_*.json</code>
+为何不冻结（诊断日志、秒级时间戳、volatile 字段）；
+③ <code>gen_scripts_index --check</code> 未接入必跑闸门这一点，最终**没有**新增
+流水线步骤，而是并入 <code>daily_guard --check</code> 的判据 E ——
+这样既拿到「必跑」语义，又**不必改应用侧的自动化提示词**。</div>
+
+<h2>十二、已知局限 <span class="en">limitations</span></h2>
 <div class="note"><span class="t">必须如实读</span>
-① 本报告是**建议清单**；除第三节、第七节标注「本轮已修」的两处工程回归外，
-<b>本轮未改动任何策略逻辑、参数或几何</b>。<br>
+① 本报告最初是**建议清单**；用户随后要求「执行全部建议」，故第十一节记录了
+<b>同日落地</b>的执行状态。除工程类修复外，
+<b>本轮未改动任何策略逻辑、参数或几何</b>（符合策略冻结期纪律 31）。<br>
 ② 第四节的「2027 年起基准日冻结」是**由代码语义推断**（固定 <code>start_date</code> +
 <code>ends[-1]</code>），<b>未做时间旅行实测</b>（无法把系统时钟推到 2027）。
 该风险的<b>性质成立</b>，但<b>触发后的具体表现仍需在 2027 年首次运行时确认</b>。<br>

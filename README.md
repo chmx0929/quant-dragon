@@ -1287,7 +1287,7 @@ scripts/         可直接执行的入口脚本
   build_expert_advice_r5_report.py  专家团优化建议清单 Round 5（2026-10-04，运行态取证）
   build_expert_advice_r6_report.py  ★ 专家团优化建议清单 Round 6（2026-10-06，**闸门自审**：AST 静态扫描 + 六个闸门当场重跑）
   build_portfolio_report.py / build_walkforward_report.py / build_news_backtest_report.py  回测报告生成
-  selftest.py             ★ 回归自检（656 项，不联网）
+  selftest.py             ★ 回归自检（683 项，不联网）
   gen_scripts_index.py    ★ `scripts/` 活性清单生成 + 一致性校验（`--check`）；产物 `scripts/README.md`
 data/            数据落地（daily/ stages/ levels/ intraday/ live/ backtest/）
   news/backfill/  历史回补消息（与实盘 data/news/ 隔离；回测必须显式指定，避免两套口径混用）
@@ -2535,11 +2535,12 @@ flash ⇒ 消息首次出现日**可能偏晚**（对本指标是不利方向）
 > （**机械生成，请勿手改**）· 校验 `gen_scripts_index.py --check`（不一致退 3）
 
 **为什么是「生成 + 校验」而不是手写**：手写清单一定会漂移（本项目已有先例 ——
-`FINDINGS.md §B` 里写的自检项数停在 521 项，实际已 640 项）。所以清单被设计成
+`FINDINGS.md §B` 里**曾**手写自检项数停在 521 项，而**当时**实际已 640 项）。所以清单被设计成
 「**代码结构 + 文档收录**」的**纯函数**（刻意不含任何时间戳）⇒ 可以用 `--check`
 做一致性校验，并由自检**当场**锁住（改了脚本不重跑生成器，`selftest` 就失败）。
 
-**当前统计**：49 个脚本 —— **A 线上活跃 10 / B 工具活跃 39 / C 疑似孤儿 0**。
+**当前统计**（R6 全部建议执行后现算）：**50 个脚本 —— A 线上活跃 11 / B 工具活跃 39 / C 疑似孤儿 0**。
+> ⚠️ 这行数字是**快照**。权威值以 `gen_scripts_index.py --check` 现算输出为准（该命令已并入 `daily_guard` 判据 E）。
 
 | 档 | 判据 | 含义 |
 |:--|:--|:--|
@@ -2669,7 +2670,7 @@ Round 1~5 一共做了 **5 轮优化**，而线上至今 **`n_closed = 0`**
      必须展示运行态数字时须写出「截至 <时间戳>」，且测试**只能断言单调性或结构**。
 
 2. **`scripts/README.md` 活性清单重跑**
-   - 现算 **50 个脚本：A 10 / B 40 / C 0**（R6 报告脚本自身已登记）。
+   - 现算 **50 个脚本：A 11 / B 39 / C 0**（R6 报告脚本自身已登记）。
    - 附带结论（已写进报告正文）：该清单是「代码结构 + 文档收录」的**纯函数**，
      因此**任何一次改动都可能让它失效** ⇒ 它必须进**必跑闸门**
      （建议与 `smoke` 同级登记进 `daily_guard`），否则天天要人工重跑。
@@ -2679,30 +2680,66 @@ Round 1~5 一共做了 **5 轮优化**，而线上至今 **`n_closed = 0`**
 `gen_scripts_index --check` 一致、`freeze --check` 28 个产物全封存 / 漂移 0、
 `daily_guard --check` → `ALERT_NEEDED=0`（策略冻结期 样本 0/20）。
 
-### 19.2 待办建议（本轮**未**实施，按优先级）
+### 19.2 待办建议（✅ 已全部执行 · 见 §19.4）
 
-| 编号 | 事项 | 依据（位置） | 验收方式 |
-|:--|:--|:--|:--|
-| **P0-A** | `trade_cal` 窗口起点硬编码 `20260101` ⇒ **2027 年起基准日被静默冻结在 2026-12-31**（不报错） | `datahub/adapters/tushare_adapter.py:251,258`；调用点 `engine/daily_run.py:46,66`、`quant/limit_up/engine.py:37,43` | mock `today=20270104`，解析结果必须 ≠ 硬编码常量 |
-| **P0-B** | `data/freeze/conflicts.jsonl` **157/157 条全部来自临时目录**（selftest 制造）⇒ 真实生产冲突 0 条，**运维信号已失效** | `datahub/freeze.py` 无差别写冲突日志 | 加 `origin` 字段；跑完 selftest 后文件行数不变 |
-| **P1-C** | `build_live_report.py` **仍按 `st_mtime` 选输入** —— 同链路 `build_intraday_report.py` 已修（README P1-1），此处漏改 | `scripts/build_live_report.py:221-222` | 打乱 `live_*.json` 的 mtime，选中输入不变 |
-| **P1-D** | 「CLI 硬编码日期已清零」**口径被夸大**：锁里 `if '"--start"' in _line: continue` 显式跳过，实测 `--start` 族 **12 处**（其中 1 处在 `quant/`：`ma_timing.py:168`） | `scripts/selftest.py:1810` | 文档改口径 + 把「跳过」改成「豁免清单 + 防扩大断言」 |
-| **P1-E** | 4 处生产落盘绕过 `datahub.freeze`，不在 `DEFAULT_TARGETS` 覆盖内 | `quant/screen/candidate.py:289`、`engine/daily_run.py:126`、`datahub/registry.py:44`、`quant/gate/ma_timing.py:210` | `freeze --check` 产物数上升；同日重跑字节不变 |
-| **P2-F** | 排名并列无唯一 tiebreak（违反纪律 7） | `scripts/backtest_walkforward.py:374` | `PYTHONHASHSEED=1` 与 `=999` 两跑逐位一致 |
-| **P2-G** | `data/` **1.16 GB** + `artifacts/` 遗留文件（既未入库也未清理）；`prune_cache --dry-run` 可释放 ≈ 0 MB ⇒ 体量在**单份大文件** | 当机测量 | 加 `.gitignore` + 清理规则；**清理前必须查引用**（纪律 25/26） |
-| **P2-H** | 3 处 `except Exception: pass` 静默形态（ST 名单 / `ths_daily` 回退 / 政策工具标签） | `quant/gate/ma_timing.py:187`、`quant/limit_up/stage.py:106`、`scripts/backfill_news.py:164` | 至少各加一行 note / 计数 |
+| 编号 | 事项 | 依据（位置） | 验收方式 | 状态 |
+|:--|:--|:--|:--|:--|
+| **P0-A** | `trade_cal` 窗口起点硬编码 `20260101` ⇒ **2027 年起基准日被静默冻结在 2026-12-31**（不报错） | `datahub/adapters/tushare_adapter.py:251,258`；调用点 `engine/daily_run.py:46,66`、`quant/limit_up/engine.py:37,43` | mock `today=20270104`，解析结果必须 ≠ 硬编码常量 | ✅ |
+| **P0-B** | `data/freeze/conflicts.jsonl` 冲突记录**全是测试噪音** ⇒ 真实生产冲突被淹掉，运维信号失效 | `datahub/freeze.py` 无差别写冲突日志 | 加 `origin` 字段；跑完 selftest 后生产日志行数不变 | ✅ |
+| **P1-C** | `build_live_report.py` **仍按 `st_mtime` 选输入** —— 同链路 `build_intraday_report.py` 已修（README P1-1），此处漏改 | `scripts/build_live_report.py:221-222` | 打乱 `live_*.json` 的 mtime，选中输入不变 | ✅ |
+| **P1-D** | 「CLI 硬编码日期已清零」**口径被夸大**：锁里 `if '"--start"' in _line: continue` 显式跳过，实测 `--start` 族 **12 处**（其中 1 处在 `quant/`：`ma_timing.py:168`） | `scripts/selftest.py:1800` 附近 | 文档改口径 + 把「跳过」改成「豁免清单 + 防扩大断言」 | ✅ |
+| **P1-E** | 4 处生产落盘绕过 `datahub.freeze`，不在 `DEFAULT_TARGETS` 覆盖内 | `quant/screen/candidate.py:289`、`engine/daily_run.py:126`、`datahub/registry.py:44`、`quant/gate/ma_timing.py:210` | `freeze --check` 产物数上升；同日重跑字节不变 | ✅ |
+| **P2-F** | 排名并列无唯一 tiebreak（违反纪律 7） | `scripts/backtest_walkforward.py:374` | `PYTHONHASHSEED=1` 与 `=999` 两跑逐位一致 | ✅ |
+| **P2-G** | `data/` **1.16 GB** + `artifacts/` 遗留文件未清理；`prune_cache --dry-run` 可释放 ≈ 0 MB ⇒ 体量在**单份大文件** | 当机测量 | 加清理规则；**清理前必须查引用**（纪律 25/26） | ✅ |
+| **P2-H** | 3 处 `except Exception: pass` 静默形态（ST 名单 / `ths_daily` 回退 / 政策工具标签） | `quant/gate/ma_timing.py:187`、`quant/limit_up/stage.py:106`、`scripts/backfill_news.py:164` | 至少各加一行 note / 计数 | ✅ |
+| **机制** | 机械生成物（`scripts/README.md`）**未接入必跑闸门** | R6 报告 §七 | 并入 `daily_guard --check` 判据 E | ✅ |
+
+### 19.4 「执行全部建议」的落地记录（2026-10-06 同日）
+
+> 用户要求「按顺序执行全部建议」。**未改动任何策略逻辑、参数或几何**
+> （符合纪律 31 策略冻结期）。自检 **656 → 683** 项（`_r6_fix_checks()` 27 项）。
+
+| 编号 | 落地方式 | 关键验收（实测） |
+|:--|:--|:--|
+| P0-A | 新增 `_cal_window(date)`（窗口 = `date` 回溯 90 天）+ `_assert_window()`（未来日 / 过期 >15 天**直接抛错**，把「静默返回旧日期」变成显式失败）；`_DATE_PREFIXES` 不变；探针改用 `PROBE_TRADE_DATE` 常量并把日历探针窗口也改为随当天移动 | `_cal_window("20270104")`→`20261006`、`("20280104")`→`20271006`（证明随年份移动，不是写死） |
+| P0-B | `_conflict_log_for(p)` 按「产物是否在仓库内」路由：仓库内 → `conflicts.jsonl`；临时目录 → `conflicts-selftest.log`；记录加 `origin` 字段；`--conflicts` 只读生产日志并报告隔离条数 | 跑完 `selftest` 后**生产日志 0 → 0 行**（测试日志 +7），269 条历史噪音已迁移隔离 |
+| P1-C | 新增 `_live_key`（日期+时分+文件名）与 `_pick_live(report_date)`；删除 `st_mtime` 排序 | 反转全部 `live_*.json` 的 mtime 后仍选中 `live_20260930_1756.json`（与修复前一致） |
+| P1-D | `continue` 静默跳过 → **显式豁免清单** `_EXEMPT_START`（12 条，逐条注明「研究窗口」）+ 新断言「实测处数 == 清单处数」 | 实测 12 处 == 清单 12 处；新增任一处即失败 |
+| P1-E | `candidate.py` / `daily_run.py` / `ma_timing.py` 改 `frozen_write_json` 并加 `--force-refreeze`；`DEFAULT_TARGETS` 新增 3 个**日期命名** glob（`[0-9]` 字符类，刻意不命中 `ma_timing_fwd10.json`）；新增 `EXCLUDED_TARGETS` 显式声明 `logs/connector_health_*.json` 不冻结的理由 | `freeze --check` 产物 **28 → 30**，全部已封存、漂移 **0**（补封 2 个） |
+| P2-F | `key=chosen.count, reverse=True` → `key=lambda c: (-chosen.count(c), c)` | 键在逆序数据下重算结果一致 |
+| P2-G | `prune_cache.py` 新增 `--artifacts` / `--older-than` 模式：**默认 dry-run**、`_referenced_names()` 查引用（纪律 26）、保护 `before- / .bak / .pre-` | 实测 `artifacts/` **40 条目 → 9 条**（释放 0.8 MB）；被报告引用的 `_gate_test.py`、`settlement.before-p01*.jsonl` 等**全部保留** |
+| P2-H | 3 处 `except Exception: pass` → stderr 告警 + `_FALLBACKS` 计数（降级必须留痕） | 全仓 `except …: pass` = **0**（只豁免 2 个测试用文件）；3 处均带 `_FALLBACKS` |
+| 机制 | `gen_scripts_index --check` 并入 `daily_guard --check` **判据 E**（**不新增流水线步骤、不动应用侧自动化提示词**，却拿到「必跑 + 看门狗保护」语义），失败即 `problems`（fail-closed） | `daily_guard --check` → `ALERT_NEEDED=0`，且输出「清单与代码一致」 |
+
+**回归（执行全部建议后）**：`selftest` **683/683**、`smoke` **32/32**、
+`check_freshness --date 20260930` 新鲜、`check_data --upstream-only` 四类全通过、
+`gen_scripts_index --check` 一致、`freeze --check` **30** 个产物全封存 / 漂移 0、
+`daily_guard --check` → `ALERT_NEEDED=0`（清单与代码一致；策略冻结期 样本 0/20）。
+
+★ 执行过程中**新增**的两点认识：
+- **「豁免必须是清单」这条纪律对冻结对象同样适用** ⇒ 新增 `EXCLUDED_TARGETS`，
+  把「为什么 `logs/connector_health_*.json` 不冻结」写成理由，而不是静默不加。
+- **「闸门接得进哪里」比「有没有闸门」更关键**：清单校验最终**没有**新增流水线步骤，
+  而是并进 `daily_guard --check` —— 因为新增步骤要改**应用侧的自动化提示词**，
+  而 `--check` 本来就是必跑且受看门狗保护的。
 
 ### 19.3 已知局限（必须如实写）
 
-- 本轮**未改动任何策略逻辑、参数或几何**；除 19.1 的两处工程回归外，19.2 全部**未实施**。
-- **P0-A 的「2027 年起基准日冻结」是由代码语义推断**（固定 `start_date` + `[-1]` 取值），
-  **未做时间旅行实测** ⇒ 风险性质成立，触发后的具体表现需 2027 年首次运行时确认。
-- **P0-B 的「157 条全是测试噪音」是对现存记录的实测统计**，不代表将来生产不会冲突；
-  修法落地前该文件**不能**作为告警判据。
-- **P1-C 的「选错输入」是机制性推断**，未构造「mtime 顺序与文件名顺序相反」的实测用例。
+- 本轮**未改动任何策略逻辑、参数或几何**；19.2 的建议已于同日全部执行（见 §19.4）。
+- **P0-A 的「2027 年起基准日冻结」是代码语义推断**，修复把「静默返回旧日期」改成了
+  **显式抛错**；但「2027 年首次运行时的真实表现」仍未实测（无法把系统时钟推到 2027）——
+  现在能保证的是：**若窗口逻辑再次被写死年份，会立刻抛错而不是静默**。
+- **P0-B 的「历史记录全来自测试」是对现存记录的实测统计**（迁移前 269 条 / 生产 0 条），
+  不代表将来生产不会冲突；隔离后生产日志重新变得可信，但**尚未积累真实样本**。
+- **P1-C 的修复用「打乱 mtime」做了实测复现**（选出的输入不变），但「生产环境真的会
+  因 checkout/解压打乱 mtime 到致错程度」仍是**机制性推断**。
 - **P1-D 的 12 处 `--start` 日期默认值不全是缺陷** —— 研究窗口固定是**有意设计**；
-  本条的意见是「**口径要写准**」，**不是**要求全部改成动态。
-- **P2-G 的体积数字是当机快照**，会随使用变化；清理动作**未执行**。
+  本条的落地是「**口径写准 + 豁免成清单**」，**不是**把它们改成动态。
+- **P2-G 的体积数字是当机快照**，会随使用变化。`--artifacts` 清理**已执行一次**
+  （40 条目 → 9 条）；后续仍需人工定期跑（**没有**做成自动化任务 —— 清理属「破坏性动作」，
+  不适合无人值守自动执行）。
+- **P1-E 的 3 处落盘点已接入冻结，但 `reports/candidates_*.json` 目前尚不存在**
+  （`candidate.py` 需显式指定题材才会跑）⇒ 该 glob 的保护**尚未被真实数据验证过**。
 - 「代码内 8 位日期字面量 196 处」为 **AST 统计**（已剔 docstring / 注释），
   其中 `build_evidence.py`（专家团证据登记表）占绝大比例 —— 属**一次性脚本**，
   按纪律 23 建议归档；`selftest.py` 的属测试夹具（合理）。

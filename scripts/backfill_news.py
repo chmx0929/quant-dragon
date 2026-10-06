@@ -57,6 +57,12 @@ sys.path.insert(0, str(ROOT))
 from config.settings import DATA_DIR  # noqa: E402
 from datahub.adapters.base import BaseAdapter  # noqa: E402
 
+#: **降级计数器**（P2-H，2026-10-06）：口径降级必须留痕、可被事后归因。
+#  ★ 原先三处 `except Exception: pass` 会把「口径悄悄变了」这件事完全吞掉：
+#    ST 名单缺失 ⇒ 样本混入 ST；指数取数失败 ⇒ 滑到合成代理指数；
+#    政策标签解析失败 ⇒ category 静默降级。这些都属纪律 12 那一类。
+_FALLBACKS: dict[str, int] = {}
+
 # 分页上限：实测单日最多约 2400 条，给 6 页余量
 _MAX_PAGES = 6
 _PAGE = 800
@@ -161,8 +167,13 @@ def to_news_rows(raw: list[dict], date: str) -> list[dict]:
         try:
             from quant.news.sentiment import label_policy_tools
             tags = [f"工具:{t}" for t in label_policy_tools(title)]
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as e:  # noqa: BLE001
+            # ★ P2-H（2026-10-06）：原先静默 `pass` ⇒ 政策工具标签解析失败时
+            #   `tags` 为空 ⇒ 该行 `cat` **静默从 policy 降级为 flash**。
+            #   这是「口径静默变更」（纪律 12 那一类），必须留痕 + 计数。
+            _FALLBACKS["policy_label_fail"] = _FALLBACKS.get("policy_label_fail", 0) + 1
+            print(f"[backfill] ⚠ 政策工具标签解析失败（{type(e).__name__}: {e}）"
+                  f"—— 该条 category 降级为 flash", file=sys.stderr)
         cat = "policy" if (tags and any(w in title for w in _POL_WORDS)) else "flash"
         rows.append({
             "source": "tushare.major_news",

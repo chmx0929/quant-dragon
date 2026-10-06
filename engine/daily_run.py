@@ -37,7 +37,7 @@ from quant.news.pipeline import run as run_news  # noqa: E402
 
 
 def daily(date: str | None = None, themes: list[str] | None = None,
-          skip_news: bool = False) -> dict:
+          skip_news: bool = False, force_refreeze: bool = False) -> dict:
     t0 = time.time()
     ts = TushareAdapter()
     gate = Gate()
@@ -123,7 +123,14 @@ def daily(date: str | None = None, themes: list[str] | None = None,
     }
 
     out = ROOT / "reports" / f"daily_{base}.json"
-    out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    # ★ 内容冻结（2026-10-06，P1-E）：按日命名的运行结果属「已交付派生物」，
+    #   跨日重跑不得静默改写。（`generated_at` 属 VOLATILE_KEYS，已自动剔除。）
+    from datahub.freeze import REFUSED_STATUSES, frozen_write_json
+    _st, _ = frozen_write_json(out, result, label="daily", artifact_date=base,
+                               force=force_refreeze)
+    if _st in REFUSED_STATUSES:
+        print(f"[daily_run] ⚠ 未更新 {out.name}（{_st}）—— 已保留旧文件",
+              file=sys.stderr)
     result["_file"] = str(out).replace("\\", "/")
     return result
 
@@ -157,10 +164,13 @@ def main() -> int:
     ap.add_argument("--date", default=None, help="YYYYMMDD")
     ap.add_argument("--themes", default=None, help="逗号分隔的题材")
     ap.add_argument("--skip-news", action="store_true")
+    ap.add_argument("--force-refreeze", action="store_true",
+                    help="显式改写已封存的历史日产物（默认拒绝）")
     args = ap.parse_args()
 
     themes = [t.strip() for t in args.themes.split(",")] if args.themes else None
-    r = daily(date=args.date, themes=themes, skip_news=args.skip_news)
+    r = daily(date=args.date, themes=themes, skip_news=args.skip_news,
+              force_refreeze=args.force_refreeze)
     print(json.dumps(brief(r), ensure_ascii=False, indent=2))
     print(f"\n[daily] 全量结果 → {r['_file']}", file=sys.stderr)
     return 0

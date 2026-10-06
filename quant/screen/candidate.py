@@ -272,6 +272,8 @@ def main() -> int:
                     help="YYYYMMDD；不传则取最近已完成交易日（见 settings.resolve_trade_date）")
     ap.add_argument("--themes", required=True, help="逗号分隔")
     ap.add_argument("--top", type=int, default=5)
+    ap.add_argument("--force-refreeze", action="store_true",
+                    help="显式改写已封存的历史日产物（默认拒绝）")
     args = ap.parse_args()
 
     # ★ 不再硬编码默认日期（纪律 13）：`resolve_trade_date` 返回**元组**，必须解包。
@@ -286,9 +288,17 @@ def main() -> int:
             print(f"  {c['score']:5.1f}  {c['name']:8s} {c['reason']}", file=sys.stderr)
 
     p = REPORT_DIR / f"candidates_{args.date}.json"
-    p.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    # ★ 内容冻结（2026-10-06，P1-E）：按日命名的候选池属于「已交付派生物」，
+    #   跨日重跑不得静默改写（与 theme_pick / playbook 同一套机制）。
+    from datahub.freeze import REFUSED_STATUSES, frozen_write_json
+    _st, _ = frozen_write_json(p, out, label="candidates",
+                               artifact_date=args.date,
+                               force=args.force_refreeze)
+    if _st in REFUSED_STATUSES:
+        print(f"[screen] ⚠ 未更新 {p.name}（{_st}）—— 已保留旧文件",
+              file=sys.stderr)
     print(json.dumps(out, ensure_ascii=False, indent=2))
-    print(f"\n[screen] → {p}", file=sys.stderr)
+    print(f"\n[screen] → {p}（{_st}）", file=sys.stderr)
     return 0
 
 

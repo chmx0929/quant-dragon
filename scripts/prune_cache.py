@@ -29,6 +29,17 @@
 ★ 安全约定：默认 dry-run；`--keep 0` 会清空该族全部窗口缓存（需 `--yes`）。
 ★ `plan_*` / `portfolio_themes_*` 不参与默认清理 —— 它们按**参数**键控、
   单份仅几 MB 且会被几何扫参复用，误删会让扫参白跑一遍。
+
+`--artifacts`（2026-10-06，P2-G）：改治 **`artifacts/`**（审计/校验临时产物）
+------------------------------------------------------------------
+该目录已被 `.gitignore` 忽略（不会入库），但会**只增不减**地堆积测试日志与
+一次性探针脚本（2026-10-06 实测 35 个文件）。本模式给出**可审计的清理规则**：
+
+- **候选**：`*.log`（测试日志）+ `_*.py`（一次性探针脚本）。
+- **永不删**（按模式保护）：`*.before-*`、`*.bak*`、`*.pre-*` —— 这些是
+  「改动前的那一版」，可能被报告引用（纪律 26）。
+- **永不删**（按引用保护）：文件名出现在项目**代码 / 文档 / 报告**里的，一律保留。
+- 同样**默认 dry-run**，必须显式 `--yes` 才真删。
 """
 from __future__ import annotations
 
@@ -46,6 +57,98 @@ def _mb(n: int) -> str:
     return f"{n / 1048576:.1f} MB"
 
 
+#: `--artifacts` 模式**永不删**的模式（改动前的那一版，可能被报告引用 —— 纪律 26）。
+_ARTIFACT_PROTECT = ("before-", ".bak", ".pre-")
+
+#: `--artifacts` 模式的候选后缀 / 命名。
+_ARTIFACT_CANDIDATE_SUFFIX = (".log",)
+_ARTIFACT_CANDIDATE_PREFIX = ("_",)      # `_gate_test.py` / `_fp_bak.json` 类一次性产物
+
+
+def _referenced_names() -> set[str]:
+    """收集项目**代码 / 文档 / 报告**里出现过的文件名（纪律 26：删前必查引用）。
+
+    只扫「可能引用产物」的目录，跳过 `data/`（2400 个文件、体量大且不回引）。
+    """
+    import re as _re
+    names: set[str] = set()
+    dirs = [ROOT, ROOT / "scripts", ROOT / "quant", ROOT / "engine",
+            ROOT / "datahub", ROOT / "config", ROOT / "reports"]
+    suf = (".py", ".md", ".html", ".json", ".txt", ".toml")
+    for d in dirs:
+        if not d.is_dir():
+            continue
+        for p in d.glob("*"):
+            if not p.is_file() or p.suffix.lower() not in suf:
+                continue
+            try:
+                txt = p.read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            names.update(_re.findall(r"[\w\-.]+\.(?:log|py|json|jsonl|html|md|txt)", txt))
+    return names
+
+
+def _prune_artifacts(older_than_days: int, yes: bool) -> int:
+    """治理 `artifacts/`：dry-run 打印计划；`yes=True` 才真删。返回退出码。"""
+    import time
+    art = ROOT / "artifacts"
+    if not art.is_dir():
+        print(f"[artifacts] 目录不存在：{art}", file=sys.stderr)
+        return 0
+
+    refs = _referenced_names()
+    now = time.time()
+    cands: list[tuple[Path, int]] = []
+    total_bytes = 0
+    for p in sorted(art.rglob("*")):
+        if not p.is_file():
+            continue
+        total_bytes += p.stat().st_size
+        name = p.name
+        if any(k in name for k in _ARTIFACT_PROTECT):
+            continue
+        if not (name.endswith(_ARTIFACT_CANDIDATE_SUFFIX)
+                or name.startswith(_ARTIFACT_CANDIDATE_PREFIX)):
+            continue
+        if name in refs:
+            continue
+        age_days = (now - p.stat().st_mtime) / 86400.0
+        if older_than_days > 0 and age_days < older_than_days:
+            continue
+        cands.append((p, p.stat().st_size))
+
+    print(f"[artifacts] 目录 {art}")
+    print(f"[artifacts] 合计 {_mb(total_bytes)} / {len(list(art.rglob('*')))} 个条目")
+    print(f"[artifacts] 被代码 / 文档 / 报告引用的名字 {len(refs)} 个（这些一律保留）")
+    print(f"[artifacts] 清理计划（候选后缀 {_ARTIFACT_CANDIDATE_SUFFIX} / "
+          f"前缀 {_ARTIFACT_CANDIDATE_PREFIX}；"
+          f"保护 {_ARTIFACT_PROTECT}；"
+          f"{'不限 mtime' if older_than_days <= 0 else f'仅 mtime > {older_than_days} 天'}）：")
+    freed = 0
+    for p, sz in cands:
+        freed += sz
+        print(f"    待删  {p.relative_to(ROOT).as_posix()}  ({_mb(sz)})")
+    if not cands:
+        print("    （无候选 —— 已是最干净状态）")
+    print(f"[artifacts] 预计释放 {_mb(freed)}")
+
+    if not yes:
+        print("\n[artifacts] 这是 dry-run，未删除任何文件。"
+              "确认无误后加 `--yes` 执行。")
+        return 0
+
+    n = 0
+    for p, _ in cands:
+        try:
+            p.unlink()
+            n += 1
+        except OSError as e:
+            print(f"    ✗ 删除失败 {p.name}: {e}", file=sys.stderr)
+    print(f"\n[artifacts] 已删除 {n} 个文件，释放 {_mb(freed)}")
+    return 0
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description="回测缓存体检 / 清理（默认 dry-run）")
@@ -55,7 +158,14 @@ def main() -> int:
                     help="逗号分隔的族前缀，默认 marketx_,market_,limits_")
     ap.add_argument("--yes", action="store_true",
                     help="真正执行删除（不加则只打印计划）")
+    ap.add_argument("--artifacts", action="store_true",
+                    help="改为治理 artifacts/（测试日志 + 一次性探针；同样默认 dry-run）")
+    ap.add_argument("--older-than", type=int, default=0,
+                    help="--artifacts 模式下只处理 mtime 早于 N 天的文件（0 = 不限）")
     args = ap.parse_args()
+
+    if args.artifacts:
+        return _prune_artifacts(args.older_than, args.yes)
 
     prefixes = (tuple(x.strip() for x in args.groups.split(",") if x.strip())
                 if args.groups else BC.WINDOW_KEYED_PREFIXES)

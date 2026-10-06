@@ -42,6 +42,10 @@ C. 距离上一次健康运行不超过 `--max-silence-hours`（默认 80h，覆
 D. ★ **冻结体系无内容漂移**（P1-2，2026-10-04）—— 已封存产物的内容与指纹不一致
    ⇒ 说明「已过去交易日的产物被改写了」。（只看 `drifted`，不看 `unsealed`：
    后者在检测型覆盖的目录上每天都有，并入会变成噪声。）
+E. ★ **机械生成物与代码一致**（P1-2 补强，2026-10-06）—— `scripts/README.md`
+   （`scripts/` 活性清单）必须与代码现状一致；它是「某个脚本能不能删」的权威答案，
+   陈旧等于给出**静默的假信息**。放在 `--check` 里而不是新增 `--step`，
+   是为了获得「必跑」语义而**不必改应用侧的自动化提示词**。
 
 产出
 ----
@@ -245,7 +249,34 @@ def _freeze_drift() -> tuple[list[str], dict]:
                    "n_drifted": len(r.get("drifted") or [])}
 
 
-def check(max_silence_hours: float, with_freeze: bool = True
+def _index_sync() -> tuple[list[str], dict]:
+    """★ P1-2 机制补强（2026-10-06）：把「机械生成物与代码脱节」并入每日告警。
+
+    为什么放在**这里**而不是新增一个 `--step`：
+      `scripts/README.md` 是「代码结构 + 文档收录」的**纯函数** ⇒ **任何一次改动
+      都可能让它失效**（新增脚本、甚至只是新增一处跨文件引用都会翻转某行）。
+      若靠「流水线里加一步」来校验，就必须改**应用侧的自动化提示词**；
+      而 `--check` 本身是每次必跑且**已经在看门狗保护下**的，把这条校验并进来
+      即可获得「必跑」语义，不需要动任何外部接线。
+
+    ★ 失败即 `problems`（fail-closed）：清单陈旧意味着「能不能删脚本」这份
+      权威答案已经不可信 —— 那是**静默**的假信息，比没有清单更危险。
+    """
+    try:
+        from scripts.gen_scripts_index import check_sync
+        ok, note = check_sync()
+    except Exception as e:  # noqa: BLE001
+        return ([f"[清单校验失败] {type(e).__name__}: {str(e)[:80]}"],
+                {"error": True})
+    if ok:
+        return [], {"in_sync": True}
+    return ([f"[清单陈旧] {note} —— 重跑 "
+             f"`E:/anaconda3/python.exe scripts/gen_scripts_index.py`"],
+            {"in_sync": False, "note": note})
+
+
+def check(max_silence_hours: float, with_freeze: bool = True,
+          with_index: bool = True
           ) -> tuple[bool, list[str], dict]:
     st = _load(SNAP, None) or {}
     steps = st.get("steps") or {}
@@ -290,6 +321,13 @@ def check(max_silence_hours: float, with_freeze: bool = True
         fz_probs, freeze_info = _freeze_drift()
         problems.extend(fz_probs)
     info["freeze"] = freeze_info
+
+    # E. 机械生成物与代码一致性（P1-2 机制补强）
+    index_info: dict = {}
+    if with_index:
+        idx_probs, index_info = _index_sync()
+        problems.extend(idx_probs)
+    info["index"] = index_info
 
     # ★ 策略冻结期样本进度（P2-1）—— 只作**信息**输出，**不**进 problems：
     #   样本不足是**预期状态**而非故障；把它做成告警只会天天响（狼来了）。
@@ -435,12 +473,16 @@ def main() -> int:
     ok, problems, info = check(args.max_silence_hours)
     if ok:
         _fz = info.get("freeze") or {}
+        _ix = info.get("index") or {}
         _sp = info.get("sample") or {}
+        _ix_txt = ("清单与代码一致" if _ix.get("in_sync")
+                   else ("清单校验失败" if _ix.get("error") else "清单陈旧"))
         _freeze_txt = (f"策略冻结期：实盘样本 {_sp.get('n_closed')}/{_sp.get('target')}"
                        f"（{'仍冻结，只做工程与监控改动' if _sp.get('frozen') else '已达标，可评估策略改动'}）")
         print(f"[guard] ✓ 本轮健康（{info['n_steps']} 步全非 fail，无漏跑；"
               f"距上次健康运行 {info['silence_hours']}h；"
-              f"冻结产物 {_fz.get('n_freeze_files', '?')} 个 / 漂移 {_fz.get('n_drifted', '?')} 个）")
+              f"冻结产物 {_fz.get('n_freeze_files', '?')} 个 / 漂移 {_fz.get('n_drifted', '?')} 个；"
+              f"{_ix_txt}）")
         print(f"[guard] {_freeze_txt}")
         if ALERTS.exists():
             ALERTS.unlink()  # 恢复正常就清掉旧告警，避免狼来了

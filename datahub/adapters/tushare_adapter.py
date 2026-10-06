@@ -21,6 +21,7 @@
 """
 from __future__ import annotations
 
+import datetime
 import hashlib
 import sys
 from pathlib import Path
@@ -35,6 +36,62 @@ def _stable_id(prefix: str, *parts: str) -> str:
     """跨进程稳定的 id —— 内置 hash() 每进程随机化，不能用于去重。"""
     payload = "|".join(str(p) for p in parts)
     return f"{prefix}_{hashlib.sha1(payload.encode('utf-8')).hexdigest()[:20]}"
+
+
+#: 交易日历查询窗口的**回溯天数**（不是起始年份！）。
+#  ★ 2026-10-06 审计修复：此处原为写死的 `start_date="20260101"`。
+#    固定起点 + `end_date=today` + 取 `[-1]` ⇒ 跨年后返回集仍止于上一年末，
+#    于是**每天都「成功」解析出一个固定的旧日期、全程不报错**（比返空更隐蔽）。
+#    90 天足以跨过最长假期（春节/国庆 ≈ 8~9 天）+ 周末。
+_CAL_LOOKBACK_DAYS = 90
+
+#: 解析结果允许「距参照日最多多少天」—— 超出即视为窗口口径错误（见 `_assert_window`）。
+_CAL_MAX_STALE_DAYS = 15
+
+#: 体检探针用的**固定样本交易日**（2026-09-29，已结算）。
+#  ★ 刻意**不**随当天移动：数据探针要验证的是「通道还能不能返回数据」，
+#    若改用「最近一天」会在节假日/未结算时产生**误报**（探针变噪声）。
+#    但必须**集中成一处**并显式声明 —— 否则散落的日期字面量会被误当成「业务窗口」。
+PROBE_TRADE_DATE = "20260929"
+
+
+def _cal_window(date: str, lookback_days: int = _CAL_LOOKBACK_DAYS) -> tuple[str, str]:
+    """返回交易日历查询窗口 `(start_date, end_date)` —— 起点**随日期移动**。
+
+    ★ 跨年不是特例：窗口由 `date` 反推，任何年份都只是「向前 90 天」。
+      `date` 不可解析时退化为「当年 1 月 1 日」（保持旧行为，但会立刻被
+      `_assert_window` 抓到 —— 不会静默）。
+    """
+    try:
+        d = datetime.datetime.strptime(str(date), "%Y%m%d").date()
+    except ValueError:
+        return f"{str(date)[:4]}0101", str(date)
+    return (d - datetime.timedelta(days=lookback_days)).strftime("%Y%m%d"), str(date)
+
+
+def _assert_window(d: str, ref: str, allow_equal: bool = False,
+                   max_stale_days: int = _CAL_MAX_STALE_DAYS) -> str:
+    """输出级断言：解析出的交易日必须**贴近**参照日，否则显式失败。
+
+    防的正是「窗口起点写死年份」那一族 bug —— 把「**静默返回旧日期**」
+    变成「**立刻抛错**」。上界：`d` 不得晚于（或等于）`ref`；
+    下界：`d` 距 `ref` 不得超过 `max_stale_days` 天。
+    """
+    try:
+        dd = datetime.datetime.strptime(str(d), "%Y%m%d").date()
+        rr = datetime.datetime.strptime(str(ref), "%Y%m%d").date()
+    except ValueError:
+        return d
+    not_before = (dd > rr) if allow_equal else (dd >= rr)
+    if not_before:
+        raise ValueError(
+            f"[trade_cal] 解析出的交易日 {d} 不早于参照日 {ref}（口径错误）")
+    lag = (rr - dd).days
+    if lag > max_stale_days:
+        raise ValueError(
+            f"[trade_cal] 解析出的交易日 {d} 距参照日 {ref} 已达 {lag} 天"
+            f"（> {max_stale_days}）—— 交易日历窗口起点很可能写死了年份")
+    return d
 
 
 class TushareAdapter(BaseAdapter):
@@ -62,20 +119,21 @@ class TushareAdapter(BaseAdapter):
 
         # 1. 政策新闻：新闻联播
         def _cctv():
-            return self.pro.cctv_news(date="20260929")
+            return self.pro.cctv_news(date=PROBE_TRADE_DATE)
         try:
             df, ms = self._timed(_cctv)
             out.append(ChannelStatus(
                 self.name, "policy_news", len(df) > 0, ms, len(df),
-                note="cctv_news 新闻联播文字稿（22:30更新）",
+                note=f"cctv_news 新闻联播文字稿（22:30更新；样本日 {PROBE_TRADE_DATE}）",
             ))
         except Exception as e:  # noqa: BLE001
             out.append(ChannelStatus(self.name, "policy_news", False, 0, 0, str(e)[:200]))
 
         # 2. 宏观长篇通讯
         def _major():
-            return self.pro.major_news(start_date="2026-09-29 00:00:00",
-                                       end_date="2026-09-30 12:00:00")
+            _pd = f"{PROBE_TRADE_DATE[:4]}-{PROBE_TRADE_DATE[4:6]}-{PROBE_TRADE_DATE[6:]}"
+            return self.pro.major_news(start_date=f"{_pd} 00:00:00",
+                                       end_date=f"{_pd} 23:59:59")
         try:
             df, ms = self._timed(_major)
             out.append(ChannelStatus(
@@ -87,7 +145,7 @@ class TushareAdapter(BaseAdapter):
 
         # 3. 涨停梯队（龙头战法核心）
         def _limit():
-            return self.pro.limit_list_d(trade_date="20260929", limit_type="U")
+            return self.pro.limit_list_d(trade_date=PROBE_TRADE_DATE, limit_type="U")
         try:
             df, ms = self._timed(_limit)
             out.append(ChannelStatus(
@@ -99,7 +157,7 @@ class TushareAdapter(BaseAdapter):
 
         # 4. 开盘啦题材标签
         def _kpl():
-            return self.pro.kpl_list(trade_date="20260929", tag="涨停")
+            return self.pro.kpl_list(trade_date=PROBE_TRADE_DATE, tag="涨停")
         try:
             df, ms = self._timed(_kpl)
             out.append(ChannelStatus(
@@ -110,9 +168,10 @@ class TushareAdapter(BaseAdapter):
             out.append(ChannelStatus(self.name, "theme_tags", False, 0, 0, str(e)[:200]))
 
         # 5. 交易日历（基准日校验，必须项）
+        # ★ 探针窗口同样**随当天移动**（不得写死年份），见 `_cal_window`。
         def _cal():
-            return self.pro.trade_cal(exchange="SSE", start_date="20260920",
-                                      end_date="20261015")
+            _s, _e = _cal_window(datetime.now().strftime("%Y%m%d"))
+            return self.pro.trade_cal(exchange="SSE", start_date=_s, end_date=_e)
         try:
             df, ms = self._timed(_cal)
             out.append(ChannelStatus(
@@ -247,17 +306,29 @@ class TushareAdapter(BaseAdapter):
 
         ★ 关键口径：绝不能用 PandaData get_last_trade_date（它返回"今天"）。
         这里返回 <= 指定日期 的最近一个交易日。
+
+        ★ 窗口起点**随 `today` 移动**（`_cal_window`，回溯 90 天）——
+          不得写死年份：固定起点 + `end_date=today` + `[-1]` 会在跨年后
+          **静默返回一个固定的旧日期**。解析结果再过 `_assert_window` 显式校验。
         """
-        df = self.pro.trade_cal(exchange="SSE", start_date="20260101", end_date=today)
+        start, end = _cal_window(today)
+        df = self.pro.trade_cal(exchange="SSE", start_date=start, end_date=end)
         opens = sorted(df[df["is_open"] == 1]["cal_date"].astype(str).tolist())
-        return opens[-1] if opens else today
+        if not opens:
+            return today
+        return _assert_window(opens[-1], today, allow_equal=True)
 
     def prev_trade_date(self, date: str) -> str | None:
         """返回严格早于 date 的最近一个交易日（用于盘中数据未结算时回退）。"""
         try:
-            df = self.pro.trade_cal(exchange="SSE", start_date="20260101", end_date=date)
+            start, end = _cal_window(date)
+            df = self.pro.trade_cal(exchange="SSE", start_date=start, end_date=end)
             opens = sorted(d for d in df[df["is_open"] == 1]["cal_date"].astype(str)
                            if d < date)
-            return opens[-1] if opens else None
+            if not opens:
+                return None
+            return _assert_window(opens[-1], date, allow_equal=False)
+        except ValueError:
+            raise
         except Exception:  # noqa: BLE001
             return None

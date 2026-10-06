@@ -45,13 +45,14 @@
 32. **★ 静态交付件 / 冻结件里不得嵌入「会随运行增长的计数」** ⇒ 断言**只能锁单调性或结构，不得锁「与现算相等」**。反例（2026-10-06 实测）：R5 报告把「心跳 1 次」写进 HTML，`selftest` 又断言「与 `heartbeat.jsonl` 现算一致」⇒ 心跳涨到 3 次后**必然红**（假红比没红更危险：训练人「红是正常的」）。**闸门自己也要被审计** —— 每次「全绿」都要问一句「它在测真东西吗」。
 33. **★ 机械生成物（清单 / 索引）必须接入必跑闸门**，否则等于不存在。`scripts/README.md` 是「代码结构 + 文档收录」的**纯函数** ⇒ **任何一次改动都可能让它失效**（新增脚本、甚至只是新增一处跨文件引用都会翻转某行）⇒ 改完代码**必须重跑** `scripts/gen_scripts_index.py`，且 `--check` 应登记进 `daily_guard`。⚠️ 生成物头部**别放「生成日」**（`_norm()` 靠正则抹掉才能比较，属「能抹掉≠应存在」）。
 34. **★ 交易日历窗口起点不得硬编码年份**（`trade_cal(start_date="20260101")`）：固定起点 + `end_date=today` + 取 `[-1]` ⇒ 跨年后**静默返回一个固定的旧日期**（比返空更隐蔽）。窗口须随 `--date` 移动，并断言结果落在 `<today` 且 `>=today-15d`。同类：**「豁免」必须写成清单，不得用 `continue` 静默跳过**（`selftest` 对 `--start` 的跳过 ⇒ 「硬编码日期已清零」的口径被夸大，实测 `--start` 族 12 处仍存）。
+35. **★ 运维日志要区分来源、断言要限范围、降级要留痕**。① 测试噪音不得写进生产告警通道：`datahub/freeze.py` 按「产物是否在仓库内」路由 → 生产 `conflicts.jsonl` vs 测试 `conflicts-selftest.log`（**记录带 `origin`**；测试日志刻意用 `.log` 后缀以逃避 `_norm` 的 JSON 清理）。② **`selftest` 的「写法禁令」只锁代码**：断言前先 `_stripped()` 去注释/docstring，否则「此处已改成 X」这类**修正说明注释**会把旧写法原样带回来 ⇒ **误报**（曾 3 处）。③ **兜底路径不得只 `pass`**：`except` 内的降级须 stderr 告警 + `_FALLBACKS[...]` 计数，否则口径降级事后无法归因（纪律 12）。④ **闸门接得进哪里比有没有闸门更关键**：清单校验**不新增流水线步骤**（那要改应用侧提示词），而是并进 `daily_guard --check` 判据 E，白拿「必跑 + 看门狗保护」。
 
 ## 3. 交付约定
 
 - 报告：自包含 HTML → `reports/<name>-<YYYYMMDD>.html`，**必须带「已知局限」章节** + 「不构成投资建议」footer；脚本**复用** `build_portfolio_report.CSS/_svg`。
 - **对用户交「动作清单」**（买什么 / 什么价 / 止损止盈在哪 / 买多少 / 什么情况不买）→ `scripts/build_playbook.py` → `reports/playbook-<date>.html`。
 - `--capital 0`（默认）= **不考虑本金**（只给价位与风险 / 收益距离）。⚠️ 此时 `orders.rows[].w_pct` **恒为 0**；并发上限判据在 playbook JSON 的 `budget` 块（`over_max_pos` / `keep_n` / `keep_codes` / `drop_codes`）。**汇报必须说明「按止损距离升序取前 `budget.keep_n` 只，其余标『超并发上限·放弃』」。**
-- 出报告前跑 `scripts/check_freshness.py`；交付前 `present_files`；改模块后跑 `scripts/selftest.py`（**656 项**）+ `scripts/smoke.py --date <date>`（**32 项**，项数随数据浮动）+ `scripts/gen_scripts_index.py --check`（清单一致性，改代码后必跑）。
+- 出报告前跑 `scripts/check_freshness.py`；交付前 `present_files`；改模块后跑 `scripts/selftest.py`（**683 项**）+ `scripts/smoke.py --date <date>`（**32 项**，项数随数据浮动）+ `scripts/gen_scripts_index.py --check`（清单一致性，改代码后必跑）。
 - 计划书带「交付件溯源」块：`input_fingerprint` / `delivered_at`（**首次**交付时间）/ `restatements`。**重写次数 > 0 且用户已按早先那版下过单 ⇒ 以早先那版为准。**
 - ⚠️ **`resolve_trade_date()` 返回元组** `(date, 来源说明)` ⇒ 必须元组解包或 `[0]`（曾把元组拼进文件名 ⇒ **天天产生垃圾文件且互不覆盖**）。
 - ⚠️ **跳过判据的坑**：用「`playbook_<基准日>.json` 的 `generated_at` 是否早于今天 00:00」判「基准日未推进」**会被旁路**（别的进程当天重跑过即失效）⇒ **更稳的判据是「基准日是否推进」本身**。
