@@ -2948,6 +2948,82 @@ def _advice_r7_checks() -> None:
             (_root / "reports" / "expert-advice-round6-20261006.html").exists())
 
 
+def _live_report_checks() -> None:
+    """盘中建议报告的「基准日 ≠ 昨日」修正（2026-10-08）—— 锁住会误导决策的写法。
+
+    ★ 只做**结构性 / 纯函数**断言，不锁任何运行态数字（纪律 32）。
+    ★ 「旧写法不存在」**只针对去注释后的代码**（纪律 35②）—— 否则「本次已改成 X」
+      这类修正说明注释会把旧写法原样带回来 ⇒ 自检误报（R6 实测过 3 处）。
+    ★ 存在性断言刻意**不设失败档**：`reports/live-action-*.html` 是可清理的交付件，
+      把它做成必红会让「清旧报告」变成假告警（纪律 36①：假红比没红更危险）。
+    """
+    import re as _re
+
+    _root = Path(__file__).resolve().parent.parent
+    _p = _root / "scripts" / "build_live_report.py"
+    chk("★盘中报告·脚本存在", _p.exists())
+    if not _p.exists():
+        return
+
+    _src = _p.read_text(encoding="utf-8")
+
+    def _stripped(src: str) -> str:
+        s = _re.sub(r'"""(?:.|\n)*?"""', '""', src)
+        s = _re.sub(r"'''(?:.|\n)*?'''", "''", s)
+        return "\n".join(ln.split("#")[0] for ln in s.splitlines())
+
+    _code = _stripped(_src)
+
+    # ① 基准日间隔必须现算，不得在正文里写死「昨日」
+    chk("★盘中报告·有 `_gap_info()` 现算基准日间隔", "_gap_info" in _code)
+    chk("★盘中报告·代码里不再把基准日写成「基于昨日」",
+        not _re.search(r"基于\*{0,2}昨日", _code))
+
+    # ② 交易日历必须区分「报告就生成于开市当天」
+    chk("★盘中报告·`calendar_note` 接 report_date 且有 in_session 分支",
+        "in_session" in _code and "def calendar_note(cal" in _code)
+
+    # ③ 统计卡三分口径：不得再把 mute 并进「等回踩」
+    chk("★盘中报告·统计卡按 ok/warn/(mute+bad) 三分（不再 warn+mute 合并）",
+        "waiting = " in _code and '"warn", "mute"' not in _code)
+
+    # ④ `_gap_info` 纯函数行为（四档分类 + 坏输入不误告警）
+    try:
+        import importlib.util as _iu
+
+        _spec = _iu.spec_from_file_location("_bl_undertest", _p)
+        _m = _iu.module_from_spec(_spec)
+        _spec.loader.exec_module(_m)
+        _g = _m._gap_info
+        _cases = [("20261008", "20261008", "same", False),
+                  ("20261007", "20261008", "overnight", False),
+                  ("20261005", "20261008", "weekend", False),
+                  ("20260930", "20261008", "holiday", True)]
+        _bad = []
+        for _b, _r, _k, _w in _cases:
+            _got = _g(_b, _r)
+            if _got.get("kind") != _k or bool(_got.get("warn")) != _w:
+                _bad.append(f"{_b}->{_r}={_got.get('kind')}/{_got.get('warn')}")
+        chk("★盘中报告·`_gap_info` 四档分类正确（同日/隔夜/周末/长假）",
+            not _bad, "; ".join(_bad) if _bad else "4/4")
+        chk("★盘中报告·`_gap_info` 坏输入不抛异常且不误告警",
+            _g(None, "20261008").get("warn") is False
+            and _g("", "20261008").get("warn") is False
+            and _g(None, "20261008").get("kind") == "unknown")
+    except Exception as _e:  # noqa: BLE001
+        chk("★盘中报告·`_gap_info` 可独立载入", False, f"{type(_e).__name__}: {_e}")
+
+    # ⑤ 交付件（可清理，故**不设失败档**，只报份数 + 结构）
+    _ra = sorted((_root / "reports").glob("live-action-*.html"))
+    chk("★盘中报告·交付件份数（仅记录，不做失败判据）", True, f"{len(_ra)} 份")
+    for _f in _ra[-1:]:
+        _h = _f.read_text(encoding="utf-8")
+        chk("★盘中报告·交付件含「已知局限」章节", "已知局限" in _h, _f.name)
+        chk("★盘中报告·交付件含免责声明", "不构成投资建议" in _h, _f.name)
+        chk("★盘中报告·交付件无未解析占位符（无裸花括号）",
+            not _re.search(r"\{[a-z_]+\}", _h), _f.name)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -2960,7 +3036,8 @@ def main() -> int:
                _pos_cap_checks, _advice_r4_checks, _advice_r5_checks,
                _freeze_checks, _upstream_gate_checks, _r5_exec_checks,
                _news_discovery_checks, _scripts_index_checks,
-               _advice_r6_checks, _r6_fix_checks, _advice_r7_checks):
+               _advice_r6_checks, _r6_fix_checks, _advice_r7_checks,
+               _live_report_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

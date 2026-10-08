@@ -141,40 +141,69 @@ def stock_card(c: dict) -> str:
 </div>"""
 
 
-def calendar_note(cal: dict) -> str:
+def calendar_note(cal: dict, report_date: str | None = None,
+                  gap: dict | None = None) -> str:
     """交易日历风险提示 —— 由 data/live/*.json 的 calendar 字段渲染。
 
     ★ 原先这里是硬编码文字（"2026-09-30 是节前最后一个交易日，10/1–10/8 休市"），
       换一个日期重跑就会输出与事实不符的结论。现在全部由 trade_cal 实测值驱动。
+
+    ★ 2026-10-08 修正（第二处）：`calendar_risk()` 以**运行时刻**为基准算
+      「下一交易日」，因此**在交易日盘中生成报告时 `nxt` 就等于今天**。
+      旧文案会写出「下一交易日 20261008」—— 读者会以为那是未来的事，
+      实际正是当下这一场。这里加 `in_session` 分支显式点破。
+      同时把 `gap`（候选池基准日 vs 报告日）接进来：交易日历本身无断档，
+      并不等于「候选池还是新鲜的」，这两件事以前被混为一谈。
     """
+    gap = gap or {}
     if not cal:
         return ("<div class='note'><span class='t'>交易日历</span>"
                 "本次运行未取到日历数据（详见 data/live 里的 calendar 字段）。</div>")
     nxt = cal.get("next_trade_date") or "—"
     after = cal.get("following_trade_date") or "—"
     idle = int(cal.get("idle_days") or 0)      # 下一交易日 → 再下一个交易日
-    gap = int(cal.get("gap_days") or 0)        # 今天 → 下一交易日
+    gapd = int(cal.get("gap_days") or 0)       # 运行时刻 → 下一交易日
+    rd = str(report_date or "")
+    in_session = bool(rd) and nxt == rd        # 报告正生成于「下一交易日」当天
+
+    # ── 「持仓要跨多少天休市」优先，它决定能不能动手 ──────────────────
     if idle >= 4:
+        when = "本交易日" if in_session else f"下一交易日 <b>{nxt}</b>"
         return (f"<div class='note warnc'>"
-                f"<span class='t'>★ 关键事实：下一交易日之后有 {idle} 天休市</span>"
-                f"下一交易日 <b>{nxt}</b>，其后要到 <b>{after}</b> 才再次开市。"
-                f"任何在 {nxt} 买入的仓位都要<b>承担 {idle} 天休市风险</b>——"
+                f"<span class='t'>★ 关键事实：其后有 {idle} 天休市</span>"
+                f"{when}，其后要到 <b>{after}</b> 才再次开市。"
+                f"任何在此买入的仓位都要<b>承担 {idle} 天休市风险</b>——"
                 f"期间外盘波动、政策消息都无法及时反应，且<b>无法止损</b>。<br>"
                 f"系统默认建议：<b>仓位轻、不追高，把子弹留到 {after} 开盘看方向</b>。</div>")
-    if gap >= 4:
+    if gapd >= 4 and not in_session:
         return (f"<div class='note warnc'>"
-                f"<span class='t'>★ 关键事实：距下一个可交易日还有 {gap} 天休市</span>"
+                f"<span class='t'>★ 关键事实：距下一个可交易日还有 {gapd} 天休市</span>"
                 f"下一个可交易日是 <b>{nxt}</b>，其后一个交易日 <b>{after}</b>"
                 f"（持仓风险仅 {idle} 天）。<br>"
-                f"但请注意：<b>本报告的价格与买区来自休市前的快照，{gap} 天后可能已失效</b>——"
+                f"但请注意：<b>本报告的价格与买区来自休市前的快照，{gapd} 天后可能已失效</b>——"
                 f"届时务必以当日实时价重新对照买区，不要照搬旧价位挂单。</div>")
+
+    # ── 交易日历本身无断档：区分「今天就是开市日」与「下一交易日仍在未来」 ──
+    if in_session:
+        extra = ""
+        if (gap.get("days") or 0) > 1:
+            extra = (f"<br>⚠️ 但请注意：<b>候选池基准日 {gap.get('base_date')} 与今天相隔 "
+                     f"{gap.get('days')} 个日历日</b>（{gap.get('kind_cn')}）。"
+                     f"交易日历无断档<b>不等于</b>候选池还新鲜 —— "
+                     f"详情见本页开头警示与末尾「已知局限」。")
+        return (f"<div class='note'><span class='t'>交易日历</span>"
+                f"本报告生成于交易日 <b>{rd}</b>（即 snapshot 里的「下一交易日」），"
+                f"其后一个交易日 <b>{after}</b>（间隔 {idle} 个自然日）"
+                f"—— 本场次<b>无休市断档风险</b>。{extra}</div>")
     return (f"<div class='note'><span class='t'>交易日历</span>"
             f"下一交易日 <b>{nxt}</b>，其后一个交易日 <b>{after}</b>"
             f"（间隔 {idle} 个自然日）—— 无休市断档风险。</div>")
 
 
-def takeaway(stages: dict, cards: list[dict], cal: dict) -> str:
+def takeaway(stages: dict, cards: list[dict], cal: dict,
+             base_date: str | None = None, gap: dict | None = None) -> str:
     """今日结论 —— 全部由 stages / cards / calendar 推导，不再写死。"""
+    gap = gap or {}
     buyable = [k for k, v in stages.items() if v.get("buy_allowed")]
     nobuy = [(k, (v.get("stage_cn") or "?")) for k, v in stages.items()
              if v.get("buy_allowed") is False]
@@ -194,16 +223,28 @@ def takeaway(stages: dict, cards: list[dict], cal: dict) -> str:
           + (f"已跌破买区、不再参与的有 {len(bad)} 只。" if bad else ""))
 
     idle = int(cal.get("idle_days") or 0)
-    gap = int(cal.get("gap_days") or 0)
+    gapd = int(cal.get("gap_days") or 0)
     after = cal.get("following_trade_date") or "下一交易日"
+    gdays = gap.get("days")
     if idle >= 4:
         t3 = (f"下一交易日之后有 <b>{idle} 天休市</b>，买入即承担无法止损的隔期风险，"
               f"需按「持币过节 / 持股过节」重新权衡。")
         t4 = f"若无特别理由，<b>不新开仓</b>，把子弹留到 {after} 开盘后看方向。"
-    elif gap >= 4:
-        t3 = (f"距下一个可交易日还有 <b>{gap} 天休市</b>，本报告的价位在复市时可能已失效，"
+    elif gapd >= 4:
+        t3 = (f"距下一个可交易日还有 <b>{gapd} 天休市</b>，本报告的价位在复市时可能已失效，"
               f"必须用当日实时价重新对照买区。")
         t4 = "复市首日先观察开盘承接再决定，不照搬旧价位挂单；本报告价位是风险预算，不是价格预测。"
+    elif gdays and gdays > 1:
+        # ★ 2026-10-08 新增分支：交易日历本身没有断档（下一场就是下一场），
+        #   但**候选池基准日**隔着长假 ⇒ 这两件事必须分开说，否则「无休市断档」
+        #   会被读成「所以这份建议是今天的」。
+        t3 = (f"交易日历本身<b>无休市断档</b>，但候选池基准日 <b>{base_date}</b> "
+              f"与今天相隔 <b>{gdays} 个日历日</b>，题材阶段与计划买区都可能在休市期间"
+              f"已经变化 —— 本页的「可低吸」只代表<b>现价相对旧买区的位置</b>，"
+              f"<b>不等同于「今天仍然值得买」</b>。")
+        t4 = ("要用这套候选池，先按今日盘面重新确认题材还在启动/发酵期；"
+              "严格按「买区内才动手、跌破止损无条件走」执行。"
+              "本报告价位是风险预算，不是价格预测。")
     else:
         t3 = "交易日历无休市断档，按计划买区与分时信号正常执行即可。"
         t4 = ("严格按「买区内才动手、跌破止损无条件走」执行；"
@@ -245,6 +286,35 @@ def _pick_live(report_date: str | None = None) -> Path | None:
     return cands[-1]
 
 
+def _gap_info(base_date: str | None, report_date: str) -> dict:
+    """基准日到报告日的**日历日间隔**，以及该间隔意味着什么。
+
+    ★ 2026-10-08 修正：此前报告正文**写死**「本建议基于**昨日**的题材阶段」。
+      但基准日未必是昨日 —— 长假后第一个交易日跑，基准日会停在节前最后一日
+      （实测 2026-10-08：基准日 20260930，相隔 **8 个日历日**）。
+      写死「昨日」会让读者以为信号是新的，**这是会误导决策的**。
+      改为按日期现算（纪律 22：正文结论数字不得硬编码）。
+    """
+    try:
+        b = datetime.strptime(str(base_date), "%Y%m%d")
+        r = datetime.strptime(str(report_date), "%Y%m%d")
+        days = (r - b).days
+    except Exception:  # noqa: BLE001
+        return {"days": None, "kind": "unknown", "kind_cn": "未知",
+                "label": "—", "warn": False}
+    if days <= 0:
+        return {"days": 0, "kind": "same", "kind_cn": "同一交易日",
+                "label": "同一交易日", "warn": False}
+    if days == 1:
+        return {"days": 1, "kind": "overnight", "kind_cn": "隔夜",
+                "label": "隔夜（昨日收盘 → 今日盘中）", "warn": False}
+    if days <= 3:
+        return {"days": days, "kind": "weekend", "kind_cn": "跨周末",
+                "label": f"跨周末（相隔 {days} 个日历日）", "warn": False}
+    return {"days": days, "kind": "holiday", "kind_cn": "跨连续休市",
+            "label": f"跨连续休市（相隔 {days} 个日历日）", "warn": True}
+
+
 def build(live_path: Path | None = None, report_date: str | None = None) -> Path:
     report_date = report_date or datetime.now().strftime("%Y%m%d")
     if live_path is None:
@@ -253,12 +323,19 @@ def build(live_path: Path | None = None, report_date: str | None = None) -> Path
     if not d:
         raise SystemExit("未找到 live_*.json，请先运行 scripts/live_today.py")
 
+    gap = _gap_info(d.get("base_date"), report_date)
+    gap["base_date"] = d.get("base_date")   # 让 gap 自包含，正文各处可直接引用
+
     cards = d.get("cards") or []
     stages = d.get("stages") or {}
     cal = d.get("calendar") or {}
     buyable = [c for c in cards if c.get("verdict_cls") == "ok"]
-    watch = [c for c in cards if c.get("verdict_cls") in ("warn", "mute")]
-    drop = [c for c in cards if c.get("verdict_cls") == "bad"]
+    # ★ 2026-10-08 修正：原先 `watch = ok 以外的一切`（warn + mute），卡片却标成
+    #   「等回踩 / 高于买区，等回调」—— 把「远离买区·不追」和「快照缺失」也算进去了，
+    #   这两类根本不是「等回调」，是**不参与**。三分口径改为按判定逐类对齐：
+    #     可低吸 = ok ｜ 等回踩 = warn（仅"略高于买区"）｜ 不参与 = mute + bad
+    waiting = [c for c in cards if c.get("verdict_cls") == "warn"]
+    off = [c for c in cards if c.get("verdict_cls") in ("mute", "bad")]
 
     stage_rows = "".join(
         f"<tr><td><b>{k}</b></td><td>{v.get('stage_cn') or '—'}</td>"
@@ -282,14 +359,22 @@ def build(live_path: Path | None = None, report_date: str | None = None) -> Path
 <header>
   <div class="kicker">Quant-Dragon · 盘中执行</div>
   <h1>今日操作建议 · {report_date}</h1>
-  <div class="sub">用实时快照对照昨日候选池的计划买区，判断今天该不该动手、动哪只、什么价位。</div>
+  <div class="sub">用实时快照对照候选池的计划买区，判断今天该不该动手、动哪只、什么价位。</div>
   <div class="meta">
     <span><b>生成时间</b> {d.get('generated_at','—')}</span>
-    <span><b>候选基准日</b> {d.get('base_date','—')}</span>
+    <span><b>候选基准日</b> {d.get('base_date','—')} · {gap['label']}</span>
     <span><b>候选数</b> {len(cards)}</span>
     <span><b>数据源</b> tushare rt_tick 实时快照</span>
   </div>
 </header>
+
+{f'''<div class="note hot"><span class="t">⚠️ 基准日不是昨日</span>
+  候选池来自 <b>{d.get('base_date')}</b>，与今天相隔 <b>{gap['days']} 个日历日</b>，
+  中间有<b>连续休市</b>。因此：① 题材阶段可能在休市期间已经变化；
+  ② 计划买区是按 <b>{d.get('base_date')}</b> 收盘价与 ATR 算的，
+  今日跳空后可能整体失真；③ 请把「今日判定」理解为
+  <b>「现价相对旧买区的位置」</b>，而不是「今天的选股结论」。
+</div>''' if gap['warn'] else ''}
 
 <h2>一、先看题材阶段 <span class="en">Stage Gate</span></h2>
 <div class="lead">题材阶段是<b>前置闸门</b>：不在启动/发酵期，后面的一切都不用看。</div>
@@ -297,7 +382,7 @@ def build(live_path: Path | None = None, report_date: str | None = None) -> Path
 <thead><tr><th>题材</th><th>阶段</th><th>是否可买</th><th class="num">仓位上限</th></tr></thead>
 <tbody>{stage_rows}</tbody></table>
 
-{calendar_note(cal)}
+{calendar_note(cal, report_date, gap)}
 
 <h2>二、标的操作卡 <span class="en">Action Cards</span></h2>
 <div class="lead">
@@ -308,27 +393,32 @@ def build(live_path: Path | None = None, report_date: str | None = None) -> Path
   <div class="card"><div class="k">可低吸</div>
     <div class="v hl-green">{len(buyable)}</div>
     <div class="d">仍在计划买区内</div></div>
-  <div class="card"><div class="k">观察/等回踩</div>
-    <div class="v hl-amber">{len(watch)}</div>
-    <div class="d">高于买区，等回调</div></div>
-  <div class="card"><div class="k">放弃</div>
-    <div class="v hl-green">{len(drop)}</div>
-    <div class="d">已跌破买区，不碰</div></div>
+  <div class="card"><div class="k">等回踩</div>
+    <div class="v hl-amber">{len(waiting)}</div>
+    <div class="d">略高于买区，等回调</div></div>
+  <div class="card"><div class="k">不参与</div>
+    <div class="v" style="color:var(--fg2)">{len(off)}</div>
+    <div class="d">远离买区 / 已跌破 / 无快照</div></div>
 </div>
 
 {cards_html}
 
 <h2>三、今日结论 <span class="en">Takeaway</span></h2>
-{takeaway(stages, cards, cal)}
+{takeaway(stages, cards, cal, d.get('base_date'), gap)}
 
 <div class="note hot">
-  <span class="t">⚠️ 必须说清楚的限制</span>
-  ① 本建议基于<b>昨日的题材阶段</b>（tushare 盘中不提供当日 `daily` / `limit_list_d`），
-  阶段本身可能已在今天发生变化，但次日才可确认；<br>
-  ② 实时价来自 `rt_tick` 快照，存在约 3 秒延迟，且节前最后一日流动性可能异常；<br>
-  ③ <b>这些价位是风险预算，不是价格预测。</b>系统的历史结论是「低吸优于追涨」，
+  <span class="t">⚠️ 已知局限（必须说清楚）</span>
+  ① 候选池与题材阶段来自基准日 <b>{d.get('base_date','—')}</b> · {gap['label']} ——
+  tushare 盘中不提供当日 <code>daily</code> / <code>limit_list_d</code>，
+  所以盘中只能沿用最近一个<b>已完成</b>交易日的结论；阶段与买区都可能已经变化，
+  但<b>要到收盘后才能确认</b>；<br>
+  ② 实时价来自 <code>rt_tick</code> 快照（抓取时刻见每张操作卡的时间戳），存在秒级延迟；
+  盘中价格仍在变动，本页只是<b>抓取那一刻</b>的横截面；<br>
+  ③ <code>rt_tick</code> 接口限额仅 <b>10 次/分钟</b>，逐票抓取会串行进行
+  ⇒ 本页各只票的报价时刻<b>并不完全相同</b>（跨度可达数分钟）；<br>
+  ④ <b>这些价位是风险预算，不是价格预测。</b>系统的历史结论是「低吸优于追涨」，
   其含义是统计意义上的，不保证单笔盈利；<br>
-  ④ 本报告仅供研究，不构成投资建议，决策与后果由本人承担。
+  ⑤ 本报告仅供研究，不构成投资建议，决策与后果由本人承担。
 </div>
 
 <footer>
