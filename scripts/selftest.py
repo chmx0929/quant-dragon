@@ -3024,6 +3024,61 @@ def _live_report_checks() -> None:
             not _re.search(r"\{[a-z_]+\}", _h), _f.name)
 
 
+def _label_horizon_snr_checks() -> None:
+    """标签期限信噪比剖面的**结论级**断言（2026-10-08）。
+
+    ★ 纪律 32：**只锁结构与单调性，绝不等值比对现算数字** —— 该产物会随数据增长
+      而更新，锁数字必然天天红。这里锁的是「拐点存在」这个**可证伪的定性结论**：
+      若哪天真变成「越长越好」，本条会红，提示结论要重写。
+    """
+    import re as _re
+
+    _root = Path(__file__).resolve().parent.parent
+    _sc = _root / "scripts" / "measure_label_horizon_snr.py"
+    chk("★标签期限SNR·测量脚本存在", _sc.exists())
+    if _sc.exists():
+        _t = _sc.read_text(encoding="utf-8")
+        chk("★标签期限SNR·口径写进脚本（复权基准 + 信号固定 + 可交易性）",
+            "pct_chg" in _t and "lim_hit" in _t and "单一复权基准" in _t)
+        chk("★标签期限SNR·声明了「不足以支撑改参数」的局限",
+            "不足以支撑改任何参数" in _t)
+
+    _arts = sorted((_root / "data" / "backtest").glob("label_horizon_snr_*.json"))
+    chk("★标签期限SNR·产物存在", bool(_arts), f"{len(_arts)} 份")
+    if not _arts:
+        return
+    _d = json.loads(_arts[-1].read_text(encoding="utf-8"))
+    _res = _d.get("results") or {}
+    chk("★标签期限SNR·产物带口径与局限块",
+        bool(_d.get("spec")) and bool(_d.get("limitations")))
+    for _m, _mn in (("all", "全样本"), ("tradable", "可交易（剔涨跌停）")):
+        chk(f"★标签期限SNR·给「{_mn}」口径",
+            any(k.endswith(f"|{_m}") for k in _res))
+    chk("★标签期限SNR·含横截面噪声结构（含随机游走对比）",
+        any(k.startswith("noise|") for k in _res)
+        and all("disp_vs_rw" in v for k, v in _res.items() if k.startswith("noise|")))
+
+    # ── 可证伪的定性结论：R² 上限「先升后降」，峰值不出现在最长期限 ──
+    _by_h = {}
+    for k, v in _res.items():
+        if k.endswith("|s20|all"):
+            _by_h[v["h"]] = v.get("r2_ceiling") or 0.0
+    if len(_by_h) >= 3:
+        _hs = sorted(_by_h)
+        _peak = max(_hs, key=lambda h: _by_h[h])
+        chk("★标签期限SNR·拐点存在（R²上限峰值不在最长期限上）",
+            _peak != _hs[-1], f"峰值 h={_peak}，最长 h={_hs[-1]}")
+        chk("★标签期限SNR·长端预测力确实衰减（峰值 > 最长端）",
+            _by_h[_peak] > _by_h[_hs[-1]] > 0,
+            f"峰值 {_by_h[_peak]:.4f} > h{_hs[-1]} 的 {_by_h[_hs[-1]]:.4f}")
+        _noise = sorted((v["h"], v.get("disp_vs_rw"))
+                        for k, v in _res.items() if k.startswith("noise|"))
+        _last = [x for x in _noise if x[1] is not None]
+        if _last:
+            chk("★标签期限SNR·长端横截面离散度超过随机游走外推",
+                _last[-1][1] > 1.0, f"h{_last[-1][0]} 为 {_last[-1][1]:.3f}× sqrt(h)")
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -3037,7 +3092,7 @@ def main() -> int:
                _freeze_checks, _upstream_gate_checks, _r5_exec_checks,
                _news_discovery_checks, _scripts_index_checks,
                _advice_r6_checks, _r6_fix_checks, _advice_r7_checks,
-               _live_report_checks):
+               _live_report_checks, _label_horizon_snr_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001
