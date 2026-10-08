@@ -134,6 +134,11 @@ def evaluate_grid(days, mkt, lims, th_members, hist, regime,
                     "hold_mean_days": r["hold_mean_days"],
                     "plan_orders": sum(len(v) for v in plan.values()),
                     "final_equity": r["final_equity"],
+                    # ★ 2026-10-08 补：退出原因计数（**纯增字段，不改任何计算值**）。
+                    #   扫 `max_hold` 时若不知道它绑定了几次，结果就无法解释：
+                    #   `timeout_close` 占比 ≈ 0 意味着期限维度根本没生效，
+                    #   此时它上面的「最优点」只能是噪声。**不做这个诊断就扫期限 = 白扫**。
+                    "by_reason": dict(r.get("by_reason") or {}),
                 }
                 if save_curves:
                     item["equity_curve"] = r["equity_curve"]

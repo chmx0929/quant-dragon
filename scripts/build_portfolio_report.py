@@ -66,6 +66,14 @@ border-radius:8px;padding:14px 18px;margin:18px 0;color:var(--fg2);font-size:13p
 .note.good{border-left-color:var(--green)}.note.warnc{border-left-color:var(--amber)}
 .note.hot{border-left-color:var(--red)}.note.purple{border-left-color:var(--purple)}
 .note b{color:var(--fg)}.note .t{display:block;color:var(--fg);font-weight:600;margin-bottom:6px}
+/* ── 行级高亮 + 页脚：历史报告脚本用到的类名，此前**未定义 ⇒ 静默无样式**。
+   2026-10-08 由 selftest 的 `★报告CSS` 闸门扫出（build_main_path_report /
+   build_news_backtest_report / build_expert_advice_r7_report）。
+   纯新增选择器，不改动任何既有规则；新代码建议改用主词汇（.note/.card/.lead 等）。 */
+tr.hl{background:rgba(88,166,255,.10)}
+tr.hl2{background:rgba(88,166,255,.05)}
+tr.bench{background:rgba(139,148,158,.08)}
+.foot{color:var(--fg3);font-size:12px}
 code{background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:"SF Mono",Consolas,monospace;
 font-size:11.5px;color:var(--cyan);border:1px solid var(--line)}
 footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);
@@ -131,27 +139,45 @@ def _svg(series: list[tuple[str, list[float], str]], dates: list[str],
 
 
 def _bars(groups: list[tuple[str, list[tuple[str, float]]]],
-          w: int = 1064, h: int = 310) -> str:
+          w: int = 1064, h: int = 310,
+          palette: dict[str, str] | None = None,
+          signed: bool = True) -> str:
     """分组柱状图：groups = [(组名, [(柱名, 数值%), ...]), ...]。
 
     按「柱名」分配固定配色（不按正负染色），柱顶数字按 A 股习惯「涨红跌绿」着色，
     这样既能横向比较同一仓位下的不同止损模式，也能一眼看出谁正谁负。
+
+    ★ 2026-10-08 补 `palette`（可选，**向后兼容**）：原先配色表写死为「无止损 /
+      ATR 止损 / 固定 8%」三个标签，别的报告传自己的标签会**全部落到灰色**
+      （`palette.get(lbl, "#8b949e")`）—— 看起来像「故意不区分」，实际是静默降级。
+      传入 `palette` 时以调用方为准，未传时行为与以前完全一致。
+
+    ★ 2026-10-08 补 `signed`（可选，**向后兼容**）：默认 True = 原行为（刻度与标签带
+      正负号、按涨红跌绿着色），适用于**收益类**指标。画**占比 / 计数类**指标时应传
+      `signed=False` —— 否则占比 11.9%~95.8% 会被画成「+107% ~ −11%」的坐标轴，
+      正负号和红绿都有误导性。
     """
     pl, pr, pt, pb = 56, 18, 26, 52
     flat = [v for _g, bars in groups for _l, v in bars]
     if not flat:
         return ""
     lo, hi = min(flat + [0.0]), max(flat + [0.0])
-    pad = ((hi - lo) or 1) * 0.12
-    lo, hi = lo - pad, hi + pad
+    if not signed and lo >= 0:
+        # 占比 / 计数类：轴自 0 起，不为留白把轴拉到负区（读者会以为存在负值）
+        hi = hi + ((hi - lo) or 1) * 0.12
+    else:
+        pad = ((hi - lo) or 1) * 0.12
+        lo, hi = lo - pad, hi + pad
     span = (hi - lo) or 1
     plot_h, plot_w = h - pt - pb, w - pl - pr
 
     def Y(v: float) -> float:
         return pt + plot_h * (1 - (v - lo) / span)
 
-    # 配色按柱名固定
-    palette = {"无止损": "#58a6ff", "ATR 止损": "#d29922", "固定 8%": "#bc8cff"}
+    # 配色按柱名固定（调用方 palette 优先）
+    pal = {"无止损": "#58a6ff", "ATR 止损": "#d29922", "固定 8%": "#bc8cff"}
+    if palette:
+        pal.update(palette)
     names: list[str] = []
     for _g, bars in groups:
         for l, _v in bars:
@@ -165,7 +191,9 @@ def _bars(groups: list[tuple[str, list[tuple[str, float]]]],
         grid.append(f'<line x1="{pl}" y1="{y:.1f}" x2="{w - pr}" y2="{y:.1f}" '
                     f'stroke="#21262d" stroke-width="1"/>')
         grid.append(f'<text x="{pl - 8}" y="{y + 4:.1f}" fill="#6e7681" font-size="10" '
-                    f'text-anchor="end">{val:+.0f}%</text>')
+                    f'text-anchor="end">{val:+.0f}%</text>' if signed else
+                    f'<text x="{pl - 8}" y="{y + 4:.1f}" fill="#6e7681" font-size="10" '
+                    f'text-anchor="end">{val:.0f}%</text>')
     y0 = Y(0.0)
     grid.append(f'<line x1="{pl}" y1="{y0:.1f}" x2="{w - pr}" y2="{y0:.1f}" '
                 f'stroke="#484f58" stroke-width="1.2"/>')
@@ -182,18 +210,19 @@ def _bars(groups: list[tuple[str, list[tuple[str, float]]]],
             cx = x0 + slot * bi + slot / 2
             y = Y(v)
             top, bot = min(y, y0), max(y, y0)
-            color = palette.get(lbl, "#8b949e")
+            color = pal.get(lbl, "#8b949e")
             bars.append(f'<rect x="{cx - bw / 2:.1f}" y="{top:.1f}" width="{bw:.1f}" '
                         f'height="{max(1.5, bot - top):.1f}" fill="{color}" opacity="0.85" rx="2"/>')
-            vc = "#f85149" if v > 0 else "#3fb950"
+            vc = ("#f85149" if v > 0 else "#3fb950") if signed else "#8b949e"
             ty = y - 7 if v > 0 else y + 15
+            vt = f"{v:+.1f}" if signed else f"{v:.1f}"
             bars.append(f'<text x="{cx:.1f}" y="{ty:.1f}" fill="{vc}" font-size="10.5" '
-                        f'text-anchor="middle" font-family="Consolas,monospace">{v:+.1f}</text>')
+                        f'text-anchor="middle" font-family="Consolas,monospace">{vt}</text>')
         labels.append(f'<text x="{gx + gw / 2:.1f}" y="{h - 26}" fill="#8b949e" '
                       f'font-size="11.5" text-anchor="middle">{gname}</text>')
 
     legend = "".join(
-        f'<span><i style="background:{palette.get(n, "#8b949e")}"></i>{n}</span>' for n in names)
+        f'<span><i style="background:{pal.get(n, "#8b949e")}"></i>{n}</span>' for n in names)
     return (f'<div class="chart"><div class="legend">{legend}</div>'
             f'<svg viewBox="0 0 {w} {h}" width="100%" style="display:block">'
             + "".join(grid) + "".join(bars) + "".join(labels) + "</svg></div>")

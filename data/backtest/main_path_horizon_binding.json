@@ -1,0 +1,341 @@
+{
+  "mode": "main_path_grid",
+  "window": {
+    "start": "20240102",
+    "end": "20260930",
+    "days": 666
+  },
+  "dates": null,
+  "fingerprint": {
+    "geoms": [
+      [
+        6.0,
+        6.0,
+        5
+      ],
+      [
+        6.0,
+        6.0,
+        10
+      ],
+      [
+        6.0,
+        6.0,
+        20
+      ],
+      [
+        6.0,
+        6.0,
+        40
+      ],
+      [
+        6.0,
+        6.0,
+        60
+      ],
+      [
+        6.0,
+        6.0,
+        90
+      ],
+      [
+        6.0,
+        6.0,
+        120
+      ],
+      [
+        6.0,
+        6.0,
+        250
+      ]
+    ],
+    "pools": [
+      1
+    ],
+    "poss": [
+      10
+    ],
+    "per_theme": 1,
+    "min_limit": 3,
+    "max_themes": 40,
+    "order_ttl": 3,
+    "exit_mode": "tp1_full",
+    "max_hold_days_const": 120,
+    "allowed_regimes": [
+      "up",
+      "down",
+      "range",
+      "unknown"
+    ],
+    "min_win": 50.0,
+    "min_trades": 20,
+    "theme_source": "quant_only",
+    "news_dir": null,
+    "sort_rule": "收益优先 → 胜率 → 回撤 → 池 → 仓位 → 几何 → label（唯一 tiebreak）"
+  },
+  "news_merge": null,
+  "benchmark_index_pct": 29.7,
+  "benchmark_equal_weight_pct": 15.89,
+  "n_bench_codes": 2142,
+  "benchmark_csi500_pct": 37.45,
+  "n_combos": 8,
+  "results": [
+    {
+      "label": "tp6/stop6·5日",
+      "geom": {
+        "tp_mult": 6.0,
+        "stop_mult": 6.0,
+        "max_hold": 5
+      },
+      "plan_per_theme": 1,
+      "max_pos": 10,
+      "per_theme": 1,
+      "total_return_pct": -7.47,
+      "max_drawdown_pct": 35.33,
+      "cagr_pct": -2.8,
+      "trade_win_pct": 45.7,
+      "trade_mean_pct": 0.042,
+      "trade_geo_pct": -0.312,
+      "n_trades": 1222,
+      "hold_mean_days": 5.0,
+      "plan_orders": 7223,
+      "final_equity": 925288.59,
+      "by_reason": {
+        "timeout_close": 1171,
+        "tp": 27,
+        "stop_gap": 3,
+        "tp_gap": 16,
+        "stop": 5
+      }
+    },
+    {
+      "label": "tp6/stop6·10日",
+      "geom": {
+        "tp_mult": 6.0,
+        "stop_mult": 6.0,
+        "max_hold": 10
+      },
+      "plan_per_theme": 1,
+      "max_pos": 10,
+      "per_theme": 1,
+      "total_return_pct": 44.98,
+      "max_drawdown_pct": 33.94,
+      "cagr_pct": 14.58,
+      "trade_win_pct": 46.5,
+      "trade_mean_pct": 0.755,
+      "trade_geo_pct": 0.101,
+      "n_trades": 649,
+      "hold_mean_days": 9.5,
+      "plan_orders": 7223,
+      "final_equity": 1449849.24,
+      "by_reason": {
+        "tp": 41,
+        "timeout_close": 576,
+        "stop_gap": 3,
+        "tp_gap": 22,
+        "stop": 7
+      }
+    },
+    {
+      "label": "tp6/stop6·20日",
+      "geom": {
+        "tp_mult": 6.0,
+        "stop_mult": 6.0,
+        "max_hold": 20
+      },
+      "plan_per_theme": 1,
+      "max_pos": 10,
+      "per_theme": 1,
+      "total_return_pct": -6.63,
+      "max_drawdown_pct": 38.77,
+      "cagr_pct": -2.48,
+      "trade_win_pct": 45.3,
+      "trade_mean_pct": 0.3,
+      "trade_geo_pct": -0.725,
+      "n_trades": 342,
+      "hold_mean_days": 18.3,
+      "plan_orders": 7223,
+      "final_equity": 933749.78,
+      "by_reason": {
+        "tp": 33,
+        "timeout_close": 271,
+        "tp_gap": 20,
+        "stop_gap": 4,
+        "stop": 14
+      }
+    },
+    {
+      "label": "tp6/stop6·40日",
+      "geom": {
+        "tp_mult": 6.0,
+        "stop_mult": 6.0,
+        "max_hold": 40
+      },
+      "plan_per_theme": 1,
+      "max_pos": 10,
+      "per_theme": 1,
+      "total_return_pct": 38.02,
+      "max_drawdown_pct": 29.69,
+      "cagr_pct": 12.53,
+      "trade_win_pct": 44.7,
+      "trade_mean_pct": 2.61,
+      "trade_geo_pct": 0.984,
+      "n_trades": 190,
+      "hold_mean_days": 32.2,
+      "plan_orders": 7223,
+      "final_equity": 1380173.82,
+      "by_reason": {
+        "tp": 37,
+        "timeout_close": 123,
+        "tp_gap": 22,
+        "stop": 7,
+        "stop_gap": 1
+      }
+    },
+    {
+      "label": "tp6/stop6·60日",
+      "geom": {
+        "tp_mult": 6.0,
+        "stop_mult": 6.0,
+        "max_hold": 60
+      },
+      "plan_per_theme": 1,
+      "max_pos": 10,
+      "per_theme": 1,
+      "total_return_pct": 95.62,
+      "max_drawdown_pct": 22.32,
+      "cagr_pct": 27.87,
+      "trade_win_pct": 57.6,
+      "trade_mean_pct": 5.653,
+      "trade_geo_pct": 3.614,
+      "n_trades": 151,
+      "hold_mean_days": 39.2,
+      "plan_orders": 7223,
+      "final_equity": 1956210.13,
+      "by_reason": {
+        "tp": 44,
+        "timeout_close": 63,
+        "stop_gap": 3,
+        "stop": 19,
+        "tp_gap": 22
+      }
+    },
+    {
+      "label": "tp6/stop6·90日",
+      "geom": {
+        "tp_mult": 6.0,
+        "stop_mult": 6.0,
+        "max_hold": 90
+      },
+      "plan_per_theme": 1,
+      "max_pos": 10,
+      "per_theme": 1,
+      "total_return_pct": 53.43,
+      "max_drawdown_pct": 21.35,
+      "cagr_pct": 16.98,
+      "trade_win_pct": 59.3,
+      "trade_mean_pct": 5.79,
+      "trade_geo_pct": 3.442,
+      "n_trades": 108,
+      "hold_mean_days": 53.3,
+      "plan_orders": 7223,
+      "final_equity": 1534290.12,
+      "by_reason": {
+        "tp": 39,
+        "timeout_close": 37,
+        "stop_gap": 3,
+        "tp_gap": 13,
+        "stop": 16
+      }
+    },
+    {
+      "label": "tp6/stop6·120日",
+      "geom": {
+        "tp_mult": 6.0,
+        "stop_mult": 6.0,
+        "max_hold": 120
+      },
+      "plan_per_theme": 1,
+      "max_pos": 10,
+      "per_theme": 1,
+      "total_return_pct": 112.37,
+      "max_drawdown_pct": 18.39,
+      "cagr_pct": 31.78,
+      "trade_win_pct": 60.2,
+      "trade_mean_pct": 9.791,
+      "trade_geo_pct": 7.137,
+      "n_trades": 93,
+      "hold_mean_days": 63.4,
+      "plan_orders": 7223,
+      "final_equity": 2123710.22,
+      "by_reason": {
+        "tp": 33,
+        "timeout_close": 26,
+        "tp_gap": 19,
+        "stop": 13,
+        "stop_gap": 2
+      }
+    },
+    {
+      "label": "tp6/stop6·250日",
+      "geom": {
+        "tp_mult": 6.0,
+        "stop_mult": 6.0,
+        "max_hold": 250
+      },
+      "plan_per_theme": 1,
+      "max_pos": 10,
+      "per_theme": 1,
+      "total_return_pct": 88.13,
+      "max_drawdown_pct": 19.48,
+      "cagr_pct": 26.05,
+      "trade_win_pct": 71.6,
+      "trade_mean_pct": 12.732,
+      "trade_geo_pct": 10.093,
+      "n_trades": 67,
+      "hold_mean_days": 84.9,
+      "plan_orders": 7223,
+      "final_equity": 1881346.54,
+      "by_reason": {
+        "tp": 32,
+        "tp_gap": 14,
+        "timeout_close": 8,
+        "stop": 8,
+        "stop_gap": 5
+      }
+    }
+  ],
+  "best": {
+    "found": true,
+    "best": {
+      "label": "tp6/stop6·120日",
+      "geom": {
+        "tp_mult": 6.0,
+        "stop_mult": 6.0,
+        "max_hold": 120
+      },
+      "plan_per_theme": 1,
+      "max_pos": 10,
+      "per_theme": 1,
+      "total_return_pct": 112.37,
+      "max_drawdown_pct": 18.39,
+      "cagr_pct": 31.78,
+      "trade_win_pct": 60.2,
+      "trade_mean_pct": 9.791,
+      "trade_geo_pct": 7.137,
+      "n_trades": 93,
+      "hold_mean_days": 63.4,
+      "plan_orders": 7223,
+      "final_equity": 2123710.22,
+      "by_reason": {
+        "tp": 33,
+        "timeout_close": 26,
+        "tp_gap": 19,
+        "stop": 13,
+        "stop_gap": 2
+      }
+    },
+    "n_qualified": 4
+  },
+  "generated_at": "2026-10-08T21:55:09"
+}

@@ -146,7 +146,7 @@ def build() -> Path:
 <div class="sub">扫描基准：代码版本 <code>{rev}</code> · 线上计划书 {pb.get('date', MISS)} · 2026-10-03</div>
 
 <h2>一、总览 <span class="en">summary</span></h2>
-<div class="note bad"><span class="t">本轮最要紧的两件事</span>
+<div class="note hot"><span class="t">本轮最要紧的两件事</span>
 ① <b>线上每题材挂 {per_theme:.2f} 只，回测定稿是 1.00 只</b> ⇒ 照单全下拿不到 +146.74%
 （详见第二节）。<br>
 ② <b>同一个交易日重跑，结果不一样</b>：已提交版 {len(old_rows)} 只 →
@@ -160,13 +160,13 @@ def build() -> Path:
 回测定稿是 <code>plan_per_theme = 1</code>（每题材只挂 1 只），
 而线上计划书<b>不过滤候选数</b>，只做 <code>max_pos</code> 截断。当前 {DATE} 基准日的实际分布：</div>
 <table><thead><tr><th>题材</th><th>只数</th></tr></thead><tbody>{theme_rows}</tbody></table>
-<div class="note bad"><span class="t">后果</span>
+<div class="note hot"><span class="t">后果</span>
 合计 <b>{n_rows} 行 / {n_themes} 题材 = {per_theme:.2f} 只/题材</b>。
 按同源网格（{grid.get('window', {}).get('days', MISS)} 个交易日）分组看，
 实际落到哪一档、能拿到多少：</div>
 <table><thead><tr><th>挂单池</th><th>组合数</th><th>最好</th><th>最好回撤</th><th>最差</th>
 <th>中位</th></tr></thead><tbody>{''.join(pool_rows)}</tbody></table>
-<div class="note bad"><span class="t">所以「+146.74%」不是线上应得的期望</span>
+<div class="note hot"><span class="t">所以「+146.74%」不是线上应得的期望</span>
 +146.74% 是 <b>池 1 只/题材</b>那一档的<b>最好值</b>；线上实际 ≈ 池 2~3 档，
 <b>中位只有 {_fmt(pool3_med)}%</b>，
 而同期基准是 {_fmt(bench)}%。<br>
@@ -178,7 +178,7 @@ def build() -> Path:
 <div class="lead">同一天、同一基准日（20260930）、相差约 42 分钟的两次运行：</div>
 <table><thead><tr><th>版本</th><th>建议只数</th><th>generated_at</th><th>题材集合</th></tr></thead>
 <tbody>{rerun_row}</tbody></table>
-<div class="note bad"><span class="t">不是排序问题，是<b>输入本身在变</b></span>
+<div class="note hot"><span class="t">不是排序问题，是<b>输入本身在变</b></span>
 同批被改写的文件：<code>data/limit_up/ladder_20260930.json</code>、
 <code>reports/theme_pick_20260930.json</code>、
 <code>data/news/news_2026-09-30.jsonl</code>、
@@ -187,7 +187,7 @@ def build() -> Path:
 （消息是滚动窗口采集，成分快照按「跑的那天」拉取）。<br>
 题材对称差：仅旧版有 <b>{'、'.join(only_old) or '—'}</b>；
 仅新版有 <b>{'、'.join(only_new) or '—'}</b>。</div>
-<div class="note bad"><span class="t">三个直接后果</span>
+<div class="note hot"><span class="t">三个直接后果</span>
 ① <b>交付件会被后台静默覆盖</b> —— 你看到的清单与磁盘上的不是同一份，且无版本提示。<br>
 ② <b>结算对不上</b>：<code>data/live/settlement.jsonl</code> 结算的是 {n_rows} 只那一版，
 与你实际执行的清单不是同一份 ⇒ 实盘胜率/成交率记录失去对应关系。<br>
@@ -201,7 +201,7 @@ b) <code>playbook</code> 落盘加「输入指纹 + 版本号」，交付后打 
 c) 明确<b>重跑规则</b>：只有上游 FAIL（如 Tushare 结算延迟）才允许重跑，且必须登记原因。</div>
 
 <h2>四、P0‑3 一条已失效的文档结论 <span class="en">stale claim</span></h2>
-<div class="note bad"><span class="t">FINDINGS.md 写着「止损在样本内从未触发」——与数据矛盾</span>
+<div class="note hot"><span class="t">FINDINGS.md 写着「止损在样本内从未触发」——与数据矛盾</span>
 原文：「⚠️ <b>主路径的止损在样本内从未触发</b>（<code>tp6/stop6</code> 与 <code>tp6/stop无</code>
 逐位一致）⇒ 回撤 16.63% 是「止损从未生效」下取得的」。<br>
 实测（264 组网格，仓 10）：</div>

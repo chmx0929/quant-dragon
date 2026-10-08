@@ -192,7 +192,7 @@ def build() -> Path:
 触发问题：上一轮发现「仓位 10 → 20 收益掉 3.9 倍」</div>
 
 <h2>一、结论速览 <span class="en">answer</span></h2>
-<div class="note bad"><span class="t">不能。而且不要继续在仓位维度择优</span>
+<div class="note hot"><span class="t">不能。而且不要继续在仓位维度择优</span>
 ① 在线上定稿配置（{GEO} · 挂单池 {POOL}）下，把仓位上限降到 <b>3</b> 或 <b>5</b>，
 收益从 <b>{_fmt(live_ret)}%</b> 掉到 <b>仓3 {_fmt((_find(R, GEO, POOL, 3) or {{}}).get('total_return_pct'))}%</b>
 / <b>仓5 {_fmt((_find(R, GEO, POOL, 5) or {{}}).get('total_return_pct'))}%</b>，
@@ -229,7 +229,7 @@ def build() -> Path:
 {len(labels) * len(pools)} 组配对。「胜出」指该档总收益更高。</div>
 <table><thead><tr><th>对比</th><th>胜出</th><th>Δ中位</th><th>Δ均值</th><th>Δ最大</th></tr></thead>
 <tbody>{''.join(duel_rows)}</tbody></table>
-<div class="note bad"><span class="t">看 Δ中位，不看 Δ最大</span>
+<div class="note hot"><span class="t">看 Δ中位，不看 Δ最大</span>
 每一行都有一个很正的 Δ最大（例如 +141pp）—— 那是**单个格子**的运气，
 正是「择优」会抓住的东西。按中位读：<b>仓3、仓5 都是负的</b>，
 只有仓4 为正 —— 但仓4 是 {len(low_poss)} 个候选里挑出来的最大值，
@@ -241,7 +241,7 @@ def build() -> Path:
 <table><thead><tr><th>#</th><th>几何</th><th>池</th><th>仓</th><th>总收益</th>
 <th>回撤</th><th>胜率</th><th>笔数</th><th>诊断</th></tr></thead>
 <tbody>{''.join(top_rows)}</tbody></table>
-<div class="note bad"><span class="t">榜单顶部被「小仓位档」占据</span>
+<div class="note hot"><span class="t">榜单顶部被「小仓位档」占据</span>
 Top10 里多数是仓位 ≤5，且多个组合笔数 &lt; 60（top1 只有 {ranked[0]['n_trades']} 笔）。
 仓位越小 → 同时持有的标的越少 → 笔数越少 → <b>方差越大</b>。
 「全期收益高」在这种小样本上主要反映<b>方差红利</b>，不是策略优势。<br>

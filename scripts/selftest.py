@@ -3079,6 +3079,169 @@ def _label_horizon_snr_checks() -> None:
                 _last[-1][1] > 1.0, f"h{_last[-1][0]} 为 {_last[-1][1]:.3f}× sqrt(h)")
 
 
+def _report_css_checks() -> None:
+    """报告脚本写入的 class 字面量，必须存在于该脚本**实际使用**的那份 CSS 里。
+
+    为什么需要这道闸门（2026-10-08 亲历）：把 `class="kpi"` 写进一份复用
+    `build_portfolio_report.CSS` 的报告时，因为 `.kpi` 根本没定义，浏览器**不报错**、
+    页面照常打开，只是那几块完全没样式 —— 典型的**静默降级**，肉眼看 HTML 源码
+    也看不出来。同类缺陷当时已在 5 个已交付报告脚本里存在。
+
+    输入范围（纪律 36①：范围必须显式界定，否则会造出「新克隆上必然红」的假红）：
+      · 只扫 `scripts/*.py` 顶层文件（不递归，避免 `artifacts/` 等 gitignore 目录）；
+      · 只算 `class="..."` **字面量**，含 `{`/`}` 的动态片段一律跳过（无法静态判定）；
+      · 只查「导入共享 `CSS` 且自己没有再定义 CSS」的脚本；自带 CSS 的脚本自成闭环，
+        其类名不在本闸门管辖内。
+
+    ★ 纪律 34：**豁免必须写成清单**（不得用 `continue` 静默跳过），且清单要能自己过期 ——
+      被豁免的类名一旦消失，本闸门判红，逼人回头清理。
+    ★ 纪律 36②：闸门要**能证伪** —— 末尾用合成样例验证「坏类名真的会被抓到」。
+    """
+    import re as _re
+
+    _root = Path(__file__).resolve().parent.parent
+    _scripts = _root / "scripts"
+
+    # ── 显式豁免清单：{ (脚本名, 类名): 原因 } ──────────────────────────────
+    # 纪律 34：豁免必须写成**清单**，不得用 `continue` 静默跳过；且清单要能自己过期 ——
+    # 被豁免的类名一旦消失，本闸门判红。
+    # ★ 2026-10-08 首次接入时清单里有 7 条，全部已按下面两种方式真正修掉、清单清空：
+    #     · `note bad`（15 处）→ 改用**已有**的 `.note.hot`（同为红色边框，不需新 CSS）；
+    #     · `hl / hl2 / bench / foot` → 确认确无对应规则后，在共享 CSS 里**新增**这 4 条
+    #       （纯新增选择器，不动既有规则）。
+    #   因此本清单现在是**空的** —— 日后若再往里加，请同时写明原因。
+    _EXEMPT: dict[tuple[str, str], str] = {}
+
+    # 闸门自身不参与扫描：它内部**故意**放了假类名（`definitely_not_a_real_class`）
+    # 做可证伪性测试，扫自己必然红。这是显式排除，不是静默跳过。
+    _SKIP_FILES = {
+        "selftest.py": "闸门自身：内含故意的假类名样例（可证伪性测试）",
+    }
+
+    def _css_of(src: str) -> set[str] | None:
+        """该脚本**实际生效**的 CSS 类集合 = 共享 CSS ∪ 脚本内联追加的 `<style>` 片段。
+
+        ★ 漏掉内联片段会造出**假红**（2026-10-08 亲历）：`build_main_path_report.py`
+          与 `build_news_backtest_report.py` 都写成 `<style>{CSS} .dim{{…}} .lbl{{…}}`，
+          在 f-string 里把花括号转义成 `{{`。第一版闸门只看共享 CSS，于是把
+          `.dim/.lbl/.warn/.ok/.info/.bias` 全判成「未定义」—— 7 条里有 7 条是假的。
+          含 `{{` 的写法用 `\\.cls\\s*\\{{?` 才能同时命中（单花括号 / 双花括号两种）。
+        """
+        if "from scripts.build_portfolio_report import" not in src:
+            return None  # 不用共享 CSS 的脚本自成闭环，不在管辖内
+        from scripts.build_portfolio_report import CSS as _CSS
+        _cls = set(_re.findall(r"\.([a-zA-Z][\w-]*)\s*\{", _CSS))
+        _cls |= set(_re.findall(r"\.([a-zA-Z][\w-]*)\s*\{\{?", src))
+        return _cls
+
+    def _used_of(src: str) -> set[str]:
+        _u: set[str] = set()
+        for _m in _re.finditer(r"""class=["']([^"']*)["']""", src):
+            for _c in _m.group(1).split():
+                if "{" in _c or "}" in _c:
+                    continue  # 动态片段，静态判不了
+                _u.add(_c)
+        return _u
+
+    _files = sorted(p for p in _scripts.glob("*.py") if p.is_file())
+    chk("★报告CSS·扫描范围非空（显式界定：scripts/*.py 顶层）",
+        len(_files) > 5, f"{len(_files)} 个脚本")
+
+    _violations: list[tuple[str, str]] = []
+    _audited = 0
+    _exempt_seen: set[tuple[str, str]] = set()
+    for _p in _files:
+        if _p.name in _SKIP_FILES:
+            continue
+        _src = _p.read_text(encoding="utf-8")
+        _css = _css_of(_src)
+        if _css is None:
+            continue
+        _audited += 1
+        for _c in sorted(_used_of(_src) - _css):
+            if (_p.name, _c) in _EXEMPT:
+                _exempt_seen.add((_p.name, _c))
+                continue
+            _violations.append((_p.name, _c))
+
+    chk("★报告CSS·确有脚本被纳管（不是空转）", _audited >= 8, f"{_audited} 个脚本受管")
+    chk("★报告CSS·class 字面量全部有定义（无静默无样式）", not _violations,
+        "、".join(f"{f}:{c}" for f, c in _violations[:8]) or "全部有定义")
+
+    _stale = sorted(set(_EXEMPT) - _exempt_seen)
+    chk("★报告CSS·豁免清单未陈旧（被豁免的类名仍存在）", not _stale,
+        "、".join(f"{f}:{c}" for f, c in _stale[:8]) or f"{len(_exempt_seen)} 条仍有效")
+    _skip_missing = [n for n in _SKIP_FILES if n not in {p.name for p in _files}]
+    chk("★报告CSS·排除清单未陈旧（被排除的文件仍存在）", not _skip_missing,
+        "、".join(_skip_missing) or f"{len(_SKIP_FILES)} 条仍有效")
+
+    # ── 可证伪性自测：合成一个含坏类名的脚本，确认分析器抓得到 ──
+    _bad_src = ('from scripts.build_portfolio_report import CSS\n'
+                '<div class="card definitely_not_a_real_class">x</div>\n')
+    _bad_css = _css_of(_bad_src)
+    _bad_hit = bool(_bad_css is not None
+                    and (_used_of(_bad_src) - _bad_css) == {"definitely_not_a_real_class"})
+    chk("★报告CSS·可证伪（注入假类名能被抓到）", _bad_hit)
+    _ok_src = ('from scripts.build_portfolio_report import CSS\n'
+               '<div class="card grid g4">x</div>\n')
+    _ok_css = _css_of(_ok_src)
+    chk("★报告CSS·不误报（真类名不被当成坏类名）",
+        bool(_ok_css is not None and not (_used_of(_ok_src) - _ok_css)))
+    # ★ 专门锁住刚踩过的假红：内联 `<style>` 追加的类名必须算「已定义」
+    _inl_src = ('from scripts.build_portfolio_report import CSS\n'
+                '<style>{CSS} .dim{{color:#6e7681}} .lbl{{color:#e6edf3}}</style>\n'
+                '<td class="lbl dim">x</td>\n')
+    _inl_css = _css_of(_inl_src)
+    chk("★报告CSS·内联 <style> 追加的类名算已定义（防假红）",
+        bool(_inl_css is not None and not (_used_of(_inl_src) - _inl_css)),
+        "、" .join(sorted(_used_of(_inl_src) - (_inl_css or set()))) or "dim/lbl 均识别")
+
+
+def _horizon_study_checks() -> None:
+    """持有期（标签期限）维度研究报告的**结论级**断言（2026-10-08）。
+
+    为什么要有这组断言：本轮的三条结论都**反直觉且容易被后来的重跑悄悄冲掉** ——
+      · 「h=120 不是最优」这一条最容易被「优化一下文案」抹回去（于是有了「必须交代代价」断言）；
+      · 「占比图不能用收益轴」这一条最容易被「顺手改成 signed=True」改回去；
+      · 「窗口长度混淆」是整份报告的核心，若网格/产物被重跑成别的口径，报告会继续用旧文案。
+    ★ 纪律 32：这里只锁**结构与文案必需项**，不锁任何随数据变化的数字。
+    """
+    import re as _re
+
+    _root = Path(__file__).resolve().parent.parent
+    _sc = _root / "scripts" / "build_horizon_study_report.py"
+    chk("★期限研究·报告脚本存在", _sc.exists())
+    if not _sc.exists():
+        return
+    _t = _sc.read_text(encoding="utf-8")
+    chk("★期限研究·声明「不改任何策略参数」（纪律 31 冻结期）",
+        "不改变任何策略参数" in _t and "策略冻结期" in _t)
+    chk("★期限研究·屏障/网格一致性守卫存在（防某组静默变空）",
+        "BARRIERS 与网格不一致" in _t)
+    chk("★期限研究·占比图用 signed=False（否则轴会出现负刻度）",
+        "signed=False" in _t)
+    chk("★期限研究·交付件含全两两胜率矩阵（必须交代代价，纪律 20）",
+        "全两两胜负矩阵" in _t and "必须交代的代价" in _t)
+    chk("★期限研究·交付件含「窗口长度混淆」核心结论",
+        "窗口长度混淆" in _t)
+
+    _reps = sorted((_root / "reports").glob("horizon-study-*.html"))
+    chk("★期限研究·交付件存在", bool(_reps), f"{len(_reps)} 份")
+    if not _reps:
+        return
+    _h = _reps[-1].read_text(encoding="utf-8")
+    _body = _re.sub(r"<style>.*?</style>", "", _h, flags=_re.S)
+    chk("★期限研究·交付件含「已知局限」章节", "已知局限" in _body)
+    chk("★期限研究·交付件含免责声明", "不构成投资建议" in _body)
+    chk("★期限研究·交付件无未解析占位符（无裸花括号 / 无 None）",
+        not _re.search(r"\{[a-z_]", _body) and ">None<" not in _body)
+    chk("★期限研究·交付件章节结构完整（7 个 h2 含局限）",
+        _body.count("<h2>") >= 7, f"{_body.count('<h2>')} 个 h2")
+    # ★ 防粉饰：报告里**不得**出现「h=120 与 h=90 打平」这类被实测否掉的说法
+    chk("★期限研究·不再声称 h=120 与 h=90「打平」（实测 3/12）",
+        "与 h=90、h=250 <b>基本打平</b>" not in _body)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -3092,7 +3255,8 @@ def main() -> int:
                _freeze_checks, _upstream_gate_checks, _r5_exec_checks,
                _news_discovery_checks, _scripts_index_checks,
                _advice_r6_checks, _r6_fix_checks, _advice_r7_checks,
-               _live_report_checks, _label_horizon_snr_checks):
+               _live_report_checks, _label_horizon_snr_checks, _report_css_checks,
+               _horizon_study_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

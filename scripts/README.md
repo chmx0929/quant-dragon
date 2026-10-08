@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **52** 个脚本 —— A 线上活跃 **11** / B 工具活跃 **41** / C 疑似孤儿 **0**。
+**统计**：共 **53** 个脚本 —— A 线上活跃 **11** / B 工具活跃 **42** / C 疑似孤儿 **0**。
 
 ## 已知局限（必须如实写）
 
@@ -76,7 +76,7 @@
 | `smoke.py` | 端到端冒烟测试（P1-F，2026-10-01）—— 补上「单元级自检」抓不到的跨模块缺陷。 | <b>强制</b>：每日流水线：端到端冒烟（自动化记录：`smoke 33/33`）<br><sub>e4f5a7e4</sub> | — | ✓ |
 | `snapshot_members.py` | 成分股快照（P0-A 治本路径）—— 为未来的 point-in-time 回测攒历史。 | <b>强制</b>：每日流水线：每日成分快照（P0-A 前视偏差的治本路径）<br><sub>scripts/build_audit_round2_report.py、scripts/gen_scripts_index.py</sub> | — | ✓ |
 
-## B 档 · 工具活跃（41 个）
+## B 档 · 工具活跃（42 个）
 
 被脚本互引 / README·FINDINGS 收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -99,11 +99,12 @@
 | `build_expert_advice_r4_report.py` | 专家团优化建议清单（Round 4 · 2026-10-03）—— reports/expert-advice-round4-<date>.html。 | code、doc<br><sub>scripts/selftest.py</sub> | reports/playbook_20260930.json | ✓ |
 | `build_expert_advice_r5_report.py` | 专家团优化建议清单（Round 5 · 2026-10-04）—— reports/expert-advice-round5-<date>.html。 | code、doc<br><sub>scripts/selftest.py</sub> | — | ✓ |
 | `build_expert_advice_r6_report.py` | 专家团优化建议清单（Round 6 · 2026-10-06）—— reports/expert-advice-round6-<date>.html。 | code、doc<br><sub>scripts/selftest.py</sub> | reports/expert-advice-round5-20261004.html | ✓ |
-| `build_expert_advice_r7_report.py` | Round 7 专家团优化建议报告（缺陷审计：运行时边界 / 冻结盲区 / 闸门可证伪性）。 | code、doc<br><sub>scripts/selftest.py</sub> | data/concepts/、data/intraday/、data/levels/、data/limit_up/、data/live/、data/member_snapshots/ | ✓ |
+| `build_expert_advice_r7_report.py` | Round 7 专家团优化建议报告（缺陷审计：运行时边界 / 冻结盲区 / 闸门可证伪性）。 | code、doc<br><sub>scripts/build_portfolio_report.py、scripts/selftest.py</sub> | data/concepts/、data/intraday/、data/levels/、data/limit_up/、data/live/、data/member_snapshots/ | ✓ |
+| `build_horizon_study_report.py` | 持有期（标签期限）维度研究报告 —— 「期限甜区」到底找不找得到？ | code<br><sub>scripts/selftest.py</sub> | data/backtest | ✓ |
 | `build_intraday_report.py` | 生成第四轮交付报告：分时级买点细化 + 全样本 A/B 复核。 | code、doc<br><sub>scripts/build_audit_round3_report.py、scripts/build_expert_advice_r6_report.py</sub> | — | ✓ |
 | `build_live_report.py` | 生成「盘中实盘操作建议」HTML 报告。 | code、doc<br><sub>scripts/build_expert_advice_r6_report.py、scripts/selftest.py</sub> | — | ✓ |
-| `build_main_path_report.py` | 主路径定稿报告 —— 96 组合网格寻优 + 样本外验证（2026-10-01 · 同源口径）。 | code、doc<br><sub>scripts/selftest.py</sub> | data/backtest | ✓ |
-| `build_news_backtest_report.py` | 消息驱动选股 —— 样本外回测报告（2026-10-01）。 | code、doc<br><sub>scripts/selftest.py</sub> | — | ✓ |
+| `build_main_path_report.py` | 主路径定稿报告 —— 96 组合网格寻优 + 样本外验证（2026-10-01 · 同源口径）。 | code、doc<br><sub>scripts/build_portfolio_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
+| `build_news_backtest_report.py` | 消息驱动选股 —— 样本外回测报告（2026-10-01）。 | code、doc<br><sub>scripts/build_portfolio_report.py、scripts/selftest.py</sub> | — | ✓ |
 | `build_p1_report.py` | P1 验证报告：线上 `low_absorb` 完整规则回测。 | doc<br><sub>—</sub> | data/backtest |  |
 | `build_pd_consult_report.py` | 按「会诊过程与最终输出协议」生成专家团会诊结论报告（HTML）。 | doc<br><sub>—</sub> | — |  |
 | `build_pd_evidence.py` | 把 PD 专家团各成员的交接 JSON 合并为事实闸门可校验的证据包。 | doc<br><sub>—</sub> | — |  |
@@ -113,7 +114,7 @@
 | `dynamic_position.py` | 组合层动态仓位回测（P2-6）—— 把「固定仓位上限」改为「随市场状态动态调整」。 | code、doc<br><sub>scripts/selftest.py</sub> | data/backtest、data/news/backfill/ | ✓ |
 | `gen_scripts_index.py` | P2-3 `scripts/` 活性清单生成器（2026-10-04）。 | code、doc<br><sub>scripts/build_expert_advice_r6_report.py、scripts/build_expert_advice_r7_report.py</sub> | — | ✓ |
 | `live_today.py` | 盘中实盘操作建议：用实时快照评估「昨天选出的候选池」今天该怎么做。 | code、doc<br><sub>scripts/build_audit_report.py、scripts/build_expert_advice_r5_report.py</sub> | data/live | ✓ |
-| `measure_label_horizon_snr.py` | 标签期限信噪比剖面（只读研究工具，不参与选股链路）。 | code<br><sub>scripts/selftest.py</sub> | — | ✓ |
+| `measure_label_horizon_snr.py` | 标签期限信噪比剖面（只读研究工具，不参与选股链路）。 | code<br><sub>scripts/build_horizon_study_report.py、scripts/selftest.py</sub> | — | ✓ |
 | `member_audit.py` | 成分股口径审计（P0-A / P0-B，2026-10-01）—— 把「前视偏差」从标注变成量级。 | code、doc<br><sub>scripts/gen_scripts_index.py、scripts/overfit_test.py</sub> | — | ✓ |
 | `news_discovery_metrics.py` | P2-2 消息驱动的**题材发现**指标（信息类，**不参与选股排序**）。 | code、doc<br><sub>scripts/selftest.py</sub> | data/backtest、data/news | ✓ |
 | `optimize_buy_zone.py` | 买区几何寻优（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest、data/news/backfill/ | ✓ |

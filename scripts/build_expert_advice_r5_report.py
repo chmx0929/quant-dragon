@@ -160,7 +160,7 @@ def build() -> Path:
 <div class="sub">切入角度：**系统运行态** · 基准日 {DATE} · 与 Round 4（口径对比）不重叠</div>
 
 <h2>一、总览 <span class="en">summary</span></h2>
-<div class="note bad"><span class="t">本轮最要紧的两件事</span>
+<div class="note hot"><span class="t">本轮最要紧的两件事</span>
 ① **实盘检验记录（唯一的一份）没有冻结保护** —— <code>settlement.jsonl</code> 每次结算都
 <b>整体重写</b>，而已平仓的历史结果本应是不可改的事实（详见第二节）。<br>
 ② **流水线停了，没有任何人会知道** —— 心跳只有 <b>{n_runs} 次</b>运行记录，
@@ -175,7 +175,7 @@ Round 4 的 P0‑2 给 5 类派生物落了 <code>.fingerprint</code> 冻结（
 {'、'.join(frozen_kinds)}），但 <b>没有包含结算记录</b>。
 <code>scripts/settle_playbook.py:220</code> 的写法是：</div>
 <pre>SETTLE_FILE.write_text("\\n".join(lines) + "\\n", encoding="utf-8")</pre>
-<div class="note bad"><span class="t">后果</span>
+<div class="note hot"><span class="t">后果</span>
 文件后缀是 <code>.jsonl</code>（通常意味着 append-only），实际语义却是
 <b>「按 <code>playbook_date</code> 覆盖同一行」</b>。也就是说：<br>
 · 一条已经 <b>closed</b>（已平仓、已有真实盈亏）的记录，会在后续任何一次重跑中
@@ -199,7 +199,7 @@ Round 4 的 P0‑2 给 5 类派生物落了 <code>.fingerprint</code> 冻结（
 {'<b>—— 已超出</b>' if over_silence else '—— 尚未超出'}）：</div>
 <table><thead><tr><th>步骤</th><th>状态</th><th>时间</th><th>说明</th></tr></thead>
 <tbody>{step_rows or '<tr><td colspan="4">（无记录）</td></tr>'}</tbody></table>
-<div class="note bad"><span class="t">为什么现有的告警不够</span>
+<div class="note hot"><span class="t">为什么现有的告警不够</span>
 <code>daily_guard --check</code> 的三条判据（步骤无 fail / 必跑步骤齐全 / 未超静默阈值）
 方向都是对的，但**全部依赖有人来调用它**。而它自己被设计成由
 <b>同一个自动化</b>在结尾调用 —— 于是：<br>
@@ -223,7 +223,7 @@ Agent Mail 发给用户（连接器已连通，脚本本身无需改判据，只
 <code>scripts/smoke.py</code> 校验的是 <b>theme_pick ↔ playbook 之间的跨模块一致性</b>
 （题材集合、订单 ⊆ 推荐池、价位有序、确定性…）。<br>
 <b>两者都不检查「上游数据本身是否合理」</b> —— 而这正是本项目真出过的事故：</div>
-<div class="note bad"><span class="t">已知事故（daily_guard 自己的 docstring 记着）</span>
+<div class="note hot"><span class="t">已知事故（daily_guard 自己的 docstring 记着）</span>
 <code>ladder_20260930.json</code> 曾是一个 <b>0 涨停</b>的坏版本：
 文件存在、能 JSON 解析、字段齐全，<b>内容无效</b>。它一路穿过所有步骤，
 下游照常出报告。<br>
@@ -243,7 +243,7 @@ Agent Mail 发给用户（连接器已连通，脚本本身无需改判据，只
 冻结 sidecar 共 <b>{fp['total']} 份</b>，分布如下：</div>
 <table><thead><tr><th>目录</th><th>sidecar 数</th></tr></thead><tbody>{fp_rows or
     '<tr><td colspan="2">（无）</td></tr>'}</tbody></table>
-<div class="note bad"><span class="t">仍暴露在外的派生物</span>
+<div class="note hot"><span class="t">仍暴露在外的派生物</span>
 以下几类同样会随重跑变化、同样属于「已交付派生物」，但**未接冻结**：</div>
 <table><thead><tr><th>落点</th><th>写入处</th></tr></thead><tbody>{unfrozen_rows}</tbody></table>
 <div class="note good"><span class="t">修法</span>

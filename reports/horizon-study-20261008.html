@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>持有期（标签期限）维度研究 · 20260930</title>
+<style>
+:root{--bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;--line:#30363d;--fg:#e6edf3;
+--fg2:#8b949e;--fg3:#6e7681;--red:#f85149;--green:#3fb950;--amber:#d29922;
+--blue:#58a6ff;--purple:#bc8cff;--cyan:#39c5cf}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 28px 80px}
+header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px}
+.kicker{font-size:12px;letter-spacing:.18em;color:var(--amber);text-transform:uppercase;margin-bottom:10px;font-weight:600}
+h1{font-size:29px;font-weight:700;letter-spacing:-.5px;margin-bottom:12px}
+.sub{color:var(--fg2)}
+.meta{margin-top:16px;display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg3)}
+.meta b{color:var(--fg2);font-weight:500}
+h2{font-size:19px;font-weight:650;margin:48px 0 8px;padding-left:12px;border-left:3px solid var(--amber)}
+h2 .en{font-size:12px;color:var(--fg3);font-weight:400;margin-left:10px}
+.lead{color:var(--fg2);margin:10px 0 20px;padding-left:15px}
+h3{font-size:15px;font-weight:600;margin:26px 0 12px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card .k{font-size:11px;color:var(--fg3);letter-spacing:.1em;margin-bottom:8px}
+.card .v{font-size:25px;font-weight:700;font-family:"SF Mono",Consolas,monospace;letter-spacing:-1px}
+.card .d{font-size:12px;color:var(--fg2);margin-top:6px;line-height:1.6}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+th{background:var(--bg3);color:var(--fg2);font-weight:600;text-align:left;padding:10px 12px;
+border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid #21262d;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#161b22}
+.mono{font-family:"SF Mono",Consolas,monospace;font-size:11.5px}
+.num{text-align:right;font-family:"SF Mono",Consolas,monospace}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.p-ok{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.35)}
+.p-bad{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.35)}
+.p-warn{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.35)}
+.p-info{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.35)}
+.p-mute{background:rgba(110,118,129,.15);color:var(--fg2);border:1px solid var(--line)}
+.p-purple{background:rgba(188,140,255,.15);color:var(--purple);border:1px solid rgba(188,140,255,.35)}
+.note{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--blue);
+border-radius:8px;padding:14px 18px;margin:18px 0;color:var(--fg2);font-size:13px}
+.note.good{border-left-color:var(--green)}.note.warnc{border-left-color:var(--amber)}
+.note.hot{border-left-color:var(--red)}.note.purple{border-left-color:var(--purple)}
+.note b{color:var(--fg)}.note .t{display:block;color:var(--fg);font-weight:600;margin-bottom:6px}
+/* ── 行级高亮 + 页脚：历史报告脚本用到的类名，此前**未定义 ⇒ 静默无样式**。
+   2026-10-08 由 selftest 的 `★报告CSS` 闸门扫出（build_main_path_report /
+   build_news_backtest_report / build_expert_advice_r7_report）。
+   纯新增选择器，不改动任何既有规则；新代码建议改用主词汇（.note/.card/.lead 等）。 */
+tr.hl{background:rgba(88,166,255,.10)}
+tr.hl2{background:rgba(88,166,255,.05)}
+tr.bench{background:rgba(139,148,158,.08)}
+.foot{color:var(--fg3);font-size:12px}
+code{background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:"SF Mono",Consolas,monospace;
+font-size:11.5px;color:var(--cyan);border:1px solid var(--line)}
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);
+color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.hl-red{color:var(--red);font-weight:600}.hl-green{color:var(--green);font-weight:600}
+.hl-amber{color:var(--amber);font-weight:600}.hl-blue{color:var(--blue);font-weight:600}
+.hl-purple{color:var(--purple);font-weight:600}
+.chart{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px 12px 6px;margin:18px 0}
+.legend{display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg2);padding:0 8px 10px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+</style></head><body><div class="wrap">
+
+<h1>持有期（标签期限）维度研究</h1>
+<p class="lead">把 <code>max_hold</code> 从历史上的「120 / 250 两点」展开为八点网格 × 3 组屏障
+= <b>276</b> 个组合，再跑三档滚动样本外，检验「期限甜区」是否存在且可定位。</p>
+
+<div class="grid g4">
+  <div class="card"><div class="k">网格规模</div><div class="v">276</div>
+    <div class="d">23 几何 × 3 池 × 4 仓</div></div>
+  <div class="card"><div class="k">窗口</div><div class="v">666</div>
+    <div class="d">20240102 ~ 20260930 交易日</div></div>
+  <div class="card"><div class="k">基准（上证）</div><div class="v">+29.7%</div>
+    <div class="d">等权持有题材成分股 +15.9%</div></div>
+  <div class="card"><div class="k">期限是否生效</div>
+    <div class="v">28.0%</div>
+    <div class="d">h=120 时被期限强制平仓的交易占比</div></div>
+</div>
+
+<h2>一、结论</h2>
+<div class="note">
+  <p><b>1. 期限维度是「有效维度」，但它是高原、不是尖峰。</b>
+  在定稿屏障下，h=120 时仍有 <b>28.0%</b>
+  的交易是被持有期上限强制平仓的（h=5 时高达 95.8%）——
+  说明这个参数确实在起作用，不是空转。但相邻期限之间的收益跳变中位达
+  <b>26.72pp</b>、最大
+  <b>73.78pp</b>，远大于期限之间的系统性差异。</p>
+
+  <p><b>2. 短端（h ≤ 40）明确有害；h ≥ 60 是一个「平台」，且平台内部 h=90 略强于线上值 h=120。</b>
+  跨 36 个 (屏障,池,仓) 组合，Spearman(期限, 收益) 中位 <b>+0.601</b>、
+  均值 +0.463，其中 <b>92%</b> 为正。
+  各组「最优期限」分布集中在长端：5日×1、10日×1、20日×1、40日×2、60日×8、90日×7、120日×9、250日×7。
+  但第四节的两两矩阵显示，h=120 对 h=90 只有 <b>3/12</b>，
+  按平均胜率排序的榜首是 <b>h=90</b> —— <b>「线上是 120」不等于「120 最优」</b>。</p>
+
+  <p><b>3. 「甜区」在样本内根本定位不到 —— 而样本外的结论完全取决于窗口长度。</b>
+  这是本轮最重要的发现：用 <b>63 交易日</b> 的样本外窗口，得到的
+  「各窗最优期限」序列是 <code>10→120→10→10→120→10</code>（以短端为主），
+  看起来支持「短标签更好」；但把窗口拉到 <b>189 交易日</b>（足以覆盖 120 日持有期的一整轮），
+  同样的网格给出的序列变成 <code>120→120</code>，
+  冠军 OOS 分位也从 57.8% 改善到 <b>8.9%</b>（0=最好，50=随机）。
+  <b>⇒ 「短期限在样本外更优」是窗口长度与持有期不匹配造成的伪信号。</b></p>
+
+  <p><b>4. 但「择优选期限」本身没有预测力。</b>
+  协议 A 的 Spearman(IS 排名, OOS 排名) = <b>-0.152</b>；
+  滚动窗里<b>几乎每窗都换冠军</b>（6 窗 → 5 条不同配置，
+  但只有 3 个不同期限）。
+  所以「长端」在<b>方向</b>上被支持，但它<b>不可靠地优于 90 / 250</b> —— 差异在噪声量级内。</p>
+
+  <p><b>5. 与「信噪比拐点」的关系：两个信噪比必须分开说。</b>
+  横截面（选股）可预测性确实在 h≈40 见顶后崩掉（R² 上限只剩峰值的约 1/120），
+  但<b>时序</b>信噪比（横截面 mean ÷ std）却随 h <b>单调改善</b>（见第六节）。
+  组合层面的收益主要来自后者 —— 所以「拉长标签只会积累噪声」的正确含义是
+  <b>「别指望用长期标签选股」，而不是「持有期不能长」</b>。混淆两者就会得出 63 日窗那种反向结论。</p>
+</div>
+
+<h2>二、期限维度到底有没有生效</h2>
+<p class="d">如果 <code>max_hold</code> 几乎从不触发，那么它上面的「最优点」只能是噪声，
+扫期限就是白扫。先看绑定率（<code>by_reason.timeout_close</code> 占全部平仓的比例）。</p>
+<div class="chart"><div class="legend"><span><i style="background:#f09595"></i>5</span><span><i style="background:#e24b4a"></i>10</span><span><i style="background:#ef9f27"></i>20</span><span><i style="background:#fac775"></i>40</span><span><i style="background:#97c459"></i>60</span><span><i style="background:#5dcAA5"></i>90</span><span><i style="background:#378add"></i>120</span><span><i style="background:#7f77dd"></i>250</span></div><svg viewBox="0 0 1064 270" width="100%" style="display:block"><line x1="56" y1="218.0" x2="1046" y2="218.0" stroke="#21262d" stroke-width="1"/><text x="48" y="222.0" fill="#6e7681" font-size="10" text-anchor="end">0%</text><line x1="56" y1="170.0" x2="1046" y2="170.0" stroke="#21262d" stroke-width="1"/><text x="48" y="174.0" fill="#6e7681" font-size="10" text-anchor="end">27%</text><line x1="56" y1="122.0" x2="1046" y2="122.0" stroke="#21262d" stroke-width="1"/><text x="48" y="126.0" fill="#6e7681" font-size="10" text-anchor="end">54%</text><line x1="56" y1="74.0" x2="1046" y2="74.0" stroke="#21262d" stroke-width="1"/><text x="48" y="78.0" fill="#6e7681" font-size="10" text-anchor="end">80%</text><line x1="56" y1="26.0" x2="1046" y2="26.0" stroke="#21262d" stroke-width="1"/><text x="48" y="30.0" fill="#6e7681" font-size="10" text-anchor="end">107%</text><line x1="56" y1="218.0" x2="1046" y2="218.0" stroke="#484f58" stroke-width="1.2"/><rect x="130.7" y="46.6" width="62.0" height="171.4" fill="#f09595" opacity="0.85" rx="2"/><text x="161.7" y="39.6" fill="#8b949e" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">95.8</text><rect x="241.9" y="59.2" width="62.0" height="158.8" fill="#e24b4a" opacity="0.85" rx="2"/><text x="272.9" y="52.2" fill="#8b949e" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">88.8</text><rect x="353.1" y="76.2" width="62.0" height="141.8" fill="#ef9f27" opacity="0.85" rx="2"/><text x="384.1" y="69.2" fill="#8b949e" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">79.2</text><rect x="464.4" y="102.2" width="62.0" height="115.8" fill="#fac775" opacity="0.85" rx="2"/><text x="495.4" y="95.2" fill="#8b949e" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">64.7</text><rect x="575.6" y="143.4" width="62.0" height="74.6" fill="#97c459" opacity="0.85" rx="2"/><text x="606.6" y="136.4" fill="#8b949e" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">41.7</text><rect x="686.9" y="156.7" width="62.0" height="61.3" fill="#5dcAA5" opacity="0.85" rx="2"/><text x="717.9" y="149.7" fill="#8b949e" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">34.3</text><rect x="798.1" y="168.0" width="62.0" height="50.0" fill="#378add" opacity="0.85" rx="2"/><text x="829.1" y="161.0" fill="#8b949e" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">28.0</text><rect x="909.3" y="196.6" width="62.0" height="21.4" fill="#7f77dd" opacity="0.85" rx="2"/><text x="940.3" y="189.6" fill="#8b949e" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">11.9</text><text x="551.0" y="244" fill="#8b949e" font-size="11.5" text-anchor="middle">被持有期上限强制平仓的占比（生产配置 6.0/6.0·池1·仓10）</text></svg></div>
+<table><thead><tr><th>期限 h</th><th class="num">收益%</th><th class="num">回撤%</th>
+<th class="num">胜率%</th><th class="num">交易</th><th class="num">均持仓</th>
+<th class="num">止盈笔</th><th class="num">止损笔</th><th class="num">期限强平占比</th></tr></thead>
+<tbody><tr><td class='mono'>5</td><td class='num'>-7.47</td><td class='num'>35.33</td><td class='num'>45.7</td><td class='num'>1222</td><td class='num'>5.0</td><td class='num'>27</td><td class='num'>8</td><td class='num'><b>95.8%</b></td></tr><tr><td class='mono'>10</td><td class='num'>+44.98</td><td class='num'>33.94</td><td class='num'>46.5</td><td class='num'>649</td><td class='num'>9.5</td><td class='num'>41</td><td class='num'>10</td><td class='num'><b>88.8%</b></td></tr><tr><td class='mono'>20</td><td class='num'>-6.63</td><td class='num'>38.77</td><td class='num'>45.3</td><td class='num'>342</td><td class='num'>18.3</td><td class='num'>33</td><td class='num'>18</td><td class='num'><b>79.2%</b></td></tr><tr><td class='mono'>40</td><td class='num'>+38.02</td><td class='num'>29.69</td><td class='num'>44.7</td><td class='num'>190</td><td class='num'>32.2</td><td class='num'>37</td><td class='num'>8</td><td class='num'><b>64.7%</b></td></tr><tr><td class='mono'>60</td><td class='num'>+95.62</td><td class='num'>22.32</td><td class='num'>57.6</td><td class='num'>151</td><td class='num'>39.2</td><td class='num'>44</td><td class='num'>22</td><td class='num'><b>41.7%</b></td></tr><tr><td class='mono'>90</td><td class='num'>+53.43</td><td class='num'>21.35</td><td class='num'>59.3</td><td class='num'>108</td><td class='num'>53.3</td><td class='num'>39</td><td class='num'>19</td><td class='num'><b>34.3%</b></td></tr><tr><td class='mono'>120</td><td class='num'>+112.37</td><td class='num'>18.39</td><td class='num'>60.2</td><td class='num'>93</td><td class='num'>63.4</td><td class='num'>33</td><td class='num'>15</td><td class='num'><b>28.0%</b></td></tr><tr><td class='mono'>250</td><td class='num'>+88.13</td><td class='num'>19.48</td><td class='num'>71.6</td><td class='num'>67</td><td class='num'>84.9</td><td class='num'>32</td><td class='num'>13</td><td class='num'><b>11.9%</b></td></tr></tbody></table>
+<p class="d">口径：生产配置（定屏障 6.0/6.0 · 池 1 · 仓 10），全窗口 666 交易日。
+绑定率随期限上升而单调下降（95.8% → 11.9%）——
+这正是「短期限把交易在信号成熟前就砍掉」的直接证据。</p>
+
+<h2>三、期限的边际效应</h2>
+<p class="d">每组屏障下，跨 12 个 (池, 仓) 组合取<b>中位数</b>收益。
+中位数才是「这个期限是否稳健更好」的判据；单条配置的曲线在下面可以看出噪声有多大。　注：<b>4.5/5.0</b> 组缺 250 日一格（该组合在网格中未产出），按 7 点绘制。</p>
+<div class="chart"><div class="legend"><span><i style="background:#f09595"></i>5</span><span><i style="background:#e24b4a"></i>10</span><span><i style="background:#ef9f27"></i>20</span><span><i style="background:#fac775"></i>40</span><span><i style="background:#97c459"></i>60</span><span><i style="background:#5dcAA5"></i>90</span><span><i style="background:#378add"></i>120</span><span><i style="background:#7f77dd"></i>250</span></div><svg viewBox="0 0 1064 300" width="100%" style="display:block"><line x1="56" y1="248.0" x2="1046" y2="248.0" stroke="#21262d" stroke-width="1"/><text x="48" y="252.0" fill="#6e7681" font-size="10" text-anchor="end">-4%</text><line x1="56" y1="192.5" x2="1046" y2="192.5" stroke="#21262d" stroke-width="1"/><text x="48" y="196.5" fill="#6e7681" font-size="10" text-anchor="end">+7%</text><line x1="56" y1="137.0" x2="1046" y2="137.0" stroke="#21262d" stroke-width="1"/><text x="48" y="141.0" fill="#6e7681" font-size="10" text-anchor="end">+18%</text><line x1="56" y1="81.5" x2="1046" y2="81.5" stroke="#21262d" stroke-width="1"/><text x="48" y="85.5" fill="#6e7681" font-size="10" text-anchor="end">+30%</text><line x1="56" y1="26.0" x2="1046" y2="26.0" stroke="#21262d" stroke-width="1"/><text x="48" y="30.0" fill="#6e7681" font-size="10" text-anchor="end">+41%</text><line x1="56" y1="226.5" x2="1046" y2="226.5" stroke="#484f58" stroke-width="1.2"/><rect x="76.8" y="216.9" width="28.9" height="9.6" fill="#f09595" opacity="0.85" rx="2"/><text x="91.2" y="209.9" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+2.0</text><rect x="113.8" y="157.8" width="28.9" height="68.8" fill="#e24b4a" opacity="0.85" rx="2"/><text x="128.3" y="150.8" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+14.1</text><rect x="150.9" y="157.8" width="28.9" height="68.7" fill="#ef9f27" opacity="0.85" rx="2"/><text x="165.4" y="150.8" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+14.1</text><rect x="188.0" y="109.9" width="28.9" height="116.6" fill="#fac775" opacity="0.85" rx="2"/><text x="202.5" y="102.9" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+23.9</text><rect x="225.1" y="56.7" width="28.9" height="169.8" fill="#97c459" opacity="0.85" rx="2"/><text x="239.5" y="49.7" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+34.8</text><rect x="262.2" y="49.4" width="28.9" height="177.1" fill="#5dcAA5" opacity="0.85" rx="2"/><text x="276.6" y="42.4" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+36.3</text><rect x="299.2" y="99.4" width="28.9" height="127.2" fill="#378add" opacity="0.85" rx="2"/><text x="313.7" y="92.4" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+26.0</text><rect x="336.3" y="47.5" width="28.9" height="179.0" fill="#7f77dd" opacity="0.85" rx="2"/><text x="350.8" y="40.5" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+36.6</text><rect x="425.3" y="181.1" width="28.9" height="45.4" fill="#f09595" opacity="0.85" rx="2"/><text x="439.8" y="174.1" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+9.3</text><rect x="462.4" y="173.1" width="28.9" height="53.4" fill="#e24b4a" opacity="0.85" rx="2"/><text x="476.8" y="166.1" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+10.9</text><rect x="499.5" y="175.0" width="28.9" height="51.6" fill="#ef9f27" opacity="0.85" rx="2"/><text x="513.9" y="168.0" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+10.6</text><rect x="536.5" y="200.7" width="28.9" height="25.9" fill="#fac775" opacity="0.85" rx="2"/><text x="551.0" y="193.7" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+5.3</text><rect x="573.6" y="113.3" width="28.9" height="113.3" fill="#97c459" opacity="0.85" rx="2"/><text x="588.1" y="106.3" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+23.2</text><rect x="610.7" y="127.9" width="28.9" height="98.7" fill="#5dcAA5" opacity="0.85" rx="2"/><text x="625.2" y="120.9" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+20.2</text><rect x="647.8" y="124.3" width="28.9" height="102.2" fill="#378add" opacity="0.85" rx="2"/><text x="662.2" y="117.3" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+20.9</text><rect x="736.8" y="197.5" width="28.9" height="29.0" fill="#f09595" opacity="0.85" rx="2"/><text x="751.2" y="190.5" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+5.9</text><rect x="773.8" y="139.1" width="28.9" height="87.4" fill="#e24b4a" opacity="0.85" rx="2"/><text x="788.3" y="132.1" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+17.9</text><rect x="810.9" y="183.6" width="28.9" height="42.9" fill="#ef9f27" opacity="0.85" rx="2"/><text x="825.4" y="176.6" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+8.8</text><rect x="848.0" y="137.2" width="28.9" height="89.3" fill="#fac775" opacity="0.85" rx="2"/><text x="862.5" y="130.2" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+18.3</text><rect x="885.1" y="70.7" width="28.9" height="155.8" fill="#97c459" opacity="0.85" rx="2"/><text x="899.5" y="63.7" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+31.9</text><rect x="922.2" y="97.6" width="28.9" height="128.9" fill="#5dcAA5" opacity="0.85" rx="2"/><text x="936.6" y="90.6" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+26.4</text><rect x="959.2" y="87.4" width="28.9" height="139.1" fill="#378add" opacity="0.85" rx="2"/><text x="973.7" y="80.4" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+28.5</text><rect x="996.3" y="88.1" width="28.9" height="138.5" fill="#7f77dd" opacity="0.85" rx="2"/><text x="1010.8" y="81.1" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+28.3</text><text x="221.0" y="274" fill="#8b949e" font-size="11.5" text-anchor="middle">定稿 6.0/6.0</text><text x="551.0" y="274" fill="#8b949e" font-size="11.5" text-anchor="middle">4.5/5.0</text><text x="881.0" y="274" fill="#8b949e" font-size="11.5" text-anchor="middle">8.0/8.0</text></svg></div>
+<table><thead><tr><th>屏障</th><th>h</th><th class="num">收益中位%</th><th class="num">收益最好%</th>
+<th class="num">收益最差%</th><th class="num">回撤中位%</th><th class="num">胜率中位%</th>
+<th class="num">均持仓</th><th class="num">样本</th></tr></thead><tbody><tr><td>定稿 6.0/6.0</td><td class='mono'>5</td><td class='num'>+1.98</td><td class='num'>+43.08</td><td class='num'>-35.61</td><td class='num'>25.60</td><td class='num'>45.4</td><td class='num'>4.9</td><td class='num'>12</td></tr><tr><td>定稿 6.0/6.0</td><td class='mono'>10</td><td class='num'>+14.07</td><td class='num'>+49.38</td><td class='num'>-19.41</td><td class='num'>25.93</td><td class='num'>46.4</td><td class='num'>9.6</td><td class='num'>12</td></tr><tr><td>定稿 6.0/6.0</td><td class='mono'>20</td><td class='num'>+14.07</td><td class='num'>+29.28</td><td class='num'>-6.63</td><td class='num'>28.53</td><td class='num'>46.3</td><td class='num'>18.0</td><td class='num'>12</td></tr><tr><td>定稿 6.0/6.0</td><td class='mono'>40</td><td class='num'>+23.87</td><td class='num'>+64.54</td><td class='num'>+6.06</td><td class='num'>28.09</td><td class='num'>48.0</td><td class='num'>31.6</td><td class='num'>12</td></tr><tr><td>定稿 6.0/6.0</td><td class='mono'>60</td><td class='num'>+34.76</td><td class='num'>+95.62</td><td class='num'>+17.23</td><td class='num'>26.64</td><td class='num'>52.1</td><td class='num'>41.8</td><td class='num'>12</td></tr><tr><td>定稿 6.0/6.0</td><td class='mono'>90</td><td class='num'>+36.26</td><td class='num'>+110.02</td><td class='num'>+10.42</td><td class='num'>24.96</td><td class='num'>58.1</td><td class='num'>53.7</td><td class='num'>12</td></tr><tr><td>定稿 6.0/6.0</td><td class='mono'>120</td><td class='num'>+26.03</td><td class='num'>+112.37</td><td class='num'>+12.09</td><td class='num'>23.27</td><td class='num'>58.6</td><td class='num'>60.9</td><td class='num'>12</td></tr><tr><td>定稿 6.0/6.0</td><td class='mono'>250</td><td class='num'>+36.65</td><td class='num'>+88.13</td><td class='num'>+13.30</td><td class='num'>23.14</td><td class='num'>62.5</td><td class='num'>83.5</td><td class='num'>12</td></tr><tr><td>4.5/5.0</td><td class='mono'>5</td><td class='num'>+9.29</td><td class='num'>+44.44</td><td class='num'>-37.48</td><td class='num'>24.55</td><td class='num'>45.9</td><td class='num'>4.8</td><td class='num'>12</td></tr><tr><td>4.5/5.0</td><td class='mono'>10</td><td class='num'>+10.93</td><td class='num'>+28.02</td><td class='num'>-6.76</td><td class='num'>26.58</td><td class='num'>46.8</td><td class='num'>9.2</td><td class='num'>12</td></tr><tr><td>4.5/5.0</td><td class='mono'>20</td><td class='num'>+10.55</td><td class='num'>+25.67</td><td class='num'>+2.91</td><td class='num'>29.30</td><td class='num'>47.6</td><td class='num'>16.6</td><td class='num'>12</td></tr><tr><td>4.5/5.0</td><td class='mono'>40</td><td class='num'>+5.29</td><td class='num'>+49.53</td><td class='num'>-1.05</td><td class='num'>27.14</td><td class='num'>50.2</td><td class='num'>27.6</td><td class='num'>12</td></tr><tr><td>4.5/5.0</td><td class='mono'>60</td><td class='num'>+23.19</td><td class='num'>+54.06</td><td class='num'>-2.39</td><td class='num'>25.46</td><td class='num'>55.5</td><td class='num'>33.8</td><td class='num'>12</td></tr><tr><td>4.5/5.0</td><td class='mono'>90</td><td class='num'>+20.20</td><td class='num'>+44.72</td><td class='num'>+1.23</td><td class='num'>24.63</td><td class='num'>58.7</td><td class='num'>40.9</td><td class='num'>12</td></tr><tr><td>4.5/5.0</td><td class='mono'>120</td><td class='num'>+20.92</td><td class='num'>+114.87</td><td class='num'>+7.47</td><td class='num'>24.73</td><td class='num'>61.2</td><td class='num'>44.2</td><td class='num'>12</td></tr><tr><td>8.0/8.0</td><td class='mono'>5</td><td class='num'>+5.94</td><td class='num'>+37.59</td><td class='num'>-38.90</td><td class='num'>24.67</td><td class='num'>45.2</td><td class='num'>5.0</td><td class='num'>12</td></tr><tr><td>8.0/8.0</td><td class='mono'>10</td><td class='num'>+17.89</td><td class='num'>+41.44</td><td class='num'>+10.05</td><td class='num'>26.27</td><td class='num'>46.0</td><td class='num'>9.8</td><td class='num'>12</td></tr><tr><td>8.0/8.0</td><td class='mono'>20</td><td class='num'>+8.79</td><td class='num'>+64.99</td><td class='num'>-11.67</td><td class='num'>30.21</td><td class='num'>44.6</td><td class='num'>19.0</td><td class='num'>12</td></tr><tr><td>8.0/8.0</td><td class='mono'>40</td><td class='num'>+18.27</td><td class='num'>+43.99</td><td class='num'>+11.51</td><td class='num'>31.51</td><td class='num'>45.6</td><td class='num'>35.2</td><td class='num'>12</td></tr><tr><td>8.0/8.0</td><td class='mono'>60</td><td class='num'>+31.89</td><td class='num'>+58.25</td><td class='num'>+7.27</td><td class='num'>26.62</td><td class='num'>48.9</td><td class='num'>49.1</td><td class='num'>12</td></tr><tr><td>8.0/8.0</td><td class='mono'>90</td><td class='num'>+26.38</td><td class='num'>+57.95</td><td class='num'>+8.34</td><td class='num'>28.98</td><td class='num'>54.5</td><td class='num'>67.9</td><td class='num'>12</td></tr><tr><td>8.0/8.0</td><td class='mono'>120</td><td class='num'>+28.48</td><td class='num'>+46.01</td><td class='num'>+7.42</td><td class='num'>27.56</td><td class='num'>55.2</td><td class='num'>78.2</td><td class='num'>12</td></tr><tr><td>8.0/8.0</td><td class='mono'>250</td><td class='num'>+28.34</td><td class='num'>+67.57</td><td class='num'>-0.72</td><td class='num'>26.89</td><td class='num'>62.0</td><td class='num'>130.9</td><td class='num'>12</td></tr></tbody></table>
+
+<h2>四、有没有「尖峰甜区」</h2>
+<p class="d">在每个 (屏障, 池, 仓) 组合内部选出最优期限，看它落在哪里。</p>
+<table><thead><tr><th>期限 h</th><th class="num">当选最优次数</th><th class="num">占比</th></tr></thead>
+<tbody><tr><td class='mono'>5</td><td class='num'>1</td><td class='num'>3%</td></tr><tr><td class='mono'>10</td><td class='num'>1</td><td class='num'>3%</td></tr><tr><td class='mono'>20</td><td class='num'>1</td><td class='num'>3%</td></tr><tr><td class='mono'>40</td><td class='num'>2</td><td class='num'>6%</td></tr><tr><td class='mono'>60</td><td class='num'>8</td><td class='num'>22%</td></tr><tr><td class='mono'>90</td><td class='num'>7</td><td class='num'>19%</td></tr><tr><td class='mono'>120</td><td class='num'>9</td><td class='num'>25%</td></tr><tr><td class='mono'>250</td><td class='num'>7</td><td class='num'>19%</td></tr></tbody></table>
+<p class="d">共 36 个组合。分布横跨 5–250 日，
+<b>没有唯一尖峰</b>。</p>
+
+<h3>相邻期限之间的收益跳变（定稿屏障）</h3>
+<table><thead><tr><th>相邻期限</th><th class="num">跳变中位（pp）</th>
+<th class="num">跳变最大（pp）</th></tr></thead><tbody><tr><td class='mono'>5 → 10</td><td class='num'>26.72</td><td class='num'>73.78</td></tr><tr><td class='mono'>10 → 20</td><td class='num'>13.50</td><td class='num'>51.61</td></tr><tr><td class='mono'>20 → 40</td><td class='num'>16.48</td><td class='num'>47.76</td></tr><tr><td class='mono'>40 → 60</td><td class='num'>9.44</td><td class='num'>57.60</td></tr><tr><td class='mono'>60 → 90</td><td class='num'>14.77</td><td class='num'>53.33</td></tr><tr><td class='mono'>90 → 120</td><td class='num'>3.48</td><td class='num'>58.94</td></tr><tr><td class='mono'>120 → 250</td><td class='num'>16.59</td><td class='num'>66.08</td></tr></tbody></table>
+<p class="d">把持有期从同一组的 90 天改到 120 天，收益最多能差
+73.8pp —— 这个量级已经超过任何「甜区」应有的坡度。</p>
+
+<h3>全两两胜负矩阵（定稿屏障 6.0/6.0 的 12 个 (池, 仓) 组合）</h3>
+<table><thead><tr><th>战胜 →</th><th class='num'>h=5</th><th class='num'>h=10</th><th class='num'>h=20</th><th class='num'>h=40</th><th class='num'>h=60</th><th class='num'>h=90</th><th class='num'>h=120</th><th class='num'>h=250</th><th class='num'>平均胜率</th></tr></thead><tbody><tr><td class='mono'><b>h=5</b></td><td class='num' style='color:var(--fg3)'>—</td><td class='num' style='color:var(--green)'>3/12</td><td class='num' style='color:var(--green)'>4/12</td><td class='num' style='color:var(--green)'>3/12</td><td class='num' style='color:var(--green)'>2/12</td><td class='num' style='color:var(--green)'>0/12</td><td class='num' style='color:var(--green)'>1/12</td><td class='num' style='color:var(--green)'>3/12</td><td class='num'><b>19%</b></td></tr><tr><td class='mono'><b>h=10</b></td><td class='num' style='color:var(--red)'>9/12</td><td class='num' style='color:var(--fg3)'>—</td><td class='num' style='color:var(--red)'>8/12</td><td class='num' style='color:var(--fg2)'>6/12</td><td class='num' style='color:var(--green)'>1/12</td><td class='num' style='color:var(--green)'>3/12</td><td class='num' style='color:var(--green)'>2/12</td><td class='num' style='color:var(--green)'>2/12</td><td class='num'><b>37%</b></td></tr><tr><td class='mono'><b>h=20</b></td><td class='num' style='color:var(--red)'>8/12</td><td class='num' style='color:var(--green)'>4/12</td><td class='num' style='color:var(--fg3)'>—</td><td class='num' style='color:var(--green)'>3/12</td><td class='num' style='color:var(--green)'>1/12</td><td class='num' style='color:var(--green)'>2/12</td><td class='num' style='color:var(--green)'>2/12</td><td class='num' style='color:var(--green)'>1/12</td><td class='num'><b>25%</b></td></tr><tr><td class='mono'><b>h=40</b></td><td class='num' style='color:var(--red)'>9/12</td><td class='num' style='color:var(--fg2)'>6/12</td><td class='num' style='color:var(--red)'>9/12</td><td class='num' style='color:var(--fg3)'>—</td><td class='num' style='color:var(--green)'>3/12</td><td class='num' style='color:var(--green)'>2/12</td><td class='num' style='color:var(--green)'>4/12</td><td class='num' style='color:var(--fg2)'>5/12</td><td class='num'><b>45%</b></td></tr><tr><td class='mono'><b>h=60</b></td><td class='num' style='color:var(--red)'>10/12</td><td class='num' style='color:var(--red)'>11/12</td><td class='num' style='color:var(--red)'>11/12</td><td class='num' style='color:var(--red)'>9/12</td><td class='num' style='color:var(--fg3)'>—</td><td class='num' style='color:var(--fg2)'>6/12</td><td class='num' style='color:var(--fg2)'>6/12</td><td class='num' style='color:var(--fg2)'>7/12</td><td class='num'><b>71%</b></td></tr><tr><td class='mono'><b>h=90</b> ★</td><td class='num' style='color:var(--red)'>12/12</td><td class='num' style='color:var(--red)'>9/12</td><td class='num' style='color:var(--red)'>10/12</td><td class='num' style='color:var(--red)'>10/12</td><td class='num' style='color:var(--fg2)'>6/12</td><td class='num' style='color:var(--fg3)'>—</td><td class='num' style='color:var(--red)'>9/12</td><td class='num' style='color:var(--fg2)'>7/12</td><td class='num'><b>75%</b></td></tr><tr><td class='mono'><b>h=120</b></td><td class='num' style='color:var(--red)'>11/12</td><td class='num' style='color:var(--red)'>10/12</td><td class='num' style='color:var(--red)'>10/12</td><td class='num' style='color:var(--red)'>8/12</td><td class='num' style='color:var(--fg2)'>6/12</td><td class='num' style='color:var(--green)'>3/12</td><td class='num' style='color:var(--fg3)'>—</td><td class='num' style='color:var(--fg2)'>6/12</td><td class='num'><b>64%</b></td></tr><tr><td class='mono'><b>h=250</b></td><td class='num' style='color:var(--red)'>9/12</td><td class='num' style='color:var(--red)'>10/12</td><td class='num' style='color:var(--red)'>11/12</td><td class='num' style='color:var(--fg2)'>7/12</td><td class='num' style='color:var(--fg2)'>5/12</td><td class='num' style='color:var(--fg2)'>5/12</td><td class='num' style='color:var(--fg2)'>6/12</td><td class='num' style='color:var(--fg3)'>—</td><td class='num'><b>63%</b></td></tr></tbody></table>
+<p class="d">读法：行期限<b>严格跑赢</b>列期限的组合数（共 12 组）。<b>红 = 胜率 ≥60%，绿 = ≤40%</b>。
+按「平均胜率」排序，本屏障下最强的期限是 <b>h=90（平均胜率 75%）</b>。</p>
+<div class="note warnc">
+  <b>★ 必须交代的代价：线上定稿值 h=120 并不是这张表上的最强者。</b><br>
+  · h=120 对 h=90 只有 <b>3/12</b>（平均胜率 64% vs
+    h=90 的 75%）；<br>
+  · 中位收益也是 h=90（+36.26%）<b>高于</b> h=120（+26.03%）；
+    h=120 的优势只在<b>均值</b>上（+112.4% 的组内最好成绩把它拉起来）——
+    这是<b>右尾驱动</b>，不是稳健占优。<br>
+  <b>⇒ 结论只能是「h ≥ 60 构成一个平台，平台内部差异在噪声量级内」，不能宣称 120 是甜区，
+  更不能据此把线上值改到 90</b>（纪律 20 / 31）。
+</div>
+<h3>h=120（线上定稿值）与其余期限的逐个对比</h3>
+<table><thead><tr><th>对比</th><th class="num">120 胜 / 总数</th>
+<th class="num">胜率</th></tr></thead><tbody><tr><td class='mono'>h=120 vs h=20</td><td class='num'>10/12</td><td class='num'>83%</td></tr><tr><td class='mono'>h=120 vs h=40</td><td class='num'>8/12</td><td class='num'>67%</td></tr><tr><td class='mono'>h=120 vs h=60</td><td class='num'>6/12</td><td class='num'>50%</td></tr><tr><td class='mono'>h=120 vs h=90</td><td class='num'>3/12</td><td class='num'>25%</td></tr><tr><td class='mono'>h=120 vs h=250</td><td class='num'>6/12</td><td class='num'>50%</td></tr></tbody></table>
+<p class="d">同一组数据的另一种切法，便于与上文矩阵对照：h=120 对 h≤40 明确占优，
+但对 <b>h=60 / h=90 / h=250 都不占优</b>（h=90 一栏的胜率最低）。</p>
+
+<h2>五、样本外：窗口长度是决定性的</h2>
+<table><thead><tr><th>配置</th><th class="num">窗数</th>
+<th class="num">去重冠军<br>（整条配置）</th><th class="num">去重冠军<br>（期限）</th>
+<th class="num">冠军 OOS 分位均值</th>
+<th>各窗冠军期限</th><th>各窗 OOS 最优期限</th></tr></thead><tbody><tr><td><b>IS250/OOS63</b></td><td class='num'>6</td><td class='num'>5</td><td class='num'>3</td><td class='num'>57.8%</td><td class='mono'>120→120→90→120→60→120</td><td class='mono'>10→120→10→10→120→10</td></tr><tr><td><b>IS250/OOS126</b></td><td class='num'>3</td><td class='num'>3</td><td class='num'>3</td><td class='num'>21.1%</td><td class='mono'>120→90→60</td><td class='mono'>60→10→250</td></tr><tr><td><b>IS189/OOS189</b></td><td class='num'>2</td><td class='num'>2</td><td class='num'>1</td><td class='num'>8.9%</td><td class='mono'>120→120</td><td class='mono'>120→120</td></tr></tbody></table>
+<p class="d">OOS 分位：<b>0 = 最好，100 = 最差，无预测力期望 ≈ 50%</b>。
+两个「去重冠军」列的口径不同：前者数<b>整条配置</b>（含池 / 仓位，即 <code>unique_champs</code>），
+后者只数<b>期限</b> —— 6 个窗可以出 5 条不同配置却只有 3 个不同期限，两列并列不矛盾。</p>
+<p class="d"><b>协议 A（单次留出）刻意不列在表内</b>：它只由 <code>--is-days 250</code> 决定，
+与 OOS 窗口长度无关 ⇒ 三行必然完全相同。实测（本轮已自检）：IS 20240102~20250825、
+OOS 20250826~20260930，冠军 <code>tp4.5/stop5·120日|pool3|pos10</code>
+IS <b>+120.14%</b> → OOS <b>-2.62%</b>
+（分位 6.5%），Spearman(IS,OOS) = <b>-0.152</b> ——
+样本内冠军在样本外落到中位数以下，且排序相关性为负。</p>
+<div class="note warnc">
+  <b>★ 窗口长度混淆 —— 本轮最该记住的一条。</b><br>
+  同一份 276 组合网格、同一份资金曲线，只因切窗方式不同，
+  「样本外最优期限」就整体翻转（下表三行由上到下 OOS 窗口依次变长）：<br>
+  · <b>IS250/OOS63</b>（OOS 共 6 窗）：10、120、10、10、120、10<br>· <b>IS250/OOS126</b>（OOS 共 3 窗）：60、10、250<br>· <b>IS189/OOS189</b>（OOS 共 2 窗）：120、120<br>
+  原因是机械的：策略均持仓 5–85 日，
+  而 63 日窗<b>装不下 120 日持有期的一整轮</b>，窗口收益被未平仓持仓的市值波动主导 ⇒ 长期限策略被结构性低估。<br>
+  <b>⇒ 用样本外检验持有期这一类维度时，OOS 窗口必须 ≥ 持有期本身；否则结论的反向只是方法假象。</b>
+</div>
+
+<h2>六、与「信噪比拐点」的关系：两个信噪比</h2>
+<p class="d">横截面可预测性由 <code>measure_label_horizon_snr.py</code> 实测（信号固定为过去 20 日收益）。</p>
+<table><thead><tr><th>h（交易日）</th><th class="num">IC (s20)</th>
+<th class="num">IC（可交易）</th><th class="num">R² 上限</th><th class="num">横截面 std</th>
+<th class="num">横截面 mean</th><th class="num">std ÷ √h</th><th class="num">mean ÷ std</th></tr></thead>
+<tbody><tr><td class='mono'>1</td><td class='num'>-0.0403</td><td class='num'>-0.0481</td><td class='num'>0.0016</td><td class='num'>0.0247</td><td class='num'>0.0019</td><td class='num'>1.000</td><td class='num'>0.075</td></tr><tr><td class='mono'>5</td><td class='num'>-0.0631</td><td class='num'>-0.0607</td><td class='num'>0.0040</td><td class='num'>0.0580</td><td class='num'>0.0078</td><td class='num'>1.049</td><td class='num'>0.134</td></tr><tr><td class='mono'>20</td><td class='num'>-0.0924</td><td class='num'>-0.0832</td><td class='num'>0.0085</td><td class='num'>0.1207</td><td class='num'>0.0232</td><td class='num'>1.092</td><td class='num'>0.192</td></tr><tr><td class='mono'>40</td><td class='num'>-0.1101</td><td class='num'>-0.1005</td><td class='num'>0.0121</td><td class='num'>0.1810</td><td class='num'>0.0267</td><td class='num'>1.158</td><td class='num'>0.148</td></tr><tr><td class='mono'>60</td><td class='num'>-0.0807</td><td class='num'>-0.0709</td><td class='num'>0.0065</td><td class='num'>0.2160</td><td class='num'>0.0395</td><td class='num'>1.128</td><td class='num'>0.183</td></tr><tr><td class='mono'>90</td><td class='num'>-0.0274</td><td class='num'>-0.0202</td><td class='num'>0.0008</td><td class='num'>0.2819</td><td class='num'>0.0865</td><td class='num'>1.202</td><td class='num'>0.307</td></tr><tr><td class='mono'>120</td><td class='num'>-0.0090</td><td class='num'>-0.0003</td><td class='num'>0.0001</td><td class='num'>0.3519</td><td class='num'>0.1321</td><td class='num'>1.300</td><td class='num'>0.375</td></tr></tbody></table>
+<p class="d">池子 1517 只 × 424 个交易日；口径见
+<code>label_horizon_snr_20250102_20260930.json</code>。</p>
+<p class="d">读法：<b>IC 列（横截面选股）</b>在 h≈40 见顶后崩落，h=120 的 R² 上限只剩峰值的零头；
+而 <b>mean ÷ std 列（时序持有）</b>随 h <b>单调上升</b>。
+两个信噪比方向相反 ⇒ 持有期长短不能用横截面 IC 来论证。</p>
+
+<h2>七、已知局限（必须连着结论一起读）</h2>
+<div class="note warnc">
+  <ol>
+    <li><b>成分股前视偏差仍在</b>：池子用 <code>ths_member</code> 的<b>当前</b>成分（无 in_date / out_date）
+      ⇒ 有幸存者偏差 ⇒ <b>绝对收益一律不可信，只能读相对结论</b>（纪律 18）。</li>
+    <li><b>窗口数少，统计效力有限</b>：全窗口 666 交易日。
+      189 日窗只剩 <b>2</b> 个，方向性证据而非定论。</li>
+    <li><b>窗口边界换仓不连续</b>：切窗时假定无成本换仓。本策略均持仓
+      5–85 日，
+      影响比短线策略<b>更大</b>，且这正是第五节混淆的来源。</li>
+    <li><b>单一市场、单一区间</b>：20240102~20260930 期间基准
+      +29.7%，长端占优可能部分是<b>市场漂移</b>而非持有期本身的优势。</li>
+    <li><b>口径为纯量价</b>：题材来源 = 热门概念板块（<code>quant_only</code>），
+      未并入政策消息；线上是 <code>ladder ∪ 消息</code>，两者不完全同源。</li>
+    <li><b>本轮只改研究网格，未改任何线上参数</b>（纪律 31 策略冻结期）。报告里的
+      「更好」<b>不构成调参依据</b>，只回答「上限在哪、能不能定位」。</li>
+  </ol>
+</div>
+
+<p class="sub" style="margin-top:36px;border-top:1px solid var(--line);padding-top:16px">Quant-Dragon · 龙头战法系统 · 持有期（标签期限）维度研究 ·
+数据源 tushare Pro ｜ 生成 2026-10-08 22:18<br>
+本报告仅供研究，不构成投资建议，不承诺收益。</p>
+</div></body></html>
