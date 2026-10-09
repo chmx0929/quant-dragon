@@ -58,6 +58,7 @@
 
 - 报告：自包含 HTML → `reports/<name>-<YYYYMMDD>.html`，**必须带「已知局限」章节** + 「不构成投资建议」footer；脚本**复用** `build_portfolio_report.CSS/_svg`。
 - **对用户交「动作清单」**（买什么 / 什么价 / 止损止盈在哪 / 买多少 / 什么情况不买）→ `scripts/build_playbook.py` → `reports/playbook-<date>.html`。
+- ★ **盘中实时推荐**（`scripts/live_today.py` → `reports/live-action-<date>.html`）：其「买区」判定**带容差**（`live_today.py:175-188`）—— `px < 下沿×0.985` ⇒ 跌破·放弃；`px ≤ 上沿×1.005` ⇒ **仍算「在买区·可低吸」**；`≤ 上沿×1.03` ⇒ 等回踩；`> ×1.03` ⇒ 远离。⇒ 报价**略超上沿 / 略低下沿**都可能被判「在买区」，**汇报必须同时给出实际价与买区上下沿**（只说判定词会造成误解）。⚠️ 盘中判定对分钟级价格极敏感（实测同日 6 次快照「在买区」只数 **4→5→5→6→3→4**）⇒ **单次快照不可当「今日结论」**，必须报抓取时刻。
 - `--capital 0`（默认）= **不考虑本金**。⚠️ 此时 `orders.rows[].w_pct` **恒为 0**；并发上限判据在 `budget` 块（`over_max_pos`/`keep_n`/`keep_codes`/`drop_codes`）。**汇报必须说明「按止损距离升序取前 `budget.keep_n` 只，其余标『超并发上限·放弃』」。**
 - 出报告前跑 `check_freshness.py`；交付前 `present_files`；改模块后跑 `selftest.py`（**741 项**）+ `smoke.py --date <date>`（**32 项**）+ `gen_scripts_index.py --check`。
 - 计划书带「交付件溯源」块：`input_fingerprint` / `delivered_at`（**首次**交付）/ `restatements`。**重写次数 > 0 且用户已按早先那版下过单 ⇒ 以早先那版为准。**
