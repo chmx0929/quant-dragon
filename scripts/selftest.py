@@ -1814,6 +1814,7 @@ def _audit_round3_checks() -> None:
         "scripts/backtest_ab_tx.py": "20240101",
         "scripts/backtest_ab_v2.py": "20240101",
         "scripts/backtest_exec_reality.py": "20240101",
+        "scripts/backtest_feasible_gate.py": "20240101",
         "scripts/backtest_orderflow.py": "20240101",
         "scripts/backtest_plan_portfolio.py": "20240101",
         "scripts/backtest_portfolio.py": "20240101",
@@ -3242,6 +3243,67 @@ def _horizon_study_checks() -> None:
         "与 h=90、h=250 <b>基本打平</b>" not in _body)
 
 
+def _feasible_gate_checks() -> None:
+    """风险预算闸门（`feasible`）有效性研究的**结论级**断言（2026-10-09）。
+
+    为什么要有这组断言：这份报告的结论**极易被后来者一句话说反** ——
+      · 实测结论是「单笔维度有效、组合维度反而更差」。
+        若被改写成「过闸门组合收益更高」，就是把一个**昂贵的风控工具**
+        包装成**收益增强器**（纪律 20：不得只报最好的一头）。
+      · 「闸门是风险预算、不是收益预测」这条定性是 `levels.py` 自己写下的，
+        报告必须与之一致。
+    ★ 纪律 32：这里只锁**结构与文案必需项**，不锁任何随数据变化的数字。
+    """
+    import re as _re
+
+    _root = Path(__file__).resolve().parent.parent
+    _bt = _root / "scripts" / "backtest_feasible_gate.py"
+    _sc = _root / "scripts" / "build_feasible_gate_report.py"
+    chk("★闸门研究·对照实验脚本存在", _bt.exists())
+    chk("★闸门研究·报告脚本存在", _sc.exists())
+    if not (_bt.exists() and _sc.exists()):
+        return
+
+    _b = _bt.read_text(encoding="utf-8")
+    _s = _sc.read_text(encoding="utf-8")
+    chk("★闸门研究·声明「不改任何策略参数」（纪律 31 冻结期）",
+        "不改变任何策略参数" in _b)
+    chk("★闸门研究·闸门判据同源引用常量（不硬编码 30/10）",
+        "from quant.screen.levels import MAX_RISK_PCT, MIN_REWARD_PCT" in _b)
+    chk("★闸门研究·含分年稳健性检验（防「结论只在某一年成立」）",
+        "分年稳健性" in _b)
+    chk("★闸门研究·主口径用单笔而非组合总收益（避免资金利用率混淆）",
+        "单笔" in _b and "资金利用率" in _b)
+    chk("★闸门研究·报告必须交代代价（纪律 20）",
+        "必须交代的代价" in _s)
+
+    _reps = sorted((_root / "reports").glob("feasible-gate-*.html"))
+    chk("★闸门研究·交付件存在", bool(_reps), f"{len(_reps)} 份")
+    if not _reps:
+        return
+    _h = _reps[-1].read_text(encoding="utf-8")
+    _body = _re.sub(r"<style>.*?</style>", "", _h, flags=_re.S)
+    chk("★闸门研究·交付件含「已知局限」章节", "已知局限" in _body)
+    chk("★闸门研究·交付件含免责声明", "不构成投资建议" in _body)
+    chk("★闸门研究·交付件章节结构完整（8 个 h2 含局限）",
+        _body.count("<h2>") >= 8, f"{_body.count('<h2>')} 个 h2")
+    # ★ 防粉饰：不得把「组合总收益更高」写成闸门的功劳（实测反而更低）
+    chk("★闸门研究·不得声称「过闸门组合收益更高」（实测反而更低）",
+        "过闸门后组合总收益更高" not in _body)
+    chk("★闸门研究·必须写明闸门兑现在回撤与单笔质量上",
+        "风险预算" in _body and "回撤" in _body)
+
+
+def _short_horizon_checks() -> None:
+    import unittest
+    from tests import test_short_horizon
+    suite = unittest.defaultTestLoader.loadTestsFromModule(test_short_horizon)
+    result = unittest.TestResult()
+    suite.run(result)
+    chk("1–3日·日期/防泄漏/成交/费用行为回归", result.wasSuccessful(),
+        f"{result.testsRun} cases; {result.failures + result.errors}")
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
@@ -3256,7 +3318,8 @@ def main() -> int:
                _news_discovery_checks, _scripts_index_checks,
                _advice_r6_checks, _r6_fix_checks, _advice_r7_checks,
                _live_report_checks, _label_horizon_snr_checks, _report_css_checks,
-               _horizon_study_checks):
+               _horizon_study_checks, _feasible_gate_checks,
+               _short_horizon_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001
