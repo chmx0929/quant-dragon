@@ -1,0 +1,78 @@
+{
+  "member_id": "smart-money-tracker",
+  "status": "blocked",
+  "data_gate": "CLOSED",
+  "auth_status": "failed",
+  "block_reason": "PandaData 网关业务接口全部返回真实错误原文：{\"code\":\"200103\",\"message\":\"API访问权限不足\",\"request_id\":\"69293250-59ee-40ec-a532-d3c71e5b066b\"}（timestamp 1791511216700）。注：auth_status 工具本身返回 ok:true、auth_enabled:true、username 8618353151127、pandadata_token_expires_in 651509、reauth_required:false、data_mode:gateway，即 OAuth 会话/登录层有效；失败发生在网关的数据访问授权层（200103 权限不足），非登录层。故 auth_status 字段按会诊口径记为 failed（数据访问认证不可用）。",
+  "calls": [
+    {
+      "evidence_id": "smart-money-tracker-CALL-01",
+      "method": "get_last_trade_date",
+      "params": {"exchange": "SH"},
+      "status": "failed",
+      "row_count": 0,
+      "date_range": "not_returned",
+      "fields": [],
+      "retry_count": 2,
+      "error": "{\"code\":\"200103\",\"message\":\"API访问权限不足\"}"
+    },
+    {
+      "evidence_id": "smart-money-tracker-CALL-02",
+      "method": "get_lhb_list",
+      "params": {"start_date": "2026-09-01", "end_date": "2026-10-08"},
+      "status": "failed",
+      "row_count": 0,
+      "date_range": "not_returned",
+      "fields": [],
+      "retry_count": 2,
+      "error": "{\"code\":\"200103\",\"message\":\"API访问权限不足\"}"
+    },
+    {
+      "evidence_id": "smart-money-tracker-CALL-03",
+      "method": "get_margin",
+      "params": {"start_date": "2026-09-01", "end_date": "2026-10-08"},
+      "status": "failed",
+      "row_count": 0,
+      "date_range": "not_returned",
+      "fields": [],
+      "retry_count": 2,
+      "error": "{\"code\":\"200103\",\"message\":\"API访问权限不足\"}"
+    },
+    {
+      "evidence_id": "smart-money-tracker-CALL-04",
+      "method": "get_hsgt_hold",
+      "params": {"start_date": "2026-09-01", "end_date": "2026-10-08"},
+      "status": "failed",
+      "row_count": 0,
+      "date_range": "not_returned",
+      "fields": [],
+      "retry_count": 2,
+      "error": "{\"code\":\"200103\",\"message\":\"API访问权限不足\"}"
+    },
+    {
+      "evidence_id": "smart-money-tracker-CALL-05",
+      "method": "get_block_trade",
+      "params": {"start_date": "2026-09-01", "end_date": "2026-10-08"},
+      "status": "failed",
+      "row_count": 0,
+      "date_range": "not_returned",
+      "fields": [],
+      "retry_count": 2,
+      "error": "{\"code\":\"200103\",\"message\":\"API访问权限不足\"}"
+    }
+  ],
+  "claims": [],
+  "risks": [
+    "网关数据访问授权被拒（200103），本成员无法取得龙虎榜/两融/北向/大宗任一维度真实数据，任何资金画像或合力/分歧结论均无法建立。"
+  ],
+  "data_gaps": [
+    "get_last_trade_date：无法解析最近完成交易日，基准日 20260808/20261008 等无法由数据确认。",
+    "get_lhb_list：无龙虎榜事件与席位数据。",
+    "get_margin：无融资融券余额与融资买入数据。",
+    "get_hsgt_hold：无北向持股数据。",
+    "get_block_trade：无大宗交易折溢价数据。"
+  ],
+  "needs_review": [
+    "需主理人确认 PandaData 网关套餐是否包含上述业务方法的数据访问权限；恢复授权后本成员须重跑最低方法集。"
+  ]
+}

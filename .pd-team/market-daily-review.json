@@ -1,0 +1,36 @@
+{
+  "member_id": "market-daily-review",
+  "status": "blocked",
+  "data_gate": "CLOSED",
+  "auth_status": "failed",
+  "block_reason": "PandaData Connector 的 MCP OAuth 会话有效（mcp__pandadata__auth_status 返回 ok:true, auth_enabled:true, data_mode:gateway, reauth_required:false），但全部 13 个必需业务接口经 call_pandadata 调用均返回网关错误：{\"code\":\"200103\",\"message\":\"API访问权限不足\"}。每个接口已尝试 2 次（初始一次 + 放宽日期窗口/增删非必填条件后重试一次），返回完全一致，属权限层拦截而非空结果，故无法取得任何行情、估值、宽度、涨跌停、行业概念、龙虎榜、大宗交易、两融、北向持仓数据。基准交易日 20261008 未能通过 get_last_trade_date / get_trade_cal 核验。",
+  "calls": [
+    {"evidence_id": "market-daily-review-CALL-01", "method": "get_last_trade_date", "params": {"exchange": "SH"}, "status": "failed", "row_count": 0, "date_range": "not_returned", "fields": [], "retry_count": 2, "error": "code 200103 API访问权限不足"},
+    {"evidence_id": "market-daily-review-CALL-02", "method": "get_trade_cal", "params": {"start_date": "20260101", "end_date": "20261008"}, "status": "failed", "row_count": 0, "date_range": "not_returned", "fields": [], "retry_count": 2, "error": "code 200103 API访问权限不足"},
+    {"evidence_id": "market-daily-review-CALL-03", "method": "get_trade_list", "params": {"date": "20261008", "exchange": "SH"}, "status": "failed", "row_count": 0, "date_range": "not_returned", "fields": [], "retry_count": 2, "error": "code 200103 API访问权限不足"},
+    {"evidence_id": "market-daily-review-CALL-04", "method": "get_index_daily", "params": {"start_date": "20260901", "end_date": "20261008", "symbol": "000001.SH"}, "status": "failed", "row_count": 0, "date_range": "not_returned", "fields": [], "retry_count": 2, "error": "code 200103 API访问权限不足"},
+    {"evidence_id": "market-daily-review-CALL-05", "method": "get_index_indicator", "params": {"start_date": "20260101", "end_date": "20261008", "symbol": "000001.SH"}, "status": "failed", "row_count": 0, "date_range": "not_returned", "fields": [], "retry_count": 2, "error": "code 200103 API访问权限不足"},
+    {"evidence_id": "market-daily-review-CALL-06", "method": "get_stock_daily", "params": {"start_date": "20260901", "end_date": "20261008"}, "status": "failed", "row_count": 0, "date_range": "not_returned", "fields": [], "retry_count": 2, "error": "code 200103 API访问权限不足"},
+    {"evidence_id": "market-daily-review-CALL-07", "method": "get_concept_list", "params": {}, "status": "failed", "row_count": 0, "date_range": "not_returned", "fields": [], "retry_count": 2, "error": "code 200103 API访问权限不足"},
+    {"evidence_id": "market-daily-review-CALL-08", "method": "get_concept_constituents", "params": {"concept": "半导体"}, "status": "failed", "row_count": 0, "date_range": "not_returned", "fields": [], "retry_count": 2, "error": "code 200103 API访问权限不足"},
+    {"evidence_id": "market-daily-review-CALL-09", "method": "get_lhb_list", "params": {"start_date": "20260101", "end_date": "20261008"}, "status": "failed", "row_count": 0, "date_range": "not_returned", "fields": [], "retry_count": 2, "error": "code 200103 API访问权限不足"},
+    {"evidence_id": "market-daily-review-CALL-10", "method": "get_lhb_detail", "params": {"start_date": "20260101", "end_date": "20261008"}, "status": "failed", "row_count": 0, "date_range": "not_returned", "fields": [], "retry_count": 2, "error": "code 200103 API访问权限不足"},
+    {"evidence_id": "market-daily-review-CALL-11", "method": "get_block_trade", "params": {"start_date": "20260101", "end_date": "20261008"}, "status": "failed", "row_count": 0, "date_range": "not_returned", "fields": [], "retry_count": 2, "error": "code 200103 API访问权限不足"},
+    {"evidence_id": "market-daily-review-CALL-12", "method": "get_margin", "params": {"start_date": "20260101", "end_date": "20261008"}, "status": "failed", "row_count": 0, "date_range": "not_returned", "fields": [], "retry_count": 2, "error": "code 200103 API访问权限不足"},
+    {"evidence_id": "market-daily-review-CALL-13", "method": "get_hsgt_hold", "params": {"start_date": "20260101", "end_date": "20261008"}, "status": "failed", "row_count": 0, "date_range": "not_returned", "fields": [], "retry_count": 2, "error": "code 200103 API访问权限不足"}
+  ],
+  "claims": [],
+  "risks": [
+    "本成员无法产出任何 A 股复盘数据型结论：指数表现与估值、市场宽度、涨跌停情绪、行业与概念、龙虎榜、大宗交易、两融、北向持仓均无本轮真实数据支撑。",
+    "基准交易日 20261008 的交易日属性未经 get_last_trade_date / get_trade_cal 核验，日期本身未获数据确认。",
+    "团队层面若继续基于其他成员的输出形成当前行情/题材/候选结论，将缺少本成员（A股每日复盘）的行情与资金事实交叉验证。"
+  ],
+  "data_gaps": [
+    "PandaData 网关业务接口整体不可用（权限层 200103），非单一接口或参数问题，属账号套餐/授权范围问题。",
+    "全部 13 个最小必需接口均无返回，日期范围与字段列表均无法记录。"
+  ],
+  "needs_review": [
+    "请主理人核查 PandaData 账号（username: 8618353151127）的 API 访问权限/套餐是否覆盖 get_* 行情数据接口；权限恢复后需重新执行本成员路由。",
+    "在权限恢复前，任何声称覆盖指数、宽度、龙虎榜、两融、北向的最终结论都应视为证据不足。"
+  ]
+}

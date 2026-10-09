@@ -1,0 +1,123 @@
+{
+  "member_id": "a-share-market-risk-radar",
+  "status": "blocked",
+  "data_gate": "CLOSED",
+  "auth_status": "success",
+  "block_reason": "PandaData 网关对全部 7 个必需业务接口返回 code=200103 message=API访问权限不足。auth_status 报告 ok=true, auth_enabled=true, data_mode=gateway, reauth_required=false, 但所有 call_pandadata 业务调用被网关权限拒绝。原始错误摘要: {\"ok\":false,\"error\":\"Pandadata gateway returned an error\",\"gateway\":{\"code\":\"200103\",\"message\":\"API访问权限不足\"}}。无任何业务数据返回，DATA_GATE 保持 CLOSED，不输出任何市场事实、红黄绿判断或风险共振结论。",
+  "calls": [
+    {
+      "evidence_id": "a-share-market-risk-radar-CALL-01",
+      "method": "get_last_trade_date",
+      "params": {},
+      "status": "failed",
+      "row_count": 0,
+      "date_range": "not_returned",
+      "fields": [],
+      "retry_count": 2,
+      "error_code": "200103",
+      "error_message": "API访问权限不足"
+    },
+    {
+      "evidence_id": "a-share-market-risk-radar-CALL-02",
+      "method": "get_margin",
+      "params": {"start_date": "20260901", "end_date": "20261008"},
+      "status": "failed",
+      "row_count": 0,
+      "date_range": "not_returned",
+      "fields": [],
+      "retry_count": 2,
+      "error_code": "200103",
+      "error_message": "API访问权限不足"
+    },
+    {
+      "evidence_id": "a-share-market-risk-radar-CALL-03",
+      "method": "get_hsgt_hold",
+      "params": {"start_date": "20260901", "end_date": "20261008"},
+      "status": "failed",
+      "row_count": 0,
+      "date_range": "not_returned",
+      "fields": [],
+      "retry_count": 2,
+      "error_code": "200103",
+      "error_message": "API访问权限不足"
+    },
+    {
+      "evidence_id": "a-share-market-risk-radar-CALL-04",
+      "method": "get_lhb_list",
+      "params": {"start_date": "20260925", "end_date": "20261008"},
+      "status": "failed",
+      "row_count": 0,
+      "date_range": "not_returned",
+      "fields": [],
+      "retry_count": 2,
+      "error_code": "200103",
+      "error_message": "API访问权限不足"
+    },
+    {
+      "evidence_id": "a-share-market-risk-radar-CALL-05",
+      "method": "get_concept_list",
+      "params": {},
+      "status": "failed",
+      "row_count": 0,
+      "date_range": "not_returned",
+      "fields": [],
+      "retry_count": 2,
+      "error_code": "200103",
+      "error_message": "API访问权限不足"
+    },
+    {
+      "evidence_id": "a-share-market-risk-radar-CALL-06",
+      "method": "get_concept_constituents",
+      "params": {"date": "20261008"},
+      "status": "failed",
+      "row_count": 0,
+      "date_range": "not_returned",
+      "fields": [],
+      "retry_count": 2,
+      "error_code": "200103",
+      "error_message": "API访问权限不足"
+    },
+    {
+      "evidence_id": "a-share-market-risk-radar-CALL-07",
+      "method": "get_index_daily",
+      "params": {"symbol": "000001.SH", "start_date": "20260901", "end_date": "20261008"},
+      "status": "failed",
+      "row_count": 0,
+      "date_range": "not_returned",
+      "fields": [],
+      "retry_count": 2,
+      "error_code": "200103",
+      "error_message": "API访问权限不足"
+    }
+  ],
+  "claims": [],
+  "risks": [
+    "PandaData 网关权限不足（200103），本成员无法提供任何 A 股宏观/指数/资金/题材/波动率事实，A股风险红绿灯无法点亮任何维度。",
+    "在 data_gate=CLOSED 条件下任何红黄绿判断、风险共振描述或候选筛选都会违反数据闸门，故一律不输出。"
+  ],
+  "data_gaps": [
+    "get_last_trade_date：最新交易日未知（网关权限不足）",
+    "get_margin：融资融券余额/融资买入额未知",
+    "get_hsgt_hold：沪深股通持股未知",
+    "get_lhb_list：龙虎榜个股与异动未知",
+    "get_concept_list：概念列表未知",
+    "get_concept_constituents：概念成分股未知",
+    "get_index_daily：指数行情与成交额未知",
+    "get_index_indicator / get_option_underlying_volatility / 宏观接口（get_macro_ci/pi/pm/fi/mb/ir）：未获授权，波动率与宏观维度只能记为未知"
+  ],
+  "needs_review": [
+    "请主理人与数据源管理员确认 pandadata 套餐是否包含上述 7 个必需业务接口的访问权限；权限恢复后本成员可重新执行完整红绿灯扫描。",
+    "本成员不采信未经验证的口头网关状态，结论仅基于本轮 7 次真实 call_pandadata 返回。"
+  ],
+  "data_gate_receipt": [
+    {"接口": "get_last_trade_date", "实际参数": "{}", "状态": "权限不足", "行数": 0, "数据日期范围": "not_returned", "关键字段": "无"},
+    {"接口": "get_margin", "实际参数": "start_date=20260901,end_date=20261008", "状态": "权限不足", "行数": 0, "数据日期范围": "not_returned", "关键字段": "无"},
+    {"接口": "get_hsgt_hold", "实际参数": "start_date=20260901,end_date=20261008", "状态": "权限不足", "行数": 0, "数据日期范围": "not_returned", "关键字段": "无"},
+    {"接口": "get_lhb_list", "实际参数": "start_date=20260925,end_date=20261008", "状态": "权限不足", "行数": 0, "数据日期范围": "not_returned", "关键字段": "无"},
+    {"接口": "get_concept_list", "实际参数": "{}", "状态": "权限不足", "行数": 0, "数据日期范围": "not_returned", "关键字段": "无"},
+    {"接口": "get_concept_constituents", "实际参数": "date=20261008", "状态": "权限不足", "行数": 0, "数据日期范围": "not_returned", "关键字段": "无"},
+    {"接口": "get_index_daily", "实际参数": "symbol=000001.SH,start_date=20260901,end_date=20261008", "状态": "权限不足", "行数": 0, "数据日期范围": "not_returned", "关键字段": "无"}
+  ],
+  "generated_at": "2026-10-09",
+  "baseline_trade_date": "20261008"
+}

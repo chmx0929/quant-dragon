@@ -1,0 +1,882 @@
+{
+  "schema_version": "pd-team-evidence/1",
+  "user_request": "结合实时行情，再次进行推荐",
+  "task_type": "candidate_shortlist",
+  "data_required": true,
+  "final_status": "evidence_insufficient",
+  "member_reports": [
+    {
+      "member_id": "a-share-market-risk-radar",
+      "status": "blocked",
+      "data_gate": "CLOSED",
+      "auth_status": "success",
+      "block_reason": "PandaData 网关对全部 7 个必需业务接口返回 code=200103 message=API访问权限不足。auth_status 报告 ok=true, auth_enabled=true, data_mode=gateway, reauth_required=false, 但所有 call_pandadata 业务调用被网关权限拒绝。原始错误摘要: {\"ok\":false,\"error\":\"Pandadata gateway returned an error\",\"gateway\":{\"code\":\"200103\",\"message\":\"API访问权限不足\"}}。无任何业务数据返回，DATA_GATE 保持 CLOSED，不输出任何市场事实、红黄绿判断或风险共振结论。",
+      "calls": [
+        {
+          "evidence_id": "a-share-market-risk-radar-CALL-01",
+          "method": "get_last_trade_date",
+          "params": {},
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error_code": "200103",
+          "error_message": "API访问权限不足"
+        },
+        {
+          "evidence_id": "a-share-market-risk-radar-CALL-02",
+          "method": "get_margin",
+          "params": {
+            "start_date": "20260901",
+            "end_date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error_code": "200103",
+          "error_message": "API访问权限不足"
+        },
+        {
+          "evidence_id": "a-share-market-risk-radar-CALL-03",
+          "method": "get_hsgt_hold",
+          "params": {
+            "start_date": "20260901",
+            "end_date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error_code": "200103",
+          "error_message": "API访问权限不足"
+        },
+        {
+          "evidence_id": "a-share-market-risk-radar-CALL-04",
+          "method": "get_lhb_list",
+          "params": {
+            "start_date": "20260925",
+            "end_date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error_code": "200103",
+          "error_message": "API访问权限不足"
+        },
+        {
+          "evidence_id": "a-share-market-risk-radar-CALL-05",
+          "method": "get_concept_list",
+          "params": {},
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error_code": "200103",
+          "error_message": "API访问权限不足"
+        },
+        {
+          "evidence_id": "a-share-market-risk-radar-CALL-06",
+          "method": "get_concept_constituents",
+          "params": {
+            "date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error_code": "200103",
+          "error_message": "API访问权限不足"
+        },
+        {
+          "evidence_id": "a-share-market-risk-radar-CALL-07",
+          "method": "get_index_daily",
+          "params": {
+            "symbol": "000001.SH",
+            "start_date": "20260901",
+            "end_date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error_code": "200103",
+          "error_message": "API访问权限不足"
+        }
+      ],
+      "claims": [],
+      "risks": [
+        "PandaData 网关权限不足（200103），本成员无法提供任何 A 股宏观/指数/资金/题材/波动率事实，A股风险红绿灯无法点亮任何维度。",
+        "在 data_gate=CLOSED 条件下任何红黄绿判断、风险共振描述或候选筛选都会违反数据闸门，故一律不输出。"
+      ],
+      "data_gaps": [
+        "get_last_trade_date：最新交易日未知（网关权限不足）",
+        "get_margin：融资融券余额/融资买入额未知",
+        "get_hsgt_hold：沪深股通持股未知",
+        "get_lhb_list：龙虎榜个股与异动未知",
+        "get_concept_list：概念列表未知",
+        "get_concept_constituents：概念成分股未知",
+        "get_index_daily：指数行情与成交额未知",
+        "get_index_indicator / get_option_underlying_volatility / 宏观接口（get_macro_ci/pi/pm/fi/mb/ir）：未获授权，波动率与宏观维度只能记为未知"
+      ],
+      "needs_review": [
+        "请主理人与数据源管理员确认 pandadata 套餐是否包含上述 7 个必需业务接口的访问权限；权限恢复后本成员可重新执行完整红绿灯扫描。",
+        "本成员不采信未经验证的口头网关状态，结论仅基于本轮 7 次真实 call_pandadata 返回。"
+      ],
+      "data_gate_receipt": [
+        {
+          "接口": "get_last_trade_date",
+          "实际参数": "{}",
+          "状态": "权限不足",
+          "行数": 0,
+          "数据日期范围": "not_returned",
+          "关键字段": "无"
+        },
+        {
+          "接口": "get_margin",
+          "实际参数": "start_date=20260901,end_date=20261008",
+          "状态": "权限不足",
+          "行数": 0,
+          "数据日期范围": "not_returned",
+          "关键字段": "无"
+        },
+        {
+          "接口": "get_hsgt_hold",
+          "实际参数": "start_date=20260901,end_date=20261008",
+          "状态": "权限不足",
+          "行数": 0,
+          "数据日期范围": "not_returned",
+          "关键字段": "无"
+        },
+        {
+          "接口": "get_lhb_list",
+          "实际参数": "start_date=20260925,end_date=20261008",
+          "状态": "权限不足",
+          "行数": 0,
+          "数据日期范围": "not_returned",
+          "关键字段": "无"
+        },
+        {
+          "接口": "get_concept_list",
+          "实际参数": "{}",
+          "状态": "权限不足",
+          "行数": 0,
+          "数据日期范围": "not_returned",
+          "关键字段": "无"
+        },
+        {
+          "接口": "get_concept_constituents",
+          "实际参数": "date=20261008",
+          "状态": "权限不足",
+          "行数": 0,
+          "数据日期范围": "not_returned",
+          "关键字段": "无"
+        },
+        {
+          "接口": "get_index_daily",
+          "实际参数": "symbol=000001.SH,start_date=20260901,end_date=20261008",
+          "状态": "权限不足",
+          "行数": 0,
+          "数据日期范围": "not_returned",
+          "关键字段": "无"
+        }
+      ],
+      "generated_at": "2026-10-09",
+      "baseline_trade_date": "20261008"
+    },
+    {
+      "member_id": "concept-rotation",
+      "status": "blocked",
+      "data_gate": "CLOSED",
+      "auth_status": "failed",
+      "block_reason": "Pandadata 网关业务接口全部拒绝：认证会话有效（auth_status 返回 ok:true, data_mode=gateway, reauth_required=false），但每次业务调用均返回 gateway.code=200103, message=\"API访问权限不足\"。已逐一实测必需方法 get_last_trade_date / get_concept_list / get_concept_constituents / get_stock_daily，每个方法失败重试2次，8次业务调用全部返回同一 200103 权限错误，无任何真实数据行返回。示例：request_id=4b83b6a2-c9fe-4f88-8778-df6407c4acf4 (get_last_trade_date)。因此无法获取基准交易日、概念列表、概念成分、个股日线，概念轮动排名无法计算。",
+      "calls": [
+        {
+          "evidence_id": "concept-rotation-CALL-01",
+          "method": "get_last_trade_date",
+          "params": {
+            "exchange": "SH"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 0,
+          "error": "code 200103 API访问权限不足",
+          "request_id": "4b83b6a2-c9fe-4f88-8778-df6407c4acf4"
+        },
+        {
+          "evidence_id": "concept-rotation-CALL-02",
+          "method": "get_last_trade_date",
+          "params": {
+            "exchange": "SH"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 1,
+          "error": "code 200103 API访问权限不足",
+          "request_id": "7352e7de-a266-4eec-859f-6b3593603c8d"
+        },
+        {
+          "evidence_id": "concept-rotation-CALL-03",
+          "method": "get_concept_list",
+          "params": {},
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 0,
+          "error": "code 200103 API访问权限不足",
+          "request_id": "46120767-aadd-436e-b717-2b64ed7fa842"
+        },
+        {
+          "evidence_id": "concept-rotation-CALL-04",
+          "method": "get_concept_constituents",
+          "params": {
+            "concept": "英伟达概念",
+            "date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 0,
+          "error": "code 200103 API访问权限不足",
+          "request_id": "0c04a6b4-0bc7-43a7-9238-a59e3cb14aae"
+        },
+        {
+          "evidence_id": "concept-rotation-CALL-05",
+          "method": "get_stock_daily",
+          "params": {
+            "symbol": "000001.SZ",
+            "start_date": "20260924",
+            "end_date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 0,
+          "error": "code 200103 API访问权限不足",
+          "request_id": "08ab290c-f018-4621-ac2a-87bfd215c4ce"
+        },
+        {
+          "evidence_id": "concept-rotation-CALL-06",
+          "method": "get_concept_list",
+          "params": {
+            "start_date": "20260101",
+            "end_date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 1,
+          "error": "code 200103 API访问权限不足",
+          "request_id": "8bd3b283-5cd8-4ca4-95cf-c2f8b636a1fc"
+        },
+        {
+          "evidence_id": "concept-rotation-CALL-07",
+          "method": "get_concept_constituents",
+          "params": {
+            "concept": "人工智能",
+            "date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 1,
+          "error": "code 200103 API访问权限不足",
+          "request_id": "a40f4b1b-48b7-41fe-a3d2-286625f5351d"
+        },
+        {
+          "evidence_id": "concept-rotation-CALL-08",
+          "method": "get_stock_daily",
+          "params": {
+            "symbol": "600000.SH",
+            "start_date": "20260901",
+            "end_date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 1,
+          "error": "code 200103 API访问权限不足",
+          "request_id": "e6283dfc-6659-48b3-bed1-1f6490901fd3"
+        },
+        {
+          "evidence_id": "concept-rotation-CALL-09",
+          "method": "get_last_trade_date",
+          "params": {},
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "code 200103 API访问权限不足",
+          "request_id": "81771740-621d-41e1-96e6-73f9bbd79438"
+        }
+      ],
+      "claims": [],
+      "risks": [
+        "auth_status 会话层返回 ok:true（username=8618353151127, data_mode=gateway, reauth_required=false），但业务网关以 200103 拒绝全部数据接口，属数据授权层失败而非 OAuth 会话失效；重连 OAuth 可能无效，需核查该账号的业务套餐/接口授权。",
+        "无任何真实行情/概念/成分数据返回，概念轮动动量、广度、短长窗口差、新概念标记与排名全部无法计算，本成员不产出任何数据型结论。",
+        "基准交易日 20261008 未能经 get_last_trade_date 验证，主理人后续结论不得把该日期当作已验证交易日。"
+      ],
+      "data_gaps": [
+        "交易日历：get_last_trade_date 失败，无法确认最新交易日与窗口边界。",
+        "概念列表：get_concept_list 失败，无法获得概念名称/成立日期与新概念标记。",
+        "概念成分：get_concept_constituents 失败，无法获得快照日成分股。",
+        "个股日线：get_stock_daily 失败，无法计算成分股窗口收益。"
+      ],
+      "needs_review": [
+        "请确认该 PandaData 账号是否具备 get_last_trade_date / get_concept_list / get_concept_constituents / get_stock_daily 的接口授权或套餐配额；授权恢复后本成员可重新实测并恢复 DATA_GATE=OPEN。"
+      ]
+    },
+    {
+      "member_id": "market-daily-review",
+      "status": "blocked",
+      "data_gate": "CLOSED",
+      "auth_status": "failed",
+      "block_reason": "PandaData Connector 的 MCP OAuth 会话有效（mcp__pandadata__auth_status 返回 ok:true, auth_enabled:true, data_mode:gateway, reauth_required:false），但全部 13 个必需业务接口经 call_pandadata 调用均返回网关错误：{\"code\":\"200103\",\"message\":\"API访问权限不足\"}。每个接口已尝试 2 次（初始一次 + 放宽日期窗口/增删非必填条件后重试一次），返回完全一致，属权限层拦截而非空结果，故无法取得任何行情、估值、宽度、涨跌停、行业概念、龙虎榜、大宗交易、两融、北向持仓数据。基准交易日 20261008 未能通过 get_last_trade_date / get_trade_cal 核验。",
+      "calls": [
+        {
+          "evidence_id": "market-daily-review-CALL-01",
+          "method": "get_last_trade_date",
+          "params": {
+            "exchange": "SH"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "code 200103 API访问权限不足"
+        },
+        {
+          "evidence_id": "market-daily-review-CALL-02",
+          "method": "get_trade_cal",
+          "params": {
+            "start_date": "20260101",
+            "end_date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "code 200103 API访问权限不足"
+        },
+        {
+          "evidence_id": "market-daily-review-CALL-03",
+          "method": "get_trade_list",
+          "params": {
+            "date": "20261008",
+            "exchange": "SH"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "code 200103 API访问权限不足"
+        },
+        {
+          "evidence_id": "market-daily-review-CALL-04",
+          "method": "get_index_daily",
+          "params": {
+            "start_date": "20260901",
+            "end_date": "20261008",
+            "symbol": "000001.SH"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "code 200103 API访问权限不足"
+        },
+        {
+          "evidence_id": "market-daily-review-CALL-05",
+          "method": "get_index_indicator",
+          "params": {
+            "start_date": "20260101",
+            "end_date": "20261008",
+            "symbol": "000001.SH"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "code 200103 API访问权限不足"
+        },
+        {
+          "evidence_id": "market-daily-review-CALL-06",
+          "method": "get_stock_daily",
+          "params": {
+            "start_date": "20260901",
+            "end_date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "code 200103 API访问权限不足"
+        },
+        {
+          "evidence_id": "market-daily-review-CALL-07",
+          "method": "get_concept_list",
+          "params": {},
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "code 200103 API访问权限不足"
+        },
+        {
+          "evidence_id": "market-daily-review-CALL-08",
+          "method": "get_concept_constituents",
+          "params": {
+            "concept": "半导体"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "code 200103 API访问权限不足"
+        },
+        {
+          "evidence_id": "market-daily-review-CALL-09",
+          "method": "get_lhb_list",
+          "params": {
+            "start_date": "20260101",
+            "end_date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "code 200103 API访问权限不足"
+        },
+        {
+          "evidence_id": "market-daily-review-CALL-10",
+          "method": "get_lhb_detail",
+          "params": {
+            "start_date": "20260101",
+            "end_date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "code 200103 API访问权限不足"
+        },
+        {
+          "evidence_id": "market-daily-review-CALL-11",
+          "method": "get_block_trade",
+          "params": {
+            "start_date": "20260101",
+            "end_date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "code 200103 API访问权限不足"
+        },
+        {
+          "evidence_id": "market-daily-review-CALL-12",
+          "method": "get_margin",
+          "params": {
+            "start_date": "20260101",
+            "end_date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "code 200103 API访问权限不足"
+        },
+        {
+          "evidence_id": "market-daily-review-CALL-13",
+          "method": "get_hsgt_hold",
+          "params": {
+            "start_date": "20260101",
+            "end_date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "code 200103 API访问权限不足"
+        }
+      ],
+      "claims": [],
+      "risks": [
+        "本成员无法产出任何 A 股复盘数据型结论：指数表现与估值、市场宽度、涨跌停情绪、行业与概念、龙虎榜、大宗交易、两融、北向持仓均无本轮真实数据支撑。",
+        "基准交易日 20261008 的交易日属性未经 get_last_trade_date / get_trade_cal 核验，日期本身未获数据确认。",
+        "团队层面若继续基于其他成员的输出形成当前行情/题材/候选结论，将缺少本成员（A股每日复盘）的行情与资金事实交叉验证。"
+      ],
+      "data_gaps": [
+        "PandaData 网关业务接口整体不可用（权限层 200103），非单一接口或参数问题，属账号套餐/授权范围问题。",
+        "全部 13 个最小必需接口均无返回，日期范围与字段列表均无法记录。"
+      ],
+      "needs_review": [
+        "请主理人核查 PandaData 账号（username: 8618353151127）的 API 访问权限/套餐是否覆盖 get_* 行情数据接口；权限恢复后需重新执行本成员路由。",
+        "在权限恢复前，任何声称覆盖指数、宽度、龙虎榜、两融、北向的最终结论都应视为证据不足。"
+      ]
+    },
+    {
+      "member_id": "smart-money-tracker",
+      "status": "blocked",
+      "data_gate": "CLOSED",
+      "auth_status": "failed",
+      "block_reason": "PandaData 网关业务接口全部返回真实错误原文：{\"code\":\"200103\",\"message\":\"API访问权限不足\",\"request_id\":\"69293250-59ee-40ec-a532-d3c71e5b066b\"}（timestamp 1791511216700）。注：auth_status 工具本身返回 ok:true、auth_enabled:true、username 8618353151127、pandadata_token_expires_in 651509、reauth_required:false、data_mode:gateway，即 OAuth 会话/登录层有效；失败发生在网关的数据访问授权层（200103 权限不足），非登录层。故 auth_status 字段按会诊口径记为 failed（数据访问认证不可用）。",
+      "calls": [
+        {
+          "evidence_id": "smart-money-tracker-CALL-01",
+          "method": "get_last_trade_date",
+          "params": {
+            "exchange": "SH"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "{\"code\":\"200103\",\"message\":\"API访问权限不足\"}"
+        },
+        {
+          "evidence_id": "smart-money-tracker-CALL-02",
+          "method": "get_lhb_list",
+          "params": {
+            "start_date": "2026-09-01",
+            "end_date": "2026-10-08"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "{\"code\":\"200103\",\"message\":\"API访问权限不足\"}"
+        },
+        {
+          "evidence_id": "smart-money-tracker-CALL-03",
+          "method": "get_margin",
+          "params": {
+            "start_date": "2026-09-01",
+            "end_date": "2026-10-08"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "{\"code\":\"200103\",\"message\":\"API访问权限不足\"}"
+        },
+        {
+          "evidence_id": "smart-money-tracker-CALL-04",
+          "method": "get_hsgt_hold",
+          "params": {
+            "start_date": "2026-09-01",
+            "end_date": "2026-10-08"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "{\"code\":\"200103\",\"message\":\"API访问权限不足\"}"
+        },
+        {
+          "evidence_id": "smart-money-tracker-CALL-05",
+          "method": "get_block_trade",
+          "params": {
+            "start_date": "2026-09-01",
+            "end_date": "2026-10-08"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "{\"code\":\"200103\",\"message\":\"API访问权限不足\"}"
+        }
+      ],
+      "claims": [],
+      "risks": [
+        "网关数据访问授权被拒（200103），本成员无法取得龙虎榜/两融/北向/大宗任一维度真实数据，任何资金画像或合力/分歧结论均无法建立。"
+      ],
+      "data_gaps": [
+        "get_last_trade_date：无法解析最近完成交易日，基准日 20260808/20261008 等无法由数据确认。",
+        "get_lhb_list：无龙虎榜事件与席位数据。",
+        "get_margin：无融资融券余额与融资买入数据。",
+        "get_hsgt_hold：无北向持股数据。",
+        "get_block_trade：无大宗交易折溢价数据。"
+      ],
+      "needs_review": [
+        "需主理人确认 PandaData 网关套餐是否包含上述业务方法的数据访问权限；恢复授权后本成员须重跑最低方法集。"
+      ]
+    },
+    {
+      "member_id": "stock-screener",
+      "status": "blocked",
+      "data_gate": "CLOSED",
+      "auth_status": "failed",
+      "block_reason": "PandaData 网关业务接口全部返回权限错误：gateway.code=200103, gateway.message=\"API访问权限不足\"。auth_status 显示 MCP OAuth 会话有效（ok=true, data_mode=gateway, reauth_required=false），但所有 5 个必需业务方法在 3 次尝试（共 15 次真实调用）下均被网关拒绝，错误码与消息完全一致，与 symbol/date/exchange/fields 参数无关。判定为账号级数据接口权限缺失，无法获取任何行情/股票池/概念数据。",
+      "calls": [
+        {
+          "evidence_id": "stock-screener-CALL-01",
+          "method": "get_last_trade_date",
+          "params": {},
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 0,
+          "error": "gateway.code=200103 API访问权限不足; request_id=6c3cfa87-f942-40a8-8252-fdb393710e99"
+        },
+        {
+          "evidence_id": "stock-screener-CALL-02",
+          "method": "get_trade_list",
+          "params": {
+            "date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 0,
+          "error": "gateway.code=200103 API访问权限不足; request_id=c38c7fc6-39e7-430f-a8ec-cbd7e6fac65e"
+        },
+        {
+          "evidence_id": "stock-screener-CALL-03",
+          "method": "get_stock_detail",
+          "params": {},
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 0,
+          "error": "gateway.code=200103 API访问权限不足; request_id=f466cf1e-06c3-4fcf-84b1-ba922cad7d41"
+        },
+        {
+          "evidence_id": "stock-screener-CALL-04",
+          "method": "get_stock_daily",
+          "params": {
+            "start_date": "20260925",
+            "end_date": "20261008",
+            "symbol": "000001.SZ"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 0,
+          "error": "gateway.code=200103 API访问权限不足; request_id=78097b65-0f02-4c21-80b2-d31fad872059"
+        },
+        {
+          "evidence_id": "stock-screener-CALL-05",
+          "method": "get_concept_constituents",
+          "params": {
+            "concept": "人工智能"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 0,
+          "error": "gateway.code=200103 API访问权限不足; request_id=171d185f-3c72-4578-90c8-5967f39a2107"
+        },
+        {
+          "evidence_id": "stock-screener-CALL-06",
+          "method": "get_last_trade_date",
+          "params": {
+            "exchange": "SH"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 1,
+          "error": "gateway.code=200103 API访问权限不足; request_id=f9d2f416-aed9-47bf-ae11-9a2a625b163a"
+        },
+        {
+          "evidence_id": "stock-screener-CALL-07",
+          "method": "get_trade_list",
+          "params": {
+            "date": "20261008",
+            "exchange": "SH"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 1,
+          "error": "gateway.code=200103 API访问权限不足; request_id=21321bd7-cd06-4911-a0ee-40e8822e4487"
+        },
+        {
+          "evidence_id": "stock-screener-CALL-08",
+          "method": "get_stock_detail",
+          "params": {
+            "symbol": "600519.SH"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 1,
+          "error": "gateway.code=200103 API访问权限不足; request_id=11040e44-8f66-4491-af64-e07525621722"
+        },
+        {
+          "evidence_id": "stock-screener-CALL-09",
+          "method": "get_stock_daily",
+          "params": {
+            "start_date": "20261001",
+            "end_date": "20261008"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 1,
+          "error": "gateway.code=200103 API访问权限不足; request_id=70520d00-ada2-475d-8673-350dd44197cf"
+        },
+        {
+          "evidence_id": "stock-screener-CALL-10",
+          "method": "get_concept_constituents",
+          "params": {},
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 1,
+          "error": "gateway.code=200103 API访问权限不足; request_id=7d8db4ff-eb85-407f-9036-2c77d2852d56"
+        },
+        {
+          "evidence_id": "stock-screener-CALL-11",
+          "method": "get_last_trade_date",
+          "params": {},
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "gateway.code=200103 API访问权限不足; request_id=d7c85810-9b4e-4d23-ba29-607aeefab4f7"
+        },
+        {
+          "evidence_id": "stock-screener-CALL-12",
+          "method": "get_trade_list",
+          "params": {
+            "date": "20261007"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "gateway.code=200103 API访问权限不足; request_id=aa479102-0b4a-47ea-ac84-7f5aff0d2f79"
+        },
+        {
+          "evidence_id": "stock-screener-CALL-13",
+          "method": "get_stock_detail",
+          "params": {
+            "fields": "symbol,name"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "gateway.code=200103 API访问权限不足; request_id=a5bea43d-df34-4877-826d-44645b3e9909"
+        },
+        {
+          "evidence_id": "stock-screener-CALL-14",
+          "method": "get_stock_daily",
+          "params": {
+            "start_date": "20260901",
+            "end_date": "20261008",
+            "symbol": "600519.SH"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "gateway.code=200103 API访问权限不足; request_id=1be65efc-30ab-4e3a-9ede-b48d3e13a7b4"
+        },
+        {
+          "evidence_id": "stock-screener-CALL-15",
+          "method": "get_concept_constituents",
+          "params": {
+            "concept": "半导体"
+          },
+          "status": "failed",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [],
+          "retry_count": 2,
+          "error": "gateway.code=200103 API访问权限不足; request_id=00774f5c-738b-463c-a4ad-e7db1e12f74d"
+        }
+      ],
+      "claims": [],
+      "risks": [
+        "PandaData 网关对所有业务 get_* 接口返回 200103 权限不足，本成员无法产出任何选股候选或行情事实；不得以预训练知识或‘通常情况’补充当前市场数据。",
+        "auth_status 层面 OAuth 会话有效，但业务数据权限缺失，属于网关/套餐级授权问题，需主理人或用户侧开通数据接口权限后方可重试。",
+        "在数据闸门关闭条件下，任何候选名单、板块、资金或排名结论均无本轮真实证据支撑，若其他成员在同样环境下产出候选名单，其证据有效性存疑。"
+      ],
+      "data_gaps": [
+        "最近已完成交易日：未返回",
+        "基准日 20261008 在售股票池（get_trade_list）：未返回",
+        "股票基本信息（get_stock_detail）：未返回",
+        "日线行情（get_stock_daily，任意标的/窗口）：未返回",
+        "概念成分股（get_concept_constituents，任意概念）：未返回"
+      ],
+      "needs_review": [
+        "请主理人确认 PandaData 数据接口权限（错误码 200103）是否可在本轮内修复；如无法修复，candidate_shortlist 路由应整体判定为 blocked，不得输出候选股票。"
+      ],
+      "attempt_summary": {
+        "methods_tested": [
+          "get_last_trade_date",
+          "get_trade_list",
+          "get_stock_detail",
+          "get_stock_daily",
+          "get_concept_constituents"
+        ],
+        "attempts_per_method": 3,
+        "total_business_calls": 15,
+        "all_failed_with": "gateway.code=200103 API访问权限不足",
+        "auth_status_result": "ok=true, data_mode=gateway, reauth_required=false, username=8618353151127, token_expires_in=651510",
+        "non_business_tools_not_used_as_evidence": [
+          "auth_status",
+          "search_methods",
+          "get_method_doc"
+        ]
+      }
+    }
+  ],
+  "final_claims": [],
+  "conflicts": [],
+  "unsupported_claims": []
+}
