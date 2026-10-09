@@ -1,0 +1,517 @@
+{
+  "base_date": "20261008",
+  "generated_at": "2026-10-09T13:45:39",
+  "stages": {
+    "房地产": {
+      "stage_cn": "启动期",
+      "buy_allowed": true,
+      "position_hint": 0.5
+    },
+    "新能源汽车": {
+      "stage_cn": "加速期",
+      "buy_allowed": false,
+      "position_hint": 0.3
+    },
+    "证券": {
+      "stage_cn": "退潮期",
+      "buy_allowed": false,
+      "position_hint": 0.0
+    },
+    "锂电池": {
+      "stage_cn": "加速期",
+      "buy_allowed": false,
+      "position_hint": 0.3
+    },
+    "航运": {
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "position_hint": 1.0
+    },
+    "并购重组": {
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "position_hint": 1.0
+    },
+    "机器人概念": {
+      "stage_cn": "分歧期",
+      "buy_allowed": false,
+      "position_hint": 0.3
+    },
+    "固态电池": {
+      "stage_cn": "加速期",
+      "buy_allowed": false,
+      "position_hint": 0.3
+    }
+  },
+  "calendar": {
+    "as_of": "20261009",
+    "next_trade_date": "20261009",
+    "following_trade_date": "20261012",
+    "idle_days": 3,
+    "gap_days": 0
+  },
+  "cards": [
+    {
+      "ts_code": "600026.SH",
+      "name": "中远海能",
+      "theme": "航运",
+      "tier": "推荐",
+      "route": "强势股(含涨停身位)",
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "plan_buy": [
+        22.85,
+        23.52
+      ],
+      "plan_stop": 21.38,
+      "live": {
+        "ts_code": "600026.SH",
+        "name": "中远海能",
+        "trade_time": "2026-10-09 13:44:37",
+        "price": 23.26,
+        "pre_close": 22.62,
+        "pct_chg": 2.83,
+        "open": 23.07,
+        "high": 23.59,
+        "low": 22.22,
+        "volume": 132092373.0,
+        "amount": 3030229655.0,
+        "ask1": 23.26,
+        "ask1_v": 3200.0,
+        "bid1": 23.25,
+        "bid1_v": 7700.0
+      },
+      "verdict": "仍在买区·可低吸",
+      "verdict_cls": "ok"
+    },
+    {
+      "ts_code": "601975.SH",
+      "name": "招商南油",
+      "theme": "航运",
+      "tier": "推荐",
+      "route": "强势股(含涨停身位)",
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "plan_buy": [
+        5.02,
+        5.17
+      ],
+      "plan_stop": 4.66,
+      "live": {
+        "ts_code": "601975.SH",
+        "name": "招商南油",
+        "trade_time": "2026-10-09 13:44:37",
+        "price": 4.71,
+        "pre_close": 4.97,
+        "pct_chg": -5.23,
+        "open": 4.98,
+        "high": 5.08,
+        "low": 4.54,
+        "volume": 359394012.0,
+        "amount": 1708288172.0,
+        "ask1": 4.72,
+        "ask1_v": 559100.0,
+        "bid1": 4.71,
+        "bid1_v": 206300.0
+      },
+      "verdict": "跌破买区·放弃",
+      "verdict_cls": "bad"
+    },
+    {
+      "ts_code": "600884.SH",
+      "name": "杉杉股份",
+      "theme": "并购重组",
+      "tier": "推荐",
+      "route": "低吸(未涨停放量)",
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "plan_buy": [
+        11.37,
+        11.69
+      ],
+      "plan_stop": 9.41,
+      "live": {
+        "ts_code": "600884.SH",
+        "name": "杉杉股份",
+        "trade_time": "2026-10-09 13:44:38",
+        "price": 11.93,
+        "pre_close": 11.87,
+        "pct_chg": 0.51,
+        "open": 11.75,
+        "high": 12.15,
+        "low": 11.67,
+        "volume": 62642281.0,
+        "amount": 749007529.0,
+        "ask1": 11.94,
+        "ask1_v": 11800.0,
+        "bid1": 11.93,
+        "bid1_v": 7300.0
+      },
+      "verdict": "略高于买区·等回踩",
+      "verdict_cls": "warn"
+    },
+    {
+      "ts_code": "603268.SH",
+      "name": "松发股份",
+      "theme": "并购重组",
+      "tier": "推荐",
+      "route": "低吸(未涨停放量)",
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "plan_buy": [
+        211.16,
+        219.48
+      ],
+      "plan_stop": 159.88,
+      "live": {
+        "ts_code": "603268.SH",
+        "name": "松发股份",
+        "trade_time": "2026-10-09 13:44:39",
+        "price": 203.23,
+        "pre_close": 218.75,
+        "pct_chg": -7.09,
+        "open": 219.9,
+        "high": 220.66,
+        "low": 198.6,
+        "volume": 9485668.0,
+        "amount": 1940985973.0,
+        "ask1": 203.23,
+        "ask1_v": 2200.0,
+        "bid1": 203.01,
+        "bid1_v": 1600.0
+      },
+      "verdict": "跌破买区·放弃",
+      "verdict_cls": "bad"
+    },
+    {
+      "ts_code": "601127.SH",
+      "name": "赛力斯",
+      "theme": "并购重组",
+      "tier": "推荐",
+      "route": "强势股(含涨停身位)",
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "plan_buy": [
+        44.13,
+        45.18
+      ],
+      "plan_stop": 32.75,
+      "live": {
+        "ts_code": "601127.SH",
+        "name": "赛力斯  ",
+        "trade_time": "2026-10-09 13:44:39",
+        "price": 45.68,
+        "pre_close": 47.97,
+        "pct_chg": -4.77,
+        "open": 47.77,
+        "high": 47.8,
+        "low": 43.86,
+        "volume": 40204053.0,
+        "amount": 1811273842.0,
+        "ask1": 45.66,
+        "ask1_v": 12700.0,
+        "bid1": 45.65,
+        "bid1_v": 5100.0
+      },
+      "verdict": "略高于买区·等回踩",
+      "verdict_cls": "warn"
+    },
+    {
+      "ts_code": "000722.SZ",
+      "name": "湖南发展",
+      "theme": "并购重组",
+      "tier": "推荐",
+      "route": "低吸(未涨停放量)",
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "plan_buy": [
+        13.14,
+        13.62
+      ],
+      "plan_stop": 9.78,
+      "live": {
+        "ts_code": "000722.SZ",
+        "name": "湖南发展",
+        "trade_time": "2026-10-09 13:44:39",
+        "price": 12.85,
+        "pre_close": 13.55,
+        "pct_chg": -5.17,
+        "open": 13.45,
+        "high": 13.54,
+        "low": 12.65,
+        "volume": 21676236.0,
+        "amount": 280548978.8,
+        "ask1": 12.85,
+        "ask1_v": 3800.0,
+        "bid1": 12.84,
+        "bid1_v": 14400.0
+      },
+      "verdict": "跌破买区·放弃",
+      "verdict_cls": "bad"
+    },
+    {
+      "ts_code": "600094.SH",
+      "name": "大名城",
+      "theme": "房地产",
+      "tier": "推荐",
+      "route": "低吸(未涨停放量)",
+      "stage_cn": "启动期",
+      "buy_allowed": true,
+      "plan_buy": [
+        4.06,
+        4.23
+      ],
+      "plan_stop": 3.02,
+      "live": {
+        "ts_code": "600094.SH",
+        "name": "大名城  ",
+        "trade_time": "2026-10-09 13:44:39",
+        "price": 4.43,
+        "pre_close": 4.39,
+        "pct_chg": 0.91,
+        "open": 4.39,
+        "high": 4.54,
+        "low": 4.33,
+        "volume": 38371910.0,
+        "amount": 169611541.0,
+        "ask1": 4.44,
+        "ask1_v": 23400.0,
+        "bid1": 4.43,
+        "bid1_v": 172800.0
+      },
+      "verdict": "远离买区·不追",
+      "verdict_cls": "mute"
+    },
+    {
+      "ts_code": "001979.SZ",
+      "name": "招商蛇口",
+      "theme": "房地产",
+      "tier": "推荐",
+      "route": "强势股(含涨停身位)",
+      "stage_cn": "启动期",
+      "buy_allowed": true,
+      "plan_buy": [
+        7.19,
+        7.4
+      ],
+      "plan_stop": 5.15,
+      "live": {
+        "ts_code": "001979.SZ",
+        "name": "招商蛇口",
+        "trade_time": "2026-10-09 13:44:39",
+        "price": 7.71,
+        "pre_close": 7.82,
+        "pct_chg": -1.41,
+        "open": 7.82,
+        "high": 7.93,
+        "low": 7.62,
+        "volume": 69845652.0,
+        "amount": 538629507.09,
+        "ask1": 7.71,
+        "ask1_v": 108700.0,
+        "bid1": 7.7,
+        "bid1_v": 111300.0
+      },
+      "verdict": "远离买区·不追",
+      "verdict_cls": "mute"
+    },
+    {
+      "ts_code": "002244.SZ",
+      "name": "滨江集团",
+      "theme": "房地产",
+      "tier": "观察",
+      "route": "低吸(未涨停放量)",
+      "stage_cn": "启动期",
+      "buy_allowed": true,
+      "plan_buy": [
+        9.71,
+        10.21
+      ],
+      "plan_stop": 6.65,
+      "live": {
+        "ts_code": "002244.SZ",
+        "name": "滨江集团",
+        "trade_time": "2026-10-09 13:44:39",
+        "price": 10.14,
+        "pre_close": 10.21,
+        "pct_chg": -0.69,
+        "open": 10.22,
+        "high": 10.55,
+        "low": 10.01,
+        "volume": 51271807.0,
+        "amount": 520673441.82,
+        "ask1": 10.16,
+        "ask1_v": 1600.0,
+        "bid1": 10.14,
+        "bid1_v": 14900.0
+      },
+      "verdict": "仍在买区·可低吸",
+      "verdict_cls": "ok"
+    },
+    {
+      "ts_code": "002285.SZ",
+      "name": "世联行",
+      "theme": "房地产",
+      "tier": "观察",
+      "route": "强势股(含涨停身位)",
+      "stage_cn": "启动期",
+      "buy_allowed": true,
+      "plan_buy": [
+        2.95,
+        3.02
+      ],
+      "plan_stop": 1.38,
+      "live": {
+        "ts_code": "002285.SZ",
+        "name": "世联行",
+        "trade_time": "2026-10-09 13:44:39",
+        "price": 3.15,
+        "pre_close": 3.21,
+        "pct_chg": -1.87,
+        "open": 3.3,
+        "high": 3.53,
+        "low": 2.98,
+        "volume": 285168889.0,
+        "amount": 929978425.44,
+        "ask1": 3.15,
+        "ask1_v": 104800.0,
+        "bid1": 3.14,
+        "bid1_v": 49000.0
+      },
+      "verdict": "远离买区·不追",
+      "verdict_cls": "mute"
+    },
+    {
+      "ts_code": "000002.SZ",
+      "name": "万科A",
+      "theme": "房地产",
+      "tier": "观察",
+      "route": "强势股(含涨停身位)",
+      "stage_cn": "启动期",
+      "buy_allowed": true,
+      "plan_buy": [
+        3.74,
+        3.93
+      ],
+      "plan_stop": 2.48,
+      "live": {
+        "ts_code": "000002.SZ",
+        "name": "万 科Ａ",
+        "trade_time": "2026-10-09 13:45:39",
+        "price": 3.97,
+        "pre_close": 4.06,
+        "pct_chg": -2.22,
+        "open": 4.13,
+        "high": 4.14,
+        "low": 3.89,
+        "volume": 444708229.0,
+        "amount": 1770709216.84,
+        "ask1": 3.98,
+        "ask1_v": 359700.0,
+        "bid1": 3.97,
+        "bid1_v": 353900.0
+      },
+      "verdict": "略高于买区·等回踩",
+      "verdict_cls": "warn"
+    },
+    {
+      "ts_code": "603162.SH",
+      "name": "海通发展",
+      "theme": "航运",
+      "tier": "观察",
+      "route": "低吸(未涨停放量)",
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "plan_buy": [
+        12.96,
+        13.57
+      ],
+      "plan_stop": 7.98,
+      "live": {
+        "ts_code": "603162.SH",
+        "name": "海通发展",
+        "trade_time": "2026-10-09 13:45:38",
+        "price": 13.02,
+        "pre_close": 13.5,
+        "pct_chg": -3.56,
+        "open": 13.4,
+        "high": 13.49,
+        "low": 12.74,
+        "volume": 28630975.0,
+        "amount": 371902529.0,
+        "ask1": 13.03,
+        "ask1_v": 4100.0,
+        "bid1": 13.02,
+        "bid1_v": 7300.0
+      },
+      "verdict": "仍在买区·可低吸",
+      "verdict_cls": "ok"
+    },
+    {
+      "ts_code": "601872.SH",
+      "name": "招商轮船",
+      "theme": "航运",
+      "tier": "观察",
+      "route": "强势股(含涨停身位)",
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "plan_buy": [
+        20.27,
+        21.07
+      ],
+      "plan_stop": 13.24,
+      "live": {
+        "ts_code": "601872.SH",
+        "name": "招商轮船",
+        "trade_time": "2026-10-09 13:45:40",
+        "price": 21.85,
+        "pre_close": 22.03,
+        "pct_chg": -0.82,
+        "open": 22.47,
+        "high": 22.65,
+        "low": 20.65,
+        "volume": 169720738.0,
+        "amount": 3643070826.0,
+        "ask1": 21.86,
+        "ask1_v": 8200.0,
+        "bid1": 21.85,
+        "bid1_v": 44200.0
+      },
+      "verdict": "远离买区·不追",
+      "verdict_cls": "mute"
+    },
+    {
+      "ts_code": "600513.SH",
+      "name": "联环药业",
+      "theme": "并购重组",
+      "tier": "观察",
+      "route": "强势股(含涨停身位)",
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "plan_buy": [
+        16.77,
+        17.23
+      ],
+      "plan_stop": 15.53,
+      "live": {
+        "ts_code": "600513.SH",
+        "name": "联环药业",
+        "trade_time": "2026-10-09 13:45:39",
+        "price": 16.23,
+        "pre_close": 16.6,
+        "pct_chg": -2.23,
+        "open": 16.46,
+        "high": 16.98,
+        "low": 15.92,
+        "volume": 33119954.0,
+        "amount": 543598632.0,
+        "ask1": 16.26,
+        "ask1_v": 500.0,
+        "bid1": 16.25,
+        "bid1_v": 200.0
+      },
+      "verdict": "跌破买区·放弃",
+      "verdict_cls": "bad"
+    }
+  ]
+}
