@@ -3294,6 +3294,103 @@ def _feasible_gate_checks() -> None:
         "风险预算" in _body and "回撤" in _body)
 
 
+def _sample_ledger_checks() -> None:
+    """实盘样本台账 + 偏差追踪（A-1，2026-10-11）的**结构与可证伪性**断言。
+
+    为什么要有这组断言：
+      · 台账是**交付给用户看的进度视图**，最危险的不是「算错」而是
+        「**把没测的东西写成 0**」和「**样本为 0 却暗示结论**」——
+        B 类验证里刚踩过同型坑（乐观口径 −0.93% 翻转成 +0.24%）。
+      · 基线选取曾经**静默选错实验**（选中 `plangeom_pt3_*` 而非定稿），
+        因此选取判据必须被锁住。
+    ★ 纪律 32：只锁**结构与文案必需项**，不锁任何随数据变化的数字。
+    ★ 纪律 36②：必须**可证伪** —— 注入坏记录，确认健康检查真的会红。
+    """
+    _root = Path(__file__).resolve().parent.parent
+    _lg = _root / "scripts" / "build_sample_ledger.py"
+    _rp = _root / "scripts" / "build_sample_report.py"
+    chk("★实盘台账·聚合脚本存在", _lg.exists())
+    chk("★实盘台账·报告脚本存在", _rp.exists())
+    if not (_lg.exists() and _rp.exists()):
+        return
+
+    _l = _lg.read_text(encoding="utf-8")
+    _r = _rp.read_text(encoding="utf-8")
+
+    def _stripped(src: str) -> str:
+        """去注释 + 去三引号块 —— 「旧写法不存在」这类断言**只能针对代码**。
+
+        ★ 纪律 35②：本脚本自己的 docstring 里就写着「不用 st_mtime」，
+          不剥离就会把自己的**说明文字**当成违规 ⇒ 误报。
+        """
+        import re as _re
+        s = _re.sub(r'"""(?:.|\n)*?"""', '""', src)
+        s = _re.sub(r"'''(?:.|\n)*?'''", "''", s)
+        return "\n".join(ln.split("#")[0] for ln in s.splitlines())
+
+    _l_code = _stripped(_l)
+
+    chk("★实盘台账·声明「只读聚合 / 不改任何策略参数」（纪律 31 冻结期）",
+        "不改任何策略参数" in _l and "只读聚合" in _l)
+    chk("★实盘台账·样本目标同源引用（不硬编码 20，纪律 11）",
+        "from scripts.daily_guard import SAMPLE_TARGET" in _l_code
+        and "SAMPLE_TARGET = 20" not in _l_code)
+    chk("★实盘台账·基线选取要求「无 plan_per_theme」（防选中 pt3 实验）",
+        'plan_per_theme' in _l_code and "get(\"plan_per_theme\") in (None, 1)" in _l_code)
+    chk("★实盘台账·文件选择不依赖 st_mtime（纪律 22）",
+        "st_mtime" not in _l_code)
+    chk("★实盘台账·未取价时穿透数记为 None 而非 0（没测≠测到0）",
+        "if quotes_enabled else None" in _l)
+    chk("★实盘台账·报告必须交代「这不是真实成交回报」",
+        "不是真实成交回报" in _r or "按规则回放" in _r)
+    chk("★实盘台账·报告含「已知局限」章节", "已知局限" in _r)
+    chk("★实盘台账·报告含免责声明", "不构成投资建议" in _r)
+
+    # ── 核心：健康检查的可证伪性（注入坏记录，必须报出来） ──
+    from scripts import build_sample_ledger as BL
+
+    _good = {"playbook_date": "20260101", "n_orders": 1, "n_feasible": 1,
+             "n_closed": 0, "data_end": "20991231", "fill_rate_pct": 100.0,
+             "details": [{"ts_code": "A.SZ", "status": "open", "fill_date": "20260102"}]}
+    chk("★实盘台账·健康检查不误报（干净的记录判 ✓）",
+        BL._health([_good], "20260105")["ok"] is True,
+        BL._health([_good], "20260105")["issues"])
+
+    _bad = {"playbook_date": "20260101", "n_orders": 2, "n_feasible": 2,
+            "n_closed": 1, "data_end": "20260102", "fill_rate_pct": 10.0,
+            "details": [{"ts_code": "A.SZ", "status": "open", "fill_date": "20260102"},
+                        {"ts_code": "A.SZ", "status": "no_data"}]}
+    _h = BL._health([_bad], "20260105")
+    _kinds = {i["kind"] for i in _h["issues"]}
+    chk("★实盘台账·可证伪（坏记录必须被判红）", _h["ok"] is False, sorted(_kinds))
+    chk("★实盘台账·抓得到「平仓计数不符」", "平仓计数不符" in _kinds)
+    chk("★实盘台账·抓得到「结算落后于最新交易日」",
+        "结算落后于最新交易日" in _kinds)
+    chk("★实盘台账·抓得到「同一日期重复标的」", "同一日期重复标的" in _kinds)
+
+    _alldead = dict(_bad, n_closed=0, data_end="20991231", fill_rate_pct=0.0,
+                    details=[{"ts_code": "A.SZ", "status": "no_data"},
+                             {"ts_code": "B.SZ", "status": "pending"}])
+    chk("★实盘台账·抓得到「全部未结算」（20261008 那条真实缺陷）",
+        "全部未结算" in {i["kind"] for i in BL._health([_alldead], "20260105")["issues"]})
+
+    # ── 样本为 0 时不得给出对照结论 ──
+    _dv = BL._deviation({"n_closed": 0}, {"n_trades": 611})
+    chk("★实盘台账·零平仓样本时偏差对照不可用（不预支结论）",
+        _dv.get("available") is False)
+
+    # ── 离线可跑（selftest 不联网） ──
+    _led = BL.build(use_quote=False)
+    chk("★实盘台账·离线聚合可跑通且结构完整",
+        all(k in _led for k in ("progress", "funnel", "baseline", "live",
+                                "deviation", "gap_monitor", "health", "positions")))
+    chk("★实盘台账·离线时穿透数记为 None（不是 0）",
+        _led["gap_monitor"]["n_penetrated_fills"] is None)
+    from scripts.daily_guard import SAMPLE_TARGET as _ST
+    chk("★实盘台账·目标笔数与 daily_guard 同源（纪律 11）",
+        _led["progress"]["target"] == _ST, f"{_led['progress']['target']} vs {_ST}")
+
+
 def _short_horizon_checks() -> None:
     import unittest
     from tests import test_short_horizon
@@ -3319,7 +3416,7 @@ def main() -> int:
                _advice_r6_checks, _r6_fix_checks, _advice_r7_checks,
                _live_report_checks, _label_horizon_snr_checks, _report_css_checks,
                _horizon_study_checks, _feasible_gate_checks,
-               _short_horizon_checks):
+               _sample_ledger_checks, _short_horizon_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001
