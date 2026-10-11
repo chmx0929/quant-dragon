@@ -251,6 +251,10 @@ def build_plans(days: list[str], mkt: dict, lims: dict, th_members: dict,
 # ============================================================ 阶段二：组合模拟
 def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
              plan: dict[int, list[dict]], regime: dict[str, str]) -> dict:
+    # ★ 2026-10-11（跳空研究）：`record_detail=True` 时在 trades/positions 里附带成交细节
+    #   （买入端 open/low、买区上下沿、跳空穿透、离场价），供「接飞刀」分解使用。
+    #   **默认 False ⇒ 字段集与行为完全不变**，不影响任何既有结果与指纹。
+    rd = bool(cfg.get("record_detail"))
     cash = cfg["init_cash"]
     positions: list[dict] = []
     pending: list[dict] = []
@@ -276,6 +280,11 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
             if k <= pos["entry_idx"]:              # T+1：成交当日不得卖
                 still.append(pos)
                 continue
+            # 跌停不可卖适用于所有离场原因，包括跳空止损/止盈。
+            if TX._is_one_word(row) and (row.get("pct_chg") or 0) < 0:
+                rej["exit_locked"] += 1
+                still.append(pos)
+                continue
             o, hh, ll, cl = row["open"], row["high"], row["low"], row["close"]
             px = None
             reason = ""
@@ -298,9 +307,19 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
                 continue
             gross = pos["shares"] * px
             cash += F.sell_cash(gross, pos["code"])
-            trades.append({"code": pos["code"], "theme": pos["theme"],
-                           "ret": F.sell_cash(gross, pos["code"]) / pos["cost"] - 1,
-                           "reason": reason, "hold": k - pos["entry_idx"]})
+            _tr = {"code": pos["code"], "theme": pos["theme"],
+                   "ret": F.sell_cash(gross, pos["code"]) / pos["cost"] - 1,
+                   "reason": reason, "hold": k - pos["entry_idx"]}
+            if rd:
+                _tr.update({
+                    "entry_px": pos["entry_px"], "exit_px": px,
+                    "stop": pos["stop"], "tp": pos["tp"],
+                    "buy_low": pos.get("buy_low"), "buy_high": pos.get("buy_high"),
+                    "entry_open": pos.get("entry_open"), "entry_low": pos.get("entry_low"),
+                    "penetrated": pos.get("entry_penetrated"),
+                    "exit_idx": k,
+                })
+            trades.append(_tr)
             held.discard(pos["code"])
         positions = still
 
@@ -400,10 +419,18 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
                 tm_ = (od["tp"] - od.get("entry_mid", 0.0)) / od["atr"]
                 st_px = round(fill - sm_ * od["atr"], 2) if sm_ > 0 else od["stop"]
                 tp_px = round(fill + tm_ * od["atr"], 2) if tm_ > 0 else od["tp"]
-            positions.append({"code": od["code"], "theme": od["theme"],
-                              "shares": shares, "cost": cost, "entry_px": fill,
-                              "entry_idx": k, "stop": st_px, "tp": tp_px,
-                              "exit_idx": k + cfg["max_hold"]})
+            _pos = {"code": od["code"], "theme": od["theme"],
+                    "shares": shares, "cost": cost, "entry_px": fill,
+                    "entry_idx": k, "stop": st_px, "tp": tp_px,
+                    "exit_idx": k + cfg["max_hold"]}
+            if rd:
+                _pos.update({
+                    "buy_low": od.get("buy_low"), "buy_high": od.get("buy_high"),
+                    "entry_open": row["open"], "entry_low": row["low"],
+                    "entry_penetrated": bool(od.get("buy_low") and row["open"] > 0
+                                             and row["open"] < od["buy_low"]),
+                })
+            positions.append(_pos)
         pending = still_p
 
         # ---------- 3) 估值 ----------
@@ -436,7 +463,7 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
         peak = max(peak, e)
         mdd = max(mdd, (peak - e) / peak * 100 if peak else 0)
     yrs = len(days) / 244.0
-    return {
+    res = {
         "final_equity": round(final, 2),
         "total_return_pct": round((final / cfg["init_cash"] - 1) * 100, 2),
         "cagr_pct": round(((final / cfg["init_cash"]) ** (1 / yrs) - 1) * 100, 2) if yrs > 0 and final > 0 else -100.0,
@@ -462,6 +489,9 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
         "equity_curve": [round(x, 2) for x in equity_curve],
         "dates": list(days),
     }
+    if rd:                       # 仅在显式要求时附带逐笔明细（默认不返回，行为不变）
+        res["trades"] = trades
+    return res
 
 
 def _part_stats(parts: list[float]) -> dict:
