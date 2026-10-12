@@ -3605,6 +3605,41 @@ def _queqiao_intraday_checks() -> None:
     chk("★鹊桥分钟·报告不得出现粉饰性措辞", not _wash, _wash)
 
 
+def _smoke_theme_label_checks() -> None:
+    """复合题材名（如「水利/东数西算」）必须**逐段**校验可买性。
+
+    为什么要有这条（2026-10-12 自动化实测暴露的真实缺陷）：
+      · `engine/theme_pick.py` 按 `ts_code` 去重时，**刻意**把同一只票归属的多个题材
+        拼成复合名（`"/".join(...)`）；
+      · 而 `scripts/smoke.py` 原判据拿整串去查 `themes` 字典 ⇒ 查不到返回 None ⇒
+        把「两个题材**都可买**」误判成「来自非可买题材」；
+      · 当日结果：smoke **31/32**、`daily_guard --check` 报 **ALERT_NEEDED=1**，
+        误报的受害样本是 002212.SZ 天融信 / 603236.SH 移远通信。
+    ★ 纪律 36②：这里做**行为断言**（真调函数），不锁代码写法 —— 写法再改也不会假红。
+    ★ fail-closed：未知题材名必须判「不可买」，不得静默放行。
+    """
+    from scripts.smoke import all_theme_parts_buyable, theme_parts
+
+    _T = {"水利": {"buy_allowed": True},
+          "东数西算": {"buy_allowed": True},
+          "半导体": {"buy_allowed": False}}
+
+    chk("★复合题材名·拆段正确",
+        theme_parts("水利/东数西算") == ["水利", "东数西算"],
+        str(theme_parts("水利/东数西算")))
+    chk("★复合题材名·全段可买 ⇒ 判可买（即原误报场景）",
+        all_theme_parts_buyable("水利/东数西算", _T) is True)
+    chk("★复合题材名·任一段不可买 ⇒ 判不可买",
+        all_theme_parts_buyable("水利/半导体", _T) is False)
+    chk("★单题材名仍按原语义判定",
+        all_theme_parts_buyable("水利", _T) is True
+        and all_theme_parts_buyable("半导体", _T) is False)
+    chk("★未知/空题材名 ⇒ 判不可买（fail-closed，不得静默放行）",
+        all_theme_parts_buyable("不存在的题材", _T) is False
+        and all_theme_parts_buyable("", _T) is False
+        and all_theme_parts_buyable(None, _T) is False)
+
+
 def _short_horizon_checks() -> None:
     import unittest
     from tests import test_short_horizon
@@ -3631,7 +3666,8 @@ def main() -> int:
                _live_report_checks, _label_horizon_snr_checks, _report_css_checks,
                _horizon_study_checks, _feasible_gate_checks,
                _sample_ledger_checks, _queqiao_checks,
-               _queqiao_intraday_checks, _short_horizon_checks):
+               _queqiao_intraday_checks, _smoke_theme_label_checks,
+               _short_horizon_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

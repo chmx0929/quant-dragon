@@ -41,6 +41,25 @@ def chk(name: str, ok: bool, detail: str = "") -> None:
     _RESULTS.append((bool(ok), name, detail))
 
 
+def theme_parts(theme: object) -> list[str]:
+    """把**复合题材名**拆成单题材。
+
+    ★ 为什么会有复合名：`engine/theme_pick.py` 按 `ts_code` 去重时，刻意把同一只票
+      归属的多个题材合并展示（`"/".join(...)`），例如「水利/东数西算」。
+      ⇒ 任何「拿 `theme` 去查 `themes` 字典」的代码都**必须先拆**，
+        否则查不到会静默返回 None（2026-10-12 实测把「两个题材都可买」
+        误判成「来自非可买题材」，受害样本 002212.SZ / 603236.SH）。
+    """
+    return [t for t in str(theme or "").split("/") if t]
+
+
+def all_theme_parts_buyable(theme: object, pick_themes: dict) -> bool:
+    """复合题材名的**每一段**都已知且 `buy_allowed=True` 才算可买。"""
+    parts = theme_parts(theme)
+    return bool(parts) and all(
+        (pick_themes.get(t) or {}).get("buy_allowed") for t in parts)
+
+
 def _load(p: Path):
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
 
@@ -95,16 +114,26 @@ def run(date: str) -> None:
     chk("推荐池与观察池不重叠", not (rec_codes & watch_codes),
         f"重叠 {len(rec_codes & watch_codes)} 只")
 
+    # ★ 2026-10-12 修正（**误报**，当日自动化实测暴露）：
+    #   `theme_pick` 会把**同一只票归属的多个题材**合并成复合名 ——
+    #   `theme_pick.py` 按 ts_code 去重时刻意写成 `"/".join(...)`，如「水利/东数西算」。
+    #   原判据拿整串去查 `pick_themes` 字典，查不到返回 None ⇒
+    #   把「两个题材**都可买**」误判成「来自非可买题材」。
+    #   实测受害样本：002212.SZ 天融信 / 603236.SH 移远通信（均属水利 ∧ 东数西算）。
+    #   ⇒ 正确判据见**模块级** `theme_parts()` / `all_theme_parts_buyable()`
+    #     （提到模块级是为了让 `selftest` 能**行为化**回归，而不是只锁代码写法）。
+    def _all_buyable(theme: object) -> bool:
+        return all_theme_parts_buyable(theme, pick_themes)
+
     # ★ 题材级观察条目的 stage 必为不可买（否则该给个股，而不是只写 reason）
-    bad_w_theme = [r["theme"] for r in w_theme
-                   if (pick_themes.get(r.get("theme")) or {}).get("buy_allowed")]
+    bad_w_theme = [r["theme"] for r in w_theme if _all_buyable(r.get("theme"))]
     chk("★题材级观察条目的题材必须 buy_allowed=False", not bad_w_theme,
         f"{bad_w_theme[:5]}")
 
-    # ★ 跨模块一致性：所有推荐票必须来自 buy_allowed=True 的题材
-    bad_theme = [r["ts_code"] for r in recs
-                 if not (pick_themes.get(r.get("theme")) or {}).get("buy_allowed")]
-    chk("★推荐票全部来自 buy_allowed=True 的题材", not bad_theme, f"{bad_theme[:5]}")
+    # ★ 跨模块一致性：所有推荐票必须来自 buy_allowed=True 的题材（复合名逐段校验）
+    bad_theme = [r["ts_code"] for r in recs if not _all_buyable(r.get("theme"))]
+    chk("★推荐票全部来自 buy_allowed=True 的题材（复合题材名逐段校验）",
+        not bad_theme, f"{bad_theme[:5]}")
 
     # ---------- ③ playbook 结构 ----------
     chk("playbook 有 gate", bool(gate), gate.get("tier", ""))
