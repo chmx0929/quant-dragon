@@ -1,6 +1,6 @@
 # `scripts/` 活性清单（自动生成，请勿手改）
 
-> 由 `scripts/gen_scripts_index.py` **机械生成**（生成日 2026-10-11）。
+> 由 `scripts/gen_scripts_index.py` **机械生成**（生成日 2026-10-12）。
 > 手改会在下次生成时被覆盖；要改分类规则请改生成器。
 > 校验一致性：`E:/anaconda3/python.exe scripts/gen_scripts_index.py --check`
 
@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **58** 个脚本 —— A 线上活跃 **12** / B 工具活跃 **46** / C 疑似孤儿 **0**。
+**统计**：共 **60** 个脚本 —— A 线上活跃 **12** / B 工具活跃 **48** / C 疑似孤儿 **0**。
 
 ## 已知局限（必须如实写）
 
@@ -77,7 +77,7 @@
 | `smoke.py` | 端到端冒烟测试（P1-F，2026-10-01）—— 补上「单元级自检」抓不到的跨模块缺陷。 | <b>强制</b>：每日流水线：端到端冒烟（自动化记录：`smoke 33/33`）<br><sub>e4f5a7e4</sub> | — | ✓ |
 | `snapshot_members.py` | 成分股快照（P0-A 治本路径）—— 为未来的 point-in-time 回测攒历史。 | <b>强制</b>：每日流水线：每日成分快照（P0-A 前视偏差的治本路径）<br><sub>scripts/build_audit_round2_report.py、scripts/gen_scripts_index.py</sub> | — | ✓ |
 
-## B 档 · 工具活跃（46 个）
+## B 档 · 工具活跃（48 个）
 
 被脚本互引 / README·FINDINGS 收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -91,6 +91,7 @@
 | `backtest_orderflow.py` | 挂单口径回测 —— 用「你真正会下的单」重算收益。 | code、doc<br><sub>scripts/backtest_exec_reality.py、scripts/backtest_feasible_gate.py</sub> | data/backtest | ✓ |
 | `backtest_plan_portfolio.py` | 组合层「照着下单」回测 —— 唯一一个把**真实下单规则**和**资金约束**放在一起的模拟。 | code、doc<br><sub>artifacts/probe_gap_pen.py、artifacts/probe_gap_study.py</sub> | data/backtest | ✓ |
 | `backtest_portfolio.py` | 组合层回测：把「逐笔统计」升级成「资金曲线」。 | code、doc<br><sub>scripts/backtest_exec_reality.py、scripts/backtest_feasible_gate.py</sub> | data/backtest | ✓ |
+| `backtest_queqiao.py` | 「鹊桥相会」战法实证检验（2026-10-12）—— 把一段经验描述变成可证伪的命题。 | code<br><sub>scripts/build_queqiao_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 | `backtest_short_horizon.py` | 离线比较 1/2/3 日低吸策略；只用训练期选持有期，留出期检验并允许空仓。 | code、doc<br><sub>tests/test_short_horizon.py</sub> | — |  |
 | `backtest_walkforward.py` | 滚动窗口样本外检验 —— 「72 配置择优」到底有没有预测力？ | code、doc<br><sub>scripts/build_expert_advice_r6_report.py、scripts/build_portfolio_report.py</sub> | data/backtest | ✓ |
 | `build_audit_report.py` | 生成「项目扫描 + 专家团会诊」HTML 报告。 | doc<br><sub>—</sub> | — |  |
@@ -113,6 +114,7 @@
 | `build_pd_evidence.py` | 把 PD 专家团各成员的交接 JSON 合并为事实闸门可校验的证据包。 | doc<br><sub>—</sub> | — |  |
 | `build_portfolio_report.py` | 组合层回测报告：把「逐笔统计」变成「资金曲线」，并回答"该投多少本金"。 | code、doc<br><sub>scripts/backtest_short_horizon.py、scripts/build_audit_round2_report.py</sub> | data/backtest | ✓ |
 | `build_pos_cap_report.py` | 仓位上限扫描结论报告（2026-10-02）—— reports/pos-cap-sweep-<date>.html。 | code、doc<br><sub>scripts/selftest.py</sub> | — | ✓ |
+| `build_queqiao_report.py` | 研究报告：「鹊桥相会」战法到底成不成立（2026-10-12）。 | code<br><sub>scripts/selftest.py</sub> | data/backtest | ✓ |
 | `build_sample_ledger.py` | 实盘样本台账 + 偏差追踪（A-1，2026-10-11）—— 把结算事实变成**看得见**的东西。 | code<br><sub>scripts/build_sample_report.py、scripts/selftest.py</sub> | data/backtest、data/live | ✓ |
 | `build_sample_report.py` | 交付报告：实盘样本台账与偏差追踪（A-1，2026-10-11）。 | code<br><sub>scripts/selftest.py</sub> | data/live | ✓ |
 | `build_walkforward_report.py` | 滚动窗口样本外检验报告。 | doc<br><sub>—</sub> | data/backtest |  |

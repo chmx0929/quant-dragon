@@ -1,0 +1,1128 @@
+{
+ "schema": 1,
+ "generated_at": "2026-10-12T08:24:10",
+ "window": {
+  "start": "20240102",
+  "end": "20261009",
+  "days": 668
+ },
+ "cache": {
+  "marketx": "marketx_20240102_20261009.pkl",
+  "limits": "limits_20240102_20261009.pkl"
+ },
+ "params": {
+  "lookback_low": 120,
+  "bottom_mult": 1.35,
+  "fresh_days": 60,
+  "rise_win": 40,
+  "rise_mult": 1.08,
+  "pb_win": 120,
+  "near_gap": 1.03,
+  "shrink_max": 0.6,
+  "vol_expand": 1.5,
+  "buy_win": 5,
+  "horizons": [
+   5,
+   20,
+   60,
+   120
+  ],
+  "min_amount_k": 50000.0
+ },
+ "counts": {
+  "n_codes": 5673,
+  "n_days": 668,
+  "n_limit_days": 46471,
+  "n_gap_limit_days": 16025,
+  "n_signals": 716,
+  "by_year": {
+   "2026": 340,
+   "2025": 210,
+   "2024": 166
+  },
+  "by_label": {
+   "阳盖阴但缩量": 247,
+   "无买点·仅回踩到缺口": 301,
+   "买点三·补缺口买阴": 158,
+   "买点一·阳盖阴放量": 10
+  }
+ },
+ "benchmark": {
+  "5": {
+   "mean_pct": 0.4,
+   "median_pct": -0.24,
+   "note": "窗口内逐日「全市场成交额达标票」的前瞻收益截面均值/中位数，再对日取平均"
+  },
+  "20": {
+   "mean_pct": 1.88,
+   "median_pct": -0.02,
+   "note": "窗口内逐日「全市场成交额达标票」的前瞻收益截面均值/中位数，再对日取平均"
+  },
+  "60": {
+   "mean_pct": 5.38,
+   "median_pct": -1.49,
+   "note": "窗口内逐日「全市场成交额达标票」的前瞻收益截面均值/中位数，再对日取平均"
+  },
+  "120": {
+   "mean_pct": 12.19,
+   "median_pct": 4.76,
+   "note": "窗口内逐日「全市场成交额达标票」的前瞻收益截面均值/中位数，再对日取平均"
+  }
+ },
+ "groups": {
+  "买点一·阳盖阴放量": {
+   "5": {
+    "n": 10,
+    "mean_pct": 0.67,
+    "median_pct": -0.42,
+    "win_pct": 40.0,
+    "excess_mean_pct": -0.04,
+    "excess_median_pct": -0.0,
+    "excess_win_pct": 50.0
+   },
+   "20": {
+    "n": 10,
+    "mean_pct": 4.29,
+    "median_pct": -3.22,
+    "win_pct": 30.0,
+    "excess_mean_pct": 2.89,
+    "excess_median_pct": -6.45,
+    "excess_win_pct": 40.0
+   },
+   "60": {
+    "n": 9,
+    "mean_pct": 9.28,
+    "median_pct": -0.63,
+    "win_pct": 44.4,
+    "excess_mean_pct": 9.58,
+    "excess_median_pct": -8.58,
+    "excess_win_pct": 44.4
+   },
+   "120": {
+    "n": 7,
+    "mean_pct": 6.42,
+    "median_pct": -7.23,
+    "win_pct": 42.9,
+    "excess_mean_pct": 1.44,
+    "excess_median_pct": -10.8,
+    "excess_win_pct": 28.6
+   }
+  },
+  "买点三·补缺口买阴": {
+   "5": {
+    "n": 155,
+    "mean_pct": -0.88,
+    "median_pct": -0.32,
+    "win_pct": 45.2,
+    "excess_mean_pct": -1.25,
+    "excess_median_pct": -1.43,
+    "excess_win_pct": 34.2
+   },
+   "20": {
+    "n": 154,
+    "mean_pct": 6.16,
+    "median_pct": 4.71,
+    "win_pct": 64.3,
+    "excess_mean_pct": 2.12,
+    "excess_median_pct": 0.48,
+    "excess_win_pct": 52.6
+   },
+   "60": {
+    "n": 134,
+    "mean_pct": 2.53,
+    "median_pct": -0.39,
+    "win_pct": 47.8,
+    "excess_mean_pct": 2.78,
+    "excess_median_pct": -0.55,
+    "excess_win_pct": 49.3
+   },
+   "120": {
+    "n": 95,
+    "mean_pct": 5.41,
+    "median_pct": 1.37,
+    "win_pct": 50.5,
+    "excess_mean_pct": 3.78,
+    "excess_median_pct": -1.47,
+    "excess_win_pct": 47.4
+   }
+  },
+  "无买点·仅回踩到缺口": {
+   "5": {
+    "n": 298,
+    "mean_pct": 1.29,
+    "median_pct": 0.2,
+    "win_pct": 50.3,
+    "excess_mean_pct": 0.85,
+    "excess_median_pct": -0.43,
+    "excess_win_pct": 45.3
+   },
+   "20": {
+    "n": 292,
+    "mean_pct": 3.14,
+    "median_pct": 0.65,
+    "win_pct": 52.7,
+    "excess_mean_pct": 1.17,
+    "excess_median_pct": -1.33,
+    "excess_win_pct": 42.5
+   },
+   "60": {
+    "n": 271,
+    "mean_pct": 5.01,
+    "median_pct": 0.09,
+    "win_pct": 50.2,
+    "excess_mean_pct": 3.08,
+    "excess_median_pct": -2.69,
+    "excess_win_pct": 42.1
+   },
+   "120": {
+    "n": 220,
+    "mean_pct": 5.67,
+    "median_pct": -4.0,
+    "win_pct": 45.9,
+    "excess_mean_pct": 2.36,
+    "excess_median_pct": -6.73,
+    "excess_win_pct": 36.8
+   }
+  },
+  "阳盖阴但缩量": {
+   "5": {
+    "n": 243,
+    "mean_pct": 0.86,
+    "median_pct": -0.09,
+    "win_pct": 48.1,
+    "excess_mean_pct": 0.62,
+    "excess_median_pct": -0.5,
+    "excess_win_pct": 46.5
+   },
+   "20": {
+    "n": 236,
+    "mean_pct": 2.6,
+    "median_pct": 0.23,
+    "win_pct": 51.3,
+    "excess_mean_pct": 1.74,
+    "excess_median_pct": -1.58,
+    "excess_win_pct": 43.2
+   },
+   "60": {
+    "n": 216,
+    "mean_pct": 3.69,
+    "median_pct": -2.05,
+    "win_pct": 44.9,
+    "excess_mean_pct": 3.21,
+    "excess_median_pct": -1.91,
+    "excess_win_pct": 43.1
+   },
+   "120": {
+    "n": 168,
+    "mean_pct": 7.54,
+    "median_pct": 0.38,
+    "win_pct": 50.6,
+    "excess_mean_pct": 5.29,
+    "excess_median_pct": -4.52,
+    "excess_win_pct": 43.5
+   }
+  },
+  "【全样本】": {
+   "5": {
+    "n": 706,
+    "mean_pct": 0.66,
+    "median_pct": -0.08,
+    "win_pct": 48.3,
+    "excess_mean_pct": 0.29,
+    "excess_median_pct": -0.63,
+    "excess_win_pct": 43.3
+   },
+   "20": {
+    "n": 692,
+    "mean_pct": 3.64,
+    "median_pct": 1.42,
+    "win_pct": 54.5,
+    "excess_mean_pct": 1.6,
+    "excess_median_pct": -1.05,
+    "excess_win_pct": 44.9
+   },
+   "60": {
+    "n": 630,
+    "mean_pct": 4.09,
+    "median_pct": -1.16,
+    "win_pct": 47.8,
+    "excess_mean_pct": 3.15,
+    "excess_median_pct": -2.06,
+    "excess_win_pct": 44.0
+   },
+   "120": {
+    "n": 490,
+    "mean_pct": 6.27,
+    "median_pct": -1.55,
+    "win_pct": 48.4,
+    "excess_mean_pct": 3.63,
+    "excess_median_pct": -5.04,
+    "excess_win_pct": 41.0
+   }
+  }
+ },
+ "cond_groups": {
+  "缩量回踩（教材说=桥）": {
+   "5": {
+    "n": 103,
+    "mean_pct": 1.05,
+    "median_pct": 0.25,
+    "win_pct": 51.5,
+    "excess_mean_pct": 0.48,
+    "excess_median_pct": -0.52,
+    "excess_win_pct": 43.7
+   },
+   "20": {
+    "n": 101,
+    "mean_pct": 4.4,
+    "median_pct": 1.46,
+    "win_pct": 56.4,
+    "excess_mean_pct": 4.0,
+    "excess_median_pct": 0.97,
+    "excess_win_pct": 51.5
+   },
+   "60": {
+    "n": 99,
+    "mean_pct": 7.46,
+    "median_pct": 0.9,
+    "win_pct": 52.5,
+    "excess_mean_pct": 8.91,
+    "excess_median_pct": 1.68,
+    "excess_win_pct": 54.5
+   },
+   "120": {
+    "n": 82,
+    "mean_pct": 8.88,
+    "median_pct": 0.42,
+    "win_pct": 51.2,
+    "excess_mean_pct": 10.96,
+    "excess_median_pct": -1.09,
+    "excess_win_pct": 47.6
+   }
+  },
+  "放量回踩（教材说=坑）": {
+   "5": {
+    "n": 603,
+    "mean_pct": 0.59,
+    "median_pct": -0.15,
+    "win_pct": 47.8,
+    "excess_mean_pct": 0.26,
+    "excess_median_pct": -0.66,
+    "excess_win_pct": 43.3
+   },
+   "20": {
+    "n": 591,
+    "mean_pct": 3.51,
+    "median_pct": 1.42,
+    "win_pct": 54.1,
+    "excess_mean_pct": 1.19,
+    "excess_median_pct": -1.29,
+    "excess_win_pct": 43.8
+   },
+   "60": {
+    "n": 531,
+    "mean_pct": 3.47,
+    "median_pct": -1.4,
+    "win_pct": 46.9,
+    "excess_mean_pct": 2.08,
+    "excess_median_pct": -2.44,
+    "excess_win_pct": 42.0
+   },
+   "120": {
+    "n": 408,
+    "mean_pct": 5.75,
+    "median_pct": -2.48,
+    "win_pct": 47.8,
+    "excess_mean_pct": 2.16,
+    "excess_median_pct": -5.77,
+    "excess_win_pct": 39.7
+   }
+  },
+  "未回补缺口": {
+   "5": {
+    "n": 515,
+    "mean_pct": 1.07,
+    "median_pct": -0.05,
+    "win_pct": 48.9,
+    "excess_mean_pct": 0.66,
+    "excess_median_pct": -0.49,
+    "excess_win_pct": 44.5
+   },
+   "20": {
+    "n": 503,
+    "mean_pct": 3.12,
+    "median_pct": 0.3,
+    "win_pct": 51.7,
+    "excess_mean_pct": 1.59,
+    "excess_median_pct": -1.37,
+    "excess_win_pct": 43.1
+   },
+   "60": {
+    "n": 466,
+    "mean_pct": 4.76,
+    "median_pct": -1.33,
+    "win_pct": 48.1,
+    "excess_mean_pct": 3.29,
+    "excess_median_pct": -2.27,
+    "excess_win_pct": 42.5
+   },
+   "120": {
+    "n": 375,
+    "mean_pct": 6.56,
+    "median_pct": -3.29,
+    "win_pct": 48.0,
+    "excess_mean_pct": 3.65,
+    "excess_median_pct": -5.08,
+    "excess_win_pct": 39.7
+   }
+  },
+  "已回补缺口": {
+   "5": {
+    "n": 191,
+    "mean_pct": -0.47,
+    "median_pct": -0.14,
+    "win_pct": 46.6,
+    "excess_mean_pct": -0.7,
+    "excess_median_pct": -1.14,
+    "excess_win_pct": 40.3
+   },
+   "20": {
+    "n": 189,
+    "mean_pct": 5.03,
+    "median_pct": 3.37,
+    "win_pct": 61.9,
+    "excess_mean_pct": 1.63,
+    "excess_median_pct": -0.03,
+    "excess_win_pct": 49.7
+   },
+   "60": {
+    "n": 164,
+    "mean_pct": 2.21,
+    "median_pct": -0.49,
+    "win_pct": 47.0,
+    "excess_mean_pct": 2.75,
+    "excess_median_pct": -0.85,
+    "excess_win_pct": 48.2
+   },
+   "120": {
+    "n": 115,
+    "mean_pct": 5.34,
+    "median_pct": -0.2,
+    "win_pct": 49.6,
+    "excess_mean_pct": 3.56,
+    "excess_median_pct": -3.79,
+    "excess_win_pct": 45.2
+   }
+  },
+  "跳空 ≥2%": {
+   "5": {
+    "n": 450,
+    "mean_pct": 0.57,
+    "median_pct": -0.22,
+    "win_pct": 46.9,
+    "excess_mean_pct": 0.35,
+    "excess_median_pct": -0.56,
+    "excess_win_pct": 44.9
+   },
+   "20": {
+    "n": 441,
+    "mean_pct": 3.71,
+    "median_pct": 1.52,
+    "win_pct": 54.0,
+    "excess_mean_pct": 1.82,
+    "excess_median_pct": -1.3,
+    "excess_win_pct": 43.5
+   },
+   "60": {
+    "n": 396,
+    "mean_pct": 4.44,
+    "median_pct": -0.55,
+    "win_pct": 49.0,
+    "excess_mean_pct": 3.23,
+    "excess_median_pct": -2.06,
+    "excess_win_pct": 44.7
+   },
+   "120": {
+    "n": 311,
+    "mean_pct": 7.2,
+    "median_pct": -3.31,
+    "win_pct": 47.3,
+    "excess_mean_pct": 4.24,
+    "excess_median_pct": -5.06,
+    "excess_win_pct": 40.2
+   }
+  },
+  "跳空 <2%": {
+   "5": {
+    "n": 256,
+    "mean_pct": 0.81,
+    "median_pct": 0.2,
+    "win_pct": 50.8,
+    "excess_mean_pct": 0.2,
+    "excess_median_pct": -0.71,
+    "excess_win_pct": 40.6
+   },
+   "20": {
+    "n": 251,
+    "mean_pct": 3.52,
+    "median_pct": 1.02,
+    "win_pct": 55.4,
+    "excess_mean_pct": 1.23,
+    "excess_median_pct": -0.97,
+    "excess_win_pct": 47.4
+   },
+   "60": {
+    "n": 234,
+    "mean_pct": 3.5,
+    "median_pct": -1.79,
+    "win_pct": 45.7,
+    "excess_mean_pct": 3.02,
+    "excess_median_pct": -2.06,
+    "excess_win_pct": 42.7
+   },
+   "120": {
+    "n": 179,
+    "mean_pct": 4.66,
+    "median_pct": 0.14,
+    "win_pct": 50.3,
+    "excess_mean_pct": 2.56,
+    "excess_median_pct": -4.97,
+    "excess_win_pct": 42.5
+   }
+  }
+ },
+ "by_year": {
+  "2024": {
+   "n": 166,
+   "all": {
+    "5": {
+     "n": 166,
+     "mean_pct": 1.03,
+     "median_pct": 1.04,
+     "win_pct": 55.4,
+     "excess_mean_pct": -0.84,
+     "excess_median_pct": -1.44,
+     "excess_win_pct": 35.5
+    },
+    "20": {
+     "n": 166,
+     "mean_pct": 11.2,
+     "median_pct": 9.63,
+     "win_pct": 77.1,
+     "excess_mean_pct": 1.23,
+     "excess_median_pct": -0.35,
+     "excess_win_pct": 48.2
+    },
+    "60": {
+     "n": 166,
+     "mean_pct": 15.33,
+     "median_pct": 8.76,
+     "win_pct": 67.5,
+     "excess_mean_pct": 5.26,
+     "excess_median_pct": -1.05,
+     "excess_win_pct": 47.0
+    },
+    "120": {
+     "n": 166,
+     "mean_pct": 17.75,
+     "median_pct": 8.72,
+     "win_pct": 63.9,
+     "excess_mean_pct": 8.22,
+     "excess_median_pct": -0.59,
+     "excess_win_pct": 49.4
+    }
+   },
+   "main": {
+    "5": {
+     "n": 1,
+     "mean_pct": -9.28,
+     "median_pct": -9.28,
+     "win_pct": 0.0,
+     "excess_mean_pct": -12.14,
+     "excess_median_pct": -12.14,
+     "excess_win_pct": 0.0
+    },
+    "20": {
+     "n": 1,
+     "mean_pct": -1.69,
+     "median_pct": -1.69,
+     "win_pct": 0.0,
+     "excess_mean_pct": -10.16,
+     "excess_median_pct": -10.16,
+     "excess_win_pct": 0.0
+    },
+    "60": {
+     "n": 1,
+     "mean_pct": 114.35,
+     "median_pct": 114.35,
+     "win_pct": 100.0,
+     "excess_mean_pct": 82.67,
+     "excess_median_pct": 82.67,
+     "excess_win_pct": 100.0
+    },
+    "120": {
+     "n": 1,
+     "mean_pct": 88.61,
+     "median_pct": 88.61,
+     "win_pct": 100.0,
+     "excess_mean_pct": 56.49,
+     "excess_median_pct": 56.49,
+     "excess_win_pct": 100.0
+    }
+   },
+   "ctrl": {
+    "5": {
+     "n": 64,
+     "mean_pct": 0.37,
+     "median_pct": -0.28,
+     "win_pct": 50.0,
+     "excess_mean_pct": -0.6,
+     "excess_median_pct": -1.3,
+     "excess_win_pct": 42.2
+    },
+    "20": {
+     "n": 64,
+     "mean_pct": 8.66,
+     "median_pct": 9.13,
+     "win_pct": 75.0,
+     "excess_mean_pct": -0.77,
+     "excess_median_pct": -1.25,
+     "excess_win_pct": 43.8
+    },
+    "60": {
+     "n": 64,
+     "mean_pct": 17.46,
+     "median_pct": 9.69,
+     "win_pct": 73.4,
+     "excess_mean_pct": 5.59,
+     "excess_median_pct": -1.11,
+     "excess_win_pct": 46.9
+    },
+    "120": {
+     "n": 64,
+     "mean_pct": 15.53,
+     "median_pct": 8.14,
+     "win_pct": 60.9,
+     "excess_mean_pct": 5.57,
+     "excess_median_pct": -2.36,
+     "excess_win_pct": 43.8
+    }
+   }
+  },
+  "2025": {
+   "n": 210,
+   "all": {
+    "5": {
+     "n": 210,
+     "mean_pct": 1.63,
+     "median_pct": 0.0,
+     "win_pct": 48.1,
+     "excess_mean_pct": 0.79,
+     "excess_median_pct": -0.51,
+     "excess_win_pct": 41.4
+    },
+    "20": {
+     "n": 210,
+     "mean_pct": 4.8,
+     "median_pct": 1.46,
+     "win_pct": 57.6,
+     "excess_mean_pct": 1.85,
+     "excess_median_pct": -1.31,
+     "excess_win_pct": 44.3
+    },
+    "60": {
+     "n": 210,
+     "mean_pct": 10.87,
+     "median_pct": 3.78,
+     "win_pct": 60.0,
+     "excess_mean_pct": 5.93,
+     "excess_median_pct": -2.28,
+     "excess_win_pct": 43.8
+    },
+    "120": {
+     "n": 210,
+     "mean_pct": 11.0,
+     "median_pct": 2.57,
+     "win_pct": 55.2,
+     "excess_mean_pct": 3.83,
+     "excess_median_pct": -6.73,
+     "excess_win_pct": 37.6
+    }
+   },
+   "main": {
+    "5": {
+     "n": 4,
+     "mean_pct": 3.55,
+     "median_pct": 0.66,
+     "win_pct": 50.0,
+     "excess_mean_pct": 2.95,
+     "excess_median_pct": 0.37,
+     "excess_win_pct": 50.0
+    },
+    "20": {
+     "n": 4,
+     "mean_pct": 19.46,
+     "median_pct": 19.5,
+     "win_pct": 50.0,
+     "excess_mean_pct": 19.53,
+     "excess_median_pct": 19.45,
+     "excess_win_pct": 75.0
+    },
+    "60": {
+     "n": 4,
+     "mean_pct": 8.82,
+     "median_pct": 10.34,
+     "win_pct": 50.0,
+     "excess_mean_pct": 5.12,
+     "excess_median_pct": 5.13,
+     "excess_win_pct": 50.0
+    },
+    "120": {
+     "n": 4,
+     "mean_pct": 3.47,
+     "median_pct": 0.95,
+     "win_pct": 50.0,
+     "excess_mean_pct": -4.6,
+     "excess_median_pct": -7.74,
+     "excess_win_pct": 25.0
+    }
+   },
+   "ctrl": {
+    "5": {
+     "n": 115,
+     "mean_pct": 1.47,
+     "median_pct": 0.0,
+     "win_pct": 48.7,
+     "excess_mean_pct": 0.76,
+     "excess_median_pct": -0.44,
+     "excess_win_pct": 40.9
+    },
+    "20": {
+     "n": 115,
+     "mean_pct": 4.12,
+     "median_pct": 0.71,
+     "win_pct": 56.5,
+     "excess_mean_pct": 1.7,
+     "excess_median_pct": -0.62,
+     "excess_win_pct": 45.2
+    },
+    "60": {
+     "n": 115,
+     "mean_pct": 10.38,
+     "median_pct": 4.03,
+     "win_pct": 60.0,
+     "excess_mean_pct": 5.45,
+     "excess_median_pct": -2.76,
+     "excess_win_pct": 41.7
+    },
+    "120": {
+     "n": 115,
+     "mean_pct": 11.23,
+     "median_pct": 0.22,
+     "win_pct": 51.3,
+     "excess_mean_pct": 4.42,
+     "excess_median_pct": -7.18,
+     "excess_win_pct": 35.7
+    }
+   }
+  },
+  "2026": {
+   "n": 340,
+   "all": {
+    "5": {
+     "n": 330,
+     "mean_pct": -0.15,
+     "median_pct": -0.82,
+     "win_pct": 44.8,
+     "excess_mean_pct": 0.55,
+     "excess_median_pct": -0.34,
+     "excess_win_pct": 48.5
+    },
+    "20": {
+     "n": 316,
+     "mean_pct": -1.1,
+     "median_pct": -3.57,
+     "win_pct": 40.5,
+     "excess_mean_pct": 1.63,
+     "excess_median_pct": -1.35,
+     "excess_win_pct": 43.7
+    },
+    "60": {
+     "n": 254,
+     "mean_pct": -8.85,
+     "median_pct": -11.8,
+     "win_pct": 24.8,
+     "excess_mean_pct": -0.52,
+     "excess_median_pct": -3.22,
+     "excess_win_pct": 42.1
+    },
+    "120": {
+     "n": 114,
+     "mean_pct": -19.17,
+     "median_pct": -21.1,
+     "win_pct": 13.2,
+     "excess_mean_pct": -3.44,
+     "excess_median_pct": -6.35,
+     "excess_win_pct": 35.1
+    }
+   },
+   "main": {
+    "5": {
+     "n": 5,
+     "mean_pct": 0.36,
+     "median_pct": -0.13,
+     "win_pct": 40.0,
+     "excess_mean_pct": -0.0,
+     "excess_median_pct": 1.2,
+     "excess_win_pct": 60.0
+    },
+    "20": {
+     "n": 5,
+     "mean_pct": -6.66,
+     "median_pct": -10.92,
+     "win_pct": 20.0,
+     "excess_mean_pct": -7.82,
+     "excess_median_pct": -11.16,
+     "excess_win_pct": 20.0
+    },
+    "60": {
+     "n": 4,
+     "mean_pct": -16.52,
+     "median_pct": -30.53,
+     "win_pct": 25.0,
+     "excess_mean_pct": -4.24,
+     "excess_median_pct": -11.71,
+     "excess_win_pct": 25.0
+    },
+    "120": {
+     "n": 2,
+     "mean_pct": -28.78,
+     "median_pct": -28.78,
+     "win_pct": 0.0,
+     "excess_mean_pct": -14.01,
+     "excess_median_pct": -14.01,
+     "excess_win_pct": 0.0
+    }
+   },
+   "ctrl": {
+    "5": {
+     "n": 119,
+     "mean_pct": 1.62,
+     "median_pct": 0.46,
+     "win_pct": 52.1,
+     "excess_mean_pct": 1.71,
+     "excess_median_pct": 0.06,
+     "excess_win_pct": 51.3
+    },
+    "20": {
+     "n": 113,
+     "mean_pct": -0.99,
+     "median_pct": -4.26,
+     "win_pct": 36.3,
+     "excess_mean_pct": 1.73,
+     "excess_median_pct": -2.1,
+     "excess_win_pct": 38.9
+    },
+    "60": {
+     "n": 92,
+     "mean_pct": -10.35,
+     "median_pct": -12.48,
+     "win_pct": 21.7,
+     "excess_mean_pct": -1.63,
+     "excess_median_pct": -3.32,
+     "excess_win_pct": 39.1
+    },
+    "120": {
+     "n": 41,
+     "mean_pct": -25.32,
+     "median_pct": -25.02,
+     "win_pct": 7.3,
+     "excess_mean_pct": -8.41,
+     "excess_median_pct": -8.51,
+     "excess_win_pct": 29.3
+    }
+   }
+  }
+ },
+ "cond_by_year": {
+  "2024": {
+   "n": 166,
+   "缩量回踩": {
+    "5": {
+     "n": 11,
+     "mean_pct": 0.7,
+     "median_pct": 2.28,
+     "win_pct": 72.7,
+     "excess_mean_pct": -1.04,
+     "excess_median_pct": -1.2,
+     "excess_win_pct": 27.3
+    },
+    "20": {
+     "n": 11,
+     "mean_pct": 9.22,
+     "median_pct": 9.6,
+     "win_pct": 63.6,
+     "excess_mean_pct": 3.19,
+     "excess_median_pct": -0.41,
+     "excess_win_pct": 45.5
+    },
+    "60": {
+     "n": 11,
+     "mean_pct": 10.37,
+     "median_pct": 8.81,
+     "win_pct": 81.8,
+     "excess_mean_pct": 6.15,
+     "excess_median_pct": 4.66,
+     "excess_win_pct": 72.7
+    },
+    "120": {
+     "n": 11,
+     "mean_pct": 13.13,
+     "median_pct": 10.57,
+     "win_pct": 54.5,
+     "excess_mean_pct": 7.52,
+     "excess_median_pct": -7.83,
+     "excess_win_pct": 36.4
+    }
+   },
+   "放量回踩": {
+    "5": {
+     "n": 155,
+     "mean_pct": 1.05,
+     "median_pct": 1.03,
+     "win_pct": 54.2,
+     "excess_mean_pct": -0.83,
+     "excess_median_pct": -1.47,
+     "excess_win_pct": 36.1
+    },
+    "20": {
+     "n": 155,
+     "mean_pct": 11.34,
+     "median_pct": 9.67,
+     "win_pct": 78.1,
+     "excess_mean_pct": 1.09,
+     "excess_median_pct": -0.29,
+     "excess_win_pct": 48.4
+    },
+    "60": {
+     "n": 155,
+     "mean_pct": 15.69,
+     "median_pct": 8.72,
+     "win_pct": 66.5,
+     "excess_mean_pct": 5.19,
+     "excess_median_pct": -1.19,
+     "excess_win_pct": 45.2
+    },
+    "120": {
+     "n": 155,
+     "mean_pct": 18.08,
+     "median_pct": 8.49,
+     "win_pct": 64.5,
+     "excess_mean_pct": 8.27,
+     "excess_median_pct": 0.48,
+     "excess_win_pct": 50.3
+    }
+   }
+  },
+  "2025": {
+   "n": 210,
+   "缩量回踩": {
+    "5": {
+     "n": 40,
+     "mean_pct": 2.56,
+     "median_pct": 0.2,
+     "win_pct": 50.0,
+     "excess_mean_pct": 1.73,
+     "excess_median_pct": -0.47,
+     "excess_win_pct": 42.5
+    },
+    "20": {
+     "n": 40,
+     "mean_pct": 8.04,
+     "median_pct": 3.29,
+     "win_pct": 72.5,
+     "excess_mean_pct": 4.46,
+     "excess_median_pct": 0.28,
+     "excess_win_pct": 50.0
+    },
+    "60": {
+     "n": 40,
+     "mean_pct": 22.54,
+     "median_pct": 8.33,
+     "win_pct": 70.0,
+     "excess_mean_pct": 18.27,
+     "excess_median_pct": 1.85,
+     "excess_win_pct": 55.0
+    },
+    "120": {
+     "n": 40,
+     "mean_pct": 21.81,
+     "median_pct": 4.64,
+     "win_pct": 67.5,
+     "excess_mean_pct": 16.06,
+     "excess_median_pct": -1.04,
+     "excess_win_pct": 47.5
+    }
+   },
+   "放量回踩": {
+    "5": {
+     "n": 170,
+     "mean_pct": 1.41,
+     "median_pct": -0.03,
+     "win_pct": 47.6,
+     "excess_mean_pct": 0.57,
+     "excess_median_pct": -0.62,
+     "excess_win_pct": 41.2
+    },
+    "20": {
+     "n": 170,
+     "mean_pct": 4.04,
+     "median_pct": 0.69,
+     "win_pct": 54.1,
+     "excess_mean_pct": 1.24,
+     "excess_median_pct": -1.71,
+     "excess_win_pct": 42.9
+    },
+    "60": {
+     "n": 170,
+     "mean_pct": 8.12,
+     "median_pct": 2.77,
+     "win_pct": 57.6,
+     "excess_mean_pct": 3.02,
+     "excess_median_pct": -3.47,
+     "excess_win_pct": 41.2
+    },
+    "120": {
+     "n": 170,
+     "mean_pct": 8.46,
+     "median_pct": 1.8,
+     "win_pct": 52.4,
+     "excess_mean_pct": 0.96,
+     "excess_median_pct": -7.75,
+     "excess_win_pct": 35.3
+    }
+   }
+  },
+  "2026": {
+   "n": 340,
+   "缩量回踩": {
+    "5": {
+     "n": 51,
+     "mean_pct": 0.12,
+     "median_pct": -0.03,
+     "win_pct": 49.0,
+     "excess_mean_pct": -0.05,
+     "excess_median_pct": -0.31,
+     "excess_win_pct": 49.0
+    },
+    "20": {
+     "n": 50,
+     "mean_pct": 0.42,
+     "median_pct": -2.97,
+     "win_pct": 42.0,
+     "excess_mean_pct": 3.82,
+     "excess_median_pct": 1.38,
+     "excess_win_pct": 54.0
+    },
+    "60": {
+     "n": 48,
+     "mean_pct": -5.78,
+     "median_pct": -9.17,
+     "win_pct": 31.2,
+     "excess_mean_pct": 1.74,
+     "excess_median_pct": -0.36,
+     "excess_win_pct": 50.0
+    },
+    "120": {
+     "n": 31,
+     "mean_pct": -9.3,
+     "median_pct": -13.59,
+     "win_pct": 29.0,
+     "excess_mean_pct": 5.61,
+     "excess_median_pct": 1.74,
+     "excess_win_pct": 51.6
+    }
+   },
+   "放量回踩": {
+    "5": {
+     "n": 279,
+     "mean_pct": -0.2,
+     "median_pct": -0.99,
+     "win_pct": 44.1,
+     "excess_mean_pct": 0.66,
+     "excess_median_pct": -0.37,
+     "excess_win_pct": 48.4
+    },
+    "20": {
+     "n": 266,
+     "mean_pct": -1.38,
+     "median_pct": -3.7,
+     "win_pct": 40.2,
+     "excess_mean_pct": 1.22,
+     "excess_median_pct": -1.71,
+     "excess_win_pct": 41.7
+    },
+    "60": {
+     "n": 206,
+     "mean_pct": -9.57,
+     "median_pct": -13.21,
+     "win_pct": 23.3,
+     "excess_mean_pct": -1.04,
+     "excess_median_pct": -3.42,
+     "excess_win_pct": 40.3
+    },
+    "120": {
+     "n": 83,
+     "mean_pct": -22.86,
+     "median_pct": -22.96,
+     "win_pct": 7.2,
+     "excess_mean_pct": -6.82,
+     "excess_median_pct": -8.15,
+     "excess_win_pct": 28.9
+    }
+   }
+  }
+ },
+ "case_study": [
+  {
+   "code": "300378.SZ",
+   "name": "鼎捷数智",
+   "status": "近期未命中",
+   "last_date": "20261009",
+   "last_close": 38.2,
+   "above_ma20": true,
+   "n_signals_in_window": 0,
+   "signals": []
+  },
+  {
+   "code": "300788.SZ",
+   "name": "中信出版",
+   "status": "近期未命中",
+   "last_date": "20261009",
+   "last_close": 31.17,
+   "above_ma20": true,
+   "n_signals_in_window": 0,
+   "signals": []
+  },
+  {
+   "code": "603888.SH",
+   "name": "新华网",
+   "status": "近期未命中",
+   "last_date": "20261009",
+   "last_close": 17.8,
+   "above_ma20": true,
+   "n_signals_in_window": 2,
+   "signals": []
+  },
+  {
+   "code": "603068.SH",
+   "name": "博通集成",
+   "status": "近期未命中",
+   "last_date": "20261009",
+   "last_close": 43.5,
+   "above_ma20": true,
+   "n_signals_in_window": 0,
+   "signals": []
+  }
+ ]
+}

@@ -1818,6 +1818,8 @@ def _audit_round3_checks() -> None:
         "scripts/backtest_orderflow.py": "20240101",
         "scripts/backtest_plan_portfolio.py": "20240101",
         "scripts/backtest_portfolio.py": "20240101",
+        # 「鹊桥相会」实证的研究窗口起点（固定研究参数；--end 已改为动态解析）
+        "scripts/backtest_queqiao.py": "20240102",
         "scripts/dynamic_position.py": "20240101",
         "scripts/optimize_buy_zone.py": "20240101",
         "scripts/optimize_main_path.py": "20240101",
@@ -3391,6 +3393,107 @@ def _sample_ledger_checks() -> None:
         _led["progress"]["target"] == _ST, f"{_led['progress']['target']} vs {_ST}")
 
 
+def _queqiao_checks() -> None:
+    """「鹊桥相会」涨停板战法**实证检验**（2026-10-12）的结构与防粉饰断言。
+
+    为什么要锁这几条（而不是「跑一遍对个数」）：
+      · 这份研究的**最大风险不是算错，而是把结论写反**。它检验的是一套
+        外面流传的教材，读者天然希望它成立 ⇒ 报告有**粉饰动机**（纪律 20）。
+        实测结论是「形态整体无 alpha、买点这一层不增加价值」，因此断言要
+        把**这条否定结论**钉住，防止后续改写时被悄悄美化。
+      · 第一版曾因**信号日定义太窄**（只认"首次触及缺口当天"）让「买点一」
+        只命中 2 例，差点写出「教材最推荐的买点根本不出现」这种**其实由口径
+        造成**的伪结论。买点搜索窗 `buy_win` 因此必须存在且 > 1。
+      · 分年表曾**整列显示「—」**（JSON 把 int 键变 str）⇒ `_pick` 的双键
+        兼容必须是**可证伪**的行为断言，不是字符串存在性断言。
+    ★ 纪律 32：只锁**结构与文案必需项 / 不变式**，不锁随窗口变化的数字。
+    """
+    _root = Path(__file__).resolve().parent.parent
+    _bt = _root / "scripts" / "backtest_queqiao.py"
+    _rp = _root / "scripts" / "build_queqiao_report.py"
+    _js = _root / "data" / "backtest" / "queqiao_study.json"
+    _ht = _root / "reports" / "queqiao-20261012.html"
+
+    chk("★鹊桥相会·回测脚本存在", _bt.exists())
+    chk("★鹊桥相会·报告脚本存在", _rp.exists())
+    chk("★鹊桥相会·研究产物存在（JSON）", _js.exists())
+    chk("★鹊桥相会·报告交付件存在（HTML）", _ht.exists())
+    if not (_bt.exists() and _rp.exists() and _js.exists() and _ht.exists()):
+        return
+
+    _b = _bt.read_text(encoding="utf-8")
+    _r = _rp.read_text(encoding="utf-8")
+    _h = _ht.read_text(encoding="utf-8")
+
+    def _stripped(src: str) -> str:
+        """去注释 + 去三引号块 —— 「旧写法不存在」这类断言**只能针对代码**（纪律 35②）。"""
+        import re as _re
+        s = _re.sub(r'"""(?:.|\n)*?"""', '""', src)
+        s = _re.sub(r"'''(?:.|\n)*?'''", "''", s)
+        return "\n".join(ln.split("#")[0] for ln in s.splitlines())
+
+    _b_code = _stripped(_b)
+
+    # ── A. 冻结期合规（纪律 31：实盘样本 0/20，不许改任何策略参数） ──
+    chk("★鹊桥相会·声明不动任何策略参数 + 只出研究结论不接线上（纪律 31 冻结期）",
+        any(s in _b for s in ("不改任何策略参数", "不改变任何策略参数"))
+        and "不接线上" in _b)
+    chk("★鹊桥相会·声明研究口径与实盘定稿几何无关（只做检验不改线上）",
+        "定稿" in _b or "线上" in _b)
+
+    # ── B. 买点搜索窗必须存在且 > 1（防退回 n=2 的窄口径） ──
+    import json as _json
+    _d = _json.loads(_js.read_text(encoding="utf-8"))
+    _p = _d.get("params", {})
+    _bw = _p.get("buy_win")
+    chk("★鹊桥相会·买点搜索窗 buy_win 存在且 > 1（防退回「首次触及当天」的窄口径）",
+        isinstance(_bw, int) and _bw > 1, f"buy_win={_bw}")
+    chk("★鹊桥相会·参数表可读且含关键项（流动性门槛 / 前瞻窗口）",
+        all(k in _p for k in ("min_amount_k", "horizons", "shrink_max", "vol_expand")))
+    chk("★鹊桥相会·回测脚本参数表注释写明 buy_win 的口径教训",
+        "信号日定义太窄" in _b or "窄口径" in _b)
+
+    # ── C. 产物结构 + 漏斗单调性（不变式，非数字） ──
+    chk("★鹊桥相会·研究 JSON 结构完整",
+        all(k in _d for k in ("window", "counts", "params", "benchmark",
+                              "groups", "cond_groups", "by_year", "cond_by_year",
+                              "case_study")))
+    _c = _d["counts"]
+    chk("★鹊桥相会·漏斗单调（完整命中 ≤ 留缺口涨停 ≤ 全部涨停日）",
+        0 < _c["n_signals"] <= _c["n_gap_limit_days"] <= _c["n_limit_days"],
+        f"{_c['n_signals']} / {_c['n_gap_limit_days']} / {_c['n_limit_days']}")
+    chk("★鹊桥相会·四个买点标签齐备（买点一 / 买点三 / 无买点 / 阳盖阴但缩量）",
+        all(lb in _c.get("by_label", {})
+            for lb in ("买点一·阳盖阴放量", "买点三·补缺口买阴",
+                       "无买点·仅回踩到缺口", "阳盖阴但缩量")))
+
+    # ── D. `_pick` 的 int/str 键兼容 —— **行为断言**（分年表曾整列「—」） ──
+    from scripts.backtest_queqiao import _pick
+    _sent = {"n": 1, "excess_median_pct": 1.23}
+    chk("★鹊桥相会·_pick 兼容 int 键", _pick({20: _sent}, 20) == _sent)
+    chk("★鹊桥相会·_pick 兼容 str 键（JSON 往返后）", _pick({"20": _sent}, 20) == _sent)
+    chk("★鹊桥相会·_pick 缺键返回空 dict（不抛异常）", _pick({}, 20) == {})
+
+    # ── E. 报告：必备章节 + 免责（交付约定） ──
+    chk("★鹊桥相会·报告含「已知局限」章节", "已知局限" in _r)
+    chk("★鹊桥相会·报告含免责声明", "不构成投资建议" in _h)
+
+    # ── F. ★ 防粉饰（纪律 20）：否定结论必须留在交付件里 ──
+    chk("★鹊桥相会·报告明确写出「形态整体无 alpha」（不得粉饰）",
+        "无 alpha" in _h or "无alpha" in _h)
+    chk("★鹊桥相会·报告明确写出「买点这一层没有增加价值」",
+        "没有增加价值" in _h)
+    chk("★鹊桥相会·报告建议不要接进选股（结论可执行）",
+        "接进选股" in _h and "不要" in _h)
+    chk("★鹊桥相会·报告如实记录「买点一只命中 2 例」的口径教训（不隐去翻车）",
+        "2 例" in _h or "2例" in _h)
+    # 反例保护：不得出现「形态有效 / 稳健超额」这类与实测相反的措辞
+    _wash = [w for w in ("形态有效", "稳健超额", "稳定超额", "建议接入选股",
+                         "推荐买入该形态") if w in _h]
+    chk("★鹊桥相会·报告不得出现粉饰性措辞（形态有效/稳健超额/建议接入）",
+        not _wash, _wash)
+
+
 def _short_horizon_checks() -> None:
     import unittest
     from tests import test_short_horizon
@@ -3416,7 +3519,7 @@ def main() -> int:
                _advice_r6_checks, _r6_fix_checks, _advice_r7_checks,
                _live_report_checks, _label_horizon_snr_checks, _report_css_checks,
                _horizon_study_checks, _feasible_gate_checks,
-               _sample_ledger_checks, _short_horizon_checks):
+               _sample_ledger_checks, _queqiao_checks, _short_horizon_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001
