@@ -1,0 +1,169 @@
+{
+ "schema": 1,
+ "generated_at": "2026-10-12T08:47:14",
+ "freq": "1min",
+ "window": {
+  "start": "20240102",
+  "end": "20261009",
+  "days": 668
+ },
+ "params_sha1": "5c348e6a915db8c6ea328fd9f8e9e69b986cd74e",
+ "inputs": {
+  "signals": "E:\\quant-dragon\\data\\backtest\\queqiao_signals.json",
+  "n_signals": 716
+ },
+ "coverage": {
+  "n_total": 716,
+  "n_no_mins": 0,
+  "n_short": 0,
+  "n_fetched": 0,
+  "min_bars": 200,
+  "bucket_counts": {
+   "未破缺口": 528,
+   "破位>60分钟或未收回": 87,
+   "破位≤60分钟收回": 101
+  }
+ },
+ "baseline": {
+  "n": 692,
+  "ret_median_pct": 1.42,
+  "excess_median_pct": -1.05
+ },
+ "q1_tradability": {
+  "n_sealed_tail": 31,
+  "pct_sealed_tail": 4.33,
+  "note": "尾盘 10 分钟一字不动且位于当日最高 ⇒ 判「封死涨停」，以收盘价成交不可信",
+  "sealed_agg": {
+   "n": 29,
+   "ret_median_pct": -1.9,
+   "excess_median_pct": -3.66
+  },
+  "tradable_agg": {
+   "n": 663,
+   "ret_median_pct": 1.57,
+   "excess_median_pct": -1.02
+  }
+ },
+ "q2_stabilize": {
+  "未破缺口": {
+   "n": 508,
+   "ret_median_pct": 0.3,
+   "excess_median_pct": -1.33
+  },
+  "破位>60分钟或未收回": {
+   "n": 85,
+   "ret_median_pct": 5.09,
+   "excess_median_pct": 0.46
+  },
+  "破位≤60分钟收回": {
+   "n": 99,
+   "ret_median_pct": 2.31,
+   "excess_median_pct": -1.06
+  }
+ },
+ "q2_stabilize_by_year": {
+  "未破缺口": {
+   "2024": {
+    "n": 114,
+    "ret_median_pct": 7.67,
+    "excess_median_pct": -0.95
+   },
+   "2025": {
+    "n": 177,
+    "ret_median_pct": 0.71,
+    "excess_median_pct": -1.05
+   },
+   "2026": {
+    "n": 217,
+    "ret_median_pct": -3.99,
+    "excess_median_pct": -1.78
+   }
+  },
+  "破位>60分钟或未收回": {
+   "2024": {
+    "n": 23,
+    "ret_median_pct": 15.69,
+    "excess_median_pct": 1.99
+   },
+   "2025": {
+    "n": 15,
+    "ret_median_pct": 4.83,
+    "excess_median_pct": -2.99
+   },
+   "2026": {
+    "n": 47,
+    "ret_median_pct": 0.77,
+    "excess_median_pct": -0.36
+   }
+  },
+  "破位≤60分钟收回": {
+   "2024": {
+    "n": 29,
+    "ret_median_pct": 10.26,
+    "excess_median_pct": 1.42
+   },
+   "2025": {
+    "n": 18,
+    "ret_median_pct": 2.54,
+    "excess_median_pct": -1.39
+   },
+   "2026": {
+    "n": 52,
+    "ret_median_pct": -3.89,
+    "excess_median_pct": -0.82
+   }
+  }
+ },
+ "q3_entry_timing": {
+  "n": 692,
+  "delta_median_pp": 0.11,
+  "delta_mean_pp": 0.43,
+  "improve_pct": 50.9,
+  "note": "正数 = 在日内企稳点买入比「信号日收盘买入」更便宜（更划算）",
+  "by_bucket": {
+   "未破缺口": {
+    "n": 508,
+    "delta_median_pp": 0.64,
+    "delta_mean_pp": 0.33,
+    "improve_pct": 57.3
+   },
+   "破位>60分钟或未收回": {
+    "n": 85,
+    "delta_median_pp": 0.0,
+    "delta_mean_pp": 0.06,
+    "improve_pct": 2.4
+   },
+   "破位≤60分钟收回": {
+    "n": 99,
+    "delta_median_pp": 0.29,
+    "delta_mean_pp": 1.27,
+    "improve_pct": 59.6
+   }
+  },
+  "by_year": {
+   "2024": {
+    "n": 166,
+    "delta_median_pp": 0.11,
+    "delta_mean_pp": 0.31,
+    "improve_pct": 51.2
+   },
+   "2025": {
+    "n": 210,
+    "delta_median_pp": 0.17,
+    "delta_mean_pp": 0.41,
+    "improve_pct": 51.9
+   },
+   "2026": {
+    "n": 316,
+    "delta_median_pp": 0.03,
+    "delta_mean_pp": 0.52,
+    "improve_pct": 50.0
+   }
+  }
+ },
+ "constants": {
+  "seal_tail": 10,
+  "fast_reclaim_min": 60,
+  "horizon": "20"
+ }
+}

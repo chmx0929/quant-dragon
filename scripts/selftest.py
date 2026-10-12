@@ -3494,6 +3494,117 @@ def _queqiao_checks() -> None:
         not _wash, _wash)
 
 
+def _queqiao_intraday_checks() -> None:
+    """「鹊桥相会」**分钟级**检验（2026-10-12）的结构与防粉饰断言。
+
+    为什么锁这几条：
+      · 分钟线最容易带来的**错觉**是「更细的数据 = 更强的结论」。实测恰恰相反 ——
+        Q1/Q3 都指向「分钟线只改能不能成交，不改选股 alpha」，而 Q2 甚至**否掉了**
+        教材的「微补后立刻收回」。所以断言必须把**这条否定**钉住（纪律 20）。
+      · Q3 有个致命的方法论陷阱：**「最后一根跌破缺口」在收盘前根本不知道**。
+        若不写清，读者会把 Q3 当成可执行策略。必须锁「不可实时获得 / 成本上界」的表述。
+      · 信号清单是**派生件**：纪律 10 要求命中时**比对口径指纹**，不能只看文件存在。
+    ★ 纪律 32：只锁结构与文案必需项，不锁随窗口变化的数字。
+    """
+    _root = Path(__file__).resolve().parent.parent
+    _bt = _root / "scripts" / "backtest_queqiao_intraday.py"
+    _rp = _root / "scripts" / "build_queqiao_intraday_report.py"
+    _sg = _root / "data" / "backtest" / "queqiao_signals.json"
+    _ij = _root / "data" / "backtest" / "queqiao_intraday.json"
+    _ht = _root / "reports" / "queqiao-intraday-20261012.html"
+
+    chk("★鹊桥分钟·检验脚本存在", _bt.exists())
+    chk("★鹊桥分钟·报告脚本存在", _rp.exists())
+    chk("★鹊桥分钟·信号清单存在（日线脚本派生）", _sg.exists())
+    chk("★鹊桥分钟·分钟级研究产物存在", _ij.exists())
+    chk("★鹊桥分钟·报告交付件存在（HTML）", _ht.exists())
+    if not (_bt.exists() and _rp.exists() and _sg.exists()
+            and _ij.exists() and _ht.exists()):
+        return
+
+    _b = _bt.read_text(encoding="utf-8")
+    _r = _rp.read_text(encoding="utf-8")
+    _h = _ht.read_text(encoding="utf-8")
+
+    def _stripped(src: str) -> str:
+        """去注释 + 去三引号块 —— 「旧写法不存在」这类断言**只能针对代码**（纪律 35②）。"""
+        import re as _re
+        s = _re.sub(r'"""(?:.|\n)*?"""', '""', src)
+        s = _re.sub(r"'''(?:.|\n)*?'''", "''", s)
+        return "\n".join(ln.split("#")[0] for ln in s.splitlines())
+
+    # ── A. 口径定位：必须显式交代与纪律 42 / 43 的边界（防夸大分钟线价值） ──
+    chk("★鹊桥分钟·脚本声明与纪律 42（离场日内路径零收益）的边界",
+        "纪律 42" in _b)
+    chk("★鹊桥分钟·脚本声明与纪律 43（日内择时买贵 0.3%）的边界",
+        "纪律 43" in _b)
+    chk("★鹊桥分钟·脚本声明「不改变任何策略参数」（纪律 31 冻结期）",
+        any(s in _b for s in ("不改任何策略参数", "不改变任何策略参数")))
+
+    # ── B. ★ 纪律 10：派生件必须比对指纹，不能只看文件存在 ──
+    import json as _json
+    from scripts.backtest_queqiao import PARAMS as _P, params_fingerprint as _fp
+
+    _sig = _json.loads(_sg.read_text(encoding="utf-8"))
+    _cur = _fp(_P)
+    chk("★鹊桥分钟·信号清单的口径指纹与当前 PARAMS 一致（纪律 10）",
+        _sig.get("params_sha1") == _cur,
+        f"{str(_sig.get('params_sha1'))[:12]} vs {_cur[:12]}")
+    _intra = _json.loads(_ij.read_text(encoding="utf-8"))
+    chk("★鹊桥分钟·分钟级产物与信号清单**同源**（指纹一致）",
+        _intra.get("params_sha1") == _sig.get("params_sha1"))
+    chk("★鹊桥分钟·检验脚本要求指纹不匹配即退出（拒绝静默用旧口径）",
+        "口径指纹不一致" in _b)
+
+    # ── C. 产物结构 + 分档覆盖（不变式） ──
+    chk("★鹊桥分钟·产物结构完整",
+        all(k in _intra for k in ("coverage", "baseline", "q1_tradability",
+                                  "q2_stabilize", "q2_stabilize_by_year",
+                                  "q3_entry_timing")))
+    _buckets = set(_intra["q2_stabilize"])
+    chk("★鹊桥分钟·日内企稳三档齐备（未破 / 快速收回 / 慢或未收回）",
+        any("未破" in b for b in _buckets)
+        and any("收回" in b for b in _buckets)
+        and len(_buckets) >= 3, sorted(_buckets))
+    _cv = _intra["coverage"]
+    chk("★鹊桥分钟·样本可核对（有效 + 缺数据 自洽）",
+        _cv["n_total"] + _cv["n_no_mins"] + _cv["n_short"]
+        <= _intra["inputs"]["n_signals"],
+        f"{_cv['n_total']}+{_cv['n_no_mins']}+{_cv['n_short']} vs {_intra['inputs']['n_signals']}")
+    chk("★鹊桥分钟·Q1 给出封死比例（可成交性前提）",
+        isinstance(_intra["q1_tradability"].get("pct_sealed_tail"), (int, float)))
+    chk("★鹊桥分钟·Q3 标出「正数 = 提前买更便宜」的方向说明",
+        "更便宜" in (_intra["q3_entry_timing"].get("note") or ""))
+
+    # ── D. 缓存与限流（工程债：写盘失败不得静默） ──
+    _b_code = _stripped(_b)
+    chk("★鹊桥分钟·缓存写盘失败不得静默（stderr 告警）",
+        "缓存写盘失败" in _b and "stderr" in _b)
+    chk("★鹊桥分钟·复用 intraday.fetch_mins（取数口径同源，纪律 11）",
+        "from quant.screen.intraday import" in _b_code)
+
+    # ── E. 报告：必备章节 + 免责 ──
+    chk("★鹊桥分钟·报告含「已知局限」章节", "已知局限" in _r)
+    chk("★鹊桥分钟·报告含免责声明", "不构成投资建议" in _h)
+
+    # ── F. ★ 防粉饰（纪律 20）：否定结论必须留在交付件里 ──
+    chk("★鹊桥分钟·报告写明「分钟线没有推翻日线结论」（不得借细数据拔高）",
+        "没有推翻" in _h)
+    chk("★鹊桥分钟·报告写明教材「微补后立刻收回」未获支持（且未夸大成「说反了」）",
+        "微补" in _h and any(t in _h for t in
+                            ("没被支持", "没有被支持", "不支持", "未获支持"))
+        and "说反了" in _h)   # 必须显式提到「不能说教材说反了」这一自我约束
+    chk("★鹊桥分钟·报告如实给出尾盘封死比例（可成交性的不利一面）",
+        "封死" in _h)
+    chk("★鹊桥分钟·报告写明 Q3 在日内不可实时获得（防被当成可执行策略）",
+        "不可实时获得" in _h or "成本上界" in _h)
+    chk("★鹊桥分钟·报告写明「封死」是代理判据、不是逐笔",
+        "代理判据" in _h or "委托队列" in _h)
+    _wash = [w for w in ("分钟线证明有效", "日内择时可降成本", "推荐接入该形态",
+                         "形态有效", "稳健超额", "提升胜率") if w in _h]
+    chk("★鹊桥分钟·报告不得出现粉饰性措辞", not _wash, _wash)
+
+
 def _short_horizon_checks() -> None:
     import unittest
     from tests import test_short_horizon
@@ -3519,7 +3630,8 @@ def main() -> int:
                _advice_r6_checks, _r6_fix_checks, _advice_r7_checks,
                _live_report_checks, _label_horizon_snr_checks, _report_css_checks,
                _horizon_study_checks, _feasible_gate_checks,
-               _sample_ledger_checks, _queqiao_checks, _short_horizon_checks):
+               _sample_ledger_checks, _queqiao_checks,
+               _queqiao_intraday_checks, _short_horizon_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

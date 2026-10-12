@@ -1,0 +1,234 @@
+<!DOCTYPE html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>鹊桥相会 · 分钟级检验</title><style>
+:root{--bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;--line:#30363d;--fg:#e6edf3;
+--fg2:#8b949e;--fg3:#6e7681;--red:#f85149;--green:#3fb950;--amber:#d29922;
+--blue:#58a6ff;--purple:#bc8cff;--cyan:#39c5cf}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 28px 80px}
+header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px}
+.kicker{font-size:12px;letter-spacing:.18em;color:var(--amber);text-transform:uppercase;margin-bottom:10px;font-weight:600}
+h1{font-size:29px;font-weight:700;letter-spacing:-.5px;margin-bottom:12px}
+.sub{color:var(--fg2)}
+.meta{margin-top:16px;display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg3)}
+.meta b{color:var(--fg2);font-weight:500}
+h2{font-size:19px;font-weight:650;margin:48px 0 8px;padding-left:12px;border-left:3px solid var(--amber)}
+h2 .en{font-size:12px;color:var(--fg3);font-weight:400;margin-left:10px}
+.lead{color:var(--fg2);margin:10px 0 20px;padding-left:15px}
+h3{font-size:15px;font-weight:600;margin:26px 0 12px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card .k{font-size:11px;color:var(--fg3);letter-spacing:.1em;margin-bottom:8px}
+.card .v{font-size:25px;font-weight:700;font-family:"SF Mono",Consolas,monospace;letter-spacing:-1px}
+.card .d{font-size:12px;color:var(--fg2);margin-top:6px;line-height:1.6}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+th{background:var(--bg3);color:var(--fg2);font-weight:600;text-align:left;padding:10px 12px;
+border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid #21262d;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#161b22}
+.mono{font-family:"SF Mono",Consolas,monospace;font-size:11.5px}
+.num{text-align:right;font-family:"SF Mono",Consolas,monospace}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.p-ok{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.35)}
+.p-bad{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.35)}
+.p-warn{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.35)}
+.p-info{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.35)}
+.p-mute{background:rgba(110,118,129,.15);color:var(--fg2);border:1px solid var(--line)}
+.p-purple{background:rgba(188,140,255,.15);color:var(--purple);border:1px solid rgba(188,140,255,.35)}
+.note{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--blue);
+border-radius:8px;padding:14px 18px;margin:18px 0;color:var(--fg2);font-size:13px}
+.note.good{border-left-color:var(--green)}.note.warnc{border-left-color:var(--amber)}
+.note.hot{border-left-color:var(--red)}.note.purple{border-left-color:var(--purple)}
+.note b{color:var(--fg)}.note .t{display:block;color:var(--fg);font-weight:600;margin-bottom:6px}
+/* ── 行级高亮 + 页脚：历史报告脚本用到的类名，此前**未定义 ⇒ 静默无样式**。
+   2026-10-08 由 selftest 的 `★报告CSS` 闸门扫出（build_main_path_report /
+   build_news_backtest_report / build_expert_advice_r7_report）。
+   纯新增选择器，不改动任何既有规则；新代码建议改用主词汇（.note/.card/.lead 等）。 */
+tr.hl{background:rgba(88,166,255,.10)}
+tr.hl2{background:rgba(88,166,255,.05)}
+tr.bench{background:rgba(139,148,158,.08)}
+.foot{color:var(--fg3);font-size:12px}
+code{background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:"SF Mono",Consolas,monospace;
+font-size:11.5px;color:var(--cyan);border:1px solid var(--line)}
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);
+color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.hl-red{color:var(--red);font-weight:600}.hl-green{color:var(--green);font-weight:600}
+.hl-amber{color:var(--amber);font-weight:600}.hl-blue{color:var(--blue);font-weight:600}
+.hl-purple{color:var(--purple);font-weight:600}
+.chart{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px 12px 6px;margin:18px 0}
+.legend{display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg2);padding:0 8px 10px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+</style></head><body>
+<div class="wrap">
+  <span class="pill">分钟级检验 · 不改变任何策略参数</span>
+  <h1 style="margin-top:14px">分钟线能不能改变「鹊桥相会」的结论</h1>
+  <p class="sub">窗口 20240102 ~ 20261009（668 个交易日）·
+    分钟线周期 <code>1min</code> ·
+    716 例有效信号 · 生成 2026-10-12T08:47:14</p>
+
+  <div class="lead">结论先说：<strong>分钟线改变了「能不能买到」，但没有改变「有没有 alpha」，
+    也没有给出任何可用的新信号。</strong>
+    ① 全样本 20 日超额中位
+    <strong style="color:var(--green)">-1.05%</strong>
+    （n=692）—— 与日线口径 <strong>与日线口径完全相同</strong>，
+    说明「形态无 alpha」<strong>不是成交价口径造成的</strong>。
+    ② 日内「企稳」分组确实出现了肉眼可见的差异（破位未收回组比未破缺口组好
+    <strong style="color:var(--red)">+1.79pp</strong>），但它<strong>分年完全不过关</strong>：
+    优势几乎全部来自 2024 一年（2024、2025、2026 三年里只有 1 年为正），
+    2025 年反而是反的。按本项目一贯纪律，<strong>单年成立不算结论</strong> ——
+    所以这只能算一个<strong>待观察的疑点</strong>，<strong>不能</strong>用来说"教材说反了"。
+    ③ 日内提前确认建仓，中位只省
+    +0.11pp、更便宜占比
+    50.9% ≈ 抛硬币，且三年一致 ≈ 0 ⇒
+    <strong>独立复现了纪律 43 的结论</strong>。</div>
+
+  
+<div class="grid g4">
+  <div class="card"><div class="k">可检验样本</div>
+    <div class="v">716</div>
+    <div class="d">共 716 例信号 ·
+      缺分钟线 0 / 根数不足 0</div></div>
+  <div class="card"><div class="k">Q1 尾盘封死涨停</div>
+    <div class="v">4.3%</div>
+    <div class="d">31 例「以收盘价成交」不可信 ·
+      剔除后结论不变</div></div>
+  <div class="card"><div class="k">Q2 破位未收回 − 未破缺口</div>
+    <div class="v" style="color:var(--red)">+1.79pp</div>
+    <div class="d">看似显著，但<b>分年不过关</b>（见下）</div></div>
+  <div class="card"><div class="k">Q3 日内提前确认省多少</div>
+    <div class="v" style="color:var(--red)">
+      +0.11pp</div>
+    <div class="d">改善占 50.9% ·
+      三年一致≈0</div></div>
+</div>
+
+  <h2>一、为什么还要做一遍分钟级（口径定位）</h2>
+  <p>日线研究的成交价是 <code>close[信号日]</code>；而教材的买点本质上是<strong>日内事件</strong>
+    （"缺口附近企稳 / 微补后立刻收回 / 二次起爆"）。所以有三件事日线<strong>结构上测不了</strong>：
+    <b>Q1 可成交性</b>（尾盘封死则收盘价买不到）、
+    <b>Q2 「企稳」的日内质量</b>（日线只看到"破了又收回"，看不到<b>破了多久</b>）、
+    <b>Q3 日内更早的确认点</b>（能否比收盘价买得便宜）。</p>
+  <p class="sub">同时必须说明本项目已有的两条结论，否则会高估分钟线的价值：</p>
+  <ul class="sub">
+    <li><b>纪律 42</b>：日内路径对<b>离场判定</b>零收益 —— 定稿几何下 7242 条 plan
+      里「同日双向触发」<b>0 例</b>。<b>本报告不重复这一项</b>（留场仍按日线结算）。</li>
+    <li><b>纪律 43</b>：<code>intraday.py</code> 的日内择时在<b>可执行口径</b>下买贵约 0.3%。
+      <b>本报告 Q3 就是这条方法，对象换成了鹊桥形态</b>，结论再次相同。</li>
+  </ul>
+
+  <h2>二、Q1 可成交性：尾盘封死多少</h2>
+  <p>判据：尾盘最后 <b>10</b> 根分钟线<b>一字不动</b>（<code>high == low</code>）
+    且位于<b>当日最高价</b> ⇒ 判「封死涨停」。这类样本用收盘价成交不可信，
+    应先剔除再看结论是否变化。</p>
+  <div class="grid g3">
+    <div class="card"><div class="k">封死 · 不可成交</div>
+      <div class="v">31</div>
+      <div class="d">占全部信号 4.33%</div></div>
+    <div class="card"><div class="k">封死组 · 20日超额</div>
+      <div class="v" style="color:var(--green)">
+        -3.66%</div>
+      <div class="d">n=29
+        —— 这一撮本身就是差样本</div></div>
+    <div class="card"><div class="k">剔除后 · 20日超额</div>
+      <div class="v" style="color:var(--green)">
+        -1.02%</div>
+      <div class="d">n=663 ·
+        与剔除前 -1.05% 无实质差别</div></div>
+  </div>
+  <p>结论：<strong>可成交性不影响本研究的方向</strong>。封死的样本占比很小，
+    而且它自己的超额更差（-3.66），
+    剔除后剩下 663 例，超额
+    -1.02，与全样本一致。</p>
+
+  <h2>三、Q2 日内「企稳」质量（本报告最需要小心的部分）</h2>
+  <p>教材原文：缺口附近企稳，<b>不补缺口 / 微补后立刻收回</b>。把它钉成三档：
+    「未破缺口」；「破位后 ≤60 分钟收回」；「破位 &gt;60
+    分钟或全天未收回」。下表只有<b>超额</b>列才是形态自己的贡献。</p>
+  <table><thead><tr><th>日内分组</th><th class='num'>信号数</th><th class='num'>有20日收益</th><th class='num'>20日中位</th><th class='num'>20日超额中位</th></tr></thead><tbody><tr><td><b>未破缺口</b></td><td class='num'>528</td><td class='num'>508</td><td class='num' style='color:var(--red)'>+0.30%</td><td class='num' style='color:var(--green)'>-1.33%</td></tr><tr><td><b>破位≤60分钟收回</b></td><td class='num'>101</td><td class='num'>99</td><td class='num' style='color:var(--red)'>+2.31%</td><td class='num' style='color:var(--green)'>-1.06%</td></tr><tr><td><b>破位>60分钟或未收回</b></td><td class='num'>87</td><td class='num'>85</td><td class='num' style='color:var(--red)'>+5.09%</td><td class='num' style='color:var(--red)'>+0.46%</td></tr></tbody></table>
+  <p><b>先说表面结果</b>：「破位 &gt;60 分钟或未收回」组看起来最好
+    （+0.46%），比教材最看重的「未破缺口」组
+    （-1.33%）高出 <b>+1.79pp</b>。
+    如果就此收工，就会写出"教材说反了 —— 破位不收回才是好事"。</p>
+  <p><b>但这个差异过不了分年</b>（20 日超额中位）：</p>
+  <table><thead><tr><th>日内分组</th><th>年</th><th class='num'>n</th><th class='num'>20日超额中位</th></tr></thead><tbody><tr><td>未破缺口</td><td>2024</td><td class='num'>114</td><td class='num' style='color:var(--green)'>-0.95%</td></tr><tr><td></td><td>2025</td><td class='num'>177</td><td class='num' style='color:var(--green)'>-1.05%</td></tr><tr><td></td><td>2026</td><td class='num'>217</td><td class='num' style='color:var(--green)'>-1.78%</td></tr><tr><td>破位≤60分钟收回</td><td>2024</td><td class='num'>29</td><td class='num' style='color:var(--red)'>+1.42%</td></tr><tr><td></td><td>2025</td><td class='num'>18</td><td class='num' style='color:var(--green)'>-1.39%</td></tr><tr><td></td><td>2026</td><td class='num'>52</td><td class='num' style='color:var(--green)'>-0.82%</td></tr><tr><td>破位>60分钟或未收回</td><td>2024</td><td class='num'>23</td><td class='num' style='color:var(--red)'>+1.99%</td></tr><tr><td></td><td>2025</td><td class='num'>15</td><td class='num' style='color:var(--green)'>-2.99%</td></tr><tr><td></td><td>2026</td><td class='num'>47</td><td class='num' style='color:var(--green)'>-0.36%</td></tr></tbody></table>
+  <p>「破位未收回」的优势<b>几乎全部来自 2024 一年</b>
+    （1/3 年为正，2025 年反而是
+    -2.99%），
+    而「未破缺口」组则是 <b>3/3 年为负</b>。
+    本项目已多次栽在"只在某一年成立"上，因此这里的正确表述是：</p>
+  <ul>
+    <li><b>可以说的</b>：按教材标准选出的「未破缺口」组，
+      <b>3/3 年稳定为负超额</b>——教材最看重的那一档并没有更好。</li>
+    <li><b>不能说的</b>：「破位不收回更好」。它由单一年份驱动，
+      是<strong>疑点不是结论</strong>；要立住必须再扩窗口或换 universe 复核。</li>
+  </ul>
+
+  <h2>四、Q3 日内提前确认的建仓成本</h2>
+  <p>定义「日内企稳点」= 当日<b>最后一次跌破缺口下沿</b>之后的下一根分钟；在该分钟收盘价买入，
+    与「信号日收盘价买入」比较同一 20 日后的收益。<b>正数 = 提前买更划算</b>。</p>
+  <div class="grid g3">
+    <div class="card"><div class="k">成本差中位</div>
+      <div class="v" style="color:var(--red)">
+        +0.11pp</div>
+      <div class="d">n=692</div></div>
+    <div class="card"><div class="k">均值</div>
+      <div class="v" style="color:var(--red)">
+        +0.43pp</div>
+      <div class="d">受厚尾影响，主看中位</div></div>
+    <div class="card"><div class="k">提前买更便宜的比例</div>
+      <div class="v">50.9%</div>
+      <div class="d">≈ 一半 —— 说明日内时点没有信息</div></div>
+  </div>
+  <table><thead><tr><th>日内分组</th><th class='num'>n</th><th class='num'>成本差中位</th><th class='num'>更便宜占比</th></tr></thead><tbody><tr><td>未破缺口</td><td class='num'>508</td><td class='num' style='color:var(--red)'>+0.64pp</td><td class='num'>57.3%</td></tr><tr><td>破位>60分钟或未收回</td><td class='num'>85</td><td class='num' style=''>+0.00pp</td><td class='num'>2.4%</td></tr><tr><td>破位≤60分钟收回</td><td class='num'>99</td><td class='num' style='color:var(--red)'>+0.29pp</td><td class='num'>59.6%</td></tr></tbody></table>
+  <p class="sub">分年（三年一致 ≈ 0，这才是本条结论真正稳的地方）：</p>
+  <table><thead><tr><th>年</th><th class='num'>n</th><th class='num'>成本差中位</th><th class='num'>更便宜占比</th></tr></thead><tbody><tr><td>2024</td><td class='num'>166</td><td class='num' style='color:var(--red)'>+0.11pp</td><td class='num'>51.2%</td></tr><tr><td>2025</td><td class='num'>210</td><td class='num' style='color:var(--red)'>+0.17pp</td><td class='num'>51.9%</td></tr><tr><td>2026</td><td class='num'>316</td><td class='num' style='color:var(--red)'>+0.03pp</td><td class='num'>50.0%</td></tr></tbody></table>
+
+  <h2>五、已知局限</h2>
+  <ul>
+    <li><b>「封死涨停」是代理判据，不是逐笔</b>。本报告用「尾盘 10 分钟一字不动
+      且在当日最高」近似封板，<b>没有委托队列数据</b>，因此无法区分
+      「封死买不到」与「封单薄、其实排得上」。</li>
+    <li><b>分钟线只覆盖信号日当天</b>。持有期仍按日线 <code>close → close</code> 结算，
+      所以本报告<b>不能</b>回答"日内止盈止损是否更好"——那一问已由纪律 42 否定（0 例歧义）。</li>
+    <li><b>Q2 是探索性分组，且已被分年证伪</b>。三档差异主要由 2024 年贡献，
+      存在<b>多重比较</b>风险。<b>不看过分年表就不得引用任何单组数字</b>。</li>
+    <li><b>Q3 的两条硬限制</b>：① 假设能在「企稳分钟」精确成交（需要该分钟有对手盘）；
+      ② <b>「最后一根跌破缺口」在收盘前根本不知道</b>，日内<b>不可实时获得</b>，
+      故 Q3 只能作为<b>成本上界估计</b>，<b>不是可执行策略</b>。</li>
+    <li><b>超额口径与前一份报告一致</b>（对「全市场成交额达标票的截面中位数」）；
+      回测 universe <b>无 PIT</b>（纪律 18）⇒ 绝对收益已降级为相对结论。</li>
+    <li><b>未覆盖样本</b>：缺分钟线 0 例、分钟根数不足 200 根
+      0 例（本窗口为 0，其后窗口可能出现）。</li>
+  </ul>
+
+  <h2>六、结论</h2>
+  <ul>
+    <li><strong>分钟线没有推翻日线结论。</strong>全样本 20 日超额中位
+      <strong style="color:var(--green)">-1.05%</strong>
+      （n=692），<strong>与日线口径完全相同</strong> ⇒ 这直接排除了
+      「日线结论是成交价口径造成的」这一可能。</li>
+    <li><strong>它新增了一条日线看不到的事实</strong>：4.3% 的信号
+      尾盘封死涨停、以收盘价买不到；但它们本身超额更差（
+      -3.66%），
+      剔除后结论不变。</li>
+    <li><strong>教材的「微补后立刻收回」没有被支持，也没有被推翻。</strong>
+      最稳的一条是：教材最看重的「未破缺口」组 <b>3/3 年稳定负超额</b>；
+      而看起来更好的「破位不收回」组只由 2024 一年驱动，<b>属于疑点、不构成结论</b>。</li>
+    <li><strong>日内择时再次无价值。</strong>提前在日内企稳点建仓，中位省
+      +0.11pp、更便宜占比 50.9%，
+      三年一致 ≈ 0 —— 与纪律 43（<code>intraday.py</code> 买贵 0.3%）同向。</li>
+    <li><strong>综合建议不变：不要把这个形态接进选股</strong>（与日线报告一致；
+      纪律 31 冻结期内不改任何策略参数）。</li>
+  </ul>
+
+  <p class="sub" style="margin-top:34px">数据来源：
+    <code>E:\quant-dragon\data\backtest\queqiao_signals.json</code>（日线信号清单，口径指纹
+    <code>5c348e6a915d</code>）·
+    分钟线 <code>pro.stk_mins(freq=1min)</code> ·
+    由 <code>scripts/backtest_queqiao_intraday.py</code> 产出 ·
+    结果仅用于研究，<strong>不构成投资建议</strong>，不承诺收益。</p>
+</div></body></html>

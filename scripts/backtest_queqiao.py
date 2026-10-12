@@ -60,6 +60,14 @@ from config.settings import DATA_DIR  # noqa: E402
 
 CACHE_DIR = DATA_DIR / "backtest" / "cache"
 OUT_FILE = DATA_DIR / "backtest" / "queqiao_study.json"
+OUT_SIGNALS = DATA_DIR / "backtest" / "queqiao_signals.json"
+
+
+def params_fingerprint(P: dict) -> str:
+    """口径指纹 = 参数表的规范化 sha1（纪律 10：派生件命中要比对指纹，不只看文件存在）。"""
+    import hashlib
+    blob = json.dumps(P, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha1(blob.encode("utf-8")).hexdigest()
 
 # ── 对教材模糊词的**数值化**（每条都可单独改动并重跑） ──────────────────────
 PARAMS = {
@@ -295,6 +303,9 @@ def detect_code(code: str, bars: list[tuple], limit_idx: set[int],
         out.append({
             "code": code, "limit_idx": t, "peak_idx": u, "touch_idx": d0,
             "sig_idx": sig_j, "lag_days": sig_j - d0,
+            # ★ 缺口上下沿的**绝对价**（分钟线脚本要用它算「破位深度」，纪律 10：派生口径同源）
+            "gap_low": round(gap_low_pre, 4), "gap_high": round(gap_high_pre, 4),
+            "limit_day_idx": bars[t][0], "touch_day_idx": bars[d0][0],
             "gap_pct": round((gap_high_pre / gap_low_pre - 1) * 100, 2),
             "pullback_pct": round((bars[sig_j][c] / peak - 1) * 100, 2),
             "shrink": round(f["shrink"], 3) if f["shrink"] is not None else None,
@@ -331,7 +342,8 @@ def _agg(vals: list[float], excess: list[float]) -> dict:
     }
 
 
-def run(start: str, end: str, P: dict) -> dict:
+def run(start: str, end: str, P: dict) -> tuple[dict, list[dict]]:
+    """返回 `(研究汇总, 逐笔信号清单)`。清单供分钟线脚本消费（带同源缺口上下沿）。"""
     mx = _find_cache("marketx", start, end)
     lm = _find_cache("limits", start, end)
     print(f"[queqiao] marketx = {mx.name}")
@@ -521,7 +533,7 @@ def run(start: str, end: str, P: dict) -> dict:
         "by_year": by_year,
         "cond_by_year": cond_year,
         "case_study": cases,
-    }
+    }, all_sig
 
 
 # ─────────────────────────── 展示 ───────────────────────────
@@ -595,12 +607,31 @@ def main() -> int:
     ap.add_argument("--out", default=str(OUT_FILE))
     args = ap.parse_args()
     end = args.end or _latest_cached_end()
-    d = run(args.start, end, PARAMS)
+    d, signals = run(args.start, end, PARAMS)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
     print_report(d)
     print(f"[queqiao] → {out}")
+
+    # ★ 逐笔信号清单（供 scripts/backtest_queqiao_intraday.py 做分钟级检验）。
+    #   带 params 指纹 ⇒ 下游命中时可比对"口径是否还是同一套"，不只看文件在不在。
+    keys = ("code", "date", "year", "label", "day_idx", "limit_day_idx", "touch_day_idx",
+            "lag_days", "gap_low", "gap_high", "gap_pct", "pullback_pct", "shrink",
+            "filled", "amount_k", "fwd")
+    sig_doc = {
+        "schema": 1,
+        "generated_at": datetime.now().isoformat(timespec="seconds"),
+        "window": d["window"],
+        "params_sha1": params_fingerprint(PARAMS),
+        "params": PARAMS,
+        "n": len(signals),
+        "signals": [{k: s.get(k) for k in keys} for s in signals],
+    }
+    Path(OUT_SIGNALS).write_text(json.dumps(sig_doc, ensure_ascii=False, indent=1),
+                                 encoding="utf-8")
+    print(f"[queqiao] → {OUT_SIGNALS}（{len(signals)} 例 · 指纹 "
+          f"{sig_doc['params_sha1'][:12]}）")
     return 0
 
 
