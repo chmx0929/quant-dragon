@@ -62,6 +62,8 @@
 48. **★ `verify_themes` 的 `max_age_days=0` 意味着「目标日=今天（未收盘）」必然全数剔除**（2026-10-13 实测）：同花顺指数日线**收盘后**才更新（`ths_daily` 最新 = 上一交易日），所以拿**今天**当目标日做「舆情 → 题材」映射 ⇒ **每个题材都判「停更」被 fail-closed 剔除**。这是**正确行为、不是 bug**（线上 `theme_pick` 传的是**上一交易日**基准日，故正常）。⇒ **盘中想看「今日舆情指向哪些题材」只能用观察口径（`build_map(verify=False)`），并必须标注未过新鲜度闸门**。
 49. **★「最新行情」日频拿不到就是拿不到，别用盘中数据冒充**（2026-10-13 实测）：盘中（14:0x）`pro.daily/limit_list_d/kpl_list(trade_date=今日)` **全部 0 行**（同日 `daily(上一交易日)` = 5561 行正常）⇒ **行情基准日只能是最近已完成交易日**。能更新的只有 `pro.rt_tick` **实时快照**（走 `scripts/live_today.py` → `data/live/live_<YYYYMMDD_HHMM>.json` → `scripts/build_live_report.py` → `reports/live-action-<date>.html`）。★ 真正的「最新舆情 + 最新行情」合并**必须等 15:00 收盘后**用 `--date <today>` 重跑。⚠️ **`theme_pick` 要求「舆情日期 == 行情基准日」**（`build_news_map(date)` 按 `date` 取 `news_<date>.jsonl`）⇒ 二者不可分设，除非新增开关（本轮**未**加）。
 
+50. **★ 盘中「梯队预览」可做，但必须换源 + 排除 ST + 明示非回测口径**（2026-10-13 新增 `scripts/nowcast_intraday.py`）：日频源（`daily`/`limit_list_d`/`kpl_list`/`ths_daily`）盘中全 0 行，但**实时行情可得** —— 腾讯 `qt.gtimg.cn` **批量 300 只/请求、全市场约 17s**（`sh`/`sz`/**`bj`** 前缀，北交所用 `sz` 取不到；需 **gbk** 解码；**字段 [47] 就是涨停价**，不要自己算各板块舍入）。推算涨停 = 「现价 == 涨停价」，**验证：20261012 推算 47 / 官方 `limit_list_d(limit='U')` 46 / 交集 46 / 官方有推算无 = ∅**，多出的 1 只是 `*ST仕净` ⇒ **排除 ST 后 46 = 46 完全一致**。连板用官方 `limit_times + 1` 递推（比 `ladder.boards` 覆盖全：46 vs 39）。★ **用途仅限「情绪状态预览」**（涨停家数环比 / 最高板 / **题材延续率 = 昨日题材涨停股今日还封几只**），**不得产出买入清单**（盘中 bar 未完成，与日线收盘口径不同源，纪律 17）；`caveats` 已把「非回测口径 / 不构成买入清单 / 单次快照不是今日结论」写成断言。
+
 ## 3. 交付约定
 
 - 报告：自包含 HTML → `reports/<name>-<YYYYMMDD>.html`，**必须带「已知局限」** + 「不构成投资建议」footer；**复用** `build_portfolio_report.CSS/_svg`。

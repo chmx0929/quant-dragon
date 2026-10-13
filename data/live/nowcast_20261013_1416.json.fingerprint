@@ -1,0 +1,9 @@
+{
+  "label": "nowcast",
+  "artifact": "nowcast_20261013_1416.json",
+  "sha1": "2ca014b3390012bb8c68f170c7443c6d7631938e",
+  "bytes": 25519,
+  "written_at": "2026-10-13T14:16:20",
+  "first_written_at": "2026-10-13T14:16:20",
+  "restatements": 0
+}

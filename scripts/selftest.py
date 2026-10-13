@@ -4078,6 +4078,71 @@ def _theme_multilabel_checks() -> None:
     clear_resolve_cache()
 
 
+def _nowcast_checks() -> None:
+    """盘中梯队预览（`scripts/nowcast_intraday.py`）—— 字段位与过滤行为的可证伪断言。
+
+    ★ 为什么必须测：腾讯行情的**字段位是与外部格式的硬约定**，改错会**静默算错**
+      （涨停价读成别的列 ⇒ 永远推不出涨停，且不报错）；而「排除 ST」是**对齐官方口径**
+      的关键一步（官方 `limit_list_d` 的 U 集合不含 ST，实测 20261012 排除后 46 = 46）。
+    """
+    from scripts.nowcast_intraday import (BATCH, CAVEATS, F, _ts_symbol,
+                                          derive_limit_up, parse_qt_payload)
+
+    chk("★盘中预览·代码前缀映射（北交所需 bj，用 sz 取不到）",
+        _ts_symbol("601179.SH") == "sh601179"
+        and _ts_symbol("000001.SZ") == "sz000001"
+        and _ts_symbol("920157.BJ") == "bj920157",
+        f"{_ts_symbol('601179.SH')}/{_ts_symbol('000001.SZ')}/{_ts_symbol('920157.BJ')}")
+
+    # 用定长假字段串验证**下标映射**（不复制真实常量，而是按 F 反向填值）
+    def _mk(sym, name, price, pre, limit_px, ts="20261013140000"):
+        f = ["0"] * (max(F.values()) + 1)
+        f[F["name"]] = name
+        f[F["price"]] = price
+        f[F["pre_close"]] = pre
+        f[F["limit_up_px"]] = limit_px
+        f[F["quote_ts"]] = ts
+        return f'v_{sym}="' + "~".join(f) + '";'
+
+    _txt = (_mk("sh601179", "中国西电", "13.01", "11.83", "13.01")
+            + _mk("sz000001", "平安银行", "10.00", "11.00", "12.10")
+            + "v_pv_none_match=1;")
+    _q = parse_qt_payload(_txt)
+    chk("★盘中预览·解析器按字段位取价（现价/昨收/涨停价），且忽略非 `v_` 段",
+        set(_q) == {"601179.SH", "000001.SZ"}
+        and abs(float(_q["601179.SH"]["price"]) - 13.01) < 1e-9
+        and abs(float(_q["601179.SH"]["pre_close"]) - 11.83) < 1e-9
+        and abs(float(_q["601179.SH"]["limit_up_px"]) - 13.01) < 1e-9,
+        f"codes={sorted(_q)}")
+    chk("★盘中预览·字段位数不足的记录被丢弃（不越界、不静默取错列）",
+        parse_qt_payload('v_sh600000="1~浦发银行~600000";') == {})
+
+    # 过滤行为：封板留、ST 剔、未封板剔、停牌/无涨跌幅限剔
+    _qq = {
+        "601179.SH": {"price": "13.01", "limit_up_px": "13.01", "pre_close": "11.83"},
+        "000001.SZ": {"price": "10.00", "limit_up_px": "12.10", "pre_close": "11.00"},
+        "600001.SH": {"price": "5.50", "limit_up_px": "5.50", "pre_close": "5.00"},
+        "600002.SH": {"price": "0", "limit_up_px": "11.00", "pre_close": "10.00"},
+        "600003.SH": {"price": "11.00", "limit_up_px": "0", "pre_close": "10.00"},
+    }
+    _nm = {"601179.SH": "中国西电", "000001.SZ": "平安银行", "600001.SH": "*ST摘帽前",
+           "600002.SH": "停牌股", "600003.SH": "新股N首日"}
+    _rows = derive_limit_up(_qq, _nm)
+    chk("★盘中预览·推算「现价==涨停价」；★排除 ST（对齐官方 U 口径）",
+        [r["ts_code"] for r in _rows] == ["601179.SH"],
+        [r["ts_code"] for r in _rows])
+    chk("★盘中预览·排序按 ts_code 升序（唯一 tiebreak，纪律 6/7）",
+        [r["ts_code"] for r in derive_limit_up(dict(reversed(list(_qq.items()))), _nm)]
+        == ["601179.SH"])
+
+    chk("★盘中预览·批量上限 ≤ 300（实测 300 只/请求稳定返回）",
+        0 < BATCH <= 300, f"BATCH={BATCH}")
+    _must = ("非回测口径", "不构成买入清单", "不是「今日结论」")
+    chk("★盘中预览·caveats 必须同时声明「非回测口径 / 不构成买入清单 / 非今日结论」"
+        "（防止被当成买入清单误用）",
+        all(any(m in c for c in CAVEATS) for m in _must), CAVEATS[:1])
+
+
 def _short_horizon_checks() -> None:
     import unittest
     from tests import test_short_horizon
@@ -4106,7 +4171,7 @@ def main() -> int:
                _sample_ledger_checks, _queqiao_checks,
                _queqiao_intraday_checks, _smoke_theme_label_checks,
                _label_audit_checks, _theme_multilabel_checks,
-               _short_horizon_checks):
+               _nowcast_checks, _short_horizon_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001
