@@ -266,11 +266,53 @@ def _fetch_by_day(pro, days: list[str], wanted: set[str]) -> dict[str, list[dict
     return out
 
 
+def _with_overlay(result: dict[str, list[dict]], end: str) -> dict[str, list[dict]]:
+    """把「当日实时合成 bar」追加到每只票序列的**尾部**（2026-10-13 新增）。
+
+    为什么必须在这一层做
+    -------------------
+    本模块是 `candidate` / `scripts/low_absorb.py` / `quant/screen/levels.py`
+    的**唯一取数漏斗**，而它们给 `end` 传的都是「当前基准日」。盘中官方还没有
+    当日 bar，若不叠加，`compute_levels` 看到的最后一根就是**昨天** ——
+    「基于最新数据的选股推荐」就无从谈起，只能退回「盘前推荐 + 盘中预览」双轨。
+
+    ★ 三条自我约束
+      1. **只加在返回值上**：不写 `_mem`、不写 `data/daily/*.json` ⇒ 磁盘缓存永远
+         只有官方数据，回测与跨进程复现不受影响。
+      2. **只做兜底**：末尾已是当日（官方已发布）则什么都不做。
+      3. **不通过涨跌幅 QC**：`_filter_rows` 只作用于官方数据；合成 bar 只保证
+         OHLC 结构自洽（20% 涨跌幅的创业板/科创板票会被 ±11% 规则误剔）。
+    """
+    try:
+        from datahub import realtime
+    except Exception:  # noqa: BLE001
+        return result
+    if not realtime.is_active() or str(end) != realtime.today():
+        return result
+    n = 0
+    for c in list(result):
+        bar = realtime.today_bar(c)
+        if not bar:
+            continue
+        rows = result[c]
+        if rows and str(rows[-1].get("trade_date")) >= str(bar["trade_date"]):
+            continue                      # 官方当日 bar 已在 ⇒ 不叠加
+        result[c] = list(rows) + [bar]
+        n += 1
+    if n:
+        print(f"[history] 已叠加当日实时合成 bar：{n} 只（{realtime.today()}，"
+              f"仅内存、不落盘）", file=sys.stderr)
+    return result
+
+
 def load_history(pro, codes, start: str, end: str,
                  persist: bool = True) -> dict[str, list[dict]]:
     """取多只票在 [start, end] 的日线，返回 {code: [升序原始记录]}。
 
     缺失的票不会被跳过 —— 值为空列表，调用方自行判断。
+
+    ★ 若 `datahub.realtime` 叠加层已启用、且 `end == 今日`，返回值尾部会多一根
+      **当日未完成 bar**（见 `_with_overlay`）；该 bar 不落盘、不进回测。
     """
     start, end = str(start), str(end)
     want = [str(c) for c in codes]
@@ -288,7 +330,7 @@ def load_history(pro, codes, start: str, end: str,
             todo.append(c)
 
     if not todo:
-        return result
+        return _with_overlay(result, end)
 
     n_chunks = math.ceil(len(todo) / CHUNK)
     fetched: dict[str, list[dict]]
@@ -315,7 +357,7 @@ def load_history(pro, codes, start: str, end: str,
         print(f"[history] 本次 {len(todo)} 只中有 {_new_fails} 只写盘失败"
               f"（累计 {_DISK_FAILS['count']}）—— 缓存不会跨进程生效", file=sys.stderr)
 
-    return result
+    return _with_overlay(result, end)
 
 
 def load_one(pro, code: str, start: str, end: str,

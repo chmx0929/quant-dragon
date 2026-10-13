@@ -155,12 +155,31 @@ class _Wrapped:
 _singleton: _Wrapped | None = None
 _singleton_raw = None
 
+#: 覆盖层（如盘中实时叠加 `datahub/realtime.py`）。
+#  ★ 为什么用「装/卸」而不是直接替换单例：`get_pro()` 的调用点散布在
+#    candidate / low_absorb / theme_ctx / stage / levels 等十余处，逐个改签名
+#    会漏。装一个**代理**在最外层，任何走 `get_pro()` 的代码都自动获得叠加数据，
+#    且 `disable()` 后逐位回到原状 —— 这是「唯一注入点」的实现方式。
+_override = None
+
+
+def set_override(obj) -> None:
+    """安装/卸载 pro 覆盖层。`obj` 需实现 `attach(base) -> pro_like`；None = 卸载。"""
+    global _override
+    _override = obj
+
+
+def get_override():
+    return _override
+
 
 def get_pro(cache_ttl: float = _CACHE_TTL):
-    """获取全局单例的、带限流的 pro_api。
+    """获取全局单例的、带限流的 pro_api（若有覆盖层则返回**已叠加**的代理）。
 
     ★ cache_ttl 是**进程级**设置：单例已存在时再用不同值调用会同步更新其默认 TTL
       （否则 get_pro(0) 这种"本次不要缓存"的调用会被静默忽略）。
+    ★ 覆盖层只包住**返回给调用方**的对象；`_singleton` 本身始终是裸的限流包装，
+      故限流/缓存/统计都照常生效，叠加层内部再调 `_singleton` 也不会递归。
     """
     global _singleton, _singleton_raw
     if _singleton is not None and cache_ttl != _singleton._ttl:
@@ -174,6 +193,8 @@ def get_pro(cache_ttl: float = _CACHE_TTL):
         ts.set_token(tushare_token())
         _singleton_raw = ts.pro_api()
         _singleton = _Wrapped(_singleton_raw, cache_ttl)
+    if _override is not None:
+        return _override.attach(_singleton)
     return _singleton
 
 

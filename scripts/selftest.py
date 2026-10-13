@@ -4143,6 +4143,215 @@ def _nowcast_checks() -> None:
         all(any(m in c for c in CAVEATS) for m in _must), CAVEATS[:1])
 
 
+def _realtime_checks() -> None:
+    """盘中实时叠加层（`datahub/realtime.py`）—— 字段位 / 口径 / 兜底语义的可证伪断言。
+
+    ★ 为什么必须测：
+      ① 腾讯行情的**字段位是与外部格式的硬约定**，改错会**静默算错**；
+      ② 单位（`amount` 千元 / `vol` 手）错一格，量比与成交额会整体偏移而**不报错**；
+      ③ 「只兜底、不覆盖」是这套设计的**核心承诺** —— 一旦被改成「覆盖」，
+         收盘后就会出现「用了合成数据却看不出来」，必须机械锁住。
+    """
+    from datetime import datetime as _dt
+    import datahub.realtime as RT
+
+    chk("★实时叠加·代码前缀映射（北交所需 bj，用 sz 取不到）",
+        RT.ts_symbol("601179.SH") == "sh601179"
+        and RT.ts_symbol("000001.SZ") == "sz000001"
+        and RT.ts_symbol("920157.BJ") == "bj920157",
+        f"{RT.ts_symbol('601179.SH')}/{RT.ts_symbol('000001.SZ')}/{RT.ts_symbol('920157.BJ')}")
+
+    def _mk(sym, **kv):
+        f = ["0"] * (max(RT.F.values()) + 1)
+        for k, v in kv.items():
+            f[RT.F[k]] = str(v)
+        return f'v_{sym}="' + "~".join(f) + '";'
+
+    txt = (_mk("sh601179", name="中国西电", price="13.01", pre_close="11.83",
+               open="11.90", high="13.01", low="11.80", vol="123456",
+               amount_wan="9876.5", circ_mv_yi="120.5", limit_up_px="13.01",
+               limit_dn_px="10.65", pct_chg="9.98", quote_ts="20261013143000")
+           + "v_pv_none_match=1;")
+    q = RT.parse_qt_payload(txt)
+    chk("★实时叠加·解析器按字段位取值，且忽略非 `v_` 段",
+        set(q) == {"601179.SH"}
+        and abs(float(q["601179.SH"]["price"]) - 13.01) < 1e-9
+        and abs(float(q["601179.SH"]["limit_up_px"]) - 13.01) < 1e-9
+        and abs(float(q["601179.SH"]["circ_mv_yi"]) - 120.5) < 1e-9,
+        f"codes={sorted(q)}")
+    chk("★实时叠加·字段位数不足的记录被丢弃（不越界、不静默取错列）",
+        RT.parse_qt_payload('v_sh600000="1~浦发银行~600000";') == {})
+
+    bar = RT.build_bar("601179.SH", q["601179.SH"], "20261013", "中国西电")
+    chk("★实时叠加·合成 bar 的单位与 tushare 同口径（amount 千元 = 万元×10）",
+        abs(bar["amount"] - 98765.0) < 1e-6 and abs(bar["vol"] - 123456) < 1e-6,
+        f"amount={bar['amount']} vol={bar['vol']}")
+    chk("★实时叠加·合成 bar 的 OHLC 必须自洽（否则会被结构性 QC 剔掉）",
+        bar["low"] <= min(bar["open"], bar["close"])
+        <= max(bar["open"], bar["close"]) <= bar["high"]
+        and bar["trade_date"] == "20261013",
+        f"o/h/l/c={bar['open']}/{bar['high']}/{bar['low']}/{bar['close']}")
+    chk("★实时叠加·盘前（未开盘，open/high/low=0）也保持 OHLC 自洽",
+        (lambda b: b["low"] <= min(b["open"], b["close"])
+         <= max(b["open"], b["close"]) <= b["high"])(
+            RT.build_bar("X.SH", {"price": "10.00", "pre_close": "10.00",
+                                  "open": "0", "high": "0", "low": "0",
+                                  "pct_chg": "0"}, "20261013")))
+
+    chk("★实时叠加·涨停三态：封住 U / 炸板 Z / 跌停 D，且 ST 一律不计",
+        RT.limit_state({"price": "13.01", "limit_up_px": "13.01",
+                        "limit_dn_px": "10.65", "high": "13.01"}, "中国西电") == "U"
+        and RT.limit_state({"price": "12.90", "limit_up_px": "13.01",
+                            "limit_dn_px": "10.65", "high": "13.01"}, "中国西电") == "Z"
+        and RT.limit_state({"price": "10.65", "limit_up_px": "13.01",
+                            "limit_dn_px": "10.65", "high": "12.00"}, "中国西电") == "D"
+        and RT.limit_state({"price": "5.50", "limit_up_px": "5.50",
+                            "limit_dn_px": "4.50", "high": "5.50"}, "*ST某某") == "")
+    chk("★实时叠加·ST 判定（含 *ST / 大小写）",
+        RT.is_st("*ST仕净") and RT.is_st("st某某") and not RT.is_st("中国西电"))
+
+    # 市况时刻（注入时钟，纯函数边界）
+    def _m(h, mi):
+        return RT.market_moment(_dt(2026, 10, 13, h, mi, tzinfo=RT.SHANGHAI))
+    chk("★实时叠加·市况时刻边界（决定用不用叠加层）",
+        _m(8, 0) == "preopen" and _m(9, 20) == "auction" and _m(10, 0) == "intraday"
+        and _m(14, 59) == "intraday" and _m(15, 30) == "closing"
+        and _m(17, 0) == "closed",
+        f"{_m(8,0)}/{_m(9,20)}/{_m(10,0)}/{_m(15,30)}/{_m(17,0)}")
+    chk("★实时叠加·「允许叠加」的时刻集合必须含 intraday（否则盘中没有当日数据）",
+        "intraday" in RT.OVERLAY_MOMENTS and "preopen" not in RT.OVERLAY_MOMENTS,
+        RT.OVERLAY_MOMENTS)
+    chk("★实时叠加·批量上限 ≤ 300（实测 300 只/请求稳定返回）",
+        0 < RT.BATCH <= 300, f"BATCH={RT.BATCH}")
+
+    # ★ 核心承诺：只兜底、不覆盖 —— 官方一旦有当日数据就原样返回
+    class _FakeBase:
+        _ttl = 180.0
+        stats = {"calls": 7, "cache_hits": 0, "retries": 0}
+
+        def __init__(self, rows):
+            self.rows = rows
+
+        def daily(self, **kw):
+            import pandas as pd
+            return pd.DataFrame(self.rows)
+
+    import pandas as pd
+    st = RT._State()
+    st.today, st.enabled = "20261013", True
+    st.names = {"601179.SH": "中国西电"}
+    st.quotes = q
+    st.fetched_at = __import__("time").time()
+    st._base = _FakeBase([])
+    proxy = RT._RealtimePro(st._base, st)
+    off = pd.DataFrame([{"ts_code": "601179.SH", "trade_date": "20261013",
+                         "close": 13.01}])
+    st._base.rows = [{"ts_code": "601179.SH", "trade_date": "20261013",
+                      "close": 13.01}]
+    chk("★实时叠加·官方当日数据存在时必须**原样返回**（兜底不得变成覆盖）",
+        len(proxy.daily(trade_date="20261013")) == 1
+        and st.calls.get("daily", 0) == 0)
+    st._base.rows = []
+    chk("★实时叠加·官方当日为空时才合成，且合成条数 = 快照条数",
+        len(proxy.daily(trade_date="20261013")) == 1
+        and st.calls.get("daily", 0) == 1)
+    chk("★实时叠加·非当日/带 ts_code 的历史调用一律透传（不合成历史）",
+        proxy.daily(ts_code="601179.SH", start_date="20260901",
+                    end_date="20261013") is not None
+        and st.calls.get("daily", 0) == 1)
+    chk("★实时叠加·代理透明转发未拦截属性（_ttl / stats 等）",
+        getattr(proxy, "_ttl", None) == 180.0
+        and getattr(proxy, "stats", None) == {"calls": 7, "cache_hits": 0,
+                                              "retries": 0},
+        getattr(proxy, "_ttl", "MISS"))
+
+    # ---- 与 daily_history 的接线（★ 唯一注入点）—— 断言「只加在返回值上」
+    import datahub.daily_history as DH
+    _orig = (RT.is_active, RT.today, RT.today_bar)
+    try:
+        RT.is_active = lambda: True
+        RT.today = lambda: "20261013"
+        RT.today_bar = lambda c: ({"trade_date": "20261013", "open": 1.0, "high": 1.0,
+                                   "low": 1.0, "close": 1.0, "vol": 1.0,
+                                   "amount": 1.0, "pct_chg": 0.0}
+                                  if c == "601179.SH" else None)
+        base = {"601179.SH": [{"trade_date": "20261012", "close": 1.0}],
+                "000001.SZ": [{"trade_date": "20261012", "close": 1.0}]}
+        got = DH._with_overlay({k: list(v) for k, v in base.items()}, "20261013")
+        chk("★实时叠加·接线：当日 bar 只追加到返回值尾部（源列表/缓存不被改写）",
+            [r["trade_date"] for r in got["601179.SH"]] == ["20261012", "20261013"]
+            and got["000001.SZ"] == base["000001.SZ"]
+            and base["601179.SH"][-1]["trade_date"] == "20261012",
+            [r["trade_date"] for r in got["601179.SH"]])
+        got2 = DH._with_overlay({"601179.SH": [{"trade_date": "20261013"}]}, "20261013")
+        chk("★实时叠加·接线：官方当日 bar 已在 ⇒ 不重复追加",
+            len(got2["601179.SH"]) == 1)
+        got3 = DH._with_overlay({"601179.SH": [{"trade_date": "20261012"}]}, "20261010")
+        chk("★实时叠加·接线：end ≠ 今日 ⇒ 完全不介入", len(got3["601179.SH"]) == 1)
+    finally:
+        RT.is_active, RT.today, RT.today_bar = _orig
+
+
+def _pick_checks() -> None:
+    """统一入口（`engine/pick.py`）—— 时点判定 / 题材来源 / 报告 CSS 闭环。
+
+    ★ 报告是自包含 CSS（不引用共享 `build_portfolio_report.CSS`），因此**必须自己
+      证明「写进 class 的类名都在自己的 CSS 里」** —— 否则就是纪律 36 那类
+      **静默无样式**：浏览器不报错、页面照常打开、只是那块完全没样式。
+    """
+    import re as _re
+    from datetime import datetime as _dt
+    import engine.pick as P
+
+    # ---- 报告 CSS 闭环（用到的 class 必须都定义过）
+    _defined = set(_re.findall(r"\.([a-zA-Z][\w-]*)\s*\{", P.CSS))
+    _used: set[str] = set()
+    _src = Path(P.__file__).read_text(encoding="utf-8")
+    for m in _re.finditer(r"""class=["']([^"']*)["']""", _src):
+        for c in m.group(1).split():
+            if "{" not in c and "}" not in c:
+                _used.add(c)
+    _miss = sorted(_used - _defined)
+    chk("★统一入口·报告 CSS 自闭环（用到的 class 全部有定义，否则静默无样式）",
+        not _miss, f"未定义={_miss} 已定义={len(_defined)}")
+
+    # ---- 时点 → 基准日（注入假 pro，离线可测）
+    class _FakePro:
+        def trade_cal(self, **kw):
+            import pandas as pd
+            lo, hi = str(kw["start_date"]), str(kw["end_date"])
+            days = ["20261008", "20261009", "20261012", "20261013", "20261014"]
+            return pd.DataFrame([{"cal_date": d, "is_open": 1}
+                                 for d in days if lo <= d <= hi])
+
+    fp = _FakePro()
+    c_pre = P.resolve_context(_dt(2026, 10, 13, 8, 0, tzinfo=P.SHANGHAI), pro=fp)
+    c_mid = P.resolve_context(_dt(2026, 10, 13, 10, 0, tzinfo=P.SHANGHAI), pro=fp)
+    c_aft = P.resolve_context(_dt(2026, 10, 13, 17, 0, tzinfo=P.SHANGHAI), pro=fp)
+    chk("★统一入口·盘前用上一交易日、盘中用当日、收盘后用当日（自动判定）",
+        c_pre["as_of"] == "20261012" and c_mid["as_of"] == "20261013"
+        and c_aft["as_of"] == "20261013",
+        f"{c_pre['as_of']}/{c_mid['as_of']}/{c_aft['as_of']}")
+    chk("★统一入口·只有盘中/竞价/收盘未发布时才申请叠加层",
+        c_mid["overlay"] and not c_pre["overlay"] and not c_aft["overlay"],
+        f"pre={c_pre['overlay']} mid={c_mid['overlay']} aft={c_aft['overlay']}")
+
+    # ---- 发布日期选择：一律 ≤ 目标日（否则会用到未来产物）
+    as_of = P.resolve_context(_dt(2026, 10, 13, 10, 0, tzinfo=P.SHANGHAI),
+                              pro=fp)["as_of"]
+    ld, nw = P.latest_ladder_date(as_of), P.latest_news_date(as_of)
+    chk("★统一入口·梯队/舆情日期必须 ≤ 基准日（不得读到未来产物）",
+        (ld == "" or ld <= as_of) and (nw == "" or nw <= as_of),
+        f"ladder={ld} news={nw} as_of={as_of}")
+    chk("★统一入口·题材数上限常量存在且为正（防止一天跑几百个题材）",
+        isinstance(P.MAX_THEMES, int) and P.MAX_THEMES > 0, f"MAX_THEMES={P.MAX_THEMES}")
+
+    # ---- "买多少" 必须能算；--capital 0（默认）不得凭空给出股数
+    chk("★统一入口·默认「不考虑本金」口径写在文档里（w_pct 恒 0 不当作超仓）",
+        "不考虑本金" in (P.build_action.__doc__ or "")
+        or "不考虑本金" in (P.run.__doc__ or ""))
+
+
 def _short_horizon_checks() -> None:
     import unittest
     from tests import test_short_horizon
@@ -4171,7 +4380,8 @@ def main() -> int:
                _sample_ledger_checks, _queqiao_checks,
                _queqiao_intraday_checks, _smoke_theme_label_checks,
                _label_audit_checks, _theme_multilabel_checks,
-               _nowcast_checks, _short_horizon_checks):
+               _nowcast_checks, _realtime_checks, _pick_checks,
+               _short_horizon_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

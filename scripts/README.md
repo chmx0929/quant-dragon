@@ -66,7 +66,7 @@
 |:--|:--|:--|:--|:--|
 | `__init__.py` | （无 docstring） | <b>强制</b>：包标记：`import scripts.<x>` 依赖它，**不可删**<br><sub>scripts/build_expert_advice_r7_report.py、scripts/gen_scripts_index.py</sub> | — |  |
 | `backtest_ab_tx.py` | 可交易性约束回测：把「理论收益」压成「实盘可执行收益」。 | live、code、doc<br><sub>quant/backtest/short_horizon.py</sub> | data/backtest | ✓ |
-| `build_playbook.py` | 交易计划书生成器 —— 把「研究结论」变成「照着下单的清单」。 | <b>强制</b>：每日流水线：每日计划书（自动化记录：交付 `reports/playbook-<date>.html`）<br><sub>e4f5a7e4</sub> | data/backtest、data/limit_up、data/member_snapshots、data/news | ✓ |
+| `build_playbook.py` | 交易计划书生成器 —— 把「研究结论」变成「照着下单的清单」。 | <b>强制</b>：每日流水线：每日计划书（自动化记录：交付 `reports/playbook-<date>.html`）<br><sub>e4f5a7e4、engine/pick.py</sub> | data/backtest、data/limit_up、data/member_snapshots、data/news | ✓ |
 | `check_data.py` | 日线缓存体检与清洗 + ★ 上游内容合理性闸门。 | <b>强制</b>：每日流水线：P1-1 已接入**每日自动化第二步**（上游内容合理性闸门）<br><sub>e4f5a7e4</sub> | data/member_snapshots、data/stages | ✓ |
 | `check_freshness.py` | 数据新鲜度体检 —— 回答「这次 playbook 是基于最新数据跑的吗」。 | <b>强制</b>：每日流水线：出报告前的数据新鲜度门（纪律 13）<br><sub>e4f5a7e4</sub> | data/limit_up |  |
 | `daily_guard.py` | 每日任务心跳与失败告警（P1-E，2026-10-01）。 | <b>强制</b>：每日流水线：每日心跳 + 失败告警；另有**独立看门狗**自动化<br><sub>5ad33aa8、e4f5a7e4</sub> | data/live | ✓ |

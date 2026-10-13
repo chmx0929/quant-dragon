@@ -322,7 +322,11 @@ def summarize_unresolved(theme_index: dict[str, dict]) -> list[dict]:
 
 
 def run(date: str, themes: list[str], top_candidates: int = 3,
-        theme_meta: dict | None = None, strong_relax: bool = False) -> dict:
+        theme_meta: dict | None = None, strong_relax: bool = False,
+        with_intraday: bool = True) -> dict:
+    """`with_intraday=False` 时跳过「分时执行方案」（每只可执行标的一次 `stk_mins`
+    调用）—— 统一入口 `engine.pick` 用它，因为盘中分时口径与回测不同源、
+    且会显著拉长运行时间（该分时模块本身经实证**无改善建仓成本的证据**）。"""
     from datahub.rate_limit import get_pro
     from quant.ths_concept.resolve import resolve_theme
     pro = get_pro()
@@ -453,7 +457,7 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
                 seen.add(code)
                 pl = plan(code, date, theme=th, name=c.get("name", code))
                 blk["picks"].append(
-                    _mk_item(c, pl, th, st, "低吸(未涨停放量)", intraday_day=date))
+                    _mk_item(c, pl, th, st, "低吸(未涨停放量)", intraday_day=date if with_intraday else None))
             # 备选：板块内强势股（含涨停身位）
             sc = screen(th, date, top_n=top_candidates,
                         ths_code=theme_index[th]["ths_code"] or None)
@@ -463,7 +467,7 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
                 pl = plan(c["ts_code"], date, theme=th,
                           name=c.get("name") or nm.get(c["ts_code"], c["ts_code"]))
                 blk["picks"].append(
-                    _mk_item(c, pl, th, st, "强势股(含涨停身位)", intraday_day=date))
+                    _mk_item(c, pl, th, st, "强势股(含涨停身位)", intraday_day=date if with_intraday else None))
 
             for it in blk["picks"]:
                 # ★ 把来源/路径透传到每条建议上，便于报告与回溯

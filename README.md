@@ -1241,10 +1241,22 @@ ladder 输出「**房地产开发**」（命中 `861292.TI`，仅 10 只成分�
 #### 常用命令
 
 ```bash
+# ★★ 统一选股入口（2026-10-13）：每次运行 = 一套完整的、基于**当时最新舆情与数据**的推荐
+#    自动判定时点：非交易日/盘前 → 最近完成交易日 + 官方数据；
+#                  交易日 09:15–16:30 → 今日 + 实时行情合成的当日 bar（只兜底，官方一出即退回）；
+#                  16:30 之后 → 今日 + 官方数据。
+#    产物：reports/pick-latest.html（交付件）+ reports/pick-<日期>.html
+#          + data/live/pick_<日期>_<HHMM>.json + reports/theme_pick_<日期>.json（口径产物）
+E:/anaconda3/python.exe -m engine.pick
+E:/anaconda3/python.exe -m engine.pick --date 20261013            # 指定基准日
+E:/anaconda3/python.exe -m engine.pick --capital 100000           # 给股数（默认 0 = 不考虑本金）
+E:/anaconda3/python.exe -m engine.pick --no-overlay               # 关掉实时叠加（对照/复现用）
+E:/anaconda3/python.exe -m engine.pick --print-only               # 只打印不落盘
+
 # 查看某日的「消息 → 题材」映射（含政策依据明细）
 E:/anaconda3/python.exe -m quant.news.theme_map --date 20260930
 
-# 消息驱动题材解析（不传 --themes 即自动解析 ladder ∪ 消息）
+# 底层引擎（engine.pick 内部就是它；单独跑用于排障/复现，不是第二套推荐）
 E:/anaconda3/python.exe -m engine.theme_pick --date 20260930
 
 # 只要政策消息驱动的题材（纯消息口径）
@@ -1284,6 +1296,9 @@ config/          全局配置（token、路径、主板前缀等）
 datahub/         数据接入层
   rate_limit.py  ★ tushare 限流/重试/缓存（按接口设限、实时接口不缓存）
   daily_history.py ★ 日线统一取数（多票合并 + 按日兜底 + 磁盘缓存），禁止逐票循环调用
+  realtime.py     ★ 盘中实时叠加层（2026-10-13）：腾讯行情合成本日未完成 bar，经 `get_pro()`
+                  代理注入 ⇒ 盘中/收盘跑**同一套**选股代码。**只兜底不覆盖**（官方一出即退场），
+                  合成 bar **不落盘、不进回测**；`daily_history` 在返回值尾部叠加
   adapters/      其他数据源适配器
 quant/           研究逻辑（纯计算，尽量无副作用）
   ths_concept/   同花顺概念体系适配层（2026-10-13 新增）
@@ -1304,7 +1319,10 @@ quant/           研究逻辑（纯计算，尽量无副作用）
     theme_map.py   ★ 「消息 → 题材」映射层（政策门槛 + 噪声过滤 + 题材名白名单）
     pipeline.py    多源抓取 → 标注 → 去重 → 按天落盘
   gate/          风控闸门
-engine/          编排层（theme_pick / daily_run）
+engine/          编排层（pick / theme_pick / daily_run）
+  pick.py          ★★ 统一选股入口（2026-10-13）：时点自动判定 + 实时叠加 + 题材发现（梯队 ∪ 舆情）
+                   + 复用既有引擎出推荐/挂单池/仓位，产出唯一交付件 reports/pick-latest.html
+  theme_pick.py    底层引擎（题材解析 → 阶段 → 候选 → 价位）；pick 内部调用它，不再单独作为交付出口
 scripts/         可直接执行的入口脚本
   low_absorb.py           ★ 低吸候选器（七条硬门槛），线上与回测共用
   backtest_orderflow.py   ★ 挂单口径逐笔回测（买区挂限价 + 止盈止损）

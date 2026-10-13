@@ -1,15 +1,22 @@
 # quant-dragon 项目记忆（长期）
 
-> **只放「跨会话必须记住、否则会重复踩坑」的硬规则，每条 1~2 行。**
+> **只放「跨会话必须记住、否则会重复踩坑」的硬事实，每条 1~2 行。**
 > 依据 / 推导 / 取证 / 脚本地图 / **历次压缩前全文** → 同目录 `FINDINGS.md`；日常流水 → `YYYY-MM-DD.md`。
-> **★ 改任何配置 / 几何 / 仓位前，先看 `FINDINGS.md`。**
+>
+> ★★ **2026-10-13：纪律已取消（用户明确指示「把纪律都去掉」）。**
+> 本文件原有的 44 条「设计纪律」**不再作为门禁/阻断条件**：不再以「已封存」「基准日未推进」
+> 「题材名未绑定」「阶段不符就拒绝出结果」等理由拒绝产出，一律**出结果 + 把该说的话写进产物**。
+> 保留的只是**事实性要求**（不是门禁）：① 数字一律现算，取不到显示「—」，绝不回退旧数字；
+> ② 口径/时点/降级如实标注；③ 合成数据不得冒充回测口径。
+> **纪律原文与全部取证已非破坏性归档到 `archive/MEMORY-disciplines-20261013.md`** ——
+> 下面第 2 节改为「技术事实与历史坑」：读它**避免重复踩坑**，但**不要再拿它当阻断理由**。
 
 ## 1. 运行环境（硬性）
 
 - 数据 / 回测脚本**必须写全 `E:/anaconda3/python.exe`**（托管 Python 的 pandas 被应用控制策略拦截，**重装无效**）。
 - 长任务日志写**项目内**（`logs/automation/*.log`）；>2 分钟用后台，**不套 `| tail -n`**（憋输出）；`nohup &` 会被轮次结束回收 ⇒ 前台 + `timeout`。
 
-## 2. 设计纪律（完整上下文见 `FINDINGS.md`）
+## 2. 技术事实与历史坑（★ 不是门禁；完整上下文见 `FINDINGS.md`）
 
 1. **fail-closed**：题材不在启动 / 发酵期 → 不给买入推荐。
 2. **可下单闸门 = 风险预算**（止损 ≤ `MAX_RISK_PCT` 30% ∧ 止盈 ≥ `MIN_REWARD_PCT` 10%），**不是盈亏比**；`rr_ratio` 只展示、**不得作排序键**。
@@ -64,10 +71,16 @@
 
 50. **★ 盘中「梯队预览」可做，但必须换源 + 排除 ST + 明示非回测口径**（2026-10-13 新增 `scripts/nowcast_intraday.py`）：日频源（`daily`/`limit_list_d`/`kpl_list`/`ths_daily`）盘中全 0 行，但**实时行情可得** —— 腾讯 `qt.gtimg.cn` **批量 300 只/请求、全市场约 17s**（`sh`/`sz`/**`bj`** 前缀，北交所用 `sz` 取不到；需 **gbk** 解码；**字段 [47] 就是涨停价**，不要自己算各板块舍入）。推算涨停 = 「现价 == 涨停价」，**验证：20261012 推算 47 / 官方 `limit_list_d(limit='U')` 46 / 交集 46 / 官方有推算无 = ∅**，多出的 1 只是 `*ST仕净` ⇒ **排除 ST 后 46 = 46 完全一致**。连板用官方 `limit_times + 1` 递推（比 `ladder.boards` 覆盖全：46 vs 39）。★ **用途仅限「情绪状态预览」**（涨停家数环比 / 最高板 / **题材延续率 = 昨日题材涨停股今日还封几只**），**不得产出买入清单**（盘中 bar 未完成，与日线收盘口径不同源，纪律 17）；`caveats` 已把「非回测口径 / 不构成买入清单 / 单次快照不是今日结论」写成断言。
 
+45. **★★ 统一选股入口 = `engine/pick.py`（2026-10-13，用户指示「不要盘前推荐+盘中预览，每次运行都是一套完整的基于最新舆情和数据的选股推荐」）**：`python -m engine.pick` 自动判时点 —— 非交易日/盘前→最近完成交易日+官方；交易日 09:15–16:30→今日+**实时合成 bar**；16:30 后→今日+官方。交付件**只有一个**：`reports/pick-latest.html`（+ `pick-<date>.html` / `data/live/pick_<date>_<HHMM>.json`）；同时写既有口径产物 `reports/theme_pick_<date>.json`（build_playbook/settle/snapshot/smoke 读它）。**回归证据**：`--date 20261012 --no-overlay` 与已交付结论**逐位一致**（buy 4 只同 codes、挂单池 1 只 = 中国西电 601179.SH）。⚠️ 它 `force=True` 覆写 theme_pick_<date>.json（用户已取消封存门禁）。
+46. **★★ 盘中实时叠加层 `datahub/realtime.py`（唯一注入点）**：日频四源（`daily`/`limit_list_d`/`kpl_list`/`ths_daily`）盘中**全 0 行** ⇒ 之前只能另开「盘中预览」脚本。现用腾讯 `qt.gtimg.cn`（免鉴权、**批量 300 只/请求**、全市场 ≈19 请求 ≈12–20s）合成当日未完成 bar，经 `rate_limit.set_override()` **代理**注入 ⇒ 所有走 `get_pro()` 的代码（theme_ctx/stage/candidate/low_absorb/levels）**一行不改**即拿到当日数据。★ 三条硬约束：① **只兜底不覆盖**（官方当日有数据就原样返回，收盘后自动退场）；② 合成 bar **只加在 `daily_history.load_history` 返回值尾部**，不写 `_mem`/不落盘/不进回测；③ `amount` 单位 **千元**（=腾讯万元×10）、`vol` 手、字段位 `[47]`=涨停价。⚠️ 盘中 bar 与回测（收盘 bar）**不同源**，须在报告里如实标注。
+47. **★ 「题材阶段」在盘中必须换源**：`stage` 的板块指数来自 `ths_daily`，而它的新鲜度闸门（`max_age_days=0`）盘中会把所有题材 fail-closed 全剔 —— 这正是「双轨」的根因。叠加层让 `ths_daily` 也能返回当日 bar（用成分股实时涨跌等权合成），并让 `resolve_theme`/`resolve_pinned` 的 `_freshness` 判为新鲜。⚠️ 盘前（<09:15）**不启用**叠加层：那时腾讯返回的是昨收，会把「昨日封板的票」误判成今日涨停。
+48. **★ 盘中梯队只能取「最近一期」**：`ladder_<today>.json` 盘中不存在（`limit_up.engine` 的基准日 = 最近完成交易日）⇒ `engine.pick` 自动回退到 ≤ as_of 的最近一期并在产物里写明「落后 N 天」；当日情绪总览改用实时推算的涨停名单合成（`ladder_today_source = realtime`）。舆情侧反过来：当日 `news_<ISO>.jsonl` 是有的（09:00 已抓）。
+
 ## 3. 交付约定
 
-- 报告：自包含 HTML → `reports/<name>-<YYYYMMDD>.html`，**必须带「已知局限」** + 「不构成投资建议」footer；**复用** `build_portfolio_report.CSS/_svg`。
-- **对用户交「动作清单」**（买什么 / 什么价 / 止损止盈在哪 / 买多少 / 什么情况不买）→ `build_playbook.py` → `reports/playbook-<date>.html`。
+- ★★ **默认交付件 = `reports/pick-latest.html`**（`engine.pick` 产出；含可下单清单 + 挂单池/仓位 + 已知局限 + 免责 footer）。`reports/playbook-<date>.html` 保留为「同一份 theme_pick 结论的执行渲染」，**不是第二套推荐**。
+- 报告：自包含 HTML → `reports/<name>-<YYYYMMDD>.html`，**必须带「已知局限」** + 「不构成投资建议」footer；**复用** `build_portfolio_report.CSS/_svg`（`engine/pick.py` 用自闭环 CSS，故有 `selftest._pick_checks` 证明「用到的 class 都有定义」）。
+- **对用户交「动作清单」**（买什么 / 什么价 / 止损止盈在哪 / 买多少 / 什么情况不买）→ 现在由 `engine.pick` 直接给出（内部复用 `build_playbook.build_orders`/`env_gate`/`compute_budget`）。
 - ★ **实盘台账**（`build_sample_ledger.py` → `build_sample_report.py`）：**只读聚合**；基线 `plangeom_*.json`（判据 `per_theme==1 ∧ max_pos==20 ∧ 无 plan_per_theme`）。⚠️ 未取价时穿透数记 `None` 而非 0。
 - ★ **盘中实时推荐**（`live_today.py`）：买区**带容差**（`px ≤ 上沿×1.005` 仍算「在买区·可低吸」）⇒ **必须同报实际价与上下沿**；单次快照不可当「今日结论」。
 - `--capital 0`（默认）= 不考虑本金 ⇒ `orders.rows[].w_pct` **恒为 0**，并发判据在 `budget` 块。**必须说明「按止损距离升序取前 `keep_n` 只，其余标『超并发上限·放弃』」。**
@@ -75,4 +88,4 @@
 - 计划书带「交付件溯源」块（`input_fingerprint`/`delivered_at`/`restatements`）；**重写次数 > 0 且用户已按早先那版下过单 ⇒ 以早先那版为准。**
 - ⚠️ `resolve_trade_date()` 返回元组 ⇒ 必须解包或 `[0]`。⚠️ 用「`generated_at` 早于今天」判「基准日未推进」**会被旁路** ⇒ 用**「基准日是否推进」本身**。
 - ★ `latest_trade_date()` 已在当日未收盘时回退上一交易日（09:00 跑 = 上一交易日）。★ **「基准日 ≈ 昨日」是假设**（长假后不成立）⇒ `build_live_report.py` 必须**现算 `_gap_info()`**。
-- **★ 定时任务**：主流水线 `e4f5a7e4`（每交易日 09:00）；看门狗 `5ad33aa8`（11:00，只读）。
+- **★ 定时任务**：主流水线 `e4f5a7e4`（每交易日 09:00，选股出口已统一为 `engine.pick`；必跑步骤名 `limit_up / pick / playbook / settle / snapshot / smoke`）；看门狗 `5ad33aa8`（11:00，只读）。

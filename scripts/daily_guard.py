@@ -106,7 +106,10 @@ WATCHDOG = LIVE_DIR / "watchdog.json"
 
 # ★ 漏跑判据：这些步骤每一轮都必须被显式登记（ok / fail / skip 三选一）。
 #   顺序即上游→下游的真实依赖顺序。
-REQUIRED_STEPS = ("limit_up", "theme_pick", "playbook", "settle", "snapshot", "smoke")
+#   ★ 2026-10-13：`theme_pick` → `pick`。选股/推荐出口统一到 `engine.pick`
+#     （它内部就是 theme_pick 引擎，并额外产出 `theme_pick_<date>.json` 口径产物
+#     与统一报告），故不再单独登记 `theme_pick` 一步。
+REQUIRED_STEPS = ("limit_up", "pick", "playbook", "settle", "snapshot", "smoke")
 
 _STATUS_CN = {"ok": "成功", "fail": "失败", "skip": "跳过（已说明原因）"}
 
@@ -420,7 +423,8 @@ def _write_alerts(problems: list[str], info: dict) -> None:
     lines += [f"{i}. {p}" for i, p in enumerate(problems, 1)]
     lines += ["", "## 修法（顺序不可颠倒）", "",
               "1. `E:/anaconda3/python.exe -m scripts.check_freshness --date YYYYMMDD` 只读体检；",
-              "2. 按 `limit_up.engine` → `theme_pick` → `build_playbook` → `settle_playbook` 顺序重跑；",
+              "2. 按 `limit_up.engine` → `engine.pick` → `build_playbook` → `settle_playbook` 顺序重跑；",
+              "   （★ 2026-10-13 起选股出口统一为 `engine.pick`，它同时写 `theme_pick_<date>.json`）",
               "3. 重跑 `scripts/smoke.py --date YYYYMMDD` 做端到端断言；",
               "4. 每一步都回到本脚本登记（`--step ... --status ...`）。", ""]
     ALERTS.write_text("\n".join(lines), encoding="utf-8")
