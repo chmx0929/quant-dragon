@@ -106,6 +106,22 @@ FORCE_TIER = {
         "`reports/label-audit-<date>.html`。盘点 5 套标签体系（kpl 题材 / Tushare 行业 / "
         "消息词典 / 同花顺指数成分 / 新增信息层）并**现算**其冲突与多标签分布。"
         "改标签口径后应重跑"),
+    "backtest_theme_multilabel.py": (
+        "B",
+        "★ 题材**多标签** A/B 回测（2026-10-13 新增，回应「一股可以多个题材」）："
+        "池 `S_single`（每股只贡献第 1 个题材名＝改动前）vs 池 `M_multi`"
+        "（每股贡献全部题材名＝改动后），唯一变量是「第 2+ 题材是否进池」。"
+        "**只读、离线**，产物落 `data/backtest/theme_multilabel_<s>_<e>.json`；"
+        "含逐笔对照（键＝股票×进场日下标）与「只会出现在 M 的笔」的边际表现。"
+        "★ 内置一致性断言：本地模拟与 `run_one` 笔数不等即退出码 4。"
+        "改 `_ladder_themes` 或 kpl 题材分隔口径后应重跑"),
+    "build_theme_multilabel_report.py": (
+        "B",
+        "题材多标签 A/B 报告构建器（读 "
+        "`data/backtest/theme_multilabel_<s>_<e>.json`，数字现算、不手抄）。"
+        "与 `build_theme_geometry_report.py` 同档：**手动运行**，不进每日流水线。"
+        "★ 必须交代「代价（回撤变差）+ 差值未越 1 个标准误 + 两池非独立样本」"
+        "（纪律 18；selftest 有对应断言）"),
 }
 
 #: ★ 每日流水线脚本（**人为明列，每条都附依据**）。

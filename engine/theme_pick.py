@@ -54,6 +54,7 @@ from quant.screen.intraday import build_plan as build_intraday_plan  # noqa: E40
 #   消息只写不读 ⇒ 政策利好对推荐零影响。现在把消息接进来：
 #     ladder（涨停梯队） ∪ 消息（政策/利好） 两类题材来源合并。
 from quant.news.theme_map import build_map as build_news_map  # noqa: E402
+from quant.news.theme_map import pinned_ts_code  # noqa: E402
 
 LADDER_DIR = DATA_DIR / "limit_up"   # ★ 与 quant/limit_up/engine.py 落盘路径一致
 
@@ -89,8 +90,59 @@ _ls.loader.exec_module(_lm)          # type: ignore[union-attr]
 find_low_absorb = _lm.find_low_absorb
 
 
-def _ladder_themes(date: str, top: int = 5) -> list[str]:
-    """从当日涨停梯队取活跃题材名（原有的题材来源）。"""
+def split_theme_names(raw: str) -> list[str]:
+    """把 kpl 的**复合题材名**拆成题材名列表（纯函数，便于行为断言）。
+
+    ★ 实测（`scripts/audit_label_sources.py`）：kpl `theme` 用「、」分隔多题材，
+      当日 39/39 只涨停股都是复合名（如「AI视频、AI应用」）。
+      旧代码按 `"+"` 切分 ⇒ **死分支**。这里统一容错「、」「，」「,」「+」四种分隔符。
+    """
+    s = str(raw or "").replace("＋", "+")
+    for sep in ("，", ",", "+"):
+        s = s.replace(sep, "、")
+    return [x.strip() for x in s.split("、") if x.strip()]
+
+
+def expand_ladder_themes(ladders: list[dict], top: int = 5, *,
+                         multi: bool = True) -> list[str]:
+    """把当日涨停梯队列表展开成题材名列表（**纯函数**：不读盘、不联网）。
+
+    `multi=True`（新默认，2026-10-13 用户指示「一股可以多个题材」）：
+      按梯队组序（上游已按 `-limit_count, -max_boards` 排好）把每个组**展开成它携带的
+      全部题材名**，逐个纳入，直到集齐 `top` 个 ⇒ 一只股票可经由**任意一个**题材进入候选。
+    `multi=False`（旧行为，保留可复现 / A-B）：只看前 `top` 个组、每组只取**第一个**名字。
+
+    ⚠️ 为什么这算「策略改动」而不是「展示改动」：题材名是 ladder 的**分组键**，
+      候选池按题材名去取同花顺成分股 ⇒ 改名集合 = 换候选宇宙。
+      故本轮同时补了 A/B 回测（`scripts/backtest_theme_multilabel.py`）。
+    """
+    # multi=False 时严格复现旧行为：只看前 top 个组（不是「凑够 top 个名字」）
+    src = list(ladders) if multi else list(ladders)[:top]
+    out: list[str] = []
+    for l in src:
+        names = split_theme_names(l.get("theme") or "")
+        if not names:
+            continue
+        if not multi:
+            names = names[:1]
+        for th in names:
+            if th not in out:
+                out.append(th)
+        if len(out) >= top:
+            break
+    return out[:top]
+
+
+def _ladder_themes(date: str, top: int = 5, *, multi: bool = True) -> list[str]:
+    """从当日涨停梯队取活跃题材名（原有的题材来源）。
+
+    ★ 2026-10-13（用户指示「改成一股可以多个题材」）—— **一股多题材**落地在这一层。
+      实测事实：kpl 的 `theme` 是**复合题材名**，用「、」分隔（当日 39/39 只涨停股
+      都是复合名，如「AI视频、AI应用」）。而旧实现写的是 `split("、")[0]`
+      ⇒ **一只票的第 2 个题材永远进不了候选**。
+
+    展开逻辑见 `expand_ladder_themes`（纯函数）；本函数只负责读盘。
+    """
     import json as _json
     p = LADDER_DIR / f"ladder_{date}.json"
     if not p.exists():
@@ -99,17 +151,13 @@ def _ladder_themes(date: str, top: int = 5) -> list[str]:
         d = _json.loads(p.read_text(encoding="utf-8"))
     except Exception:  # noqa: BLE001
         return []
-    out = []
-    for l in (d.get("ladders") or [])[:top]:
-        th = str(l.get("theme") or "").split("、")[0].strip()
-        if th and th not in out:
-            out.append(th)
-    return out
+    return expand_ladder_themes(d.get("ladders") or [], top=top, multi=multi)
 
 
 def resolve_themes(date: str, explicit: list[str] | None = None,
                    source: str = "both", news_top: int = 5,
-                   ladder_top: int = 5) -> tuple[list[str], dict]:
+                   ladder_top: int = 5, *, ladder_multi: bool = True,
+                   verify_news: bool = True) -> tuple[list[str], dict]:
     """解析当日要处理的题材清单，并标注每个题材的**来源与确认路径**。
 
     ★ 2026-09-30 改造：这是「政策/利好驱动选股」的入口。
@@ -119,6 +167,13 @@ def resolve_themes(date: str, explicit: list[str] | None = None,
     source = "both"    : ladder ∪ 消息（默认，用户定稿）
     source = "news"    : 只要消息题材（纯政策驱动）
     source = "ladder"  : 只要涨停梯队（改造前的旧行为，保留可复现）
+
+    ★ 2026-10-13 新增
+    -----------------
+    ladder_multi : True（新默认）→ 梯队题材展开为**全部题材名**（一股可多题材）。
+    verify_news  : True（新默认）→ 消息题材做**固定绑定校验**（fail-closed）：
+                   绑定不到 A 股同花顺指数的题材名被剔除，记入 `news_unresolved`。
+                   仅线上路径打开；回测/离线请传 False（省 5000+ 次调用）。
 
     分层确认路径（★ 用户定稿：强信号不等涨停，弱信号等）
     ---------------------------------------------------
@@ -134,7 +189,7 @@ def resolve_themes(date: str, explicit: list[str] | None = None,
     """
     meta: dict[str, dict] = {}
 
-    nm = build_news_map(date)
+    nm = build_news_map(date, verify=verify_news)
     # 消息题材也归一化（防御：若 DOMAIN_MAP 未来写了窄名，这里统一）
     news_themes = [_canon(t) for t in nm.get("themes", {}).keys()]
     # 去重保序（归一化后可能出现重复）
@@ -143,7 +198,8 @@ def resolve_themes(date: str, explicit: list[str] | None = None,
     news_lookup = {_canon(k): v for k, v in nm.get("themes", {}).items()}
     strong_themes = {_canon(t) for t in (nm.get("strong_themes") or [])}
 
-    ld_themes = [_canon(t) for t in _ladder_themes(date, top=ladder_top)]
+    ld_themes = [_canon(t) for t in _ladder_themes(date, top=ladder_top,
+                                                   multi=ladder_multi)]
     _seen_l: set[str] = set()
     ld_themes = [t for t in ld_themes if not (t in _seen_l or _seen_l.add(t))]
 
@@ -164,6 +220,9 @@ def resolve_themes(date: str, explicit: list[str] | None = None,
                 # ★ 样例按语义标签细分 —— 报告里能说明「凭什么归到这个题材」
                 "news_by_label": {k: v for k, v in (d.get("by_label") or {}).items()},
                 "samples": d.get("strong_samples") or d.get("samples") or [],
+                # ★ 2026-10-13：舆情 → 题材的**固定绑定**（钉死指数，下游不再模糊匹配）
+                "ths_code": d.get("ths_code", ""),
+                "ths_verified": bool(d.get("ths_verified", False)),
             }
     if source in ("both", "ladder"):
         for t in ld_themes:
@@ -172,15 +231,21 @@ def resolve_themes(date: str, explicit: list[str] | None = None,
                 meta[t]["source"] = "消息+涨停梯队"
                 continue
             meta[t] = {"source": "涨停梯队", "route": "涨停梯队",
-                       "news_count": 0, "news_strong": 0}
+                       "news_count": 0, "news_strong": 0,
+                       # 梯队题材没有人工绑定表 ⇒ 运行时按 A 股口径自动解析并登记
+                       "ths_code": pinned_ts_code(t),
+                       "ths_verified": False}
             if t not in ordered:
                 ordered.append(t)
 
     # 无任何题材来源时给出诊断（调用方据此决定是否报错）
     diag = {
         "ladder_themes": ld_themes,
+        "ladder_multi": bool(ladder_multi),
         "news_themes": news_themes,
         "news_strong_themes": sorted(strong_themes),
+        "news_unresolved": nm.get("unresolved") or [],
+        "news_verified": bool(verify_news),
         "news_rows": nm.get("news_file_rows", 0),
         "news_policy_positive": nm.get("policy_positive", 0),
         "news_matched_rows": nm.get("matched_rows", 0),
@@ -242,13 +307,55 @@ def _mk_item(c: dict, pl, th: str, st, route: str,
     return item
 
 
+def summarize_unresolved(theme_index: dict[str, dict]) -> list[dict]:
+    """把「题材名 → 指数绑定」表里**失败**的条目摘出来（纯函数，便于行为断言）。
+
+    ★ 与 `theme_map.build_map` 的 `unresolved` 同构：让「今天有哪些题材名落不到
+      A 股指数上」成为**可核对的产物字段**（可被报告 / 闸门检查），
+      而不是只留在 stderr 里（纪律 33③：降级不得只 `pass`）。
+    排序按题材名 —— 确定性（纪律 6）。
+    """
+    return [
+        {"theme": t, "reason": v.get("how") or "", "ths_code": v.get("ths_code") or ""}
+        for t, v in sorted(theme_index.items()) if not (v.get("ths_code") or "")
+    ]
+
+
 def run(date: str, themes: list[str], top_candidates: int = 3,
         theme_meta: dict | None = None, strong_relax: bool = False) -> dict:
     from datahub.rate_limit import get_pro
+    from quant.ths_concept.resolve import resolve_theme
     pro = get_pro()
     nm = _name_map(pro)
 
     tmeta = (theme_meta or {}).get("by_theme", {}) or {}
+
+    # ★ 2026-10-13（用户指示「确保舆情能正确对应到题材」）：
+    #   把每个题材名**只解析一次**，钉到唯一确定的 A 股同花顺指数，再传给三条路径。
+    #   此前 `classify` / `find_low_absorb` / `screen` **各自** find_ths_index 一次
+    #   （子串匹配），同一题材名可能在不同位置落到不同指数 —— 已知陷阱：
+    #   医药→医药电商、芯片→存储芯片、光伏→光伏建筑一体化（`reports/theme-source-20261013.html`）。
+    #   现在：消息题材用**人工绑定表**（THS_VERIFIED，已过 resolve_pinned 校验）；
+    #        梯队题材按 A 股 + 新鲜度口径**自动解析**并登记；解析不到则记为失败原因
+    #        （不再静默 —— 与 `theme_ctx.error_detail` 同一思路）。
+    theme_index: dict[str, dict] = {}
+    for th in themes:
+        tm = tmeta.get(th, {})
+        code = str(tm.get("ths_code") or pinned_ts_code(th) or "")
+        how = "绑定表(人工校验)" if code else ""
+        if not code:
+            try:
+                r = resolve_theme(pro, th, date)
+                if r.ok:
+                    code, how = r.ths_code, f"自动解析(A股+新鲜度: {'精确' if r.exact else '子串'})"
+                else:
+                    how = f"解析失败：{r.reason}"
+            except Exception as e:  # noqa: BLE001
+                how = f"解析异常：{type(e).__name__}: {str(e)[:60]}"
+        theme_index[th] = {"ths_code": code, "how": how}
+        if not code:
+            print(f"[theme_pick] ⚠ 题材「{th}」未能绑定 A 股指数：{how}",
+                  file=sys.stderr)
 
     out: dict = {
         "date": date,
@@ -258,10 +365,16 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
         "watch_only": [],
         # ★ 题材来源诊断（可回溯「这个题材为什么被处理」）
         "theme_source": {k: v for k, v in (theme_meta or {}).items() if k != "by_theme"},
+        # ★ 题材名 → 指数的固定绑定（可回溯「这个题材算在哪个指数上」）
+        "theme_index": theme_index,
+        # ★ 2026-10-13：绑定失败的题材**单独成表**（与 `theme_map.build_map` 的
+        #   `unresolved` 同构）—— 便于报告/闸门核对「今天有哪些题材名落不到 A 股指数上」，
+        #   而不是只留在 stderr 里。
+        "unresolved_themes": summarize_unresolved(theme_index),
     }
 
     for th in themes:
-        st = classify(th, date)
+        st = classify(th, date, ths_code=theme_index[th]["ths_code"] or None)
         tm = tmeta.get(th, {})
         route = tm.get("route", "涨停梯队")
 
@@ -310,6 +423,10 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
             "news_tools": tm.get("news_tools", []),
             "news_by_label": tm.get("news_by_label", {}),
             "news_samples": (tm.get("samples") or [])[:3],
+            # ★ 2026-10-13：题材名绑定的指数（可审计「舆情/题材算在哪个指数上」）
+            "ths_code": theme_index[th]["ths_code"],
+            "ths_binding": theme_index[th]["how"],
+            "ths_verified": bool(tm.get("ths_verified", False)),
         }
 
         # 放行条件：stage 可买，或（强政策信号）
@@ -327,7 +444,8 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
             #   取够 top_candidates 只，并**按 ts_code 升序**返回 —— 此处**不再切片**。
             #   原先写的是 top_n=top_candidates+2 再 [:top_candidates]，
             #   在多取 2 只后按代码序丢尾巴，等于按「沪/深」前缀做系统性剔除。
-            la = find_low_absorb(th, date, top_n=top_candidates)
+            la = find_low_absorb(th, date, top_n=top_candidates,
+                                 ths_code=theme_index[th]["ths_code"] or None)
             la_cands = la.get("candidates", [])
             seen = set()
             for c in la_cands:
@@ -337,7 +455,8 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
                 blk["picks"].append(
                     _mk_item(c, pl, th, st, "低吸(未涨停放量)", intraday_day=date))
             # 备选：板块内强势股（含涨停身位）
-            sc = screen(th, date, top_n=top_candidates)
+            sc = screen(th, date, top_n=top_candidates,
+                        ths_code=theme_index[th]["ths_code"] or None)
             for c in sc.get("candidates", []):
                 if c["ts_code"] in seen:
                     continue
@@ -364,6 +483,18 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
             })
         if allow and gate_note:
             blk["note"] = gate_note
+
+        # ★ 2026-10-13：题材名绑不到 A 股指数时**在结果里显式标注**。
+        #   原先只在 stderr 打一行警告，随后照常往下走 ⇒ 线上实测输出里出现
+        #   `【电气设备】 置信度0.0 … 板块处于「」` 这种空块，看起来像 bug。
+        #   此处只**增补一条说明**，不改任何判定与候选（此类题材本就取不到成分 ⇒
+        #   无候选、不可买）⇒ 属展示改动，不是策略改动（纪律 17）。
+        if not theme_index[th]["ths_code"]:
+            blk["evidence"] = list(blk.get("evidence") or []) + [
+                f"★ 题材名未能绑定 A 股同花顺指数 ⇒ 本次无板块数据可判"
+                f"（{theme_index[th]['how']}）"
+            ]
+            blk["binding_failed"] = True
 
         out["themes"][th] = blk
 
@@ -472,6 +603,12 @@ def main() -> int:
                          "默认关闭。样本外 A/B 回测（2026-10-01，241 交易日）显示消息驱动"
                          "放宽 min_limit **没有正增量**（6 配置 4 正 2 负、无单调性）。"
                          "仅在明确要做该实验时手动开启。")
+    ap.add_argument("--ladder-single", action="store_true",
+                    help="★ 恢复旧行为：梯队题材只取每个组的**第一个**题材名（一股一题材）。"
+                         "默认已是「一股多题材」（展开复合题材名）。保留本开关用于复现/A-B。")
+    ap.add_argument("--no-verify-news", action="store_true",
+                    help="★ 关闭消息题材的**固定绑定校验**（默认开启）。"
+                         "关闭后题材名不再核对是否绑定到 A 股同花顺指数 —— 仅排障用。")
     ap.add_argument("--top", type=int, default=3)
     ap.add_argument("--force-refreeze", action="store_true",
                     help="强制改写已封存（跨日）交易日的选题结果（默认拒绝）")
@@ -486,7 +623,9 @@ def main() -> int:
         print(f"[theme_pick] 题材来源：命令行显式传入（{len(themes)} 个）", file=sys.stderr)
     else:
         themes, theme_meta = resolve_themes(
-            date, source=args.theme_source, news_top=args.news_top)
+            date, source=args.theme_source, news_top=args.news_top,
+            ladder_multi=not args.ladder_single,
+            verify_news=not args.no_verify_news)
         print(f"[theme_pick] 题材来源：自动解析（{args.theme_source}）"
               f" ladder={len(theme_meta.get('ladder_themes', []))} "
               f"news={len(theme_meta.get('news_themes', []))} "

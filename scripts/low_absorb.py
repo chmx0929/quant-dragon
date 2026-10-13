@@ -57,15 +57,18 @@ def _pro():
     return get_pro()
 
 
-def find_low_absorb(theme: str, date: str, top_n: int = 5) -> dict:
+def find_low_absorb(theme: str, date: str, top_n: int = 5,
+                    ths_code: str | None = None) -> dict:
     """题材内低吸候选。
 
     ★ 题材上下文与个股日线统一走 theme_ctx / daily_history：
       原先每只成分股一次 pro.daily(ts_code=...)，与 quant.screen.candidate 各拉一遍。
+    ★ 2026-10-13：`ths_code` 非空时直接用该指数（不再子串匹配），保证与
+      `classify` / `screen` 落在**同一个**指数上（题材名 → 指数只解析一次）。
     """
     pro = _pro()
 
-    ctx = build_ctx(pro, theme, date)
+    ctx = build_ctx(pro, theme, date, ths_code)
     if ctx.error == "no_index":
         return {"theme": theme, "error": "题材未匹配", "candidates": []}
     if ctx.error == "no_members":

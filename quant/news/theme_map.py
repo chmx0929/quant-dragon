@@ -220,7 +220,7 @@ def _is_company_announcement(rec: dict) -> bool:
     return False
 
 
-# ---------------- 题材名白名单（★ 已实测通过 find_ths_index 校验）----------------
+# ---------------- 题材名白名单 + **固定绑定**（★ 2026-10-13 结构化）----------------
 #
 # 纪律：任何写进 DOMAIN_MAP 的题材名**必须**在本白名单里，否则 selftest 失败。
 # 原因：题材名写错不会报错 —— 它会静默让 `stage.classify` 走到
@@ -228,17 +228,72 @@ def _is_company_announcement(rec: dict) -> bool:
 #      2026-09-30 实测踩过两次：
 #        · "东数西算(算力)" → find_ths_index 用正则解释括号 → 命中失败
 #        · "基建"           → 同花顺根本没有这个题材 → 命中失败
-#      whitelist 的每一条都在 2026-09-30 实跑校验通过（见下方注释的 ts_code）。
-THS_VERIFIED: dict[str, str] = {
-    "房地产":   "881153.TI(88只)",     # 概念段；"房地产开发"只有 10 只太窄
-    "银行":     "881155.TI(42只)",
-    "东数西算": "885957.TI(409只)",    # 全名"东数西算(算力)"，必须用无括号写法
-    "家用电器": "885543.TI(183只)",
-    "证券":     "881157.TI(50只)",
-    "新能源汽车": "885431.TI(1061只)",
-    "水利":     "885572.TI(265只)",    # 财政刺激的近似映射（专项债主要投向）
-    "半导体":   "881121.TI(181只)",
+#
+# ★★ 2026-10-13 升级：`ts_code` 由「人工注记」变为**机器可校验的固定绑定**。
+#   背景（用户诉求「确保获取的舆情能正确对应到题材上」）：
+#     · 旧形态是 `{"房地产": "881153.TI(88只)"}` —— **一段给人看的文本**，
+#       下游每处仍各自 `find_ths_index` 做**子串模糊匹配**，同一个题材名可能在
+#       不同位置落到不同指数（已知陷阱：医药→医药电商、芯片→存储芯片、
+#       光伏→光伏建筑一体化；见 `reports/theme-source-20261013.html`）。
+#     · 现在是 `{name: {ts_code, count, note}}`，配合
+#       `quant.ths_concept.resolve.resolve_pinned` **逐次校验**四条判据
+#       （A 股目录内 / 名字相符 / 段位白名单 / 新鲜度）；任一不过 ⇒ 该题材
+#       **fail-closed 剔除**并记原因，绝不静默落到别的指数上。
+#     · 校验入口：`verify_themes()`；开关：`build_map(verify=True)`（**仅线上路径打开**，
+#       回测/离线统计保持 False —— 668 天 × 8 题材 = 5000+ 次调用，不可接受）。
+THS_VERIFIED: dict[str, dict] = {
+    "房地产":   {"ts_code": "881153.TI", "count": 88,
+                 "note": "概念段；「房地产开发」只有 10 只太窄"},
+    "银行":     {"ts_code": "881155.TI", "count": 42, "note": ""},
+    "东数西算": {"ts_code": "885957.TI", "count": 409,
+                 "note": "指数全名「东数西算(算力)」，必须用无括号写法"},
+    "家用电器": {"ts_code": "885543.TI", "count": 183, "note": ""},
+    "证券":     {"ts_code": "881157.TI", "count": 50, "note": ""},
+    "新能源汽车": {"ts_code": "885431.TI", "count": 1061, "note": ""},
+    "水利":     {"ts_code": "885572.TI", "count": 265,
+                 "note": "财政刺激的近似映射（专项债主要投向）"},
+    "半导体":   {"ts_code": "881121.TI", "count": 181, "note": ""},
 }
+
+
+def pinned_ts_code(name: str) -> str:
+    """题材名 → 固定绑定的同花顺指数代码（未登记返回空串）。"""
+    e = THS_VERIFIED.get(str(name or "").strip()) or {}
+    return str(e.get("ts_code") or "")
+
+
+def verify_themes(pro, date: str, names: list[str] | None = None, *,
+                  max_age_days: int = 0) -> dict[str, dict]:
+    """逐条校验 `DOMAIN_MAP` 题材名 → 固定指数的绑定是否**当前可用**。
+
+    返回 `{题材名: {ok, ths_code, name, exact, fresh, latest, reason}}`。
+    ⇒ 这是「舆情能正确对应到题材」的**机器判据**：只要 `ok=True`，
+      该题材名在本日就确定落在唯一一个 A 股同花顺指数上。
+    """
+    from quant.ths_concept.resolve import resolve_pinned
+
+    names = list(names) if names is not None else theme_names()
+    out: dict[str, dict] = {}
+    for n in names:
+        code = pinned_ts_code(n)
+        if not code:
+            out[n] = {"ok": False, "ths_code": "", "name": "",
+                      "exact": False, "fresh": False, "latest": "",
+                      "reason": "未登记固定绑定（THS_VERIFIED 缺该题材名）"}
+            continue
+        r = resolve_pinned(pro, n, code, date, max_age_days=max_age_days)
+        out[n] = {
+            "ok": bool(r.ok), "ths_code": r.ths_code, "name": r.name,
+            "exact": bool(r.exact), "fresh": bool(r.fresh), "latest": r.latest,
+            "reason": r.reason,
+        }
+        if r.ok:
+            print(f"[theme_map] ✓ 绑定校验 {n} → {r.ths_code} {r.name}"
+                  f"（{r.count} 只，最新 {r.latest}）", file=sys.stderr)
+        else:
+            print(f"[theme_map] ✗ 绑定校验失败 {n} → {code}：{r.reason}",
+                  file=sys.stderr)
+    return out
 
 
 def theme_names() -> list[str]:
@@ -399,17 +454,29 @@ def _map_themes(text: str) -> list[str]:
     return labels
 
 
-def build_map(date: str, use_ths: bool = False, news_dir: "Path | str | None" = None) -> dict:
+def build_map(date: str, use_ths: bool = False, news_dir: "Path | str | None" = None,
+              *, verify: bool = False, pro=None) -> dict:
     """构建某日的「消息 → 题材」映射。
 
     参数
     ----
     date     : YYYYMMDD
-    use_ths  : True 时额外用 ths_index 校验题材名能否命中（需联网，慢）。
-               默认 False —— 因为 DOMAIN_MAP 里的名字都已人工验证过。
+    use_ths  : True 时额外用 ths_index 校验题材名能否命中（需联网，慢）。**仅打印**。
     news_dir : ★ 显式指定消息目录（用于回测指定 `data/news/backfill/`）。
                不传则走默认查找链（实盘优先）。**回测必须显式传**，
                否则会静默读到实盘数据、把两套口径混在一起（纪律 10）。
+    verify   : ★ 2026-10-13 新增。True 时对每个题材名执行**固定绑定校验**
+               （`verify_themes`：A 股目录内 / 名字相符 / 段位白名单 / 新鲜度），
+               不通过的题材**从结果里剔除**并记入 `unresolved`（fail-closed）。
+               **只有线上路径（`engine.theme_pick.resolve_themes`）打开它**；
+               回测/离线统计保持 False（668 天 × 8 题材 = 5000+ 次调用，不可接受）。
+    pro      : 可注入的 tushare pro（便于测试）；不传则用 `datahub.rate_limit.get_pro()`。
+
+    返回新增字段
+    ------------
+    themes[t]["ths_code"]      : 该题材固定绑定的同花顺指数（**声明值**，离线也有）
+    themes[t]["ths_verified"]  : 该绑定本次是否通过机器校验（仅 verify=True 时为 True）
+    unresolved                 : 被 fail-closed 剔除的题材 + 原因
     """
     rows = _load_news(date, news_dir=news_dir)
     # ★ 先做跨源去重（同一消息被多家媒体转载 → 只算一条）
@@ -481,6 +548,38 @@ def build_map(date: str, use_ths: bool = False, news_dir: "Path | str | None" = 
         themes.items(),
         key=lambda kv: (-kv[1]["strong"], -kv[1]["count"], kv[0])))
 
+    # ★ 2026-10-13：给每个题材挂上**声明绑定**（离线也拿得到，不联网）。
+    #   下游 `theme_pick` 用它把题材名钉到确定的指数上，避免各处再子串模糊匹配。
+    for _t, _d in out_themes.items():
+        _d["ths_code"] = pinned_ts_code(_t)
+
+    # ---- 固定绑定校验（fail-closed）----
+    unresolved: list[dict] = []
+    if verify and out_themes:
+        if pro is None:
+            from datahub.rate_limit import get_pro
+            pro = get_pro()
+        checks = verify_themes(pro, date, list(out_themes.keys()))
+        for _t in list(out_themes.keys()):
+            c = checks.get(_t) or {}
+            if c.get("ok"):
+                out_themes[_t]["ths_code"] = c["ths_code"]
+                out_themes[_t]["ths_name"] = c["name"]
+                out_themes[_t]["ths_exact"] = bool(c["exact"])
+                out_themes[_t]["ths_latest"] = c["latest"]
+                out_themes[_t]["ths_verified"] = True
+            else:
+                d = out_themes.pop(_t)
+                unresolved.append({
+                    "theme": _t, "ts_code": pinned_ts_code(_t),
+                    "reason": c.get("reason") or "绑定校验未执行",
+                    "news_count": d.get("count"), "news_strong": d.get("strong"),
+                })
+                print(f"[theme_map] ✗ 剔除题材「{_t}」：{c.get('reason')}",
+                      file=sys.stderr)
+    for _t, _d in out_themes.items():
+        _d.setdefault("ths_verified", False)
+
     strong_themes = [t for t, d in out_themes.items() if d["strong"] > 0]
 
     if use_ths and out_themes:
@@ -494,6 +593,9 @@ def build_map(date: str, use_ths: bool = False, news_dir: "Path | str | None" = 
         "themes": out_themes,
         "strong_themes": strong_themes,
         "all_themes": list(out_themes.keys()),
+        # ★ 保留剔除前的名单与原因，报告/闸门可核对「哪些题材被 fail-closed 了」
+        "unresolved": unresolved,
+        "verify": bool(verify),
     }
 
 

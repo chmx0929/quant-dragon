@@ -197,6 +197,101 @@ def resolve_theme(pro, keyword: str, date: str, *,
     return res
 
 
+def resolve_pinned(pro, keyword: str, ts_code: str, date: str, *,
+                   market: str = "A",
+                   max_age_days: int = DEFAULT_MAX_AGE_DAYS,
+                   catalog: Catalog | None = None,
+                   require_fresh: bool = True) -> ResolveResult:
+    """校验「题材名 → **指定**同花顺指数」的固定绑定是否仍可用（2026-10-13 新增）。
+
+    与 `resolve_theme` 的差别：**不做候选排序、不换候选**，只校验给定的 `ts_code`。
+    为什么需要：舆情映射（`quant/news/theme_map.py`）的题材名此前只在一次人工校验后
+    就以**文本白名单**形式存在，下游每处再各自 `find_ths_index` 一次**子串匹配** ——
+    同一个题材名可能在不同位置落到不同指数（实测陷阱：医药→医药电商、芯片→存储芯片）。
+    把绑定**钉死**并逐次校验，才是「舆情能正确对应到题材」。
+
+    四条判据（任一不过 ⇒ `ok=False`，原因写进 `reason` / `rejected`）：
+      ① 该 `ts_code` 在 A 股目录内（`in_market`）；
+      ② **名字相符**：`keyword` 是指数名的子串（防「绑错指数」，如把「东数西算」绑到别的段）；
+      ③ 类型 / 段位在白名单（`seg_ok`）；
+      ④ **新鲜度**（最新交易日 ≥ 目标日 − `max_age_days`）。
+    """
+    res = ResolveResult(keyword=str(keyword or "").strip(), date=str(date),
+                        market=str(market), max_age_days=int(max_age_days))
+    if not res.keyword:
+        res.reason = "题材名为空"
+        return res
+    if not ts_code:
+        res.reason = "未指定绑定指数（ts_code 为空）"
+        return res
+
+    cat = catalog or load_catalog(pro, market=market)
+    res.catalog_size = len(cat.rows)
+    row = cat.by_code(str(ts_code))
+    if row is None:
+        res.reason = (f"{market} 股目录中不存在指数 {ts_code}"
+                      f"（目录 {len(cat.rows)} 条）")
+        res.rejected.append({"ts_code": ts_code, "stage": "catalog",
+                             "reason": "指数不在 A 股目录内"})
+        return res
+
+    res.ths_code = row.ts_code
+    res.name = row.name
+    res.count = row.count
+    res.exchange = row.exchange
+    res.type = row.type
+    res.seg = row.seg
+    res.seg_priority = row.seg_priority
+    res.is_substitute = row.is_substitute
+    res.in_market = (row.exchange == market)
+    res.seg_ok = row.seg_priority < 9
+    res.exact = (row.name == res.keyword)
+
+    # ② 名字相符 —— 绑定表写错时这里就会红（不靠人眼）
+    if res.keyword not in row.name:
+        res.reason = (f"名字不符：绑定指数 {ts_code} 名为「{row.name}」，"
+                      f"不含题材名「{res.keyword}」⇒ 疑似绑错指数")
+        res.rejected.append({"ts_code": ts_code, "name": row.name,
+                             "stage": "name", "reason": res.reason})
+        return res
+
+    # ③ 类型 / 段位
+    if not res.seg_ok:
+        res.reason = (f"{ts_code}（{row.name}，type={row.type}，{row.seg} 段）"
+                      f"不在题材白名单段位内")
+        res.rejected.append({"ts_code": ts_code, "name": row.name,
+                             "stage": "seg", "reason": res.reason})
+        return res
+
+    # ④ 新鲜度
+    if require_fresh:
+        latest, bars = _freshness(pro, row.ts_code, res.date)
+        stale = latest == "-" or latest < res.date
+        if max_age_days > 0 and latest != "-":
+            from datetime import datetime
+            try:
+                lag = (datetime.strptime(res.date, "%Y%m%d")
+                       - datetime.strptime(latest, "%Y%m%d")).days
+                stale = lag > max_age_days
+            except ValueError:
+                stale = True
+        if stale:
+            res.reason = (f"指数停更/无数据：{ts_code}（{row.name}）"
+                          f"最新交易日 {latest} < 目标 {res.date}")
+            res.rejected.append({"ts_code": ts_code, "name": row.name,
+                                 "stage": "fresh", "reason": res.reason})
+            return res
+        res.latest = latest
+        res.bars_in_window = bars
+        res.fresh = True
+    else:
+        res.fresh = False
+
+    res.ok = True
+    res.reason = "ok"
+    return res
+
+
 def legacy_candidates(pro, keyword: str) -> list[tuple[str, str, int]]:
     """兼容旧 `find_ths_index` 的三元组形态（供 stage.classify 平滑迁移）。"""
     r = resolve_theme(pro, keyword, date="99999999", require_fresh=False)

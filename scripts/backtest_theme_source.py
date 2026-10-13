@@ -21,7 +21,9 @@
 2. 三池**规模差异巨大**（40 / N / M）⇒ **组合收益不可直接比**；
    可比的是**逐笔维度**（每笔平均收益 / 胜率 / 离场原因分布 / 覆盖天数）。
 3. 本脚本**只读**，产物只落 `data/backtest/` 与 `reports/`，**不写任何线上产物**。
-4. 冻结期（纪律 29）：本脚本是**新增信息类工具**，不修改选股规则 / 几何 / 池只数 / 题材阈值。
+4. **策略冻结期已于 2026-10-13 经用户指示取消**（纪律 29）⇒ 本脚本仍**只读**：
+   它是新增信息类工具，不修改选股规则 / 几何 / 池只数 / 题材阈值；
+   ★ 但「取消冻结 ≠ 取消取证」——任何据此改动线上口径，仍须先回测证明正增量（纪律 17/18）。
 """
 from __future__ import annotations
 
@@ -46,7 +48,7 @@ from quant.backtest import cache as BC         # noqa: E402
 from quant.ths_concept.catalog import load_catalog  # noqa: E402
 from quant.ths_concept.resolve import resolve_theme  # noqa: E402
 
-#: 定稿几何（纪律 19：参数化默认值即定稿值；此处只读，不改）
+#: 定稿几何（纪律 17：参数化默认值即定稿值；此处只读，不改）
 TP_MULT, STOP_MULT, PER_THEME, MAX_POS, MIN_LIMIT = 6.0, 6.0, 1, 20, 3
 
 POOL_LABELS = ("A_ths_top40", "B_kpl_mapped", "C_ths_all")

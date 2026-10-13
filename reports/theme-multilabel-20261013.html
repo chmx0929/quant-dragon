@@ -1,0 +1,218 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>题材多标签 A/B · quant-dragon 20261013</title><style>
+:root{--bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;--line:#30363d;--fg:#e6edf3;
+--fg2:#8b949e;--fg3:#6e7681;--red:#f85149;--green:#3fb950;--amber:#d29922;
+--blue:#58a6ff;--purple:#bc8cff;--cyan:#39c5cf}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 28px 80px}
+header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px}
+.kicker{font-size:12px;letter-spacing:.18em;color:var(--amber);text-transform:uppercase;margin-bottom:10px;font-weight:600}
+h1{font-size:29px;font-weight:700;letter-spacing:-.5px;margin-bottom:12px}
+.sub{color:var(--fg2)}
+.meta{margin-top:16px;display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg3)}
+.meta b{color:var(--fg2);font-weight:500}
+h2{font-size:19px;font-weight:650;margin:48px 0 8px;padding-left:12px;border-left:3px solid var(--amber)}
+h2 .en{font-size:12px;color:var(--fg3);font-weight:400;margin-left:10px}
+.lead{color:var(--fg2);margin:10px 0 20px;padding-left:15px}
+h3{font-size:15px;font-weight:600;margin:26px 0 12px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card .k{font-size:11px;color:var(--fg3);letter-spacing:.1em;margin-bottom:8px}
+.card .v{font-size:25px;font-weight:700;font-family:"SF Mono",Consolas,monospace;letter-spacing:-1px}
+.card .d{font-size:12px;color:var(--fg2);margin-top:6px;line-height:1.6}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+th{background:var(--bg3);color:var(--fg2);font-weight:600;text-align:left;padding:10px 12px;
+border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid #21262d;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#161b22}
+.mono{font-family:"SF Mono",Consolas,monospace;font-size:11.5px}
+.num{text-align:right;font-family:"SF Mono",Consolas,monospace}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.p-ok{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.35)}
+.p-bad{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.35)}
+.p-warn{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.35)}
+.p-info{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.35)}
+.p-mute{background:rgba(110,118,129,.15);color:var(--fg2);border:1px solid var(--line)}
+.p-purple{background:rgba(188,140,255,.15);color:var(--purple);border:1px solid rgba(188,140,255,.35)}
+.note{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--blue);
+border-radius:8px;padding:14px 18px;margin:18px 0;color:var(--fg2);font-size:13px}
+.note.good{border-left-color:var(--green)}.note.warnc{border-left-color:var(--amber)}
+.note.hot{border-left-color:var(--red)}.note.purple{border-left-color:var(--purple)}
+.note b{color:var(--fg)}.note .t{display:block;color:var(--fg);font-weight:600;margin-bottom:6px}
+/* ── 行级高亮 + 页脚：历史报告脚本用到的类名，此前**未定义 ⇒ 静默无样式**。
+   2026-10-08 由 selftest 的 `★报告CSS` 闸门扫出（build_main_path_report /
+   build_news_backtest_report / build_expert_advice_r7_report）。
+   纯新增选择器，不改动任何既有规则；新代码建议改用主词汇（.note/.card/.lead 等）。 */
+tr.hl{background:rgba(88,166,255,.10)}
+tr.hl2{background:rgba(88,166,255,.05)}
+tr.bench{background:rgba(139,148,158,.08)}
+.foot{color:var(--fg3);font-size:12px}
+code{background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:"SF Mono",Consolas,monospace;
+font-size:11.5px;color:var(--cyan);border:1px solid var(--line)}
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);
+color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.hl-red{color:var(--red);font-weight:600}.hl-green{color:var(--green);font-weight:600}
+.hl-amber{color:var(--amber);font-weight:600}.hl-blue{color:var(--blue);font-weight:600}
+.hl-purple{color:var(--purple);font-weight:600}
+.chart{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px 12px 6px;margin:18px 0}
+.legend{display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg2);padding:0 8px 10px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+</style></head><body>
+<div class="wrap">
+<h1>题材多标签 A/B：一股多题材 <span class="en">theme multi-label A/B</span></h1>
+<p class="sub">quant-dragon · 窗口 20240102 ~ 20261009（668 个交易日，
+其中有 kpl 题材数据 668 日）· 定稿几何 tp6.0/stop6.0/hold120
+· 每题材 1 只 · 并发上限 20 · 题材在榜门槛 ≥3 只涨停 · 20261013</p>
+
+<div class="note hot"><span class="t">一句话结论</span>
+唯一变量是「涨停股的<b>第 2+ 个题材名</b>是否进题材池」。展开后：题材池 <b>275 → 358</b>（+83）、挂单 <b>37,387 → 46,777</b> 条、成交 <b>186 → 174</b> 笔（-12）。<br>可比维度（逐笔）：单笔均值 <b>+3.199% → +4.657%</b>（+1.458 pp）、胜率 55.9% → 56.3%；IS 与 OOS <b>同向改善</b>（OOS -2.798% → +1.114%）。<br>★ <b>代价</b>：组合最大回撤 <b>22.86% → 30.42%</b>（+7.560 pp，更差）。<br>★ 单笔均值差 <b>+1.458 pp 小于 1 个标准误（≈ 2.52 pp）</b>，且两池<b>共用大量成交、不是独立样本</b> ⇒ 证据<b>只支持方向</b>，<b>不能宣称「多题材显著更优」</b>。本轮按用户明确指示把线上默认切到多题材，并保留 <code>--ladder-single</code> 一键回退。
+</div>
+
+<h2>一、这个改动到底改了什么（机制） <span class="en">what changed</span></h2>
+<div class="note"><span class="t">kpl 的题材标签本来就是多值的（数字现算）</span>
+开盘啦（<code>kpl_list.theme</code>）的题材字段用「、」分隔多题材。本窗口现算：
+<b>98.9%</b> 的「股票·日」
+（53,408 个）携带的是<b>复合题材名</b>，
+平均每只股票每天 <b>1.99</b> 个标签；
+窗口内唯一题材名 <b>772</b> 个。
+<br>① 上游 <code>quant/limit_up/ladder.py</code> 按 <code>"+"</code> 切分 ⇒ <b>死分支</b>，
+实际以<b>整串复合名</b>作分组键（组数 = 复合名去重数，远多于真实题材数）；
+<br>② 真正的截断在下游 <code>engine/theme_pick.py</code> 的 <code>split("、")[0]</code>
+⇒ <b>一只票的第 2 个题材永远进不了候选</b>。
+本轮把它改为<b>展开全部题材名</b>（<code>expand_ladder_themes(multi=True)</code>）。
+</div>
+<table><thead><tr><th>口径</th><th>只取第 1 个题材名（S_single）</th>
+<th>展开全部题材名（M_multi）</th><th>差</th></tr></thead><tbody>
+<tr><td>窗口内题材名出现<b>天数</b>（≥3 只涨停）</td>
+<td class="num">652</td><td class="num">772</td>
+<td class="num">+120</td></tr>
+<tr><td>窗口内题材标签<b>出现次数</b>（股票·日）</td>
+<td class="num">53,408</td><td class="num">106,217</td>
+<td class="num">+52809</td></tr>
+<tr><td>被「只取第 1 个题材名」<b>丢弃</b>的标签数</td>
+<td class="num">—</td><td class="num">—</td>
+<td class="num">+52809<span class="d">（占全部标签 49.7%）</span></td></tr>
+<tr><td>通过「A 股指数 + 新鲜度 + 主板成分 ≥3」的可用题材</td>
+<td class="num">275</td><td class="num">358</td>
+<td class="num">+83</td></tr>
+</tbody></table>
+<div class="note"><span class="t">★ 唯一变量已用数据验证</span>
+<code>S_only = 0</code> ⇒ 池 M <b>真包含</b> 池 S
+（同一个题材名在两池里用<b>同一个</b>映射函数、同一份目录 ⇒ 成分集相同）。
+故两池的差别<b>只来自「第 2+ 题材是否进池」</b>，不是别的口径漂移。
+<br>S∩M = 275；M 独占 83 个题材。
+</div>
+
+<h2>二、逐笔维度（唯一可比的口径） <span class="en">per-trade</span></h2>
+<table><thead><tr><th>指标</th><th>S_single</th><th>M_multi</th><th>差</th></tr></thead>
+<tbody><tr><td>题材池规模</td><td class='num'>275</td><td class='num'>358</td><td class='num'>+83</td></tr><tr><td>挂单计划条数</td><td class='num'>37387</td><td class='num'>46777</td><td class='num'>+9390</td></tr><tr><td>计划内股票数</td><td class='num'>1840</td><td class='num'>1975</td><td class='num'>+135</td></tr><tr><td>成交笔数</td><td class='num'>186</td><td class='num'>174</td><td class='num'>-12</td></tr><tr><td>单笔均收益 %</td><td class='num'>3.199%</td><td class='num'>4.657%</td><td class='num'>+1.458pp</td></tr><tr><td>单笔中位 %</td><td class='num'>10.228%</td><td class='num'>9.747%</td><td class='num'>-0.481pp</td></tr><tr><td>单笔几何均 %</td><td class='num'>0.311%</td><td class='num'>1.757%</td><td class='num'>+1.446pp</td></tr><tr><td>胜率 %</td><td class='num'>55.9%</td><td class='num'>56.3%</td><td class='num'>+0.4pp</td></tr><tr><td>平均持有天数</td><td class='num'>61.6</td><td class='num'>66.3</td><td class='num'>+4.7</td></tr><tr><td>组合总收益 %</td><td class='num'>16.510%</td><td class='num'>28.210%</td><td class='num'>+11.700pp</td></tr><tr><td>组合 CAGR %</td><td class='num'>5.740%</td><td class='num'>9.500%</td><td class='num'>+3.760pp</td></tr><tr><td>组合最大回撤 %</td><td class='num'>22.860%</td><td class='num'>30.420%</td><td class='num'>+7.560pp</td></tr><tr><td>穿透成交占比 %</td><td class='num'>44.660%</td><td class='num'>48.450%</td><td class='num'>+3.790pp</td></tr><tr><td>中位参与率 %</td><td class='num'>0.0181%</td><td class='num'>0.0172%</td><td class='num'>-0.0009pp</td></tr></tbody></table>
+<div class="note warnc"><span class="t">★ 组合层数字不可当「同一策略的收益比」</span>
+M ⊇ S ⇒ 池变宽后 <code>per_theme=1</code> /
+<code>max_pos=20</code> 的<b>席位竞争与资金分配同时改变</b>
+⇒ 组合收益差里混着「仓位竞争效应」，<b>不能整体归因给第 2 题材</b>；
+可比的是<b>单笔均 / 中位 / 胜率 / 持有天</b>。
+</div>
+<table><thead><tr><th>离场原因</th><th>S 笔数</th><th>M 笔数</th><th>差</th></tr></thead>
+<tbody><tr><td>止盈（触价）</td><td class='num'>69</td><td class='num'>69</td><td class='num'>+0</td></tr><tr><td>止盈（跳空）</td><td class='num'>24</td><td class='num'>18</td><td class='num'>-6</td></tr><tr><td>止损（触价）</td><td class='num'>37</td><td class='num'>36</td><td class='num'>-1</td></tr><tr><td>止损（跳空）</td><td class='num'>12</td><td class='num'>4</td><td class='num'>-8</td></tr><tr><td>到期收盘</td><td class='num'>44</td><td class='num'>47</td><td class='num'>+3</td></tr></tbody></table>
+<table><thead><tr><th>市值分层</th><th>S 笔数</th><th>S 单笔均 %</th>
+<th>M 笔数</th><th>M 单笔均 %</th></tr></thead><tbody><tr><td>小盘半（≤ 中位市值）</td><td class='num'>93</td><td class='num'>-0.356</td><td class='num'>87</td><td class='num'>+0.595</td></tr><tr><td>大盘半（> 中位市值）</td><td class='num'>91</td><td class='num'>+6.256</td><td class='num'>86</td><td class='num'>+8.373</td></tr></tbody></table>
+<div class="note"><span class="t">规模画像：排除「只是选到了大盘票」</span>
+计划股票中位市值 S <b>76.8 亿</b> vs
+M <b>77.1 亿</b>（几乎相同）。
+且<b>两个市值半区都改善</b>（小盘半 -0.356 →
++0.595，大盘半
++6.256 → +8.373）
+⇒ 改善<b>不是规模迁移</b>造成的。
+</div>
+
+<h2>三、边际贡献：第 2 题材带来了什么 <span class="en">marginal contribution</span></h2>
+<p>M 独占的 79 个题材共贡献 <b>9,390</b> 条挂单计划
+（占 M 全部挂单的 20.1%）。样例题材名：
+<span class="mono">C2M、ChatGPT、EDR、ERP、ETC、MCU、NFT概念、OLED、PVDF、专精特新、东数西算、中特估、中船系、中芯国际概念、乡村振兴、云南省、云游戏、低价股、冷链物流、动力电池、区块链、四川省、土地流转、土壤修复</span></p>
+<table><thead><tr><th>M 独占题材（按挂单条数，前 15）</th><th>挂单条数</th></tr></thead>
+<tbody><tr><td class='mono'>专精特新</td><td class='num'>535</td></tr><tr><td class='mono'>粤港澳</td><td class='num'>530</td></tr><tr><td class='mono'>贬值受益</td><td class='num'>524</td></tr><tr><td class='mono'>乡村振兴</td><td class='num'>518</td></tr><tr><td class='mono'>低价股</td><td class='num'>471</td></tr><tr><td class='mono'>东数西算</td><td class='num'>464</td></tr><tr><td class='mono'>物联网</td><td class='num'>458</td></tr><tr><td class='mono'>破净股</td><td class='num'>442</td></tr><tr><td class='mono'>智慧城市</td><td class='num'>441</td></tr><tr><td class='mono'>小米概念</td><td class='num'>343</td></tr><tr><td class='mono'>区块链</td><td class='num'>271</td></tr><tr><td class='mono'>长安汽车概念</td><td class='num'>265</td></tr><tr><td class='mono'>智能物流</td><td class='num'>263</td></tr><tr><td class='mono'>雄安新区</td><td class='num'>258</td></tr><tr><td class='mono'>百度概念</td><td class='num'>255</td></tr></tbody></table>
+<table><thead><tr><th>逐笔对照（键 = 股票 × 进场日下标）</th><th>笔数</th><th>单笔均 %</th></tr></thead>
+<tbody>
+<tr><td>两池<b>共同</b>成交的同一笔</td><td class="num">73</td>
+<td class="num">-0.000 pp<span class="d">（差；其中变差 25 / 变好 6 / 不变 42）</span></td></tr>
+<tr><td>只在 <b>M</b> 出现的笔（第 2 题材带来的新增成交）</td>
+<td class="num">101</td>
+<td class="num">+3.526</td></tr>
+<tr><td>只在 <b>S</b> 出现的笔（池变宽后被<b>挤出</b>的成交）</td>
+<td class="num">113</td>
+<td class="num">+1.248</td></tr>
+</tbody></table>
+<div class="note"><span class="t">怎么读这张表</span>
+① 共同成交的 <b>73</b> 笔，收益差均值只有
+<b>-0.000 pp</b> —— 同一只票同一天进场，止盈止损几何相同，
+差异只来自<b>仓位大小不同 ⇒ 费用占比不同</b>（42 笔完全相同），
+这正好是「唯一变量」的<b>对照证明</b>。
+<br>② 「只在 M 出现」与「只在 S 出现」是<b>同一枚硬币的两面</b>：
+新增候选挤占了 <code>max_pos=20</code> 的席位。
+所以「只在 S 出现」≠「更差的选择」，而是<b>被挤掉</b>的成交 ⇒ 两侧数字都<b>不能</b>
+单独解读为「新题材的 alpha」。
+</div>
+
+<h2>四、稳健性：IS / OOS（协议 A，单次留出） <span class="en">in-sample / out-of-sample</span></h2>
+<p>按时间切成 IS（前 60%，
+401 个交易日）与 OOS（后段
+267 个交易日），切片 plan 后各自重跑。</p>
+<table><thead><tr><th>池</th><th>IS 单笔均 %（±SEM）</th><th>IS 笔数</th>
+<th>OOS 单笔均 %（±SEM）</th><th>OOS 笔数</th><th>OOS 差</th></tr></thead>
+<tbody><tr><td>S_single（只第 1 题材）</td><td class='num'>+6.523 ±2.32</td><td class='num'>100</td><td class='num'>-2.798 ±2.97</td><td class='num'>72</td><td class='num'>-9.321 pp</td></tr><tr><td><b>M_multi（全部题材）</b></td><td class='num'>+7.961 ±2.39</td><td class='num'>93</td><td class='num'>+1.114 ±2.70</td><td class='num'>73</td><td class='num'>-6.847 pp</td></tr></tbody></table>
+<div class="note"><span class="t">这张表是本次 A/B 最该看的一张</span>
+两池在 IS 与 OOS 上<b>同向</b>：M 在 IS 高 +1.438 pp、在 OOS 高 +3.912 pp，
+且 <b>S 的 OOS 单笔均值为负（-2.798%）而 M 为正（+1.114%）</b>
+⇒ 方向性支持「展开第 2 题材」，不是「只在样本内好看」。
+<br>★ 但两个窗口的差都<b>小于 1 个标准误</b>（IS ±2.39、
+OOS ±2.70）⇒ <b>不构成统计显著</b>。
+<br>⚠️ 协议 A（单次留出）的比例只由 <code>--is-frac</code> 决定（纪律 37）
+⇒ 本表<b>不得</b>与其它报告的表做横向列比较。
+</div>
+
+<h2>五、结论与代价 <span class="en">verdict &amp; cost</span></h2>
+<div class="note hot"><span class="t">落地决定与它的代价必须一起说（纪律 18）</span>
+<b>结论</b>：展开第 2+ 题材名在<b>逐笔维度</b>上给出<b>方向一致（IS 与 OOS 同向）但幅度不显著</b>的改善；
+组合回撤反而<b>变差 +7.560 pp</b>（22.86% →
+30.42%）。
+<br><b>落地</b>：按用户 2026-10-13 的明确指示，线上默认已切到多题材
+（<code>theme_pick._ladder_themes(multi=True)</code>），并保留
+<code>--ladder-single</code> 一键回退到旧行为用于对照。
+<br><b>代价清单</b>：① 组合回撤上行；② 每日候选更多 ⇒ <b>席位竞争更激烈</b>，
+「该买哪只」更依赖 <code>per_theme</code> / <code>max_pos</code> 的设定（本 A/B 未扫描这两项）；
+③ 题材名变多 ⇒ 对「题材名 → 指数」的<b>绑定准确性</b>要求更高 —— 这正是同一轮里
+<code>resolve_pinned</code> / <code>verify_themes</code> 要解决的（见 <code>theme-source</code> 报告）。
+</div>
+
+<h2>六、已知局限 <span class="en">limitations</span></h2>
+<div class="note"><span class="t">必须如实说明</span>
+① <b>无 PIT</b>：<code>ths_member</code> 无 <code>in_date / out_date</code>（纪律 16）
+⇒ 用「现在的成分」跑历史，<b>绝对收益一律降级为相对结论</b>。
+<br>② <b>两池不是独立样本</b>（M ⊇ S，成交大量重叠）⇒ 不得做两样本显著性检验；
+逐笔 SEM 只能各自读作「该池均值的抽样波动」，<b>z 值偏乐观</b>。
+<br>③ <b>不含线上「每日 top-5 截断」</b>：本回测以「当日该题材 ≥3 只涨停」
+为在榜条件（与线上 ladder 同源），但线上还会按当日梯队榜截取前若干题材
+⇒ 本回测检验的是<b>方向</b>，不是线上逐笔复刻。
+<br>④ <b>kpl 只取 <code>tag="涨停"</code></b>；线上适配器同时取 <code>涨停 + 炸板</code>
+⇒ 题材名集合可能略有差异（但涨停股本身不在炸板名单里，对分组影响很小）。
+<br>⑤ <b>题材池口径不同源</b>：本 A/B 的池来自 kpl 题材标签映射到同花顺指数成分；
+线上题材来源是 <code>kpl ∪ 消息</code>（纪律 44）⇒ 结论不能直接搬到「消息题材」上。
+<br>⑥ <b>未动选股规则 / 几何</b>（<code>tp6.0/stop6.0/hold120</code>
+仍为定稿值）/ 仓位档 / 阶段闸门；只改「题材名集合」。
+<br>⑦ 本报告为<b>离线研究</b>，未改线上任何产物。
+</div>
+
+<footer>
+<p><b>数据来源</b>：<code>data/backtest/theme_multilabel_20240102_20261009.json</code>
+（本轮现算，脚本 <code>scripts/backtest_theme_multilabel.py</code>）</p>
+<p>quant-dragon · 题材多标签 A/B · 20261013</p>
+<p>本内容不构成投资建议。</p>
+</footer>
+</div></body></html>

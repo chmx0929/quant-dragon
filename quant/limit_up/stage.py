@@ -90,7 +90,8 @@ def _pro():
     return get_pro()
 
 
-def _theme_daily_series(pro, theme: str, start: str, end: str) -> list[dict]:
+def _theme_daily_series(pro, theme: str, start: str, end: str,
+                        ths_code: str | None = None) -> list[dict]:
     """取题材板块指数的日线（用于判放量/均线/位置）。
 
     优先用同花顺概念指数；失败则用该题材成分股等权合成的代理指数。
@@ -100,10 +101,17 @@ def _theme_daily_series(pro, theme: str, start: str, end: str) -> list[dict]:
         · 「电气设备」命中 **港** 股指数 871011.TI（已停更于 2026-07-24）⇒ 静默作废
         · 「电子商务」命中 **港** 股指数 875122.TI（**A 股无任何同名指数**）
       ⇒ **用海外指数判断 A 股板块阶段**。现改为只取 A 股指数，停更则 fail-closed。
+
+    ★ 2026-10-13（同日第二次加固）：新增 `ths_code` —— 调用方（`theme_pick`）已把
+      题材名钉到确定的指数时，**直接用它，不再做子串匹配**。这消除了「同一题材名
+      在 classify / low_absorb / screen 三处各自匹配、可能落到不同指数」的隐患。
     """
     from quant.limit_up.ths_index import find_ths_index, members_of
 
-    idx = find_ths_index(pro, theme, end)
+    if ths_code:
+        idx = [(str(ths_code), str(theme), 0)]
+    else:
+        idx = find_ths_index(pro, theme, end)
     if not idx:
         # 区分「A 股无此概念」/「指数停更」/「无候选」，不再静默作废（纪律 21 同族）
         try:
@@ -202,8 +210,12 @@ def _theme_limit_stats(pro, theme: str, date: str) -> dict:
     }
 
 
-def classify(theme: str, date: str, lookback_days: int = 30) -> StageResult:
-    """判定题材在 date 当日所处的行情阶段。"""
+def classify(theme: str, date: str, lookback_days: int = 30,
+             ths_code: str | None = None) -> StageResult:
+    """判定题材在 date 当日所处的行情阶段。
+
+    `ths_code` 非空时**直接使用该指数**，跳过子串匹配（由 `theme_pick` 统一解析后传入）。
+    """
     pro = _pro()
     res = StageResult(theme=theme, date=date)
 
@@ -211,7 +223,7 @@ def classify(theme: str, date: str, lookback_days: int = 30) -> StageResult:
     dd = datetime.strptime(date, "%Y%m%d")
     start = (dd - timedelta(days=lookback_days * 3)).strftime("%Y%m%d")
 
-    series = _theme_daily_series(pro, theme, start, date)
+    series = _theme_daily_series(pro, theme, start, date, ths_code=ths_code)
     if not series:
         why = _RESOLVE_FAILS.get(theme)
         res.evidence.append(

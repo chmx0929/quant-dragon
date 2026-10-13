@@ -1846,6 +1846,8 @@ def _audit_round3_checks() -> None:
         "scripts/backtest_theme_source.py": "20240102",
         # 题材池几何敏感性（2026-10-13）的研究窗口起点（固定研究参数；--end 已动态解析）
         "scripts/backtest_theme_geometry.py": "20240102",
+        # 题材**多标签** A/B（2026-10-13）的研究窗口起点（固定研究参数；--end 已动态解析）
+        "scripts/backtest_theme_multilabel.py": "20240102",
         "scripts/dynamic_position.py": "20240101",
         "scripts/optimize_buy_zone.py": "20240101",
         "scripts/optimize_main_path.py": "20240101",
@@ -3764,6 +3766,276 @@ def _label_audit_checks() -> None:
     chk("★标签审计·报告不得出现粉饰性措辞", not _wash, _wash)
 
 
+def _theme_multilabel_checks() -> None:
+    """★「一股多题材」+「舆情 → 题材 机器校验」的行为断言（2026-10-13）。
+
+    为什么锁这几条：
+      · 用户诉求「改成一股可以多个题材，并且确保获取的舆情能正确对应到题材上」
+        落地在两处：① kpl 复合题材名的**展开**（`theme_pick.expand_ladder_themes`）；
+        ② 题材名 → 同花顺指数的**固定绑定 + 逐次校验**（`resolve_pinned` /
+        `theme_map.verify_themes`）。**两处都是静默失效型**：展开写错只是少几个题材、
+        绑定写错只是换个指数 —— 都不报错、报告照出（纪律 20 最怕的那种）。
+      · 所以这里做**行为断言**（真调函数、真跑 fail-closed 分支），不锁代码写法（纪律 36②）。
+      · 绑定校验用**构造目录**复刻已知陷阱「芯片 → 存储芯片」，验证写错时该题材被
+        **剔除**而不是静默换指数（纪律 34②：可证伪性要真去试，不能只看代码像对）。
+      · ⚠️ 会临时清空 `ths_concept` 的目录/新鲜度进程内缓存，结束前再清一次，
+        避免伪造目录污染同进程后续检查。
+    """
+    import inspect
+    import json as _json
+    import re as _re
+    import tempfile
+    from pathlib import Path as _Path
+
+    from engine import theme_pick as TP
+    from quant.news import theme_map as TM
+    from quant.screen import candidate as CAND
+    from quant.limit_up import stage as S
+    from quant.ths_concept import clear_catalog_cache, clear_resolve_cache
+
+    # ── A. 复合题材名拆分（纯函数 ⇒ 与快照无关，不会假红）──
+    chk("★多题材·「、」分隔拆分",
+        TP.split_theme_names("AI视频、AI应用") == ["AI视频", "AI应用"])
+    chk("★多题材·兼容「+」「，」分隔（旧代码按 '+' 切是死分支）",
+        TP.split_theme_names("A+B") == ["A", "B"]
+        and TP.split_theme_names("A，B") == ["A", "B"])
+    chk("★多题材·空 / 空白 / None ⇒ 空列表（不编造题材）",
+        TP.split_theme_names("") == [] and TP.split_theme_names(None) == []
+        and TP.split_theme_names("   ") == [])
+
+    # ── B. 梯队展开：multi 保留第 2+ 题材名，single 丢弃（用户诉求核心）──
+    _L = [{"theme": "AI视频、AI应用"}, {"theme": "电气设备、智能电网"},
+          {"theme": "电子商务"}]
+    _multi = TP.expand_ladder_themes(_L, top=5)
+    _single = TP.expand_ladder_themes(_L, top=5, multi=False)
+    chk("★多题材·multi 展开某组携带的全部题材名",
+        _multi == ["AI视频", "AI应用", "电气设备", "智能电网", "电子商务"], str(_multi))
+    chk("★多题材·single 只看前 top 个组、每组只取第一个（复现旧行为）",
+        _single == ["AI视频", "电气设备", "电子商务"], str(_single))
+    chk("★多题材·「第 2 题材进得了候选」这条差别**真实存在**（不是空改动）",
+        "AI应用" in _multi and "AI应用" not in _single)
+    chk("★多题材·跨组去重（同一题材名不重复入池）",
+        TP.expand_ladder_themes([{"theme": "A、B"}, {"theme": "B、C"}], top=9)
+        == ["A", "B", "C"])
+    chk("★多题材·top 截断生效（展开后仍受上限约束）",
+        TP.expand_ladder_themes(_L, top=2) == ["AI视频", "AI应用"])
+    chk("★多题材·梯队为空 / 题材名空 ⇒ 空列表（fail-closed，不编造题材）",
+        TP.expand_ladder_themes([], top=5) == []
+        and TP.expand_ladder_themes([{"theme": ""}], top=5) == [])
+    chk("★多题材·梯队文件缺失 ⇒ 空列表（fail-closed）",
+        TP._ladder_themes("19000101", top=5) == [],
+        "19000101 远早于数据起点 ⇒ 文件必不存在（不是「当前时点」硬编码）")
+    chk("★多题材·`_ladder_themes` 默认 multi=True（线上默认已切到多题材）",
+        inspect.signature(TP._ladder_themes).parameters["multi"].default is True)
+
+    # ── C. 题材名 → 指数「只解析一次」的接线（纪律 35：判「有没有某参数」用 inspect）──
+    chk("★题材钉定·resolve_themes 暴露 ladder_multi / verify_news 开关",
+        {"ladder_multi", "verify_news"} <= set(inspect.signature(TP.resolve_themes).parameters))
+    chk("★题材钉定·classify / find_low_absorb / screen 均接受 ths_code（跳过子串匹配）",
+        "ths_code" in inspect.signature(S.classify).parameters
+        and "ths_code" in inspect.signature(TP.find_low_absorb).parameters
+        and "ths_code" in inspect.signature(CAND.screen).parameters)
+    chk("★题材钉定·stage 的 ths_code 默认 None（不传时行为不变）",
+        inspect.signature(S.classify).parameters["ths_code"].default is None)
+    chk("★题材钉定·绑定失败清单**现算**正确（空表 / 只留失败项 / 按名排序确定）",
+        TP.summarize_unresolved({}) == []
+        and TP.summarize_unresolved({
+            "A": {"ths_code": "881001.TI", "how": "ok"},
+            "B": {"ths_code": "", "how": "解析失败：无数据"},
+            "C": {"ths_code": "885001.TI", "how": "绑定表"},
+        }) == [{"theme": "B", "reason": "解析失败：无数据", "ths_code": ""}]
+        and [x["theme"] for x in TP.summarize_unresolved({
+            "Z": {"ths_code": "", "how": "x"}, "A": {"ths_code": "", "how": "y"},
+        })] == ["A", "Z"])
+
+    # ── D. 舆情绑定的结构与同源性 ──
+    chk("★舆情绑定·THS_VERIFIED 是嵌套结构（ts_code / count / note）",
+        bool(TM.THS_VERIFIED)
+        and all(isinstance(v, dict) and {"ts_code", "count", "note"} <= set(v)
+                for v in TM.THS_VERIFIED.values()))
+    _bad_code = [k for k, v in TM.THS_VERIFIED.items()
+                 if not _re.fullmatch(r"\d{6}\.TI", str(v.get("ts_code") or ""))]
+    chk("★舆情绑定·ts_code 形如 88xxxx.TI（不是给人看的字符串）", not _bad_code, _bad_code)
+    chk("★舆情绑定·count 为正整数",
+        all(isinstance(v.get("count"), int) and v["count"] > 0
+            for v in TM.THS_VERIFIED.values()))
+    chk("★舆情绑定·pinned_ts_code 与白名单**同源**（不许另存一份）",
+        all(TM.pinned_ts_code(k) == v["ts_code"] for k, v in TM.THS_VERIFIED.items()))
+    chk("★舆情绑定·未登记题材名 ⇒ 空串（fail-closed，不猜一个指数）",
+        TM.pinned_ts_code("不存在的题材") == "" and TM.pinned_ts_code("") == "")
+
+    # ── E. 绑定校验的**可证伪性**：构造目录复刻「芯片 → 存储芯片」陷阱 ──
+    try:
+        import pandas as _pd
+    except Exception as _e:  # noqa: BLE001
+        chk("★舆情绑定·pandas 可用（绑定校验需构造目录）", False, repr(_e))
+        return
+
+    class _FakePro:
+        """只提供 ths_index / ths_daily 两个接口的最小桩（不联网）。"""
+
+        def __init__(self, rows, latest):
+            self._idx = _pd.DataFrame(rows)
+            self._latest = latest
+
+        def ths_index(self):
+            return self._idx
+
+        def ths_daily(self, ts_code, start_date, end_date):
+            return _pd.DataFrame({"ts_code": [ts_code], "trade_date": [self._latest]})
+
+    _DATE = "20261012"
+
+    def _rows(wrong: dict | None = None) -> list[dict]:
+        out = []
+        for nm, e in TM.THS_VERIFIED.items():
+            out.append({"ts_code": e["ts_code"],
+                        "name": (wrong or {}).get(nm, nm),
+                        "count": e["count"], "exchange": "A", "type": "N",
+                        "list_date": "20100101"})
+        return out
+
+    with tempfile.TemporaryDirectory() as _td:
+        _d = _Path(_td)
+        (_d / f"news_{_DATE}.jsonl").write_text("\n".join(_json.dumps(r, ensure_ascii=False)
+            for r in (
+                {"title": "央行增加科技创新再贷款额度支持集成电路攻关",
+                 "content": "中国人民银行 科技创新再贷款 集成电路 自主可控",
+                 "sentiment": "positive", "sentiment_score": 0.8,
+                 "category": "policy", "publish_ts": "2026-10-12 09:00:00"},
+                {"title": "住建部部署稳妥推进购房贴息 促进房地产市场平稳",
+                 "content": "住建部 购房贴息 稳楼市",
+                 "sentiment": "positive", "sentiment_score": 0.7,
+                 "category": "policy", "publish_ts": "2026-10-12 09:30:00"},
+            )), encoding="utf-8")
+
+        # A 场景：目录名字与绑定一致 ⇒ 全部通过
+        clear_catalog_cache()
+        clear_resolve_cache()
+        _mpA = TM.build_map(_DATE, news_dir=_d, verify=True,
+                            pro=_FakePro(_rows(), _DATE))
+        chk("★舆情绑定·核对通过时题材全部保留且 ths_verified=True",
+            sorted(_mpA["all_themes"]) == sorted(["半导体", "房地产"])
+            and not _mpA["unresolved"]
+            and all(v.get("ths_verified") is True for v in _mpA["themes"].values()),
+            f"themes={_mpA['all_themes']} unresolved={len(_mpA['unresolved'])}")
+
+        # B 场景：881121.TI 的目录名变成「存储芯片」⇒ 必须 fail-closed 剔除
+        clear_catalog_cache()
+        clear_resolve_cache()
+        _mpB = TM.build_map(_DATE, news_dir=_d, verify=True,
+                            pro=_FakePro(_rows({"半导体": "存储芯片"}), _DATE))
+        chk("★舆情绑定·名字不符时该题材被**剔除**（不静默落到别的指数）",
+            "半导体" not in _mpB["all_themes"]
+            and [u["theme"] for u in _mpB["unresolved"]] == ["半导体"],
+            f"themes={_mpB['all_themes']} unresolved={[u['theme'] for u in _mpB['unresolved']]}")
+        chk("★舆情绑定·被剔除的题材在 unresolved 里留下可核对的原因",
+            bool(_mpB["unresolved"])
+            and "名字不符" in (_mpB["unresolved"][0].get("reason") or ""),
+            (_mpB["unresolved"][0].get("reason") if _mpB["unresolved"] else ""))
+        chk("★舆情绑定·其余题材不受牵连（剔除是逐条，不是整体失败）",
+            _mpB["all_themes"] == ["房地产"]
+            and _mpB["themes"]["房地产"].get("ths_verified") is True)
+        chk("★舆情绑定·build_map 默认 verify=False（回测/离线不吃 5000+ 次调用）",
+            TM.build_map(_DATE, news_dir=_d)["verify"] is False)
+
+    # ── F. resolve_pinned 单点判据：任一不过即 red（含空入参 fail-closed）──
+    from quant.ths_concept.catalog import Catalog, IndexRow
+    from quant.ths_concept.resolve import resolve_pinned
+
+    _cat = Catalog(rows=[
+        IndexRow("881121.TI", "半导体", 181, "A", "N", "20100101", "881"),
+        IndexRow("885957.TI", "东数西算(算力)", 409, "A", "N", "20100101", "885"),
+        IndexRow("999001.TI", "越界段位题材", 10, "A", "N", "20100101", "999"),
+    ], market="A")
+    clear_resolve_cache()
+    _p = _FakePro([], _DATE)
+    _ok = resolve_pinned(_p, "半导体", "881121.TI", _DATE, catalog=_cat)
+    chk("★钉定解析·目录内 + 名字相符 + 段位合格 + 新鲜 ⇒ ok",
+        _ok.ok and _ok.ths_code == "881121.TI" and _ok.exact and _ok.fresh)
+    _sub = resolve_pinned(_p, "东数西算", "885957.TI", _DATE, catalog=_cat)
+    chk("★钉定解析·指数全名带括号（东数西算(算力)）仍算名字相符",
+        _sub.ok and _sub.exact is False and "东数西算" in _sub.name)
+    _name = resolve_pinned(_p, "医药", "881121.TI", _DATE, catalog=_cat)
+    chk("★钉定解析·名字不符 ⇒ 判红并给出原因（防「绑错指数」）",
+        (not _name.ok) and "名字不符" in _name.reason, _name.reason)
+    _seg = resolve_pinned(_p, "越界段位题材", "999001.TI", _DATE, catalog=_cat)
+    chk("★钉定解析·段位不在白名单 ⇒ 判红（不因名字对上就放行）",
+        (not _seg.ok) and "白名单" in _seg.reason, _seg.reason)
+    _miss = resolve_pinned(_p, "半导体", "888888.TI", _DATE, catalog=_cat)
+    chk("★钉定解析·指数不在 A 股目录 ⇒ 判红（不静默换候选）",
+        (not _miss.ok) and "不存在指数" in _miss.reason, _miss.reason)
+    # ★ 停更用例前必须清 `_freshness` 进程内缓存 —— 否则会命中上面 `_ok` 那次
+    #   为 (881121.TI, 目标日) 缓存的「新鲜」结果，把停更场景测成通过（假绿）。
+    clear_resolve_cache()
+    _stale = resolve_pinned(_FakePro([], "20260724"), "半导体", "881121.TI", _DATE,
+                            catalog=_cat)
+    chk("★钉定解析·指数停更（最新日 < 目标日）⇒ 判红（纪律 43 的新鲜度判据）",
+        (not _stale.ok) and "停更" in _stale.reason, _stale.reason)
+
+    chk("★钉定解析·空题材名 / 空 ts_code ⇒ 判红（fail-closed，不猜）",
+        (not resolve_pinned(_p, "", "881121.TI", _DATE, catalog=_cat).ok)
+        and (not resolve_pinned(_p, "半导体", "", _DATE, catalog=_cat).ok))
+
+    # ── G. 产物与报告的**结构 / 必需文案**断言（纪律 32：不锁随时点变化的数字）──
+    _root = _Path(__file__).resolve().parent.parent
+    _jsons = sorted((_root / "data" / "backtest").glob("theme_multilabel_*.json"))
+    chk("★多题材·A/B 产物已落盘（data/backtest/theme_multilabel_*.json）",
+        bool(_jsons), f"{len(_jsons)} 份")
+    if _jsons:
+        _d = _json.loads(_jsons[-1].read_text(encoding="utf-8"))
+        chk("★多题材·产物验证「唯一变量」成立（S_only == 0 ⇒ M ⊇ S）",
+            (_d.get("overlap") or {}).get("S_only") == 0,
+            f"S_only={( _d.get('overlap') or {}).get('S_only')}")
+        chk("★多题材·产物含 IS/OOS 稳健性块（两池都要有）",
+            set(((_d.get("robust") or {}).get("by_pool") or {})) == {"S_single", "M_multi"}
+            and all((((_d["robust"]["by_pool"][k] or {}).get("oos") or {}).get("n_trades") or 0) > 0
+                    for k in ("S_single", "M_multi")))
+        chk("★多题材·产物记录「组合层不可比」这一局限（纪律 18）",
+            any("席位竞争" in c or "不可比" in c or "规模不同" in c
+                for c in (_d.get("caveats") or [])),
+            str(len(_d.get("caveats") or [])))
+
+    _reps = sorted((_root / "reports").glob("theme-multilabel-*.html"))
+    chk("★多题材·A/B 报告已落盘（reports/theme-multilabel-*.html）", bool(_reps))
+    if _reps:
+        _h = _reps[-1].read_text(encoding="utf-8")
+        chk("★多题材·报告交代了「代价」（回撤变差）", "代价" in _h and "回撤" in _h)
+        chk("★多题材·报告写明「差值未越 1 个标准误」", "标准误" in _h)
+        chk("★多题材·报告写明两池非独立样本（不得做显著性检验）",
+            "不是独立样本" in _h or "非独立样本" in _h)
+        chk("★多题材·报告写明「唯一变量」与 S_only=0 的验证", "唯一变量" in _h and "S_only" in _h)
+        chk("★多题材·报告含「已知局限」章节", "已知局限" in _h)
+        chk("★多题材·报告含免责声明", "不构成投资建议" in _h)
+
+        # ★ 粉饰判据要能区分「肯定」与「否定」：本报告必须能写
+        #   「不能宣称显著更优」，那**不是**粉饰。用前文语境判断（纪律 34②）。
+        def _endorses(text: str, word: str) -> bool:
+            """text 里是否存在**非否定语境**的 word（限定 14 字前文）。"""
+            _NEG = ("不能", "不得", "不足以", "说不上", "不算", "未", "没有",
+                    "别", "不构成", "不作", "免于")
+            i = 0
+            while True:
+                i = text.find(word, i)
+                if i < 0:
+                    return False
+                if not any(n in text[max(0, i - 14):i] for n in _NEG):
+                    return True
+                i += len(word)
+
+        chk("★多题材·粉饰判据本身可证伪（否定语境不误报 / 肯定语境必报）",
+            _endorses("本例不能宣称显著更优", "显著更优") is False
+            and _endorses("实测显著更优", "显著更优") is True)
+        _wash = [w for w in ("多题材更优", "多标签更优", "显著更优", "已验证更优",
+                             "多题材已被验证", "同花顺体系更优")
+                 if _endorses(_h, w)]
+        chk("★多题材·报告不得出现粉饰性措辞（纪律 20）", not _wash, _wash)
+
+    # 收尾：清掉本次伪造目录留下的进程内缓存
+    clear_catalog_cache()
+    clear_resolve_cache()
+
+
 def _short_horizon_checks() -> None:
     import unittest
     from tests import test_short_horizon
@@ -3791,7 +4063,8 @@ def main() -> int:
                _horizon_study_checks, _feasible_gate_checks,
                _sample_ledger_checks, _queqiao_checks,
                _queqiao_intraday_checks, _smoke_theme_label_checks,
-               _label_audit_checks, _short_horizon_checks):
+               _label_audit_checks, _theme_multilabel_checks,
+               _short_horizon_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

@@ -142,15 +142,18 @@ def _relevance_filter(pro, theme: str, ths_name: str, members: set[str],
     return out if len(out) >= 5 else None
 
 
-def screen(theme: str, date: str, top_n: int = 5) -> dict:
+def screen(theme: str, date: str, top_n: int = 5,
+           ths_code: str | None = None) -> dict:
     """在指定题材内筛查潜力龙头。
 
     ★ 题材上下文（成分股/行情/涨停/ST）统一由 quant.limit_up.theme_ctx 构建并缓存；
       个股日线走 datahub.daily_history 批量取数（原先每只成分股一次 API 调用）。
+    ★ 2026-10-13：`ths_code` 非空时直接用该指数（不再子串匹配），保证与
+      `classify` / `find_low_absorb` 落在**同一个**指数上。
     """
     pro = _pro()
 
-    ctx = build_ctx(pro, theme, date)
+    ctx = build_ctx(pro, theme, date, ths_code)
     if ctx.error == "no_index":
         return {"theme": theme, "error": "题材未匹配", "candidates": [], "blocked": []}
     if ctx.error == "no_members":
