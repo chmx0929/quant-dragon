@@ -172,6 +172,13 @@ def build_ladders(limit_rows: list[dict], kpl_rows: list[dict],
             continue
         th, reason = theme_of.get(code, (str(r.get("industry") or "未分类"), ""))
         # 题材可能是 "A+B" 形式，取主题材（第一个）
+        # ★ 2026-10-13 审计更正（scripts/audit_label_sources.py）：
+        #   kpl 的 `theme` **实际用「、」分隔多题材**（实测当日 39/39 只涨停股都是复合名，
+        #   如「AI视频、AI应用」）⇒ 上面这行按 `"+"` 切分是**死分支**，等于没切。
+        #   现状行为 = **整串作分组键**（29 组），「取第一个题材」实际发生在下游
+        #   `engine/theme_pick.py::_ladder_themes` 的 `split("、")[0]`（29 组 → 24 个题材）。
+        #   ⚠️ 改这里会改变题材分组 ⇒ 属**路由键 / 策略改动**，须先回测证明正增量
+        #   （纪律 17/18：取消冻结期 ≠ 取消取证），故本轮**只留注释、不改行为**。
         main_theme = th.split("+")[0].strip() or "未分类"
         row = LadderRow(
             ts_code=code,

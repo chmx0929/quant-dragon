@@ -71,7 +71,42 @@ TEST_FILES = ("selftest.py", "smoke.py")
 _RE_TMPL = r"(?<![A-Za-z0-9_]){stem}(?![A-Za-z0-9_])"
 
 #: 包标记：被 `import scripts.<x>` 依赖，不是孤儿
-FORCE_TIER = {"__init__.py": ("A", "包标记：`import scripts.<x>` 依赖它，**不可删**")}
+FORCE_TIER = {
+    "__init__.py": ("A", "包标记：`import scripts.<x>` 依赖它，**不可删**"),
+    "ab_ths_index.py": (
+        "B",
+        "同花顺题材指数匹配的 A/B 验证器（2026-10-13 修 P0「用海外指数判 A 股板块」时新增）。"
+        "**需联网**、手动运行，不进每日流水线；但改 `quant/ths_concept/` 或 "
+        "`quant/limit_up/ths_index.py` 后必须跑一次（等价于 `scripts/backtest_*.py` 那一档工具）"),
+    "backtest_theme_source.py": (
+        "B",
+        "题材来源 A/B 回测（2026-10-13 新增）：比较「回测现状（同花顺概念 Top-40）」/"
+        "「线上式（kpl 标签映射）」/「同花顺概念全库」三套题材池的候选与收益。"
+        "**只读、离线**，产物落 `data/backtest/theme_source_ab.json`；"
+        "改 `scripts/backtest_ab_tx.pick_themes` 或题材口径后应重跑"),
+    "build_theme_source_report.py": (
+        "B",
+        "题材来源 A/B 报告构建器（读 `data/backtest/theme_source_ab.json`，数字现算、不手抄）。"
+        "与 `build_audit_round3_report.py` 同档：**手动运行**，不进每日流水线"),
+    "backtest_theme_geometry.py": (
+        "B",
+        "题材池**几何**敏感性扫描（2026-10-13 新增）：一次建宇宙 plan、再按 `theme` 字段切片，"
+        "在同一窗口上跑 `count_lo × count_hi × topN` 网格，并给出边际效应与 IS/OOS 稳健性。"
+        "**只读、离线**，产物落 `data/backtest/theme_geometry_ab.json`。"
+        "★ 内置**可证伪性校验**：切片结果必须与「同一子集单独建 plan」逐位一致，否则退出码 1"),
+    "build_theme_geometry_report.py": (
+        "B",
+        "题材池几何敏感性报告构建器（读 `data/backtest/theme_geometry_ab.json`，数字现算、不手抄）。"
+        "与 `build_theme_source_report.py` 同档：**手动运行**，不进每日流水线"),
+    "audit_label_sources.py": (
+        "B",
+        "★ 股票标签来源审计（2026-10-13 新增，回应「排查全部股票标签/行业/概念，"
+        "统一采用同花顺题材概念标签，一股多标签」）：**只读、离线**（输入为已落盘产物，"
+        "不联网、不写线上），产出 `data/backtest/label_audit.json` + "
+        "`reports/label-audit-<date>.html`。盘点 5 套标签体系（kpl 题材 / Tushare 行业 / "
+        "消息词典 / 同花顺指数成分 / 新增信息层）并**现算**其冲突与多标签分布。"
+        "改标签口径后应重跑"),
+}
 
 #: ★ 每日流水线脚本（**人为明列，每条都附依据**）。
 #  为什么必须明列、不能自动推导：**自动化提示词存在应用侧，仓库里只有「执行记录」**

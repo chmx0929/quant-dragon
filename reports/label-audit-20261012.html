@@ -1,0 +1,211 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>股票标签来源审计 · quant-dragon 20261012</title><style>
+:root{--bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;--line:#30363d;--fg:#e6edf3;
+--fg2:#8b949e;--fg3:#6e7681;--red:#f85149;--green:#3fb950;--amber:#d29922;
+--blue:#58a6ff;--purple:#bc8cff;--cyan:#39c5cf}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 28px 80px}
+header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px}
+.kicker{font-size:12px;letter-spacing:.18em;color:var(--amber);text-transform:uppercase;margin-bottom:10px;font-weight:600}
+h1{font-size:29px;font-weight:700;letter-spacing:-.5px;margin-bottom:12px}
+.sub{color:var(--fg2)}
+.meta{margin-top:16px;display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg3)}
+.meta b{color:var(--fg2);font-weight:500}
+h2{font-size:19px;font-weight:650;margin:48px 0 8px;padding-left:12px;border-left:3px solid var(--amber)}
+h2 .en{font-size:12px;color:var(--fg3);font-weight:400;margin-left:10px}
+.lead{color:var(--fg2);margin:10px 0 20px;padding-left:15px}
+h3{font-size:15px;font-weight:600;margin:26px 0 12px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card .k{font-size:11px;color:var(--fg3);letter-spacing:.1em;margin-bottom:8px}
+.card .v{font-size:25px;font-weight:700;font-family:"SF Mono",Consolas,monospace;letter-spacing:-1px}
+.card .d{font-size:12px;color:var(--fg2);margin-top:6px;line-height:1.6}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+th{background:var(--bg3);color:var(--fg2);font-weight:600;text-align:left;padding:10px 12px;
+border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid #21262d;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#161b22}
+.mono{font-family:"SF Mono",Consolas,monospace;font-size:11.5px}
+.num{text-align:right;font-family:"SF Mono",Consolas,monospace}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.p-ok{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.35)}
+.p-bad{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.35)}
+.p-warn{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.35)}
+.p-info{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.35)}
+.p-mute{background:rgba(110,118,129,.15);color:var(--fg2);border:1px solid var(--line)}
+.p-purple{background:rgba(188,140,255,.15);color:var(--purple);border:1px solid rgba(188,140,255,.35)}
+.note{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--blue);
+border-radius:8px;padding:14px 18px;margin:18px 0;color:var(--fg2);font-size:13px}
+.note.good{border-left-color:var(--green)}.note.warnc{border-left-color:var(--amber)}
+.note.hot{border-left-color:var(--red)}.note.purple{border-left-color:var(--purple)}
+.note b{color:var(--fg)}.note .t{display:block;color:var(--fg);font-weight:600;margin-bottom:6px}
+/* ── 行级高亮 + 页脚：历史报告脚本用到的类名，此前**未定义 ⇒ 静默无样式**。
+   2026-10-08 由 selftest 的 `★报告CSS` 闸门扫出（build_main_path_report /
+   build_news_backtest_report / build_expert_advice_r7_report）。
+   纯新增选择器，不改动任何既有规则；新代码建议改用主词汇（.note/.card/.lead 等）。 */
+tr.hl{background:rgba(88,166,255,.10)}
+tr.hl2{background:rgba(88,166,255,.05)}
+tr.bench{background:rgba(139,148,158,.08)}
+.foot{color:var(--fg3);font-size:12px}
+code{background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:"SF Mono",Consolas,monospace;
+font-size:11.5px;color:var(--cyan);border:1px solid var(--line)}
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);
+color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.hl-red{color:var(--red);font-weight:600}.hl-green{color:var(--green);font-weight:600}
+.hl-amber{color:var(--amber);font-weight:600}.hl-blue{color:var(--blue);font-weight:600}
+.hl-purple{color:var(--purple);font-weight:600}
+.chart{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px 12px 6px;margin:18px 0}
+.legend{display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg2);padding:0 8px 10px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+</style></head>
+<body><div class="wrap">
+<header>
+  <div class="kicker">Label Source Audit · quant-dragon</div>
+  <h1>股票标签来源审计 —— 「统一采用同花顺题材概念」到底要改什么</h1>
+  <p class="sub">基准日 <b>20261012</b> ｜ 只读审计（不联网、不改线上）｜
+     数字全部从已落盘产物现算（纪律 20）</p>
+  <div class="meta">
+    <span><b>梯队</b> data/limit_up/ladder_20261012.json</span>
+    <span><b>成分</b> data/member_snapshots/ths_20261012.json</span>
+    <span><b>A/B</b> theme_source_ab.json</span>
+    <span><b>生成于</b> 2026-10-13T10:55:01</span>
+  </div>
+</header>
+
+<h2>结论摘要<span class="en">bottom line</span></h2>
+<div class="grid g4"><div class="card"><div class="k">标签体系</div><div class="v">5</div><div class="d">套并存（题材 / 行业 / 消息词典 / 指数成分 / 新增信息层）</div></div><div class="card"><div class="k">一票多标签</div><div class="v">1.88 个</div><div class="d">中位 1 · 最多 10 · 单标签 50.7%（输入范围＝`member_snapshots/ths_20261012.json` 的 40 个热门概念（**不是全库**）⇒ 这是多标签的**下界**）</div></div><div class="card"><div class="k">被丢掉的题材</div><div class="v">39 只</div><div class="d">涨停股带复合题材名（占 100.0%），下游只取第一个 ⇒ 整组题名丢失 5 个</div></div><div class="card"><div class="k">回测池 vs 线上池</div><div class="v">23/40</div><div class="d">题材名重叠（A 同花顺 top40 ∩ B kpl 映射）；两者**本就不同源**（纪律 44）</div></div></div>
+<p class="lead">
+系统里<b>并存 5 套标签</b>，它们的**多值能力**与**时间可用性（PIT）**各不相同。
+「统一采用同花顺题材概念标签」不是一个动作，而是<b>三个层次不同、代价不同</b>的动作：
+① <b>名字解析</b>统一（已做，属 bug 修复）；② <b>题材池来源</b>统一（已回测，<b>无增量证据</b>）；
+③ <b>标签值</b>统一为「一股多标签」（属<b>路由键改动</b>，须先回测）。
+本报告把三者分开讲，避免把「本该做的小修」和「没有证据的大改」混为一谈。
+</p>
+
+<h2>一、五套标签体系全清单<span class="en">inventory</span></h2>
+<table>
+<tr><th>体系（数据源）</th><th>用在哪条链路</th><th>实际多值？</th><th>PIT</th><th>备注</th></tr>
+<tr><td><b>开盘啦题材标签（kpl_list.theme）</b><div class="sub mono">Tushare `kpl_list(theme)`；适配器 datahub/adapters/tushare_adapter.py:283</div></td><td>涨停梯队分组 → 题材池（ladder 侧）</td><td><span class="hl hl-red">否（被塌成单值）</span></td><td>无（当日快照，事后可能回填）</td><td>★ **原生多值**（`AI视频、AI应用`），但被下游塌成单值（见「冲突①」）</td></tr><tr><td><b>Tushare 行业字段（stock_basic.industry）</b><div class="sub mono">Tushare `stock_basic(industry)`；theme_ctx.py:105-111</div></td><td>① 梯队 fallback 题材名；② 相关性守卫 THEME_INDUSTRY_GUARD</td><td><span class="hl hl-red">否（被塌成单值）</span></td><td>否（当前值）</td><td>与同花顺概念体系**无关**；是 tushare 自带的一级行业串</td></tr><tr><td><b>消息 → 题材词典（自建 DOMAIN_MAP）</b><div class="sub mono">quant/news/theme_map.py:85-152（人工维护的触发词 → 题材名）</div></td><td>消息侧题材池（政策驱动），**消息优先**</td><td><span class="hl hl-green">是</span></td><td>有（按 news_&lt;date&gt;.jsonl 逐日）</td><td>题材名已用 THS_VERIFIED 白名单锁死（8 个），写错会**静默作废**</td></tr><tr><td><b>同花顺指数 + 成分（ths_index / ths_member）</b><div class="sub mono">Tushare `ths_index()` / `ths_member()`；quant/limit_up/ths_index.py</div></td><td>题材名 → 指数 → **成分股池**（选股宇宙）</td><td><span class="hl hl-green">是</span></td><td>★ **否** —— 字段只有 ts_code/con_code/con_name，**无 in/out_date**（纪律 16）</td><td>一票多概念在这里是**天然**的；是「一只股多个标签」的物理基础</td></tr><tr><td><b>同花顺概念双向索引（新增信息层）</b><div class="sub mono">quant/ths_concept/{catalog,resolve,registry}.py（2026-10-13 新增）</div></td><td>★ **未接主链路** —— 只提供「某股属于哪些概念」的查询</td><td><span class="hl hl-green">是</span></td><td>否（同 ths_member）</td><td>定位是「只读信息层」；把它接进选股 = 改路由键，须先回测（纪律 17/18）</td></tr>
+</table>
+<p class="note">
+读法：<b>「原生多值」≠「系统在用多值」</b>。① 开盘啦（kpl）本来就给多题材，
+但系统把它塌成了单值；④⑤ 同花顺侧本来就是多对多，但 ⑤ 还没接进选股。
+这解释了为什么「一只股可以多个标签」在数据上早就是事实、在<b>决策</b>上却不是。
+</p>
+
+<h2>二、实测冲突<span class="en">measured conflicts</span></h2>
+<table>
+<tr><th>严重度</th><th>冲突</th><th>实测事实</th><th>影响</th></tr>
+<tr><td><span class="hl hl-red">高</span></td><td><b>一股多题材被丢弃：kpl 原生「A、B」被下游塌成「A」</b></td><td>当日涨停股 39 只中 <b>39 只</b>（100.0%）带复合题材名；题材分组键 29 个，按首题材归并后仅 24 个 ⇒ <b>整组题名 5 个被合并/丢弃</b>。<span class='mono'>ladder.py:175</span> 按 <code>+</code> 切分，而真实分隔符是 <code>、</code> ⇒ <b>该分支是死代码</b>；真正的截断发生在 <span class='mono'>theme_pick.py:104</span> 的 <code>split("、")[0]</code>。</td><td>题材池宽度被系统性压缩；同一只票的第 2 题材永远不进候选。</td></tr><tr><td><span class="hl hl-red">高</span></td><td><b>回测题材池与线上题材池本来就不同源（纪律 44）</b></td><td>回测取同花顺概念 <span class='mono'>type=='N'</span> ∧ 段位 {885,886,881,884} ∧ count∈[20,200] ∧ 按成分数降序前 40（<b>40</b> 个）；线上走 <span class='mono'>theme_pick.resolve_themes</span>（kpl 梯队 ∪ 消息词典）。两者的题材名重叠仅 <b>23/40</b>。</td><td>任何「回测 vs 线上」的收益差，先要排除题材池口径差 —— 否则比的是口径不是策略。</td></tr><tr><td><span class="hl hl-amber">中</span></td><td><b>「行业」与「题材」两套词汇表互不相关，却混在同一决策里</b></td><td><span class='mono'>theme_ctx.py:106</span> 用 Tushare <code>stock_basic.industry</code>（一级行业串）作 ① 梯队题材 fallback、② 相关性守卫 <code>THEME_INDUSTRY_GUARD</code>（candidate.py:101-142）。同花顺的「概念/行业」是另一套词汇表，两者<b>没有映射表</b>。</td><td>同花顺概念成分里的「收录冗余」只能靠行业串粗筛 ⇒ 误差不可控（既有守卫表是手工校准的）。</td></tr><tr><td><span class="hl hl-amber">中</span></td><td><b>同花顺概念成分无 PIT ⇒ 历史性结论只能降级</b></td><td><code>ths_member()</code> 字段只有 <code>ts_code / con_code / con_name</code>，<b>没有 in_date / out_date</b>。因此「某历史日某股属于哪些概念」是当前快照的回溯，存在前视偏差（纪律 16）。</td><td>多标签的历史加权回测会受到前视偏差污染 ⇒ 绝对收益不可信，只能作相对比较。</td></tr><tr><td><span class="hl hl-blue">低</span></td><td><b>「一股几个标签」强烈依赖概念集口径</b></td><td>在当日 40 个热门概念口径下均值 1.88 个/股；全库抽样（200 概念）约 7.9 个/股。两者差 4 倍以上。</td><td>任何「平均标签数」的引用都必须连着概念集口径一起报。</td></tr>
+</table>
+
+<h3>被丢弃的「第二个题材」Top（现算）</h3>
+<table><tr><th>题材名</th><th class="num">出现次数（作为第 2 个题材）</th></tr><tr><td>AI应用</td><td class="num">11</td></tr><tr><td>智能电网</td><td class="num">3</td></tr><tr><td>平台经济</td><td class="num">2</td></tr><tr><td>文化传媒</td><td class="num">2</td></tr><tr><td>算力</td><td class="num">2</td></tr><tr><td>农业</td><td class="num">2</td></tr><tr><td>版权</td><td class="num">2</td></tr><tr><td>创新药</td><td class="num">2</td></tr><tr><td>电源</td><td class="num">1</td></tr><tr><td>美容护理</td><td class="num">1</td></tr><tr><td>海洋经济</td><td class="num">1</td></tr><tr><td>电机电控</td><td class="num">1</td></tr></table>
+
+<h2>三、一票多标签实证<span class="en">multi-label evidence</span></h2>
+<div class="grid g4">
+  <div class="card"><div class="k">覆盖股票</div><div class="v">3767</div>
+    <div class="d">在这个概念集里出现过的股票数</div></div>
+  <div class="card"><div class="k">标签 / 股（均值）</div>
+    <div class="v">1.88</div>
+    <div class="d">中位 1 · 最多 10</div></div>
+  <div class="card"><div class="k">只有 1 个标签</div>
+    <div class="v">50.7%</div>
+    <div class="d">其余都为多标签</div></div>
+  <div class="card"><div class="k">成分边数</div><div class="v">7091</div>
+    <div class="d">输入范围＝`member_snapshots/ths_20261012.json` 的 40 个热门概念（**不是全库**）⇒ 这是多标签的**下界**</div></div>
+</div>
+<h3>标签最多的股票（现算）</h3>
+<table><tr><th>股票代码</th><th class="num">标签数</th></tr><tr><td class="mono">002236.SZ</td><td class="num">10</td></tr><tr><td class="mono">002717.SZ</td><td class="num">9</td></tr><tr><td class="mono">300296.SZ</td><td class="num">9</td></tr><tr><td class="mono">300133.SZ</td><td class="num">8</td></tr><tr><td class="mono">601929.SH</td><td class="num">8</td></tr><tr><td class="mono">002065.SZ</td><td class="num">8</td></tr><tr><td class="mono">300634.SZ</td><td class="num">8</td></tr><tr><td class="mono">301236.SZ</td><td class="num">8</td></tr></table>
+<p class="note">
+★ <b>输入范围</b>：本表只用<b>当日快照里的 40 个热门概念</b>，
+因此是真实多标签程度的<b>下界</b>。全库抽样（`quant/ths_concept` 实测 200 个概念覆盖 5573 只 A 股）
+给出的均值约 <b>7.9 个/股、中位 7、最多 37</b>，只有 2.3% 的票是单标签。
+两处口径不同 ⇒ 数字不可混用，引用时必须连着「概念集大小」一起报（纪律 20）。
+</p>
+
+<h2>四、「统一到同花顺」的三个层次与代价<span class="en">what unification means</span></h2>
+
+<h3>含义 ①：统一「题材名的解析」—— 已做，属 bug 修复</h3>
+<p>把题材名解析成「A 股同花顺指数」这件事此前<b>是错的</b>：原 `find_ths_index`
+不过滤交易所，导致中国香港指数 `871011.TI` 被当成 A 股「电气设备」（且已停更）、
+「电子商务」在 A 股根本不存在却判出了「退潮期」。修复已落地
+（`quant/ths_concept/`：只取 A 股 + 官方 type + 段位优先序 + 新鲜度硬闸门）。
+<b>这一层的「统一」应当做，且已做</b>；它改的是<b>依据的可信度</b>，不是策略参数。</p>
+
+<h3>含义 ②：统一「题材池的来源」—— 已回测，<span class="hl hl-red">无增量证据</span></h3>
+<p>把题材池整体换成同花顺体系（B 线上式 / C 全库），三池实测（窗口
+20240102 ~ 20261009，
+定稿几何 6.0/6.0/120，每题材 1 只）：</p>
+<table>
+<tr><th>题材池</th><th class="num">池内题材数</th><th class="num">plan 条数</th>
+    <th class="num">成交笔数</th><th class="num">单笔均</th><th class="num">胜率</th>
+    <th class="num">组合收益</th><th class="num">最大回撤</th></tr>
+<tr><td>A 同花顺概念 top40（回测现状）</td><td class="num">40</td><td class="num">7242</td><td class="num">193</td><td class="num">8.520%</td><td class="num">63.7%</td><td class="num">86.99%</td><td class="num">21.72%</td></tr><tr><td>B kpl 题材映射（线上式）</td><td class="num">360</td><td class="num">46808</td><td class="num">176</td><td class="num">5.210%</td><td class="num">56.2%</td><td class="num">37.95%</td><td class="num">24.62%</td></tr><tr><td>C 同花顺概念全库</td><td class="num">299</td><td class="num">54884</td><td class="num">176</td><td class="num">7.273%</td><td class="num">60.2%</td><td class="num">52.43%</td><td class="num">27.19%</td></tr>
+</table>
+<p class="note">
+★ 结论：<b>换成 B / C 在逐笔、胜率、组合三个维度上都更差</b> ⇒ 「用同花顺题材体系替换现有题材池」
+<b>没有增量证据</b>。但必须同时交代两点代价侧事实：
+① 该对比中 <b>330/690</b>
+的 kpl 题材名**无法映射**到 A 股同花顺指数（B 被系统性低估）；
+② 该对比的「池 A」读的是**陈旧的成分快照**，仅陈旧十余天就让单笔均值虚高约 3.5 pp 并**翻转**结论
+（见 `theme_geometry_ab.json` 的 `vintage`）⇒ <b>结论互相矛盾，不足以据此改默认</b>。
+</p>
+
+<h3>含义 ③：统一「标签值」为「一股多标签」——
+<span class="hl hl-amber">属路由键改动，须先回测</span></h3>
+<p>把「一只股只挂一个题材」改成「一只股挂多个题材」<b>不是信息层改动</b>：
+题材是 ladder 的<b>分组键</b>，分组变了 ⇒ 题材池变了 ⇒ 候选宇宙与订单都变了。
+因此它适用纪律 17/18：<b>取消冻结期 ≠ 取消取证</b> —— 任何偏离参数化默认值的改法，
+仍须先回测证明正增量并交代代价。当前<b>尚无</b>针对「多标签路由」的独立回测。</p>
+<div class="note">
+本报告对「多标签是否更好」「同花顺题材体系是否更好」这两个问题<b>都不下结论</b>。
+可确证的是：① 系统当前在<b>丢弃</b>一股多题材信息（见第二节冲突①）；
+② 已有的题材池替换回测<b>没有给出正增量证据</b>（见含义②）。
+把①里丢掉的信息捡回来，值不值得，需要一次<b>独立回测</b>来回答。
+</div>
+
+<h2>五、建议与下一步<span class="en">next steps</span></h2>
+<table>
+<tr><th>层</th><th>动作</th><th>性质</th><th>证据要求</th></tr>
+<tr><td>① 名字解析</td><td>题材名一律解析到「A 股同花顺概念指数」（含新鲜度闸门）</td>
+    <td>bug 修复</td><td>已完成；A/B 工具 <span class="mono">scripts/ab_ths_index.py</span></td></tr>
+<tr><td>② 信息层</td><td>把「某股的同花顺概念标签（多个）」做成可查询的只读接口</td>
+    <td>新增信息</td><td>无（不接决策）；已具备
+    <span class="mono">ths_concept.registry.labels_of()</span></td></tr>
+<tr><td>③ 路由键</td>
+    <td>ladder 分组由「取第一个题材」改为「一票可进多个题材」</td>
+    <td>策略改动</td>
+    <td>★ <b>须先独立回测</b>：<span class="mono">scripts/backtest_theme_source.py</span> 加多标签池，
+        报逐笔 / 组合 / 代价（纪律 17/18）</td></tr>
+</table>
+<p class="lead">
+建议顺序：先做 ①（已是事实）、把 ② 做成稳定接口（低风险、立即可用），
+<b>③ 暂缓到有独立回测为止</b>。若你希望直接推进 ③，我会复用现有回测骨架补一个
+「多标签池」并给出逐笔 / 组合 / 代价三项数字，再决定是否改路由键。
+</p>
+
+<h2>已知局限<span class="en">limitations</span></h2>
+<div class="note">
+① 本报告<b>只读产物</b>，不联网 ⇒ 「Tushare 行业字段」的覆盖数量未现算（代码事实已列出，未给数字）。
+② 一票多标签的分布受<b>概念集大小</b>影响极大（本表 40 个热门概念 vs 全库抽样）
+⇒ 引用任何「平均标签数」必须连着口径。
+③ 同花顺概念成分<b>无 in/out_date ⇒ 无 PIT</b>（纪律 16）⇒ 由此构造的历史结论一律降级为相对结论。
+④ A/B 三池<b>规模不可比</b>（40 / 360 / 299），组合收益只能作方向性参考；
+且存在成分快照 vintage 漂移（含义②已标注）。
+⑤ 本报告不构成任何线上改动依据；任何策略改动须另行回测取证。
+</div>
+
+<footer>
+<p><b>数据来源</b>：<span class="mono">data/backtest/label_audit.json</span>（本轮现算）</p>
+<p>quant-dragon · 股票标签来源审计 · 20261012</p>
+<p>本内容不构成投资建议。</p>
+</footer>
+</div></body></html>

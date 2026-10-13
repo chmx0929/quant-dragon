@@ -1,0 +1,314 @@
+{
+  "base": "20261012",
+  "inputs": {
+    "ladder": "E:/quant-dragon/data/limit_up/ladder_20261012.json",
+    "member_snapshot": "E:/quant-dragon/data/member_snapshots/ths_20261012.json",
+    "ab": "data/backtest/theme_source_ab.json",
+    "geometry": "data/backtest/theme_geometry_ab.json",
+    "theme_pick": "E:/quant-dragon/reports/theme_pick_20261012.json"
+  },
+  "systems": [
+    {
+      "id": "kpl_theme",
+      "name": "开盘啦题材标签（kpl_list.theme）",
+      "source": "Tushare `kpl_list(theme)`；适配器 datahub/adapters/tushare_adapter.py:283",
+      "entry": "quant/limit_up/ladder.py:160-187 → engine/theme_pick.py:104",
+      "chain": "涨停梯队分组 → 题材池（ladder 侧）",
+      "multi_in": true,
+      "multi_used": false,
+      "pit": "无（当日快照，事后可能回填）",
+      "note": "★ **原生多值**（`AI视频、AI应用`），但被下游塌成单值（见「冲突①」）"
+    },
+    {
+      "id": "ts_industry",
+      "name": "Tushare 行业字段（stock_basic.industry）",
+      "source": "Tushare `stock_basic(industry)`；theme_ctx.py:105-111",
+      "entry": "quant/limit_up/theme_ctx.py:106 → quant/screen/candidate.py:99-142",
+      "chain": "① 梯队 fallback 题材名；② 相关性守卫 THEME_INDUSTRY_GUARD",
+      "multi_in": false,
+      "multi_used": false,
+      "pit": "否（当前值）",
+      "note": "与同花顺概念体系**无关**；是 tushare 自带的一级行业串"
+    },
+    {
+      "id": "news_dict",
+      "name": "消息 → 题材词典（自建 DOMAIN_MAP）",
+      "source": "quant/news/theme_map.py:85-152（人工维护的触发词 → 题材名）",
+      "entry": "quant/news/theme_map.py::build_map → engine/theme_pick.py:139-167",
+      "chain": "消息侧题材池（政策驱动），**消息优先**",
+      "multi_in": true,
+      "multi_used": true,
+      "pit": "有（按 news_<date>.jsonl 逐日）",
+      "note": "题材名已用 THS_VERIFIED 白名单锁死（8 个），写错会**静默作废**"
+    },
+    {
+      "id": "ths_index_member",
+      "name": "同花顺指数 + 成分（ths_index / ths_member）",
+      "source": "Tushare `ths_index()` / `ths_member()`；quant/limit_up/ths_index.py",
+      "entry": "quant/limit_up/theme_ctx.py:85-100 → candidate.screen 的 universe",
+      "chain": "题材名 → 指数 → **成分股池**（选股宇宙）",
+      "multi_in": true,
+      "multi_used": true,
+      "pit": "★ **否** —— 字段只有 ts_code/con_code/con_name，**无 in/out_date**（纪律 16）",
+      "note": "一票多概念在这里是**天然**的；是「一只股多个标签」的物理基础"
+    },
+    {
+      "id": "ths_concept_registry",
+      "name": "同花顺概念双向索引（新增信息层）",
+      "source": "quant/ths_concept/{catalog,resolve,registry}.py（2026-10-13 新增）",
+      "entry": "quant/ths_concept/registry.py::ConceptRegistry.labels_of()",
+      "chain": "★ **未接主链路** —— 只提供「某股属于哪些概念」的查询",
+      "multi_in": true,
+      "multi_used": true,
+      "pit": "否（同 ths_member）",
+      "note": "定位是「只读信息层」；把它接进选股 = 改路由键，须先回测（纪律 17/18）"
+    }
+  ],
+  "ladder": {
+    "available": true,
+    "n_rows": 39,
+    "n_composite_rows": 39,
+    "pct_composite": 100.0,
+    "n_theme_keys": 29,
+    "n_first_only_keys": 24,
+    "dropped_keys": 5,
+    "top_second": [
+      [
+        "AI应用",
+        11
+      ],
+      [
+        "智能电网",
+        3
+      ],
+      [
+        "平台经济",
+        2
+      ],
+      [
+        "文化传媒",
+        2
+      ],
+      [
+        "算力",
+        2
+      ],
+      [
+        "农业",
+        2
+      ],
+      [
+        "版权",
+        2
+      ],
+      [
+        "创新药",
+        2
+      ],
+      [
+        "电源",
+        1
+      ],
+      [
+        "美容护理",
+        1
+      ],
+      [
+        "海洋经济",
+        1
+      ],
+      [
+        "电机电控",
+        1
+      ]
+    ]
+  },
+  "multilabel": {
+    "available": true,
+    "date": "20261012",
+    "n_themes": 40,
+    "n_stocks": 3767,
+    "n_edges": 7091,
+    "avg_labels": 1.88,
+    "median_labels": 1,
+    "max_labels": 10,
+    "only_one_pct": 50.7,
+    "top": [
+      [
+        "002236.SZ",
+        10
+      ],
+      [
+        "002717.SZ",
+        9
+      ],
+      [
+        "300296.SZ",
+        9
+      ],
+      [
+        "300133.SZ",
+        8
+      ],
+      [
+        "601929.SH",
+        8
+      ],
+      [
+        "002065.SZ",
+        8
+      ],
+      [
+        "300634.SZ",
+        8
+      ],
+      [
+        "301236.SZ",
+        8
+      ]
+    ],
+    "scope_note": "输入范围＝`member_snapshots/ths_20261012.json` 的 40 个热门概念（**不是全库**）⇒ 这是多标签的**下界**"
+  },
+  "ab": {
+    "available": true,
+    "window": {
+      "start": "20240102",
+      "end": "20261009",
+      "n_days": 668
+    },
+    "pool_sizes": {
+      "A_ths_top40": 40,
+      "B_kpl_mapped": 360,
+      "C_ths_all": 299
+    },
+    "overlap": {
+      "A∩B": 23,
+      "A∩C": 40,
+      "B∩C": 158,
+      "A∩B∩C": 23
+    },
+    "pools": {
+      "A_ths_top40": {
+        "n_themes_pool": 40,
+        "n_plan": 7242,
+        "n_trades": 193,
+        "trade_mean_pct": 8.52,
+        "trade_win_pct": 63.7,
+        "total_return_pct": 86.99,
+        "max_drawdown_pct": 21.72
+      },
+      "B_kpl_mapped": {
+        "n_themes_pool": 360,
+        "n_plan": 46808,
+        "n_trades": 176,
+        "trade_mean_pct": 5.21,
+        "trade_win_pct": 56.2,
+        "total_return_pct": 37.95,
+        "max_drawdown_pct": 24.62
+      },
+      "C_ths_all": {
+        "n_themes_pool": 299,
+        "n_plan": 54884,
+        "n_trades": 176,
+        "trade_mean_pct": 7.273,
+        "trade_win_pct": 60.2,
+        "total_return_pct": 52.43,
+        "max_drawdown_pct": 27.19
+      }
+    },
+    "kpl": {
+      "n_names": 690,
+      "n_mapped": 360,
+      "n_rejected": 330
+    }
+  },
+  "geom": {
+    "available": true,
+    "z_min": 1.0,
+    "noise_pp": 0.5,
+    "n_configs": 54,
+    "baseline": {
+      "n_trades": 179,
+      "trade_mean_pct": null,
+      "trade_win_pct": null,
+      "total_return_pct": 32.91,
+      "max_drawdown_pct": null
+    },
+    "vintage": {
+      "pool_A_cache_mtime": "2026-09-30T19:44:25",
+      "recorded_A": {
+        "n_themes_pool": 40,
+        "n_trades": 193,
+        "trade_mean_pct": 8.52,
+        "trade_win_pct": 63.7,
+        "total_return_pct": 86.99,
+        "trade_median_pct": 16.626,
+        "hold_mean_days": 59.5
+      },
+      "sliced_A_same_method": {
+        "n_themes_pool": 40,
+        "n_trades": 179,
+        "trade_mean_pct": 4.976,
+        "trade_win_pct": 58.1,
+        "total_return_pct": 32.91,
+        "trade_median_pct": 11.851,
+        "hold_mean_days": 63.9
+      },
+      "delta_trades": -14,
+      "delta_mean_pp": -3.544
+    }
+  },
+  "theme_pick": {
+    "available": true,
+    "n_themes": 9,
+    "ladder_themes": [
+      "AI视频",
+      "电气设备",
+      "电子商务",
+      "并购重组",
+      "锂电池"
+    ],
+    "news_themes": [
+      "房地产",
+      "半导体",
+      "水利",
+      "银行"
+    ],
+    "source": "both",
+    "n_recommendations": 0,
+    "rec_themes": []
+  },
+  "generated_at": "2026-10-13T10:55:01",
+  "conflicts": [
+    {
+      "severity": "高",
+      "title": "一股多题材被丢弃：kpl 原生「A、B」被下游塌成「A」",
+      "fact": "当日涨停股 39 只中 <b>39 只</b>（100.0%）带复合题材名；题材分组键 29 个，按首题材归并后仅 24 个 ⇒ <b>整组题名 5 个被合并/丢弃</b>。<span class='mono'>ladder.py:175</span> 按 <code>+</code> 切分，而真实分隔符是 <code>、</code> ⇒ <b>该分支是死代码</b>；真正的截断发生在 <span class='mono'>theme_pick.py:104</span> 的 <code>split(\"、\")[0]</code>。",
+      "impact": "题材池宽度被系统性压缩；同一只票的第 2 题材永远不进候选。"
+    },
+    {
+      "severity": "高",
+      "title": "回测题材池与线上题材池本来就不同源（纪律 44）",
+      "fact": "回测取同花顺概念 <span class='mono'>type=='N'</span> ∧ 段位 {885,886,881,884} ∧ count∈[20,200] ∧ 按成分数降序前 40（<b>40</b> 个）；线上走 <span class='mono'>theme_pick.resolve_themes</span>（kpl 梯队 ∪ 消息词典）。两者的题材名重叠仅 <b>23/40</b>。",
+      "impact": "任何「回测 vs 线上」的收益差，先要排除题材池口径差 —— 否则比的是口径不是策略。"
+    },
+    {
+      "severity": "中",
+      "title": "「行业」与「题材」两套词汇表互不相关，却混在同一决策里",
+      "fact": "<span class='mono'>theme_ctx.py:106</span> 用 Tushare <code>stock_basic.industry</code>（一级行业串）作 ① 梯队题材 fallback、② 相关性守卫 <code>THEME_INDUSTRY_GUARD</code>（candidate.py:101-142）。同花顺的「概念/行业」是另一套词汇表，两者<b>没有映射表</b>。",
+      "impact": "同花顺概念成分里的「收录冗余」只能靠行业串粗筛 ⇒ 误差不可控（既有守卫表是手工校准的）。"
+    },
+    {
+      "severity": "中",
+      "title": "同花顺概念成分无 PIT ⇒ 历史性结论只能降级",
+      "fact": "<code>ths_member()</code> 字段只有 <code>ts_code / con_code / con_name</code>，<b>没有 in_date / out_date</b>。因此「某历史日某股属于哪些概念」是当前快照的回溯，存在前视偏差（纪律 16）。",
+      "impact": "多标签的历史加权回测会受到前视偏差污染 ⇒ 绝对收益不可信，只能作相对比较。"
+    },
+    {
+      "severity": "低",
+      "title": "「一股几个标签」强烈依赖概念集口径",
+      "fact": "在当日 40 个热门概念口径下均值 1.88 个/股；全库抽样（200 概念）约 7.9 个/股。两者差 4 倍以上。",
+      "impact": "任何「平均标签数」的引用都必须连着概念集口径一起报。"
+    }
+  ]
+}
