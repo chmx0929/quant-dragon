@@ -1,5 +1,18 @@
 # -*- coding: utf-8 -*-
-"""同花顺题材指数定位与成分股查询（从 zhongjun_scan 拆出，供多处复用）。"""
+"""同花顺题材指数定位与成分股查询（从 zhongjun_scan 拆出，供多处复用）。
+
+★ 2026-10-13 修复（P0）：原 `find_ths_index` **不区分交易所**，
+  导致**港股 / 美股指数被用来判断 A 股板块阶段**。实测受害：
+
+  | 题材 | 原命中 | 交易所 | 问题 |
+  |---|---|---|---|
+  | 电气设备 | `871011.TI`（31 只） | **HK** | 且已停更于 2026-07-24 ⇒ 静默作废 |
+  | 电子商务 | `875122.TI`（27 只） | **HK** | **A 股根本没有任何同名指数** ⇒ 用港股判 A 股 |
+
+  根因：`exact`（精确同名）排第一，而海外指数恰好有精确同名（A 股只有 "电气设备(A股)" 这种带后缀的）
+  ⇒ 海外候选击败 A 股候选。修法见 `quant/ths_concept/`（只取 A 股 + 官方 type + 实测段位优先序
+  + **新鲜度硬闸门**）。旧实现完整保留为 `find_ths_index_legacy` 以便复现与 A/B 对比（纪律 11/19）。
+"""
 from __future__ import annotations
 
 import sys
@@ -9,16 +22,63 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 
-def find_ths_index(pro, keyword: str) -> list[tuple[str, str, int]]:
-    """模糊匹配同花顺题材指数。返回 [(ts_code, name, count), ...]。
+def find_ths_index(pro, keyword: str, date: str | None = None, *,
+                   market: str = "A", require_fresh: bool | None = None,
+                   max_age_days: int | None = None) -> list[tuple[str, str, int]]:
+    """定位同花顺题材指数。返回 [(ts_code, name, count), ...]（**首个即采用**）。
 
-    选择策略（按优先级）
-    -------------------
+    参数
+    ----
+    date : 若给出，则启用**新鲜度闸门**（指数最新交易日须 ≥ 该日 − `max_age_days`），
+           停更指数会被剔除；不给出时只做市场/类型/段位过滤（向后兼容旧调用）。
+    market : 默认 "A"（只取 A 股指数）。传 "" 可关闭过滤（仅排障用）。
+    require_fresh : 默认「给了 date 就校验」。
+
+    排序（全部确定性，纪律 7）
+    -------------------------
     1. 精确同名优先
-    2. **指数代码段优先级**：885/886/881 段 = 同花顺概念指数（最贴近题材炒作口径）
-       700 段 = 申万/中信行业指数（口径偏宽）
-    3. 名字长度最接近关键词（避免匹配到"N(A股)""II""Ⅲ"这类细分变体）
-    4. 成员数适中优先（**避免 200+ 的巨宽指数**，否则会混入无关个股）
+    2. 段位优先序（885/886 概念 → 884 → 881 → 883 → 703 → 700 申万映射）
+    3. 非「(A股)」替代品优先
+    4. 成分数 > 250 视为过宽，降权
+    5. 名字长度最接近关键词
+    6. ts_code 字典序（唯一 tiebreak）
+    """
+    if max_age_days is None:
+        from quant.ths_concept.resolve import DEFAULT_MAX_AGE_DAYS
+        max_age_days = DEFAULT_MAX_AGE_DAYS
+    if require_fresh is None:
+        require_fresh = date is not None
+
+    if date is None:
+        # 无日期：只做目录过滤（不触 API 取日线）
+        from quant.ths_concept.catalog import load_catalog
+        from quant.ths_concept.resolve import _rank_key
+        cat = load_catalog(pro, market=market)
+        hits = cat.find(keyword)
+        if not hits:
+            return []
+        hits.sort(key=lambda r: _rank_key(r, str(keyword).strip()))
+        return [(r.ts_code, r.name, r.count) for r in hits[:6]]
+
+    from quant.ths_concept.resolve import resolve_theme
+    res = resolve_theme(pro, keyword, date, market=market,
+                        require_fresh=require_fresh, max_age_days=max_age_days)
+    if not res.ok:
+        return []
+    out = [(res.ths_code, res.name, res.count)]
+    for c in res.candidates:
+        t = (c["ts_code"], c["name"], c["count"])
+        if t not in out:
+            out.append(t)
+    return out
+
+
+def find_ths_index_legacy(pro, keyword: str) -> list[tuple[str, str, int]]:
+    """**旧实现，原样保留**（2026-10-13 之前的线上口径）。
+
+    ⚠️ 缺陷：不过滤 `exchange` ⇒ 港股/美股指数可胜出；段位优先序为自创。
+    保留目的：① 复现历史结论；② A/B 对比；③ 任何「结论翻转」都能归因到这次修改。
+    **请勿在新代码里调用。**
     """
     try:
         df = pro.ths_index()
@@ -33,7 +93,6 @@ def find_ths_index(pro, keyword: str) -> list[tuple[str, str, int]]:
         return []
 
     def _seg_rank(code: str) -> int:
-        """概念指数段优先：88x/86x 段 = 同花顺概念，最贴近题材口径。"""
         p = code[:3]
         if p in ("885", "886", "881", "884"):
             return 0
@@ -48,7 +107,6 @@ def find_ths_index(pro, keyword: str) -> list[tuple[str, str, int]]:
         exact = 0 if name == keyword else 1
         seg = _seg_rank(code)
         short = abs(len(name) - len(keyword))
-        # 成员数 > 250 视为过宽，降权（否则会混入无关个股）
         too_wide = 1 if cnt > 250 else 0
         return (exact, seg, too_wide, short, -cnt)
 

@@ -28,6 +28,9 @@ sys.path.insert(0, str(ROOT))
 from config.settings import MAIN_BOARD_PREFIX  # noqa: E402
 from quant.limit_up.ths_index import find_ths_index, members_of  # noqa: E402
 
+#: **降级计数器**（2026-10-13）：口径降级必须留痕、可被事后归因（纪律 35③）。
+_FALLBACKS: dict[str, int] = {}
+
 
 @dataclass
 class ThemeContext:
@@ -41,6 +44,9 @@ class ThemeContext:
     limit_map: dict[str, dict] = field(default_factory=dict)
     st_codes: set[str] = field(default_factory=set)
     nmeta: dict[str, tuple[str, str]] = field(default_factory=dict)
+    #: 错误**原因**（2026-10-13 新增）：把「题材作废」从静默变为可解释。
+    #  `error` 保持机器码不变（"no_index" 等），原因单独放这里，避免破坏既有判据。
+    error_detail: str = ""
 
     @property
     def limit_codes(self) -> set[str]:
@@ -74,9 +80,20 @@ def _build(pro, theme: str, date: str, ths_code: str | None) -> ThemeContext:
     if ths_code:
         ctx.ths_code, ctx.ths_name = str(ths_code), theme
     else:
-        idx = find_ths_index(pro, theme)
+        # ★ 2026-10-13：传 date ⇒ A 股过滤 + 新鲜度闸门（原先不过滤交易所，
+        #   会把港股/美股指数当 A 股板块用）
+        idx = find_ths_index(pro, theme, date)
         if not idx:
             ctx.error = "no_index"
+            # 原因单独记录（纪律 35③：兜底不得只 pass —— 降级要留痕）
+            try:
+                from quant.ths_concept.resolve import resolve_theme
+                ctx.error_detail = resolve_theme(pro, theme, date).reason
+            except Exception as e:  # noqa: BLE001
+                _FALLBACKS["ctx_resolve_reason"] = \
+                    _FALLBACKS.get("ctx_resolve_reason", 0) + 1
+                print(f"[theme_ctx] ⚠ 解析失败原因获取失败"
+                      f"（{type(e).__name__}: {e}）", file=sys.stderr)
             return ctx
         ctx.ths_code, ctx.ths_name, _ = idx[0]
 

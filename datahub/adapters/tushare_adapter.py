@@ -301,22 +301,22 @@ class TushareAdapter(BaseAdapter):
             print(f"[tushare] stock_st 失败: {e}", file=sys.stderr)
             return set()
 
-    def resolve_base_date(self, today: str) -> str:
+    def resolve_base_date(self, today: str, *, now=None) -> str:
         """用 trade_cal 解析"最近完成交易日"。
 
         ★ 关键口径：绝不能用 PandaData get_last_trade_date（它返回"今天"）。
-        这里返回 <= 指定日期 的最近一个交易日。
+        这里共用 settings 的北京时间收盘边界；日历不可用时显式失败。
 
-        ★ 窗口起点**随 `today` 移动**（`_cal_window`，回溯 90 天）——
+        ★ 窗口起点随日期移动（统一解析器，回溯 90 天）——
           不得写死年份：固定起点 + `end_date=today` + `[-1]` 会在跨年后
           **静默返回一个固定的旧日期**。解析结果再过 `_assert_window` 显式校验。
         """
-        start, end = _cal_window(today)
-        df = self.pro.trade_cal(exchange="SSE", start_date=start, end_date=end)
-        opens = sorted(df[df["is_open"] == 1]["cal_date"].astype(str).tolist())
-        if not opens:
-            return today
-        return _assert_window(opens[-1], today, allow_equal=True)
+        from config.settings import latest_trade_date
+        completed = latest_trade_date(today, lookback_days=_CAL_LOOKBACK_DAYS,
+                                      now=now, calendar_provider=self.pro)
+        if completed is None:
+            raise RuntimeError("交易日历不可用，无法确定最近已完成交易日")
+        return _assert_window(completed, today, allow_equal=True)
 
     def prev_trade_date(self, date: str) -> str | None:
         """返回严格早于 date 的最近一个交易日（用于盘中数据未结算时回退）。"""

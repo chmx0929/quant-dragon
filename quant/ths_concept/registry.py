@@ -1,0 +1,117 @@
+# -*- coding: utf-8 -*-
+"""股票 ↔ 同花顺概念 双向索引（一票多标签）。
+
+## 实测事实（2026-10-13）
+
+- `ths_member(ts_code=...)` 字段只有 **3 个**：`ts_code / con_code / con_name`
+  ⇒ **没有 `in_date` / `out_date`** ⇒ **无 point-in-time 能力**（与纪律 18 一致）。
+  ⚠️ 因此任何用它构造的「历史某日某股属于哪些概念」都是**当前快照的回溯**，
+  存在前视偏差。回测结论必须照纪律 18 降级为**相对结论**。
+- **一票多标签是常态**：抽样 200 个概念段（885/886/881/884）覆盖 5573 只 A 股，
+  **每只票平均 7.9 个标签、中位 7 个、最多 37 个，只有 2.3% 的票只挂 1 个概念**。
+  ⇒ 「一只股票属于多个题材」不是例外而是主流，**单标签假设会系统性漏掉题材归属**。
+
+## 本模块的定位
+
+**只读信息层**：提供「某股属于哪些概念」「某概念含哪些股」「两股共现几个概念」。
+**不参与**现有选股/阶段判定链路 ⇒ 不触碰策略冻结期（纪律 31）。
+"""
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass, field
+
+from quant.ths_concept.catalog import Catalog, IndexRow, load_catalog
+
+#: 建全量索引时的概念数上限（防止一次打爆 API 配额）
+DEFAULT_BUILD_LIMIT = 400
+
+
+@dataclass
+class ConceptRegistry:
+    """股票 ↔ 概念 的双向索引。成分按概念**惰性**拉取并缓存。"""
+
+    market: str = "A"
+    catalog: Catalog | None = None
+    members: dict[str, list[str]] = field(default_factory=dict)   # ths_code -> [con_code]
+    names: dict[str, str] = field(default_factory=dict)           # con_code -> con_name
+    reverse: dict[str, set[str]] = field(default_factory=dict)    # con_code -> {ths_code}
+    api_calls: int = 0
+    failures: dict[str, str] = field(default_factory=dict)
+
+    # ---------- 内部 ----------
+    def _cat(self, pro) -> Catalog:
+        if self.catalog is None:
+            self.catalog = load_catalog(pro, market=self.market)
+        return self.catalog
+
+    def load(self, pro, ths_code: str) -> list[str]:
+        """拉取某概念成分（进程内缓存）。"""
+        if ths_code in self.members:
+            return self.members[ths_code]
+        try:
+            df = pro.ths_member(ts_code=ths_code)
+            self.api_calls += 1
+            cons = [str(c) for c in df["con_code"]]
+            if "con_name" in df.columns:
+                for c, n in zip(df["con_code"].astype(str), df["con_name"].astype(str)):
+                    self.names.setdefault(c, n)
+        except Exception as e:  # noqa: BLE001
+            self.failures[ths_code] = f"{type(e).__name__}: {e}"
+            cons = []
+        self.members[ths_code] = cons
+        for c in cons:
+            self.reverse.setdefault(c, set()).add(ths_code)
+        return cons
+
+    # ---------- 对外 ----------
+    def build(self, pro, *, limit: int = DEFAULT_BUILD_LIMIT,
+              only_types: set[str] | None = None) -> int:
+        """批量建索引（研究用；日常勿全量调用）。返回成功建立的概念数。"""
+        cat = self._cat(pro)
+        rows = cat.rows
+        if only_types:
+            rows = [r for r in rows if r.type in only_types]
+        ok = 0
+        for r in rows[:limit]:
+            if self.load(pro, r.ts_code):
+                ok += 1
+        return ok
+
+    def labels_of(self, code: str) -> list[dict]:
+        """某股所属的全部概念（一票多标签）。"""
+        out = []
+        for ths_code in sorted(self.reverse.get(code, set())):
+            row = self.catalog.by_code(ths_code) if self.catalog else None
+            out.append({
+                "ths_code": ths_code,
+                "concept": row.name if row else self.names.get(code, "?"),
+                "type": row.type if row else "?",
+                "seg": row.seg if row else "?",
+                "count": row.count if row else 0,
+            })
+        return out
+
+    def concepts_of(self, code: str) -> set[str]:
+        return set(self.reverse.get(code, set()))
+
+    def overlap(self, code_a: str, code_b: str) -> set[str]:
+        """两股共现的概念集合（多标签的实用查询）。"""
+        return self.concepts_of(code_a) & self.concepts_of(code_b)
+
+    def stats(self) -> dict:
+        counts = Counter(len(v) for v in self.reverse.values())
+        n = len(self.reverse)
+        if not n:
+            return {"n_stocks": 0, "n_concepts": len(self.members)}
+        vals = sorted((len(v) for v in self.reverse.values()), reverse=True)
+        return {
+            "n_stocks": n,
+            "n_concepts": len(self.members),
+            "avg_labels": round(sum(vals) / n, 2),
+            "max_labels": vals[0],
+            "median_labels": vals[n // 2],
+            "only_one_label_pct": round(100 * counts[1] / n, 1),
+            "api_calls": self.api_calls,
+            "failures": len(self.failures),
+        }

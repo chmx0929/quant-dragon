@@ -79,22 +79,33 @@ def _pro_for_cal():
     return get_pro()
 
 
-def latest_trade_date(as_of: str | None = None, lookback_days: int = 40) -> str | None:
+def latest_trade_date(as_of: str | None = None, lookback_days: int = 40,
+                      *, now=None, calendar_provider=None) -> str | None:
     """最近一个**已完成**的交易日的 YYYYMMDD。
 
     as_of        不传则用系统今天；传 YYYYMMDD 则视为"这一天（含）之前"
     lookback_days 向前回溯的日历天数（覆盖长假）
     取不到交易日历时返回 None（调用方必须显式处理，不许兜底成今天）。
     """
-    from datetime import datetime, timedelta
+    from datetime import datetime, timedelta, timezone
 
-    end = as_of or datetime.now().strftime("%Y%m%d")
+    # 显式历史 as_of 含该日；今天或未来的上界仍不得越过已完成的收盘。
+    # 固定 UTC+8 避免宿主时区/Windows tzdata 影响交易日解析。
+    shanghai = timezone(timedelta(hours=8))
+    current = now or datetime.now(shanghai)
+    current = (current.replace(tzinfo=shanghai) if current.tzinfo is None
+               else current.astimezone(shanghai))
+    completed = current.date()
+    if (current.hour, current.minute) < (15, 0):
+        completed -= timedelta(days=1)
+    end = min(as_of or completed.strftime("%Y%m%d"), completed.strftime("%Y%m%d"))
     start = (datetime.strptime(end, "%Y%m%d")
              - timedelta(days=lookback_days)).strftime("%Y%m%d")
     try:
-        pro = _pro_for_cal()
+        pro = calendar_provider if calendar_provider is not None else _pro_for_cal()
         cal = pro.trade_cal(exchange="SSE", start_date=start, end_date=end)
-        opens = sorted(str(x) for x in cal[cal["is_open"] == 1]["cal_date"])
+        opens = sorted(str(x) for x in cal[cal["is_open"] == 1]["cal_date"]
+                       if start <= str(x) <= end)
         return opens[-1] if opens else None
     except Exception:  # noqa: BLE001
         return None

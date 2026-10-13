@@ -1,0 +1,2683 @@
+{
+  "date": "20261008",
+  "capital": 0.0,
+  "gate": {
+    "tier": "defend",
+    "max_pos": 10,
+    "cap_pct": 50.0,
+    "checks": [
+      {
+        "name": "指数环境缺失/过旧",
+        "hit": false,
+        "detail": "指数最新 20261008，落后判档日 0 天（阈值 15）⇒ fail-closed 降防守"
+      },
+      {
+        "name": "上证空头排列",
+        "hit": true,
+        "detail": "收 3811.90 / MA20 3899.16（MA20 下行）"
+      },
+      {
+        "name": "长假休市 ≥ 5 天",
+        "hit": false,
+        "detail": "距下一交易日休市 0 天"
+      },
+      {
+        "name": "涨停家数环比减少",
+        "hit": true,
+        "detail": "48 → 38 家"
+      },
+      {
+        "name": "最高板 ≥ 6（情绪高位）",
+        "hit": true,
+        "detail": "最高 8 板"
+      }
+    ],
+    "env_missing": false,
+    "env": {
+      "date": "20261008",
+      "close": 3811.9043,
+      "ma5": 3839.3089200000004,
+      "ma10": 3882.2575100000004,
+      "ma20": 3899.16316,
+      "ma20_prev": 3926.7421650000006,
+      "regime": "down",
+      "ma20_rising": false,
+      "above_ma20": false,
+      "pct_chg": -0.7884,
+      "stale_days": 0,
+      "window": [
+        "20260429",
+        "20261008"
+      ]
+    },
+    "ladder": {
+      "today": {
+        "total_limit_up": 38,
+        "board_distribution": {
+          "首板": 28,
+          "2板": 3,
+          "3板": 4,
+          "4板": 2,
+          "8板": 1
+        },
+        "max_boards": 8,
+        "highest_theme": "并购重组、文化传媒",
+        "highest_stock": "新华传媒",
+        "ladder_state": "龙头独苗"
+      },
+      "prev_date": "20260930",
+      "prev": {
+        "total_limit_up": 48,
+        "board_distribution": {
+          "首板": 37,
+          "2板": 6,
+          "3板": 3,
+          "4板": 1,
+          "7板": 1
+        },
+        "max_boards": 7,
+        "highest_theme": "并购重组、文化传媒",
+        "highest_stock": "新华传媒",
+        "ladder_state": "龙头独苗"
+      },
+      "ladders": [
+        {
+          "theme": "锂电池、电源",
+          "limit_count": 2,
+          "max_boards": 4,
+          "second_boards": 1,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "龙头独苗",
+          "desc": "4板龙头独走，梯队断层（次高1板/首板1只），易退潮",
+          "score": 4.8,
+          "tiers": {
+            "4": [
+              "时代万恒"
+            ],
+            "1": [
+              "野马电池"
+            ]
+          },
+          "dragon": "时代万恒",
+          "dragon_code": "600241.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "600241.SH",
+              "name": "时代万恒",
+              "boards": 4,
+              "theme": "锂电池、电源",
+              "reason": "锂电池",
+              "amount": 326386704.0,
+              "float_mv": 3146089609.35,
+              "first_time": "09:31:42",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 3.26,
+              "float_mv_yi": 31.46
+            },
+            {
+              "ts_code": "605378.SH",
+              "name": "野马电池",
+              "boards": 1,
+              "theme": "锂电池、电源",
+              "reason": "锂电池",
+              "amount": 271600144.0,
+              "float_mv": 4513452328.0,
+              "first_time": "09:41:15",
+              "open_times": 4,
+              "is_zhongjun": false,
+              "amount_yi": 2.72,
+              "float_mv_yi": 45.13
+            }
+          ]
+        },
+        {
+          "theme": "航运、石油石化",
+          "limit_count": 2,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 2,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 2.6,
+          "tiers": {
+            "1": [
+              "中远海能",
+              "招商南油"
+            ]
+          },
+          "dragon": "中远海能",
+          "dragon_code": "600026.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "600026.SH",
+              "name": "中远海能",
+              "boards": 1,
+              "theme": "航运、石油石化",
+              "reason": "航运",
+              "amount": 870079408.0,
+              "float_mv": 86590020051.6,
+              "first_time": "09:31:29",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 8.7,
+              "float_mv_yi": 865.9
+            },
+            {
+              "ts_code": "601975.SH",
+              "name": "招商南油",
+              "boards": 1,
+              "theme": "航运、石油石化",
+              "reason": "航运",
+              "amount": 1466802816.0,
+              "float_mv": 23261313049.66,
+              "first_time": "09:44:01",
+              "open_times": 15,
+              "is_zhongjun": false,
+              "amount_yi": 14.67,
+              "float_mv_yi": 232.61
+            }
+          ]
+        },
+        {
+          "theme": "并购重组、文化传媒",
+          "limit_count": 1,
+          "max_boards": 8,
+          "second_boards": 0,
+          "first_board_count": 0,
+          "has_zhongjun": false,
+          "state": "龙头独苗",
+          "desc": "8板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+          "score": 8.0,
+          "tiers": {
+            "8": [
+              "新华传媒"
+            ]
+          },
+          "dragon": "新华传媒",
+          "dragon_code": "600825.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "600825.SH",
+              "name": "新华传媒",
+              "boards": 8,
+              "theme": "并购重组、文化传媒",
+              "reason": "并购重组",
+              "amount": 64324547.0,
+              "float_mv": 11901272611.5,
+              "first_time": "09:25:00",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 0.64,
+              "float_mv_yi": 119.01
+            }
+          ]
+        },
+        {
+          "theme": "机器人概念、家电",
+          "limit_count": 1,
+          "max_boards": 4,
+          "second_boards": 0,
+          "first_board_count": 0,
+          "has_zhongjun": false,
+          "state": "龙头独苗",
+          "desc": "4板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+          "score": 4.0,
+          "tiers": {
+            "4": [
+              "九阳股份"
+            ]
+          },
+          "dragon": "九阳股份",
+          "dragon_code": "002242.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002242.SZ",
+              "name": "九阳股份",
+              "boards": 4,
+              "theme": "机器人概念、家电",
+              "reason": "机器人概念",
+              "amount": 151183588.0,
+              "float_mv": 10474277343.75,
+              "first_time": "09:25:00",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.51,
+              "float_mv_yi": 104.74
+            }
+          ]
+        },
+        {
+          "theme": "固态电池、汽车零部件",
+          "limit_count": 1,
+          "max_boards": 3,
+          "second_boards": 0,
+          "first_board_count": 0,
+          "has_zhongjun": false,
+          "state": "龙头独苗",
+          "desc": "3板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+          "score": 3.0,
+          "tiers": {
+            "3": [
+              "紫竹高科"
+            ]
+          },
+          "dragon": "紫竹高科",
+          "dragon_code": "002058.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002058.SZ",
+              "name": "紫竹高科",
+              "boards": 3,
+              "theme": "固态电池、汽车零部件",
+              "reason": "锂电池",
+              "amount": 104419028.0,
+              "float_mv": 3185588787.04,
+              "first_time": "09:25:00",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 1.04,
+              "float_mv_yi": 31.86
+            }
+          ]
+        },
+        {
+          "theme": "固态电池、消费电子",
+          "limit_count": 1,
+          "max_boards": 3,
+          "second_boards": 0,
+          "first_board_count": 0,
+          "has_zhongjun": false,
+          "state": "龙头独苗",
+          "desc": "3板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+          "score": 3.0,
+          "tiers": {
+            "3": [
+              "传艺科技"
+            ]
+          },
+          "dragon": "传艺科技",
+          "dragon_code": "002866.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002866.SZ",
+              "name": "传艺科技",
+              "boards": 3,
+              "theme": "固态电池、消费电子",
+              "reason": "锂电池",
+              "amount": 671544944.0,
+              "float_mv": 3416263739.46,
+              "first_time": "09:35:06",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 6.72,
+              "float_mv_yi": 34.16
+            }
+          ]
+        },
+        {
+          "theme": "固态电池、病毒防治",
+          "limit_count": 1,
+          "max_boards": 3,
+          "second_boards": 0,
+          "first_board_count": 0,
+          "has_zhongjun": false,
+          "state": "龙头独苗",
+          "desc": "3板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+          "score": 3.0,
+          "tiers": {
+            "3": [
+              "上海洗霸"
+            ]
+          },
+          "dragon": "上海洗霸",
+          "dragon_code": "603200.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603200.SH",
+              "name": "上海洗霸",
+              "boards": 3,
+              "theme": "固态电池、病毒防治",
+              "reason": "锂电池",
+              "amount": 1534273456.0,
+              "float_mv": 8635375868.63,
+              "first_time": "10:05:56",
+              "open_times": 7,
+              "is_zhongjun": false,
+              "amount_yi": 15.34,
+              "float_mv_yi": 86.35
+            }
+          ]
+        },
+        {
+          "theme": "并购重组、芯片",
+          "limit_count": 1,
+          "max_boards": 3,
+          "second_boards": 0,
+          "first_board_count": 0,
+          "has_zhongjun": false,
+          "state": "龙头独苗",
+          "desc": "3板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+          "score": 3.0,
+          "tiers": {
+            "3": [
+              "园林股份"
+            ]
+          },
+          "dragon": "园林股份",
+          "dragon_code": "605303.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "605303.SH",
+              "name": "园林股份",
+              "boards": 3,
+              "theme": "并购重组、芯片",
+              "reason": "并购重组",
+              "amount": 10140048.0,
+              "float_mv": 5083815474.24,
+              "first_time": "09:25:02",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 0.1,
+              "float_mv_yi": 50.84
+            }
+          ]
+        },
+        {
+          "theme": "房地产、地产链",
+          "limit_count": 1,
+          "max_boards": 2,
+          "second_boards": 0,
+          "first_board_count": 0,
+          "has_zhongjun": false,
+          "state": "龙头独苗",
+          "desc": "2板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+          "score": 2.0,
+          "tiers": {
+            "2": [
+              "陆家嘴"
+            ]
+          },
+          "dragon": "陆家嘴",
+          "dragon_code": "600663.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "600663.SH",
+              "name": "陆家嘴",
+              "boards": 2,
+              "theme": "房地产、地产链",
+              "reason": "地产链",
+              "amount": 433492528.0,
+              "float_mv": 43750724590.48,
+              "first_time": "09:30:22",
+              "open_times": 3,
+              "is_zhongjun": false,
+              "amount_yi": 4.33,
+              "float_mv_yi": 437.51
+            }
+          ]
+        },
+        {
+          "theme": "固态电池、算力",
+          "limit_count": 1,
+          "max_boards": 2,
+          "second_boards": 0,
+          "first_board_count": 0,
+          "has_zhongjun": false,
+          "state": "龙头独苗",
+          "desc": "2板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+          "score": 2.0,
+          "tiers": {
+            "2": [
+              "龙蟠科技"
+            ]
+          },
+          "dragon": "龙蟠科技",
+          "dragon_code": "603906.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603906.SH",
+              "name": "龙蟠科技",
+              "boards": 2,
+              "theme": "固态电池、算力",
+              "reason": "锂电池",
+              "amount": 1705973712.0,
+              "float_mv": 11789146772.82,
+              "first_time": "13:13:09",
+              "open_times": 8,
+              "is_zhongjun": false,
+              "amount_yi": 17.06,
+              "float_mv_yi": 117.89
+            }
+          ]
+        },
+        {
+          "theme": "光刻胶、通信",
+          "limit_count": 1,
+          "max_boards": 2,
+          "second_boards": 0,
+          "first_board_count": 0,
+          "has_zhongjun": false,
+          "state": "龙头独苗",
+          "desc": "2板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+          "score": 2.0,
+          "tiers": {
+            "2": [
+              "兴业股份"
+            ]
+          },
+          "dragon": "兴业股份",
+          "dragon_code": "603928.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603928.SH",
+              "name": "兴业股份",
+              "boards": 2,
+              "theme": "光刻胶、通信",
+              "reason": "芯片",
+              "amount": 363872128.0,
+              "float_mv": 4899323520.0,
+              "first_time": "09:36:27",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 3.64,
+              "float_mv_yi": 48.99
+            }
+          ]
+        },
+        {
+          "theme": "葡萄酒、酿酒",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "张  裕Ａ"
+            ]
+          },
+          "dragon": "张  裕Ａ",
+          "dragon_code": "000869.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "000869.SZ",
+              "name": "张  裕Ａ",
+              "boards": 1,
+              "theme": "葡萄酒、酿酒",
+              "reason": "酿酒",
+              "amount": 140803249.0,
+              "float_mv": 8536843431.2,
+              "first_time": "10:43:00",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.41,
+              "float_mv_yi": 85.37
+            }
+          ]
+        },
+        {
+          "theme": "体育产业、足球概念",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "三柏硕"
+            ]
+          },
+          "dragon": "三柏硕",
+          "dragon_code": "001300.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "001300.SZ",
+              "name": "三柏硕",
+              "boards": 1,
+              "theme": "体育产业、足球概念",
+              "reason": "体育产业",
+              "amount": 113204255.0,
+              "float_mv": 3293412598.14,
+              "first_time": "09:45:30",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.13,
+              "float_mv_yi": 32.93
+            }
+          ]
+        },
+        {
+          "theme": "环保、储能",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "楚环科技"
+            ]
+          },
+          "dragon": "楚环科技",
+          "dragon_code": "001336.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "001336.SZ",
+              "name": "楚环科技",
+              "boards": 1,
+              "theme": "环保、储能",
+              "reason": "环保",
+              "amount": 124843843.0,
+              "float_mv": 1327767390.95,
+              "first_time": "10:00:36",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.25,
+              "float_mv_yi": 13.28
+            }
+          ]
+        },
+        {
+          "theme": "石油石化、天然气",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "山东墨龙"
+            ]
+          },
+          "dragon": "山东墨龙",
+          "dragon_code": "002490.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002490.SZ",
+              "name": "山东墨龙",
+              "boards": 1,
+              "theme": "石油石化、天然气",
+              "reason": "石油石化",
+              "amount": 499360192.0,
+              "float_mv": 4117087200.0,
+              "first_time": "14:27:30",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 4.99,
+              "float_mv_yi": 41.17
+            }
+          ]
+        },
+        {
+          "theme": "商业航天、电子烟",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "顺灏股份"
+            ]
+          },
+          "dragon": "顺灏股份",
+          "dragon_code": "002565.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002565.SZ",
+              "name": "顺灏股份",
+              "boards": 1,
+              "theme": "商业航天、电子烟",
+              "reason": "商业航天",
+              "amount": 1557861792.0,
+              "float_mv": 9836383996.16,
+              "first_time": "09:40:24",
+              "open_times": 3,
+              "is_zhongjun": false,
+              "amount_yi": 15.58,
+              "float_mv_yi": 98.36
+            }
+          ]
+        },
+        {
+          "theme": "服装家纺、低价股",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "乔治白"
+            ]
+          },
+          "dragon": "乔治白",
+          "dragon_code": "002687.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002687.SZ",
+              "name": "乔治白",
+              "boards": 1,
+              "theme": "服装家纺、低价股",
+              "reason": "服装家纺",
+              "amount": 128882316.0,
+              "float_mv": 2539605696.82,
+              "first_time": "09:30:21",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 1.29,
+              "float_mv_yi": 25.4
+            }
+          ]
+        },
+        {
+          "theme": "预制菜、人造肉",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "海欣食品"
+            ]
+          },
+          "dragon": "海欣食品",
+          "dragon_code": "002702.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002702.SZ",
+              "name": "海欣食品",
+              "boards": 1,
+              "theme": "预制菜、人造肉",
+              "reason": "食品饮料",
+              "amount": 371309040.0,
+              "float_mv": 2715763000.0,
+              "first_time": "13:31:06",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 3.71,
+              "float_mv_yi": 27.16
+            }
+          ]
+        },
+        {
+          "theme": "固态电池、氢燃料电池",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "雄韬股份"
+            ]
+          },
+          "dragon": "雄韬股份",
+          "dragon_code": "002733.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002733.SZ",
+              "name": "雄韬股份",
+              "boards": 1,
+              "theme": "固态电池、氢燃料电池",
+              "reason": "锂电池",
+              "amount": 304284352.0,
+              "float_mv": 6967817517.51,
+              "first_time": "09:34:03",
+              "open_times": 3,
+              "is_zhongjun": false,
+              "amount_yi": 3.04,
+              "float_mv_yi": 69.68
+            }
+          ]
+        },
+        {
+          "theme": "电梯概念、地产链",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "快意电梯"
+            ]
+          },
+          "dragon": "快意电梯",
+          "dragon_code": "002774.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002774.SZ",
+              "name": "快意电梯",
+              "boards": 1,
+              "theme": "电梯概念、地产链",
+              "reason": "地产链",
+              "amount": 134655120.0,
+              "float_mv": 5364937642.4,
+              "first_time": "09:35:48",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.35,
+              "float_mv_yi": 53.65
+            }
+          ]
+        },
+        {
+          "theme": "磷酸铁锂、钠电池",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "丰元股份"
+            ]
+          },
+          "dragon": "丰元股份",
+          "dragon_code": "002805.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002805.SZ",
+              "name": "丰元股份",
+              "boards": 1,
+              "theme": "磷酸铁锂、钠电池",
+              "reason": "锂电池",
+              "amount": 424878096.0,
+              "float_mv": 4926679921.56,
+              "first_time": "09:41:18",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 4.25,
+              "float_mv_yi": 49.27
+            }
+          ]
+        },
+        {
+          "theme": "车路云、ETC",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "金溢科技"
+            ]
+          },
+          "dragon": "金溢科技",
+          "dragon_code": "002869.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002869.SZ",
+              "name": "金溢科技",
+              "boards": 1,
+              "theme": "车路云、ETC",
+              "reason": "智能驾驶",
+              "amount": 167174633.0,
+              "float_mv": 3032834040.06,
+              "first_time": "09:44:57",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 1.67,
+              "float_mv_yi": 30.33
+            }
+          ]
+        },
+        {
+          "theme": "超级电容、RWA",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "金时科技"
+            ]
+          },
+          "dragon": "金时科技",
+          "dragon_code": "002951.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002951.SZ",
+              "name": "金时科技",
+              "boards": 1,
+              "theme": "超级电容、RWA",
+              "reason": "元器件",
+              "amount": 104156942.0,
+              "float_mv": 6887262919.98,
+              "first_time": "09:31:06",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 1.04,
+              "float_mv_yi": 68.87
+            }
+          ]
+        },
+        {
+          "theme": "绿色电力、电力",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "广西能源"
+            ]
+          },
+          "dragon": "广西能源",
+          "dragon_code": "600310.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "600310.SH",
+              "name": "广西能源",
+              "boards": 1,
+              "theme": "绿色电力、电力",
+              "reason": "电力",
+              "amount": 400542608.0,
+              "float_mv": 7284582288.34,
+              "first_time": "10:17:31",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 4.01,
+              "float_mv_yi": 72.85
+            }
+          ]
+        },
+        {
+          "theme": "服装家纺、机器人概念",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "红豆股份"
+            ]
+          },
+          "dragon": "红豆股份",
+          "dragon_code": "600400.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "600400.SH",
+              "name": "红豆股份",
+              "boards": 1,
+              "theme": "服装家纺、机器人概念",
+              "reason": "服装家纺",
+              "amount": 391041920.0,
+              "float_mv": 8294766104.24,
+              "first_time": "10:38:39",
+              "open_times": 5,
+              "is_zhongjun": false,
+              "amount_yi": 3.91,
+              "float_mv_yi": 82.95
+            }
+          ]
+        },
+        {
+          "theme": "煤炭、煤化工",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "安泰集团"
+            ]
+          },
+          "dragon": "安泰集团",
+          "dragon_code": "600408.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "600408.SH",
+              "name": "安泰集团",
+              "boards": 1,
+              "theme": "煤炭、煤化工",
+              "reason": "煤炭",
+              "amount": 217813853.0,
+              "float_mv": 3463392000.0,
+              "first_time": "09:46:07",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 2.18,
+              "float_mv_yi": 34.63
+            }
+          ]
+        },
+        {
+          "theme": "医药、病毒防治",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "联环药业"
+            ]
+          },
+          "dragon": "联环药业",
+          "dragon_code": "600513.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "600513.SH",
+              "name": "联环药业",
+              "boards": 1,
+              "theme": "医药、病毒防治",
+              "reason": "医药",
+              "amount": 745954768.0,
+              "float_mv": 4738574082.0,
+              "first_time": "09:30:28",
+              "open_times": 2,
+              "is_zhongjun": false,
+              "amount_yi": 7.46,
+              "float_mv_yi": 47.39
+            }
+          ]
+        },
+        {
+          "theme": "天然气、电力",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "国新能源"
+            ]
+          },
+          "dragon": "国新能源",
+          "dragon_code": "600617.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "600617.SH",
+              "name": "国新能源",
+              "boards": 1,
+              "theme": "天然气、电力",
+              "reason": "天然气",
+              "amount": 193125212.0,
+              "float_mv": 6640529656.86,
+              "first_time": "09:31:37",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 1.93,
+              "float_mv_yi": 66.41
+            }
+          ]
+        },
+        {
+          "theme": "甲醇、化工",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "金牛化工"
+            ]
+          },
+          "dragon": "金牛化工",
+          "dragon_code": "600722.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "600722.SH",
+              "name": "金牛化工",
+              "boards": 1,
+              "theme": "甲醇、化工",
+              "reason": "化工",
+              "amount": 1317375296.0,
+              "float_mv": 11014375554.44,
+              "first_time": "09:46:29",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 13.17,
+              "float_mv_yi": 110.14
+            }
+          ]
+        },
+        {
+          "theme": "医药、雄安新区",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "华北制药"
+            ]
+          },
+          "dragon": "华北制药",
+          "dragon_code": "600812.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "600812.SH",
+              "name": "华北制药",
+              "boards": 1,
+              "theme": "医药、雄安新区",
+              "reason": "医药",
+              "amount": 494359008.0,
+              "float_mv": 9402202427.6,
+              "first_time": "09:25:00",
+              "open_times": 2,
+              "is_zhongjun": false,
+              "amount_yi": 4.94,
+              "float_mv_yi": 94.02
+            }
+          ]
+        },
+        {
+          "theme": "家电、绿色电力",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "东贝集团"
+            ]
+          },
+          "dragon": "东贝集团",
+          "dragon_code": "601956.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "601956.SH",
+              "name": "东贝集团",
+              "boards": 1,
+              "theme": "家电、绿色电力",
+              "reason": "家电",
+              "amount": 65750575.0,
+              "float_mv": 3431323576.8,
+              "first_time": "09:49:37",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 0.66,
+              "float_mv_yi": 34.31
+            }
+          ]
+        },
+        {
+          "theme": "服装家纺、涤纶",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "彩蝶实业"
+            ]
+          },
+          "dragon": "彩蝶实业",
+          "dragon_code": "603073.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603073.SH",
+              "name": "彩蝶实业",
+              "boards": 1,
+              "theme": "服装家纺、涤纶",
+              "reason": "服装家纺",
+              "amount": 478817024.0,
+              "float_mv": 2664520000.0,
+              "first_time": "09:59:02",
+              "open_times": 3,
+              "is_zhongjun": false,
+              "amount_yi": 4.79,
+              "float_mv_yi": 26.65
+            }
+          ]
+        },
+        {
+          "theme": "并购重组、基础建设",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "恒尚节能"
+            ]
+          },
+          "dragon": "恒尚节能",
+          "dragon_code": "603137.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603137.SH",
+              "name": "恒尚节能",
+              "boards": 1,
+              "theme": "并购重组、基础建设",
+              "reason": "并购重组",
+              "amount": 139451524.0,
+              "float_mv": 3578176013.04,
+              "first_time": "09:40:45",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.39,
+              "float_mv_yi": 35.78
+            }
+          ]
+        },
+        {
+          "theme": "汽车零部件、高股息精选",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "宁波高发"
+            ]
+          },
+          "dragon": "宁波高发",
+          "dragon_code": "603788.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603788.SH",
+              "name": "宁波高发",
+              "boards": 1,
+              "theme": "汽车零部件、高股息精选",
+              "reason": "汽车零部件",
+              "amount": 161968396.0,
+              "float_mv": 3345976020.0,
+              "first_time": "13:04:32",
+              "open_times": 4,
+              "is_zhongjun": false,
+              "amount_yi": 1.62,
+              "float_mv_yi": 33.46
+            }
+          ]
+        },
+        {
+          "theme": "造纸、外卖概念",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "松炀资源"
+            ]
+          },
+          "dragon": "松炀资源",
+          "dragon_code": "603863.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603863.SH",
+              "name": "松炀资源",
+              "boards": 1,
+              "theme": "造纸、外卖概念",
+              "reason": "造纸",
+              "amount": 114433836.0,
+              "float_mv": 2787333000.0,
+              "first_time": "09:37:05",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.14,
+              "float_mv_yi": 27.87
+            }
+          ]
+        },
+        {
+          "theme": "高铁、轨道交通",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "必得科技"
+            ]
+          },
+          "dragon": "必得科技",
+          "dragon_code": "605298.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "605298.SH",
+              "name": "必得科技",
+              "boards": 1,
+              "theme": "高铁、轨道交通",
+              "reason": "轨道交通",
+              "amount": 38108927.0,
+              "float_mv": 8375707470.0,
+              "first_time": "09:43:33",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 0.38,
+              "float_mv_yi": 83.76
+            }
+          ]
+        }
+      ]
+    },
+    "gap": 0
+  },
+  "orders": {
+    "rows": [
+      {
+        "theme": "并购重组",
+        "theme_stage": "发酵期",
+        "route": "低吸(未涨停放量)",
+        "ts_code": "600884.SH",
+        "name": "杉杉股份",
+        "candidate_score": 5.9,
+        "candidate_reason": "温和放量1.3x、温和上涨、换手健康、站上MA20、大盘股",
+        "last_close": 11.87,
+        "buy_low": 11.37,
+        "buy_high": 11.69,
+        "stop_loss": 9.41,
+        "take_profit_1": 13.65,
+        "take_profit_2": 14.71,
+        "rr_ratio": 1.0,
+        "feasible": true,
+        "entry_trigger": "① 回踩 11.37~11.69 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 12.28 并站稳 → 突破买入（仓位减半）",
+        "exit_trigger": "① 触及 13.65 全部清仓；② 跌破 9.41 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（14.71 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 11.37~11.69，止损 9.41（风险 18.4%），止盈 13.65（+18.4%）",
+        "atr_pct": 2.98,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 3.13,
+          "is_limit_up": false,
+          "risk_pct": 18.39,
+          "reward_pct": 18.39,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "买点锚定于最强近端支撑：前低 @ 11.51",
+          "结构参考位「买区下沿-1ATR」= 11.02（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：13.65（6.0×ATR）**一次性清仓**；第二目标 14.71（9.0×ATR）仅作参考"
+        ],
+        "intraday": {
+          "date": "20261008",
+          "vwap": 11.792,
+          "day_low": 11.52,
+          "day_high": 11.94,
+          "intraday_stop": 11.56,
+          "signals": [
+            {
+              "type": "回踩支撑不破",
+              "time": "09:30",
+              "price": 11.52,
+              "confirm": "其后3根K线收盘回升至 11.67",
+              "priority": 1
+            },
+            {
+              "type": "放量突破日内前高",
+              "time": "11:00",
+              "price": 11.88,
+              "confirm": "突破早盘高点 11.88，量能 1.3× 早盘均量",
+              "priority": 3
+            }
+          ],
+          "action_script": [
+            "【09:25 集合竞价】看开盘位置：低于 11.37 可挂单；高于 12.04 则当日放弃（追高不做）",
+            "【09:30-10:00】观察首 30 分钟量能：约占全天 16.8% 为常态",
+            "【触发买点】若出现「回踩支撑不破」（参考 09:30 @ 11.52）→ 买入首笔（总计划仓位 50%）",
+            "【加仓/突破】放量突破 11.94 且量能>1.3倍 → 加仓（累计不超过 80%）",
+            "【日内止损】跌破 11.56（VWAP下方2%）且15分钟不收回 → 减半仓",
+            "【最后防线】跌破日线止损 9.41 → 全部止损",
+            "【尾盘兜底】14:30-14:50 若仍在买区内且无破位 → 补齐剩余仓位",
+            "【禁止事项】不在涨停价挂单、不在 09:35 前抢单、不因盘中拉升追高"
+          ],
+          "time_slots": [
+            {
+              "slot": "09:30-10:00",
+              "vol": 11105896.0,
+              "n": 6,
+              "vol_pct": 16.8,
+              "price_chg_pct": 0.87
+            },
+            {
+              "slot": "10:00-10:30",
+              "vol": 17668466.0,
+              "n": 6,
+              "vol_pct": 26.8,
+              "price_chg_pct": 1.46
+            },
+            {
+              "slot": "10:30-11:30",
+              "vol": 11081268.0,
+              "n": 12,
+              "vol_pct": 16.8,
+              "price_chg_pct": 0.25
+            },
+            {
+              "slot": "13:00-14:00",
+              "vol": 12314620.0,
+              "n": 11,
+              "vol_pct": 18.7,
+              "price_chg_pct": 0.0
+            },
+            {
+              "slot": "14:00-15:00",
+              "vol": 11275650.0,
+              "n": 12,
+              "vol_pct": 17.1,
+              "price_chg_pct": 0.08
+            }
+          ]
+        },
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "stage_cn": "发酵期",
+        "risk_pct": 18.39,
+        "reward_pct": 18.39,
+        "w_pct": 0.0,
+        "w_target_pct": 5.0,
+        "shares": 0,
+        "amount": 0.0,
+        "need_capital": 23421.0,
+        "loss_at_stop": 0.0,
+        "loss_pct_of_acct": 0.0
+      },
+      {
+        "theme": "房地产",
+        "theme_stage": "启动期",
+        "route": "低吸(未涨停放量)",
+        "ts_code": "600094.SH",
+        "name": "大名城",
+        "candidate_score": 5.0,
+        "candidate_reason": "放量1.9x、温和上涨、站上MA20",
+        "last_close": 4.39,
+        "buy_low": 4.06,
+        "buy_high": 4.23,
+        "stop_loss": 3.02,
+        "take_profit_1": 5.27,
+        "take_profit_2": 5.83,
+        "rr_ratio": 1.0,
+        "feasible": true,
+        "entry_trigger": "① 回踩 4.06~4.23 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 4.55 并站稳 → 突破买入（仓位减半）",
+        "exit_trigger": "① 触及 5.27 全部清仓；② 跌破 3.02 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（5.83 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 4.06~4.23，止损 3.02（风险 27.1%），止盈 5.27（+27.1%）",
+        "atr_pct": 4.28,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 4.77,
+          "is_limit_up": false,
+          "risk_pct": 27.14,
+          "reward_pct": 27.14,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "买点锚定于最强近端支撑：MA5 @ 4.14",
+          "结构参考位「买区下沿-1ATR」= 3.87（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：5.27（6.0×ATR）**一次性清仓**；第二目标 5.83（9.0×ATR）仅作参考"
+        ],
+        "intraday": {
+          "date": "20261008",
+          "vwap": 4.385,
+          "day_low": 4.1,
+          "day_high": 4.51,
+          "intraday_stop": 4.3,
+          "signals": [
+            {
+              "type": "回踩支撑不破",
+              "time": "09:30",
+              "price": 4.14,
+              "confirm": "其后3根K线收盘回升至 4.38",
+              "priority": 1
+            },
+            {
+              "type": "站上VWAP回踩不破",
+              "time": "09:40",
+              "price": 4.38,
+              "confirm": "09:40 首次收盘站上 VWAP 4.38，回踩未破",
+              "priority": 2
+            }
+          ],
+          "action_script": [
+            "【09:25 集合竞价】看开盘位置：低于 4.06 可挂单；高于 4.36 则当日放弃（追高不做）",
+            "【09:30-10:00】观察首 30 分钟量能：约占全天 28.5% 为常态",
+            "【触发买点】若出现「回踩支撑不破」（参考 09:30 @ 4.14）→ 买入首笔（总计划仓位 50%）",
+            "【加仓/突破】放量突破 4.51 且量能>1.3倍 → 加仓（累计不超过 80%）",
+            "【日内止损】跌破 4.3（VWAP下方2%）且15分钟不收回 → 减半仓",
+            "【最后防线】跌破日线止损 3.02 → 全部止损",
+            "【尾盘兜底】14:30-14:50 若仍在买区内且无破位 → 补齐剩余仓位",
+            "【禁止事项】不在涨停价挂单、不在 09:35 前抢单、不因盘中拉升追高"
+          ],
+          "time_slots": [
+            {
+              "slot": "09:30-10:00",
+              "vol": 17771700.0,
+              "n": 6,
+              "vol_pct": 28.5,
+              "price_chg_pct": 5.56
+            },
+            {
+              "slot": "10:00-10:30",
+              "vol": 10792500.0,
+              "n": 6,
+              "vol_pct": 17.3,
+              "price_chg_pct": 2.52
+            },
+            {
+              "slot": "10:30-11:30",
+              "vol": 11516700.0,
+              "n": 12,
+              "vol_pct": 18.5,
+              "price_chg_pct": -1.34
+            },
+            {
+              "slot": "13:00-14:00",
+              "vol": 9805600.0,
+              "n": 11,
+              "vol_pct": 15.7,
+              "price_chg_pct": -1.81
+            },
+            {
+              "slot": "14:00-15:00",
+              "vol": 10976617.0,
+              "n": 12,
+              "vol_pct": 17.6,
+              "price_chg_pct": 1.38
+            }
+          ]
+        },
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_strong": 0,
+        "stage_cn": "启动期",
+        "risk_pct": 27.14,
+        "reward_pct": 27.14,
+        "w_pct": 0.0,
+        "w_target_pct": 3.68,
+        "shares": 0,
+        "amount": 0.0,
+        "need_capital": 11500.0,
+        "loss_at_stop": 0.0,
+        "loss_pct_of_acct": 0.0
+      }
+    ],
+    "dropped": [
+      {
+        "theme": "房地产",
+        "theme_stage": "启动期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "001979.SZ",
+        "name": "招商蛇口",
+        "candidate_score": 4.9,
+        "candidate_reason": "温和上涨、成交>10亿、换手健康、站上MA20(趋势未破)",
+        "last_close": 7.82,
+        "buy_low": 7.19,
+        "buy_high": 7.4,
+        "stop_loss": 5.15,
+        "take_profit_1": 9.44,
+        "take_profit_2": 10.51,
+        "rr_ratio": 1.0,
+        "feasible": true,
+        "entry_trigger": "① 回踩 7.19~7.4 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 7.86 并站稳 → 突破买入（仓位减半）",
+        "exit_trigger": "① 触及 9.44 全部清仓；② 跌破 5.15 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（10.51 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 7.19~7.4，止损 5.15（风险 29.4%），止盈 9.44（+29.4%）",
+        "atr_pct": 4.57,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 3.17,
+          "is_limit_up": false,
+          "risk_pct": 29.4,
+          "reward_pct": 29.4,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "买点锚定于最强近端支撑：缺口下沿 @ 7.22",
+          "结构参考位「MA20失守」= 6.99（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：9.44（6.0×ATR）**一次性清仓**；第二目标 10.51（9.0×ATR）仅作参考"
+        ],
+        "intraday": {
+          "date": "20261008",
+          "vwap": 7.758,
+          "day_low": 7.43,
+          "day_high": 7.95,
+          "intraday_stop": 7.6,
+          "signals": [
+            {
+              "type": "站上VWAP回踩不破",
+              "time": "10:10",
+              "price": 7.76,
+              "confirm": "10:10 首次收盘站上 VWAP 7.76，回踩未破",
+              "priority": 2
+            }
+          ],
+          "action_script": [
+            "【09:25 集合竞价】看开盘位置：低于 7.19 可挂单；高于 7.62 则当日放弃（追高不做）",
+            "【09:30-10:00】观察首 30 分钟量能：约占全天 20.9% 为常态",
+            "【触发买点】若出现「站上VWAP回踩不破」（参考 10:10 @ 7.76）→ 买入首笔（总计划仓位 50%）",
+            "【加仓/突破】放量突破 7.95 且量能>1.3倍 → 加仓（累计不超过 80%）",
+            "【日内止损】跌破 7.6（VWAP下方2%）且15分钟不收回 → 减半仓",
+            "【最后防线】跌破日线止损 5.15 → 全部止损",
+            "【尾盘兜底】14:30-14:50 若仍在买区内且无破位 → 补齐剩余仓位",
+            "【禁止事项】不在涨停价挂单、不在 09:35 前抢单、不因盘中拉升追高"
+          ],
+          "time_slots": [
+            {
+              "slot": "09:30-10:00",
+              "vol": 37821490.0,
+              "n": 6,
+              "vol_pct": 20.9,
+              "price_chg_pct": 0.53
+            },
+            {
+              "slot": "10:00-10:30",
+              "vol": 44078802.0,
+              "n": 6,
+              "vol_pct": 24.4,
+              "price_chg_pct": 3.15
+            },
+            {
+              "slot": "10:30-11:30",
+              "vol": 48903105.0,
+              "n": 12,
+              "vol_pct": 27.1,
+              "price_chg_pct": -0.13
+            },
+            {
+              "slot": "13:00-14:00",
+              "vol": 22129766.0,
+              "n": 11,
+              "vol_pct": 12.3,
+              "price_chg_pct": 0.0
+            },
+            {
+              "slot": "14:00-15:00",
+              "vol": 21454518.0,
+              "n": 12,
+              "vol_pct": 11.9,
+              "price_chg_pct": -0.26
+            }
+          ]
+        },
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "房地产",
+        "theme_stage": "启动期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "002285.SZ",
+        "name": "世联行",
+        "candidate_score": 4.9,
+        "candidate_reason": "强势未板(次日有板预期)、成交>10亿、站上MA20(趋势未破)",
+        "last_close": 3.21,
+        "buy_low": 2.95,
+        "buy_high": 3.02,
+        "stop_loss": 1.38,
+        "take_profit_1": 4.59,
+        "take_profit_2": 5.39,
+        "rr_ratio": 1.0,
+        "feasible": false,
+        "entry_trigger": "① 回踩 2.95~3.02 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 3.37 并站稳 → 突破买入（仓位减半）",
+        "exit_trigger": "① 触及 4.59 全部清仓；② 跌破 1.38 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（5.39 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "不建议进场：止损距离 53.8% 超过 30% 风险预算",
+        "atr_pct": 8.34,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 6.29,
+          "is_limit_up": false,
+          "risk_pct": 53.77,
+          "reward_pct": 53.77,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "买点锚定于最强近端支撑：前低 @ 2.89",
+          "结构参考位「MA20失守」= 2.7（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：4.59（6.0×ATR）**一次性清仓**；第二目标 5.39（9.0×ATR）仅作参考"
+        ],
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "房地产",
+        "theme_stage": "启动期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "000002.SZ",
+        "name": "万科A",
+        "candidate_score": 4.2,
+        "candidate_reason": "成交>20亿、换手健康、站上MA20(趋势未破)",
+        "last_close": 4.06,
+        "buy_low": 3.74,
+        "buy_high": 3.93,
+        "stop_loss": 2.48,
+        "take_profit_1": 5.19,
+        "take_profit_2": 5.87,
+        "rr_ratio": 1.0,
+        "feasible": false,
+        "entry_trigger": "① 回踩 3.74~3.93 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 4.16 并站稳 → 突破买入（仓位减半）",
+        "exit_trigger": "① 触及 5.19 全部清仓；② 跌破 2.48 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（5.87 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "不建议进场：止损距离 35.3% 超过 30% 风险预算",
+        "atr_pct": 5.56,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": -4.69,
+          "is_limit_up": false,
+          "risk_pct": 35.33,
+          "reward_pct": 35.33,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "买点锚定于最强近端支撑：缺口下沿 @ 3.82",
+          "结构参考位「买区下沿-1ATR」= 3.51（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：5.19（6.0×ATR）**一次性清仓**；第二目标 5.87（9.0×ATR）仅作参考"
+        ],
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "房地产",
+        "theme_stage": "启动期",
+        "route": "低吸(未涨停放量)",
+        "ts_code": "002244.SZ",
+        "name": "滨江集团",
+        "candidate_score": 7.2,
+        "candidate_reason": "温和放量1.4x、尚未拉升(空间足)、成交>10亿、换手健康、站上MA20、大盘股",
+        "last_close": 10.21,
+        "buy_low": 9.71,
+        "buy_high": 10.21,
+        "stop_loss": 6.65,
+        "take_profit_1": 13.27,
+        "take_profit_2": 14.92,
+        "rr_ratio": 1.0,
+        "feasible": false,
+        "entry_trigger": "① 回踩 9.71~10.21 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 10.5 并站稳 → 突破买入（仓位减半）",
+        "exit_trigger": "① 触及 13.27 全部清仓；② 跌破 6.65 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（14.92 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "不建议进场：止损距离 33.2% 超过 30% 风险预算",
+        "atr_pct": 5.4,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 0.69,
+          "is_limit_up": false,
+          "risk_pct": 33.23,
+          "reward_pct": 33.23,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "买点锚定于最强近端支撑：前低 @ 9.93",
+          "结构参考位「买区下沿-1ATR」= 9.16（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：13.27（6.0×ATR）**一次性清仓**；第二目标 14.92（9.0×ATR）仅作参考"
+        ],
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_strong": 0,
+        "drop_reason": "不建议进场：止损距离 33.2% 超过 30% 风险预算"
+      },
+      {
+        "theme": "航运",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "601872.SH",
+        "name": "招商轮船",
+        "candidate_score": 6.7,
+        "candidate_reason": "强势未板(次日有板预期)、成交>20亿、换手健康、站上MA20(趋势未破)",
+        "last_close": 22.03,
+        "buy_low": 20.27,
+        "buy_high": 21.07,
+        "stop_loss": 13.24,
+        "take_profit_1": 28.1,
+        "take_profit_2": 31.82,
+        "rr_ratio": 1.0,
+        "feasible": false,
+        "entry_trigger": "① 回踩 20.27~21.07 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 22.16 并站稳 → 突破买入（仓位减半）",
+        "exit_trigger": "① 触及 28.1 全部清仓；② 跌破 13.24 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（31.82 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "不建议进场：止损距离 35.9% 超过 30% 风险预算",
+        "atr_pct": 5.62,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 9.33,
+          "is_limit_up": false,
+          "risk_pct": 35.95,
+          "reward_pct": 35.95,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "买点锚定于最强近端支撑：缺口下沿 @ 20.45",
+          "结构参考位「买区下沿-1ATR」= 19.03（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：28.1（6.0×ATR）**一次性清仓**；第二目标 31.82（9.0×ATR）仅作参考"
+        ],
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "航运",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "601975.SH",
+        "name": "招商南油",
+        "candidate_score": 6.4,
+        "candidate_reason": "首板(身位靠前)、成交>10亿、换手健康、站上MA20(趋势未破)",
+        "last_close": 4.97,
+        "buy_low": 5.02,
+        "buy_high": 5.17,
+        "stop_loss": 4.66,
+        "take_profit_1": 5.69,
+        "take_profit_2": 6.53,
+        "rr_ratio": 1.37,
+        "feasible": true,
+        "entry_trigger": "① 【半路买入】次日高开 1%~4% 且分时不破均价线 → 介入，买区 5.02~5.17；② 【回踩买入】次日回踩涨停板低位 4.68 附近不破 → 低吸；③ 【放弃】次日一字板或高开 >7% 则放弃（追高风险大）",
+        "exit_trigger": "① 触及 5.69 全部清仓；② 跌破 4.66 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（6.53 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 5.02~5.17，止损 4.66（风险 8.5%），止盈 5.69（+11.7%）",
+        "atr_pct": 4.82,
+        "is_limit_up": true,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 9.96,
+          "is_limit_up": true,
+          "risk_pct": 8.54,
+          "reward_pct": 11.68,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "★ 该股当日涨停（+10.0%）：买点设在次日溢价区 5.02~5.17，止损设在涨停板最低价 4.68 下方（打板战的固有成本）",
+          "止盈按 ATR：5.69（2.5×ATR）**一次性清仓**；第二目标 6.53（6.0×ATR）仅作参考"
+        ],
+        "intraday": {
+          "date": "20261008",
+          "vwap": 4.934,
+          "day_low": 4.68,
+          "day_high": 4.97,
+          "intraday_stop": 4.84,
+          "signals": [
+            {
+              "type": "回踩支撑不破",
+              "time": "09:45",
+              "price": 4.92,
+              "confirm": "其后3根K线收盘回升至 4.97",
+              "priority": 1
+            }
+          ],
+          "action_script": [
+            "【09:25 集合竞价】看开盘位置：低于 5.02 可挂单；高于 5.33 则当日放弃（追高不做）",
+            "【09:30-10:00】观察首 30 分钟量能：约占全天 52.1% 为常态",
+            "【触发买点】若出现「回踩支撑不破」（参考 09:45 @ 4.92）→ 买入首笔（总计划仓位 50%）",
+            "【加仓/突破】放量突破 4.97 且量能>1.3倍 → 加仓（累计不超过 80%）",
+            "【日内止损】跌破 4.84（VWAP下方2%）且15分钟不收回 → 减半仓",
+            "【最后防线】跌破日线止损 4.66 → 全部止损",
+            "【尾盘兜底】14:30-14:50 若仍在买区内且无破位 → 补齐剩余仓位",
+            "【禁止事项】不在涨停价挂单、不在 09:35 前抢单、不因盘中拉升追高"
+          ],
+          "time_slots": [
+            {
+              "slot": "09:30-10:00",
+              "vol": 154989567.0,
+              "n": 6,
+              "vol_pct": 52.1,
+              "price_chg_pct": 5.74
+            },
+            {
+              "slot": "10:00-10:30",
+              "vol": 32132275.0,
+              "n": 6,
+              "vol_pct": 10.8,
+              "price_chg_pct": 0.0
+            },
+            {
+              "slot": "10:30-11:30",
+              "vol": 13114896.0,
+              "n": 12,
+              "vol_pct": 4.4,
+              "price_chg_pct": 0.0
+            },
+            {
+              "slot": "13:00-14:00",
+              "vol": 12230794.0,
+              "n": 11,
+              "vol_pct": 4.1,
+              "price_chg_pct": 0.0
+            },
+            {
+              "slot": "14:00-15:00",
+              "vol": 82942070.0,
+              "n": 12,
+              "vol_pct": 27.9,
+              "price_chg_pct": 0.0
+            }
+          ]
+        },
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "航运",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "600026.SH",
+        "name": "中远海能",
+        "candidate_score": 4.8,
+        "candidate_reason": "首板(身位靠前)、站上MA20(趋势未破)",
+        "last_close": 22.62,
+        "buy_low": 22.85,
+        "buy_high": 23.52,
+        "stop_loss": 21.38,
+        "take_profit_1": 25.96,
+        "take_profit_2": 29.84,
+        "rr_ratio": 1.54,
+        "feasible": true,
+        "entry_trigger": "① 【半路买入】次日高开 1%~4% 且分时不破均价线 → 介入，买区 22.85~23.52；② 【回踩买入】次日回踩涨停板低位 21.7 附近不破 → 低吸；③ 【放弃】次日一字板或高开 >7% 则放弃（追高风险大）",
+        "exit_trigger": "① 触及 25.96 全部清仓；② 跌破 21.38 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（29.84 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 22.85~23.52，止损 21.38（风险 7.8%），止盈 25.96（+12.0%）",
+        "atr_pct": 4.91,
+        "is_limit_up": true,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 10.02,
+          "is_limit_up": true,
+          "risk_pct": 7.79,
+          "reward_pct": 11.97,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "★ 该股当日涨停（+10.0%）：买点设在次日溢价区 22.85~23.52，止损设在涨停板最低价 21.7 下方（打板战的固有成本）",
+          "止盈按 ATR：25.96（2.5×ATR）**一次性清仓**；第二目标 29.84（6.0×ATR）仅作参考"
+        ],
+        "intraday": {
+          "date": "20261008",
+          "vwap": 22.489,
+          "day_low": 21.7,
+          "day_high": 22.62,
+          "intraday_stop": 22.04,
+          "signals": [],
+          "action_script": [
+            "【09:25 集合竞价】看开盘位置：低于 22.85 可挂单；高于 24.23 则当日放弃（追高不做）",
+            "【09:30-10:00】观察首 30 分钟量能：约占全天 61.1% 为常态",
+            "【触发买点】未识别到明确信号，改为：价格进入 22.85~23.52 且缩量止跌时买入",
+            "【加仓/突破】放量突破 22.62 且量能>1.3倍 → 加仓（累计不超过 80%）",
+            "【日内止损】跌破 22.04（VWAP下方2%）且15分钟不收回 → 减半仓",
+            "【最后防线】跌破日线止损 21.38 → 全部止损",
+            "【尾盘兜底】14:30-14:50 若仍在买区内且无破位 → 补齐剩余仓位",
+            "【禁止事项】不在涨停价挂单、不在 09:35 前抢单、不因盘中拉升追高"
+          ],
+          "time_slots": [
+            {
+              "slot": "09:30-10:00",
+              "vol": 23626642.0,
+              "n": 6,
+              "vol_pct": 61.1,
+              "price_chg_pct": 3.1
+            },
+            {
+              "slot": "10:00-10:30",
+              "vol": 3265100.0,
+              "n": 6,
+              "vol_pct": 8.4,
+              "price_chg_pct": 0.0
+            },
+            {
+              "slot": "10:30-11:30",
+              "vol": 4365600.0,
+              "n": 12,
+              "vol_pct": 11.3,
+              "price_chg_pct": 0.0
+            },
+            {
+              "slot": "13:00-14:00",
+              "vol": 2129468.0,
+              "n": 11,
+              "vol_pct": 5.5,
+              "price_chg_pct": 0.0
+            },
+            {
+              "slot": "14:00-15:00",
+              "vol": 4832300.0,
+              "n": 12,
+              "vol_pct": 12.5,
+              "price_chg_pct": 0.0
+            }
+          ]
+        },
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "航运",
+        "theme_stage": "发酵期",
+        "route": "低吸(未涨停放量)",
+        "ts_code": "603162.SH",
+        "name": "海通发展",
+        "candidate_score": 4.9,
+        "candidate_reason": "温和放量1.4x、温和上涨、换手健康、贴近MA20(-2.8%)",
+        "last_close": 13.5,
+        "buy_low": 12.96,
+        "buy_high": 13.57,
+        "stop_loss": 7.98,
+        "take_profit_1": 18.55,
+        "take_profit_2": 21.19,
+        "rr_ratio": 1.0,
+        "feasible": false,
+        "entry_trigger": "① 回踩 12.96~13.57 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 14.52 并站稳 → 突破买入（仓位减半）",
+        "exit_trigger": "① 触及 18.55 全部清仓；② 跌破 7.98 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（21.19 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "不建议进场：止损距离 39.8% 超过 30% 风险预算",
+        "atr_pct": 6.53,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 3.53,
+          "is_limit_up": false,
+          "risk_pct": 39.84,
+          "reward_pct": 39.84,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "买点锚定于最强近端支撑：缺口下沿 @ 13.31",
+          "结构参考位「买区下沿-1ATR」= 12.08（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：18.55（6.0×ATR）**一次性清仓**；第二目标 21.19（9.0×ATR）仅作参考"
+        ],
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "drop_reason": "不建议进场：止损距离 39.8% 超过 30% 风险预算"
+      },
+      {
+        "theme": "并购重组",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "601127.SH",
+        "name": "赛力斯",
+        "candidate_score": 5.7,
+        "candidate_reason": "温和上涨、成交>20亿、换手健康、站上MA20(趋势未破)",
+        "last_close": 47.97,
+        "buy_low": 44.13,
+        "buy_high": 45.18,
+        "stop_loss": 32.75,
+        "take_profit_1": 56.56,
+        "take_profit_2": 62.52,
+        "rr_ratio": 1.0,
+        "feasible": true,
+        "entry_trigger": "① 回踩 44.13~45.18 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 48.5 并站稳 → 突破买入（仓位减半）",
+        "exit_trigger": "① 触及 56.56 全部清仓；② 跌破 32.75 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（62.52 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 44.13~45.18，止损 32.75（风险 26.7%），止盈 56.56（+26.7%）",
+        "atr_pct": 4.14,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 2.19,
+          "is_limit_up": false,
+          "risk_pct": 26.66,
+          "reward_pct": 26.66,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "买点锚定于最强近端支撑：前低 @ 44.19",
+          "结构参考位「最近前低」= 43.39（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：56.56（6.0×ATR）**一次性清仓**；第二目标 62.52（9.0×ATR）仅作参考"
+        ],
+        "intraday": {
+          "date": "20261008",
+          "vwap": 49.401,
+          "day_low": 47.55,
+          "day_high": 51.23,
+          "intraday_stop": 48.41,
+          "signals": [
+            {
+              "type": "站上VWAP回踩不破",
+              "time": "09:30",
+              "price": 49.4,
+              "confirm": "09:30 首次收盘站上 VWAP 49.4，回踩未破",
+              "priority": 2
+            }
+          ],
+          "action_script": [
+            "【09:25 集合竞价】看开盘位置：低于 44.13 可挂单；高于 46.54 则当日放弃（追高不做）",
+            "【09:30-10:00】观察首 30 分钟量能：约占全天 51.3% 为常态",
+            "【触发买点】若出现「站上VWAP回踩不破」（参考 09:30 @ 49.4）→ 买入首笔（总计划仓位 50%）",
+            "【加仓/突破】放量突破 51.23 且量能>1.3倍 → 加仓（累计不超过 80%）",
+            "【日内止损】跌破 48.41（VWAP下方2%）且15分钟不收回 → 减半仓",
+            "【最后防线】跌破日线止损 32.75 → 全部止损",
+            "【尾盘兜底】14:30-14:50 若仍在买区内且无破位 → 补齐剩余仓位",
+            "【禁止事项】不在涨停价挂单、不在 09:35 前抢单、不因盘中拉升追高"
+          ],
+          "time_slots": [
+            {
+              "slot": "09:30-10:00",
+              "vol": 27175337.0,
+              "n": 6,
+              "vol_pct": 51.3,
+              "price_chg_pct": -1.24
+            },
+            {
+              "slot": "10:00-10:30",
+              "vol": 6116510.0,
+              "n": 6,
+              "vol_pct": 11.5,
+              "price_chg_pct": -1.23
+            },
+            {
+              "slot": "10:30-11:30",
+              "vol": 6701185.0,
+              "n": 12,
+              "vol_pct": 12.6,
+              "price_chg_pct": -1.13
+            },
+            {
+              "slot": "13:00-14:00",
+              "vol": 5724458.0,
+              "n": 11,
+              "vol_pct": 10.8,
+              "price_chg_pct": -1.52
+            },
+            {
+              "slot": "14:00-15:00",
+              "vol": 6209094.0,
+              "n": 12,
+              "vol_pct": 11.7,
+              "price_chg_pct": 0.0
+            }
+          ]
+        },
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "并购重组",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "600513.SH",
+        "name": "联环药业",
+        "candidate_score": 4.8,
+        "candidate_reason": "首板(身位靠前)、站上MA20(趋势未破)",
+        "last_close": 16.6,
+        "buy_low": 16.77,
+        "buy_high": 17.23,
+        "stop_loss": 15.53,
+        "take_profit_1": 18.57,
+        "take_profit_2": 20.77,
+        "rr_ratio": 1.07,
+        "feasible": false,
+        "entry_trigger": "① 【半路买入】次日高开 1%~4% 且分时不破均价线 → 介入，买区 16.77~17.23；② 【回踩买入】次日回踩涨停板低位 15.61 附近不破 → 低吸；③ 【放弃】次日一字板或高开 >7% 则放弃（追高风险大）",
+        "exit_trigger": "① 触及 18.57 全部清仓；② 跌破 15.53 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（20.77 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "不建议进场：止盈距离仅 9.2%",
+        "atr_pct": 3.78,
+        "is_limit_up": true,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 10.01,
+          "is_limit_up": true,
+          "risk_pct": 8.65,
+          "reward_pct": 9.24,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "★ 该股当日涨停（+10.0%）：买点设在次日溢价区 16.77~17.23，止损设在涨停板最低价 15.61 下方（打板战的固有成本）",
+          "止盈按 ATR：18.57（2.5×ATR）**一次性清仓**；第二目标 20.77（6.0×ATR）仅作参考"
+        ],
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "并购重组",
+        "theme_stage": "发酵期",
+        "route": "低吸(未涨停放量)",
+        "ts_code": "000722.SZ",
+        "name": "湖南发展",
+        "candidate_score": 5.7,
+        "candidate_reason": "显著放量2.0x、温和上涨、换手健康、贴近MA20(-1.7%)",
+        "last_close": 13.55,
+        "buy_low": 13.14,
+        "buy_high": 13.62,
+        "stop_loss": 9.78,
+        "take_profit_1": 16.98,
+        "take_profit_2": 18.79,
+        "rr_ratio": 1.0,
+        "feasible": true,
+        "entry_trigger": "① 回踩 13.14~13.62 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 13.74 并站稳 → 突破买入（仓位减半）",
+        "exit_trigger": "① 触及 16.98 全部清仓；② 跌破 9.78 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（18.79 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 13.14~13.62，止损 9.78（风险 26.9%），止盈 16.98（+26.9%）",
+        "atr_pct": 4.43,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 4.23,
+          "is_limit_up": false,
+          "risk_pct": 26.91,
+          "reward_pct": 26.91,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "买点锚定于最强近端支撑：缺口下沿 @ 13.38",
+          "结构参考位「买区下沿-1ATR」= 12.54（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：16.98（6.0×ATR）**一次性清仓**；第二目标 18.79（9.0×ATR）仅作参考"
+        ],
+        "intraday": {
+          "date": "20261008",
+          "vwap": 13.479,
+          "day_low": 13.08,
+          "day_high": 13.74,
+          "intraday_stop": 13.21,
+          "signals": [
+            {
+              "type": "回踩支撑不破",
+              "time": "09:30",
+              "price": 13.1,
+              "confirm": "其后3根K线收盘回升至 13.62",
+              "priority": 1
+            },
+            {
+              "type": "站上VWAP回踩不破",
+              "time": "09:45",
+              "price": 13.48,
+              "confirm": "09:45 首次收盘站上 VWAP 13.48，回踩未破",
+              "priority": 2
+            }
+          ],
+          "action_script": [
+            "【09:25 集合竞价】看开盘位置：低于 13.14 可挂单；高于 14.03 则当日放弃（追高不做）",
+            "【09:30-10:00】观察首 30 分钟量能：约占全天 35.3% 为常态",
+            "【触发买点】若出现「回踩支撑不破」（参考 09:30 @ 13.1）→ 买入首笔（总计划仓位 50%）",
+            "【加仓/突破】放量突破 13.74 且量能>1.3倍 → 加仓（累计不超过 80%）",
+            "【日内止损】跌破 13.21（VWAP下方2%）且15分钟不收回 → 减半仓",
+            "【最后防线】跌破日线止损 9.78 → 全部止损",
+            "【尾盘兜底】14:30-14:50 若仍在买区内且无破位 → 补齐剩余仓位",
+            "【禁止事项】不在涨停价挂单、不在 09:35 前抢单、不因盘中拉升追高"
+          ],
+          "time_slots": [
+            {
+              "slot": "09:30-10:00",
+              "vol": 11836540.0,
+              "n": 6,
+              "vol_pct": 35.3,
+              "price_chg_pct": 3.74
+            },
+            {
+              "slot": "10:00-10:30",
+              "vol": 3200900.0,
+              "n": 6,
+              "vol_pct": 9.6,
+              "price_chg_pct": -0.66
+            },
+            {
+              "slot": "10:30-11:30",
+              "vol": 4899919.0,
+              "n": 12,
+              "vol_pct": 14.6,
+              "price_chg_pct": 0.59
+            },
+            {
+              "slot": "13:00-14:00",
+              "vol": 2843800.0,
+              "n": 11,
+              "vol_pct": 8.5,
+              "price_chg_pct": -0.96
+            },
+            {
+              "slot": "14:00-15:00",
+              "vol": 8459008.0,
+              "n": 12,
+              "vol_pct": 25.2,
+              "price_chg_pct": 0.0
+            }
+          ]
+        },
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "drop_reason": "同题材已确定性抽样选出 600884.SH，本只未入选（挂单池 1 只/题材，对齐回测定稿；抽样非打分）"
+      },
+      {
+        "theme": "并购重组",
+        "theme_stage": "发酵期",
+        "route": "低吸(未涨停放量)",
+        "ts_code": "603268.SH",
+        "name": "松发股份",
+        "candidate_score": 8.2,
+        "candidate_reason": "放量1.8x、尚未拉升(空间足)、成交>10亿、换手健康、站上MA20、大盘股",
+        "last_close": 218.75,
+        "buy_low": 211.16,
+        "buy_high": 219.48,
+        "stop_loss": 159.88,
+        "take_profit_1": 270.76,
+        "take_profit_2": 298.48,
+        "rr_ratio": 1.0,
+        "feasible": true,
+        "entry_trigger": "① 回踩 211.16~219.48 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 228.0 并站稳 → 突破买入（仓位减半）",
+        "exit_trigger": "① 触及 270.76 全部清仓；② 跌破 159.88 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（298.48 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 211.16~219.48，止损 159.88（风险 25.7%），止盈 270.76（+25.7%）",
+        "atr_pct": 4.22,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 177,
+          "last_pct_chg": 2.38,
+          "is_limit_up": false,
+          "risk_pct": 25.75,
+          "reward_pct": 25.75,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "买点锚定于最强近端支撑：MA5 @ 214.86",
+          "结构参考位「买区下沿-1ATR」= 201.92（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：270.76（6.0×ATR）**一次性清仓**；第二目标 298.48（9.0×ATR）仅作参考"
+        ],
+        "intraday": {
+          "date": "20261008",
+          "vwap": 221.402,
+          "day_low": 215.91,
+          "day_high": 226.29,
+          "intraday_stop": 216.97,
+          "signals": [
+            {
+              "type": "回踩支撑不破",
+              "time": "09:30",
+              "price": 217.93,
+              "confirm": "其后3根K线收盘回升至 222.33",
+              "priority": 1
+            }
+          ],
+          "action_script": [
+            "【09:25 集合竞价】看开盘位置：低于 211.16 可挂单；高于 226.06 则当日放弃（追高不做）",
+            "【09:30-10:00】观察首 30 分钟量能：约占全天 31.9% 为常态",
+            "【触发买点】若出现「回踩支撑不破」（参考 09:30 @ 217.93）→ 买入首笔（总计划仓位 50%）",
+            "【加仓/突破】放量突破 226.29 且量能>1.3倍 → 加仓（累计不超过 80%）",
+            "【日内止损】跌破 216.97（VWAP下方2%）且15分钟不收回 → 减半仓",
+            "【最后防线】跌破日线止损 159.88 → 全部止损",
+            "【尾盘兜底】14:30-14:50 若仍在买区内且无破位 → 补齐剩余仓位",
+            "【禁止事项】不在涨停价挂单、不在 09:35 前抢单、不因盘中拉升追高"
+          ],
+          "time_slots": [
+            {
+              "slot": "09:30-10:00",
+              "vol": 2712245.0,
+              "n": 6,
+              "vol_pct": 31.9,
+              "price_chg_pct": 2.33
+            },
+            {
+              "slot": "10:00-10:30",
+              "vol": 914142.0,
+              "n": 6,
+              "vol_pct": 10.7,
+              "price_chg_pct": 1.03
+            },
+            {
+              "slot": "10:30-11:30",
+              "vol": 1471393.0,
+              "n": 12,
+              "vol_pct": 17.3,
+              "price_chg_pct": -1.54
+            },
+            {
+              "slot": "13:00-14:00",
+              "vol": 1770723.0,
+              "n": 11,
+              "vol_pct": 20.8,
+              "price_chg_pct": -2.14
+            },
+            {
+              "slot": "14:00-15:00",
+              "vol": 1428293.0,
+              "n": 12,
+              "vol_pct": 16.8,
+              "price_chg_pct": 0.72
+            }
+          ]
+        },
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "drop_reason": "同题材已确定性抽样选出 600884.SH，本只未入选（挂单池 1 只/题材，对齐回测定稿；抽样非打分）"
+      }
+    ],
+    "themes": [
+      {
+        "theme": "房地产",
+        "stage_cn": "启动期",
+        "buy_allowed": true,
+        "limit_count": 1,
+        "max_boards": 2,
+        "vol_ratio": 1.57,
+        "n_picks": 5,
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_count": 1,
+        "news_strong": 0,
+        "news_labels": [
+          "购房贴息"
+        ],
+        "news_samples": [
+          "【杭州购房贴息落地，新市民尝“新政红利”】从前期市场基础来看，政策红利覆盖范围可"
+        ],
+        "n_cand": 2,
+        "n_pool": 1,
+        "n_selected": 1,
+        "selected_codes": [
+          "600094.SH"
+        ]
+      },
+      {
+        "theme": "新能源汽车",
+        "stage_cn": "加速期",
+        "buy_allowed": false,
+        "limit_count": 9,
+        "max_boards": 3,
+        "vol_ratio": 0.86,
+        "n_picks": 0,
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_count": 1,
+        "news_strong": 0,
+        "news_labels": [
+          "新能源车电池"
+        ],
+        "news_samples": [
+          "【国庆假期车市门店客流回升 “试驾车基本全天约满”】国庆假期，车市迎来传统“金九"
+        ],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "证券",
+        "stage_cn": "退潮期",
+        "buy_allowed": false,
+        "limit_count": 0,
+        "max_boards": 0,
+        "vol_ratio": 0.65,
+        "n_picks": 0,
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_count": 1,
+        "news_strong": 0,
+        "news_labels": [
+          "货币宽松"
+        ],
+        "news_samples": [
+          "【受大选首轮结果提振 巴西股市单日吸纳创纪录20亿美元外资净流入】由于市场愈发冀"
+        ],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "锂电池",
+        "stage_cn": "加速期",
+        "buy_allowed": false,
+        "limit_count": 2,
+        "max_boards": 4,
+        "vol_ratio": 1.16,
+        "n_picks": 0,
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_count": 0,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "航运",
+        "stage_cn": "发酵期",
+        "buy_allowed": true,
+        "limit_count": 2,
+        "max_boards": 1,
+        "vol_ratio": 0.7,
+        "n_picks": 4,
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_count": 0,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [],
+        "n_cand": 1,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "并购重组",
+        "stage_cn": "发酵期",
+        "buy_allowed": true,
+        "limit_count": 5,
+        "max_boards": 3,
+        "vol_ratio": 0.55,
+        "n_picks": 5,
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_count": 0,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [],
+        "n_cand": 3,
+        "n_pool": 3,
+        "n_selected": 1,
+        "selected_codes": [
+          "600884.SH"
+        ]
+      },
+      {
+        "theme": "机器人概念",
+        "stage_cn": "分歧期",
+        "buy_allowed": false,
+        "limit_count": 4,
+        "max_boards": 4,
+        "vol_ratio": 0.87,
+        "n_picks": 0,
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_count": 0,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "固态电池",
+        "stage_cn": "加速期",
+        "buy_allowed": false,
+        "limit_count": 8,
+        "max_boards": 3,
+        "vol_ratio": 0.94,
+        "n_picks": 0,
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_count": 0,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      }
+    ],
+    "sampling": {
+      "per_theme": 1,
+      "include_strong": false,
+      "pool_route": "低吸(未涨停放量)",
+      "selection": "stable_sample",
+      "score_used_for_selection": false,
+      "n_rows": 2,
+      "n_themes_with_pool": 2,
+      "n_picks_missing_route": 0,
+      "backtest_ref": "backtest_plan_portfolio.build_plans(per_theme=1)"
+    }
+  },
+  "budget": {
+    "per_pos_cap_pct": 5.0,
+    "n_candidates": 2,
+    "max_pos": 10,
+    "cap_pct": 50.0,
+    "over_max_pos": false,
+    "keep_n": 2,
+    "drop_n": 0,
+    "keep_codes": [
+      "600884.SH",
+      "600094.SH"
+    ],
+    "drop_codes": [],
+    "total_target_w_pct": 8.68,
+    "keep_target_w_pct": 8.68,
+    "over_cap_pct": false,
+    "capital_considered": false
+  },
+  "input_fingerprint": "60666129a0c28daa21cb8d40fed623457c574628",
+  "input_sources": {
+    "ladder": "8d6849526a2f",
+    "theme_pick": "69ef1cb0e88a",
+    "news": "bb43cfc54e8f",
+    "member_snapshot": "MISSING"
+  },
+  "input_knobs": {
+    "env_policy": "attack:20x100/defend:10x50/neutral:14x70",
+    "env_stale_max_days": 15,
+    "exit_rule": "tp1_full",
+    "holiday_gap_days": 5,
+    "include_strong": false,
+    "live_geom": "tp6/stop6·120日",
+    "per_theme": 1,
+    "risk_per_trade_pct": 1.0
+  },
+  "delivered_at": "2026-10-09T09:04:26",
+  "restatements": 0,
+  "generated_at": "2026-10-09T09:04:26"
+}

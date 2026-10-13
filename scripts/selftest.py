@@ -174,10 +174,22 @@ def _optimization_checks() -> None:
         and not DH._covers([], "20260101", "20260102"))
 
     # 题材上下文：主板过滤 / ST 过滤 / limit_times 的 NaN 兜底 / 进程内缓存
+    # ★ 2026-10-13：桩数据补上 `exchange` / `list_date`，并**故意放一个港股同名指数**
+    #   —— 复现并锁死「海外指数不得击败 A 股候选」这条修复（原 bug：
+    #   电气设备命中 HK 871011.TI、电子商务命中 HK 875122.TI）。
     class FakePro:
         def ths_index(self):
-            return pd.DataFrame([{"ts_code": "885001.TI", "name": "测试题材",
-                                  "count": 4, "type": "N"}])
+            return pd.DataFrame([
+                {"ts_code": "875001.TI", "name": "测试题材", "count": 9,
+                 "type": "N", "exchange": "HK", "list_date": "20200101"},
+                {"ts_code": "885001.TI", "name": "测试题材", "count": 4,
+                 "type": "N", "exchange": "A", "list_date": "20200101"},
+            ])
+
+        def ths_daily(self, ts_code=None, start_date=None, end_date=None):
+            # 新鲜：最新交易日 == 目标日 ⇒ 通过新鲜度闸门
+            return pd.DataFrame([{"trade_date": "20260929", "close": 10.0,
+                                  "vol": 100.0}])
 
         def ths_member(self, ts_code=None):
             return pd.DataFrame({"con_code": ["600001.SH", "000001.SZ",
@@ -207,9 +219,13 @@ def _optimization_checks() -> None:
         def stock_st(self, trade_date=None):
             return pd.DataFrame({"ts_code": ["600002.SH"]})
 
+    from quant.ths_concept.catalog import clear_cache as _clear_cat
+    _clear_cat()
     TC.clear_cache()
     fp = FakePro()
     ctx = TC.build(fp, "测试题材", "20260929")
+    chk("★题材指数只取 A 股（港股同名不得胜出）",
+        ctx.ths_code == "885001.TI", f"实际={ctx.ths_code}")
     chk("题材上下文剔除创业板与 ST",
         sorted(ctx.m["ts_code"]) == ["000001.SZ", "600001.SH"], list(ctx.m["ts_code"]))
     chk("题材上下文保留全量成分股用于相关性守卫", len(ctx.members) == 4)
@@ -217,12 +233,18 @@ def _optimization_checks() -> None:
     chk("题材上下文进程内缓存命中", TC.build(fp, "测试题材", "20260929") is ctx)
     chk("名称/行业映射可用",
         ctx.name_of("600001.SH") == "甲" and ctx.industry_of("000001.SZ") == "银行")
+    _clear_cat()
     TC.clear_cache()
     # 未匹配题材要有明确错误码，供各调用方映射成自己的文案
     fp2 = FakePro()
-    fp2.ths_index = lambda: pd.DataFrame([{"ts_code": "885999.TI", "name": "别的",
-                                           "count": 3, "type": "N"}])
+    fp2.ths_index = lambda: pd.DataFrame(
+        [{"ts_code": "885999.TI", "name": "别的", "count": 3, "type": "N",
+          "exchange": "A", "list_date": "20200101"}])
     chk("题材未匹配 -> no_index", TC.build(fp2, "测试题材", "20260929").error == "no_index")
+    chk("★题材未匹配时带出原因（不再静默作废）",
+        bool(TC.build(fp2, "测试题材", "20260929").error_detail),
+        TC.build(fp2, "测试题材", "20260929").error_detail)
+    _clear_cat()
     TC.clear_cache()
 
 
@@ -1820,6 +1842,10 @@ def _audit_round3_checks() -> None:
         "scripts/backtest_portfolio.py": "20240101",
         # 「鹊桥相会」实证的研究窗口起点（固定研究参数；--end 已改为动态解析）
         "scripts/backtest_queqiao.py": "20240102",
+        # 题材来源 A/B（2026-10-13）的研究窗口起点（固定研究参数；--end 已动态解析）
+        "scripts/backtest_theme_source.py": "20240102",
+        # 题材池几何敏感性（2026-10-13）的研究窗口起点（固定研究参数；--end 已动态解析）
+        "scripts/backtest_theme_geometry.py": "20240102",
         "scripts/dynamic_position.py": "20240101",
         "scripts/optimize_buy_zone.py": "20240101",
         "scripts/optimize_main_path.py": "20240101",
@@ -2889,7 +2915,7 @@ def _r6_fix_checks() -> None:
     chk("★P2-H 全仓 `except Exception: pass` 清零（只豁免 2 个测试用文件）",
         not _silent, ";".join(_silent[:5]))
     _fb = [f for f in ("quant/gate/ma_timing.py", "quant/limit_up/stage.py",
-                       "scripts/backfill_news.py")
+                       "quant/limit_up/theme_ctx.py", "scripts/backfill_news.py")
            if "_FALLBACKS" not in (ROOT / f).read_text(encoding="utf-8")]
     chk("★P2-H 三处降级都带 `_FALLBACKS` 计数（可事后归因）", not _fb, ";".join(_fb))
 
@@ -3640,6 +3666,104 @@ def _smoke_theme_label_checks() -> None:
         and all_theme_parts_buyable(None, _T) is False)
 
 
+def _label_audit_checks() -> None:
+    """★ 股票标签来源审计（2026-10-13）的结构、现算一致性与**防粉饰**断言。
+
+    为什么锁这几条：
+      · 用户诉求是「统一采用同花顺题材概念标签、一股多标签」。这个诉求里**混着三件
+        性质完全不同的事**：名字解析（bug 修复）、题材池来源（已回测·无增量）、
+        标签值多值化（**路由键改动**）。报告若把它们混为一谈，就会把「没证据的大改」
+        包装成「本该做的小修」⇒ 必须锁住「三层次分开」这条表述（纪律 20）。
+      · 「取消冻结期」最容易被误读成「随便改」⇒ 必须锁「取消冻结期 ≠ 取消取证」。
+      · 审计数字必须**现算**（纪律 20）：这里做**行为断言**，从同一份快照重算一遍
+        标签分布，与报告产物逐项比对 —— 不锁写法，只锁「算出来的对得上」。
+    ★ 纪律 32：只锁结构与必需文案，不锁随日期 / 快照变化的数字。
+    """
+    _root = Path(__file__).resolve().parent.parent
+    _sc = _root / "scripts" / "audit_label_sources.py"
+    _js = _root / "data" / "backtest" / "label_audit.json"
+
+    chk("★标签审计·脚本存在", _sc.exists())
+    chk("★标签审计·产物 JSON 存在", _js.exists())
+    if not (_sc.exists() and _js.exists()):
+        return
+
+    import json as _json
+    _d = _json.loads(_js.read_text(encoding="utf-8"))
+    _base = str(_d.get("base") or "")
+    _ht = _root / "reports" / f"label-audit-{_base}.html"
+    chk("★标签审计·报告交付件存在（HTML）", _ht.exists())
+    chk("★标签审计·基准日为 8 位日期（动态解析，纪律 13）",
+        len(_base) == 8 and _base.isdigit(), _base)
+
+    # ── A. 结构：五套体系 + 冲突清单 ──
+    chk("★标签审计·盘点 5 套标签体系", len(_d.get("systems") or []) == 5,
+        str(len(_d.get("systems") or [])))
+    chk("★标签审计·冲突清单 ≥4 条且有严重度",
+        len(_d.get("conflicts") or []) >= 4
+        and all(c.get("severity") in ("高", "中", "低")
+                for c in _d["conflicts"]))
+    _ids = {s.get("id") for s in (_d.get("systems") or [])}
+    chk("★标签审计·覆盖 kpl / 行业 / 消息词典 / 同花顺指数 / 新增信息层",
+        {"kpl_theme", "ts_industry", "news_dict",
+         "ths_index_member", "ths_concept_registry"} <= _ids, sorted(_ids))
+
+    # ── B. ★ 现算一致性（纪律 20）：从同一快照重算，必须逐项对得上 ──
+    _snap_rel = (_d.get("inputs") or {}).get("member_snapshot")
+    if _snap_rel:
+        _sp = Path(_snap_rel)
+        if not _sp.exists():
+            _sp = _root / _snap_rel
+        if _sp.exists():
+            _snap = _json.loads(_sp.read_text(encoding="utf-8"))
+            _cnt: dict[str, int] = {}
+            for _n, _v in (_snap.get("themes") or {}).items():
+                for _c in (_v.get("members") or []):
+                    _cnt[_c] = _cnt.get(_c, 0) + 1
+            _n = len(_cnt)
+            _vals = sorted(_cnt.values(), reverse=True)
+            _recomputed = {
+                "n_stocks": _n,
+                "n_edges": sum(_vals),
+                "max_labels": _vals[0] if _vals else 0,
+                "only_one_pct": (round(100.0 * list(_vals).count(1) / _n, 1)
+                                 if _n else 0.0),
+            }
+            _ml = _d.get("multilabel") or {}
+            _ok = all(_ml.get(k) == v for k, v in _recomputed.items())
+            chk("★标签审计·多标签分布可从快照**逐项重算**（纪律 20：数字现算）",
+                _ok, f"重算 {_recomputed} vs 产物 "
+                     f"{ {k: _ml.get(k) for k in _recomputed} }")
+        else:
+            chk("★标签审计·快照可定位（现算一致性的前提）", False, str(_sp))
+
+    if not _ht.exists():
+        return
+    _h = _ht.read_text(encoding="utf-8")
+
+    # ── C. ★ 三层次必须分开讲（否则会把「无证据的大改」包装成「小修」） ──
+    chk("★标签审计·报告区分「名字解析 / 题材池来源 / 标签值」三层次",
+        "名字解析" in _h and "题材池" in _h and "路由键" in _h)
+    chk("★标签审计·报告写明「换题材池无增量证据」",
+        "无增量证据" in _h or "没有增量证据" in _h)
+    chk("★标签审计·报告写明多标签属路由键改动、须先回测",
+        "路由键" in _h and ("须先回测" in _h or "先回测" in _h))
+    chk("★标签审计·报告写明「取消冻结期 ≠ 取消取证」",
+        "取消冻结期 ≠ 取消取证" in _h or "取消冻结期≠取消取证" in _h)
+    chk("★标签审计·报告写明同花顺概念无 PIT（纪律 16）",
+        "in_date" in _h and "前视" in _h)
+    chk("★标签审计·报告写明 kpl 复合题材被塌成单值（含分隔符不一致）",
+        "死代码" in _h or "死分支" in _h)
+    chk("★标签审计·报告含「已知局限」章节", "已知局限" in _h)
+    chk("★标签审计·报告含免责声明", "不构成投资建议" in _h)
+
+    # ── D. ★ 防粉饰（纪律 20）：不得把未验证的更优写成已验证 ──
+    _wash = [w for w in ("多标签更优", "同花顺体系更优", "建议直接改路由键",
+                         "多标签已被验证", "已证明多标签", "同花顺标签提升收益")
+             if w in _h]
+    chk("★标签审计·报告不得出现粉饰性措辞", not _wash, _wash)
+
+
 def _short_horizon_checks() -> None:
     import unittest
     from tests import test_short_horizon
@@ -3667,7 +3791,7 @@ def main() -> int:
                _horizon_study_checks, _feasible_gate_checks,
                _sample_ledger_checks, _queqiao_checks,
                _queqiao_intraday_checks, _smoke_theme_label_checks,
-               _short_horizon_checks):
+               _label_audit_checks, _short_horizon_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

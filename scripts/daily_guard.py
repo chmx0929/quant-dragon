@@ -117,6 +117,14 @@ _STATUS_CN = {"ok": "成功", "fail": "失败", "skip": "跳过（已说明原�
 #:   ⇒ 20 笔约需 4~5 个月。够长到能看出「实盘是否与回测同向」，
 #:   又不至于长到让监控与修 bug 都被迫停摆。可按用户风险偏好调整。
 SAMPLE_TARGET = 20
+
+#: ★★ 冻结期的**政策开关**（2026-10-13）：用户明确指示「取消纪律 31（=本项目的策略冻结期），
+#:   冻结期内可以动」⇒ 置 True。**这与「样本进度」是两回事**：
+#:   · `SAMPLE_TARGET` / `sample_progress()` 仍照旧输出（它决定「改进结论有多可信」）；
+#:   · `FREEZE_LIFTED` 只决定「允不允许改策略参数」。
+#:   ⚠️ 取消冻结 ≠ 取消取证：任何参数偏离默认仍须先回测证明正增量 + 交代代价（纪律 17/18/29）。
+FREEZE_LIFTED = True
+FREEZE_LIFTED_NOTE = "冻结已由用户取消(2026-10-13)⇒允许改参数，但须先回测证明正增量"
 #: 结算文件（读每日已平仓笔数，用于样本进度）
 SETTLE_FILE = DATA_DIR / "live" / "settlement.jsonl"
 
@@ -477,8 +485,12 @@ def main() -> int:
         _sp = info.get("sample") or {}
         _ix_txt = ("清单与代码一致" if _ix.get("in_sync")
                    else ("清单校验失败" if _ix.get("error") else "清单陈旧"))
-        _freeze_txt = (f"策略冻结期：实盘样本 {_sp.get('n_closed')}/{_sp.get('target')}"
-                       f"（{'仍冻结，只做工程与监控改动' if _sp.get('frozen') else '已达标，可评估策略改动'}）")
+        # ★ 2026-10-13：「冻结期的**政策**」与「样本进度」是两回事。
+        #   政策已由用户明确取消（见 MEMORY 纪律 29）⇒ 不再用样本数自动推导「不许改参数」。
+        #   样本进度照旧输出（它仍是判断改进可信度的关键信息）。
+        _st = (FREEZE_LIFTED_NOTE if FREEZE_LIFTED
+               else ("仍冻结，只做工程与监控改动" if _sp.get("frozen") else "已达标，可评估策略改动"))
+        _freeze_txt = (f"策略冻结：实盘样本 {_sp.get('n_closed')}/{_sp.get('target')}（{_st}）")
         print(f"[guard] ✓ 本轮健康（{info['n_steps']} 步全非 fail，无漏跑；"
               f"距上次健康运行 {info['silence_hours']}h；"
               f"冻结产物 {_fz.get('n_freeze_files', '?')} 个 / 漂移 {_fz.get('n_drifted', '?')} 个；"

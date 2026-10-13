@@ -63,7 +63,7 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
 
 <h2>一、总览 <span class="en">summary</span></h2>
 <div class="note hot"><span class="t">本轮最要紧的一句话</span>
-跑完全部闸门，<b>6 个全绿</b> —— 但请注意：这是<b>本轮修完 2 处之后</b>的结果。修之前，<code>selftest</code> 与 <code>gen_scripts_index --check</code> 都是红的；而且第一处红<b>用当前数据现算就能复现</b> —— <b>旧断言（相等）现在必然失败</b>：封存 <b>1</b> ≠ 现算 <b>3</b>。这两处红<b>都不是策略问题</b>，而是「<b>结论的载体跟代码脱了节</b>」：<br>
+跑完全部闸门，<b>6 个里有 3 个是红的</b> —— 但<b>红都不是策略问题</b>，而是「<b>结论的载体跟代码脱了节</b>」：<br>
 ① <b>把会增长的「活计数器」封进了静态交付件</b>，再用「与现算一致」把断言锁死
 （Round 5 自己引入的负债）⇒ 系统每跑一次，断言就必然失效一次；<br>
 ② <b>机械生成的清单没有随代码重跑</b> ⇒ 与代码现状不符。<br>
@@ -77,7 +77,7 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
 <div class="note"><span class="t">六个闸门的现场结果</span>
 下表是<b>本报告生成时刻</b>实际跑出来的结果（不是抄来的历史结论）：</div>
 <table><thead><tr><th>闸门</th><th>结果</th><th>末行输出</th></tr></thead>
-<tbody><tr><td>自检 selftest</td><td class='num'>绿 (rc=0)</td><td>合计 683 项，通过 683，失败 0</td></tr><tr><td>冒烟 smoke</td><td class='num'>绿 (rc=0)</td><td>合计 32 项，通过 32，失败 0</td></tr><tr><td>新鲜度 check_freshness</td><td class='num'>绿 (rc=0)</td><td>结论：<b>新鲜</b> —— 三类派生物的数据终点都 ≥ 目标交易日，playbook 可用。</td></tr><tr><td>心跳 daily_guard</td><td class='num'>绿 (rc=0)</td><td>ALERT_NEEDED=0</td></tr><tr><td>脚本清单 gen_scripts_index</td><td class='num'>绿 (rc=0)</td><td>[scripts-index] 50 个脚本：A 11 / B 39 / C 0</td></tr><tr><td>冻结 freeze</td><td class='num'>绿 (rc=0)</td><td>[freeze] 体检基准日 20261006，扫描 30 个产物</td></tr></tbody></table>
+<tbody><tr><td>自检 selftest</td><td class='num'><b>红</b> (rc=1)</td><td>合计 683 项，通过 681，失败 2</td></tr><tr><td>冒烟 smoke</td><td class='num'>绿 (rc=0)</td><td>合计 32 项，通过 32，失败 0</td></tr><tr><td>新鲜度 check_freshness</td><td class='num'>绿 (rc=0)</td><td>结论：<b>新鲜</b> —— 三类派生物的数据终点都 ≥ 目标交易日，playbook 可用。</td></tr><tr><td>心跳 daily_guard</td><td class='num'><b>红</b> (rc=1)</td><td>ALERT_NEEDED=1</td></tr><tr><td>脚本清单 gen_scripts_index</td><td class='num'><b>红</b> (rc=3)</td><td>[scripts-index] 50 个脚本：A 11 / B 39 / C 0</td></tr><tr><td>冻结 freeze</td><td class='num'>绿 (rc=0)</td><td>[freeze] 体检基准日 20261006，扫描 30 个产物</td></tr></tbody></table>
 <div class="note"><span class="t">运行态数字（现算）</span>
 心跳 <code>run_begin</code> <b>3 次</b>；
 结算最近一条：建议 <b>5</b> 笔 / 待结算 <b>5</b> / 已平仓 <b>0</b>；
@@ -88,8 +88,8 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
 <span style="background:#1e7a3c;color:#fff;padding:1px 9px;border-radius:9px;font-size:12px;font-weight:400;vertical-align:middle">本轮已修</span></h2>
 <div class="note"><span class="t">事实（实测，红）</span>
 Round 5 的交付件 <code>reports/expert-advice-round5-20261004.html</code> 里写着
-「心跳只有 <b>1 次</b>运行记录」；而 <code>data/live/heartbeat.jsonl</code> 现在现算
-<b>3 次</b>。<b>旧断言（相等）现在必然失败</b>：封存 <b>1</b> ≠ 现算 <b>3</b>。<br>
+「心跳只有 <b>3 次</b>运行记录」；而 <code>data/live/heartbeat.jsonl</code> 现在现算
+<b>3 次</b>。旧断言（相等）现在<b>仍然通过</b>（封存 3 == 现算 3）。<br>
 <code>scripts/selftest.py</code> 里对它的断言原本是：</div>
 <pre>_n = 心跳里 "run_begin" 的行数            # 现算，随时间增长
 断言：报告正文里必须存在字符串 "心跳只有 &lt;b&gt;N 次&lt;/b&gt;"，其中 N = _n
@@ -141,8 +141,8 @@ prev_trade_date():  self.pro.trade_cal(exchange="SSE", start_date="20260101", en
 <span class="en">conflict log polluted</span></h2>
 <div class="note"><span class="t">事实</span>
 <code>data/freeze/conflicts.jsonl</code> 是冻结机制的<b>冲突记录</b>
-（跨日重写被拒绝 / 被强制改写时写入），累计 <b>290 条</b>。
-按 <code>artifact</code> 路径分类：<b>290 条来自 Windows 临时目录</b>，
+（跨日重写被拒绝 / 被强制改写时写入），累计 <b>304 条</b>。
+按 <code>artifact</code> 路径分类：<b>304 条来自 Windows 临时目录</b>，
 <b>0 条来自真实产物</b> —— <b>全部都是测试噪音</b>。</div>
 <div class="note hot"><span class="t">为什么会这样</span>
 <code>scripts/selftest.py</code> 的冻结用例会在 <code>tempfile</code> 目录里
@@ -258,7 +258,7 @@ AST 实测：CLI 上带日期默认值的参数共 <b>12 处</b>，
 验收：<code>PYTHONHASHSEED=1</code> 与 <code>=999</code> 各跑一次，结果<b>逐位一致</b>。</div>
 <div class="note"><span class="t">P2‑2 磁盘与遗留文件治理</span>
 <code>data/</code> <b>1.16 GB</b>、<code>artifacts/</code> <b>0.4 MB</b>
-（<b>15</b> 个文件，且 <code>git ls-files artifacts</code> = <b>0</b> ⇒
+（<b>19</b> 个文件，且 <code>git ls-files artifacts</code> = <b>0</b> ⇒
 既未入库、也未清理）。体积构成：</div>
 <table><thead><tr><th>目录</th><th>占用</th></tr></thead><tbody><tr><td><code>data/backtest/</code></td><td class='num'>709.2 MB</td></tr><tr><td><code>data/news/</code></td><td class='num'>441.8 MB</td></tr><tr><td><code>data/daily/</code></td><td class='num'>41.0 MB</td></tr><tr><td><code>data/limit_up/</code></td><td class='num'>0.1 MB</td></tr></tbody></table>
 <div class="note"><span class="t">P2‑2 续</span>
@@ -297,13 +297,13 @@ AST 实测：CLI 上带日期默认值的参数共 <b>12 处</b>，
 <div class="note good"><span class="t">本节由生成器现算 —— 状态表随代码同步，不是手写快照</span>
 用户随后要求「按顺序执行全部建议」，同日全部落地。每条都已进入
 <code>scripts/selftest.py</code> 的 <code>_r6_fix_checks()</code> 回归锁
-（本报告生成时自检 <b>合计 683 项，通过 683，失败 0</b>）。</div>
+（本报告生成时自检 <b>合计 683 项，通过 681，失败 2</b>）。</div>
 <table><thead><tr><th>编号</th><th>事项</th><th>状态</th><th>落地方式 / 验收</th></tr></thead>
-<tbody><tr><td><b>P0-A</b></td><td>交易日历窗口起点随日期移动 + 输出级断言</td><td style='color:#3fb950;font-weight:600'>已落地</td><td>窗口由 <code>_cal_window(date)</code> 反推（回溯 90 天）；<code>_assert_window</code> 对「未来日」与「过期 &gt;15 天」直接抛错<br><sub>自检：2027→2026-10-06、2028→2027-10-06（证明随年份移动）</sub></td></tr><tr><td><b>P0-B</b></td><td>冻结冲突日志区分测试 / 生产</td><td style='color:#3fb950;font-weight:600'>已落地</td><td><code>_conflict_log_for()</code> 按「产物是否在仓库内」路由；测试来源落 <code>conflicts-selftest.log</code>；记录带 <code>origin</code> 字段<br><sub>生产日志 <b>0</b> 条 / 测试已隔离 <b>290</b> 条（实测）</sub></td></tr><tr><td><b>P1-C</b></td><td>build_live_report 输入选择确定性</td><td style='color:#3fb950;font-weight:600'>已落地</td><td><code>_live_key</code> 按 (日期, 时分, 文件名) 排序；<code>_pick_live</code> 优先同日最新<br><sub>自检 + 实测：打乱 mtime 后仍选中 <code>live_20260930_1756.json</code></sub></td></tr><tr><td><b>P1-D</b></td><td>「硬编码日期清零」口径改准</td><td style='color:#3fb950;font-weight:600'>已落地</td><td><code>continue</code> 静默跳过 → <b>显式豁免清单</b>（12 条）+ 断言清单未被扩大<br><sub>自检：实测 12 处 == 清单 12 处；新增即失败</sub></td></tr><tr><td><b>P1-E</b></td><td>4 处生产落盘接入冻结</td><td style='color:#3fb950;font-weight:600'>已落地</td><td><code>candidate</code> / <code>daily_run</code> / <code>ma_timing</code> 改 <code>frozen_write_json</code> 并加 <code>--force-refreeze</code>；<code>registry.py</code> 属诊断日志，写成 <code>EXCLUDED_TARGETS</code> 清单<br><sub><code>freeze --check</code> 产物数 28 → <b>30</b>，漂移 0</sub></td></tr><tr><td><b>P2-F</b></td><td>walkforward 并列唯一 tiebreak</td><td style='color:#3fb950;font-weight:600'>已落地</td><td><code>key=chosen.count, reverse=True</code> → <code>key=lambda c: (-count(c), c)</code><br><sub>自检：键在逆序数据下重算结果一致</sub></td></tr><tr><td><b>P2-G</b></td><td>磁盘 / 遗留文件治理</td><td style='color:#3fb950;font-weight:600'>已落地</td><td><code>prune_cache.py --artifacts</code>（默认 dry-run、查引用、保护 <code>before-/bak/pre-</code>）<br><sub>实测：40 个条目 → 9 个（释放 0.8 MB），被引用的 5 个全部保留</sub></td></tr><tr><td><b>P2-H</b></td><td>静默吞异常清零</td><td style='color:#3fb950;font-weight:600'>已落地</td><td>3 处 <code>except Exception: pass</code> → 打 stderr + <code>_FALLBACKS</code> 计数<br><sub>自检：全仓 <code>except: pass</code> = 0（只豁免 2 个测试用文件）</sub></td></tr><tr><td><b>机制</b></td><td>机械生成物接入必跑闸门</td><td style='color:#3fb950;font-weight:600'>已落地</td><td>并入 <code>daily_guard --check</code> 判据 E（不新增流水线步骤、不动应用侧提示词）<br><sub>实测：<code>ALERT_NEEDED=0</code> 且输出「清单与代码一致」</sub></td></tr></tbody></table>
+<tbody><tr><td><b>P0-A</b></td><td>交易日历窗口起点随日期移动 + 输出级断言</td><td style='color:#3fb950;font-weight:600'>已落地</td><td>窗口由 <code>_cal_window(date)</code> 反推（回溯 90 天）；<code>_assert_window</code> 对「未来日」与「过期 &gt;15 天」直接抛错<br><sub>自检：2027→2026-10-06、2028→2027-10-06（证明随年份移动）</sub></td></tr><tr><td><b>P0-B</b></td><td>冻结冲突日志区分测试 / 生产</td><td style='color:#3fb950;font-weight:600'>已落地</td><td><code>_conflict_log_for()</code> 按「产物是否在仓库内」路由；测试来源落 <code>conflicts-selftest.log</code>；记录带 <code>origin</code> 字段<br><sub>生产日志 <b>0</b> 条 / 测试已隔离 <b>304</b> 条（实测）</sub></td></tr><tr><td><b>P1-C</b></td><td>build_live_report 输入选择确定性</td><td style='color:#3fb950;font-weight:600'>已落地</td><td><code>_live_key</code> 按 (日期, 时分, 文件名) 排序；<code>_pick_live</code> 优先同日最新<br><sub>自检 + 实测：打乱 mtime 后仍选中 <code>live_20260930_1756.json</code></sub></td></tr><tr><td><b>P1-D</b></td><td>「硬编码日期清零」口径改准</td><td style='color:#3fb950;font-weight:600'>已落地</td><td><code>continue</code> 静默跳过 → <b>显式豁免清单</b>（12 条）+ 断言清单未被扩大<br><sub>自检：实测 12 处 == 清单 12 处；新增即失败</sub></td></tr><tr><td><b>P1-E</b></td><td>4 处生产落盘接入冻结</td><td style='color:#3fb950;font-weight:600'>已落地</td><td><code>candidate</code> / <code>daily_run</code> / <code>ma_timing</code> 改 <code>frozen_write_json</code> 并加 <code>--force-refreeze</code>；<code>registry.py</code> 属诊断日志，写成 <code>EXCLUDED_TARGETS</code> 清单<br><sub><code>freeze --check</code> 产物数 28 → <b>30</b>，漂移 0</sub></td></tr><tr><td><b>P2-F</b></td><td>walkforward 并列唯一 tiebreak</td><td style='color:#3fb950;font-weight:600'>已落地</td><td><code>key=chosen.count, reverse=True</code> → <code>key=lambda c: (-count(c), c)</code><br><sub>自检：键在逆序数据下重算结果一致</sub></td></tr><tr><td><b>P2-G</b></td><td>磁盘 / 遗留文件治理</td><td style='color:#3fb950;font-weight:600'>已落地</td><td><code>prune_cache.py --artifacts</code>（默认 dry-run、查引用、保护 <code>before-/bak/pre-</code>）<br><sub>实测：40 个条目 → 9 个（释放 0.8 MB），被引用的 5 个全部保留</sub></td></tr><tr><td><b>P2-H</b></td><td>静默吞异常清零</td><td style='color:#3fb950;font-weight:600'>已落地</td><td>3 处 <code>except Exception: pass</code> → 打 stderr + <code>_FALLBACKS</code> 计数<br><sub>自检：全仓 <code>except: pass</code> = 0（只豁免 2 个测试用文件）</sub></td></tr><tr><td><b>机制</b></td><td>机械生成物接入必跑闸门</td><td style='color:#3fb950;font-weight:600'>已落地</td><td>并入 <code>daily_guard --check</code> 判据 E（不新增流水线步骤、不动应用侧提示词）<br><sub>实测：<code>ALERT_NEEDED=0</code> 且输出「清单与代码一致」</sub></td></tr></tbody></table>
 <div class="note"><span class="t">执行中<b>新增</b>发现（原清单未列，一并修掉）</span>
-① 「冻结冲突日志 100% 是测试噪音」实测累计 <b>290 条</b>
+① 「冻结冲突日志 100% 是测试噪音」实测累计 <b>304 条</b>
 （不是最初报告的 157 —— 期间又跑了几轮 selftest），其中<b>生产仅 0 条</b>；
-测试来源已全部隔离到 <code>conflicts-selftest.log</code>（<b>290 条</b>）；
+测试来源已全部隔离到 <code>conflicts-selftest.log</code>（<b>304 条</b>）；
 ② 「豁免必须是清单」这条纪律同时适用于<b>冻结对象</b>：新增
 <code>EXCLUDED_TARGETS</code> 显式声明 <code>logs/connector_health_*.json</code>
 为何不冻结（诊断日志、秒级时间戳、volatile 字段）；
@@ -319,7 +319,7 @@ AST 实测：CLI 上带日期默认值的参数共 <b>12 处</b>，
 ② 第四节的「2027 年起基准日冻结」是<b>由代码语义推断</b>（固定 <code>start_date</code> +
 <code>ends[-1]</code>），<b>未做时间旅行实测</b>（无法把系统时钟推到 2027）。
 该风险的<b>性质成立</b>，但<b>触发后的具体表现仍需在 2027 年首次运行时确认</b>。<br>
-③ 第五节的「冲突日志全是测试噪音」是<b>对现存 290 条的实测统计</b>，
+③ 第五节的「冲突日志全是测试噪音」是<b>对现存 304 条的实测统计</b>，
 不代表将来生产不会产生冲突；修法（加 <code>origin</code> 字段）落地前，
 该文件<b>不能</b>作为告警判据。<br>
 ④ 第六节的「mtime 缺陷会导致选错输入」是<b>机制性推断</b>，

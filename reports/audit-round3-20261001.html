@@ -66,8 +66,8 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
   <div class="meta">
     <span><b>范围</b> 全仓扫描 + 逐条到源码核实</span>
     <span><b>修复</b> 8 / 8</span>
-    <span><b>回归自检</b> 467/467</span>
-    <span><b>端到端冒烟</b> 33/33</span>
+    <span><b>回归自检</b> 681/683</span>
+    <span><b>端到端冒烟</b> 32/32</span>
     <span><b>新增纪律</b> §7 第 21~22 条</span>
   </div>
 </header>
@@ -125,14 +125,14 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
 已改为通配 + 用 <code>days</code> 严格对齐窗口。</div>
 
 <h2>五、P1‑2：缓存体积与清理策略 <span class="en">cache</span></h2>
-<div class="lead">实测：1259.6 MB / 62 个文件。目标不是"省磁盘"，而是<b>让缓存真正可治理</b>。</div>
+<div class="lead">实测：696.9 MB / 71 个文件。目标不是"省磁盘"，而是<b>让缓存真正可治理</b>。</div>
 <table><thead><tr><th>族</th><th>文件数</th><th>占用</th></tr></thead><tbody>
-<tr><td class="mono">marketx</td><td class="num">6</td><td class="num">990.4 MB</td></tr><tr><td class="mono">market</td><td class="num">1</td><td class="num">205.9 MB</td></tr><tr><td class="mono">plan_g_3.5_4.0_pt5_msg90149c9e</td><td class="num">1</td><td class="num">2.6 MB</td></tr><tr><td class="mono">plan_g_4.5_5.0_pt5_msg90149c9e</td><td class="num">1</td><td class="num">2.6 MB</td></tr><tr><td class="mono">plan_g_6.0_0.0_pt5_msg90149c9e</td><td class="num">1</td><td class="num">2.6 MB</td></tr><tr><td class="mono">plan_g_6.0_4.0_pt5_msg90149c9e</td><td class="num">1</td><td class="num">2.6 MB</td></tr>
+<tr><td class="mono">marketx</td><td class="num">1</td><td class="num">395.3 MB</td></tr><tr><td class="mono">market</td><td class="num">1</td><td class="num">205.9 MB</td></tr><tr><td class="mono">plan_g_3.5_4.0_pt5_msg90149c9e_s2</td><td class="num">1</td><td class="num">3.0 MB</td></tr><tr><td class="mono">plan_g_4.5_5.0_pt5_msg90149c9e_s2</td><td class="num">1</td><td class="num">3.0 MB</td></tr><tr><td class="mono">plan_g_6.0_0.0_pt5_msg90149c9e_s2</td><td class="num">1</td><td class="num">3.0 MB</td></tr><tr><td class="mono">plan_g_6.0_4.0_pt5_msg90149c9e_s2</td><td class="num">1</td><td class="num">3.0 MB</td></tr>
 </tbody></table>
 <div class="note warnc"><span class="t">排序键必须是 (end↓, start↑)</span>
 缓存名是 <code>marketx_&#123;start&#125;_&#123;end&#125;.pkl</code>。若按日期元组<b>升序取末位</b>，
 会保留 1 个月的窄窗口（1MB）而删掉 1 年 9 个月的宽窗口（395MB）——
-<b>恰好丢掉最有价值的那一份</b>。修正后 dry-run 显示可释放 <b>595.9 MB</b>，
+<b>恰好丢掉最有价值的那一份</b>。修正后 dry-run 显示可释放 <b>0.0 MB</b>，
 保留 <code>marketx_20240102_20260930.pkl</code>。
 <br>★ 工具默认 <b>dry-run</b>；真删要显式 <code>--yes</code>。本轮<b>没有执行删除</b>（见第七节）。</div>
 
@@ -155,7 +155,7 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
 
 <h2>七、已知局限与未做 <span class="en">limits</span></h2>
 <div class="note hot"><span class="t">必须如实说明</span>
-① <b>回测缓存没有真删</b>。释放 595.9 MB 是<b>可选动作</b>：删除后需重拉 395MB 行情（10~30 分钟）
+① <b>回测缓存没有真删</b>。释放 0.0 MB 是<b>可选动作</b>：删除后需重拉 395MB 行情（10~30 分钟）
    ⇒ 交由用户决定，命令：<code>python scripts/prune_cache.py --keep 1 --yes</code>。
    <b>默认 dry-run 是刻意的</b>。<br>
 ② <b>未推送 GitHub</b>（用户先前明确「暂不考虑推送」），本轮只做本地提交。<br>
@@ -164,7 +164,7 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
    迁移必须逐块回测对齐，不能一次性大改。<br>
 ④ 本轮<b>没有能力证明"再无此类缺陷"</b>。能做的是把已知的 8 类做成断言；
    新代码仍需按纪律 21/22 自检。<br>
-⑤ 本文所有通过项数由脚本<b>现场重跑</b>得到（selftest 467/467 / smoke 33/33），
+⑤ 本文所有通过项数由脚本<b>现场重跑</b>得到（selftest 681/683 / smoke 32/32），
    不是手抄 —— 若为「—」说明当场跑不动。
 </div>
 

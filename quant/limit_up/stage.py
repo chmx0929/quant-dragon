@@ -47,6 +47,10 @@ from datahub.freeze import REFUSED_STATUSES, frozen_write_json  # noqa: E402
 #    政策标签解析失败 ⇒ category 静默降级。这些都属纪律 12 那一类。
 _FALLBACKS: dict[str, int] = {}
 
+#: **题材指数解析失败原因**（2026-10-13）：把「题材作废」从静默变为可解释。
+#  key=题材名，value=失败原因（A 股无此概念 / 指数停更 / 无候选）。
+_RESOLVE_FAILS: dict[str, str] = {}
+
 STAGE_DIR = DATA_DIR / "stages"
 STAGE_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -90,11 +94,24 @@ def _theme_daily_series(pro, theme: str, start: str, end: str) -> list[dict]:
     """取题材板块指数的日线（用于判放量/均线/位置）。
 
     优先用同花顺概念指数；失败则用该题材成分股等权合成的代理指数。
+
+    ★ 2026-10-13：`find_ths_index` 现传 `end`（目标日）⇒ 启用**新鲜度闸门**。
+      原先不过滤交易所，导致：
+        · 「电气设备」命中 **港** 股指数 871011.TI（已停更于 2026-07-24）⇒ 静默作废
+        · 「电子商务」命中 **港** 股指数 875122.TI（**A 股无任何同名指数**）
+      ⇒ **用海外指数判断 A 股板块阶段**。现改为只取 A 股指数，停更则 fail-closed。
     """
     from quant.limit_up.ths_index import find_ths_index, members_of
 
-    idx = find_ths_index(pro, theme)
+    idx = find_ths_index(pro, theme, end)
     if not idx:
+        # 区分「A 股无此概念」/「指数停更」/「无候选」，不再静默作废（纪律 21 同族）
+        try:
+            from quant.ths_concept.resolve import resolve_theme
+            _r = resolve_theme(pro, theme, end)
+            _RESOLVE_FAILS[theme] = _r.reason
+        except Exception as e:  # noqa: BLE001
+            _RESOLVE_FAILS[theme] = f"解析异常 {type(e).__name__}: {e}"
         return []                     # 题材未匹配，无数据可判
     ths_code = idx[0][0]
     try:
@@ -151,7 +168,8 @@ def _theme_limit_stats(pro, theme: str, date: str) -> dict:
 
     zero = {"count": 0, "max_boards": 0, "first_boards": 0, "broken": 0,
             "broken_ratio": 0.0}
-    idx = find_ths_index(pro, theme)
+    # ★ 2026-10-13：传 date ⇒ 启用 A 股过滤 + 新鲜度闸门（原先不过滤交易所）
+    idx = find_ths_index(pro, theme, date)
     if not idx:
         return zero
     members = set(members_of(pro, idx[0][0]))
@@ -195,7 +213,10 @@ def classify(theme: str, date: str, lookback_days: int = 30) -> StageResult:
 
     series = _theme_daily_series(pro, theme, start, date)
     if not series:
-        res.evidence.append("题材指数数据缺失，无法判定")
+        why = _RESOLVE_FAILS.get(theme)
+        res.evidence.append(
+            f"题材指数数据缺失，无法判定（{why}）" if why else "题材指数数据缺失，无法判定")
+        res.metrics["resolve_fail"] = why or "unknown"
         return res
 
     closes = [s["close"] for s in series]

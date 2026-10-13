@@ -16,7 +16,8 @@
 协议
 ----
 - **A 单次留出（holdout）**：前 60% 交易日 IS，后 40% OOS。
-  在 IS 上按「收益优先·胜率门槛」选冠军，原样应用到 OOS。
+  只按 IS 区间收益、区间回撤选冠军，原样应用到 OOS。
+  胜率门槛仅在有逐笔日期明细时可用，禁止使用全区间胜率。
 - **B 滚动窗口**：IS 250 日 / OOS 63 日 / 步长 63 日，每窗独立重选。
   同时记录**每窗冠军是否稳定** —— 每窗都换人 ⇒ 选择本身在拟合噪声。
 
@@ -40,6 +41,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import sys
@@ -57,7 +59,7 @@ def _sub_ret(eq: list, a: int, b: int) -> float | None:
     """归一化曲线在 [a, b) 上的收益率（%）。曲线按日归一化到 100。"""
     if not eq or a < 0 or b > len(eq) or b <= a:
         return None
-    base = eq[a]
+    base = eq[a - 1] if a else eq[0]
     if not base:
         return None
     return (eq[b - 1] / base - 1) * 100
@@ -71,8 +73,14 @@ def _spearman(xs: list[float], ys: list[float]) -> float:
     def rank(v):
         order = sorted(range(n), key=lambda i: (-v[i], i))
         r = [0.0] * n
-        for pos, i in enumerate(order):
-            r[i] = pos + 1
+        pos = 0
+        while pos < n:
+            end = pos + 1
+            while end < n and v[order[end]] == v[order[pos]]:
+                end += 1
+            for i in order[pos:end]:
+                r[i] = (pos + 1 + end) / 2
+            pos = end
         return r
 
     rx, ry = rank(xs), rank(ys)
@@ -83,20 +91,28 @@ def _spearman(xs: list[float], ys: list[float]) -> float:
     return num / (dx * dy) if dx and dy else 0.0
 
 
-def _select(rows: list[dict], *, min_win: float, min_trades_proxy: int = 0) -> dict | None:
-    """在给定窗口结果里按「收益优先·胜率门槛」选冠军。
+def _window_row(row: dict, a: int, b: int) -> dict:
+    """只用窗口内曲线/已完成交易生成择优字段；全期汇总不参与选择。"""
+    eq = row["equity_curve"]
+    base = eq[a - 1] if a else eq[0]
+    peak, dd = base, 0.0
+    for value in eq[a:b]:
+        peak = max(peak, value)
+        dd = max(dd, (1 - value / peak) * 100) if peak > 0 else dd
+    trades = [t for t in row.get("trades", [])
+              if a <= t["entry_idx"] <= t["exit_idx"] < b]
+    win = 100 * sum(t["ret"] > 0 for t in trades) / len(trades) if trades else None
+    return {**row, "ret": _sub_ret(eq, a, b), "win": win, "dd": dd}
 
-    tiebreak 必须唯一且确定（纪律 7）：-收益, -胜率, 回撤, 池, 仓位, 几何, label。
-    """
-    ok = [r for r in rows if r["win"] is not None and r["win"] >= min_win]
+
+def _select(rows: list[dict], *, min_win: float | None = None) -> dict | None:
+    """IS 收益优先、IS 回撤次之、唯一 code 兜底；门槛不满足不放宽。"""
+    ok = [r for r in rows if r["ret"] is not None and math.isfinite(r["ret"])]
+    if min_win is not None:
+        ok = [r for r in ok if r["win"] is not None and r["win"] >= min_win]
     if not ok:
-        # 门槛太严时退化为「只看收益」，并标记
-        ok = [r for r in rows if r["win"] is not None]
-        if not ok:
-            return None
-        ok.sort(key=lambda r: (-r["ret"], r["code"]))
-        return {**ok[0], "relaxed": True}
-    ok.sort(key=lambda r: (-r["ret"], -r["win"], r["dd"], r["code"]))
+        return None
+    ok.sort(key=lambda r: (-r["ret"], r["dd"], r["code"]))
     return {**ok[0], "relaxed": False}
 
 
@@ -104,16 +120,23 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description="主路径网格的样本外验证")
     ap.add_argument("--grid", default=str(RESULT_DIR / "main_path_grid_curves.json"))
-    ap.add_argument("--min-win", type=float, default=50.0)
+    ap.add_argument("--min-win", type=float, default=None,
+                    help="可选 IS 胜率门槛；输入须含 trades 的 entry_idx/exit_idx/ret")
     ap.add_argument("--is-frac", type=float, default=0.6)
     ap.add_argument("--is-days", type=int, default=250)
     ap.add_argument("--oos-days", type=int, default=63)
     ap.add_argument("--step", type=int, default=63)
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
+    if not 0 < args.is_frac < 1 or min(args.is_days, args.oos_days, args.step) <= 0:
+        ap.error("is-frac 须在 (0,1)，窗口和步长须为正数")
 
     d = json.loads(Path(args.grid).read_text(encoding="utf-8"))
     rows0 = d["results"]
+    if not rows0:
+        ap.error("网格结果为空")
+    if args.min_win is not None and any("trades" not in r for r in rows0):
+        ap.error("胜率门槛需要逐笔 IS 交易明细；全期 trade_win_pct 含测试期信息，禁止代用")
     if "equity_curve" not in rows0[0]:
         print("[wf] 网格文件不含 equity_curve，请用 --save-curves 重跑", file=sys.stderr)
         return 2
@@ -123,6 +146,11 @@ def main() -> int:
         n = len(rows0[0]["equity_curve"])
         dates = [str(i) for i in range(n)]
     n = len(dates)
+    if n < 2 or not 1 <= int(n * args.is_frac) < n:
+        ap.error("交易日不足以划分 IS/OOS")
+    if any(len(r["equity_curve"]) != n or
+           any(not math.isfinite(v) or v <= 0 for v in r["equity_curve"]) for r in rows0):
+        ap.error("曲线长度须与 dates 一致，且净值须为有限正数")
     # 唯一 code：给每组一个稳定标识（用于 tiebreak 与日志）
     for r in rows0:
         r["code"] = (f"{r['label']}|pool{r['plan_per_theme']}|pos{r['max_pos']}")
@@ -134,15 +162,14 @@ def main() -> int:
     split = int(n * args.is_frac)
     is_rows, oos_rows = [], []
     for r in rows0:
-        eq = r["equity_curve"]
-        ir = _sub_ret(eq, 0, split)
-        orr = _sub_ret(eq, split, n)
-        is_rows.append({**r, "ret": ir, "win": r["trade_win_pct"], "dd": r["max_drawdown_pct"]})
-        oos_rows.append({**r, "ret": orr, "win": r["trade_win_pct"], "dd": r["max_drawdown_pct"]})
+        is_rows.append(_window_row(r, 0, split))
+        oos_rows.append(_window_row(r, split, n))
 
     champ = _select(is_rows, min_win=args.min_win)
+    if champ is None:
+        ap.error("IS 内没有符合门槛的配置；不使用 OOS 信息放宽门槛")
     oos_sorted = sorted([x for x in oos_rows if x["ret"] is not None],
-                        key=lambda x: -x["ret"])
+                        key=lambda x: (-x["ret"], x["code"]))
     oos_rank = next((i for i, x in enumerate(oos_sorted) if x["code"] == champ["code"]), None)
     oos_pct = (100 * oos_rank / max(len(oos_sorted) - 1, 1)) if oos_rank is not None else None
     sp = _spearman([x["ret"] if x["ret"] is not None else 0 for x in is_rows],
@@ -158,17 +185,15 @@ def main() -> int:
         oosa, oosb = isb, isb + args.oos_days
         iw, ow = [], []
         for r in rows0:
-            eq = r["equity_curve"]
-            iw.append({**r, "ret": _sub_ret(eq, isa, isb), "win": r["trade_win_pct"],
-                       "dd": r["max_drawdown_pct"]})
-            ow.append({**r, "ret": _sub_ret(eq, oosa, oosb), "win": r["trade_win_pct"],
-                       "dd": r["max_drawdown_pct"]})
+            iw.append(_window_row(r, isa, isb))
+            ow.append(_window_row(r, oosa, oosb))
         c = _select(iw, min_win=args.min_win)
         if c is None:
             a += args.step
             continue
         o = next((x for x in ow if x["code"] == c["code"]), None)
-        osorted = sorted([x for x in ow if x["ret"] is not None], key=lambda x: -x["ret"])
+        osorted = sorted([x for x in ow if x["ret"] is not None],
+                         key=lambda x: (-x["ret"], x["code"]))
         orank = next((i for i, x in enumerate(osorted) if x["code"] == c["code"]), None)
         opct = (100 * orank / max(len(osorted) - 1, 1)) if orank is not None else None
         windows.append({
@@ -263,7 +288,15 @@ def main() -> int:
 
     out = {
         "mode": "main_path_walkforward",
+        "schema": 2,
+        "selection_rule": "IS收益降序、IS回撤升序、code升序；不用全期胜率/回撤",
+        "min_win_is_only": args.min_win,
         "grid_file": str(args.grid),
+        "grid_sha256": hashlib.sha256(Path(args.grid).read_bytes()).hexdigest(),
+        "validator_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "params": {"is_frac": args.is_frac, "is_days": args.is_days,
+                   "oos_days": args.oos_days, "step": args.step},
+        "source_curves_recomputed": False,
         "n_combos": len(rows0), "n_days": n,
         "protocol_A_holdout": {
             "is": [dates[0], dates[split - 1]], "oos": [dates[split], dates[-1]],
@@ -283,12 +316,15 @@ def main() -> int:
         "limitations": [
             "窗口边界换仓不连续（假定无成本换仓）；本策略均持 40~85 日，影响比短线更大",
             "窗口数少（≤6 个滚动窗），统计效力有限",
-            "成分股前视偏差仍在 ⇒ 绝对收益不可信，只看相对结论",
+            "成分股前视偏差仍在，绝对收益及配置间相对排序都可能受影响",
+            "切片沿用此前持仓，非从现金启动的独立OOS；首日以前无净值，以首日净值为基准",
+            "本次只修正验证器，没有重算输入资金曲线；旧撮合/原始数据偏差仍保留在源曲线中",
             "本检验是对「择优过程」的检验，不推翻「无最优离场几何」这一既有结构结论",
         ],
     }
     out_path = Path(args.out) if args.out else (
-        RESULT_DIR / "main_path_walkforward.json")
+        RESULT_DIR / "main_path_walkforward_v2.json")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # ---------------- 控制台摘要 ----------------

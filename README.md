@@ -2,6 +2,37 @@
 
 一套面向 **A 股主板（非 ST）** 的题材轮动 + 龙头选股 + 买卖点 + 分时执行的研究系统。
 
+> **2026-10-09：1–3 日目标与回测可信度修复。** 现有主路径最长持有 120 日，不能直接视为超短线策略。
+> 新增 `scripts/backtest_short_horizon.py`，比较固定的 1/2/3 日期限：收盘信号、次日开盘买入、
+> 入场后第 h 个交易日开盘退出。训练与留出段各从现金启动，计入最低佣金、滑点、资金和涨跌停约束，
+> 只按训练段选择期限；未满足收益/回撤/笔数门槛就持有现金。当前输出是研究结果，不自动替换日常选股。
+> **同时修复**：盘前“已完成交易日”误取当天；旧样本外验证使用全期胜率/回撤（测试期信息泄漏）；
+> OOS 首日收益遗漏；旧组合回测止损分支允许一字跌停卖出。下方历史报告保留原始记录，
+> **其收益及“无未来函数”结论不能视为已通过修正后的撮合与验证**。当前成分股偏差也可能改变相对排名，
+> 不能假设“偏差相同所以排序可信”。新报告：[1–3 日验证](reports/short-horizon-20261009.html)。
+
+复现本次短周期研究（离线读取本项目已有缓存；不同窗口须明确指定相应文件）：
+
+```powershell
+E:/anaconda3/python.exe scripts/backtest_short_horizon.py --market data/backtest/cache/marketx_20240102_20260930.pkl --limits data/backtest/cache/limits_20240102_20260930.pkl --members data/backtest/cache/portfolio_themes_40.pkl --out reports/short-horizon-20261009.json
+E:/anaconda3/python.exe -m unittest tests.test_short_horizon -v
+```
+
+默认研究假设为本金 100 万、最多 10 仓、每题材 1 仓、单笔不超过信号日成交额 1%；训练占前 60%，
+训练已平仓至少 30 笔、费用后收益为正且最大回撤不超过 15%。这些是可见的研究约束，不是拟合出来的最优值。
+报告包含全部期限、每边额外 10bp 滑点压力结果、未退出仓位、逐笔交易和输入/代码 SHA-256。
+1 日表示买入后下一交易日卖出，不能当日买卖；停牌或跌停可导致超期。交易制度参考
+[上交所现行交易规则及附件](https://www.sse.com.cn/lawandrules/sselawsrules2025/trade/universal/c/c_20260424_10816492.shtml)。
+
+旧网格的验证器可单独重跑：
+
+```powershell
+E:/anaconda3/python.exe scripts/validate_main_path_oos.py --grid data/backtest/main_path_grid_fullsrc.json --out data/backtest/main_path_oos_corrected_20261009.json
+```
+
+这条命令只重新切片、选型，**不重算旧资金曲线**。现在默认按 IS 收益/IS 回撤选择，`--min-win` 仅在输入含
+逐笔 `trades`（`entry_idx` / `exit_idx` / `ret`）时可用，缺失就报错，不再借用全期胜率或放宽门槛。
+
 > ⚠️ 本系统产出的是**动作清单与风险预算**，不是投资建议，更不是收益承诺。
 > 所有价位是「风险预算」而非「价格预测」。
 
@@ -38,7 +69,7 @@
 
 | 层 | 问题 | 主要模块 |
 |---|---|---|
-| ① 题材 | 现在哪些板块处于可参与的阶段？ | `quant/limit_up/stage.py` |
+| ① 题材 | 现在哪些板块处于可参与的阶段？ | `quant/limit_up/stage.py`（指数口径见 `quant/ths_concept/`） |
 | ② 选股 | 该板块里按龙头战法该买哪只？ | `quant/limit_up/zhongjun_scan.py`、`quant/screen/candidate.py` |
 | ③ 买卖点 | 买区 / 止损 / 止盈设在哪？ | `quant/screen/levels.py`、`scripts/low_absorb.py` |
 | ④ 执行 | 当天什么时点、什么信号才动手？ | `quant/screen/intraday.py`、`scripts/live_today.py` |
@@ -1255,8 +1286,12 @@ datahub/         数据接入层
   daily_history.py ★ 日线统一取数（多票合并 + 按日兜底 + 磁盘缓存），禁止逐票循环调用
   adapters/      其他数据源适配器
 quant/           研究逻辑（纯计算，尽量无副作用）
+  ths_concept/   同花顺概念体系适配层（2026-10-13 新增）
+    catalog.py      ★ 官方 type / 段位 / 交易所分类（**只取 A 股**，取代原先自创的段位猜测）
+    resolve.py      ★ 题材名 → 唯一可用指数（**新鲜度硬闸门**：指数停更 ⇒ fail-closed 并给出原因）
+    registry.py     ★ 股票 ↔ 概念双向索引（一票多标签；**只读信息层，未接主链路**）
   limit_up/      题材阶段判定、中军扫描
-    ths_index.py   同花顺指数定位 / 成分股
+    ths_index.py   同花顺指数定位 / 成分股（★ A 股口径 + 新鲜度；旧实现保留为 `find_ths_index_legacy`）
     theme_ctx.py   ★ 题材上下文（成分股 ∩ 主板 ∩ 非ST + 当日行情 + 涨停），三条选股路径共用
   screen/        候选筛选、买卖点、分时方案
     levels.py      ★ 买卖点计算器（ATR + 分形摆动点 + 缺口 + 均线 + 整数关口）

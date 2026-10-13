@@ -77,6 +77,13 @@ def run(date: str | None = None, save: bool = True,
         ],
     }
 
+    # 与 check_data/check_freshness 的内容门一致：空池不能作为成功快照封存。
+    # 返回内容供 daily_run 显式处理，但不写文件，不留一份将被跨日锁死的空产物。
+    if not pool:
+        result["_validation"] = {"ok": False, "reason": "主板非ST涨停池为空，数据未就绪或无可用信号"}
+        print(f"[engine] {base} 空梯队：不落盘，请核对交易日和上游数据", file=sys.stderr)
+        return result
+
     if save:
         LIMIT_UP_DIR.mkdir(parents=True, exist_ok=True)
         out = LIMIT_UP_DIR / f"ladder_{base}.json"
@@ -122,7 +129,7 @@ def main() -> int:
             for l in r["ladders"][:8]
         ],
     }, ensure_ascii=False, indent=2))
-    return 0
+    return 3 if r.get("_validation", {}).get("ok") is False else 0
 
 
 if __name__ == "__main__":

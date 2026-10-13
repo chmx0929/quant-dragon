@@ -199,8 +199,12 @@ def run(date: str) -> None:
     if bgt:
         mp = int(bgt.get("max_pos") or 0)
         n = len(rows)
+        # ⚠ 不可写成 `int(bgt.get("n_candidates") or -1)`：falsy-zero 缺陷 ——
+        #   合法的 0（当日无任何可下单标的）会被 `or` 读成 -1 ⇒ 必然假红。
+        #   缺字段（None）仍须判红，故用显式 None 检查。
+        _nc = bgt.get("n_candidates")
         chk("★budget.n_candidates 与实际订单数一致",
-            int(bgt.get("n_candidates") or -1) == n, f"{bgt.get('n_candidates')} vs {n}")
+            _nc is not None and int(_nc) == n, f"{_nc} vs {n}")
         chk("★budget 的 max_pos/cap_pct 与 gate 一致",
             mp == int(gate.get("max_pos") or 0)
             and abs(float(bgt.get("cap_pct") or 0) - float(gate.get("cap_pct") or 0)) < 1e-9,

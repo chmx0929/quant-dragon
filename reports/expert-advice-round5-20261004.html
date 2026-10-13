@@ -64,8 +64,8 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
 <div class="note bad"><span class="t">本轮最要紧的两件事</span>
 ① <b>实盘检验记录（唯一的一份）没有冻结保护</b> —— <code>settlement.jsonl</code> 每次结算都
 <b>整体重写</b>，而已平仓的历史结果本应是不可改的事实（详见第二节）。<br>
-② <b>流水线停了，没有任何人会知道</b> —— 心跳只有 <b>1 次</b>运行记录，
-最后一条停在 <code>2026-10-02 09:10:46</code>（距今 <b>48.4 小时</b>），
+② <b>流水线停了，没有任何人会知道</b> —— 心跳只有 <b>3 次</b>运行记录，
+最后一条停在 <code>2026-10-06 11:46:15</code>（距今 <b>1.3 小时</b>），
 而告警文件 <code>ALERTS.md</code> <b>从未生成</b>；
 判据只在被人主动调用时才生效（详见第三节）。</div>
 <div class="lead">本轮所有结论都来自<b>实际运行痕迹</b>，不是纸面推演；每条都带可复核的文件与行号。</div>
@@ -85,7 +85,7 @@ ladder、theme_pick、playbook、news、member_snapshot），但 <b>没有包含
 当前状态：建议 <b>5 笔</b>、
 待结算 <b>5</b>、
 已平仓 <b>0</b>、
-成交率 <b>0.0%</b>（基准日 20260930，数据终点 20261003）。</div>
+成交率 <b>0.0%</b>（基准日 20260930，数据终点 20261004）。</div>
 <div class="note good"><span class="t">修法</span>
 按 <b>(playbook_date, ts_code)</b> 粒度冻结：<code>status=closed</code> 的行写入后即封存，
 后续重跑<b>拒绝改写并告警</b>；<code>pending / open</code> 允许随行情推进。
@@ -93,13 +93,13 @@ ladder、theme_pick、playbook、news、member_snapshot），但 <b>没有包含
 把「已封存行集合」存进同一个 sidecar —— 与 P0‑2 同源，不引入第二套机制。</div>
 
 <h2>三、P0‑2 无人值守的监测盲区 <span class="en">watchdog gap</span></h2>
-<div class="note"><span class="t">事实：流水线只跑过 1 次</span>
+<div class="note"><span class="t">事实：流水线只跑过 3 次</span>
 定时任务声明为「每交易日 09:00」，但心跳里只有以下记录
-（<code>run_id=20261002T091046</code>，最后一次运行 <code>2026-10-02 09:10:46</code>，距今 <b>48.4 小时</b>，
+（<code>run_id=20261006T114615</code>，最后一次运行 <code>2026-10-06 11:46:15</code>，距今 <b>1.3 小时</b>，
 <code>daily_guard</code> 的默认静默阈值是 80 小时
 —— 尚未超出）：</div>
 <table><thead><tr><th>步骤</th><th>状态</th><th>时间</th><th>说明</th></tr></thead>
-<tbody><tr><td>limit_up</td><td>ok</td><td class='num'>2026-10-02 09:11:21</td><td>涨停48家，最高7板新华传媒（并购重组/文化传媒），龙头独苗</td></tr><tr><td>theme_pick</td><td>ok</td><td class='num'>2026-10-02 09:11:38</td><td>自动解析9题材(ladder4∪news6)；可买5个：房地产/水利/东数西算/家用电器/机器人概念/AI视频</td></tr><tr><td>playbook</td><td>ok</td><td class='num'>2026-10-02 09:11:52</td><td>defend档/最多10笔/总仓位50%；可下单14只(超并发上限)</td></tr><tr><td>settle</td><td>ok</td><td class='num'>2026-10-02 09:11:59</td><td>20260930建议14只/待结算14/已平仓0；尚无平仓样本，累计jsonl已写入</td></tr><tr><td>snapshot</td><td>ok</td><td class='num'>2026-10-02 09:12:04</td><td>40个概念/7005条成分 → data/member_snapshots/ths_20260930.json</td></tr><tr><td>smoke</td><td>ok</td><td class='num'>2026-10-02 09:12:09</td><td>33项全通过(0失败)，含离线重算逐位一致</td></tr></tbody></table>
+<tbody><tr><td>limit_up</td><td>ok</td><td class='num'>2026-10-02 09:11:21</td><td>涨停48家，最高7板新华传媒（并购重组/文化传媒），龙头独苗</td></tr><tr><td>theme_pick</td><td>ok</td><td class='num'>2026-10-02 09:11:38</td><td>自动解析9题材(ladder4∪news6)；可买5个：房地产/水利/东数西算/家用电器/机器人概念/AI视频</td></tr><tr><td>playbook</td><td>ok</td><td class='num'>2026-10-02 09:11:52</td><td>defend档/最多10笔/总仓位50%；可下单14只(超并发上限)</td></tr><tr><td>settle</td><td>ok</td><td class='num'>2026-10-02 09:11:59</td><td>20260930建议14只/待结算14/已平仓0；尚无平仓样本，累计jsonl已写入</td></tr><tr><td>snapshot</td><td>ok</td><td class='num'>2026-10-02 09:12:04</td><td>40个概念/7005条成分 → data/member_snapshots/ths_20260930.json</td></tr><tr><td>smoke</td><td>ok</td><td class='num'>2026-10-02 09:12:09</td><td>33项全通过(0失败)，含离线重算逐位一致</td></tr><tr><td>limit_up</td><td>skip</td><td class='num'>2026-10-05 09:16:42</td><td>基准日 20260930 非交易日或本轮已处理，不重复执行</td></tr><tr><td>theme_pick</td><td>skip</td><td class='num'>2026-10-05 09:16:42</td><td>基准日 20260930 非交易日或本轮已处理，不重复执行</td></tr><tr><td>playbook</td><td>skip</td><td class='num'>2026-10-05 09:16:42</td><td>基准日 20260930 非交易日或本轮已处理，不重复执行</td></tr><tr><td>settle</td><td>skip</td><td class='num'>2026-10-05 09:16:42</td><td>基准日 20260930 非交易日或本轮已处理，不重复执行</td></tr><tr><td>snapshot</td><td>skip</td><td class='num'>2026-10-05 09:16:42</td><td>基准日 20260930 非交易日或本轮已处理，不重复执行</td></tr><tr><td>smoke</td><td>skip</td><td class='num'>2026-10-05 09:16:42</td><td>基准日 20260930 非交易日或本轮已处理，不重复执行</td></tr><tr><td>limit_up</td><td>skip</td><td class='num'>2026-10-06 11:46:25</td><td>基准日 20260930 非交易日或本轮已处理，不重复执行</td></tr><tr><td>theme_pick</td><td>skip</td><td class='num'>2026-10-06 11:46:26</td><td>基准日 20260930 非交易日或本轮已处理，不重复执行</td></tr><tr><td>playbook</td><td>skip</td><td class='num'>2026-10-06 11:46:26</td><td>基准日 20260930 非交易日或本轮已处理，不重复执行</td></tr><tr><td>settle</td><td>skip</td><td class='num'>2026-10-06 11:46:26</td><td>基准日 20260930 非交易日或本轮已处理，不重复执行</td></tr><tr><td>snapshot</td><td>skip</td><td class='num'>2026-10-06 11:46:26</td><td>基准日 20260930 非交易日或本轮已处理，不重复执行</td></tr><tr><td>smoke</td><td>skip</td><td class='num'>2026-10-06 11:46:26</td><td>基准日 20260930 非交易日或本轮已处理，不重复执行</td></tr></tbody></table>
 <div class="note bad"><span class="t">为什么现有的告警不够</span>
 <code>daily_guard --check</code> 的三条判据（步骤无 fail / 必跑步骤齐全 / 未超静默阈值）
 方向都是对的，但<b>全部依赖有人来调用它</b>。而它自己被设计成由
@@ -141,8 +141,8 @@ Agent Mail 发给用户（连接器已连通，脚本本身无需改判据，只
 
 <h2>五、P1‑2 冻结覆盖不全 <span class="en">freeze coverage</span></h2>
 <div class="note"><span class="t">现状</span>
-冻结 sidecar 共 <b>8 份</b>，分布如下：</div>
-<table><thead><tr><th>目录</th><th>sidecar 数</th></tr></thead><tbody><tr><td><code>data/limit_up/</code></td><td class='num'>2</td></tr><tr><td><code>data/member_snapshots/</code></td><td class='num'>1</td></tr><tr><td><code>data/news/</code></td><td class='num'>2</td></tr><tr><td><code>reports/</code></td><td class='num'>3</td></tr></tbody></table>
+冻结 sidecar 共 <b>32 份</b>，分布如下：</div>
+<table><thead><tr><th>目录</th><th>sidecar 数</th></tr></thead><tbody><tr><td><code>data/backtest/</code></td><td class='num'>1</td></tr><tr><td><code>data/concepts/</code></td><td class='num'>13</td></tr><tr><td><code>data/levels/</code></td><td class='num'>2</td></tr><tr><td><code>data/limit_up/</code></td><td class='num'>2</td></tr><tr><td><code>data/live/</code></td><td class='num'>5</td></tr><tr><td><code>data/member_snapshots/</code></td><td class='num'>1</td></tr><tr><td><code>data/news/</code></td><td class='num'>2</td></tr><tr><td><code>data/stages/</code></td><td class='num'>1</td></tr><tr><td><code>reports/</code></td><td class='num'>5</td></tr></tbody></table>
 <div class="note bad"><span class="t">仍暴露在外的派生物</span>
 以下几类同样会随重跑变化、同样属于「已交付派生物」，但<b>未接冻结</b>：</div>
 <table><thead><tr><th>落点</th><th>写入处</th></tr></thead><tbody><tr><td><code>data/live/settlement.jsonl</code></td><td>scripts/settle_playbook.py:220 整体 write_text 重写</td></tr><tr><td><code>data/live/heartbeat.jsonl</code></td><td>scripts/daily_guard.py:106/120 覆盖写快照</td></tr><tr><td><code>data/live/live_*.json</code></td><td>scripts/live_today.py:200</td></tr><tr><td><code>data/stages/stage_*.json</code></td><td>engine/theme_pick.py 落盘</td></tr><tr><td><code>data/levels/*.json</code></td><td>engine/theme_pick.py 落盘</td></tr><tr><td><code>data/concepts/zhongjun_*.json</code></td><td>engine/theme_pick.py 落盘</td></tr></tbody></table>
@@ -171,7 +171,7 @@ Agent Mail 发给用户（连接器已连通，脚本本身无需改判据，只
 统计 ① 消息路径<b>独家率先发现</b>的题材占比；② 两路径发现同一题材的<b>天数差</b>分布；
 ③ 消息题材在「启动期」被选中的比例。这三项不需要新数据、不需要重跑回测。
 ⚠️ 这样得到的是<b>题材发现能力</b>的结论，<b>不能</b>拿来当收益证明。</div>
-<div class="note"><span class="t">P2‑3 <code>scripts/</code> 里 47 个脚本没有「活性」标注</span>
+<div class="note"><span class="t">P2‑3 <code>scripts/</code> 里 50 个脚本没有「活性」标注</span>
 本次做冗余清理时，靠人工 grep 引用才挡下两起误删（
 <code>live-action-20260930.html</code> 与 <code>intraday-and-backtest-20260930.html</code>
 初判像旧报告、实为活产线）。<br>

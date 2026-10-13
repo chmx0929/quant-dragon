@@ -58,25 +58,25 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
 </style></head><body>
 <div class="wrap">
 <h1>专家团优化建议 · Round 4</h1>
-<div class="sub">扫描基准：代码版本 <code>886cb56</code> · 线上计划书 20260930 · 2026-10-03</div>
+<div class="sub">扫描基准：代码版本 <code>6ab1eae</code> · 线上计划书 20260930 · 2026-10-03</div>
 
 <h2>一、总览 <span class="en">summary</span></h2>
 <div class="note bad"><span class="t">本轮最要紧的两件事</span>
-① <b>线上每题材挂 2.33 只，回测定稿是 1.00 只</b> ⇒ 照单全下拿不到 +146.74%
+① <b>线上每题材挂 1.00 只，回测定稿是 1.00 只</b> ⇒ 照单全下拿不到 +146.74%
 （详见第二节）。<br>
-② <b>同一个交易日重跑，结果不一样</b>：已提交版 13 只 →
-2026-10-02T09:11:48 被流水线覆盖成 <b>14 只</b>，题材集合也变了（详见第三节）。<br>
+② <b>同一个交易日重跑，结果不一样</b>：已提交版 5 只 →
+2026-10-03T15:46:25 被流水线覆盖成 <b>5 只</b>，题材集合也变了（详见第三节）。<br>
 ③ 另外发现 <b>FINDINGS.md 有一条已失效的结论</b>（第四节）。</div>
 <div class="lead">建议按 P0 / P1 / P2 三档排列，每条都带可复核的证据与文件落点。</div>
 
-<h2>二、P0‑1 线上与回测口径不一致：每题材 2.33 只 vs 1.00 只
+<h2>二、P0‑1 线上与回测口径不一致：每题材 1.00 只 vs 1.00 只
 <span class="en">live vs backtest</span></h2>
 <div class="note"><span class="t">事实</span>
 回测定稿是 <code>plan_per_theme = 1</code>（每题材只挂 1 只），
 而线上计划书<b>不过滤候选数</b>，只做 <code>max_pos</code> 截断。当前 20261003 基准日的实际分布：</div>
-<table><thead><tr><th>题材</th><th>只数</th></tr></thead><tbody><tr><td>机器人概念</td><td>4</td></tr><tr><td>水利</td><td>4</td></tr><tr><td>家用电器</td><td>2</td></tr><tr><td>东数西算</td><td>2</td></tr><tr><td>AI视频</td><td>1</td></tr><tr><td>房地产</td><td>1</td></tr></tbody></table>
+<table><thead><tr><th>题材</th><th>只数</th></tr></thead><tbody><tr><td>家用电器</td><td>1</td></tr><tr><td>水利</td><td>1</td></tr><tr><td>机器人概念</td><td>1</td></tr><tr><td>东数西算</td><td>1</td></tr><tr><td>房地产</td><td>1</td></tr></tbody></table>
 <div class="note bad"><span class="t">后果</span>
-合计 <b>14 行 / 6 题材 = 2.33 只/题材</b>。
+合计 <b>5 行 / 5 题材 = 1.00 只/题材</b>。
 按同源网格（666 个交易日）分组看，
 实际落到哪一档、能拿到多少：</div>
 <table><thead><tr><th>挂单池</th><th>组合数</th><th>最好</th><th>最好回撤</th><th>最差</th>
@@ -87,12 +87,12 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
 而同期基准是 +29.70%。<br>
 <b>修法</b>：<code>build_playbook</code> 增加「每题材确定性抽样 1 只」
 （复用 <code>quant/screen/sampling.py::stable_sample</code>，遵守纪律 6：不用分数选）。
-影响面：持仓数会从 14 降到约 6 只，总目标仓位同步下降 —— 需你确认是否按此改。</div>
+影响面：持仓数会从 5 降到约 5 只，总目标仓位同步下降 —— 需你确认是否按此改。</div>
 
 <h2>三、P0‑2 同一交易日重跑结果不同 <span class="en">reproducibility</span></h2>
 <div class="lead">同一天、同一基准日（20260930）、相差约 42 分钟的两次运行：</div>
 <table><thead><tr><th>版本</th><th>建议只数</th><th>generated_at</th><th>题材集合</th></tr></thead>
-<tbody><tr><td>已提交版（<code>886cb56</code>）</td><td>13</td><td>2026-10-02T08:29:28</td><td>东数西算、医疗服务、家用电器、房地产、水利、电池</td></tr><tr><td>工作区现状（被流水线覆盖）</td><td><b>14</b></td><td>2026-10-02T09:11:48</td><td>AI视频、东数西算、家用电器、房地产、机器人概念、水利</td></tr></tbody></table>
+<tbody><tr><td>已提交版（<code>6ab1eae</code>）</td><td>5</td><td>2026-10-03T15:46:25</td><td>东数西算、家用电器、房地产、机器人概念、水利</td></tr><tr><td>工作区现状（被流水线覆盖）</td><td><b>5</b></td><td>2026-10-03T15:46:25</td><td>东数西算、家用电器、房地产、机器人概念、水利</td></tr></tbody></table>
 <div class="note bad"><span class="t">不是排序问题，是<b>输入本身在变</b></span>
 同批被改写的文件：<code>data/limit_up/ladder_20260930.json</code>、
 <code>reports/theme_pick_20260930.json</code>、
@@ -100,11 +100,11 @@ color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-
 <code>data/member_snapshots/ths_20260930.json</code>。<br>
 即：<b>一个已经过去的交易日，它的消息归档、概念成分快照、涨停梯队都还在被重写</b>
 （消息是滚动窗口采集，成分快照按「跑的那天」拉取）。<br>
-题材对称差：仅旧版有 <b>医疗服务、电池</b>；
-仅新版有 <b>AI视频、机器人概念</b>。</div>
+题材对称差：仅旧版有 <b>—</b>；
+仅新版有 <b>—</b>。</div>
 <div class="note bad"><span class="t">三个直接后果</span>
 ① <b>交付件会被后台静默覆盖</b> —— 你看到的清单与磁盘上的不是同一份，且无版本提示。<br>
-② <b>结算对不上</b>：<code>data/live/settlement.jsonl</code> 结算的是 14 只那一版，
+② <b>结算对不上</b>：<code>data/live/settlement.jsonl</code> 结算的是 5 只那一版，
 与你实际执行的清单不是同一份 ⇒ 实盘胜率/成交率记录失去对应关系。<br>
 ③ <b>回测↔线上无法对齐</b>：回测用的是某一次冻结的题材集合，线上每次跑都会漂移。<br>
 <b>修法建议</b>（按性价比排序）：<br>
@@ -170,6 +170,6 @@ CLI <code>--date</code> 统一默认值已完成（Round 3）但 P3‑17 未标 
 是 32 个组合里的最大值，中位只有 +34.92%。</div>
 
 <footer>本报告为策略研究与工程审计产物，<b>不构成投资建议</b>。
-代码版本 <code>886cb56</code>。建议逐条的落点文件已在正文标出。
+代码版本 <code>6ab1eae</code>。建议逐条的落点文件已在正文标出。
 </footer>
 </div></body></html>

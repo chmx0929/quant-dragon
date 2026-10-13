@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>组合层回测 · 资金曲线与仓位管理</title>
+<style>
+:root{--bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;--line:#30363d;--fg:#e6edf3;
+--fg2:#8b949e;--fg3:#6e7681;--red:#f85149;--green:#3fb950;--amber:#d29922;
+--blue:#58a6ff;--purple:#bc8cff;--cyan:#39c5cf}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 28px 80px}
+header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px}
+.kicker{font-size:12px;letter-spacing:.18em;color:var(--amber);text-transform:uppercase;margin-bottom:10px;font-weight:600}
+h1{font-size:29px;font-weight:700;letter-spacing:-.5px;margin-bottom:12px}
+.sub{color:var(--fg2)}
+.meta{margin-top:16px;display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg3)}
+.meta b{color:var(--fg2);font-weight:500}
+h2{font-size:19px;font-weight:650;margin:48px 0 8px;padding-left:12px;border-left:3px solid var(--amber)}
+h2 .en{font-size:12px;color:var(--fg3);font-weight:400;margin-left:10px}
+.lead{color:var(--fg2);margin:10px 0 20px;padding-left:15px}
+h3{font-size:15px;font-weight:600;margin:26px 0 12px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card .k{font-size:11px;color:var(--fg3);letter-spacing:.1em;margin-bottom:8px}
+.card .v{font-size:25px;font-weight:700;font-family:"SF Mono",Consolas,monospace;letter-spacing:-1px}
+.card .d{font-size:12px;color:var(--fg2);margin-top:6px;line-height:1.6}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+th{background:var(--bg3);color:var(--fg2);font-weight:600;text-align:left;padding:10px 12px;
+border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid #21262d;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#161b22}
+.mono{font-family:"SF Mono",Consolas,monospace;font-size:11.5px}
+.num{text-align:right;font-family:"SF Mono",Consolas,monospace}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.p-ok{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.35)}
+.p-bad{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.35)}
+.p-warn{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.35)}
+.p-info{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.35)}
+.p-mute{background:rgba(110,118,129,.15);color:var(--fg2);border:1px solid var(--line)}
+.p-purple{background:rgba(188,140,255,.15);color:var(--purple);border:1px solid rgba(188,140,255,.35)}
+.note{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--blue);
+border-radius:8px;padding:14px 18px;margin:18px 0;color:var(--fg2);font-size:13px}
+.note.good{border-left-color:var(--green)}.note.warnc{border-left-color:var(--amber)}
+.note.hot{border-left-color:var(--red)}.note.purple{border-left-color:var(--purple)}
+.note b{color:var(--fg)}.note .t{display:block;color:var(--fg);font-weight:600;margin-bottom:6px}
+code{background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:"SF Mono",Consolas,monospace;
+font-size:11.5px;color:var(--cyan);border:1px solid var(--line)}
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);
+color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.hl-red{color:var(--red);font-weight:600}.hl-green{color:var(--green);font-weight:600}
+.hl-amber{color:var(--amber);font-weight:600}.hl-blue{color:var(--blue);font-weight:600}
+.hl-purple{color:var(--purple);font-weight:600}
+.chart{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px 12px 6px;margin:18px 0}
+.legend{display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg2);padding:0 8px 10px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+</style></head>
+<body><div class="wrap">
+
+<header>
+  <div class="kicker">QUANT-DRAGON · P1-4 组合层风控</div>
+  <h1>从「逐笔统计」到「资金曲线」：收益在复利里消失了</h1>
+  <div class="sub">P1 说「低吸优于追涨」；本报告说 —— <b>那是逐笔算术均值，资金账户拿到的是几何均值</b>。两者差了整整一个盈亏。</div>
+  <div class="meta">
+    <span><b>窗口</b> 20240102 → 20260929（665 个交易日）</span>
+    <span><b>初始资金</b> ¥1,000,000</span>
+    <span><b>往返成本</b> 0.4%（佣金+印花税+滑点）</span>
+    <span><b>生成</b> 2026-09-30T20:29:44</span>
+  </div>
+</header>
+
+<h2>一、四个结论 <span class="en">headline</span></h2>
+<div class="grid g4">
+  <div class="card"><div class="k">结论 ① 有效配置极少</div>
+    <div class="v hl-amber">3 / 72</div>
+    <div class="d">72 个配置里只有 <b>3 个</b>（4.2%）跑赢上证买入持有（+29.31%）；正收益的仅 8 个。</div></div>
+  <div class="card"><div class="k">结论 ② 波动拖累吞掉优势</div>
+    <div class="v hl-green">−0.98pp</div>
+    <div class="d">B0 全候选逐笔：算术 <b class="hl-red">+0.183%</b> → 几何 <b class="hl-green">-0.292%</b>。拖累来自 σ≈10%，恒等于 σ²/2。</div></div>
+  <div class="card"><div class="k">结论 ③ 打分选股是负增量</div>
+    <div class="v hl-green">−0.98pp</div>
+    <div class="d">按分数取 Top10 后，B0 的逐笔均值从 +0.183% 掉到 <b>-0.794%</b>。<b>越"精挑细选"越差</b>，且单调（Top5 最差）。</div></div>
+  <div class="card"><div class="k">结论 ④ 只有环境开关稳定为正</div>
+    <div class="v hl-blue">+21.1pp</div>
+    <div class="d">8 个正收益配置<b>全部</b>满足两个条件：开环境开关、不设止损。其余旋钮的效果都不稳定。</div></div>
+</div>
+
+<div class="note hot"><span class="t">一句话</span>
+<b>这套策略在逐笔口径下"略有优势"，在资金账户口径下"没有优势"。</b>
+逐笔算术均值 +0.183% 之所以看起来为正，是因为它把每次下注都当作<b>独立事件</b>、
+且忽略了"平均值 ≠ 复利结果"。当 σ≈10%、每年下注数百次时，
+<b>波动拖累 0.475pp 已经大于优势本身 0.183pp</b> —— 资金曲线必然向下。
+</div>
+
+<h2>二、资金曲线 <span class="en">equity curve</span></h2>
+<div class="lead">左图为<u>表现最好</u>的那个配置（72 个里排第 1），不是有代表性的配置 ——
+把它画出来是为了说明<b>连最幸运的配置也只有这种形状</b>：三年里两次回撤到起点附近，最大回撤 29.2%（基准仅 14.73%）。</div>
+<div class="chart"><div class="legend"><span><i style="background:#f85149"></i>最优配置（B0 仓5 敞1 无止损 up+range）</span><span><i style="background:#58a6ff"></i>上证指数买入持有（基准）</span></div><svg viewBox="0 0 1064 330" width="100%" style="display:block"><line x1="52" y1="296.0" x2="1048" y2="296.0" stroke="#21262d" stroke-width="1"/><text x="44" y="300.0" fill="#6e7681" font-size="10" text-anchor="end">91</text><line x1="52" y1="226.0" x2="1048" y2="226.0" stroke="#21262d" stroke-width="1"/><text x="44" y="230.0" fill="#6e7681" font-size="10" text-anchor="end">119</text><line x1="52" y1="156.0" x2="1048" y2="156.0" stroke="#21262d" stroke-width="1"/><text x="44" y="160.0" fill="#6e7681" font-size="10" text-anchor="end">147</text><line x1="52" y1="86.0" x2="1048" y2="86.0" stroke="#21262d" stroke-width="1"/><text x="44" y="90.0" fill="#6e7681" font-size="10" text-anchor="end">176</text><line x1="52" y1="16.0" x2="1048" y2="16.0" stroke="#21262d" stroke-width="1"/><text x="44" y="20.0" fill="#6e7681" font-size="10" text-anchor="end">204</text><line x1="52" y1="274.1" x2="1048" y2="274.1" stroke="#484f58" stroke-width="1" stroke-dasharray="4 4"/><polyline points="52.0,274.1 53.5,274.1 55.0,274.1 56.5,274.1 58.0,274.1 59.5,274.1 61.0,274.1 62.5,274.1 64.0,274.1 65.5,274.1 67.0,274.1 68.5,274.1 70.0,274.1 71.5,274.1 73.0,274.1 74.5,274.1 76.0,274.1 77.5,274.1 79.0,274.1 80.5,274.1 82.0,274.1 83.5,274.1 85.0,274.1 86.5,274.1 88.0,274.1 89.5,274.1 91.0,274.1 92.5,265.0 94.0,263.1 95.5,262.6 97.0,259.2 98.5,253.4 100.0,247.3 101.5,244.7 103.0,228.4 104.5,249.9 106.0,238.6 107.5,238.1 109.0,243.4 110.5,242.0 112.0,238.9 113.5,234.2 115.0,234.1 116.5,232.8 118.0,228.4 119.5,229.9 121.0,235.6 122.5,233.2 124.0,227.5 125.5,230.0 127.0,223.2 128.5,223.7 130.0,228.7 131.5,241.2 133.0,246.5 134.5,259.3 136.0,247.5 137.5,246.4 139.0,239.2 140.5,241.0 142.0,253.7 143.5,264.3 145.0,260.7 146.5,259.2 148.0,262.2 149.5,265.2 151.0,269.7 152.5,287.7 154.0,267.4 155.5,268.5 157.0,274.2 158.5,279.9 160.0,272.5 161.5,265.8 163.0,263.9 164.5,260.9 166.0,259.4 167.5,269.0 169.0,264.9 170.5,258.7 172.0,257.7 173.5,251.3 175.0,238.8 176.5,230.5 178.0,230.7 179.5,239.4 181.0,236.5 182.5,227.9 184.0,239.4 185.5,239.9 187.0,236.1 188.5,246.7 190.0,256.3 191.5,257.2 193.0,257.6 194.5,259.7 196.0,268.6 197.5,265.7 199.0,268.6 200.5,269.8 202.0,272.5 203.5,267.6 205.0,266.1 206.5,266.1 208.0,266.1 209.5,266.1 211.0,266.1 212.5,266.1 214.0,266.1 215.5,266.1 217.0,266.1 218.5,266.1 220.0,266.1 221.5,266.1 223.0,266.1 224.5,266.1 226.0,266.1 227.5,266.1 229.0,266.1 230.5,266.1 232.0,266.1 233.5,266.1 235.0,266.1 236.5,266.1 238.0,266.1 239.5,266.1 241.0,266.1 242.5,266.1 244.0,266.6 245.5,269.5 247.0,268.8 248.5,269.6 250.0,267.0 251.5,260.0 253.0,271.9 254.5,271.1 256.0,272.4 257.5,272.4 259.0,272.4 260.5,272.4 262.0,272.4 263.5,272.4 265.0,272.4 266.5,272.4 268.0,272.4 269.5,272.4 271.0,272.4 272.5,272.4 274.0,272.4 275.5,272.4 277.0,272.4 278.5,272.4 280.0,272.4 281.5,279.6 283.0,278.3 284.5,282.7 286.0,278.9 287.5,279.5 289.0,283.8 290.5,283.8 292.0,283.8 293.5,283.8 295.0,283.8 296.5,283.8 298.0,283.8 299.5,283.8 301.0,283.8 302.5,283.8 304.0,283.8 305.5,283.8 307.0,283.8 308.5,283.8 310.0,283.8 311.5,283.8 313.0,283.8 314.5,283.8 316.0,283.8 317.5,281.4 319.0,267.6 320.5,255.4 322.0,229.5 323.5,211.1 325.0,232.0 326.5,248.0 328.0,265.0 329.5,260.9 331.0,264.7 332.5,259.5 334.0,259.6 335.5,253.3 337.0,236.9 338.5,237.0 340.0,241.7 341.5,230.9 343.0,223.4 344.5,211.7 346.0,220.9 347.5,217.4 349.0,216.4 350.5,229.4 352.0,226.5 353.5,213.5 355.0,209.5 356.5,207.6 358.0,195.7 359.5,181.0 361.0,177.9 362.5,179.5 364.0,193.5 365.5,199.0 367.0,214.0 368.5,206.1 370.0,188.6 371.5,177.2 373.0,173.1 374.5,168.0 376.0,180.3 377.5,179.5 379.0,170.6 380.5,170.6 382.0,167.4 383.5,162.8 385.0,172.5 386.5,168.9 388.0,168.6 389.5,175.5 391.0,183.6 392.5,177.5 394.0,172.1 395.5,169.3 397.0,183.0 398.5,200.9 400.0,181.1 401.5,184.2 403.0,186.8 404.5,202.0 406.0,200.0 407.5,203.7 409.0,206.2 410.5,210.3 412.0,208.5 413.5,222.3 415.0,216.3 416.5,220.6 418.0,217.9 419.5,217.9 421.0,217.9 422.5,217.9 424.0,217.9 425.5,217.9 427.0,217.9 428.5,217.9 430.0,215.7 431.5,215.7 433.0,215.7 434.5,215.7 436.0,215.7 437.5,215.7 439.0,215.7 440.5,216.6 442.0,201.9 443.5,193.2 445.0,188.1 446.5,180.4 448.0,174.6 449.5,169.8 451.0,175.4 452.5,169.0 454.0,161.1 455.5,168.2 457.0,145.4 458.5,150.6 460.0,138.3 461.5,140.8 463.0,146.7 464.5,144.2 466.0,151.0 467.5,163.7 469.0,167.3 470.5,163.7 472.0,169.1 473.5,162.3 475.0,167.2 476.5,167.1 478.0,160.7 479.5,164.9 481.0,166.3 482.5,165.6 484.0,155.7 485.5,162.7 487.0,152.5 488.5,139.4 490.0,143.5 491.5,157.0 493.0,177.6 494.5,176.5 496.0,176.8 497.5,191.4 499.0,183.4 500.5,184.4 502.0,190.8 503.5,192.0 505.0,204.8 506.5,213.7 508.0,217.2 509.5,202.0 511.0,204.0 512.5,198.0 514.0,198.0 515.5,198.0 517.0,198.0 518.5,198.0 520.0,198.0 521.5,197.9 523.0,195.0 524.5,194.4 526.0,192.9 527.5,191.4 529.0,187.6 530.5,183.0 532.0,166.8 533.5,166.9 535.0,164.9 536.5,175.1 538.0,171.5 539.5,181.5 541.0,180.8 542.5,181.9 544.0,182.0 545.5,180.4 547.0,180.2 548.5,182.6 550.0,192.4 551.5,199.1 553.0,197.4 554.5,196.7 556.0,198.7 557.5,200.1 559.0,207.2 560.5,203.5 562.0,204.0 563.5,204.4 565.0,203.5 566.5,198.8 568.0,206.9 569.5,211.0 571.0,224.7 572.5,226.6 574.0,229.5 575.5,234.9 577.0,242.0 578.5,248.5 580.0,250.7 581.5,237.5 583.0,237.8 584.5,241.9 586.0,236.3 587.5,230.8 589.0,223.4 590.5,228.0 592.0,229.5 593.5,237.1 595.0,237.9 596.5,234.0 598.0,228.7 599.5,231.5 601.0,231.2 602.5,233.1 604.0,230.6 605.5,239.6 607.0,237.7 608.5,233.3 610.0,233.8 611.5,233.9 613.0,228.0 614.5,229.4 616.0,227.8 617.5,228.4 619.0,228.4 620.5,234.2 622.0,236.1 623.5,237.7 625.0,232.6 626.5,239.7 628.0,238.8 629.5,244.2 631.0,243.3 632.5,246.0 634.0,238.0 635.5,232.0 637.0,221.6 638.5,214.4 640.0,206.0 641.5,194.8 643.0,199.4 644.5,196.5 646.0,200.3 647.5,195.8 649.0,199.9 650.5,205.4 652.0,204.4 653.5,204.6 655.0,202.5 656.5,197.4 658.0,201.3 659.5,207.6 661.0,214.6 662.5,207.9 664.0,210.3 665.5,211.2 667.0,207.8 668.5,208.0 670.0,203.8 671.5,202.2 673.0,200.8 674.5,207.0 676.0,201.0 677.5,204.7 679.0,197.5 680.5,186.1 682.0,172.6 683.5,179.9 685.0,187.1 686.5,188.1 688.0,187.6 689.5,169.9 691.0,172.5 692.5,165.5 694.0,174.7 695.5,168.0 697.0,168.4 698.5,177.9 700.0,165.5 701.5,167.3 703.0,167.1 704.5,182.3 706.0,174.0 707.5,165.8 709.0,167.9 710.5,151.8 712.0,149.2 713.5,146.5 715.0,136.7 716.5,130.2 718.0,115.0 719.5,115.5 721.0,115.4 722.5,108.2 724.0,115.2 725.5,121.5 727.0,104.0 728.5,99.4 730.0,95.4 731.5,96.0 733.0,105.7 734.5,109.3 736.0,134.7 737.5,137.0 739.0,129.3 740.5,121.4 742.0,125.9 743.5,117.3 745.0,115.1 746.5,115.1 748.0,115.1 749.5,115.1 751.0,115.1 752.5,115.1 754.0,100.6 755.5,109.8 757.0,112.4 758.5,107.7 760.0,102.0 761.5,100.3 763.0,100.3 764.5,100.3 766.0,100.3 767.5,109.7 769.0,118.6 770.5,115.1 772.0,114.3 773.5,119.0 775.0,122.6 776.5,124.5 778.0,126.8 779.5,117.4 781.0,116.2 782.5,112.3 784.0,116.4 785.5,107.6 787.0,88.2 788.5,92.8 790.0,103.2 791.5,91.2 793.0,97.7 794.5,96.3 796.0,96.5 797.5,83.9 799.0,86.2 800.5,69.6 802.0,90.5 803.5,101.9 805.0,96.0 806.5,86.4 808.0,104.3 809.5,119.2 811.0,108.5 812.5,110.8 814.0,101.1 815.5,108.9 817.0,104.8 818.5,101.8 820.0,88.3 821.5,83.8 823.0,93.0 824.5,96.1 826.0,97.3 827.5,95.8 829.0,91.8 830.5,86.2 832.0,104.1 833.5,108.3 835.0,100.8 836.5,98.8 838.0,99.5 839.5,99.5 841.0,87.3 842.5,77.4 844.0,87.9 845.5,84.6 847.0,80.1 848.5,83.6 850.0,83.6 851.5,83.6 853.0,83.6 854.5,83.6 856.0,83.6 857.5,83.6 859.0,83.6 860.5,83.6 862.0,83.6 863.5,83.6 865.0,83.6 866.5,83.6 868.0,83.6 869.5,83.6 871.0,88.6 872.5,84.5 874.0,91.0 875.5,88.9 877.0,92.2 878.5,81.0 880.0,86.2 881.5,84.7 883.0,93.4 884.5,82.1 886.0,87.5 887.5,88.8 889.0,85.6 890.5,83.5 892.0,61.6 893.5,67.6 895.0,56.5 896.5,59.6 898.0,50.2 899.5,34.6 901.0,41.7 902.5,31.5 904.0,39.2 905.5,43.3 907.0,37.4 908.5,27.4 910.0,30.8 911.5,48.4 913.0,37.0 914.5,24.7 916.0,21.0 917.5,21.4 919.0,16.0 920.5,53.2 922.0,57.7 923.5,61.4 925.0,61.4 926.5,61.4 928.0,61.4 929.5,61.4 931.0,61.4 932.5,61.4 934.0,61.4 935.5,61.4 937.0,61.4 938.5,45.3 940.0,39.0 941.5,48.9 943.0,47.1 944.5,61.4 946.0,60.0 947.5,52.4 949.0,62.0 950.5,51.4 952.0,33.8 953.5,34.6 955.0,58.1 956.5,58.1 958.0,71.7 959.5,79.2 961.0,84.9 962.5,83.4 964.0,68.7 965.5,89.8 967.0,89.8 968.5,89.8 970.0,89.8 971.5,89.8 973.0,89.8 974.5,89.8 976.0,89.8 977.5,89.8 979.0,89.8 980.5,89.8 982.0,89.8 983.5,89.8 985.0,89.8 986.5,89.8 988.0,89.8 989.5,89.8 991.0,89.8 992.5,78.1 994.0,69.2 995.5,74.2 997.0,78.8 998.5,62.8 1000.0,53.8 1001.5,69.9 1003.0,74.1 1004.5,81.2 1006.0,99.0 1007.5,96.3 1009.0,102.0 1010.5,105.7 1012.0,115.9 1013.5,109.3 1015.0,91.4 1016.5,90.9 1018.0,81.6 1019.5,85.0 1021.0,82.0 1022.5,66.8 1024.0,62.2 1025.5,56.2 1027.0,59.1 1028.5,51.9 1030.0,61.4 1031.5,75.3 1033.0,64.3 1034.5,72.4 1036.0,64.1 1037.5,64.1 1039.0,64.1 1040.5,64.1 1042.0,60.5 1043.5,71.9 1045.0,70.3 1046.5,66.4 1048.0,68.6" fill="none" stroke="#f85149" stroke-width="2" stroke-linejoin="round"/><polyline points="52.0,274.1 53.5,273.7 55.0,274.8 56.5,276.9 58.0,280.4 59.5,279.9 61.0,281.3 62.5,280.5 64.0,280.9 65.5,280.5 67.0,279.9 68.5,285.0 70.0,283.9 71.5,285.1 73.0,291.4 74.5,290.2 76.0,286.0 77.5,278.9 79.0,278.5 80.5,280.8 82.0,285.2 83.5,288.7 85.0,290.3 86.5,293.7 88.0,296.0 89.5,288.7 91.0,285.3 92.5,282.2 94.0,278.5 95.5,277.5 97.0,275.1 98.5,272.0 100.0,270.6 101.5,272.9 103.0,269.7 104.5,274.5 106.0,269.7 107.5,268.7 109.0,267.7 110.5,267.0 112.0,267.6 113.5,268.7 115.0,267.1 116.5,265.2 118.0,266.3 119.5,267.3 121.0,267.8 122.5,266.4 124.0,263.8 125.5,265.7 127.0,264.3 128.5,264.5 130.0,267.0 131.5,268.8 133.0,268.3 134.5,271.6 136.0,270.1 137.5,267.5 139.0,264.5 140.5,264.7 142.0,265.2 143.5,267.0 145.0,266.9 146.5,268.7 148.0,268.1 149.5,269.3 151.0,266.2 152.5,270.4 154.0,265.0 155.5,264.7 157.0,265.5 158.5,267.2 160.0,269.1 161.5,267.2 163.0,266.5 164.5,263.5 166.0,261.5 167.5,262.2 169.0,259.2 170.5,258.6 172.0,260.2 173.5,258.0 175.0,258.0 176.5,258.5 178.0,258.7 179.5,260.9 181.0,260.7 182.5,258.0 184.0,256.6 185.5,257.7 187.0,257.6 188.5,261.2 190.0,263.5 191.5,260.6 193.0,261.8 194.5,261.7 196.0,263.3 197.5,263.7 199.0,264.4 200.5,263.3 202.0,265.5 203.5,266.9 205.0,266.7 206.5,268.6 208.0,267.8 209.5,268.5 211.0,268.2 212.5,269.6 214.0,268.5 215.5,269.5 217.0,270.5 218.5,271.1 220.0,274.1 221.5,275.2 223.0,273.3 224.5,275.5 226.0,273.7 227.5,271.4 229.0,271.2 230.5,272.5 232.0,274.5 233.5,275.2 235.0,277.5 236.5,274.4 238.0,276.1 239.5,273.5 241.0,273.4 242.5,273.2 244.0,273.0 245.5,274.1 247.0,272.9 248.5,272.5 250.0,274.0 251.5,278.1 253.0,279.2 254.5,280.5 256.0,280.1 257.5,280.1 259.0,281.1 260.5,276.1 262.0,276.7 263.5,278.9 265.0,282.7 266.5,282.1 268.0,281.9 269.5,281.9 271.0,282.6 272.5,282.9 274.0,282.1 275.5,283.5 277.0,281.3 278.5,281.1 280.0,279.9 281.5,282.2 283.0,283.0 284.5,283.7 286.0,283.2 287.5,283.1 289.0,283.7 290.5,284.6 292.0,285.8 293.5,284.2 295.0,286.9 296.5,287.5 298.0,289.1 299.5,288.8 301.0,290.6 302.5,293.1 304.0,292.5 305.5,294.4 307.0,294.8 308.5,295.9 310.0,294.7 311.5,293.2 313.0,293.1 314.5,292.1 316.0,282.5 317.5,279.7 319.0,270.9 320.5,263.6 322.0,242.7 323.5,229.8 325.0,249.2 326.5,245.6 328.0,252.7 329.5,247.1 331.0,254.1 332.5,253.9 334.0,256.8 335.5,249.0 337.0,248.5 338.5,247.0 340.0,245.5 341.5,247.4 343.0,245.8 344.5,243.9 346.0,246.9 347.5,248.6 349.0,247.5 350.5,248.1 352.0,244.9 353.5,238.5 355.0,238.7 356.5,231.4 358.0,233.0 359.5,231.5 361.0,235.5 362.5,234.1 364.0,239.1 365.5,243.2 367.0,243.8 368.5,241.9 370.0,240.1 371.5,239.9 373.0,248.5 374.5,248.8 376.0,249.2 377.5,245.0 379.0,246.1 380.5,243.6 382.0,240.4 383.5,239.2 385.0,240.4 386.5,240.0 388.0,237.0 389.5,237.2 391.0,235.5 392.5,234.7 394.0,232.2 395.5,238.1 397.0,238.5 398.5,240.6 400.0,238.9 401.5,239.9 403.0,240.1 404.5,241.5 406.0,237.9 407.5,237.9 409.0,237.5 410.5,237.4 412.0,236.8 413.5,241.4 415.0,248.9 416.5,253.2 418.0,253.6 419.5,251.7 421.0,251.7 422.5,253.2 424.0,256.8 425.5,257.5 427.0,250.7 428.5,251.9 430.0,251.2 431.5,250.7 433.0,250.5 434.5,250.6 436.0,253.0 437.5,251.7 439.0,249.8 440.5,249.9 442.0,251.7 443.5,248.2 445.0,245.5 446.5,243.9 448.0,244.3 449.5,241.9 451.0,243.0 452.5,241.8 454.0,241.1 455.5,243.7 457.0,241.4 458.5,241.5 460.0,239.1 461.5,239.6 463.0,241.9 464.5,239.0 466.0,238.4 467.5,244.0 469.0,244.4 470.5,243.7 472.0,242.2 473.5,239.0 475.0,239.7 476.5,240.2 478.0,239.1 479.5,239.7 481.0,240.9 482.5,235.7 484.0,235.2 485.5,234.9 487.0,235.2 488.5,236.6 490.0,240.3 491.5,239.9 493.0,239.9 494.5,240.0 496.0,239.6 497.5,241.5 499.0,242.8 500.5,241.7 502.0,241.6 503.5,242.2 505.0,262.9 506.5,258.7 508.0,255.3 509.5,252.2 511.0,251.0 512.5,248.9 514.0,248.5 515.5,247.8 517.0,247.4 518.5,247.7 520.0,246.5 521.5,245.8 523.0,246.1 524.5,246.0 526.0,246.2 527.5,246.7 529.0,246.9 530.5,247.5 532.0,244.4 533.5,242.2 535.0,241.4 536.5,242.2 538.0,240.0 539.5,239.5 541.0,237.0 542.5,239.0 544.0,240.1 545.5,240.1 547.0,239.0 548.5,238.4 550.0,239.0 551.5,241.7 553.0,241.8 554.5,242.4 556.0,242.4 557.5,240.5 559.0,241.8 560.5,240.6 562.0,239.4 563.5,238.7 565.0,238.6 566.5,237.4 568.0,238.7 569.5,237.2 571.0,237.1 572.5,239.3 574.0,238.3 575.5,238.4 577.0,238.3 578.5,240.6 580.0,240.8 581.5,238.9 583.0,235.6 584.5,232.7 586.0,233.3 587.5,235.4 589.0,233.6 590.5,232.5 592.0,232.8 593.5,232.2 595.0,231.3 596.5,231.2 598.0,229.2 599.5,229.6 601.0,228.2 602.5,228.1 604.0,227.3 605.5,228.6 607.0,228.7 608.5,227.6 610.0,226.1 611.5,224.0 613.0,222.1 614.5,222.1 616.0,220.1 617.5,221.1 619.0,220.7 620.5,219.7 622.0,219.2 623.5,222.8 625.0,223.9 626.5,222.0 628.0,219.1 629.5,217.7 631.0,217.2 632.5,217.6 634.0,216.6 635.5,215.0 637.0,213.6 638.5,215.0 640.0,212.5 641.5,209.8 643.0,209.9 644.5,206.6 646.0,206.2 647.5,201.6 649.0,196.8 650.5,198.0 652.0,203.7 653.5,200.1 655.0,198.9 656.5,197.4 658.0,198.9 659.5,202.6 661.0,206.6 662.5,202.7 664.0,201.5 665.5,203.1 667.0,202.7 668.5,197.4 670.0,197.8 671.5,198.7 673.0,198.6 674.5,197.3 676.0,201.1 677.5,202.1 679.0,201.4 680.5,201.9 682.0,199.3 683.5,199.3 685.0,201.4 686.5,198.5 688.0,196.8 689.5,192.5 691.0,195.6 692.5,196.3 694.0,198.3 695.5,194.3 697.0,194.0 698.5,200.4 700.0,198.4 701.5,194.0 703.0,194.2 704.5,193.5 706.0,191.2 707.5,187.2 709.0,188.0 710.5,185.6 712.0,188.1 713.5,190.8 715.0,188.9 716.5,190.3 718.0,189.6 719.5,186.3 721.0,187.2 722.5,185.4 724.0,186.7 725.5,186.9 727.0,184.5 728.5,187.8 730.0,189.3 731.5,192.0 733.0,191.5 734.5,192.8 736.0,200.8 737.5,200.7 739.0,197.9 740.5,198.4 742.0,197.4 743.5,196.3 745.0,194.2 746.5,195.6 748.0,197.2 749.5,197.4 751.0,195.1 752.5,193.3 754.0,194.6 755.5,195.3 757.0,197.6 758.5,196.3 760.0,198.1 761.5,201.7 763.0,197.9 764.5,197.3 766.0,196.2 767.5,193.9 769.0,193.7 770.5,191.9 772.0,190.4 773.5,190.0 775.0,189.9 776.5,189.9 778.0,189.6 779.5,185.0 781.0,179.9 782.5,179.8 784.0,180.0 785.5,176.8 787.0,173.1 788.5,175.3 790.0,176.4 791.5,177.5 793.0,178.4 794.5,177.4 796.0,177.4 797.5,177.1 799.0,176.7 800.5,175.5 802.0,175.8 803.5,175.2 805.0,174.3 806.5,173.7 808.0,177.1 809.5,185.7 811.0,181.3 812.5,178.4 814.0,180.6 815.5,181.4 817.0,176.6 818.5,176.2 820.0,175.9 821.5,175.7 823.0,180.1 824.5,177.1 826.0,174.6 827.5,174.7 829.0,173.3 830.5,171.6 832.0,176.7 833.5,180.0 835.0,177.8 836.5,176.5 838.0,178.9 839.5,176.6 841.0,175.7 842.5,176.1 844.0,179.0 845.5,179.9 847.0,182.8 848.5,181.7 850.0,186.4 851.5,190.6 853.0,202.7 854.5,197.0 856.0,192.7 857.5,196.3 859.0,194.2 860.5,193.4 862.0,196.1 863.5,191.3 865.0,193.7 866.5,197.1 868.0,196.2 869.5,187.4 871.0,189.8 872.5,188.1 874.0,187.9 875.5,184.7 877.0,184.7 878.5,182.3 880.0,182.6 881.5,180.1 883.0,179.8 884.5,178.0 886.0,179.1 887.5,180.3 889.0,179.7 890.5,180.4 892.0,177.9 893.5,177.5 895.0,173.5 896.5,171.8 898.0,171.8 899.5,168.1 901.0,169.0 902.5,166.6 904.0,172.0 905.5,175.6 907.0,175.9 908.5,172.7 910.0,173.3 911.5,180.5 913.0,177.5 914.5,174.2 916.0,174.8 917.5,179.1 919.0,178.7 920.5,181.2 922.0,182.1 923.5,180.7 925.0,179.9 926.5,182.1 928.0,184.6 929.5,190.4 931.0,186.1 932.5,187.5 934.0,188.1 935.5,184.3 937.0,178.9 938.5,179.3 940.0,177.9 941.5,179.4 943.0,173.3 944.5,178.0 946.0,177.7 947.5,176.9 949.0,184.7 950.5,180.7 952.0,179.0 953.5,177.5 955.0,184.5 956.5,183.3 958.0,183.5 959.5,187.8 961.0,189.4 962.5,183.9 964.0,187.3 965.5,194.2 967.0,189.7 968.5,190.7 970.0,196.9 971.5,206.8 973.0,204.1 974.5,198.4 976.0,198.1 977.5,197.3 979.0,202.6 980.5,198.9 982.0,202.7 983.5,201.4 985.0,203.4 986.5,201.1 988.0,202.9 989.5,201.9 991.0,197.2 992.5,195.3 994.0,192.0 995.5,189.8 997.0,192.5 998.5,191.5 1000.0,193.1 1001.5,193.1 1003.0,188.4 1004.5,187.8 1006.0,195.8 1007.5,195.1 1009.0,194.9 1010.5,196.9 1012.0,196.3 1013.5,194.3 1015.0,190.6 1016.5,191.0 1018.0,188.1 1019.5,188.7 1021.0,191.9 1022.5,191.8 1024.0,192.8 1025.5,192.6 1027.0,192.0 1028.5,191.1 1030.0,192.5 1031.5,196.4 1033.0,196.6 1034.5,198.4 1036.0,196.1 1037.5,197.4 1039.0,194.4 1040.5,191.2 1042.0,191.0 1043.5,192.3 1045.0,196.4 1046.5,201.8 1048.0,201.2" fill="none" stroke="#58a6ff" stroke-width="2" stroke-linejoin="round"/><text x="52.0" y="320" fill="#6e7681" font-size="10" text-anchor="middle">2024</text><text x="415.0" y="320" fill="#6e7681" font-size="10" text-anchor="middle">2025</text><text x="779.5" y="320" fill="#6e7681" font-size="10" text-anchor="middle">2026</text></svg></div>
+<div class="note warnc"><span class="t">图上能直接看出来的三件事</span>
+① <b>2024-08 与 2025-07 两次回吐至起点</b>——不是缓慢下滑，是"赚了又还回去"；
+② 最终 +82.6% 的净值伴随 29.2% 的最大回撤，
+<b>Calmar 仅 0.85</b>，而基准的 Calmar ≈ 1.99；
+③ 曲线的"台阶"来自仓位周转（407 笔），不是持仓增值。
+</div>
+
+<h2>三、★ 核心发现一：算术均值 ≠ 你能拿到的钱 <span class="en">variance drag</span></h2>
+<div class="lead">同一批候选、同一个持有期、同一套成本，只改一件事：把收益从"逐笔相加"改成"逐笔相乘"。</div>
+<table>
+  <thead><tr><th>候选源</th><th class="num">样本</th><th class="num">逐笔算术均值</th>
+  <th class="num">逐笔几何均值（复利）</th><th class="num">波动拖累</th>
+  <th class="num">逐笔 σ</th><th class="num">胜率</th></tr></thead>
+  <tbody><tr><td>B0 旧3条硬门槛</td><td class="num">98,215</td><td class="num hl-red">+0.183%</td><td class="num hl-green">-0.292%</td><td class="num hl-amber">0.475pp</td><td class="num">10.0%</td><td class="num">45.7%</td></tr><tr><td>B2 线上7条硬门槛</td><td class="num">61,934</td><td class="num hl-red">-0.145%</td><td class="num hl-green">-0.515%</td><td class="num hl-amber">0.370pp</td><td class="num">8.9%</td><td class="num">42.9%</td></tr><tr><td>B3 3条降级为打分</td><td class="num">229,631</td><td class="num hl-red">-0.093%</td><td class="num hl-green">-0.430%</td><td class="num hl-amber">0.338pp</td><td class="num">8.4%</td><td class="num">44.1%</td></tr></tbody>
+</table>
+<div class="note purple"><span class="t">为什么是 σ²/2 —— 这不是巧合</span>
+对数收益近似下，几何均值 ≈ 算术均值 − σ²/2。代入 σ=0.10：
+σ²/2 = <b>0.499pp</b>，与实测拖累
+<b>0.475pp</b> 几乎完全一致。
+<b>这意味着拖累不是"运气差"，是数学必然</b>：只要 σ 不降下来，把算术均值做到多高都没用 ——
+σ²/2 是随 σ 平方增长的，而优势是线性的。
+<br>→ <b>真正该优化的目标是降低单笔波动（更分散、更长持有、更低 Beta），而不是提高单笔均值。</b>
+</div>
+
+<h2>四、★ 核心发现二：打分选股是负增量 <span class="en">selection</span></h2>
+<div class="lead">在同一个启动日、同一批候选里，按分数取前 N 只，看远期收益是变好还是变坏。</div>
+<table>
+  <thead><tr><th>候选源</th><th class="num">全候选均值</th>
+  <th class="num">Top5 均值</th><th class="num">增量</th>
+  <th class="num">Top10 均值</th><th class="num">增量</th>
+  <th class="num">Top20 均值</th><th class="num">增量</th></tr></thead>
+  <tbody><tr><td>B0 旧3条硬门槛</td><td class="num hl-red">+0.183%</td><td class="num">Top5: <span class="hl-green">-0.796%</span></td><td class="num hl-green">-0.979pp</td><td class="num">Top10: <span class="hl-green">-0.794%</span></td><td class="num hl-green">-0.977pp</td><td class="num">Top20: <span class="hl-green">-0.549%</span></td><td class="num hl-green">-0.732pp</td></tr><tr><td>B2 线上7条硬门槛</td><td class="num hl-red">-0.145%</td><td class="num">Top5: <span class="hl-green">-0.631%</span></td><td class="num hl-green">-0.486pp</td><td class="num">Top10: <span class="hl-green">-0.530%</span></td><td class="num hl-green">-0.385pp</td><td class="num">Top20: <span class="hl-green">-0.447%</span></td><td class="num hl-green">-0.302pp</td></tr><tr><td>B3 3条降级为打分</td><td class="num hl-red">-0.093%</td><td class="num">Top5: <span class="hl-green">-0.526%</span></td><td class="num hl-green">-0.433pp</td><td class="num">Top10: <span class="hl-green">-0.413%</span></td><td class="num hl-green">-0.320pp</td><td class="num">Top20: <span class="hl-green">-0.380%</span></td><td class="num hl-green">-0.287pp</td></tr></tbody>
+</table>
+<div class="note hot"><span class="t">这直接否掉了线上「按分数取 Top-N」的做法</span>
+三个候选源的<b>选股增量全部为负</b>，且<b>单调</b>（Top5 比 Top10 更差）：分数越高 → 未来收益越低。
+分数由"放量倍数、涨幅位置、成交额、换手、距 MA20"构成 ——
+<b>这几项全是"已经发生过的强势"的度量，在 5 日尺度上是反转信号，不是动量信号</b>。
+<br>这与 P1 报告的 B2T 结论方向一致（当时说"无增量"），但更强：在<b>全局 Top-N</b> 尺度上它是<b>显著负增量</b>。
+<br>→ <b>应立即废弃"按分数排序取 Top"，改为等权或随机取。</b>
+</div>
+
+<div class="note warnc"><span class="t">操作提示（P1-10）：候选清单是无序的，不要按顺序读</span>
+本报告的依据已在 2026-09-30 落地：<code>scripts/low_absorb.py</code> 的候选池改为
+<b>确定性抽样</b>（<code>quant.screen.sampling.stable_sample</code>），
+<code>engine/theme_pick.py</code> 移除了 <code>candidate_score</code> 排序键与二次切片。
+<br>但候选清单仍按 <code>ts_code</code> <b>升序</b>返回 —— 人工阅读时<b>极易误以为"第一条最好"，它没有这个含义</b>。
+<b>判断优先级请用「盈亏比 <code>rr_ratio</code>」与「<code>feasible</code> 是否可执行」</b>；
+<code>candidate_score</code> 已降为"它为什么出现在这里"的解释标签，<b>不参与选择</b>。
+</div>
+
+<h2>五、参数网格与旋钮边际作用 <span class="en">grid</span></h2>
+<div class="lead">共 72 个配置（3 候选源 × 3 最大持仓 × 2 板块敞口 × 2 止损 × 2 环境）。<b>只看前 10 名会严重高估</b>——请同时看下面的旋钮边际作用。</div>
+<table>
+  <thead><tr><th class="num">#</th><th>源</th><th class="num">仓</th><th class="num">敞</th><th>止损</th>
+  <th>环境</th><th class="num">总收益</th><th class="num">年化</th><th class="num">Sharpe</th>
+  <th class="num">最大回撤</th><th class="num">Calmar</th><th class="num">笔数</th>
+  <th class="num">逐笔算术</th><th class="num">逐笔几何</th></tr></thead>
+  <tbody><tr><td class="num">1</td><td class="mono">B0</td><td class="num">5</td><td class="num">1</td><td class="mono">无</td><td class="mono">up+range</td><td class="num hl-red">+82.6%</td><td class="num">+24.7%</td><td class="num">+0.75</td><td class="num">29.2%</td><td class="num">+0.85</td><td class="num">407</td><td class="num hl-red">+0.944%</td><td class="num hl-green">+0.389%</td></tr><tr><td class="num">2</td><td class="mono">B0</td><td class="num">5</td><td class="num">3</td><td class="mono">无</td><td class="mono">up+range</td><td class="num hl-red">+56.1%</td><td class="num">+17.7%</td><td class="num">+0.53</td><td class="num">30.8%</td><td class="num">+0.58</td><td class="num">410</td><td class="num hl-red">+0.751%</td><td class="num hl-green">+0.201%</td></tr><tr><td class="num">3</td><td class="mono">B0</td><td class="num">10</td><td class="num">1</td><td class="mono">无</td><td class="mono">up+range</td><td class="num hl-red">+36.9%</td><td class="num">+12.2%</td><td class="num">+0.44</td><td class="num">27.5%</td><td class="num">+0.44</td><td class="num">801</td><td class="num hl-red">+0.525%</td><td class="num hl-green">-0.004%</td></tr><tr><td class="num">4</td><td class="mono">B0</td><td class="num">10</td><td class="num">3</td><td class="mono">无</td><td class="mono">up+range</td><td class="num hl-red">+20.7%</td><td class="num">+7.2%</td><td class="num">+0.24</td><td class="num">33.0%</td><td class="num">+0.22</td><td class="num">819</td><td class="num hl-red">+0.363%</td><td class="num hl-green">-0.169%</td></tr><tr><td class="num">5</td><td class="mono">B0</td><td class="num">20</td><td class="num">1</td><td class="mono">无</td><td class="mono">up+range</td><td class="num hl-red">+14.6%</td><td class="num">+5.1%</td><td class="num">+0.21</td><td class="num">25.5%</td><td class="num">+0.20</td><td class="num">1487</td><td class="num hl-red">+0.333%</td><td class="num hl-green">-0.167%</td></tr><tr><td class="num">6</td><td class="mono">B0</td><td class="num">20</td><td class="num">3</td><td class="mono">无</td><td class="mono">up+range</td><td class="num hl-red">+11.0%</td><td class="num">+3.9%</td><td class="num">+0.15</td><td class="num">26.8%</td><td class="num">+0.15</td><td class="num">1618</td><td class="num hl-red">+0.275%</td><td class="num hl-green">-0.224%</td></tr><tr><td class="num">7</td><td class="mono">B2</td><td class="num">5</td><td class="num">3</td><td class="mono">无</td><td class="mono">up+range</td><td class="num hl-red">+1.8%</td><td class="num">+0.6%</td><td class="num">+0.02</td><td class="num">27.9%</td><td class="num">+0.02</td><td class="num">409</td><td class="num hl-red">+0.279%</td><td class="num hl-green">-0.110%</td></tr><tr><td class="num">8</td><td class="mono">B2</td><td class="num">5</td><td class="num">1</td><td class="mono">无</td><td class="mono">up+range</td><td class="num hl-red">+0.5%</td><td class="num">+0.2%</td><td class="num">+0.01</td><td class="num">27.8%</td><td class="num">+0.01</td><td class="num">407</td><td class="num hl-red">+0.266%</td><td class="num hl-green">-0.105%</td></tr><tr><td class="num">9</td><td class="mono">B3</td><td class="num">5</td><td class="num">3</td><td class="mono">无</td><td class="mono">up+range</td><td class="num hl-green">-2.6%</td><td class="num">-1.0%</td><td class="num">-0.03</td><td class="num">29.2%</td><td class="num">-0.03</td><td class="num">409</td><td class="num hl-red">+0.231%</td><td class="num hl-green">-0.161%</td></tr><tr><td class="num">10</td><td class="mono">B3</td><td class="num">5</td><td class="num">1</td><td class="mono">无</td><td class="mono">up+range</td><td class="num hl-green">-4.8%</td><td class="num">-1.8%</td><td class="num">-0.06</td><td class="num">29.2%</td><td class="num">-0.06</td><td class="num">407</td><td class="num hl-red">+0.200%</td><td class="num hl-green">-0.176%</td></tr></tbody>
+</table>
+<h3>各旋钮的边际作用（该取值下所有配置的中位收益）</h3>
+<table>
+  <thead><tr><th>旋钮</th><th class="num">取值 A</th><th class="num">取值 B</th><th class="num">取值 C</th><th class="num">极差</th></tr></thead>
+  <tbody><tr><td>最大持仓 = 5 / 10 / 20</td><td class="num hl-green">-42.9%</td><td class="num hl-green">-36.2%</td><td class="num hl-green">-37.0%</td><td class="num hl-red">+6.0pp</td></tr><tr><td>板块敞口 = 1 / 3</td><td class="num hl-green">-33.4%</td><td class="num hl-green">-41.7%</td><td class="num hl-green">-8.2pp</td></tr><tr><td>止损 = 无 / 8%</td><td class="num hl-green">-28.8%</td><td class="num hl-green">-45.3%</td><td class="num hl-green">-16.5pp</td></tr><tr><td>环境 = 全环境 / 仅 up+range</td><td class="num hl-green">-46.3%</td><td class="num hl-green">-23.5%</td><td class="num hl-red">+22.9pp</td></tr></tbody>
+</table>
+<div class="note warnc"><span class="t">读法：中位数才是"一般情况"，前 10 名是"幸存者"</span>
+全部 72 个配置的收益中位数是 <b class="hl-green">-39.2%</b>，
+而第 1 名是 <b class="hl-red">+82.6%</b>。差距近 122pp，
+是典型的<b>择优过拟合</b>信号。
+<br>三个<b>稳定</b>的结论（跨取值方向一致）：
+① <b>环境开关（仅 up+range）是唯一大幅正向的旋钮</b>；
+② <b>止损是负贡献</b>（5 日持有期下，止损位落在日内噪声量级，被随机波动扫掉）——详见第六节的控制变量实验；
+③ <b>最大持仓与板块敞口没有单调关系</b>，调它们是在拟合噪声。
+</div>
+
+<h2>六、★ 核心发现三：止损的真相 <span class="en">stop-loss study</span></h2>
+<div class="lead">上一节说「8% 止损是负贡献」，但那只说明<b>它比"不设止损"差</b>，没说清差多少、为什么差、以及<b>线上到底有没有在用</b>。
+本节做一次控制变量实验：固定候选源 B0、板块敞口 1、环境开关 up+range、持有 5 日，<b>只动止损这一个旋钮</b>。</div>
+
+<div class="note warnc"><span class="t">先纠正一个前提：线上根本没有「8% 止损」</span>
+全项目检索 <code>stop_loss</code> 后发现，所有止损位都来自 <code>quant/screen/levels.py</code> 的
+<b>ATR / 结构位</b>计算，<b>不存在固定百分比止损</b>。它实际的算式是
+<code>max(买区下沿−1×ATR, 最近前低×0.995, MA20×0.99)</code>，而买区下沿 ≈ <code>close−(1.0+0.4)×ATR</code>，
+所以线上止损位大约落在 <b>close − 2.4×ATR</b>。
+<br><b>因此 P1 待办「移除 8% 止损」的前提是错的</b>——8% 只是本回测里的一个对照项。
+真正该问的问题是：<b>线上这套 ATR 结构止损该不该用？</b>而这从未被回测过。
+</div>
+
+<div class="chart"><div class="legend"><span><i style="background:#58a6ff"></i>无止损</span><span><i style="background:#d29922"></i>ATR 止损</span><span><i style="background:#bc8cff"></i>固定 8%</span></div><svg viewBox="0 0 1064 310" width="100%" style="display:block"><line x1="56" y1="258.0" x2="1046" y2="258.0" stroke="#21262d" stroke-width="1"/><text x="48" y="262.0" fill="#6e7681" font-size="10" text-anchor="end">-62%</text><line x1="56" y1="200.0" x2="1046" y2="200.0" stroke="#21262d" stroke-width="1"/><text x="48" y="204.0" fill="#6e7681" font-size="10" text-anchor="end">-22%</text><line x1="56" y1="142.0" x2="1046" y2="142.0" stroke="#21262d" stroke-width="1"/><text x="48" y="146.0" fill="#6e7681" font-size="10" text-anchor="end">+18%</text><line x1="56" y1="84.0" x2="1046" y2="84.0" stroke="#21262d" stroke-width="1"/><text x="48" y="88.0" fill="#6e7681" font-size="10" text-anchor="end">+58%</text><line x1="56" y1="26.0" x2="1046" y2="26.0" stroke="#21262d" stroke-width="1"/><text x="48" y="30.0" fill="#6e7681" font-size="10" text-anchor="end">+98%</text><line x1="56" y1="168.3" x2="1046" y2="168.3" stroke="#484f58" stroke-width="1.2"/><rect x="105.4" y="48.5" width="62.0" height="119.9" fill="#58a6ff" opacity="0.85" rx="2"/><text x="136.4" y="41.5" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+82.6</text><rect x="190.0" y="168.3" width="62.0" height="33.4" fill="#d29922" opacity="0.85" rx="2"/><text x="221.0" y="216.7" fill="#3fb950" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">-23.0</text><rect x="274.6" y="168.3" width="62.0" height="67.2" fill="#bc8cff" opacity="0.85" rx="2"/><text x="305.6" y="250.5" fill="#3fb950" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">-46.3</text><rect x="435.4" y="114.8" width="62.0" height="53.5" fill="#58a6ff" opacity="0.85" rx="2"/><text x="466.4" y="107.8" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+36.9</text><rect x="520.0" y="160.0" width="62.0" height="8.3" fill="#d29922" opacity="0.85" rx="2"/><text x="551.0" y="153.0" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+5.7</text><rect x="604.6" y="168.3" width="62.0" height="15.1" fill="#bc8cff" opacity="0.85" rx="2"/><text x="635.6" y="198.4" fill="#3fb950" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">-10.4</text><rect x="765.4" y="147.1" width="62.0" height="21.2" fill="#58a6ff" opacity="0.85" rx="2"/><text x="796.4" y="140.1" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+14.6</text><rect x="850.0" y="142.3" width="62.0" height="26.0" fill="#d29922" opacity="0.85" rx="2"/><text x="881.0" y="135.3" fill="#f85149" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">+17.9</text><rect x="934.6" y="168.3" width="62.0" height="19.7" fill="#bc8cff" opacity="0.85" rx="2"/><text x="965.6" y="203.0" fill="#3fb950" font-size="10.5" text-anchor="middle" font-family="Consolas,monospace">-13.6</text><text x="221.0" y="284" fill="#8b949e" font-size="11.5" text-anchor="middle">最大持仓 5</text><text x="551.0" y="284" fill="#8b949e" font-size="11.5" text-anchor="middle">最大持仓 10</text><text x="881.0" y="284" fill="#8b949e" font-size="11.5" text-anchor="middle">最大持仓 20</text></svg></div>
+
+<h3>同一仓位下的三种止损模式（控制变量）</h3>
+<table>
+  <thead><tr><th>仓位</th><th>止损模式</th><th class="num">总收益</th><th class="num">年化</th>
+  <th class="num">最大回撤</th><th class="num">Calmar</th><th class="num">Sharpe</th>
+  <th class="num">笔数</th><th class="num">胜率</th>
+  <th class="num">逐笔算术</th><th class="num">逐笔几何</th><th class="num">逐笔 σ</th></tr></thead>
+  <tbody><tr><td class="mono">5 仓</td><td>无止损</td><td class="num hl-red">+82.61%</td><td class="num">+24.73%</td><td class="num">29.20%</td><td class="num hl-red">+0.85</td><td class="num">+0.75</td><td class="num">407</td><td class="num">46.4%</td><td class="num hl-red">+0.944%</td><td class="num hl-green">+0.389%</td><td class="num">10.88%</td></tr><tr><td class="mono">5 仓</td><td>ATR 止损</td><td class="num hl-green">-22.99%</td><td class="num">-9.14%</td><td class="num">36.56%</td><td class="num hl-green">-0.25</td><td class="num">-0.27</td><td class="num">433</td><td class="num">44.6%</td><td class="num hl-red">-0.089%</td><td class="num hl-green">-0.595%</td><td class="num">10.36%</td></tr><tr><td class="mono">5 仓</td><td>固定 8%</td><td class="num hl-green">-46.34%</td><td class="num">-20.42%</td><td class="num">56.27%</td><td class="num hl-green">-0.36</td><td class="num">-0.66</td><td class="num">472</td><td class="num">37.7%</td><td class="num hl-red">-0.537%</td><td class="num hl-green">-0.938%</td><td class="num">9.29%</td></tr><tr><td class="mono">10 仓</td><td>无止损</td><td class="num hl-red">+36.87%</td><td class="num">+12.20%</td><td class="num">27.47%</td><td class="num hl-red">+0.44</td><td class="num">+0.44</td><td class="num">801</td><td class="num">46.6%</td><td class="num hl-red">+0.525%</td><td class="num hl-green">-0.004%</td><td class="num">10.56%</td></tr><tr><td class="mono">10 仓</td><td>ATR 止损</td><td class="num hl-red">+5.72%</td><td class="num">+2.06%</td><td class="num">26.11%</td><td class="num hl-red">+0.08</td><td class="num">+0.07</td><td class="num">858</td><td class="num">44.1%</td><td class="num hl-red">+0.193%</td><td class="num hl-green">-0.367%</td><td class="num">11.03%</td></tr><tr><td class="mono">10 仓</td><td>固定 8%</td><td class="num hl-green">-10.40%</td><td class="num">-3.95%</td><td class="num">30.04%</td><td class="num hl-green">-0.13</td><td class="num">-0.15</td><td class="num">928</td><td class="num">39.9%</td><td class="num hl-red">-0.021%</td><td class="num hl-green">-0.490%</td><td class="num">10.20%</td></tr><tr><td class="mono">20 仓</td><td>无止损</td><td class="num hl-red">+14.63%</td><td class="num">+5.14%</td><td class="num">25.49%</td><td class="num hl-red">+0.20</td><td class="num">+0.21</td><td class="num">1487</td><td class="num">44.9%</td><td class="num hl-red">+0.333%</td><td class="num hl-green">-0.167%</td><td class="num">10.36%</td></tr><tr><td class="mono">20 仓</td><td>ATR 止损</td><td class="num hl-red">+17.92%</td><td class="num">+6.24%</td><td class="num">24.55%</td><td class="num hl-red">+0.25</td><td class="num">+0.26</td><td class="num">1554</td><td class="num">44.9%</td><td class="num hl-red">+0.333%</td><td class="num hl-green">-0.166%</td><td class="num">10.38%</td></tr><tr><td class="mono">20 仓</td><td>固定 8%</td><td class="num hl-green">-13.58%</td><td class="num">-5.22%</td><td class="num">32.90%</td><td class="num hl-green">-0.16</td><td class="num">-0.23</td><td class="num">1680</td><td class="num">41.4%</td><td class="num hl-red">-0.103%</td><td class="num hl-green">-0.540%</td><td class="num">9.79%</td></tr></tbody>
+</table>
+
+<h3>止损倍数敏感性（固定 5 仓 + ATR 模式）</h3>
+<table>
+  <thead><tr><th>倍数</th><th>模式</th><th class="num">总收益</th><th class="num">年化</th>
+  <th class="num">最大回撤</th><th class="num">Calmar</th><th class="num">Sharpe</th>
+  <th class="num">笔数</th><th class="num">胜率</th>
+  <th class="num">逐笔算术</th><th class="num">逐笔几何</th><th class="num">逐笔 σ</th></tr></thead>
+  <tbody><tr><td class="mono">—</td><td>无止损（参照）</td><td class="num hl-red">+82.61%</td><td class="num">+24.73%</td><td class="num">29.20%</td><td class="num hl-red">+0.85</td><td class="num">+0.75</td><td class="num">407</td><td class="num">46.4%</td><td class="num hl-red">+0.944%</td><td class="num hl-green">+0.389%</td><td class="num">10.88%</td></tr><tr><td class="mono">×1.5</td><td>ATR 止损</td><td class="num hl-red">+15.12%</td><td class="num">+5.30%</td><td class="num">38.54%</td><td class="num hl-red">+0.14</td><td class="num">+0.16</td><td class="num">484</td><td class="num">40.1%</td><td class="num hl-red">+0.357%</td><td class="num hl-green">-0.175%</td><td class="num">10.86%</td></tr><tr><td class="mono">×2.0</td><td>ATR 止损</td><td class="num hl-red">+6.99%</td><td class="num">+2.51%</td><td class="num">30.92%</td><td class="num hl-red">+0.08</td><td class="num">+0.08</td><td class="num">450</td><td class="num">42.7%</td><td class="num hl-red">+0.281%</td><td class="num hl-green">-0.265%</td><td class="num">10.93%</td></tr><tr><td class="mono">×2.4（线上近似）</td><td>ATR 止损</td><td class="num hl-green">-22.99%</td><td class="num">-9.14%</td><td class="num">36.56%</td><td class="num hl-green">-0.25</td><td class="num">-0.27</td><td class="num">433</td><td class="num">44.6%</td><td class="num hl-red">-0.089%</td><td class="num hl-green">-0.595%</td><td class="num">10.36%</td></tr><tr><td class="mono">×3.0</td><td>ATR 止损</td><td class="num hl-green">-5.68%</td><td class="num">-2.12%</td><td class="num">33.67%</td><td class="num hl-green">-0.06</td><td class="num">-0.06</td><td class="num">421</td><td class="num">42.5%</td><td class="num hl-red">+0.137%</td><td class="num hl-green">-0.410%</td><td class="num">10.82%</td></tr><tr><td class="mono">×4.0</td><td>ATR 止损</td><td class="num hl-red">+83.98%</td><td class="num">+25.07%</td><td class="num">30.40%</td><td class="num hl-red">+0.82</td><td class="num">+0.76</td><td class="num">414</td><td class="num">44.7%</td><td class="num hl-red">+0.950%</td><td class="num hl-green">+0.357%</td><td class="num">11.32%</td></tr></tbody>
+</table>
+
+<div class="note hot"><span class="t">三条实算结论（强度不同，请分别对待）</span>
+<b>① 固定 8% 止损有害 —— 可信度最高。</b>
+三个仓位下<b>全部为负</b>，且<b>回撤全部最大</b>：5 仓 <b class="hl-green">-46.34%</b>
+（回撤 <b class="hl-green">56.27%</b>，是全部 13 个配置里最差的一组），
+而同样 5 仓不设止损是 <b class="hl-red">+82.61%</b>
+（回撤 29.20%）。
+方向在三个仓位上都一致，机制也清楚，<b>这是本节唯一可以直接采信的结构性结论</b>。
+<br><br>
+<b>② ATR 止损没有一致方向 —— 证据不足，不能据此改线上。</b>
+5 仓 <b class="hl-green">-22.99%</b>（vs 无止损 +82.61%）严重拖累；
+10 仓 +5.72%（vs +36.87%）仍然拖累；但 <b>20 仓 +17.92%（vs +14.63%）转为轻微正贡献</b>。
+<b>同一个旋钮在不同仓位下改变符号</b> ⇒ 它更像是被仓位分散度（进而被单笔波动）调节的噪声，
+而不是一个稳定的机制。诚实地说：<b>本轮证据不足以支持"线上该关掉 ATR 止损"，也不足以支持"该保留"。</b>
+<br><br>
+<b>③ 止损倍数是噪声维度 —— 不可择优。</b>
+×1.5 <b class="hl-red">+15.12%</b> → ×2.0 <b class="hl-red">+6.99%</b> → ×2.4 <b class="hl-green">−22.99%</b>
+→ ×3.0 <b class="hl-green">−5.68%</b> → ×4.0 <b class="hl-red">+83.98%</b>。<b>非单调</b>：
+×4.0 之所以最高，是因为它<b>宽到几乎不触发</b>（414 笔 vs 无止损 407 笔，只多 7 笔），
+它<b>等价于无止损，而不是"止损起了作用"</b>。把 ×4.0 当成"最优参数"是典型的择优过拟合。
+</div>
+
+<div class="note purple"><span class="t">机制：止损与「低吸」策略是结构性冲突的</span>
+持有期只有 5 日，止损位 ≈ close − 2.4×ATR —— 这个距离在 5 日尺度上<b>落在日内噪声量级内</b>
+（对照上一节：单笔 σ ≈ 10%，而 2.4×ATR 通常只有 6~9%）。
+结果是止损<b>高频被扫</b>：5 仓加止损后成交笔数从 407 升到 472，
+胜率从 46.4% 掉到 37.7%。
+<br>更关键的是<b>逻辑冲突</b>：这套系统的买点就是"低吸"——买短期弱势、赌均值回归。
+而止损的功能恰好是"在短期弱势时卖出"。<b>你在跟自己下注的方向对赌</b>：
+被扫掉的不只是亏损，还有本来会回摆的那部分收益。
+<br>→ 这也解释了为什么<b>止损反而放大了回撤</b>：8% 止损把 5 仓的最大回撤从
+29.20% 抬到 <b class="hl-green">56.27%</b>
+—— 反复被扫 → 反复再买 → 成本（往返 0.4%）与滑点持续累积。
+</div>
+
+<div class="note"><span class="t">口径与实施细节</span>
+① 本节 13 个配置沿用主网格的同一套撮合/成本/T+1 规则，唯一差异是止损计算方式
+（<code>stop_mode ∈ {none, fixed, atr}</code>）；
+② ATR 用 Wilder 平滑（n=14），<b>与 <code>quant/screen/levels.py::atr</code> 逐字对齐</b>，不是另写一套；
+③ 当某日 ATR 不可得（数据不足）时<b>不给该笔设止损</b>，共发生 <b>6</b> 次，
+已计入 <code>n_stop_without_atr</code> —— 这类笔数极少，不影响结论；
+④ ATR 止损距离<b>封顶 20%</b>（<code>min(mult × ATR%, 20%)</code>），防止异常 ATR 把止损位推到不合理价位；
+⑤ 与主网格一样存在<b>成分股前视偏差</b>与<b>单窗口择优</b>，因此这里只读<b>同一仓位内的横向对比</b>，
+不读任何绝对收益水平。
+</div>
+
+<h2>七、分年稳定性 <span class="en">per-year</span></h2>
+<div class="lead">只看全窗口总收益会把"某一年的运气"读成"长期能力"。拆到年：</div>
+<table>
+  <thead><tr><th>配置</th><th class="num">2024</th><th class="num">回撤</th>
+  <th class="num">2025</th><th class="num">回撤</th><th class="num">2026</th><th class="num">回撤</th></tr></thead>
+  <tbody><tr><td>最优（B0 仓5 敞1 无止损 up+range）</td><td class="num hl-red">+20.8%</td><td class="num">21.5%</td><td class="num hl-red">+29.2%</td><td class="num">29.2%</td><td class="num hl-red">+12.0%</td><td class="num">19.7%</td></tr><tr><td>B2 最优（仓5 敞3 无止损 up+range）</td><td class="num hl-red">+1.9%</td><td class="num">23.8%</td><td class="num hl-red">+8.2%</td><td class="num">19.4%</td><td class="num hl-green">-9.2%</td><td class="num">27.9%</td></tr></tbody>
+</table>
+<div class="note"><span class="t">口径提醒</span>
+2026 年只到 09-29（约 9 个月），与全年不可直接比较。
+另：<b>「未分类」环境（2024-01~02 上证 MA20 预热期，恰逢急跌）被 up+range 配置排除在外</b>，
+这是环境开关贡献的主要来源之一 —— 它不是"预测能力"，而是"不在无法判断时下注"。
+</div>
+
+<h2>八、与 P1 报告的关系 <span class="en">why not contradictory</span></h2>
+<div class="note purple"><span class="t">两份报告说的是两件事，都不错</span>
+P1（<code>p1-low-absorb-*.html</code>）结论「低吸优于追涨，B2 vs A 的 t = −18.88」是
+<b>逐笔算术均值</b>的组间比较 —— 它回答"哪类票平均更赚"，这个结论仍然成立。
+<br>本报告回答的是另一个问题：<b>把同样的信号放进一个只有 100 万、只能同时拿 5~20 个仓位的账户里，会变成什么</b>。
+答案变了，原因有两个，都和"选股能力"无关：
+<br>① <b>算术均值 → 几何均值</b>：σ²/2 的拖累；
+② <b>样本选择</b>：逐笔统计对每个启动日、每只候选等权计数；资金账户只能买其中几只，
+而"买哪几只"由打分函数决定 —— 而打分函数是负增量的。
+</div>
+
+<h2>九、行动建议 <span class="en">actions</span></h2>
+<table>
+  <thead><tr><th>优先级</th><th>动作</th><th>依据</th></tr></thead>
+  <tbody>
+    <tr><td><span class="pill p-ok">已落实</span></td>
+      <td><b>废弃「按分数排序取 Top-N」</b>，改为确定性抽样取 —— ✅ 2026-09-30 已上线</td>
+      <td>三个候选源选股增量全为负（−0.98pp / −0.36pp / −0.31pp），且随 N 减小而恶化。
+        <br>已改为 <code>quant/screen/sampling.stable_sample</code>（与已验证的 B2 组同口径）；
+        <code>low_absorb.py</code> 的 <code>score</code> 降为解释标签，
+        <code>theme_pick.py</code> 移除 <code>candidate_score</code> 排序键。
+        <br><b>代价</b>：候选清单看起来"没有道理"（score 低的可能排在前面）——
+        这是用「诚实的无序」换掉「虚假的优劣」。</td></tr>
+    <tr><td><span class="pill p-ok">保留并强化</span></td>
+      <td><b>保留环境开关</b>（仅在 up / range 开新仓）</td>
+      <td>唯一大幅正向的旋钮（中位 +21.1pp），且机制清楚：不在无法判断时下注。</td></tr>
+    <tr><td><span class="pill p-bad">撤销（限回测）</span></td>
+      <td><b>不再把「固定百分比止损」当作控制手段</b>；线上 ATR 止损<b>暂不动</b>，先补证据</td>
+      <td>固定 8% 在 5/10/20 仓下<b>全部为负</b>且回撤全部最大，方向一致，可采信。
+        <br>但<b>线上并没有 8% 止损</b>——它用的是 <code>levels.py</code> 的 ATR 结构止损（≈ close − 2.4×ATR）。
+        实测 ATR 止损在 5 仓/10 仓为负、<b>20 仓翻正</b>，<b>同一个旋钮改变符号</b> ⇒ 证据不足。
+        <br><b>因此本轮不改线上</b>，只在报告里登记「ATR 止损的有效性未经证实」这一缺口，
+        等补上多窗口 + 无前视偏差后重测。</td></tr>
+    <tr><td><span class="pill p-warn">新增缺口</span></td>
+      <td><b>ATR 止损从未做过样本外验证</b> —— 已补测但结论不稳定</td>
+      <td>本节 13 配置仍属<b>单窗口</b>。若 ATR 止损是噪声维度（倍数已证非单调），
+        那么在滚动窗口下它应当<b>同样不稳定</b>；需在 <code>backtest_walkforward.py</code> 的框架下复测。</td></tr>
+    <tr><td><span class="pill p-warn">重新定位</span></td>
+      <td><b>把系统定位为「研究/信号工具」，而非资金管理策略</b></td>
+      <td>72 个配置仅 3 个跑赢买入持有；中位数亏损。在实盘闭环建立前<b>不应投入真金</b>。</td></tr>
+    <tr><td><span class="pill p-info">下一步</span></td>
+      <td><b>主攻降波动</b>：更长持有期 / 跨风格分散 / 低 Beta 过滤</td>
+      <td>拖累 = σ²/2，是唯一的数学杠杆点；提高单笔均值已被证明无效。</td></tr>
+    <tr><td><span class="pill p-mute">前置条件</span></td>
+      <td>修掉<b>成分股前视偏差</b>后再重跑本报告</td>
+      <td><code>ths_member</code> 用的是当前成分，所有绝对收益偏乐观；本报告的<b>相对结论</b>可用，绝对水平不可用。</td></tr>
+  </tbody>
+</table>
+<div class="note warnc"><span class="t">诚实说明：上一轮的一条建议被数据否掉了</span>
+我在 P1 报告里建议「把 4 条增量约束从硬门槛降为打分项」。
+本轮把它实现为候选源 <b>B3</b> 并回测：B3 最优配置 −2.6%，<b>低于</b> B2 的 +1.8%，
+逐笔几何均值也更差（−0.161% vs −0.110%）。
+<b>该建议不成立</b>——降级为打分只是把更多劣质候选放进池子，而打分本身是负增量的。
+保留硬门槛是正确的。
+</div>
+
+<h2>十、已知局限 <span class="en">limitations</span></h2>
+<ul style="color:var(--fg2);font-size:13px;padding-left:22px">
+  <li><b>★ 成分股前视偏差</b>：用 <code>ths_member</code> 的<b>当前</b>成分套到 2024 年，已退出的成分被剔除、新纳入的被追溯，属系统性乐观偏差。<b>绝对收益全部不可信，只有配置之间的相对比较可用。</b></li>
+  <li><b>★ 多参数择优</b>：72 个配置取第 1 名，过拟合不可避免。请以「中位数」和「旋钮方向一致性」为准，不要用第 1 名的数字。</li>
+  <li><b>★ 止损专题只做了单窗口</b>（详见第六节）：13 个止损配置全部落在 2024-01~2026-09 这一段上，<b>「固定 8% 有害」方向一致可采信，「ATR 止损该不该用」证据不足</b>。倍数维度已证非单调 ⇒ 不可择优。</li>
+  <li><b>不复权价格</b>：分红送转未剔除。</li>
+  <li><b>滑点为常数</b>：单边 0.15%，未按个股流动性分档；实际小票冲击成本更高。</li>
+  <li><b>成交假设偏理想</b>：假定 T+1 开盘价必能成交（已剔除一字涨停），未模拟排队与部分成交。</li>
+  <li><b>未模拟涨跌停连板导致的持仓无法退出</b>（仅处理一字跌停顺延）。</li>
+  <li><b>环境开关使用上证 MA20</b>，该指标当日收盘后才确定；本回测按"信号日收盘可知"处理，未引入未来数据，但实盘中当日尾盘才能判断。</li>
+  <li><b>未做资金容量约束</b>：小市值票在 100 万规模下无影响，规模放大后需加容量模型。</li>
+</ul>
+
+<footer>
+  <span>本报告为研究结论，不构成投资建议。所有收益率为历史统计，不构成任何未来收益承诺。</span>
+  <span class="mono">回测结果：data/backtest/portfolio_20240101_20260929.json</span>
+</footer>
+</div></body></html>

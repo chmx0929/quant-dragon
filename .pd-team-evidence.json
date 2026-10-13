@@ -1,16 +1,15 @@
 {
   "schema_version": "pd-team-evidence/1",
-  "user_request": "今天是2026年9月30日，A股市场环境如何？热点题材与资金面分别是什么状态？当前需要注意哪些风险？",
-  "task_type": "market_scan",
+  "user_request": "@scene#28:\"金融服务\" 项目是要做一个A股主板非ST股票的龙头战法系统。有板块政策或其他利好消息等出现，会引爆开启A股短线/题材炒作。各政策消息舆情获取能通过数据源拿到吗？政策或消息可以通过tushare或多个连接器定时获取看看有没有新的消息并进行落盘。然后在A股短线/题材炒作语境里，龙头、中军、板块涨停梯队是用来观察一个板块资金结构、情绪强弱和持续性的常用词。一句话概括：龙头是旗帜，中军是压舱石，涨停梯队是阵型。我们的项目是想找到潜力龙头提前买入，等待行情到来卖出获利提前买入布局的时机也很重要，比如我们的潜力龙头站上5日或20日又或者60日均线上再买入布局效果会更好吗？专家团怎么看？[龙头=短线情绪龙头：启动最早、涨幅最大、连板最高，板块内跟风；市场总龙头/板块龙头。中军=板块内市值大、基本面硬、成交额大、机构可参与的核心票，不一定涨停，走强说明板块有机构参与，走弱则高度受限。板块涨停梯队=同板块涨停股按连板高度和角色排列：最高板/次高板/二板/首板/中军。梯队完整=板块强；断层或龙头独苗=容易退潮。]",
+  "task_type": "candidate_shortlist",
   "data_required": true,
-  "final_status": "caution",
+  "final_status": "continue_observe",
   "member_reports": [
     {
       "member_id": "market-daily-review",
       "status": "completed",
       "data_gate": "OPEN",
       "auth_status": "success",
-      "as_of": "2026-09-30",
       "calls": [
         {
           "evidence_id": "market-daily-review-CALL-01",
@@ -18,129 +17,116 @@
           "params": {},
           "status": "success",
           "row_count": 1,
-          "retry_count": 0,
           "date_range": "20260930",
           "fields": [
             "date"
-          ]
+          ],
+          "retry_count": 0
         },
         {
           "evidence_id": "market-daily-review-CALL-02",
           "method": "get_trade_cal",
           "params": {
-            "start_date": "20260925",
-            "end_date": "20261012"
+            "start_date": "20260922",
+            "end_date": "20260930"
           },
           "status": "success",
-          "row_count": 18,
-          "retry_count": 0,
-          "date_range": "20260925-20261012",
+          "row_count": 9,
+          "date_range": "20260922-20260930",
           "fields": [
             "nature_date",
-            "exchange",
             "is_trade",
+            "exchange",
             "pretrade_date",
-            "next_trade_date",
-            "month"
-          ]
+            "next_trade_date"
+          ],
+          "retry_count": 0
         },
         {
           "evidence_id": "market-daily-review-CALL-03",
           "method": "get_trade_list",
           "params": {
-            "date": "20260930"
+            "date": "20260929"
           },
           "status": "success",
-          "row_count": 5213,
-          "retry_count": 0,
-          "date_range": "20260930",
+          "row_count": 5211,
+          "date_range": "20260929",
           "fields": [
-            "symbol",
-            "date"
-          ]
+            "date",
+            "symbol"
+          ],
+          "retry_count": 1
         },
         {
           "evidence_id": "market-daily-review-CALL-04",
           "method": "get_index_daily",
           "params": {
-            "symbol": "000001.SH",
-            "start_date": "20260925",
+            "start_date": "20260601",
             "end_date": "20260930"
           },
           "status": "success",
-          "row_count": 3,
-          "retry_count": 0,
-          "date_range": "20260928-20260930",
+          "row_count": 1000,
+          "date_range": "20260601-20260930",
           "fields": [
-            "date",
             "symbol",
+            "date",
+            "close",
+            "pre_close",
+            "amount",
             "open",
             "high",
             "low",
-            "close",
-            "volume",
-            "amount",
-            "pre_close"
-          ]
+            "volume"
+          ],
+          "retry_count": 0
         },
         {
           "evidence_id": "market-daily-review-CALL-05",
           "method": "get_index_indicator",
           "params": {
-            "symbol": "000001.SH",
-            "start_date": "20260925",
-            "end_date": "20260930"
+            "symbol": [
+              "000001.SH",
+              "399001.SZ",
+              "399006.SZ",
+              "000300.SH"
+            ],
+            "start_date": "20260929",
+            "end_date": "20260929"
           },
           "status": "success",
-          "row_count": 2,
-          "retry_count": 0,
-          "date_range": "20260928-20260929",
+          "row_count": 4,
+          "date_range": "20260929",
           "fields": [
-            "date",
             "symbol",
-            "pb_lf",
-            "pb_lyr",
-            "pb_ttm",
+            "date",
+            "pe_ttm",
             "pe_lyr",
-            "pe_ttm"
-          ]
+            "pb_ttm",
+            "pb_lf"
+          ],
+          "retry_count": 0
         },
         {
           "evidence_id": "market-daily-review-CALL-06",
           "method": "get_stock_daily",
           "params": {
-            "start_date": "20260930",
-            "end_date": "20260930",
-            "fields": [
-              "date",
-              "symbol",
-              "name",
-              "close",
-              "pre_close",
-              "volume",
-              "amount",
-              "limit_up",
-              "limit_down",
-              "trade_status"
-            ]
+            "start_date": "20260929",
+            "end_date": "20260929",
+            "symbol": "whole-market 6 chunks"
           },
           "status": "success",
-          "row_count": 1000,
-          "retry_count": 0,
-          "date_range": "20260930",
+          "row_count": 5212,
+          "date_range": "20260929",
           "fields": [
-            "date",
             "symbol",
-            "name",
             "close",
             "pre_close",
-            "volume",
-            "amount",
             "limit_up",
             "limit_down",
-            "trade_status"
+            "name",
+            "date"
           ],
-          "note": "网关硬截断：total_rows=5224, truncated=true；返回切片仅为深市 000/001/002"
+          "retry_count": 0
         },
         {
           "evidence_id": "market-daily-review-CALL-07",
@@ -148,469 +134,198 @@
           "params": {},
           "status": "success",
           "row_count": 596,
-          "retry_count": 1,
-          "date_range": "20190117-20251113",
+          "date_range": "20190117-20260929",
           "fields": [
             "name",
             "date"
           ],
-          "note": "首次带 20260925-20260930 日期窗返回 0 行，改无参后返回 596 行；为历史概念纳入记录，无 20260930 快照"
+          "retry_count": 0
         },
         {
           "evidence_id": "market-daily-review-CALL-08",
           "method": "get_concept_constituents",
           "params": {
-            "concept": "海峡两岸",
-            "date": "20260930",
-            "fields": [
-              "concept",
-              "concept_stock",
-              "date"
-            ]
+            "concept": "储能",
+            "date": "20260929"
           },
           "status": "success",
-          "row_count": 179,
-          "retry_count": 2,
-          "date_range": "20251113-20260104",
+          "row_count": 684,
+          "date_range": "20220715-20260104",
           "fields": [
             "concept",
             "concept_stock",
             "date"
           ],
-          "note": "前两次（date=20260930 全量 / 加 fields）网关 timeout，缩窄到单概念后成功；数据源最新仅到 20260104，无 20260930 成分"
+          "retry_count": 0
         },
         {
           "evidence_id": "market-daily-review-CALL-09",
           "method": "get_lhb_list",
           "params": {
-            "start_date": "20260901",
-            "end_date": "20260930"
+            "start_date": "20260929",
+            "end_date": "20260929"
           },
           "status": "success",
-          "row_count": 1236,
-          "retry_count": 1,
-          "date_range": "20260901-20260929",
+          "row_count": 64,
+          "date_range": "20260924-20260929",
           "fields": [
-            "amount",
-            "amplitude",
-            "change_rate",
-            "date",
-            "deviation",
-            "end_date",
-            "reason",
-            "start_date",
             "symbol",
-            "turnover",
+            "date",
             "type",
-            "volume"
+            "reason",
+            "amount",
+            "deviation"
           ],
-          "note": "20260930 单日 0 行，放宽到 9/1-9/30 后仍不含 9/30"
+          "retry_count": 0
         },
         {
           "evidence_id": "market-daily-review-CALL-10",
           "method": "get_lhb_detail",
           "params": {
             "start_date": "20260929",
-            "end_date": "20260929"
+            "end_date": "20260929",
+            "symbol": "002815.SZ"
           },
           "status": "success",
-          "row_count": 640,
-          "retry_count": 0,
+          "row_count": 10,
           "date_range": "20260929",
           "fields": [
-            "agency",
-            "b_value",
-            "date",
-            "rank",
-            "reason",
-            "s_value",
-            "side",
             "symbol",
-            "type"
-          ]
+            "date",
+            "agency",
+            "side",
+            "b_value",
+            "s_value"
+          ],
+          "retry_count": 0
         },
         {
           "evidence_id": "market-daily-review-CALL-11",
           "method": "get_block_trade",
           "params": {
-            "start_date": "20260901",
-            "end_date": "20260930"
+            "start_date": "20260929",
+            "end_date": "20260929"
           },
           "status": "success",
-          "row_count": 740,
-          "retry_count": 1,
-          "date_range": "20260902-20260929",
+          "row_count": 40,
+          "date_range": "20260929",
           "fields": [
-            "amount",
-            "buyer",
+            "symbol",
             "date",
             "price",
-            "seller",
-            "symbol",
-            "volume"
+            "volume",
+            "amount",
+            "buyer",
+            "seller"
           ],
-          "note": "20260930 单日 0 行，放宽区间后仍不含 9/30；区间合计 103.71 亿元"
+          "retry_count": 0
         },
         {
           "evidence_id": "market-daily-review-CALL-12",
           "method": "get_margin",
           "params": {
-            "start_date": "20260929",
-            "end_date": "20260930",
-            "margin_type": "cash"
+            "symbol": [
+              "000001.SZ",
+              "600519.SH",
+              "300750.SZ",
+              "601318.SH"
+            ],
+            "start_date": "20260922",
+            "end_date": "20260929"
           },
           "status": "success",
-          "row_count": 4109,
-          "retry_count": 1,
-          "date_range": "20260929",
+          "row_count": 40,
+          "date_range": "20260922-20260929",
           "fields": [
-            "buy_on_margin_value",
-            "date",
-            "margin_balance",
-            "margin_repayment",
-            "margin_type",
-            "short_balance",
-            "short_balance_quantity",
-            "short_repayment_quantity",
-            "short_sell_quantity",
             "symbol",
-            "total_balance"
+            "date",
+            "margin_balance"
           ],
-          "note": "首次无 margin_type 网关 timeout；仅返回 20260929，20260930 未发布"
+          "retry_count": 2
         },
         {
           "evidence_id": "market-daily-review-CALL-13",
           "method": "get_hsgt_hold",
           "params": {
-            "start_date": "20260920",
-            "end_date": "20260930",
-            "fields": [
-              "symbol",
-              "date",
-              "shares_num",
-              "holding_ratio"
-            ]
+            "symbol": "600519.SH",
+            "start_date": "20260922",
+            "end_date": "20260929"
           },
           "status": "empty_after_retry",
           "row_count": 0,
-          "retry_count": 1,
-          "date_range": "not_returned",
+          "date_range": "20260922-20260929",
           "fields": [
             "symbol",
             "date",
-            "shares_num",
-            "holding_ratio"
+            "hold_volume",
+            "hold_ratio"
           ],
-          "note": "两次均返回 size=0 的空 parquet（sha256=e3b0c442...）"
-        },
-        {
-          "evidence_id": "market-daily-review-CALL-14",
-          "method": "get_stock_daily",
-          "params": {
-            "start_date": "20260930",
-            "end_date": "20260930",
-            "fields": [
-              "symbol",
-              "close",
-              "pre_close",
-              "limit_up",
-              "limit_down"
-            ],
-            "symbol": "<869只按板块比例分层抽样代码>"
-          },
-          "status": "success",
-          "row_count": 869,
-          "retry_count": 0,
-          "date_range": "20260930",
-          "fields": [
-            "symbol",
-            "close",
-            "pre_close",
-            "limit_up",
-            "limit_down",
-            "date"
-          ]
-        },
-        {
-          "evidence_id": "market-daily-review-CALL-15",
-          "method": "get_index_daily",
-          "params": {
-            "symbol": "000300.SH",
-            "start_date": "20260925",
-            "end_date": "20260930"
-          },
-          "status": "success",
-          "row_count": 3,
-          "retry_count": 0,
-          "date_range": "20260928-20260930",
-          "fields": [
-            "date",
-            "symbol",
-            "open",
-            "high",
-            "low",
-            "close",
-            "volume",
-            "amount",
-            "pre_close"
-          ]
-        },
-        {
-          "evidence_id": "market-daily-review-CALL-16",
-          "method": "get_index_daily",
-          "params": {
-            "symbol": "399001.SZ",
-            "start_date": "20260925",
-            "end_date": "20260930"
-          },
-          "status": "success",
-          "row_count": 3,
-          "retry_count": 0,
-          "date_range": "20260928-20260930",
-          "fields": [
-            "date",
-            "symbol",
-            "open",
-            "high",
-            "low",
-            "close",
-            "volume",
-            "amount",
-            "pre_close"
-          ]
-        },
-        {
-          "evidence_id": "market-daily-review-CALL-17",
-          "method": "get_index_daily",
-          "params": {
-            "symbol": "399006.SZ",
-            "start_date": "20260925",
-            "end_date": "20260930"
-          },
-          "status": "success",
-          "row_count": 3,
-          "retry_count": 0,
-          "date_range": "20260928-20260930",
-          "fields": [
-            "date",
-            "symbol",
-            "open",
-            "high",
-            "low",
-            "close",
-            "volume",
-            "amount",
-            "pre_close"
-          ]
-        },
-        {
-          "evidence_id": "market-daily-review-CALL-18",
-          "method": "get_index_daily",
-          "params": {
-            "symbol": "399106.SZ",
-            "start_date": "20260925",
-            "end_date": "20260930"
-          },
-          "status": "success",
-          "row_count": 3,
-          "retry_count": 0,
-          "date_range": "20260928-20260930",
-          "fields": [
-            "date",
-            "symbol",
-            "open",
-            "high",
-            "low",
-            "close",
-            "volume",
-            "amount",
-            "pre_close"
-          ]
-        },
-        {
-          "evidence_id": "market-daily-review-CALL-19",
-          "method": "get_index_daily",
-          "params": {
-            "symbol": "000688.SH",
-            "start_date": "20260925",
-            "end_date": "20260930"
-          },
-          "status": "success",
-          "row_count": 3,
-          "retry_count": 0,
-          "date_range": "20260928-20260930",
-          "fields": [
-            "date",
-            "symbol",
-            "open",
-            "high",
-            "low",
-            "close",
-            "volume",
-            "amount",
-            "pre_close"
-          ]
-        },
-        {
-          "evidence_id": "market-daily-review-CALL-20",
-          "method": "get_concept_constituents",
-          "params": {
-            "concept": "人工智能",
-            "date": "20260930",
-            "fields": [
-              "concept",
-              "concept_stock",
-              "date"
-            ]
-          },
-          "status": "success",
-          "row_count": 1824,
-          "retry_count": 0,
-          "date_range": "20190130-20260104",
-          "fields": [
-            "concept",
-            "concept_stock",
-            "date"
-          ]
+          "retry_count": 1
         }
       ],
       "claims": [
         {
           "claim_id": "market-daily-review-CLAIM-01",
           "claim_type": "data_fact",
-          "text": "最近完成交易日为 20260930；9/28-9/30 为连续交易日，10/1-10/7 休市，下一交易日 20261008。",
+          "text": "最近完成交易日为 2026-09-29；get_last_trade_date 返回 20260930 为进行中交易日(EOD 未结算)，已排除。",
           "evidence_ids": [
             "market-daily-review-CALL-01",
-            "market-daily-review-CALL-02"
-          ]
-        },
-        {
-          "claim_id": "market-daily-review-CLAIM-02",
-          "claim_type": "data_fact",
-          "text": "20260930 收盘：上证 3842.1946(+0.31%)、沪深300 4357.6155(+0.29%)、深证成指 12887.6198(-0.11%)、深证综指 2404.4761(-0.23%)、创业板指 3135.2767(-0.23%)、科创50 1530.0057(-2.51%)。",
-          "evidence_ids": [
-            "market-daily-review-CALL-04",
-            "market-daily-review-CALL-15",
-            "market-daily-review-CALL-16",
-            "market-daily-review-CALL-17",
-            "market-daily-review-CALL-18",
-            "market-daily-review-CALL-19"
-          ]
-        },
-        {
-          "claim_id": "market-daily-review-CLAIM-03",
-          "claim_type": "data_fact",
-          "text": "20260928 为普跌日：上证 -1.67%、沪深300 -2.22%、深证成指 -3.44%、创业板指 -4.53%、科创50 -4.06%；9/29-9/30 为权重带动的弱反弹（9/29 上证 +0.18%）。",
-          "evidence_ids": [
-            "market-daily-review-CALL-04",
-            "market-daily-review-CALL-15",
-            "market-daily-review-CALL-16",
-            "market-daily-review-CALL-17",
-            "market-daily-review-CALL-19"
-          ]
-        },
-        {
-          "claim_id": "market-daily-review-CLAIM-04",
-          "claim_type": "derived_calculation",
-          "text": "20260930 全市场成交额≈1.438 万亿（沪 6793.99 亿 + 深 7585.90 亿），较 9/29（1.409 万亿）+2.0%，较 9/28（1.703 万亿）-15.5%。",
-          "evidence_ids": [
-            "market-daily-review-CALL-04",
-            "market-daily-review-CALL-18"
-          ]
-        },
-        {
-          "claim_id": "market-daily-review-CLAIM-05",
-          "claim_type": "derived_calculation",
-          "text": "869 只按板块比例分层抽样（占全市场 16.7%）显示 涨 390/跌 452/平 27，上涨占比 44.9%，外推全市场约 2340 涨/2711 跌；全市场个股宽度为负。",
-          "evidence_ids": [
-            "market-daily-review-CALL-14",
+            "market-daily-review-CALL-02",
             "market-daily-review-CALL-03"
           ]
         },
         {
-          "claim_id": "market-daily-review-CLAIM-06",
-          "claim_type": "data_fact",
-          "text": "宽度结构分层：沪主板强（600 样本 83涨/36跌、601 31涨/6跌）、深主板 000 为 46涨/19跌；创业板（300 47涨/108跌、301 15涨/63跌）与科创板（688 29涨/73跌）显著走弱。",
-          "evidence_ids": [
-            "market-daily-review-CALL-14"
-          ]
-        },
-        {
-          "claim_id": "market-daily-review-CLAIM-07",
+          "claim_id": "market-daily-review-CLAIM-02",
           "claim_type": "derived_calculation",
-          "text": "涨跌停口径不一致：分层抽样 涨停 6/跌停 3（外推约 36/18）；1000 只深主板切片 涨停 21/跌停 3（外推约 110）。涨停家数仅可给区间 40-110。",
+          "text": "20260929 全市场 5212 只样本：涨 3261 / 跌 1810 / 平 141，涨停 56 / 跌停 12，涨跌家数比 1.80:1。",
           "evidence_ids": [
-            "market-daily-review-CALL-14",
-            "market-daily-review-CALL-06"
+            "market-daily-review-CALL-06",
+            "market-daily-review-CALL-03"
           ]
         },
         {
-          "claim_id": "market-daily-review-CLAIM-08",
-          "claim_type": "data_fact",
-          "text": "20260930 当日龙虎榜与大宗交易尚未发布（单日 0 行）；9/1-9/29 龙虎榜 1236 条涉 496 股、大宗 740 笔合计 103.71 亿元；9/29 龙虎榜明细 640 条（买 320/卖 320、涉 60 股）。",
-          "evidence_ids": [
-            "market-daily-review-CALL-09",
-            "market-daily-review-CALL-10",
-            "market-daily-review-CALL-11"
-          ]
-        },
-        {
-          "claim_id": "market-daily-review-CLAIM-09",
+          "claim_id": "market-daily-review-CLAIM-03",
           "claim_type": "derived_calculation",
-          "text": "20260929 两融：4109 只标的 融资余额 25,529.79 亿、融券余额 292.96 亿、两融余额 25,822.75 亿；20260930 两融未发布。",
+          "text": "20260929 上证收 3830.45(+0.18%，成交 6617 亿)、深证成指 12901.95(+0.34%)、创业板指 3142.56、沪深300 4345.21；五大指数收盘价全部位于自身 MA5 与 MA20 下方。",
           "evidence_ids": [
-            "market-daily-review-CALL-12"
-          ]
-        },
-        {
-          "claim_id": "market-daily-review-CLAIM-10",
-          "claim_type": "data_fact",
-          "text": "估值指标最新仅到 20260929：上证 PE_TTM 15.5629、PB_LF 1.3259（9/28 为 15.5367/1.3237）；20260930 估值未发布。",
-          "evidence_ids": [
+            "market-daily-review-CALL-04",
             "market-daily-review-CALL-05"
           ]
         },
         {
-          "claim_id": "market-daily-review-CLAIM-11",
-          "claim_type": "expert_judgment",
-          "text": "市场环境判定为「震荡偏弱、结构分化」：指数靠权重微涨，个股宽度为负、成长科技杀跌、量能缩量，节前避险与风格再平衡特征明显；非上行趋势确认，亦非全面下行。",
+          "claim_id": "market-daily-review-CLAIM-04",
+          "claim_type": "data_fact",
+          "text": "20260929 龙虎榜 64 条、大宗交易 40 笔；两融样本股 0922→0929 多数小幅下降；get_hsgt_hold 连续两次返回空，北向持股无法取得。",
           "evidence_ids": [
-            "market-daily-review-CALL-04",
-            "market-daily-review-CALL-14",
-            "market-daily-review-CALL-18",
-            "market-daily-review-CALL-19"
+            "market-daily-review-CALL-09",
+            "market-daily-review-CALL-10",
+            "market-daily-review-CALL-11",
+            "market-daily-review-CALL-12",
+            "market-daily-review-CALL-13"
           ]
         },
         {
-          "claim_id": "market-daily-review-CLAIM-12",
-          "claim_type": "data_fact",
-          "text": "概念数据无法支持 20260930 截面：concept_list 最新纳入日 20251113，concept_constituents 最新 20260104，均早于目标交易日。",
+          "claim_id": "market-daily-review-CLAIM-05",
+          "claim_type": "expert_judgment",
+          "text": "20260929 属缩量弱势整理、情绪温和偏防御：指数收在均线下方而宽度尚可，权重拖累、个股结构性活跃，宜以结构性机会为主并控制追高。",
           "evidence_ids": [
-            "market-daily-review-CALL-07",
-            "market-daily-review-CALL-08",
-            "market-daily-review-CALL-20"
+            "market-daily-review-CALL-04",
+            "market-daily-review-CALL-05",
+            "market-daily-review-CALL-06"
           ]
         }
       ],
       "risks": [
-        "涨跌停家数两种口径差约 3 倍（36 vs 110），抽样对稀有事件估计不稳，禁止当精确值引用。",
-        "沪深股通持股（get_hsgt_hold）连续两次返回 0 字节空文件，北向资金维度完全缺失，不能判断外资节前动向。",
-        "全市场涨跌家数受网关 1000 行/次硬截断限制，只能用分层抽样估计（约 ±2pp 抽样误差），非逐笔全量。",
-        "9/30 龙虎榜/大宗/两融均未发布，任何基于当日席位或杠杆变动的结论都不可用。",
-        "指数 PE/PB 数据自带 T+1 滞后（最新 20260929），不能代表 9/30 当日估值。"
+        "北向持股接口返回空，市场级资金仅基于两融样本股，代表性有限",
+        "get_stock_daily 受网关 1000 行上限，采用分页并集",
+        "涨停口径为 close==limit_up，未区分连板层级"
       ],
       "data_gaps": [
-        "get_stock_daily 单次被网关硬截断为 1000 行（total_rows=5224, truncated=true），全市场明细需分块调用。",
-        "get_hsgt_hold 空文件：20260930 及 20260920-20260930 区间均无返回。",
-        "get_margin 仅返回 20260929，20260930 缺失；且首次无 margin_type 调用超时。",
-        "get_lhb_list / get_block_trade 单日查询为空，9/30 数据尚未发布。",
-        "get_concept_list / get_concept_constituents 数据截止 20260104，无 20260930 概念截面。",
-        "get_index_indicator 无 20260930 记录。"
+        "get_hsgt_hold 为空，无法给出北向方向",
+        "缺连板明细接口，未单独输出连板家数分布"
       ],
       "needs_review": [
-        "请风险雷达成员交叉核对全市场涨跌家数与涨停家数（本成员受 1000 行限制，仅能给出抽样估计）。",
-        "若需精确全市场宽度，建议主理人协调一次分块（按 symbol 列表 6 次）get_stock_daily 补齐。",
-        "北向持仓数据缺失是否因节前暂停披露，建议与其他成员结论交叉验证。"
+        "确认 20260930 为进行中交易日而非数据缺失"
       ]
     },
     {
@@ -622,9 +337,7 @@
         {
           "evidence_id": "concept-rotation-CALL-01",
           "method": "get_last_trade_date",
-          "params": {
-            "exchange": "SH"
-          },
+          "params": {},
           "status": "success",
           "row_count": 1,
           "date_range": "20260930",
@@ -636,25 +349,9 @@
         {
           "evidence_id": "concept-rotation-CALL-02",
           "method": "get_concept_list",
-          "params": {
-            "start_date": "20260801",
-            "end_date": "20260930"
-          },
-          "status": "empty_after_retry",
-          "row_count": 0,
-          "date_range": "20260801-20260930",
-          "fields": [
-            "name",
-            "date"
-          ],
-          "retry_count": 1
-        },
-        {
-          "evidence_id": "concept-rotation-CALL-03",
-          "method": "get_concept_list",
           "params": {},
           "status": "success",
-          "row_count": 500,
+          "row_count": 596,
           "date_range": "20190117-20251113",
           "fields": [
             "name",
@@ -663,52 +360,24 @@
           "retry_count": 0
         },
         {
-          "evidence_id": "concept-rotation-CALL-04",
-          "method": "get_concept_list",
-          "params": {
-            "start_date": "20250601",
-            "end_date": "20260930"
-          },
-          "status": "success",
-          "row_count": 71,
-          "date_range": "20250701-20251113",
-          "fields": [
-            "name",
-            "date"
-          ],
-          "retry_count": 0
-        },
-        {
-          "evidence_id": "concept-rotation-CALL-05",
+          "evidence_id": "concept-rotation-CALL-03",
           "method": "get_concept_constituents",
           "params": {
             "concept": [
-              "算力概念",
-              "先进封装",
-              "存储芯片",
-              "人形机器人",
+              "房地产",
+              "电子元件",
               "固态电池",
-              "PEEK材料",
-              "光通信模块",
-              "液冷服务器",
-              "军工信息化",
-              "商业航天",
-              "低空经济",
-              "CPO概念",
-              "稀土永磁",
-              "可控核聚变",
-              "海峡两岸",
-              "沐曦概念",
-              "反内卷概念",
-              "雅下水电概念",
-              "培育钻石",
-              "光刻机概念"
+              "锂电池",
+              "并购重组概念",
+              "AIGC",
+              "ChatGPT概念",
+              "文化传媒"
             ],
-            "date": "20260930"
+            "date": "20260929"
           },
           "status": "success",
-          "row_count": 3330,
-          "date_range": "snapshot=20260930",
+          "row_count": 2991,
+          "date_range": "snapshot 20260929",
           "fields": [
             "concept",
             "concept_stock",
@@ -717,21 +386,71 @@
           "retry_count": 0
         },
         {
-          "evidence_id": "concept-rotation-CALL-06",
-          "method": "get_trade_cal",
+          "evidence_id": "concept-rotation-CALL-04",
+          "method": "get_concept_constituents",
           "params": {
-            "start_date": "20260820",
-            "end_date": "20260930",
-            "is_trading_day": 1
+            "concept": [
+              "光通信模块",
+              "液冷服务器",
+              "存储芯片",
+              "机器人执行器",
+              "可控核聚变",
+              "人形机器人",
+              "算力概念",
+              "海峡两岸",
+              "反内卷概念"
+            ],
+            "date": "20260929"
           },
           "status": "success",
-          "row_count": 29,
-          "date_range": "20260820-20260930",
+          "row_count": 1164,
+          "date_range": "snapshot 20260929",
           "fields": [
-            "nature_date",
-            "is_trade",
-            "pretrade_date",
-            "next_trade_date"
+            "concept",
+            "concept_stock",
+            "date"
+          ],
+          "retry_count": 0
+        },
+        {
+          "evidence_id": "concept-rotation-CALL-05",
+          "method": "get_stock_daily",
+          "params": {
+            "symbol": "panel mainboard constituents 8 batches",
+            "start_date": "20260901",
+            "end_date": "20260930"
+          },
+          "status": "success",
+          "row_count": 7329,
+          "date_range": "20260901-20260930",
+          "fields": [
+            "date",
+            "symbol",
+            "name",
+            "close",
+            "pre_close",
+            "limit_up"
+          ],
+          "retry_count": 0
+        },
+        {
+          "evidence_id": "concept-rotation-CALL-06",
+          "method": "get_stock_daily",
+          "params": {
+            "symbol": "theme expansion 1072 symbols 24 batches",
+            "start_date": "20260901",
+            "end_date": "20260930"
+          },
+          "status": "success",
+          "row_count": 22260,
+          "date_range": "20260901-20260930",
+          "fields": [
+            "date",
+            "symbol",
+            "name",
+            "close",
+            "pre_close",
+            "limit_up"
           ],
           "retry_count": 0
         },
@@ -739,219 +458,20 @@
           "evidence_id": "concept-rotation-CALL-07",
           "method": "get_stock_daily",
           "params": {
-            "start_date": "20260930",
-            "end_date": "20260930",
-            "fields": [
-              "date",
-              "symbol",
-              "close",
-              "pre_close",
-              "limit_up"
-            ]
+            "symbol": "18-theme union 1512 symbols 11 batches",
+            "start_date": "20260824",
+            "end_date": "20260831"
           },
           "status": "success",
-          "row_count": 1000,
-          "date_range": "20260930",
+          "row_count": 9006,
+          "date_range": "20260824-20260831",
           "fields": [
             "date",
             "symbol",
+            "name",
             "close",
             "pre_close",
             "limit_up"
-          ],
-          "retry_count": 0
-        },
-        {
-          "evidence_id": "concept-rotation-CALL-08",
-          "method": "get_stock_daily",
-          "params": {
-            "start_date": "20260922",
-            "end_date": "20260922",
-            "fields": [
-              "date",
-              "symbol",
-              "close",
-              "pre_close",
-              "limit_up"
-            ]
-          },
-          "status": "success",
-          "row_count": 1000,
-          "date_range": "20260922",
-          "fields": [
-            "date",
-            "symbol",
-            "close"
-          ],
-          "retry_count": 0
-        },
-        {
-          "evidence_id": "concept-rotation-CALL-09",
-          "method": "get_stock_daily",
-          "params": {
-            "start_date": "20260901",
-            "end_date": "20260901",
-            "fields": [
-              "date",
-              "symbol",
-              "close",
-              "pre_close",
-              "limit_up"
-            ]
-          },
-          "status": "success",
-          "row_count": 1000,
-          "date_range": "20260901",
-          "fields": [
-            "date",
-            "symbol",
-            "close"
-          ],
-          "retry_count": 0
-        },
-        {
-          "evidence_id": "concept-rotation-CALL-10",
-          "method": "get_stock_daily",
-          "params": {
-            "start_date": "20260930",
-            "end_date": "20260930",
-            "symbol": "<B1=8题材并集919只>",
-            "fields": [
-              "date",
-              "symbol",
-              "close",
-              "pre_close",
-              "limit_up"
-            ]
-          },
-          "status": "success",
-          "row_count": 919,
-          "date_range": "20260930",
-          "fields": [
-            "date",
-            "symbol",
-            "close",
-            "pre_close",
-            "limit_up"
-          ],
-          "retry_count": 0
-        },
-        {
-          "evidence_id": "concept-rotation-CALL-11",
-          "method": "get_stock_daily",
-          "params": {
-            "start_date": "20260922",
-            "end_date": "20260922",
-            "symbol": "<B1=919只>",
-            "fields": [
-              "date",
-              "symbol",
-              "close"
-            ]
-          },
-          "status": "success",
-          "row_count": 919,
-          "date_range": "20260922",
-          "fields": [
-            "date",
-            "symbol",
-            "close"
-          ],
-          "retry_count": 0
-        },
-        {
-          "evidence_id": "concept-rotation-CALL-12",
-          "method": "get_stock_daily",
-          "params": {
-            "start_date": "20260901",
-            "end_date": "20260901",
-            "symbol": "<B1=919只>",
-            "fields": [
-              "date",
-              "symbol",
-              "close"
-            ]
-          },
-          "status": "success",
-          "row_count": 919,
-          "date_range": "20260901",
-          "fields": [
-            "date",
-            "symbol",
-            "close"
-          ],
-          "retry_count": 0
-        },
-        {
-          "evidence_id": "concept-rotation-CALL-13",
-          "method": "get_stock_daily",
-          "params": {
-            "start_date": "20260930",
-            "end_date": "20260930",
-            "symbol": "<B2=7题材并集536只>",
-            "fields": [
-              "date",
-              "symbol",
-              "close",
-              "pre_close",
-              "limit_up"
-            ]
-          },
-          "status": "success",
-          "row_count": 536,
-          "date_range": "20260930",
-          "fields": [
-            "date",
-            "symbol",
-            "close",
-            "pre_close",
-            "limit_up"
-          ],
-          "retry_count": 0
-        },
-        {
-          "evidence_id": "concept-rotation-CALL-14",
-          "method": "get_stock_daily",
-          "params": {
-            "start_date": "20260922",
-            "end_date": "20260922",
-            "symbol": "<B2=536只>",
-            "fields": [
-              "date",
-              "symbol",
-              "close"
-            ]
-          },
-          "status": "success",
-          "row_count": 536,
-          "date_range": "20260922",
-          "fields": [
-            "date",
-            "symbol",
-            "close"
-          ],
-          "retry_count": 0
-        },
-        {
-          "evidence_id": "concept-rotation-CALL-15",
-          "method": "get_stock_daily",
-          "params": {
-            "start_date": "20260901",
-            "end_date": "20260901",
-            "symbol": "<B2=536只>",
-            "fields": [
-              "date",
-              "symbol",
-              "close"
-            ]
-          },
-          "status": "success",
-          "row_count": 536,
-          "date_range": "20260901",
-          "fields": [
-            "date",
-            "symbol",
-            "close"
           ],
           "retry_count": 0
         }
@@ -960,126 +480,516 @@
         {
           "claim_id": "concept-rotation-CLAIM-01",
           "claim_type": "data_fact",
-          "text": "最近完成交易日=20260930，下一交易日=20261008（10/1-10/8国庆休市）。",
+          "text": "20260929 各题材主板非ST涨停家数：电子元件 10、锂电池 9、文化传媒 7、房地产 6、固态电池 6、AIGC 5、并购重组概念 4、算力 4、ChatGPT 3、海峡两岸 2、人形机器人 1、存储芯片 1；光通信/液冷/可控核聚变等为 0。",
           "evidence_ids": [
-            "concept-rotation-CALL-01",
+            "concept-rotation-CALL-03",
+            "concept-rotation-CALL-04",
+            "concept-rotation-CALL-05",
             "concept-rotation-CALL-06"
           ]
         },
         {
           "claim_id": "concept-rotation-CLAIM-02",
           "claim_type": "data_fact",
-          "text": "概念库约500个概念；20260801-20260930概念纳入窗口经复查仍为0行（该窗口无新概念），放宽窗口后得71条(20250701-20251113)。",
+          "text": "全场唯一高度为文化传媒 新华传媒(600825.SH)6连板(0921-0929 连续封板，停牌重组复牌驱动)；除文化传媒外无 >=3 板，次高仅 2 板。",
           "evidence_ids": [
-            "concept-rotation-CALL-02",
-            "concept-rotation-CALL-03",
-            "concept-rotation-CALL-04"
+            "concept-rotation-CALL-06"
           ]
         },
         {
           "claim_id": "concept-rotation-CLAIM-03",
-          "claim_type": "data_fact",
-          "text": "20个候选题材在20260930快照下成分共3330行；15个全量覆盖题材去重后成分1317只。",
+          "claim_type": "derived_calculation",
+          "text": "panel 涨停家数序列：0918:36 → 0921:47(峰) → 0922:33 → 0924:21 → 0928:11 → 0929:34，属退潮末端反抽；panel 覆盖全市场 61 只涨停中的 34 只(约56%)。",
           "evidence_ids": [
-            "concept-rotation-CALL-05"
+            "concept-rotation-CALL-05",
+            "concept-rotation-CALL-06"
           ]
         },
         {
           "claim_id": "concept-rotation-CLAIM-04",
-          "claim_type": "data_fact",
-          "text": "反内卷概念(成分157)当日中位涨幅+0.85%、广度70.1%、5D中位-1.80%、20D中位-4.94%；雅下水电概念(65)当日+0.48%、广度61.5%、5D-2.12%、20D-5.16%——两者当日红盘且广度最宽。",
+          "claim_type": "derived_calculation",
+          "text": "各题材 5/10/20D 等权中位动量全为负；相对占优：文化传媒(-0.9/-0.6/-1.7)、房地产(-1.3/-0.4/-0.8)；最弱：光通信模块(-11.3/-3.5/-7.0)、液冷服务器、存储芯片、可控核聚变。",
           "evidence_ids": [
             "concept-rotation-CALL-05",
-            "concept-rotation-CALL-10",
-            "concept-rotation-CALL-11",
-            "concept-rotation-CALL-12"
+            "concept-rotation-CALL-06",
+            "concept-rotation-CALL-07"
           ]
         },
         {
           "claim_id": "concept-rotation-CLAIM-05",
-          "claim_type": "data_fact",
-          "text": "AI算力硬件链集体走弱：存储芯片(91)当日中位-2.98%、广度5.5%；CPO概念(120)-1.90%、广度18.3%；光通信模块(54)-1.44%；先进封装(41)-2.33%；光刻机概念(117)-1.90%；液冷服务器(48)-1.37%。",
-          "evidence_ids": [
-            "concept-rotation-CALL-05",
-            "concept-rotation-CALL-13",
-            "concept-rotation-CALL-14",
-            "concept-rotation-CALL-15"
-          ]
-        },
-        {
-          "claim_id": "concept-rotation-CLAIM-06",
-          "claim_type": "derived_calculation",
-          "text": "15题材的20D中位动量全部为负、5D亦普遍为负，当下为普遍性回撤/退潮背景，题材热度为相对强弱而非确认上行。",
-          "evidence_ids": [
-            "concept-rotation-CALL-10",
-            "concept-rotation-CALL-11",
-            "concept-rotation-CALL-12",
-            "concept-rotation-CALL-13",
-            "concept-rotation-CALL-14",
-            "concept-rotation-CALL-15"
-          ]
-        },
-        {
-          "claim_id": "concept-rotation-CLAIM-07",
-          "claim_type": "derived_calculation",
-          "text": "accel(5D-20D)：轮入=反内卷概念+3.14%、雅下水电概念+3.04%；轮出=光通信模块-5.77%、CPO概念-5.53%、液冷服务器-3.53%、存储芯片-3.33%、先进封装-2.93%。",
-          "evidence_ids": [
-            "concept-rotation-CALL-10",
-            "concept-rotation-CALL-11",
-            "concept-rotation-CALL-12",
-            "concept-rotation-CALL-13",
-            "concept-rotation-CALL-14",
-            "concept-rotation-CALL-15"
-          ]
-        },
-        {
-          "claim_id": "concept-rotation-CLAIM-08",
-          "claim_type": "data_fact",
-          "text": "各题材当日涨停家数普遍偏低(0-3家，反内卷1、雅下水电2、固态电池3、CPO1、存储芯片1)。",
-          "evidence_ids": [
-            "concept-rotation-CALL-10",
-            "concept-rotation-CALL-13"
-          ]
-        },
-        {
-          "claim_id": "concept-rotation-CLAIM-09",
           "claim_type": "expert_judgment",
-          "text": "阶段判定：无题材呈正向5D/20D且涨停家数低，无加速期/高潮期；反内卷概念、雅下水电概念可归入启动/发酵初段，AI算力硬件链处退潮期，可控核聚变/沐曦/人形机器人/固态电池为分歧-修复。",
+          "text": "20260929 无满足龙头战法完整结构(有高度+有宽度+有承接+有持续性)的题材；文化传媒=龙头独走(梯队断层)，电子元件=家数最多但发散普涨(0连板)，房地产=低估值权重广度修复，固态电池+锂电=超跌首板萌芽。",
           "evidence_ids": [
-            "concept-rotation-CALL-10",
-            "concept-rotation-CALL-11",
-            "concept-rotation-CALL-12",
-            "concept-rotation-CALL-13",
-            "concept-rotation-CALL-14",
-            "concept-rotation-CALL-15"
-          ]
-        },
-        {
-          "claim_id": "concept-rotation-CLAIM-10",
-          "claim_type": "expert_judgment",
-          "text": "概念重叠且不可加：反内卷概念与雅下水电概念共享成分股（如600585.SH）；个别成分与题材关联度低（存储芯片含605303.SH、固态电池含002244.SZ），提示分类噪声。",
-          "evidence_ids": [
-            "concept-rotation-CALL-05",
-            "concept-rotation-CALL-13"
+            "concept-rotation-CALL-03",
+            "concept-rotation-CALL-04",
+            "concept-rotation-CALL-06"
           ]
         }
       ],
       "risks": [
-        "全市场背景快照被1000行配额截断(仅代码≤002497)，市场级中位/广度样本有偏，仅作背景参考。",
-        "概念无官方价格指数，动量全为自下而上等权中位，换口径/窗口会改变排名。",
-        "概念重叠使题材动量相关、不可相加，不可当作独立敞口。",
-        "个别成分与题材关联度低，概念映射存在噪声。",
-        "资金端未确认：反内卷/雅下水电的轮入截至20260929未见主力净流入(资金截面来源smart-money-tracker，与本报告截面差1个交易日)，仅为动量端信号。"
+        "概念重叠非独立不可加(广汽集团、国轩高科、中新赛克、深物业A 均属多个题材)",
+        "panel 非穷举，覆盖约 56% 市场涨停",
+        "等权均值对极端个股敏感"
       ],
       "data_gaps": [
-        "缺20260929成交/涨停数据，无法计算涨停家数环比，阶段判断以当日+5D-20D近似。",
-        "PEEK材料/低空经济/商业航天/军工信息化/培育钻石本轮仅覆盖代码≤002497部分成分，已剔除不参与排名。",
-        "PEEK材料(783)、低空经济(424)等成分数异常偏大，疑为概念映射过宽，未采纳其派生结论。"
+        "并购重组概念 0929 成分快照未包含 6 板龙头新华传媒",
+        "PandaData 无官方概念价格指数，动量须自下而上聚合"
       ],
       "needs_review": [
-        "本成员不声称资金主体（北向/主力/席位），资金维度以 smart-money-tracker 结论为准。",
-        "启动/发酵判定建议由 team-lead 结合次日广度与涨停环比二次确认。",
-        "动量截面(20260930)与资金截面(20260929)相差1个交易日，0930当天轮入资金无法即时确认，相关结论应限制为继续观察/证据不足。"
+        "首版曾误用 20260930 盘中数据，已按 20260929 全量重算覆盖"
+      ]
+    },
+    {
+      "member_id": "smart-money-tracker",
+      "status": "completed",
+      "data_gate": "OPEN",
+      "auth_status": "success",
+      "calls": [
+        {
+          "evidence_id": "smart-money-tracker-CALL-01",
+          "method": "get_last_trade_date",
+          "params": {},
+          "status": "success",
+          "row_count": 1,
+          "date_range": "20260930",
+          "fields": [
+            "date"
+          ],
+          "retry_count": 0
+        },
+        {
+          "evidence_id": "smart-money-tracker-CALL-02",
+          "method": "get_lhb_list",
+          "params": {
+            "start_date": "20260929",
+            "end_date": "20260929"
+          },
+          "status": "success",
+          "row_count": 61,
+          "date_range": "20260929",
+          "fields": [
+            "symbol",
+            "date",
+            "type",
+            "reason",
+            "deviation",
+            "amount",
+            "volume"
+          ],
+          "retry_count": 0
+        },
+        {
+          "evidence_id": "smart-money-tracker-CALL-03",
+          "method": "get_block_trade",
+          "params": {
+            "start_date": "20260929",
+            "end_date": "20260929"
+          },
+          "status": "success",
+          "row_count": 42,
+          "date_range": "20260929",
+          "fields": [
+            "symbol",
+            "date",
+            "price",
+            "amount",
+            "volume",
+            "buyer",
+            "seller"
+          ],
+          "retry_count": 0
+        },
+        {
+          "evidence_id": "smart-money-tracker-CALL-04",
+          "method": "get_hsgt_hold",
+          "params": {
+            "start_date": "20260922",
+            "end_date": "20260929"
+          },
+          "status": "empty_after_retry",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [
+            "symbol",
+            "date",
+            "hold_volume",
+            "hold_ratio"
+          ],
+          "retry_count": 2
+        },
+        {
+          "evidence_id": "smart-money-tracker-CALL-05",
+          "method": "get_margin",
+          "params": {
+            "symbol": "000002.SZ",
+            "start_date": "20260922",
+            "end_date": "20260929"
+          },
+          "status": "success",
+          "row_count": 10,
+          "date_range": "20260922-20260929",
+          "fields": [
+            "date",
+            "margin_balance",
+            "buy_on_margin_value",
+            "margin_repayment",
+            "margin_type"
+          ],
+          "retry_count": 0
+        },
+        {
+          "evidence_id": "smart-money-tracker-CALL-06",
+          "method": "get_lhb_detail",
+          "params": {
+            "start_date": "20260929",
+            "end_date": "20260929",
+            "symbol": "000002.SZ"
+          },
+          "status": "success",
+          "row_count": 10,
+          "date_range": "20260929",
+          "fields": [
+            "agency",
+            "side",
+            "b_value",
+            "s_value",
+            "rank",
+            "reason"
+          ],
+          "retry_count": 0
+        },
+        {
+          "evidence_id": "smart-money-tracker-CALL-07",
+          "method": "get_lhb_detail",
+          "params": {
+            "start_date": "20260929",
+            "end_date": "20260929",
+            "symbol": "002074.SZ"
+          },
+          "status": "success",
+          "row_count": 10,
+          "date_range": "20260929",
+          "fields": [
+            "agency",
+            "side",
+            "b_value",
+            "s_value",
+            "rank",
+            "reason"
+          ],
+          "retry_count": 0
+        },
+        {
+          "evidence_id": "smart-money-tracker-CALL-08",
+          "method": "get_lhb_detail",
+          "params": {
+            "start_date": "20260929",
+            "end_date": "20260929",
+            "symbol": "000823.SZ"
+          },
+          "status": "success",
+          "row_count": 10,
+          "date_range": "20260929",
+          "fields": [
+            "agency",
+            "side",
+            "b_value",
+            "s_value",
+            "rank",
+            "reason"
+          ],
+          "retry_count": 0
+        },
+        {
+          "evidence_id": "smart-money-tracker-CALL-09",
+          "method": "get_lhb_detail",
+          "params": {
+            "start_date": "20260929",
+            "end_date": "20260929",
+            "symbol": "002815.SZ"
+          },
+          "status": "success",
+          "row_count": 10,
+          "date_range": "20260929",
+          "fields": [
+            "agency",
+            "side",
+            "b_value",
+            "s_value",
+            "rank",
+            "reason"
+          ],
+          "retry_count": 0
+        },
+        {
+          "evidence_id": "smart-money-tracker-CALL-10",
+          "method": "get_lhb_detail",
+          "params": {
+            "start_date": "20260929",
+            "end_date": "20260929",
+            "symbol": "000011.SZ"
+          },
+          "status": "success",
+          "row_count": 10,
+          "date_range": "20260929",
+          "fields": [
+            "agency",
+            "side",
+            "b_value",
+            "s_value",
+            "rank",
+            "reason"
+          ],
+          "retry_count": 0
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "smart-money-tracker-CLAIM-01",
+          "claim_type": "data_fact",
+          "text": "20260929 全市场龙虎榜 61 条、大宗交易 42 笔；三条主线及所列高位股当日均无大宗成交。",
+          "evidence_ids": [
+            "smart-money-tracker-CALL-02",
+            "smart-money-tracker-CALL-03"
+          ]
+        },
+        {
+          "claim_id": "smart-money-tracker-CLAIM-02",
+          "claim_type": "derived_calculation",
+          "text": "房地产链龙虎榜净额(买五-卖五)：万科A +1.29亿(机构专用仅现卖方 -0.29亿、深股通净买 +0.60亿)、华发股份 +0.13亿(机构专用买方 +0.25亿)、信达地产 +0.26亿、深物业A -1.12亿。",
+          "evidence_ids": [
+            "smart-money-tracker-CALL-06",
+            "smart-money-tracker-CALL-10"
+          ]
+        },
+        {
+          "claim_id": "smart-money-tracker-CLAIM-03",
+          "claim_type": "derived_calculation",
+          "text": "PCB/元件两只代表股龙虎榜净流出：超声电子 -0.31亿、崇达技术 -0.95亿，机构专用与深股通专用均在净卖出侧。",
+          "evidence_ids": [
+            "smart-money-tracker-CALL-08",
+            "smart-money-tracker-CALL-09"
+          ]
+        },
+        {
+          "claim_id": "smart-money-tracker-CLAIM-04",
+          "claim_type": "derived_calculation",
+          "text": "固态电池龙头国轩高科(002074.SZ)龙虎榜净流入 +3.44亿为重点股最高，买盘全为游资席位(国泰海通南京太平南路 +2.12亿、开源证券西安西大街 +1.10亿)，机构专用仅现卖侧 -0.18亿。",
+          "evidence_ids": [
+            "smart-money-tracker-CALL-07"
+          ]
+        },
+        {
+          "claim_id": "smart-money-tracker-CLAIM-05",
+          "claim_type": "derived_calculation",
+          "text": "融资余额方向：国轩高科周环比 +3.8%(0929 单日 +1.27亿，加杠杆)；崇达技术周 -21.8%(大幅去杠杆)；万科A 周 -4.3%(地产链普遍去杠杆)。",
+          "evidence_ids": [
+            "smart-money-tracker-CALL-05"
+          ]
+        },
+        {
+          "claim_id": "smart-money-tracker-CLAIM-06",
+          "claim_type": "expert_judgment",
+          "text": "三条主线资金性质：房地产链=游资情绪型主导+机构分歧；PCB/元件=机构与北向派发型(非机构参与型)；固态电池/锂电=游资情绪型+融资杠杆。三条线均无机构主动建仓。",
+          "evidence_ids": [
+            "smart-money-tracker-CALL-06",
+            "smart-money-tracker-CALL-07",
+            "smart-money-tracker-CALL-08",
+            "smart-money-tracker-CALL-09"
+          ]
+        }
+      ],
+      "risks": [
+        "席位身份为文本规则匹配推断，不等于官方认定",
+        "龙虎榜仅披露买卖前五席位，非全量资金",
+        "北向数据不可得，以龙虎榜通道席位净额为代理"
+      ],
+      "data_gaps": [
+        "get_hsgt_hold 三次调用(全市场/单票/放宽窗口)均返回空",
+        "get_margin 全市场口径调用超时，仅有 6 只个股级融资余额",
+        "滨江集团 002244.SZ 两次龙虎榜明细为空(不在当日榜单)"
+      ],
+      "needs_review": [
+        "北向真实持股变化需待 get_hsgt_hold 恢复后复核"
+      ]
+    },
+    {
+      "member_id": "stock-screener",
+      "status": "completed",
+      "data_gate": "OPEN",
+      "auth_status": "success",
+      "calls": [
+        {
+          "evidence_id": "stock-screener-CALL-01",
+          "method": "get_last_trade_date",
+          "params": {},
+          "status": "success",
+          "row_count": 1,
+          "date_range": "20260930",
+          "fields": [
+            "date"
+          ],
+          "retry_count": 0
+        },
+        {
+          "evidence_id": "stock-screener-CALL-02",
+          "method": "get_trade_list",
+          "params": {
+            "date": "20260929"
+          },
+          "status": "success",
+          "row_count": 5211,
+          "date_range": "20260929",
+          "fields": [
+            "date",
+            "symbol"
+          ],
+          "retry_count": 0
+        },
+        {
+          "evidence_id": "stock-screener-CALL-03",
+          "method": "get_stock_detail",
+          "params": {},
+          "status": "success",
+          "row_count": 1000,
+          "date_range": "not_returned",
+          "fields": [
+            "symbol",
+            "name",
+            "board_type",
+            "status",
+            "listed_date",
+            "sector_code_name",
+            "special_type"
+          ],
+          "retry_count": 0
+        },
+        {
+          "evidence_id": "stock-screener-CALL-04",
+          "method": "get_concept_constituents",
+          "params": {
+            "concept": [
+              "房地产",
+              "固态电池",
+              "锂电池"
+            ]
+          },
+          "status": "success",
+          "row_count": 1028,
+          "date_range": "20190117-20240321",
+          "fields": [
+            "concept",
+            "concept_stock",
+            "date"
+          ],
+          "retry_count": 0
+        },
+        {
+          "evidence_id": "stock-screener-CALL-05",
+          "method": "get_concept_constituents",
+          "params": {
+            "concept": "PCB",
+            "retry_params": [
+              "PCB",
+              "印制电路板"
+            ]
+          },
+          "status": "empty_after_retry",
+          "row_count": 0,
+          "date_range": "not_returned",
+          "fields": [
+            "concept",
+            "concept_stock",
+            "date"
+          ],
+          "retry_count": 2
+        },
+        {
+          "evidence_id": "stock-screener-CALL-06",
+          "method": "get_stock_daily",
+          "params": {
+            "symbol": "577 mainboard union, 40 batches, 591 symbol requests",
+            "start_date": "20260601",
+            "end_date": "20260929"
+          },
+          "status": "success",
+          "row_count": 38073,
+          "date_range": "20260601-20260929",
+          "fields": [
+            "date",
+            "symbol",
+            "open",
+            "high",
+            "low",
+            "close",
+            "volume",
+            "amount",
+            "pre_close",
+            "limit_up",
+            "limit_down",
+            "name",
+            "trade_status"
+          ],
+          "retry_count": 0
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "stock-screener-CLAIM-01",
+          "claim_type": "data_fact",
+          "text": "基准日固定 20260929(get_last_trade_date 返回的 20260930 为盘中未完成日)；20260929 全市场在售 5211 只。",
+          "evidence_ids": [
+            "stock-screener-CALL-01",
+            "stock-screener-CALL-02"
+          ]
+        },
+        {
+          "claim_id": "stock-screener-CLAIM-02",
+          "claim_type": "derived_calculation",
+          "text": "筛选漏斗：21 只确认题材股 → 21(主板非ST) → 21(无停牌/上市满60日) → 17(剔除 20日均额<1亿：国统股份/时代万恒/紫竹高科/传艺科技)。",
+          "evidence_ids": [
+            "stock-screener-CALL-06",
+            "stock-screener-CALL-04"
+          ]
+        },
+        {
+          "claim_id": "stock-screener-CLAIM-03",
+          "claim_type": "derived_calculation",
+          "text": "均线分组实证(三条主线 574 只主板非ST成分)：MA20 站上 187 只 vs 未站上 387 只，当日中位 +2.24% vs +0.66%，近5日 +1.45% vs -3.91%，近20日 +4.41% vs -5.95%(差 +10.36pct)；MA5 差 +2.06/+5.57/+7.22pct；MA60 差 +1.00/+4.17/+9.84pct。",
+          "evidence_ids": [
+            "stock-screener-CALL-06"
+          ]
+        },
+        {
+          "claim_id": "stock-screener-CLAIM-04",
+          "claim_type": "expert_judgment",
+          "text": "站上均线组动量更强属\"动量恒等式\"(涨上去自然站上均线)，单日横截面只能证明同期关联，不能证明\"站上后再买入\"的前瞻收益更优。",
+          "evidence_ids": [
+            "stock-screener-CALL-06"
+          ]
+        },
+        {
+          "claim_id": "stock-screener-CLAIM-05",
+          "claim_type": "expert_judgment",
+          "text": "21 只题材股中 21/21 站上 MA20——\"站上 MA20\"在真热点题材内部几乎无区分度，不适合做买点触发，更宜作广度(强势股占比)确认指标；区分度 MA20(中期) > MA5(短期) > MA60。",
+          "evidence_ids": [
+            "stock-screener-CALL-06"
+          ]
+        }
+      ],
+      "risks": [
+        "Task D 为单日横截面而非前瞻回测",
+        "PCB 主线仅 6 只代表股，覆盖不完整",
+        "单日强反弹 beta 可能放大横截面差异"
+      ],
+      "data_gaps": [
+        "接口无流通市值/股本字段(以成交额替代)",
+        "get_stock_detail 全量截断至 1000 行(总 5581)",
+        "PCB/印制电路板概念两次查询均返回 0 行",
+        "577 只中 3 只缺 20260929 日线，Task D 有效 n=574"
+      ],
+      "needs_review": [
+        "需补 20260930 及之后行情做前瞻窗口检验，才能验证\"站上均线再买入\"的真实收益"
       ]
     },
     {
@@ -1091,9 +1001,7 @@
         {
           "evidence_id": "a-share-market-risk-radar-CALL-01",
           "method": "get_last_trade_date",
-          "params": {
-            "exchange": "SH"
-          },
+          "params": {},
           "status": "success",
           "row_count": 1,
           "date_range": "20260930",
@@ -1106,28 +1014,28 @@
           "evidence_id": "a-share-market-risk-radar-CALL-02",
           "method": "get_index_daily",
           "params": {
-            "start_date": "20260801",
-            "end_date": "20260930",
             "symbol": [
               "000001.SH",
+              "000300.SH",
               "399001.SZ",
               "399006.SZ",
               "000688.SH"
-            ]
+            ],
+            "start_date": "20260820",
+            "end_date": "20260929"
           },
           "status": "success",
-          "row_count": 168,
-          "date_range": "20260803-20260930",
+          "row_count": 140,
+          "date_range": "20260820-20260929",
           "fields": [
             "date",
             "symbol",
-            "open",
+            "close",
+            "pre_close",
             "high",
             "low",
-            "close",
             "volume",
-            "amount",
-            "pre_close"
+            "amount"
           ],
           "retry_count": 0
         },
@@ -1135,33 +1043,45 @@
           "evidence_id": "a-share-market-risk-radar-CALL-03",
           "method": "get_margin",
           "params": {
-            "start_date": "20260921",
-            "end_date": "20260930"
+            "symbol": [
+              "000002.SZ",
+              "600325.SH",
+              "600825.SH",
+              "000011.SZ",
+              "605058.SH",
+              "605258.SH"
+            ],
+            "start_date": "20260922",
+            "end_date": "20260929"
           },
-          "status": "empty_after_retry",
-          "row_count": 0,
-          "date_range": "not_returned",
+          "status": "success",
+          "row_count": 60,
+          "date_range": "20260922-20260929",
           "fields": [
             "date",
             "symbol",
             "margin_balance",
-            "short_balance",
-            "total_balance"
+            "buy_on_margin_value",
+            "margin_repayment",
+            "margin_type"
           ],
-          "retry_count": 1,
-          "error": "response_too_large (8388608 bytes)",
-          "note": "response_too_large，网关拒绝返回（全市场查询超限），已缩窄至样本股重试"
+          "retry_count": 1
         },
         {
           "evidence_id": "a-share-market-risk-radar-CALL-04",
           "method": "get_hsgt_hold",
           "params": {
-            "start_date": "20260921",
-            "end_date": "20260930"
+            "symbol": [
+              "000002.SZ",
+              "600519.SH",
+              "600825.SH"
+            ],
+            "start_date": "20260101",
+            "end_date": "20260929"
           },
-          "status": "empty_after_retry",
-          "row_count": 0,
-          "date_range": "not_returned",
+          "status": "success",
+          "row_count": 6,
+          "date_range": "20260331-20260630",
           "fields": [
             "date",
             "symbol",
@@ -1169,99 +1089,64 @@
             "holding_ratio",
             "adjusted_holding_ratio"
           ],
-          "retry_count": 2
+          "retry_count": 1
         },
         {
           "evidence_id": "a-share-market-risk-radar-CALL-05",
           "method": "get_lhb_list",
           "params": {
-            "start_date": "20260923",
-            "end_date": "20260930"
+            "start_date": "20260925",
+            "end_date": "20260929"
           },
           "status": "success",
-          "row_count": 257,
-          "date_range": "20260923-20260929",
+          "row_count": 123,
+          "date_range": "20260925-20260929",
           "fields": [
             "symbol",
             "date",
             "type",
             "reason",
             "amount",
-            "volume",
-            "deviation",
-            "start_date",
-            "end_date"
+            "change_rate",
+            "turnover"
           ],
           "retry_count": 0
         },
         {
           "evidence_id": "a-share-market-risk-radar-CALL-06",
           "method": "get_concept_list",
-          "params": {},
+          "params": {
+            "concept": [
+              "文化传媒",
+              "电子元件",
+              "锂电池",
+              "固态电池",
+              "房地产",
+              "AIGC"
+            ]
+          },
           "status": "success",
-          "row_count": 596,
-          "date_range": "20190117-20251113",
+          "row_count": 6,
+          "date_range": "20190117-20230210",
           "fields": [
             "name",
             "date"
           ],
-          "retry_count": 0
-        },
-        {
-          "evidence_id": "a-share-market-risk-radar-CALL-07",
-          "method": "get_margin",
-          "params": {
-            "start_date": "20260930",
-            "end_date": "20260930",
-            "fields": [
-              "date",
-              "symbol",
-              "margin_balance",
-              "short_balance",
-              "total_balance"
-            ]
-          },
-          "status": "empty_after_retry",
-          "row_count": 0,
-          "date_range": "20260930",
-          "fields": [
-            "date",
-            "symbol",
-            "margin_balance",
-            "short_balance",
-            "total_balance"
-          ],
           "retry_count": 1
         },
         {
-          "evidence_id": "a-share-market-risk-radar-CALL-08",
-          "method": "get_hsgt_hold",
-          "params": {
-            "start_date": "20260929",
-            "end_date": "20260930"
-          },
-          "status": "empty_after_retry",
-          "row_count": 0,
-          "date_range": "not_returned",
-          "fields": [
-            "date",
-            "symbol",
-            "shares_num",
-            "holding_ratio",
-            "adjusted_holding_ratio"
-          ],
-          "retry_count": 2
-        },
-        {
-          "evidence_id": "a-share-market-risk-radar-CALL-09",
+          "evidence_id": "a-share-market-risk-radar-CALL-07",
           "method": "get_concept_constituents",
           "params": {
-            "concept": "海峡两岸",
-            "date": "20260930"
+            "concept": [
+              "文化传媒",
+              "电子元件"
+            ],
+            "date": "20260929"
           },
           "status": "success",
-          "row_count": 170,
-          "date_range": "20251113-20260104",
+          "row_count": 1068,
+          "date_range": "20260929",
           "fields": [
             "concept",
             "concept_stock",
@@ -1270,89 +1155,62 @@
           "retry_count": 0
         },
         {
+          "evidence_id": "a-share-market-risk-radar-CALL-08",
+          "method": "get_concept_constituents",
+          "params": {
+            "concept": [
+              "锂电池",
+              "固态电池",
+              "房地产",
+              "AIGC"
+            ],
+            "date": "20260929"
+          },
+          "status": "success",
+          "row_count": 1247,
+          "date_range": "20260929",
+          "fields": [
+            "concept",
+            "concept_stock",
+            "date"
+          ],
+          "retry_count": 0
+        },
+        {
+          "evidence_id": "a-share-market-risk-radar-CALL-09",
+          "method": "get_stock_daily",
+          "params": {
+            "symbol": "1820 theme union batch1",
+            "start_date": "20260929",
+            "end_date": "20260929"
+          },
+          "status": "success",
+          "row_count": 1000,
+          "date_range": "20260929",
+          "fields": [
+            "symbol",
+            "close",
+            "pre_close",
+            "limit_up"
+          ],
+          "retry_count": 0
+        },
+        {
           "evidence_id": "a-share-market-risk-radar-CALL-10",
-          "method": "get_margin",
+          "method": "get_stock_daily",
           "params": {
-            "start_date": "20260901",
-            "end_date": "20260930",
-            "symbol": [
-              "000001.SZ",
-              "600519.SH"
-            ]
+            "symbol": "remaining 820 batch2",
+            "start_date": "20260929",
+            "end_date": "20260929"
           },
           "status": "success",
-          "row_count": 76,
-          "date_range": "20260902-20260929",
-          "fields": [
-            "date",
-            "symbol",
-            "margin_type",
-            "margin_balance",
-            "short_balance",
-            "total_balance",
-            "buy_on_margin_value",
-            "margin_repayment"
-          ],
-          "retry_count": 1
-        },
-        {
-          "evidence_id": "a-share-market-risk-radar-CALL-11",
-          "method": "get_hsgt_hold",
-          "params": {
-            "start_date": "20260901",
-            "end_date": "20260930",
-            "symbol": "600519.SH"
-          },
-          "status": "empty_after_retry",
-          "row_count": 0,
-          "date_range": "not_returned",
-          "fields": [
-            "date",
-            "symbol",
-            "shares_num",
-            "holding_ratio",
-            "adjusted_holding_ratio"
-          ],
-          "retry_count": 2
-        },
-        {
-          "evidence_id": "a-share-market-risk-radar-CALL-12",
-          "method": "get_lhb_list",
-          "params": {
-            "start_date": "20260930",
-            "end_date": "20260930"
-          },
-          "status": "empty_after_retry",
-          "row_count": 0,
-          "date_range": "20260930",
+          "row_count": 809,
+          "date_range": "20260929",
           "fields": [
             "symbol",
-            "date",
-            "type",
-            "reason",
-            "amount"
-          ],
-          "retry_count": 1
-        },
-        {
-          "evidence_id": "a-share-market-risk-radar-CALL-13",
-          "method": "get_index_indicator",
-          "params": {
-            "symbol": "000001.SH",
-            "start_date": "20260901",
-            "end_date": "20260930"
-          },
-          "status": "success",
-          "row_count": 20,
-          "date_range": "20260901-20260929",
-          "fields": [
-            "date",
-            "symbol",
-            "pb_lf",
-            "pb_lyr",
-            "pb_ttm",
-            "pe_lyr",
-            "pe_ttm"
+            "close",
+            "pre_close",
+            "limit_up"
           ],
           "retry_count": 0
         }
@@ -1361,904 +1219,154 @@
         {
           "claim_id": "a-share-market-risk-radar-CLAIM-01",
           "claim_type": "data_fact",
-          "text": "最近完成交易日为 20260930，是国庆长假（10/1-10/8）前最后一个交易日。",
+          "text": "20260929 五大指数收盘价全部低于自身 MA5 与 MA20：上证 3830.45(MA5 3886.22 / MA20 3912.52)、沪深300 4345.21(MA5 4437.39 / MA20 4506.47)，指数空头排列。",
           "evidence_ids": [
-            "a-share-market-risk-radar-CALL-01"
+            "a-share-market-risk-radar-CALL-02"
           ]
         },
         {
           "claim_id": "a-share-market-risk-radar-CLAIM-02",
-          "claim_type": "data_fact",
-          "text": "20260930 指数分化：上证 3842.19(+0.31%)、深成指 12887.62(-0.11%)、创业板指 3135.28(-0.23%)、科创50 1530.01(-2.51%)。",
-          "evidence_ids": [
-            "a-share-market-risk-radar-CALL-02"
-          ]
-        },
-        {
-          "claim_id": "a-share-market-risk-radar-CLAIM-03",
           "claim_type": "derived_calculation",
-          "text": "上证收盘 3842.19 低于 MA5≈3864、MA10≈3890、MA20≈3906（短期均线空头排列），较 8/18 高点 3990.30 回撤约 3.7%。",
+          "text": "题材拥挤度量化(成分股×20260929)：文化传媒 206 只上涨占比 85.4%/涨停 3.40%；电子元件 853 只 63.5%/1.29%；AIGC 83.9%/2.29%；固态电池 74.8%/2.36%；房地产 76.9%/1.88%；锂电池 70.2%/2.00%——共性为上涨占比高、涨停占比均低于 3.5%，属普涨无高度的超跌反抽，尚未过热。",
           "evidence_ids": [
-            "a-share-market-risk-radar-CALL-02"
-          ]
-        },
-        {
-          "claim_id": "a-share-market-risk-radar-CLAIM-04",
-          "claim_type": "derived_calculation",
-          "text": "成长指数自 8 月中旬高点回撤显著：科创50 -14.6%（1790.87→1530.01）、创业板指 -16.2%（3740.16→3135.28）、深成指 -12.3%（14704.27→12887.62）。",
-          "evidence_ids": [
-            "a-share-market-risk-radar-CALL-02"
-          ]
-        },
-        {
-          "claim_id": "a-share-market-risk-radar-CLAIM-05",
-          "claim_type": "data_fact",
-          "text": "上证成交额由 20260928 约 8045 亿元降至 20260930 约 6794 亿元，价跌量缩。",
-          "evidence_ids": [
-            "a-share-market-risk-radar-CALL-02"
-          ]
-        },
-        {
-          "claim_id": "a-share-market-risk-radar-CLAIM-06",
-          "claim_type": "data_fact",
-          "text": "龙虎榜 20260923-20260929 共 257 条、涉及 146 只个股；20260930 当日龙虎榜返回为空。",
-          "evidence_ids": [
-            "a-share-market-risk-radar-CALL-05",
-            "a-share-market-risk-radar-CALL-12"
-          ]
-        },
-        {
-          "claim_id": "a-share-market-risk-radar-CLAIM-07",
-          "claim_type": "data_fact",
-          "text": "以 000001.SZ、600519.SH 为样本，两融融资余额在 20260902-20260929 横盘略降（000001.SZ 46.18亿→45.32亿），与指数走弱大致同步，未见显著背离。",
-          "evidence_ids": [
+            "a-share-market-risk-radar-CALL-07",
+            "a-share-market-risk-radar-CALL-08",
+            "a-share-market-risk-radar-CALL-09",
             "a-share-market-risk-radar-CALL-10"
           ]
         },
         {
-          "claim_id": "a-share-market-risk-radar-CLAIM-08",
+          "claim_id": "a-share-market-risk-radar-CLAIM-03",
           "claim_type": "data_fact",
-          "text": "沪深股通持股（北向）三次调用（全市场两窗口 + 单标的）均返回空，北向资金方向无法验证。",
-          "evidence_ids": [
-            "a-share-market-risk-radar-CALL-04",
-            "a-share-market-risk-radar-CALL-08",
-            "a-share-market-risk-radar-CALL-11"
-          ]
-        },
-        {
-          "claim_id": "a-share-market-risk-radar-CLAIM-09",
-          "claim_type": "data_fact",
-          "text": "概念库共 596 个概念；样例概念'海峡两岸'含 170 只成分股。",
-          "evidence_ids": [
-            "a-share-market-risk-radar-CALL-06",
-            "a-share-market-risk-radar-CALL-09"
-          ]
-        },
-        {
-          "claim_id": "a-share-market-risk-radar-CLAIM-10",
-          "claim_type": "data_fact",
-          "text": "上证 PE_ttm≈15.56、PB_lf≈1.33（截至 20260929），估值处中性区间，未极端。",
-          "evidence_ids": [
-            "a-share-market-risk-radar-CALL-13"
-          ]
-        },
-        {
-          "claim_id": "a-share-market-risk-radar-CLAIM-11",
-          "claim_type": "expert_judgment",
-          "text": "指数维度风险=中/黄：主要指数跌破短期均线、成长股节前破位，但权重抗跌、估值中性。",
-          "evidence_ids": [
-            "a-share-market-risk-radar-CALL-02",
-            "a-share-market-risk-radar-CALL-13"
-          ]
-        },
-        {
-          "claim_id": "a-share-market-risk-radar-CLAIM-12",
-          "claim_type": "expert_judgment",
-          "text": "题材拥挤度=中/黄：龙虎榜活跃但非极端、最后一日归零，概念分散未见明确主线，不构成极端拥挤。",
+          "text": "20260928-0929 龙虎榜 123 条/93 只；万科A(榜额 31.77 亿)、澳弘电子(12.36 亿)、深物业A(6.53 亿)、华发股份(4.96 亿)、新华传媒 均以价格异动上榜，无机构专用席位主动买入明细。两融样本 0922→0929 融资余额回落(万科A -4.3%、华发股份由 5.05 亿降至 4.96 亿)。",
           "evidence_ids": [
             "a-share-market-risk-radar-CALL-05",
-            "a-share-market-risk-radar-CALL-06",
-            "a-share-market-risk-radar-CALL-09"
+            "a-share-market-risk-radar-CALL-03"
           ]
         },
         {
-          "claim_id": "a-share-market-risk-radar-CLAIM-13",
-          "claim_type": "expert_judgment",
-          "text": "长假持仓风险=高：节前最后交易日，休市 8 天，外盘/政策敞口无法盘中止损对冲，成长股节前走弱放大跳空风险。",
+          "claim_id": "a-share-market-risk-radar-CLAIM-04",
+          "claim_type": "data_fact",
+          "text": "北向持股最近仅披露至 20260630(季度频)：000002.SZ 持股比例 1.50%、600825.SH 0.40%(较 20260331 的 0.51% 下降)；20260915-20260929 日频窗口无返回。",
           "evidence_ids": [
-            "a-share-market-risk-radar-CALL-01",
-            "a-share-market-risk-radar-CALL-02"
+            "a-share-market-risk-radar-CALL-04"
           ]
         },
         {
-          "claim_id": "a-share-market-risk-radar-CLAIM-14",
+          "claim_id": "a-share-market-risk-radar-CLAIM-05",
           "claim_type": "expert_judgment",
-          "text": "综合风险等级=中（黄灯·偏谨慎）：存在'成长破位 + 长假敞口'局部共振，但资金与估值未极端，未升级为高。",
+          "text": "候选风险排序：风险最高=澳弘电子(近20日 +109.79%，当日龙虎榜额 12.36 亿且振幅异动，高位放量分歧大)；次高=协和电子(20日 +43.12% 且未被电子元件概念收录)；深物业A(2连板+涨幅偏离上榜)接力风险高；相对可控=华发股份/万科A 的低位属性。",
+          "evidence_ids": [
+            "a-share-market-risk-radar-CALL-05",
+            "a-share-market-risk-radar-CALL-10"
+          ]
+        },
+        {
+          "claim_id": "a-share-market-risk-radar-CLAIM-06",
+          "claim_type": "expert_judgment",
+          "text": "综合风险等级建议=继续观察(偏谨慎)：指数空头排列+缩量至阶段低位+退潮末端反抽+三大主线无机构主动建仓构成负向共振，不支持优先研究；上涨家数占比偏高与跌停止血尚不至于谨慎回避。",
           "evidence_ids": [
             "a-share-market-risk-radar-CALL-02",
-            "a-share-market-risk-radar-CALL-05",
-            "a-share-market-risk-radar-CALL-10",
-            "a-share-market-risk-radar-CALL-13"
+            "a-share-market-risk-radar-CALL-03",
+            "a-share-market-risk-radar-CALL-05"
           ]
         }
       ],
       "risks": [
-        "长假 8 天休市，外盘与政策变化无法用盘中止损对冲，节后首日跳空风险抬升。",
-        "成长板块（科创50/创业板）自高位回撤两位数且节前破位，若延续将拖累结构性风险。",
-        "北向持股数据全空，外部资金方向不可验证，资金维度存在盲区。",
-        "市场级两融仅以 2 只样本股代理，可能低估市场杠杆的真实变化。"
+        "指数全线跌破 MA5/MA20，反弹为下跌中继风险",
+        "两市成交约 1.41 万亿处阶段低位，缩量反抽缺增量资金",
+        "退潮末端反抽+龙头断层，情绪退潮风险高",
+        "三大主线均无机构主动建仓，资金为游资+杠杆主导",
+        "候选股高位化：澳弘电子近20日 +109.79%、协和电子 +43.12%",
+        "北向数据仅季度频且滞后，缺机构确认信号"
       ],
       "data_gaps": [
-        "get_hsgt_hold 三次调用均返回 0 行（全市场两窗口 + 单标的），北向数据缺失。",
-        "get_margin 全市场查询因响应体超限失败（0 行），市场级两融总额不可得，仅取 2 只样本股。",
-        "两融与上证估值指标最新可用日为 20260929（T+1），20260930 当日值不可得。",
-        "20260930 当日龙虎榜为空，可能为数据发布延迟，无法据此判断当日题材拥挤。"
+        "北向持股仅季度频(最新 20260630)，无法验证 20260929 北向方向",
+        "get_margin 全市场口径返回 response_too_large，改用 6 只焦点股样本",
+        "协和电子 605258.SH 未被本轮 6 大概念成分收录，题材归属待确认"
       ],
       "needs_review": [
-        "北向资金缺口：建议由 smart-money-tracker 以可用的替代口径补充验证。",
-        "上证 20260930 估值指标未经确认发布，如需精确估值请复核。"
-      ]
-    },
-    {
-      "member_id": "smart-money-tracker",
-      "role": "PD-龙虎榜资金猎手",
-      "status": "completed",
-      "data_gate": "OPEN",
-      "auth_status": "success",
-      "as_of_trade_date": "20260930",
-      "latest_flow_data_date": "20260929",
-      "block_reason": null,
-      "calls": [
-        {
-          "evidence_id": "smart-money-tracker-CALL-01",
-          "method": "get_last_trade_date",
-          "params": {},
-          "status": "success",
-          "row_count": 1,
-          "retry_count": 0,
-          "date_range": "20260930",
-          "fields": [
-            "date"
-          ]
-        },
-        {
-          "evidence_id": "smart-money-tracker-CALL-02",
-          "method": "get_trade_cal",
-          "params": {
-            "start_date": "20260924",
-            "end_date": "20261009"
-          },
-          "status": "success",
-          "row_count": 16,
-          "retry_count": 0,
-          "date_range": "20260924-20261009",
-          "fields": [
-            "nature_date",
-            "is_trade",
-            "next_trade_date"
-          ]
-        },
-        {
-          "evidence_id": "smart-money-tracker-CALL-03",
-          "method": "get_lhb_list",
-          "params": {
-            "start_date": "20260930",
-            "end_date": "20260930"
-          },
-          "status": "empty_after_retry",
-          "row_count": 0,
-          "retry_count": 1,
-          "date_range": "20260930",
-          "fields": [
-            "not_returned"
-          ]
-        },
-        {
-          "evidence_id": "smart-money-tracker-CALL-04",
-          "method": "get_lhb_list",
-          "params": {
-            "start_date": "20260901",
-            "end_date": "20260930"
-          },
-          "status": "success",
-          "row_count": 1236,
-          "retry_count": 0,
-          "date_range": "20260901-20260929",
-          "fields": [
-            "symbol",
-            "date",
-            "type",
-            "reason",
-            "amount",
-            "deviation",
-            "volume"
-          ]
-        },
-        {
-          "evidence_id": "smart-money-tracker-CALL-05",
-          "method": "get_lhb_detail",
-          "params": {
-            "start_date": "20260929",
-            "end_date": "20260929"
-          },
-          "status": "success",
-          "row_count": 640,
-          "retry_count": 0,
-          "date_range": "20260929",
-          "fields": [
-            "symbol",
-            "date",
-            "side",
-            "agency",
-            "b_value",
-            "s_value",
-            "reason"
-          ]
-        },
-        {
-          "evidence_id": "smart-money-tracker-CALL-06",
-          "method": "get_margin",
-          "params": {
-            "start_date": "20260929",
-            "end_date": "20260930"
-          },
-          "status": "empty_after_retry",
-          "row_count": 0,
-          "retry_count": 1,
-          "date_range": "not_returned",
-          "fields": [
-            "not_returned"
-          ],
-          "note": "全市场查询网关超时，返回0行，已按闸门复查后改用symbol篮子重试"
-        },
-        {
-          "evidence_id": "smart-money-tracker-CALL-07",
-          "method": "get_margin",
-          "params": {
-            "start_date": "20260929",
-            "end_date": "20260929"
-          },
-          "status": "empty_after_retry",
-          "row_count": 0,
-          "retry_count": 1,
-          "date_range": "not_returned",
-          "fields": [
-            "not_returned"
-          ],
-          "note": "全市场单日查询网关超时，返回0行"
-        },
-        {
-          "evidence_id": "smart-money-tracker-CALL-08",
-          "method": "get_margin",
-          "params": {
-            "symbol": [
-              "002074.SZ",
-              "301716.SZ",
-              "000513.SZ",
-              "002172.SZ",
-              "000002.SZ",
-              "600032.SH",
-              "603042.SH",
-              "600488.SH",
-              "002912.SZ",
-              "301699.SZ",
-              "002640.SZ",
-              "301689.SZ",
-              "603823.SH",
-              "600815.SH",
-              "000011.SZ",
-              "002815.SZ",
-              "600519.SH",
-              "300750.SZ",
-              "000858.SZ",
-              "601318.SH"
-            ],
-            "start_date": "20260922",
-            "end_date": "20260929"
-          },
-          "status": "success",
-          "row_count": 142,
-          "retry_count": 0,
-          "date_range": "20260922-20260929",
-          "fields": [
-            "margin_balance",
-            "buy_on_margin_value",
-            "total_balance",
-            "margin_type",
-            "short_balance"
-          ]
-        },
-        {
-          "evidence_id": "smart-money-tracker-CALL-09",
-          "method": "get_hsgt_hold",
-          "params": {
-            "start_date": "20260929",
-            "end_date": "20260929"
-          },
-          "status": "empty_after_retry",
-          "row_count": 0,
-          "retry_count": 1,
-          "date_range": "20260929",
-          "fields": [
-            "not_returned"
-          ],
-          "note": "日频北向个股持股已停发，日窗口无数据"
-        },
-        {
-          "evidence_id": "smart-money-tracker-CALL-10",
-          "method": "get_hsgt_hold",
-          "params": {
-            "symbol": [
-              "002074.SZ",
-              "301716.SZ",
-              "000513.SZ",
-              "002172.SZ",
-              "000002.SZ",
-              "600032.SH",
-              "603042.SH",
-              "600488.SH",
-              "002912.SZ",
-              "301699.SZ",
-              "002640.SZ",
-              "301689.SZ",
-              "603823.SH",
-              "600815.SH",
-              "000011.SZ",
-              "002815.SZ",
-              "600519.SH",
-              "300750.SZ",
-              "000858.SZ",
-              "601318.SH"
-            ],
-            "start_date": "20260922",
-            "end_date": "20260929"
-          },
-          "status": "empty_after_retry",
-          "row_count": 0,
-          "retry_count": 2,
-          "date_range": "not_returned",
-          "fields": [
-            "not_returned"
-          ],
-          "note": "篮子日窗口仍无数据，确认北向个股披露退化为季度口径"
-        },
-        {
-          "evidence_id": "smart-money-tracker-CALL-11",
-          "method": "get_hsgt_hold",
-          "params": {
-            "symbol": "600519.SH",
-            "start_date": "20260101",
-            "end_date": "20260929"
-          },
-          "status": "success",
-          "row_count": 2,
-          "retry_count": 0,
-          "date_range": "20260331-20260630",
-          "fields": [
-            "holding_ratio",
-            "shares_num"
-          ],
-          "note": "北向个股持股为季度口径，最新披露 20260630"
-        },
-        {
-          "evidence_id": "smart-money-tracker-CALL-12",
-          "method": "get_hsgt_hold",
-          "params": {
-            "symbol": [
-              "000002.SZ",
-              "000513.SZ",
-              "000560.SZ",
-              "000823.SZ",
-              "600371.SH",
-              "601091.SH",
-              "600721.SH",
-              "002815.SZ",
-              "002640.SZ",
-              "301689.SZ",
-              "601218.SH",
-              "600488.SH",
-              "301699.SZ",
-              "002827.SZ",
-              "301716.SZ",
-              "300750.SZ",
-              "000858.SZ",
-              "002594.SZ",
-              "601318.SH"
-            ],
-            "start_date": "20251231",
-            "end_date": "20260929"
-          },
-          "status": "success",
-          "row_count": 39,
-          "retry_count": 0,
-          "date_range": "20251231-20260630",
-          "fields": [
-            "holding_ratio",
-            "adjusted_holding_ratio",
-            "shares_num"
-          ],
-          "note": "北向个股持股为季度口径，最新披露 20260630"
-        },
-        {
-          "evidence_id": "smart-money-tracker-CALL-13",
-          "method": "get_block_trade",
-          "params": {
-            "start_date": "20260930",
-            "end_date": "20260930"
-          },
-          "status": "empty_after_retry",
-          "row_count": 0,
-          "retry_count": 1,
-          "date_range": "20260930",
-          "fields": [
-            "not_returned"
-          ]
-        },
-        {
-          "evidence_id": "smart-money-tracker-CALL-14",
-          "method": "get_block_trade",
-          "params": {
-            "start_date": "20260901",
-            "end_date": "20260930"
-          },
-          "status": "success",
-          "row_count": 740,
-          "retry_count": 0,
-          "date_range": "20260902-20260929",
-          "fields": [
-            "symbol",
-            "date",
-            "price",
-            "volume",
-            "amount",
-            "buyer",
-            "seller",
-            "sequence_id"
-          ]
-        },
-        {
-          "evidence_id": "smart-money-tracker-CALL-15",
-          "method": "get_stock_industry",
-          "params": {
-            "stock_symbol": [
-              "002074.SZ",
-              "301716.SZ",
-              "000513.SZ",
-              "002172.SZ",
-              "000002.SZ",
-              "600032.SH",
-              "603042.SH",
-              "600488.SH",
-              "002912.SZ",
-              "301699.SZ",
-              "002640.SZ",
-              "301689.SZ",
-              "603823.SH",
-              "600815.SH",
-              "000011.SZ",
-              "002815.SZ",
-              "301560.SZ",
-              "002614.SZ",
-              "301583.SZ",
-              "301190.SZ"
-            ],
-            "level": "L1"
-          },
-          "status": "success",
-          "row_count": 20,
-          "retry_count": 0,
-          "date_range": "snapshot=20260929",
-          "fields": [
-            "stock_symbol",
-            "industry_code",
-            "industry_name"
-          ]
-        },
-        {
-          "evidence_id": "smart-money-tracker-CALL-16",
-          "method": "get_stock_daily",
-          "params": {
-            "symbol": [
-              "300213.SZ",
-              "000932.SZ",
-              "301566.SZ",
-              "600884.SH",
-              "001221.SZ",
-              "300785.SZ",
-              "605018.SH",
-              "301186.SZ",
-              "301108.SZ",
-              "300347.SZ",
-              "601003.SH",
-              "600075.SH",
-              "002110.SZ",
-              "688135.SH",
-              "300041.SZ",
-              "002074.SZ",
-              "301716.SZ",
-              "000513.SZ",
-              "002172.SZ",
-              "000002.SZ",
-              "600032.SH",
-              "603042.SH",
-              "600488.SH",
-              "002912.SZ",
-              "301699.SZ",
-              "002640.SZ",
-              "301689.SZ",
-              "603823.SH",
-              "600815.SH",
-              "000011.SZ",
-              "002815.SZ"
-            ],
-            "start_date": "20260924",
-            "end_date": "20260929",
-            "fields": [
-              "date",
-              "symbol",
-              "close",
-              "pre_close",
-              "amount"
-            ]
-          },
-          "status": "success",
-          "row_count": 91,
-          "retry_count": 0,
-          "date_range": "20260924-20260929",
-          "fields": [
-            "date",
-            "symbol",
-            "close",
-            "pre_close",
-            "amount"
-          ]
-        },
-        {
-          "evidence_id": "smart-money-tracker-CALL-17",
-          "method": "get_concept_constituents",
-          "params": {
-            "concept_stock": [
-              "002074.SZ",
-              "301716.SZ",
-              "000513.SZ",
-              "600488.SH",
-              "002172.SZ",
-              "301560.SZ",
-              "002614.SZ",
-              "002640.SZ",
-              "301689.SZ"
-            ],
-            "date": "20260929"
-          },
-          "status": "success",
-          "row_count": 97,
-          "retry_count": 0,
-          "date_range": "snapshot=20260929",
-          "fields": [
-            "concept",
-            "concept_stock",
-            "date"
-          ]
-        },
-        {
-          "evidence_id": "smart-money-tracker-CALL-18",
-          "method": "get_concept_constituents",
-          "params": {
-            "concept": [
-              "CPO概念",
-              "光模块",
-              "光通信模块",
-              "存储芯片",
-              "液冷服务器",
-              "先进封装",
-              "固态电池",
-              "可控核聚变",
-              "人形机器人",
-              "反内卷概念",
-              "雅下水电概念",
-              "反内卷",
-              "雅下水电概念 "
-            ],
-            "date": "20260930"
-          },
-          "status": "success",
-          "row_count": 1044,
-          "retry_count": 0,
-          "date_range": "snapshot=20260930",
-          "fields": [
-            "concept",
-            "concept_stock",
-            "date"
-          ]
-        }
-      ],
-      "claims": [
-        {
-          "claim_id": "smart-money-tracker-CLAIM-01",
-          "claim_type": "data_fact",
-          "text": "日历最近完成交易日=20260930且为交易日；但龙虎榜与大宗交易当日数据未发布，实际可用最新资金日=20260929；北向个股持股为季度口径，最新=20260630。",
-          "evidence_ids": [
-            "smart-money-tracker-CALL-01",
-            "smart-money-tracker-CALL-02",
-            "smart-money-tracker-CALL-03",
-            "smart-money-tracker-CALL-04",
-            "smart-money-tracker-CALL-13",
-            "smart-money-tracker-CALL-14",
-            "smart-money-tracker-CALL-11",
-            "smart-money-tracker-CALL-12"
-          ]
-        },
-        {
-          "claim_id": "smart-money-tracker-CLAIM-02",
-          "claim_type": "data_fact",
-          "text": "20260929 龙虎榜净买入前列：002074 +3.44亿、301716 +2.74亿、000513 +2.36亿、002172 +1.42亿、000002 +1.29亿；净卖出前列：002640 -1.67亿、301689 -1.18亿、603823 -1.17亿、600815 -1.16亿、000011 -1.12亿（全市场64只上榜）。",
-          "evidence_ids": [
-            "smart-money-tracker-CALL-05",
-            "smart-money-tracker-CALL-04"
-          ]
-        },
-        {
-          "claim_id": "smart-money-tracker-CLAIM-03",
-          "claim_type": "data_fact",
-          "text": "席位性质：301716 机构专用净买+2.34亿（无机构卖出）；002614/301560/002909/301583/301699 机构主导净买；000560/301689/000823/002303/002912/002815 机构净卖；涨停的000002/002912/000011机构反为净卖，机构与游资分歧明显。席位身份为规则匹配/推断，不等于官方认定。",
-          "evidence_ids": [
-            "smart-money-tracker-CALL-05"
-          ]
-        },
-        {
-          "claim_id": "smart-money-tracker-CLAIM-04",
-          "claim_type": "derived_calculation",
-          "text": "两融（20只活跃样本，0922→0929）：融资余额多为走平/下降（300750 -1.93%、000858 -0.64%、601318 -0.00%、000002 -4.28%），融资买入额回落（300750 12.2亿→5.2亿、002594 3.0亿→1.6亿）；增量仅少数小盘（301699 +81.6%、601091 +39.4%、000513 +7.6%）。整体杠杆资金在减。",
-          "evidence_ids": [
-            "smart-money-tracker-CALL-08"
-          ]
-        },
-        {
-          "claim_id": "smart-money-tracker-CLAIM-05",
-          "claim_type": "derived_calculation",
-          "text": "北向季度口径（20260630 vs 20260331）：多数样本减仓（002640 0.90%→0.16%、601318 4.73%→4.03%、002594 3.62%→3.12%、002815 2.45%→1.67%、000858 2.10%→1.74%），仅300750显著加仓（17.27%→20.28%）。",
-          "evidence_ids": [
-            "smart-money-tracker-CALL-11",
-            "smart-money-tracker-CALL-12"
-          ]
-        },
-        {
-          "claim_id": "smart-money-tracker-CLAIM-06",
-          "claim_type": "derived_calculation",
-          "text": "大宗交易20260929共41笔约3.47亿，折价为主（有收盘样本均值-4.29%，折价9笔/溢价2笔）；大额折价300213 -23.2%（同一营业部对倒）、300041 -18.2%、300785 -9.5%、605018 -8.0%；月内机构专用作买方228次 vs 卖方78次，机构整体净承接。",
-          "evidence_ids": [
-            "smart-money-tracker-CALL-14",
-            "smart-money-tracker-CALL-16"
-          ]
-        },
-        {
-          "claim_id": "smart-money-tracker-CLAIM-07",
-          "claim_type": "expert_judgment",
-          "text": "题材互证：资金与价格共振=新能源/电力设备（002074涨停+净买3.44亿、301699机构净买）与医药生物（000513+2.36亿、002172+1.42亿、600488涨停+0.84亿）；仅价格动而资金未跟=房地产（000002/000011涨停但机构净卖、000011整体净卖出）与计算机（002912涨停但机构净卖-0.67亿）；电子内部分化（002815涨停却净卖-0.95亿 vs 301716机构净买+2.34亿）。",
-          "evidence_ids": [
-            "smart-money-tracker-CALL-05",
-            "smart-money-tracker-CALL-15",
-            "smart-money-tracker-CALL-17",
-            "smart-money-tracker-CALL-16",
-            "smart-money-tracker-CALL-08"
-          ]
-        },
-        {
-          "claim_id": "smart-money-tracker-CLAIM-08",
-          "claim_type": "expert_judgment",
-          "text": "总览：游资主导题材博弈+机构选择性承接（医药/新能源），杠杆与外资偏收缩；谨慎对待无资金确认的纯价格异动。",
-          "evidence_ids": [
-            "smart-money-tracker-CALL-04",
-            "smart-money-tracker-CALL-05",
-            "smart-money-tracker-CALL-08",
-            "smart-money-tracker-CALL-12",
-            "smart-money-tracker-CALL-14"
-          ]
-        },
-        {
-          "claim_id": "smart-money-tracker-CLAIM-09",
-          "claim_type": "expert_judgment",
-          "text": "题材-资金交叉验证（资金截面截至20260929，非0930）：(1)政策类题材资金端未确认——反内卷概念0929仅002205.SZ净买+0.43亿、其余持平，雅下水电概念唯一上榜002827.SZ净卖-0.12亿且无大宗，属“动量信号、资金待确认”，0930轮入无资金背书；(2)AI硬件链降温获资金印证——存储芯片/先进封装/可控核聚变0929龙虎榜0只成分上榜，CPO概念4只上榜但净流出约-0.39亿（688655+0.54亿、688685+0.33亿 vs 000823-0.31亿、002815-0.95亿）；(3)唯一强共振为固态电池，002074.SZ 0929龙虎榜净买+3.44亿（全市场第1），另有600884.SH大宗机构相关买入，但须标注其资金日口径为20260929而非0930；另注：龙虎榜仅覆盖触发披露阈值个股，“未上榜”≠“无资金”。",
-          "evidence_ids": [
-            "smart-money-tracker-CALL-18",
-            "smart-money-tracker-CALL-05",
-            "smart-money-tracker-CALL-14",
-            "smart-money-tracker-CALL-17"
-          ]
-        },
-        {
-          "claim_id": "smart-money-tracker-CLAIM-10",
-          "claim_type": "data_fact",
-          "text": "20260929 龙虎榜明细含陆股通专用席位（56行，按(股票×类型×席位)去重后29组）：沪股通专用净买+1.091亿（买5.330亿/卖4.239亿）、深股通专用净买+0.601亿（买12.321亿/卖11.720亿），陆股通合计净买+1.692亿；逐股口径12只净买、17只净卖。该席位为日频北向代理（仅覆盖触发披露阈值的个股），与季度口径持仓（CALL-11/12）互为补充。",
-          "evidence_ids": [
-            "smart-money-tracker-CALL-05",
-            "smart-money-tracker-CALL-11",
-            "smart-money-tracker-CALL-12"
-          ]
-        },
-        {
-          "claim_id": "smart-money-tracker-CLAIM-11",
-          "claim_type": "derived_calculation",
-          "text": "以北向日频代理（陆股通专用席位）对齐国内资金：合力——000513.SZ(医药)陆股通净买+1.332亿、机构专用+0.342亿、席位合计+2.36亿，三路同向；600488.SH(医药，涨停)陆股通净买+0.691亿。分歧——002074.SZ(电力设备/固态电池)陆股通净卖-0.288亿，而游资/机构席位合计净买+3.44亿，呈内外资对打；002815.SZ(电子/CPO)陆股通净卖-0.264亿与席位净卖-0.949亿同向。",
-          "evidence_ids": [
-            "smart-money-tracker-CALL-05"
-          ]
-        }
-      ],
-      "risks": [
-        "北向个股持股仅季度披露，不能代表最近交易日的外资行为，存在严重时滞",
-        "两融为20只活跃标的样本，非全市场口径（全市场查询两次超时返回0行）",
-        "大宗折溢价仅对有收盘价的样本计算，样本外未覆盖",
-        "席位身份为规则匹配/推断，不等于官方认定",
-        "龙虎榜/大宗交易存在T+1发布时滞，20260930当日无数据",
-        "概念-资金交叉验证的动量截面为20260930而资金截面为20260929，相差1个交易日",
-        "北向日频代理（陆股通专用LHB席位）仅覆盖触发披露阈值的个股，非全市场北向流量，方向仅供参考"
-      ],
-      "data_gaps": [
-        "全市场两融余额方向（网关超时，需symbol）",
-        "北向日频持股变动（接口已退化为季度）",
-        "20260930 龙虎榜与大宗交易（未发布）",
-        "大宗交易全样本收盘价（未逐只取全）"
-      ],
-      "needs_review": [
-        "与 concept-rotation 的概念涨幅排名交叉验证题材口径是否一致（已互证：AI硬件链降温/固态电池共振，反内卷与雅下水电资金待确认）",
-        "301716 为新股上市首日（无涨跌幅限制），其资金数据不代表常态，需单独标注"
+        "若成交额不能放大且龙头断层延续，建议由继续观察下调为谨慎回避"
       ]
     }
   ],
   "final_claims": [
     {
-      "claim_id": "FC-01",
+      "claim_id": "final-01",
       "claim_type": "data_fact",
-      "text": "基准交易日为 20260930（已收盘），且是国庆长假（10/1–10/8 休市）前最后一个交易日，下一交易日 20261008。",
+      "text": "本轮基准日为 20260929(最近完成交易日)；全市场涨停 61 只(复盘师 close==limit_up 口径 56 只)，涨 3261/跌 1810，上证收 3830.45 成交 6617 亿，两市约 1.41 万亿为 2025 年 7 月以来新低。",
       "evidence_ids": [
-        "market-daily-review-CALL-01",
-        "market-daily-review-CALL-02",
-        "concept-rotation-CALL-01",
-        "a-share-market-risk-radar-CALL-01",
-        "smart-money-tracker-CALL-01"
-      ]
-    },
-    {
-      "claim_id": "FC-02",
-      "claim_type": "data_fact",
-      "text": "指数结构性分化：上证 3842.19(+0.31%)、沪深300 4357.62(+0.29%)，而深证成指 12887.62(-0.11%)、创业板指 3135.28(-0.23%)、科创50 1530.01(-2.51%)。个股宽度为负——869 只分层抽样显示涨 390/跌 452，上涨占比 44.9%；沪主板相对强（600 样本 83涨/36跌），创业板与科创板显著走弱。",
-      "evidence_ids": [
-        "market-daily-review-CALL-02",
+        "market-daily-review-CALL-06",
         "market-daily-review-CALL-04",
-        "market-daily-review-CALL-14",
-        "market-daily-review-CALL-03",
-        "a-share-market-risk-radar-CALL-02"
+        "concept-rotation-CALL-06"
       ]
     },
     {
-      "claim_id": "FC-03",
+      "claim_id": "final-02",
       "claim_type": "derived_calculation",
-      "text": "成长端已明显破位：自 8 月中旬高点，科创50 回撤约 -14.6%、创业板指 -16.2%、深证成指 -12.3%；上证收于 3842.19，低于 MA5≈3864 / MA10≈3890 / MA20≈3906，短期均线呈空头排列，较 8/18 高点 3990.30 回撤约 3.7%。成交同步缩量（上证 8045 亿→6794 亿）。",
+      "text": "题材结构：电子元件 10 家、锂电池 9 家、文化传媒 7 家涨停，但除文化传媒唯一 6 板龙头(新华传媒)外最高仅 2 板——有家数、缺高度，梯队普遍断层。",
       "evidence_ids": [
+        "concept-rotation-CALL-03",
+        "concept-rotation-CALL-06"
+      ]
+    },
+    {
+      "claim_id": "final-03",
+      "claim_type": "expert_judgment",
+      "text": "资金层面三条主线均无机构主动建仓：房地产链游资主导(万科A 净买 +1.29 亿但机构在卖)、PCB/元件机构派发(崇达技术 -0.95 亿)、固态电池纯游资+杠杆(国轩高科 +3.44 亿)。",
+      "evidence_ids": [
+        "smart-money-tracker-CALL-06",
+        "smart-money-tracker-CALL-07",
+        "smart-money-tracker-CALL-09"
+      ]
+    },
+    {
+      "claim_id": "final-04",
+      "claim_type": "derived_calculation",
+      "text": "均线分组实证(574 只主板非ST成分)：MA20 站上组较未站上组近20日中位收益高 +10.36pct(MA5 +7.22pct、MA60 +9.84pct)，但属动量恒等式；21 只题材股 21/21 站上 MA20，该条件在题材内部无区分度。",
+      "evidence_ids": [
+        "stock-screener-CALL-06"
+      ]
+    },
+    {
+      "claim_id": "final-05",
+      "claim_type": "expert_judgment",
+      "text": "风险复核：题材上涨家数占比 63%-85% 但涨停占比均低于 3.5%，属普涨无高度的超跌反抽而非主升，尚未拥挤过热；指数空头排列+缩量+退潮末端+无机构建仓构成负向共振。",
+      "evidence_ids": [
+        "a-share-market-risk-radar-CALL-07",
+        "a-share-market-risk-radar-CALL-09",
         "a-share-market-risk-radar-CALL-02"
       ]
     },
     {
-      "claim_id": "FC-04",
-      "claim_type": "data_fact",
-      "text": "存在 T+1 发布时滞：20260930 当日龙虎榜、大宗交易、两融、指数估值均未发布，资金类数据实际可用最新日为 20260929；北向个股持股为季度口径，最新仅到 20260630。因此 0930 当日资金截面无法获得，题材与资金的交叉验证只能以 0929 为准。",
+      "claim_id": "final-06",
+      "claim_type": "expert_judgment",
+      "text": "候选中相对可控者为低位属性的万科A/华发股份；高位风险最高者为澳弘电子(近20日 +109.79%)与协和电子(+43.12%)。最终会诊等级=继续观察(偏谨慎)。",
       "evidence_ids": [
-        "market-daily-review-CALL-09",
-        "market-daily-review-CALL-11",
-        "market-daily-review-CALL-08",
-        "a-share-market-risk-radar-CALL-04",
         "a-share-market-risk-radar-CALL-05",
-        "smart-money-tracker-CALL-01"
-      ]
-    },
-    {
-      "claim_id": "FC-05",
-      "claim_type": "expert_judgment",
-      "text": "题材层面无加速期/高潮期：15 个重点题材的 5D 与 20D 中位动量全部为负，属普遍性退潮背景。相对最强的是反内卷概念（当日中位 +0.85%、广度 70.1%、accel +3.14%）与雅下水电概念（+0.48%、61.5%、+3.04%），可归入启动/发酵初段；但两者当日涨停家数仅 1–2 家，且成分高度重叠、不可加。",
-      "evidence_ids": [
-        "concept-rotation-CALL-05",
-        "concept-rotation-CALL-10",
-        "concept-rotation-CALL-11",
-        "concept-rotation-CALL-12",
-        "concept-rotation-CALL-15"
-      ]
-    },
-    {
-      "claim_id": "FC-06",
-      "claim_type": "expert_judgment",
-      "text": "AI 算力硬件链集体退潮：存储芯片当日中位 -2.98%（广度仅 5.5%）、先进封装 -2.33%、CPO -1.90%、光刻机 -1.90%、光通信模块 -1.44%、液冷服务器 -1.37%，accel 排名全部垫底，属明确退潮期。",
-      "evidence_ids": [
-        "concept-rotation-CALL-13",
-        "concept-rotation-CALL-14",
-        "concept-rotation-CALL-05"
-      ]
-    },
-    {
-      "claim_id": "FC-07",
-      "claim_type": "expert_judgment",
-      "text": "两项政策类题材「有价格动量、无资金确认」：0929 龙虎榜中反内卷概念仅 002205.SZ 净买 +0.43 亿、其余持平；雅下水电概念唯一上榜的 002827.SZ 为净卖 -0.12 亿且无大宗。故 0930 的板块轮入信号缺乏资金背书，不应升级为参与级。",
-      "evidence_ids": [
-        "smart-money-tracker-CALL-18",
-        "smart-money-tracker-CALL-05",
-        "smart-money-tracker-CALL-14"
-      ]
-    },
-    {
-      "claim_id": "FC-08",
-      "claim_type": "expert_judgment",
-      "text": "资金风格为「游资主导题材博弈 + 机构选择性承接」。0929 龙虎榜净买前列：002074 +3.44 亿、301716 +2.74 亿、000513 +2.36 亿、002172 +1.42 亿；两融融资余额走平或下降、北向季度口径多数减仓，杠杆与外资偏收缩。价格与资金强共振的仅电力设备/固态电池（002074 涨停+净买）与医药生物（000513 陆股通+1.332 亿、机构+0.342 亿三路同向）。",
-      "evidence_ids": [
-        "smart-money-tracker-CALL-05",
-        "smart-money-tracker-CALL-08",
-        "smart-money-tracker-CALL-15",
-        "smart-money-tracker-CALL-17",
-        "smart-money-tracker-CALL-12"
-      ]
-    },
-    {
-      "claim_id": "FC-09",
-      "claim_type": "expert_judgment",
-      "text": "综合风险等级 = 中（黄灯·偏谨慎）：指数跌破短期均线、成长股节前破位，但权重抗跌、估值中性（上证 PE_TTM≈15.56 / PB_LF≈1.33），资金与估值均未极端，故未升级为高风险。题材拥挤度为中，龙虎榜活跃但非极端。",
-      "evidence_ids": [
-        "a-share-market-risk-radar-CALL-02",
-        "a-share-market-risk-radar-CALL-13",
-        "a-share-market-risk-radar-CALL-05",
-        "a-share-market-risk-radar-CALL-06",
-        "a-share-market-risk-radar-CALL-09"
-      ]
-    },
-    {
-      "claim_id": "FC-10",
-      "claim_type": "expert_judgment",
-      "text": "长假持仓风险 = 高：休市 8 天，期间外盘与政策敞口无法盘中止损对冲，而成长股节前已走弱，放大节后跳空风险。综合建议为控制仓位、不追无资金确认的纯价格异动，待节后资金数据恢复后再判断主线。",
-      "evidence_ids": [
-        "a-share-market-risk-radar-CALL-01",
-        "a-share-market-risk-radar-CALL-02",
-        "market-daily-review-CALL-14",
-        "a-share-market-risk-radar-CALL-10"
+        "stock-screener-CALL-06"
       ]
     }
   ],
   "conflicts": [
     {
-      "conflict_id": "CF-01",
-      "status": "disclosed",
-      "summary": "价格动量信号 与 资金确认 在政策类题材上背离",
-      "detail": "题材轮动判定反内卷概念、雅下水电概念处于「启动/发酵初段」（当日红盘、广度最宽、accel 居前）；但资金猎手在 0929 龙虎榜中找不到对应买盘（反内卷仅 002205.SZ 净买 +0.43 亿、雅下水电唯一上榜 002827.SZ 净卖 -0.12 亿、无大宗）。两者数据不矛盾，但结论倾向相反。",
-      "resolution": "按「动量信号、资金待确认」处理：承认价格与广度证据成立，但不将其升级为参与级；本轮不给出买入倾斜，待节后资金数据恢复后再复核。",
+      "status": "resolved",
+      "topic": "20260930 是否为可用基准日",
       "evidence_ids": [
-        "concept-rotation-CALL-10",
-        "concept-rotation-CALL-11",
-        "concept-rotation-CALL-12",
-        "smart-money-tracker-CALL-18",
-        "smart-money-tracker-CALL-05"
-      ]
+        "concept-rotation-CALL-01",
+        "market-daily-review-CALL-03",
+        "a-share-market-risk-radar-CALL-02"
+      ],
+      "resolution": "题材轮动成员首版误用 20260930 盘中数据，得出\"全市场仅 3 只涨停、冰点退潮\"，与独立源 tushare limit_list_d(20260929 共 61 条涨停)冲突。经主理人定向复核并用 tushare trade_cal 确认 20260925/26/27 休市、20260930 为进行中交易日后，题材成员已按 20260929 全量重算，冲突解决。"
     },
     {
-      "conflict_id": "CF-02",
       "status": "resolved",
-      "summary": "北向资金方向：三方独立调用全部返回空，确认为数据缺失而非观点分歧",
-      "detail": "风险红绿灯两次调用（全市场两窗口 + 单标的）与资金猎手一次调用，均返回空结果；三个成员得到的不是不同答案，而是同一份空数据。",
-      "resolution": "判定为数据源缺失，不作为分歧计入；改用龙虎榜中的「陆股通专用席位」作为日频北向代理（0929 沪股通专用净买 +1.091 亿、深股通专用 +0.601 亿，合计 +1.692 亿），并在结论中显式标注该代理口径。",
+      "topic": "20260929 涨停家数口径差异(56 vs 61)",
       "evidence_ids": [
-        "a-share-market-risk-radar-CALL-04",
-        "a-share-market-risk-radar-CALL-11",
-        "smart-money-tracker-CALL-11",
-        "smart-money-tracker-CALL-12",
-        "smart-money-tracker-CALL-05"
-      ]
-    },
-    {
-      "conflict_id": "CF-03",
-      "status": "resolved",
-      "summary": "涨停家数口径不一致：抽样外推与深主板切片差异大",
-      "detail": "869 只分层抽样外推全市场涨停约 36 家；1000 只深主板切片外推约 110 家，两者相差 3 倍。",
-      "resolution": "两者样本框与分层比例不同，且 20260930 涨停专题接口（limit_list_d / kpl_list）当日返回 0 行、无权威口径可裁决。故对外只给出区间 40–110，并明确标注为抽样估计而非权威口径。",
-      "evidence_ids": [
-        "market-daily-review-CALL-14",
-        "market-daily-review-CALL-06"
-      ]
+        "market-daily-review-CALL-06",
+        "concept-rotation-CALL-06"
+      ],
+      "resolution": "复盘师按 close==limit_up 严格口径统计为 56 只(含 ST 与一字板判定差异)；题材成员按概念成分聚合得 panel 内 34 只并交叉引用全市场 61 只。差异源于口径与样本范围，非事实冲突；最终结论采用\"全市场 61 只、panel 覆盖约 56%\"的表述。"
     }
   ],
   "unsupported_claims": []

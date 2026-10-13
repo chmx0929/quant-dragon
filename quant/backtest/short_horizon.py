@@ -1,0 +1,232 @@
+"""1–3 日研究引擎：收盘出信号，下一开盘买入，入场 h 日后开盘退出。
+
+所有下单预算来自上一收盘；当日卖出款不资助同一开盘的买单。
+涨停开盘不买、跌停开盘不卖（即使后来打开也不假设成交）。
+历史成分与除权信息不完整，结果仅用于研究，不构成可部署的策略证据。
+"""
+from __future__ import annotations
+
+import math
+from collections import Counter, deque
+from dataclasses import asdict, dataclass
+from decimal import Decimal, ROUND_HALF_UP
+
+from config import fees
+from config.settings import MAIN_BOARD_PREFIX
+from quant.screen.sampling import stable_sample
+from scripts.backtest_ab_tx import la_check
+
+
+@dataclass(frozen=True)
+class ShortConfig:
+    hold_days: int = 2
+    capital: float = 1_000_000.0
+    max_positions: int = 10
+    per_theme: int = 1
+    capacity: float = 0.01
+    extra_slippage_bps: float = 0.0
+
+    def __post_init__(self):
+        if self.hold_days not in (1, 2, 3):
+            raise ValueError("hold_days 只允许 1/2/3；1 表示入场后下一交易日退出")
+        if (not math.isfinite(self.capital) or self.capital <= 0 or
+                self.max_positions <= 0 or self.per_theme <= 0 or
+                not math.isfinite(self.capacity) or not 0 < self.capacity <= 1 or
+                not math.isfinite(self.extra_slippage_bps) or self.extra_slippage_bps < 0):
+            raise ValueError("本金/仓位/容量/滑点参数无效")
+
+
+def valid_bar(row: dict | None) -> bool:
+    if not row:
+        return False
+    try:
+        o, h, l, c, pc = (float(row[k]) for k in
+                          ("open", "high", "low", "close", "pre_close"))
+        return (all(math.isfinite(v) and v > 0 for v in (o, h, l, c, pc))
+                and l <= min(o, c) <= max(o, c) <= h)
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def limit_price(pre_close: float, up: bool) -> float:
+    """主板普通股票 ±10%，按分四舍五入；不适用于历史 ST/新股无涨跌幅日。"""
+    return float((Decimal(str(pre_close)) * Decimal("1.1" if up else "0.9"))
+                 .quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def valid_open(row: dict | None) -> bool:
+    return bool(row) and all(isinstance(row.get(k), (int, float)) and
+                            math.isfinite(row[k]) and row[k] > 0
+                            for k in ("open", "pre_close"))
+
+
+def build_signals(days: list[str], market: dict, limits: dict,
+                  members: dict, min_limit: int = 3) -> tuple[dict, dict]:
+    """复用低吸七条规则；逐日只读已发生的行情，每题材抽取一只。"""
+    themes = {th: set(cs) for th, cs in sorted(members.items())}
+    codes = sorted(c for c in set().union(*themes.values())
+                   if c.split(".")[0][:3] in MAIN_BOARD_PREFIX)
+    history = {c: (deque(maxlen=21), deque(maxlen=21)) for c in codes}
+    total_price: dict[str, float] = {}
+    signals, counts = {}, Counter()
+    for i, day in enumerate(days):
+        quotes = market[day]
+        eligible = set()
+        for code in codes:
+            row = quotes.get(code)
+            amounts, closes = history[code]
+            if not valid_bar(row):
+                amounts.clear()
+                closes.clear()
+                counts["missing_or_invalid_bar"] += 1
+                continue
+            # point-in-time 总收益价格链，避免跨除权直接比原始价格形成假反转。
+            p = total_price.get(code, row["pre_close"]) * row["close"] / row["pre_close"]
+            total_price[code] = p
+            amounts.append(row.get("amount", 0))
+            closes.append(p)
+            vals = [row.get(k) for k in ("pct_chg", "circ_mv", "amount", "turnover_rate")]
+            if any(v is None or not math.isfinite(v) for v in vals):
+                counts["missing_signal_fields"] += 1
+                continue
+            why = la_check(vals[0], vals[1] / 1e4, vals[2] / 1e5, vals[3],
+                           list(amounts), list(closes), len(closes) - 1)
+            if not why:
+                eligible.add(code)
+        todays_limits = set(limits.get(day, ()))
+        picked = {}
+        for theme, universe in themes.items():
+            if len(universe & todays_limits) < min_limit:
+                continue
+            for code in stable_sample(eligible & universe - todays_limits, 1):
+                # 一票多题材仅分配到一个确定的主题材，避免重复持仓。
+                picked.setdefault(code, {"code": code, "theme": theme,
+                                         "signal_date": day,
+                                         "amount_yuan": quotes[code]["amount"] * 1000})
+        if picked:
+            signals[i] = [picked[c] for c in sorted(picked)]
+    counts["signals"] = sum(map(len, signals.values()))
+    counts["signal_days"] = len(signals)
+    return signals, dict(counts)
+
+
+def _cost(notional: float, code: str, cfg: ShortConfig, buy: bool) -> float:
+    extra = notional * cfg.extra_slippage_bps / 10000
+    return fees.buy_cash(notional, code) + extra if buy else fees.sell_cash(notional, code) - extra
+
+
+def affordable_shares(budget: float, price: float, code: str, cfg: ShortConfig) -> int:
+    shares = max(0, math.floor(budget / price / 100) * 100)
+    while shares and _cost(shares * price, code, cfg, True) > budget:
+        shares -= 100
+    return shares
+
+
+def summarize(equity: list[float], capital: float, trades: list[dict]) -> dict:
+    peak, dd = capital, 0.0
+    for value in equity:
+        peak = max(peak, value)
+        dd = max(dd, (peak - value) / peak * 100)
+    ret = ((equity[-1] if equity else capital) / capital - 1) * 100
+    return {"return_pct": round(ret, 4), "max_drawdown_pct": round(dd, 4),
+            "n_trades": len(trades),
+            "win_pct": round(100 * sum(t["ret"] > 0 for t in trades) / len(trades), 2) if trades else None,
+            "mean_trade_pct": round(100 * sum(t["ret"] for t in trades) / len(trades), 4) if trades else None,
+            "mean_hold_days": round(sum(t["hold_days"] for t in trades) / len(trades), 2) if trades else None}
+
+
+def simulate(days: list[str], market: dict, signals: dict, cfg: ShortConfig,
+             start: int = 0, end: int | None = None) -> dict:
+    """窗口 [start,end) 从现金启动；窗口前信号不进入，尾部不强平不可卖持仓。"""
+    end = len(days) if end is None else end
+    if not 0 <= start < end <= len(days):
+        raise ValueError("无效模拟窗口")
+    cash = cfg.capital
+    positions: dict[str, dict] = {}
+    curve, trades = [], []
+    rejects = Counter()
+    for i in range(start, end):
+        quotes = market[days[i]]
+        # 在开盘前确定预算和可用仓位；同一开盘的卖出款不会被提前重复使用。
+        opening_cash = cash
+        prior_equity = cash + sum(p["shares"] * p["mark"] for p in positions.values())
+        slots = max(0, cfg.max_positions - len(positions))
+        prior_themes = Counter(p["theme"] for p in positions.values())
+        prior_codes = set(positions)
+        for code, pos in list(positions.items()):
+            row = quotes.get(code)
+            if not valid_open(row):
+                rejects["held_missing_bar"] += 1
+                continue
+            # 无公司行动明细：以 pre_close 桥接总收益，等效再投资，单列计数披露。
+            # 不把除权价格缺口误算成策略亏损；这不是实际到账股息/股份的模拟。
+            if abs(pos["mark"] - row["pre_close"]) > 0.011:
+                pos["shares"] *= pos["mark"] / row["pre_close"]
+                rejects["synthetic_corporate_action"] += 1
+            pos["mark"] = row["pre_close"]
+            if i < pos["entry_idx"] + cfg.hold_days:
+                continue
+            if row["open"] <= limit_price(row["pre_close"], False) + 1e-8:
+                rejects["exit_limit_down"] += 1
+                continue
+            proceeds = _cost(pos["shares"] * row["open"], code, cfg, False)
+            cash += proceeds
+            trades.append({"code": code, "theme": pos["theme"],
+                           "signal_date": pos["signal_date"], "entry_idx": pos["entry_idx"],
+                           "exit_idx": i, "entry_date": days[pos["entry_idx"]],
+                           "exit_date": days[i], "hold_days": i - pos["entry_idx"],
+                           "entry_price": pos["entry_price"], "exit_price": row["open"],
+                           "cost": pos["cost"], "proceeds": proceeds,
+                           "ret": proceeds / pos["cost"] - 1})
+            del positions[code]
+        # 预留完整退出期，避免靠末日新增持仓的未实现收益比较期限。
+        if i > start and i + cfg.hold_days < end and slots:
+            candidates = {s["code"]: s for s in signals.get(i - 1, [])
+                          if s["code"] not in prior_codes and
+                          prior_themes[s["theme"]] < cfg.per_theme}
+            for code in stable_sample(candidates, slots):
+                signal = candidates[code]
+                if prior_themes[signal["theme"]] >= cfg.per_theme:
+                    continue
+                row = quotes.get(code)
+                # 入场判据只读取开盘可见的 open/pre_close；不以当日成交额/高低收盘筛票。
+                if not valid_open(row):
+                    rejects["entry_missing_open"] += 1
+                    continue
+                if row["open"] >= limit_price(row["pre_close"], True) - 1e-8:
+                    rejects["entry_limit_up"] += 1
+                    continue
+                budget = min(opening_cash, cash, prior_equity / cfg.max_positions,
+                             signal["amount_yuan"] * cfg.capacity)
+                shares = affordable_shares(budget, row["open"], code, cfg)
+                if shares <= 0:
+                    rejects["cash_or_capacity"] += 1
+                    continue
+                cost = _cost(shares * row["open"], code, cfg, True)
+                cash -= cost
+                opening_cash -= cost
+                prior_themes[signal["theme"]] += 1
+                positions[code] = {**signal, "entry_idx": i, "entry_price": row["open"],
+                                   "shares": shares, "cost": cost, "mark": row["open"]}
+        # 日终估值；缺数据时保留最近已知价并记录，不回退到入场价。
+        for code, pos in positions.items():
+            row = quotes.get(code)
+            if valid_bar(row):
+                pos["mark"] = row["close"]
+            else:
+                rejects["missing_close_mark"] += 1
+        curve.append(cash + sum(p["shares"] * p["mark"] for p in positions.values()))
+    return {"config": asdict(cfg), "period": [days[start], days[end - 1]],
+            **summarize(curve, cfg.capital, trades), "equity_curve": curve,
+            "dates": days[start:end], "trades": trades, "rejects": dict(rejects),
+            "cash": cash, "open_positions": list(positions.values()),
+            "unresolved_positions": len(positions)}
+
+
+def select_training(results: list[dict], min_trades: int, max_drawdown: float) -> dict | None:
+    """费用后收益为正、样本量和回撤过线才选择，否则持有现金。"""
+    good = [r for r in results if r["n_trades"] >= min_trades
+            and r["return_pct"] > 0 and r["max_drawdown_pct"] <= max_drawdown
+            and not r["unresolved_positions"]]
+    return min(good, key=lambda r: (-r["return_pct"], r["max_drawdown_pct"],
+                                    r["config"]["hold_days"])) if good else None

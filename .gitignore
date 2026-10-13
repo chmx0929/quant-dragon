@@ -26,6 +26,10 @@ data/freeze/
 # 一次性备份残留
 *.bak.json
 *.pre-*.json
+# 记忆压缩前的整份备份（`.workbuddy/memory/MEMORY.md.pre-compact-<date>.bak`）：
+# 压缩前全文**已归档**到 `memory/FINDINGS.md`，此文件属一次性备份，不入库。
+# ★ 不要用 rm 清它（MEMORY 纪律「别顺手清掉备份」）。
+*.bak
 *~
 
 # 压缩前记忆备份（MEMORY.md 超出注入上限被压缩前的原文）。
