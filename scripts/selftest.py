@@ -3897,7 +3897,10 @@ def _theme_multilabel_checks() -> None:
 
     with tempfile.TemporaryDirectory() as _td:
         _d = _Path(_td)
-        (_d / f"news_{_DATE}.jsonl").write_text("\n".join(_json.dumps(r, ensure_ascii=False)
+        # ★ 同一批消息落两份：8 位口径 + **ISO 文件名口径**（`news.pipeline` 实际写的就是
+        #   `news_2026-10-12.jsonl`）。后者曾让绑定闸门直接抛 ValueError（见下方 ISO 用例）。
+        _iso_date = f"{_DATE[:4]}-{_DATE[4:6]}-{_DATE[6:]}"
+        _news_txt = "\n".join(_json.dumps(r, ensure_ascii=False)
             for r in (
                 {"title": "央行增加科技创新再贷款额度支持集成电路攻关",
                  "content": "中国人民银行 科技创新再贷款 集成电路 自主可控",
@@ -3907,7 +3910,9 @@ def _theme_multilabel_checks() -> None:
                  "content": "住建部 购房贴息 稳楼市",
                  "sentiment": "positive", "sentiment_score": 0.7,
                  "category": "policy", "publish_ts": "2026-10-12 09:30:00"},
-            )), encoding="utf-8")
+            ))
+        (_d / f"news_{_DATE}.jsonl").write_text(_news_txt, encoding="utf-8")
+        (_d / f"news_{_iso_date}.jsonl").write_text(_news_txt, encoding="utf-8")
 
         # A 场景：目录名字与绑定一致 ⇒ 全部通过
         clear_catalog_cache()
@@ -3919,6 +3924,20 @@ def _theme_multilabel_checks() -> None:
             and not _mpA["unresolved"]
             and all(v.get("ths_verified") is True for v in _mpA["themes"].values()),
             f"themes={_mpA['all_themes']} unresolved={len(_mpA['unresolved'])}")
+
+        # A2 场景：**ISO 日期**入口（`news_*.jsonl` 的文件名口径，人工/分析路径很自然这么传）
+        # ★ 2026-10-13 实测缺陷：`verify_themes` 把 ISO 日期原样透传给 `_freshness`，
+        #   而 `strptime(date, "%Y%m%d")` 直接抛 `ValueError` ⇒
+        #   **闸门崩溃 ≠ fail-closed**（本该判红却把整条链路打断，报错还与业务无关）。
+        clear_catalog_cache()
+        clear_resolve_cache()
+        _mpIso = TM.build_map(_iso_date, news_dir=_d, verify=True,
+                              pro=_FakePro(_rows(), _DATE))
+        chk("★舆情绑定·ISO 日期入口不得崩溃，且判定与 8 位口径逐项一致",
+            sorted(_mpIso["all_themes"]) == sorted(_mpA["all_themes"])
+            and not _mpIso["unresolved"]
+            and all(v.get("ths_verified") is True for v in _mpIso["themes"].values()),
+            f"themes={_mpIso['all_themes']} unresolved={len(_mpIso['unresolved'])}")
 
         # B 场景：881121.TI 的目录名变成「存储芯片」⇒ 必须 fail-closed 剔除
         clear_catalog_cache()
@@ -3972,6 +3991,29 @@ def _theme_multilabel_checks() -> None:
                             catalog=_cat)
     chk("★钉定解析·指数停更（最新日 < 目标日）⇒ 判红（纪律 43 的新鲜度判据）",
         (not _stale.ok) and "停更" in _stale.reason, _stale.reason)
+
+    # ★ 日期归一化（2026-10-13 修复）：三种写法必须同值；无法识别的输入**原样返回**
+    #   （不猜、不抛）—— 下游 `except ValueError` 会把它判成「不新鲜 ⇒ 拒绝」，仍是 fail-closed。
+    from quant.ths_concept.resolve import _norm_ymd
+    chk("★日期归一化·2026-10-13 / 2026/10/13 / 20261013 同值；异常输入原样返回不抛",
+        _norm_ymd("2026-10-13") == _norm_ymd("2026/10/13") == _norm_ymd("20261013")
+        == "20261013" and _norm_ymd("") == "" and _norm_ymd(None) == ""
+        and _norm_ymd("abc") == "abc",
+        f"{_norm_ymd('2026-10-13')!r} / {_norm_ymd('abc')!r}")
+
+    # ★ ISO 日期入口不得让单点判据崩溃，且结论与 8 位口径一致。
+    #   可证伪性：把 `_norm_ymd(date)` 改回 `str(date)` ⇒ 本用例立刻红（抛 ValueError）。
+    clear_resolve_cache()
+    _iso_ok = resolve_pinned(_p, "半导体", "881121.TI", "2026-10-12", catalog=_cat)
+    chk("★钉定解析·ISO 日期 ⇒ res.date 归一为 8 位，结论与 8 位入口一致",
+        _iso_ok.date == _DATE and _iso_ok.ok == _ok.ok
+        and _iso_ok.ths_code == _ok.ths_code,
+        f"date={_iso_ok.date} ok={_iso_ok.ok}")
+    clear_resolve_cache()
+    _iso_stale = resolve_pinned(_FakePro([], "20260724"), "半导体", "881121.TI",
+                                "2026-10-12", catalog=_cat)
+    chk("★钉定解析·ISO 日期下「停更」仍判红（是判红，不是崩溃）",
+        (not _iso_stale.ok) and "停更" in _iso_stale.reason, _iso_stale.reason)
 
     chk("★钉定解析·空题材名 / 空 ts_code ⇒ 判红（fail-closed，不猜）",
         (not resolve_pinned(_p, "", "881121.TI", _DATE, catalog=_cat).ok)

@@ -80,8 +80,27 @@ class ResolveResult:
                 f"（{self.count}只，{'/'.join(flags)}，最新{self.latest}）")
 
 
+def _norm_ymd(date) -> str:
+    """把 `2026-10-13` / `2026/10/13` / `20261013` 统一成 `20261013`。
+
+    ★ 为什么需要（2026-10-13 实测踩坑）：`quant/news/theme_map.py::verify_themes`
+      把 **ISO 格式**日期直接传进来 —— 那是 `data/news/news_<date>.jsonl` 的
+      **文件名口径**（`news_2026-10-13.jsonl`），人工/分析路径很自然就会这么传。
+      而 `_freshness` 用 `strptime(date, "%Y%m%d")` ⇒ 直接抛 `ValueError`：
+      **闸门崩溃 ≠ fail-closed**（本该判红却把整条链路打断，且报错信息与业务无关）。
+      同类：`pro.ths_daily(end_date=...)` 也只接受 8 位。
+
+    无法识别的输入**原样返回**（不猜、不抛）：后续 `except ValueError` 会把它判成
+    「不新鲜 ⇒ 拒绝」，仍是 fail-closed。
+    """
+    s = str(date or "").strip()
+    d = s.replace("-", "").replace("/", "")
+    return d if (len(d) == 8 and d.isdigit()) else s
+
+
 def _freshness(pro, ts_code: str, date: str, days: int = 20) -> tuple[str, int]:
     """探测指数最新交易日与窗口内行数（进程内缓存）。"""
+    date = _norm_ymd(date)
     key = (ts_code, date)
     if key in _FRESH_CACHE:
         return _FRESH_CACHE[key]
@@ -132,7 +151,7 @@ def resolve_theme(pro, keyword: str, date: str, *,
     require_fresh=True 时会依次尝试候选，直到找到一个「最新交易日 ≥ 目标日 − max_age_days」的；
     全部不新鲜则 ok=False（**fail-closed**，不再静默用停更指数）。
     """
-    res = ResolveResult(keyword=str(keyword or "").strip(), date=str(date),
+    res = ResolveResult(keyword=str(keyword or "").strip(), date=_norm_ymd(date),
                         market=str(market), max_age_days=int(max_age_days))
     if not res.keyword:
         res.reason = "题材名为空"
@@ -216,7 +235,7 @@ def resolve_pinned(pro, keyword: str, ts_code: str, date: str, *,
       ③ 类型 / 段位在白名单（`seg_ok`）；
       ④ **新鲜度**（最新交易日 ≥ 目标日 − `max_age_days`）。
     """
-    res = ResolveResult(keyword=str(keyword or "").strip(), date=str(date),
+    res = ResolveResult(keyword=str(keyword or "").strip(), date=_norm_ymd(date),
                         market=str(market), max_age_days=int(max_age_days))
     if not res.keyword:
         res.reason = "题材名为空"
