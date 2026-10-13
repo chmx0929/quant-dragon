@@ -1,0 +1,188 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>同花顺题材对齐修复 · quant-dragon 20261013</title><style>
+:root{--bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;--line:#30363d;--fg:#e6edf3;
+--fg2:#8b949e;--fg3:#6e7681;--red:#f85149;--green:#3fb950;--amber:#d29922;
+--blue:#58a6ff;--purple:#bc8cff;--cyan:#39c5cf}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 28px 80px}
+header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px}
+.kicker{font-size:12px;letter-spacing:.18em;color:var(--amber);text-transform:uppercase;margin-bottom:10px;font-weight:600}
+h1{font-size:29px;font-weight:700;letter-spacing:-.5px;margin-bottom:12px}
+.sub{color:var(--fg2)}
+.meta{margin-top:16px;display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg3)}
+.meta b{color:var(--fg2);font-weight:500}
+h2{font-size:19px;font-weight:650;margin:48px 0 8px;padding-left:12px;border-left:3px solid var(--amber)}
+h2 .en{font-size:12px;color:var(--fg3);font-weight:400;margin-left:10px}
+.lead{color:var(--fg2);margin:10px 0 20px;padding-left:15px}
+h3{font-size:15px;font-weight:600;margin:26px 0 12px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card .k{font-size:11px;color:var(--fg3);letter-spacing:.1em;margin-bottom:8px}
+.card .v{font-size:25px;font-weight:700;font-family:"SF Mono",Consolas,monospace;letter-spacing:-1px}
+.card .d{font-size:12px;color:var(--fg2);margin-top:6px;line-height:1.6}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+th{background:var(--bg3);color:var(--fg2);font-weight:600;text-align:left;padding:10px 12px;
+border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid #21262d;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#161b22}
+.mono{font-family:"SF Mono",Consolas,monospace;font-size:11.5px}
+.num{text-align:right;font-family:"SF Mono",Consolas,monospace}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.p-ok{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.35)}
+.p-bad{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.35)}
+.p-warn{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.35)}
+.p-info{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.35)}
+.p-mute{background:rgba(110,118,129,.15);color:var(--fg2);border:1px solid var(--line)}
+.p-purple{background:rgba(188,140,255,.15);color:var(--purple);border:1px solid rgba(188,140,255,.35)}
+.note{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--blue);
+border-radius:8px;padding:14px 18px;margin:18px 0;color:var(--fg2);font-size:13px}
+.note.good{border-left-color:var(--green)}.note.warnc{border-left-color:var(--amber)}
+.note.hot{border-left-color:var(--red)}.note.purple{border-left-color:var(--purple)}
+.note b{color:var(--fg)}.note .t{display:block;color:var(--fg);font-weight:600;margin-bottom:6px}
+/* ── 行级高亮 + 页脚：历史报告脚本用到的类名，此前<b>未定义 ⇒ 静默无样式</b>。
+   2026-10-08 由 selftest 的 `★报告CSS` 闸门扫出（build_main_path_report /
+   build_news_backtest_report / build_expert_advice_r7_report）。
+   纯新增选择器，不改动任何既有规则；新代码建议改用主词汇（.note/.card/.lead 等）。 */
+tr.hl{background:rgba(88,166,255,.10)}
+tr.hl2{background:rgba(88,166,255,.05)}
+tr.bench{background:rgba(139,148,158,.08)}
+.foot{color:var(--fg3);font-size:12px}
+code{background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:"SF Mono",Consolas,monospace;
+font-size:11.5px;color:var(--cyan);border:1px solid var(--line)}
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);
+color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.hl-red{color:var(--red);font-weight:600}.hl-green{color:var(--green);font-weight:600}
+.hl-amber{color:var(--amber);font-weight:600}.hl-blue{color:var(--blue);font-weight:600}
+.hl-purple{color:var(--purple);font-weight:600}
+.chart{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px 12px 6px;margin:18px 0}
+.legend{display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg2);padding:0 8px 10px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+</style></head><body>
+<div class="wrap">
+<h1>同花顺题材指数对齐修复 <span class="en">theme-index alignment</span></h1>
+<p class="sub">quant-dragon · 目标交易日 20261012 · 报告生成 20261013</p>
+
+<div class="note hot"><span class="t">一句话结论</span>
+系统原先<b>用中国香港 / 美国指数判断 A 股板块阶段</b>。本轮只取 A 股指数并加新鲜度硬闸门：
+<b>匹配变更 2/9 个题材</b>，白名单失配 <b>0</b> 个，
+阶段变化 <b>1/9</b>、<b>可买性变化 0</b>
+⇒ <b>当日投资结论不变</b>，但两个题材的依据由「错误的海外指数」变为「显式 fail-closed」。
+</div>
+
+<h2>一、缺陷：拿海外指数判 A 股板块 <span class="en">the bug</span></h2>
+<p>原 <code>quant/limit_up/ths_index.py::find_ths_index</code> 排序里「精确同名」权重最高，
+却<b>不区分交易所</b>；而海外指数恰好有精确同名，A 股只有 <code>700370.TI 电气设备(A股)</code>
+这种带后缀的 ⇒ <b>海外候选击败 A 股候选</b>。<code>ths_index()</code> 全表
+2517 条中 A 股仅 1532 条。</p>
+<table>
+<tr><th>题材</th><th>原命中</th><th>交易所</th><th>后果</th></tr>
+<tr class="hl hl-red"><td>电气设备</td><td class="en">871011.TI</td><td>中国香港</td>
+<td>该指数停更于 2026-07-24 ⇒ 阶段判定静默作废（confidence=0.0）</td></tr>
+<tr class="hl hl-red"><td>电子商务</td><td class="en">875122.TI</td><td>中国香港</td>
+<td><b>A 股根本没有任何同名指数</b> ⇒ 用港股判 A 股</td></tr>
+</table>
+
+<h2>二、匹配 A/B <span class="en">before / after</span></h2>
+<table>
+<tr><th>题材</th><th>旧口径</th><th>新口径</th><th>结论</th></tr>
+<tr><td>房地产</td><td>881153.TI 房地产 <span class='en'>exchange=A</span></td><td>881153.TI 房地产 <span class='en'>type=I / 最新 20261012</span></td><td>一致</td></tr>
+<tr><td>半导体</td><td>881121.TI 半导体 <span class='en'>exchange=A</span></td><td>881121.TI 半导体 <span class='en'>type=I / 最新 20261012</span></td><td>一致</td></tr>
+<tr><td>水利</td><td>885572.TI 水利 <span class='en'>exchange=A</span></td><td>885572.TI 水利 <span class='en'>type=N / 最新 20261012</span></td><td>一致</td></tr>
+<tr><td>银行</td><td>881155.TI 银行 <span class='en'>exchange=A</span></td><td>881155.TI 银行 <span class='en'>type=I / 最新 20261012</span></td><td>一致</td></tr>
+<tr><td>AI视频</td><td>886068.TI AI视频 <span class='en'>exchange=A</span></td><td>886068.TI AI视频 <span class='en'>type=N / 最新 20261012</span></td><td>一致</td></tr>
+<tr class='hl hl-red'><td>电气设备</td><td>871011.TI 电气设备 <span class='en'>exchange=HK</span></td><td><b>fail-closed</b>：A 股口径下 2 个候选指数全部停更/无数据（最新交易日均 &lt; 20261012）</td><td>★变更</td></tr>
+<tr class='hl hl-red'><td>电子商务</td><td>875122.TI 电子商务 <span class='en'>exchange=HK</span></td><td><b>fail-closed</b>：A 股指数中不存在「电子商务」（精确同名与子串均为 0；目录 1532 条）</td><td>★变更</td></tr>
+<tr><td>并购重组</td><td>885739.TI 股权转让(并购重组) <span class='en'>exchange=A</span></td><td>885739.TI 股权转让(并购重组) <span class='en'>type=N / 最新 20261012</span></td><td>一致</td></tr>
+<tr><td>锂电池</td><td>884309.TI 锂电池 <span class='en'>exchange=A</span></td><td>884309.TI 锂电池 <span class='en'>type=I / 最新 20261012</span></td><td>一致</td></tr>
+</table>
+
+<h2>三、白名单回归 <span class="en">THS_VERIFIED</span></h2>
+<p>白名单 8 个题材名必须在新口径下<b>全部命中且 ts_code 与注记逐字一致</b>。
+实测失配 <b>0</b> 个。</p>
+<table>
+<tr><th>题材</th><th>白名单注记</th><th>实际命中</th><th>判定</th></tr>
+<tr><td>房地产</td><td class='en'>881153.TI</td><td class='en'>881153.TI</td><td>✔</td></tr>
+<tr><td>银行</td><td class='en'>881155.TI</td><td class='en'>881155.TI</td><td>✔</td></tr>
+<tr><td>东数西算</td><td class='en'>885957.TI</td><td class='en'>885957.TI</td><td>✔</td></tr>
+<tr><td>家用电器</td><td class='en'>885543.TI</td><td class='en'>885543.TI</td><td>✔</td></tr>
+<tr><td>证券</td><td class='en'>881157.TI</td><td class='en'>881157.TI</td><td>✔</td></tr>
+<tr><td>新能源汽车</td><td class='en'>885431.TI</td><td class='en'>885431.TI</td><td>✔</td></tr>
+<tr><td>水利</td><td class='en'>885572.TI</td><td class='en'>885572.TI</td><td>✔</td></tr>
+<tr><td>半导体</td><td class='en'>881121.TI</td><td class='en'>881121.TI</td><td>✔</td></tr>
+</table>
+
+<h2>四、阶段判定 A/B <span class="en">stage impact</span></h2>
+<table>
+<tr><th>题材</th><th>旧阶段</th><th>旧可买</th><th>新阶段</th><th>新可买</th><th>变化</th></tr>
+<tr><td>房地产</td><td>recession</td><td>False</td><td>recession</td><td>False</td><td>—</td></tr>
+<tr><td>半导体</td><td>recession</td><td>False</td><td>recession</td><td>False</td><td>—</td></tr>
+<tr><td>水利</td><td>recession</td><td>False</td><td>recession</td><td>False</td><td>—</td></tr>
+<tr><td>银行</td><td>recession</td><td>False</td><td>recession</td><td>False</td><td>—</td></tr>
+<tr><td>AI视频</td><td>acceleration</td><td>False</td><td>acceleration</td><td>False</td><td>—</td></tr>
+<tr><td>电气设备</td><td>unknown</td><td>False</td><td>unknown</td><td>False</td><td>—</td></tr>
+<tr><td>电子商务</td><td>recession</td><td>False</td><td>unknown</td><td>False</td><td>★变更</td></tr>
+<tr><td>并购重组</td><td>divergence</td><td>False</td><td>divergence</td><td>False</td><td>—</td></tr>
+<tr><td>锂电池</td><td>climax</td><td>False</td><td>climax</td><td>False</td><td>—</td></tr>
+</table>
+<p>阶段变化 <b>1</b> ｜ 可买性变化 <b>0</b>。
+「电子商务」由「退潮期」变为「无法判定」——<b>可买性都是 False</b>，变的是<b>依据的可信度</b>。</p>
+
+<h2>五、指数新鲜度抽查 <span class="en">staleness</span></h2>
+<table>
+<tr><th>段位</th><th>新鲜</th><th>停更</th><th>停更明细</th></tr>
+<tr><td class='en'>700 段</td><td>6</td><td>0</td><td class='en'>—</td></tr>
+<tr><td class='en'>881 段</td><td>6</td><td>0</td><td class='en'>—</td></tr>
+<tr><td class='en'>884 段</td><td>6</td><td>0</td><td class='en'>—</td></tr>
+<tr><td class='en'>885 段</td><td>6</td><td>0</td><td class='en'>—</td></tr>
+<tr><td class='en'>886 段</td><td>6</td><td>0</td><td class='en'>—</td></tr>
+</table>
+<p>抽查结果说明「停更」是<b>个别现象</b>而非整段系统性失效；
+但 <code>871011.TI / 700370.TI / 700478.TI</code>（三个「电气设备」候选）确实都停在 2026-07-24。</p>
+
+<h2>六、本轮改动清单 <span class="en">changes</span></h2>
+<table>
+<tr><th>文件</th><th>改动</th></tr>
+<tr><td class="en">quant/ths_concept/ （新增）</td>
+<td>同花顺概念体系适配层：<code>catalog</code>（官方 type/段位/交易所分类）、
+<code>resolve</code>（严格解析 + 新鲜度闸门）、<code>registry</code>（一票多标签双向索引）</td></tr>
+<tr><td class="en">quant/limit_up/ths_index.py</td>
+<td><code>find_ths_index</code> 改走 A 股口径；旧实现<b>原样保留</b>为
+<code>find_ths_index_legacy</code>（可复现 + A/B 归因）</td></tr>
+<tr><td class="en">quant/limit_up/stage.py</td>
+<td>传入目标日启用新鲜度闸门；题材作废时带出<b>原因</b>而非静默</td></tr>
+<tr><td class="en">quant/limit_up/theme_ctx.py</td>
+<td>同上；新增 <code>error_detail</code>（机器码 <code>error</code> 不变，不破坏既有判据）</td></tr>
+<tr><td class="en">scripts/selftest.py</td>
+<td>桩数据补 <code>exchange</code>，并<b>故意放一个港股同名指数</b>锁死本修复</td></tr>
+<tr><td class="en">scripts/ab_ths_index.py （新增）</td>
+<td>本报告的生成器（可重跑复现）</td></tr>
+</table>
+
+<h2>七、已知局限 <span class="en">limits</span></h2>
+<div class="note hot"><span class="t">必须如实说明</span>
+① <b>一票多标签未接主链路</b>。<code>ths_member</code> 只有
+<code>ts_code / con_code / con_name</code> 三个字段，<b>无 <code>in_date/out_date</code> ⇒ 无 PIT</b>
+⇒ 多标签加权属于口径改动，会改变选股输出，须先回测证明正增量（纪律 18/19/31），
+本轮<b>只提供只读查询能力，未改变任何选股结果</b>。<br>
+② <b>本次修复未重算已交付产物</b>。<code>playbook_20261012.json</code> 的 artefact 日期
+= 20261012 &lt; 今日 ⇒ 被 <code>freeze</code> 保护性拒绝重写。
+因当日<b>可买性 0/9 不变</b>，无需修正当日建议；修复自<b>下一个基准日</b>起生效。<br>
+③ <b>「新鲜度闸门」只解决「指数停更」，不解决「指数名字对但成分不对」</b>。
+「并购重组」仍匹配到 <code>885739.TI 股权转让(并购重组)</code>（464 只）——
+A 股没有同名指数，这是子串匹配的固有局限，本轮<b>未改</b>，仅在结果里标注 <code>substitute</code>。<br>
+④ 抽查新鲜度只取每段前 6 个，<b>不是全量普查</b>，不能据此断言「全库无停更」。<br>
+⑤ 本报告所有数字由 <code>scripts/ab_ths_index.py</code> <b>现场跑出</b>，非手抄。
+</div>
+
+<footer>
+  <span>quant-dragon · 同花顺题材对齐修复 · 20261013</span>
+  <span>本页所有结论限工程口径，不构成投资建议。</span>
+</footer>
+</div></body></html>

@@ -1,0 +1,209 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>题材池几何敏感性 · quant-dragon 20261013</title><style>
+:root{--bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;--line:#30363d;--fg:#e6edf3;
+--fg2:#8b949e;--fg3:#6e7681;--red:#f85149;--green:#3fb950;--amber:#d29922;
+--blue:#58a6ff;--purple:#bc8cff;--cyan:#39c5cf}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 28px 80px}
+header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px}
+.kicker{font-size:12px;letter-spacing:.18em;color:var(--amber);text-transform:uppercase;margin-bottom:10px;font-weight:600}
+h1{font-size:29px;font-weight:700;letter-spacing:-.5px;margin-bottom:12px}
+.sub{color:var(--fg2)}
+.meta{margin-top:16px;display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg3)}
+.meta b{color:var(--fg2);font-weight:500}
+h2{font-size:19px;font-weight:650;margin:48px 0 8px;padding-left:12px;border-left:3px solid var(--amber)}
+h2 .en{font-size:12px;color:var(--fg3);font-weight:400;margin-left:10px}
+.lead{color:var(--fg2);margin:10px 0 20px;padding-left:15px}
+h3{font-size:15px;font-weight:600;margin:26px 0 12px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card .k{font-size:11px;color:var(--fg3);letter-spacing:.1em;margin-bottom:8px}
+.card .v{font-size:25px;font-weight:700;font-family:"SF Mono",Consolas,monospace;letter-spacing:-1px}
+.card .d{font-size:12px;color:var(--fg2);margin-top:6px;line-height:1.6}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+th{background:var(--bg3);color:var(--fg2);font-weight:600;text-align:left;padding:10px 12px;
+border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid #21262d;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#161b22}
+.mono{font-family:"SF Mono",Consolas,monospace;font-size:11.5px}
+.num{text-align:right;font-family:"SF Mono",Consolas,monospace}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.p-ok{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.35)}
+.p-bad{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.35)}
+.p-warn{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.35)}
+.p-info{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.35)}
+.p-mute{background:rgba(110,118,129,.15);color:var(--fg2);border:1px solid var(--line)}
+.p-purple{background:rgba(188,140,255,.15);color:var(--purple);border:1px solid rgba(188,140,255,.35)}
+.note{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--blue);
+border-radius:8px;padding:14px 18px;margin:18px 0;color:var(--fg2);font-size:13px}
+.note.good{border-left-color:var(--green)}.note.warnc{border-left-color:var(--amber)}
+.note.hot{border-left-color:var(--red)}.note.purple{border-left-color:var(--purple)}
+.note b{color:var(--fg)}.note .t{display:block;color:var(--fg);font-weight:600;margin-bottom:6px}
+/* ── 行级高亮 + 页脚：历史报告脚本用到的类名，此前**未定义 ⇒ 静默无样式**。
+   2026-10-08 由 selftest 的 `★报告CSS` 闸门扫出（build_main_path_report /
+   build_news_backtest_report / build_expert_advice_r7_report）。
+   纯新增选择器，不改动任何既有规则；新代码建议改用主词汇（.note/.card/.lead 等）。 */
+tr.hl{background:rgba(88,166,255,.10)}
+tr.hl2{background:rgba(88,166,255,.05)}
+tr.bench{background:rgba(139,148,158,.08)}
+.foot{color:var(--fg3);font-size:12px}
+code{background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:"SF Mono",Consolas,monospace;
+font-size:11.5px;color:var(--cyan);border:1px solid var(--line)}
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);
+color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.hl-red{color:var(--red);font-weight:600}.hl-green{color:var(--green);font-weight:600}
+.hl-amber{color:var(--amber);font-weight:600}.hl-blue{color:var(--blue);font-weight:600}
+.hl-purple{color:var(--purple);font-weight:600}
+.chart{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px 12px 6px;margin:18px 0}
+.legend{display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg2);padding:0 8px 10px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+</style></head><body>
+<div class="wrap">
+<h1>题材池几何敏感性 <span class="en">theme-pool geometry sweep</span></h1>
+<p class="sub">quant-dragon · 窗口 20240102 ~ 20261009（668 个交易日）
+· 定稿几何 tp6.0/stop6.0/hold120 · 每题材 1 只
+· 并发上限 20 · 题材成分门槛 ≥10 只 · 20261013</p>
+
+<div class="note hot"><span class="t">一句话结论</span>
+54 个配置中 <b>1</b> 个越过判据（差 ≥ 1.0×合并标准误）。最强候选 <b>(20, 200, 全部)</b>：单笔均值 +7.721%（默认 +4.976%，差 +2.745 pp，z=1.12）。 其 OOS 单笔均值 +1.837%（默认 +1.488%）。 <b>z 仅 1.12（刚过 1 个标准误）、且是从 54 个点里挑出的极大值</b> ⇒ <b>证据不足以改动默认值。</b>
+</div>
+
+<h2>二、★ 数据 vintage：上一轮 A/B 结论被部分推翻 <span class="en">member-snapshot drift</span></h2>
+<div class="note hot"><span class="t">这一节比几何结论更重要</span>
+上一轮 A/B（<code>theme_source_ab.json</code>）里的「池 A」读的是磁盘缓存
+<code>portfolio_themes_40.pkl</code>，<b>写入于 2026-09-30T19:44:25</b>；
+而池 B / 池 C 的成分是当时<b>现场</b>从接口取的。
+⇒ 那份对比<b>两边的成分快照不是同一时点</b> —— 这是「无 PIT」（纪律 16）的另一种表现形式：
+<b>连「回测 vs 回测」的内部一致性都没保住</b>。
+</div>
+<table><thead><tr><th>池 A（同 40 个题材，同窗口，同几何）</th><th>笔数</th>
+<th>单笔均 %</th><th>胜率 %</th><th>中位 %</th><th>组合 %</th></tr></thead><tbody>
+<tr><td>上一轮记录（成分快照 = 2026-09-30）</td>
+<td class="num">193</td><td class="num">+8.520</td>
+<td class="num">63.7</td>
+<td class="num">+16.626</td>
+<td class="num">86.99</td></tr>
+<tr><td>本轮重算（成分快照 = 今日）</td>
+<td class="num">179</td><td class="num">+4.976</td>
+<td class="num">58.1</td>
+<td class="num">+11.851</td>
+<td class="num">32.91</td></tr>
+<tr><td><b>差</b></td><td class="num"><b>-14</b></td>
+<td class="num"><b>-3.544 pp</b></td><td class="num">—</td><td class="num">—</td>
+<td class="num">—</td></tr>
+</tbody></table>
+<div class="note warnc"><span class="t">结论翻转</span>
+仅仅「把池 A 的成分换成今天的」就让它的单笔均值<b>掉了 3.544 pp</b>、
+笔数少 14 笔 —— 而且方向是<b>对池 A 有利</b>的。
+口径对齐后，<b>「更宽的池」（≈ 上一轮的池 C）反而不比池 A 差</b>：
+<code>(20, 全部, 全部)</code> 单笔均值 <b>+6.766%</b> vs
+池 A <b>+4.976%</b>。
+⇒ <b>上一轮「换口径无增量、A 最好」的结论，至少部分是成分快照漂移造出来的，不能当作定论。</b>
+<br>★ 这不是策略发现，是<b>数据卫生缺陷</b>：跨轮比较必须先对齐成分快照时点。
+</div>
+<h2>三、方法：一次建 plan，按题材切片 <span class="en">method</span></h2>
+<p>题目是「<b>成分数区间</b>（<code>count_lo</code>/<code>count_hi</code>）与 <b>题材数</b>（<code>topN</code>）
+各自值多少」—— 需要在同一段历史上跑一个 3 维网格，共 54 个配置。</p>
+<p>关键事实：<code>build_plans</code> 对<b>每个题材独立</b>做
+<code>stable_sample(sorted(ok), per_theme)</code>，且返回的每条计划都带 <code>theme</code> 字段
+⇒ <b>任意题材子集 = 按 <code>theme</code> 过滤 plan</b>，与「用该子集单独建 plan」等价。
+于是 54 个配置只需 <b>1 次 plan 构建（宇宙 55697 条）+ 54 次
+<code>simulate</code></b>。</p>
+<div class="note good"><span class="t">★ 可证伪性校验（不通过则整个扫描作废）</span>
+把子集取成现状默认 <code>(20, 200, 40)</code>，
+<b>用同一份成分数据</b>再单独建一次 plan 跑一遍，两组结果必须逐位一致。
+<br>切片 = <span class="mono">{'n_themes_pool': 40, 'n_trades': 179, 'trade_mean_pct': 4.976, 'trade_win_pct': 58.1, 'total_return_pct': 32.91, 'trade_median_pct': 11.851, 'hold_mean_days': 63.9}</span>
+<br>单独 = <span class="mono">{'n_themes_pool': 40, 'n_trades': 179, 'trade_mean_pct': 4.976, 'trade_win_pct': 58.1, 'total_return_pct': 32.91, 'trade_median_pct': 11.851, 'hold_mean_days': 63.9}</span>
+<br>⇒ <b>PASS：切片法成立</b>
+</div>
+
+<h2>四、边际效应：三个维度各自值多少 <span class="en">marginal effects</span></h2>
+<p>把其余维度平均掉，单看某一维度各档位。这是判断「宽泛大概念优于窄题材」究竟由哪个旋钮驱动的关键。</p>
+<div class="grid g3">
+<div class="card"><h3>成分数下界 <span class="en">count_lo</span></h3>
+<table><thead><tr><th>lo</th><th>配置数</th><th>均% 之均</th><th>中位</th><th>胜率%</th><th>均笔数</th></tr></thead>
+<tbody><tr><td class='mono'>20</td><td class='num'>18</td><td class='num'>+5.520</td><td class='num'>+5.579</td><td class='num'>58.6</td><td class='num'>165.4</td></tr><tr><td class='mono'>50</td><td class='num'>18</td><td class='num'>+5.231</td><td class='num'>+5.137</td><td class='num'>57.9</td><td class='num'>165.4</td></tr><tr><td class='mono'>100</td><td class='num'>18</td><td class='num'>+5.401</td><td class='num'>+5.137</td><td class='num'>58.4</td><td class='num'>166.2</td></tr></tbody></table></div>
+<div class="card"><h3>成分数上界 <span class="en">count_hi</span></h3>
+<table><thead><tr><th>hi</th><th>配置数</th><th>均% 之均</th><th>中位</th><th>胜率%</th><th>均笔数</th></tr></thead>
+<tbody><tr><td class='mono'>200</td><td class='num'>18</td><td class='num'>+5.379</td><td class='num'>+5.538</td><td class='num'>58.3</td><td class='num'>165.7</td></tr><tr><td class='mono'>500</td><td class='num'>18</td><td class='num'>+4.964</td><td class='num'>+4.664</td><td class='num'>57.6</td><td class='num'>164.9</td></tr><tr><td class='mono'>全部</td><td class='num'>18</td><td class='num'>+5.809</td><td class='num'>+6.220</td><td class='num'>59.0</td><td class='num'>166.4</td></tr></tbody></table></div>
+<div class="card"><h3>题材数 <span class="en">topN</span></h3>
+<table><thead><tr><th>topN</th><th>配置数</th><th>均% 之均</th><th>中位</th><th>胜率%</th><th>均笔数</th></tr></thead>
+<tbody><tr><td class='mono'>10</td><td class='num'>9</td><td class='num'>+5.416</td><td class='num'>+4.681</td><td class='num'>60.1</td><td class='num'>87.3</td></tr><tr><td class='mono'>20</td><td class='num'>9</td><td class='num'>+3.831</td><td class='num'>+4.161</td><td class='num'>56.1</td><td class='num'>176.3</td></tr><tr><td class='mono'>40</td><td class='num'>9</td><td class='num'>+5.086</td><td class='num'>+4.976</td><td class='num'>57.2</td><td class='num'>182.3</td></tr><tr><td class='mono'>80</td><td class='num'>9</td><td class='num'>+6.139</td><td class='num'>+6.537</td><td class='num'>59.7</td><td class='num'>177.0</td></tr><tr><td class='mono'>200</td><td class='num'>9</td><td class='num'>+5.700</td><td class='num'>+6.537</td><td class='num'>57.9</td><td class='num'>186.6</td></tr><tr><td class='mono'>全部</td><td class='num'>9</td><td class='num'>+6.133</td><td class='num'>+6.537</td><td class='num'>58.8</td><td class='num'>184.4</td></tr></tbody></table></div>
+</div>
+<div class="note"><span class="t">★ 边际表读法（及一个被推翻的假设）</span>
+表里是「该档位下所有配置的<b>单笔均值之均值</b>」，只说明<b>方向</b>。
+<br>★ 上一轮我提出的假说是「<b>成分数区间</b>是关键（宽泛大概念 vs 窄题材）」。
+<b>本扫描不支持这个假说</b>：<code>count_lo</code> 三档的均值之均几乎持平
+（5.52 / 5.23 / 5.40），
+<code>count_hi</code> 三档同样持平
+（5.38 / 4.96 / 5.81）
+—— <b>真正有（很弱的）单调趋势的是题材数 topN</b>，不是成分数区间。
+</div>
+
+<h2>五、全网格：单笔均收益 %（行 = 成分数区间，列 = 题材数） <span class="en">the grid</span></h2>
+<table><thead><tr><th>lo</th><th>hi</th><th>topN=10</th><th>topN=20</th><th>topN=40</th><th>topN=80</th><th>topN=200</th><th>topN=全部</th></tr></thead><tbody><tr><td class='mono'>20</td><td class='mono'>200</td><td class='num'>+4.681<br><span class='d'>池10·84笔</span></td><td class='num'>+2.667<br><span class='d'>池20·169笔</span></td><td class='num'>+4.976 ★<br><span class='d'>池40·179笔</span></td><td class='num'>+6.537<br><span class='d'>池80·186笔</span></td><td class='num'>+7.240<br><span class='d'>池199·186笔</span></td><td class='num'>+7.721 ◇<br><span class='d'>池271·190笔</span></td></tr><tr><td class='mono'>20</td><td class='mono'>500</td><td class='num'>+7.251<br><span class='d'>池10·96笔</span></td><td class='num'>+4.664<br><span class='d'>池20·186笔</span></td><td class='num'>+4.423<br><span class='d'>池40·173笔</span></td><td class='num'>+5.298<br><span class='d'>池80·170笔</span></td><td class='num'>+3.140<br><span class='d'>池200·180笔</span></td><td class='num'>+6.198<br><span class='d'>池342·184笔</span></td></tr><tr><td class='mono'>20</td><td class='mono'>全部</td><td class='num'>+4.315<br><span class='d'>池10·82笔</span></td><td class='num'>+4.161<br><span class='d'>池20·174笔</span></td><td class='num'>+5.859<br><span class='d'>池40·195笔</span></td><td class='num'>+6.581<br><span class='d'>池80·175笔</span></td><td class='num'>+6.889<br><span class='d'>池200·191笔</span></td><td class='num'>+6.766<br><span class='d'>池367·178笔</span></td></tr><tr><td class='mono'>50</td><td class='mono'>200</td><td class='num'>+4.681<br><span class='d'>池10·84笔</span></td><td class='num'>+2.667<br><span class='d'>池20·169笔</span></td><td class='num'>+4.976<br><span class='d'>池40·179笔</span></td><td class='num'>+6.537<br><span class='d'>池80·186笔</span></td><td class='num'>+6.101<br><span class='d'>池192·190笔</span></td><td class='num'>+6.101<br><span class='d'>池192·190笔</span></td></tr><tr><td class='mono'>50</td><td class='mono'>500</td><td class='num'>+7.251<br><span class='d'>池10·96笔</span></td><td class='num'>+4.664<br><span class='d'>池20·186笔</span></td><td class='num'>+4.423<br><span class='d'>池40·173笔</span></td><td class='num'>+5.298<br><span class='d'>池80·170笔</span></td><td class='num'>+3.140<br><span class='d'>池200·180笔</span></td><td class='num'>+3.238<br><span class='d'>池263·181笔</span></td></tr><tr><td class='mono'>50</td><td class='mono'>全部</td><td class='num'>+4.315<br><span class='d'>池10·82笔</span></td><td class='num'>+4.161<br><span class='d'>池20·174笔</span></td><td class='num'>+5.859<br><span class='d'>池40·195笔</span></td><td class='num'>+6.581<br><span class='d'>池80·175笔</span></td><td class='num'>+6.889<br><span class='d'>池200·191笔</span></td><td class='num'>+7.267<br><span class='d'>池288·176笔</span></td></tr><tr><td class='mono'>100</td><td class='mono'>200</td><td class='num'>+4.681<br><span class='d'>池10·84笔</span></td><td class='num'>+2.667<br><span class='d'>池20·169笔</span></td><td class='num'>+4.976<br><span class='d'>池40·179笔</span></td><td class='num'>+6.537<br><span class='d'>池80·186笔</span></td><td class='num'>+6.537<br><span class='d'>池83·186笔</span></td><td class='num'>+6.537<br><span class='d'>池83·186笔</span></td></tr><tr><td class='mono'>100</td><td class='mono'>500</td><td class='num'>+7.251<br><span class='d'>池10·96笔</span></td><td class='num'>+4.664<br><span class='d'>池20·186笔</span></td><td class='num'>+4.423<br><span class='d'>池40·173笔</span></td><td class='num'>+5.298<br><span class='d'>池80·170笔</span></td><td class='num'>+4.363<br><span class='d'>池154·184笔</span></td><td class='num'>+4.363<br><span class='d'>池154·184笔</span></td></tr><tr><td class='mono'>100</td><td class='mono'>全部</td><td class='num'>+4.315<br><span class='d'>池10·82笔</span></td><td class='num'>+4.161<br><span class='d'>池20·174笔</span></td><td class='num'>+5.859<br><span class='d'>池40·195笔</span></td><td class='num'>+6.581<br><span class='d'>池80·175笔</span></td><td class='num'>+7.003<br><span class='d'>池179·191笔</span></td><td class='num'>+7.003<br><span class='d'>池179·191笔</span></td></tr></tbody></table>
+<div class="note"><span class="t">★ 网格不可按「挑最好一格」来读</span>
+在同一段历史上筛 54 个点，<b>必然有一个最好看的格子</b>（多重比较偏差）。
+判定某格是否真更好，唯一标准是它能否<b>越过合并标准误</b>并且<b>在 OOS 上守住</b>。
+★ = 现状默认；◇ = 越过判据的候选。
+</div>
+
+<h2>六、逐配置明细（按单笔均值降序，前 24 条） <span class="en">configs</span></h2>
+<table><thead><tr><th>lo</th><th>hi</th><th>topN</th><th>题材数</th><th>笔数</th>
+<th>单笔均%</th><th>±SEM</th><th>中位%</th><th>胜率%</th><th>持有天</th>
+<th>组合%</th><th>回撤%</th></tr></thead><tbody><tr><td class='mono'>◇ 20</td><td class='mono'>200</td><td class='mono'>全部</td><td class='num'>271</td><td class='num'>190</td><td class='num'>+7.721</td><td class='num'>1.72</td><td class='num'>15.33</td><td class='num'>61.1</td><td class='num'>60.4</td><td class='num'>72.32</td><td class='num'>21.06</td></tr><tr><td class='mono'>50</td><td class='mono'>全部</td><td class='mono'>全部</td><td class='num'>288</td><td class='num'>176</td><td class='num'>+7.267</td><td class='num'>1.78</td><td class='num'>14.30</td><td class='num'>60.2</td><td class='num'>64.5</td><td class='num'>52.38</td><td class='num'>27.19</td></tr><tr><td class='mono'>20</td><td class='mono'>500</td><td class='mono'>10</td><td class='num'>10</td><td class='num'>96</td><td class='num'>+7.251</td><td class='num'>2.29</td><td class='num'>15.71</td><td class='num'>64.6</td><td class='num'>56.3</td><td class='num'>30.36</td><td class='num'>16.07</td></tr><tr><td class='mono'>50</td><td class='mono'>500</td><td class='mono'>10</td><td class='num'>10</td><td class='num'>96</td><td class='num'>+7.251</td><td class='num'>2.29</td><td class='num'>15.71</td><td class='num'>64.6</td><td class='num'>56.3</td><td class='num'>30.36</td><td class='num'>16.07</td></tr><tr><td class='mono'>100</td><td class='mono'>500</td><td class='mono'>10</td><td class='num'>10</td><td class='num'>96</td><td class='num'>+7.251</td><td class='num'>2.29</td><td class='num'>15.71</td><td class='num'>64.6</td><td class='num'>56.3</td><td class='num'>30.36</td><td class='num'>16.07</td></tr><tr><td class='mono'>20</td><td class='mono'>200</td><td class='mono'>200</td><td class='num'>199</td><td class='num'>186</td><td class='num'>+7.240</td><td class='num'>1.68</td><td class='num'>14.50</td><td class='num'>61.8</td><td class='num'>61.3</td><td class='num'>63.59</td><td class='num'>21.48</td></tr><tr><td class='mono'>100</td><td class='mono'>全部</td><td class='mono'>200</td><td class='num'>179</td><td class='num'>191</td><td class='num'>+7.003</td><td class='num'>1.73</td><td class='num'>16.37</td><td class='num'>60.7</td><td class='num'>61.0</td><td class='num'>61.92</td><td class='num'>31.25</td></tr><tr><td class='mono'>100</td><td class='mono'>全部</td><td class='mono'>全部</td><td class='num'>179</td><td class='num'>191</td><td class='num'>+7.003</td><td class='num'>1.73</td><td class='num'>16.37</td><td class='num'>60.7</td><td class='num'>61.0</td><td class='num'>61.92</td><td class='num'>31.25</td></tr><tr><td class='mono'>20</td><td class='mono'>全部</td><td class='mono'>200</td><td class='num'>200</td><td class='num'>191</td><td class='num'>+6.889</td><td class='num'>1.70</td><td class='num'>15.59</td><td class='num'>59.7</td><td class='num'>60.9</td><td class='num'>59.89</td><td class='num'>31.91</td></tr><tr><td class='mono'>50</td><td class='mono'>全部</td><td class='mono'>200</td><td class='num'>200</td><td class='num'>191</td><td class='num'>+6.889</td><td class='num'>1.70</td><td class='num'>15.59</td><td class='num'>59.7</td><td class='num'>60.9</td><td class='num'>59.89</td><td class='num'>31.91</td></tr><tr><td class='mono'>20</td><td class='mono'>全部</td><td class='mono'>全部</td><td class='num'>367</td><td class='num'>178</td><td class='num'>+6.766</td><td class='num'>1.71</td><td class='num'>14.80</td><td class='num'>59.6</td><td class='num'>65.2</td><td class='num'>59.56</td><td class='num'>28.34</td></tr><tr><td class='mono'>20</td><td class='mono'>全部</td><td class='mono'>80</td><td class='num'>80</td><td class='num'>175</td><td class='num'>+6.581</td><td class='num'>1.75</td><td class='num'>14.83</td><td class='num'>62.3</td><td class='num'>65.7</td><td class='num'>53.05</td><td class='num'>28.50</td></tr><tr><td class='mono'>50</td><td class='mono'>全部</td><td class='mono'>80</td><td class='num'>80</td><td class='num'>175</td><td class='num'>+6.581</td><td class='num'>1.75</td><td class='num'>14.83</td><td class='num'>62.3</td><td class='num'>65.7</td><td class='num'>53.05</td><td class='num'>28.50</td></tr><tr><td class='mono'>100</td><td class='mono'>全部</td><td class='mono'>80</td><td class='num'>80</td><td class='num'>175</td><td class='num'>+6.581</td><td class='num'>1.75</td><td class='num'>14.83</td><td class='num'>62.3</td><td class='num'>65.7</td><td class='num'>53.05</td><td class='num'>28.50</td></tr><tr><td class='mono'>20</td><td class='mono'>200</td><td class='mono'>80</td><td class='num'>80</td><td class='num'>186</td><td class='num'>+6.537</td><td class='num'>1.70</td><td class='num'>13.01</td><td class='num'>60.2</td><td class='num'>61.9</td><td class='num'>47.96</td><td class='num'>28.67</td></tr><tr><td class='mono'>50</td><td class='mono'>200</td><td class='mono'>80</td><td class='num'>80</td><td class='num'>186</td><td class='num'>+6.537</td><td class='num'>1.70</td><td class='num'>13.01</td><td class='num'>60.2</td><td class='num'>61.9</td><td class='num'>47.96</td><td class='num'>28.67</td></tr><tr><td class='mono'>100</td><td class='mono'>200</td><td class='mono'>80</td><td class='num'>80</td><td class='num'>186</td><td class='num'>+6.537</td><td class='num'>1.70</td><td class='num'>13.01</td><td class='num'>60.2</td><td class='num'>61.9</td><td class='num'>47.96</td><td class='num'>28.67</td></tr><tr><td class='mono'>100</td><td class='mono'>200</td><td class='mono'>200</td><td class='num'>83</td><td class='num'>186</td><td class='num'>+6.537</td><td class='num'>1.70</td><td class='num'>13.01</td><td class='num'>60.2</td><td class='num'>61.9</td><td class='num'>47.96</td><td class='num'>28.67</td></tr><tr><td class='mono'>100</td><td class='mono'>200</td><td class='mono'>全部</td><td class='num'>83</td><td class='num'>186</td><td class='num'>+6.537</td><td class='num'>1.70</td><td class='num'>13.01</td><td class='num'>60.2</td><td class='num'>61.9</td><td class='num'>47.96</td><td class='num'>28.67</td></tr><tr><td class='mono'>20</td><td class='mono'>500</td><td class='mono'>全部</td><td class='num'>342</td><td class='num'>184</td><td class='num'>+6.198</td><td class='num'>1.70</td><td class='num'>13.27</td><td class='num'>60.3</td><td class='num'>62.4</td><td class='num'>50.36</td><td class='num'>25.13</td></tr><tr><td class='mono'>50</td><td class='mono'>200</td><td class='mono'>200</td><td class='num'>192</td><td class='num'>190</td><td class='num'>+6.101</td><td class='num'>1.73</td><td class='num'>14.40</td><td class='num'>58.9</td><td class='num'>60.3</td><td class='num'>49.77</td><td class='num'>31.46</td></tr><tr><td class='mono'>50</td><td class='mono'>200</td><td class='mono'>全部</td><td class='num'>192</td><td class='num'>190</td><td class='num'>+6.101</td><td class='num'>1.73</td><td class='num'>14.40</td><td class='num'>58.9</td><td class='num'>60.3</td><td class='num'>49.77</td><td class='num'>31.46</td></tr><tr><td class='mono'>20</td><td class='mono'>全部</td><td class='mono'>40</td><td class='num'>40</td><td class='num'>195</td><td class='num'>+5.859</td><td class='num'>1.68</td><td class='num'>14.57</td><td class='num'>57.4</td><td class='num'>59.5</td><td class='num'>55.84</td><td class='num'>27.88</td></tr><tr><td class='mono'>50</td><td class='mono'>全部</td><td class='mono'>40</td><td class='num'>40</td><td class='num'>195</td><td class='num'>+5.859</td><td class='num'>1.68</td><td class='num'>14.57</td><td class='num'>57.4</td><td class='num'>59.5</td><td class='num'>55.84</td><td class='num'>27.88</td></tr></tbody></table>
+<div class="note warnc"><span class="t">★ 组合收益不可直接横比；±SEM 偏乐观</span>
+① 不同配置的题材池规模差几倍到十几倍，而成交受 <code>max_pos=20</code> 约束
+⇒ 池越大信号越多、越容易抢到仓位 ⇒ <b>组合收益横向不可比</b>，可比的是
+<b>单笔均 / 中位 / 胜率 / 持有天</b>。
+<br>② 这些配置<b>共用大部分成交</b> ⇒ 上表的 ±SEM 与 z 值都<b>偏乐观</b>（真实标准误更大），
+只可用于排除巨大差异。
+</div>
+
+<h2>七、稳健性：IS / OOS 切分 <span class="en">in-sample / out-of-sample</span></h2>
+<p>按时间切成 IS（前 60%）与 OOS（后段）。
+只在 IS 好看、OOS 掉回去 = <b>过拟合</b>，不能采纳。</p>
+<table><thead><tr><th>配置 lo-hi-topN</th><th>题材数</th>
+<th>IS 单笔均%</th><th>IS ±SEM</th><th>IS 胜率%</th><th>OOS 单笔均%</th><th>OOS ±SEM</th></tr></thead>
+<tbody><tr><td class='mono'>★ 20-200-40</td><td class='num'>40</td><td class='num'>+8.211</td><td class='num'>2.40</td><td class='num'>61.5</td><td class='num'>+1.488</td><td class='num'>2.75</td></tr><tr><td class='mono'>20-200-全部</td><td class='num'>271</td><td class='num'>+11.572</td><td class='num'>2.14</td><td class='num'>67.0</td><td class='num'>+1.837</td><td class='num'>2.48</td></tr><tr><td class='mono'>50-全部-全部</td><td class='num'>288</td><td class='num'>+11.205</td><td class='num'>2.35</td><td class='num'>64.6</td><td class='num'>+1.869</td><td class='num'>2.58</td></tr><tr><td class='mono'>20-500-10</td><td class='num'>10</td><td class='num'>+10.226</td><td class='num'>3.21</td><td class='num'>66.7</td><td class='num'>+1.082</td><td class='num'>3.33</td></tr><tr><td class='mono'>50-500-10</td><td class='num'>10</td><td class='num'>+10.226</td><td class='num'>3.21</td><td class='num'>66.7</td><td class='num'>+1.082</td><td class='num'>3.33</td></tr><tr><td class='mono'>100-500-10</td><td class='num'>10</td><td class='num'>+10.226</td><td class='num'>3.21</td><td class='num'>66.7</td><td class='num'>+1.082</td><td class='num'>3.33</td></tr><tr><td class='mono'>20-200-10</td><td class='num'>10</td><td class='num'>+10.650</td><td class='num'>3.35</td><td class='num'>65.3</td><td class='num'>-5.209</td><td class='num'>4.14</td></tr><tr><td class='mono'>20-200-20</td><td class='num'>20</td><td class='num'>+8.496</td><td class='num'>2.18</td><td class='num'>61.8</td><td class='num'>-3.251</td><td class='num'>2.90</td></tr></tbody></table>
+<div class="note warnc"><span class="t">★ 这张表是本次扫描最该看的一张</span>
+所有配置的 IS 都在 <b>+8 ~ +11.6 pp</b>，OOS 却<b>集体塌到 −5.2 ~ +1.9 pp</b>。
+这说明两件事：
+<br>① <b>OOS 窗口（后 40%）本身就是低边际的行情</b> ⇒ OOS 上<b>任何</b>配置都缺乏区分度，
+不能据此选参数，也不能据此否定策略本身。
+<br>② 但 OOS 上仍有一条<b>单调线索</b>：题材数越小越差
+（topN=10 → −5.2；20 → −3.3；40 → +1.5；全部 → +1.8）。
+现状默认 <code>topN=40</code> 恰好是<b>转正的最小档</b>
+⇒ <b>「不要用很小的题材池」这一条有方向性支持；默认值已经满足它。</b>
+</div>
+
+<h2>八、已知局限 <span class="en">limitations</span></h2>
+<div class="note"><span class="t">必须如实说明</span>
+① <b>无 PIT</b>：<code>ths_member</code> 无 <code>in_date / out_date</code>（纪律 16）
+⇒ 用「现在的成分」跑历史，<b>绝对收益一律降级为相对结论</b>。
+② <b>多重比较</b>：同一段历史筛 54 个点，「最优」必然乐观；
+本报告用 <b>z 判据 + IS/OOS + 边际效应</b>三重约束，<b>但不能消除</b>。
+③ <b>池规模不可比</b>：成交受 <code>max_pos=20</code> 约束 ⇒ 组合收益横向不可比。
+④ <b>配置之间高度相关</b>（共用大部分成交）⇒ ±SEM 与 z 值偏乐观，只能用于排除巨大差异。
+⑤ <b>本扫描只动「题材池几何」</b>（哪些题材、取多少），<b>未动</b>选股规则 / 几何
+（<code>tp6.0/stop6.0/hold120</code> 仍为定稿值）/ 仓位档 / 阶段闸门。
+⑥ <b>适用边界</b>：这是<b>回测</b>题材池（同花顺概念）的几何；线上题材池走
+<code>kpl 标签 ∪ 消息</code>（纪律 44），<b>两者不同源</b> ⇒ 本结论<b>不能直接搬到线上</b>，
+除非同时把线上题材来源换成同花顺概念。
+⑦ 本报告为<b>离线研究</b>，未改线上任何产物。
+</div>
+
+<footer>
+<p><b>数据来源</b>：<code>data/backtest/theme_geometry_ab.json</code>（本轮现算，脚本
+<code>scripts/backtest_theme_geometry.py</code>）</p>
+<p>quant-dragon · 题材池几何敏感性 · 20261013</p>
+<p>本内容不构成投资建议。</p>
+</footer>
+</div></body></html>

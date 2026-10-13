@@ -58,6 +58,53 @@ CACHE_DIR = RESULT_DIR / "cache"
 RESULT_DIR.mkdir(parents=True, exist_ok=True)
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
+#: ★ 成分快照的新鲜度告警阈值（天）。超过即 stderr 告警 —— **只留痕，不改变结果**。
+#  2026-10-13 实测：池 A 的成分缓存写于 2026-09-30，与当日现场取的池 B/C 成分**不同时点**，
+#  仅此一项就让池 A 的单笔均值虚高 3.54 pp、笔数虚增 14 笔，足以**翻转**「A vs C」的结论。
+#  `ths_member` 无 in/out_date（纪律 16）⇒ 跨轮比较必须先对齐成分时点。
+THEME_CACHE_STALE_DAYS = 20
+
+
+def _vintage_path(f: Path) -> Path:
+    """成分快照时点的 sidecar 路径。⚠️ 后缀**不得以 `.json`/`.jsonl` 结尾**（纪律 23）。"""
+    return f.with_suffix(f.suffix + ".vintage")
+
+
+def _stamp_theme_cache_vintage(f: Path) -> None:
+    """落盘时记录成分快照时点（ISO）。"""
+    try:
+        _vintage_path(f).write_text(datetime.now().isoformat(timespec="seconds"),
+                                    encoding="utf-8")
+    except OSError as e:                       # 不致命：只影响可归因性
+        print(f"[pf] 写入成分快照时点失败（不致命）：{type(e).__name__}: {e}", file=sys.stderr)
+
+
+def _warn_theme_cache_vintage(f: Path) -> None:
+    """命中缓存时**每次都报出成分快照时点**，过旧再追加告警。
+
+    ★ 设计要点（2026-10-13 教训）：不能只在「超阈值」时提示 —— 实测快照仅 13 天
+      （< 20 天阈值）就足以让池 A 的单笔均值虚高 3.54 pp、并翻转 A vs C 的结论。
+      但也不能一味失效重建（会让历史结论不可复现，纪律 23）。
+      所以：**时点无条件可见**，越界才升级为 ⚠。把「混口径」从**静默**变成**可见**（纪律 33③）。
+    """
+    vp = _vintage_path(f)
+    if not vp.exists():
+        print(f"[pf] ⚠ 成分快照时点未知（缺 {vp.name}）：跨轮比较未必同口径", file=sys.stderr)
+        return
+    try:
+        raw = vp.read_text(encoding="utf-8").strip()
+        age = (datetime.now() - datetime.fromisoformat(raw)).days
+    except (OSError, ValueError) as e:         # noqa: BLE001
+        print(f"[pf] ⚠ 成分快照时点不可解析（{type(e).__name__}）：跨轮比较未必同口径",
+              file=sys.stderr)
+        return
+    print(f"[pf] 成分快照时点 {raw}（{age} 天前）"
+          f"{'  ⚠ 已超阈值 ' + str(THEME_CACHE_STALE_DAYS) + ' 天' if age > THEME_CACHE_STALE_DAYS else ''}",
+          file=sys.stderr)
+    if age > THEME_CACHE_STALE_DAYS:
+        print(f"[pf] ⚠ ths_member 无 in/out_date（纪律 16）⇒ 该缓存与现场取数的对象**不同口径**，"
+              f"跨轮比较前必须先对齐成分时点", file=sys.stderr)
+
 # ---------------- 交易成本（单边，比例） ----------------
 COMMISSION = 0.00025        # 券商佣金（双边）
 STAMP_TAX = 0.00050         # 印花税（仅卖出）
@@ -148,6 +195,7 @@ def load_themes_cached(pro, max_themes: int = 40) -> dict[str, set]:
                 d = pickle.load(fh)
             if d:
                 print(f"[pf] 命中板块缓存（{len(d)} 个板块）", file=sys.stderr)
+                _warn_theme_cache_vintage(f)
                 return d
         except Exception as e:  # noqa: BLE001
             # ★ P1-2：缓存损坏不再静默（否则会莫名其妙重打 40 次接口）。
@@ -163,6 +211,7 @@ def load_themes_cached(pro, max_themes: int = 40) -> dict[str, set]:
             out[name] = s
     # ★ 2026-10-01（P1-2）：写盘失败不再静默（原为 `except Exception: pass`）。
     BC.dump_pickle(f, out, tag="pf")
+    _stamp_theme_cache_vintage(f)
     return out
 
 
