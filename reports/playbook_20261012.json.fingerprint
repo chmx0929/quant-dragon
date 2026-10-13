@@ -1,9 +1,9 @@
 {
   "label": "playbook",
   "artifact": "playbook_20261012.json",
-  "sha1": "0228704dc54be7331e96d2c2468ac64c71adf2ca",
-  "bytes": 45516,
-  "written_at": "2026-10-13T09:11:23",
+  "sha1": "c2e3f4f6fb017a62f27efe0a19335f3f6ec7858c",
+  "bytes": 65403,
+  "written_at": "2026-10-13T11:48:59",
   "first_written_at": "2026-10-13T09:11:23",
-  "restatements": 0
+  "restatements": 1
 }

@@ -1253,8 +1253,464 @@
     "gap": 0
   },
   "orders": {
-    "rows": [],
-    "dropped": [],
+    "rows": [
+      {
+        "theme": "智能电网",
+        "theme_stage": "发酵期",
+        "route": "低吸(未涨停放量)",
+        "ts_code": "601179.SH",
+        "name": "中国西电",
+        "candidate_score": 7.7,
+        "candidate_reason": "显著放量2.4x、尚未拉升(空间足)、成交>10亿、贴近MA20(-1.9%)、大盘股",
+        "last_close": 11.83,
+        "buy_low": 11.35,
+        "buy_high": 11.67,
+        "stop_loss": 9.37,
+        "take_profit_1": 13.65,
+        "take_profit_2": 14.72,
+        "rr_ratio": 1.0,
+        "feasible": true,
+        "entry_trigger": "① 回踩 11.35~11.67 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 12.39 并站稳 → 突破买入（仓位减半）",
+        "exit_trigger": "① 触及 13.65 全部清仓；② 跌破 9.37 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（14.72 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 11.35~11.67，止损 9.37（风险 18.6%），止盈 13.65（+18.6%）",
+        "atr_pct": 3.01,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 1.46,
+          "is_limit_up": false,
+          "risk_pct": 18.59,
+          "reward_pct": 18.59,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "买点锚定于最强近端支撑：前低 @ 11.49",
+          "结构参考位「最近前低」= 11.31（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：13.65（6.0×ATR）**一次性清仓**；第二目标 14.72（9.0×ATR）仅作参考"
+        ],
+        "intraday": {
+          "date": "20261012",
+          "vwap": 11.997,
+          "day_low": 11.57,
+          "day_high": 12.3,
+          "intraday_stop": 11.76,
+          "signals": [
+            {
+              "type": "回踩支撑不破",
+              "time": "09:30",
+              "price": 11.66,
+              "confirm": "其后3根K线收盘回升至 11.76",
+              "priority": 1
+            }
+          ],
+          "action_script": [
+            "【09:25 集合竞价】看开盘位置：低于 11.35 可挂单；高于 12.02 则当日放弃（追高不做）",
+            "【09:30-10:00】观察首 30 分钟量能：约占全天 40.9% 为常态",
+            "【触发买点】若出现「回踩支撑不破」（参考 09:30 @ 11.66）→ 买入首笔（总计划仓位 50%）",
+            "【加仓/突破】放量突破 12.3 且量能>1.3倍 → 加仓（累计不超过 80%）",
+            "【日内止损】跌破 11.76（VWAP下方2%）且15分钟不收回 → 减半仓",
+            "【最后防线】跌破日线止损 9.37 → 全部止损",
+            "【尾盘兜底】14:30-14:50 若仍在买区内且无破位 → 补齐剩余仓位",
+            "【禁止事项】不在涨停价挂单、不在 09:35 前抢单、不因盘中拉升追高"
+          ],
+          "time_slots": [
+            {
+              "slot": "09:30-10:00",
+              "vol": 47749799.0,
+              "n": 6,
+              "vol_pct": 40.9,
+              "price_chg_pct": 4.29
+            },
+            {
+              "slot": "10:00-10:30",
+              "vol": 25174600.0,
+              "n": 6,
+              "vol_pct": 21.6,
+              "price_chg_pct": -0.49
+            },
+            {
+              "slot": "10:30-11:30",
+              "vol": 16890600.0,
+              "n": 12,
+              "vol_pct": 14.5,
+              "price_chg_pct": -1.65
+            },
+            {
+              "slot": "13:00-14:00",
+              "vol": 8837529.0,
+              "n": 11,
+              "vol_pct": 7.6,
+              "price_chg_pct": -0.67
+            },
+            {
+              "slot": "14:00-15:00",
+              "vol": 15182400.0,
+              "n": 12,
+              "vol_pct": 13.0,
+              "price_chg_pct": -0.08
+            }
+          ]
+        },
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "stage_cn": "发酵期",
+        "risk_pct": 18.59,
+        "reward_pct": 18.59,
+        "w_pct": 0.0,
+        "w_target_pct": 5.0,
+        "shares": 0,
+        "amount": 0.0,
+        "need_capital": 23381.0,
+        "loss_at_stop": 0.0,
+        "loss_pct_of_acct": 0.0
+      }
+    ],
+    "dropped": [
+      {
+        "theme": "智能电网",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "002441.SZ",
+        "name": "众业达",
+        "candidate_score": 5.2,
+        "candidate_reason": "首板(身位靠前)、换手健康、站上MA20(趋势未破)",
+        "last_close": 9.21,
+        "buy_low": 9.3,
+        "buy_high": 9.43,
+        "stop_loss": 8.29,
+        "take_profit_1": 9.91,
+        "take_profit_2": 10.67,
+        "rr_ratio": 0.51,
+        "feasible": false,
+        "entry_trigger": "① 【半路买入】次日高开 1%~4% 且分时不破均价线 → 介入，买区 9.3~9.43；② 【回踩买入】次日回踩涨停板低位 8.33 附近不破 → 低吸；③ 【放弃】次日一字板或高开 >7% 则放弃（追高风险大）",
+        "exit_trigger": "① 触及 9.91 全部清仓；② 跌破 8.29 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（10.67 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "不建议进场：止盈距离仅 5.8%",
+        "atr_pct": 2.37,
+        "is_limit_up": true,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 10.04,
+          "is_limit_up": true,
+          "risk_pct": 11.48,
+          "reward_pct": 5.82,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "★ 该股当日涨停（+10.0%）：买点设在次日溢价区 9.3~9.43，止损设在涨停板最低价 8.33 下方（打板战的固有成本）",
+          "止盈按 ATR：9.91（2.5×ATR）**一次性清仓**；第二目标 10.67（6.0×ATR）仅作参考"
+        ],
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "智能电网",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "002074.SZ",
+        "name": "国轩高科",
+        "candidate_score": 5.0,
+        "candidate_reason": "横盘待启动、成交>20亿、换手健康、站上MA20(趋势未破)",
+        "last_close": 30.49,
+        "buy_low": 28.2,
+        "buy_high": 29.28,
+        "stop_loss": 21.55,
+        "take_profit_1": 35.93,
+        "take_profit_2": 39.53,
+        "rr_ratio": 1.0,
+        "feasible": true,
+        "entry_trigger": "① 回踩 28.2~29.28 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 30.81 并站稳 → 突破买入（仓位减半）",
+        "exit_trigger": "① 触及 35.93 全部清仓；② 跌破 21.55 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（39.53 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 28.2~29.28，止损 21.55（风险 25.0%），止盈 35.93（+25.0%）",
+        "atr_pct": 3.93,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 0.26,
+          "is_limit_up": false,
+          "risk_pct": 25.02,
+          "reward_pct": 25.02,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "买点锚定于最强近端支撑：缺口下沿 @ 28.68",
+          "结构参考位「买区下沿-1ATR」= 27.0（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：35.93（6.0×ATR）**一次性清仓**；第二目标 39.53（9.0×ATR）仅作参考"
+        ],
+        "intraday": {
+          "date": "20261012",
+          "vwap": 30.395,
+          "day_low": 29.66,
+          "day_high": 31.16,
+          "intraday_stop": 29.79,
+          "signals": [],
+          "action_script": [
+            "【09:25 集合竞价】看开盘位置：低于 28.2 可挂单；高于 30.16 则当日放弃（追高不做）",
+            "【09:30-10:00】观察首 30 分钟量能：约占全天 43.2% 为常态",
+            "【触发买点】未识别到明确信号，改为：价格进入 28.2~29.28 且缩量止跌时买入",
+            "【加仓/突破】放量突破 31.16 且量能>1.3倍 → 加仓（累计不超过 80%）",
+            "【日内止损】跌破 29.79（VWAP下方2%）且15分钟不收回 → 减半仓",
+            "【最后防线】跌破日线止损 21.55 → 全部止损",
+            "【尾盘兜底】14:30-14:50 若仍在买区内且无破位 → 补齐剩余仓位",
+            "【禁止事项】不在涨停价挂单、不在 09:35 前抢单、不因盘中拉升追高"
+          ],
+          "time_slots": [
+            {
+              "slot": "09:30-10:00",
+              "vol": 35283742.0,
+              "n": 6,
+              "vol_pct": 43.2,
+              "price_chg_pct": 2.67
+            },
+            {
+              "slot": "10:00-10:30",
+              "vol": 11629690.0,
+              "n": 6,
+              "vol_pct": 14.2,
+              "price_chg_pct": -1.2
+            },
+            {
+              "slot": "10:30-11:30",
+              "vol": 11617466.0,
+              "n": 12,
+              "vol_pct": 14.2,
+              "price_chg_pct": -0.95
+            },
+            {
+              "slot": "13:00-14:00",
+              "vol": 7052059.0,
+              "n": 11,
+              "vol_pct": 8.6,
+              "price_chg_pct": -1.52
+            },
+            {
+              "slot": "14:00-15:00",
+              "vol": 13078308.0,
+              "n": 12,
+              "vol_pct": 16.0,
+              "price_chg_pct": 1.81
+            }
+          ]
+        },
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "智能电网",
+        "theme_stage": "发酵期",
+        "route": "低吸(未涨停放量)",
+        "ts_code": "002498.SZ",
+        "name": "汉缆股份",
+        "candidate_score": 6.7,
+        "candidate_reason": "显著放量2.1x、尚未拉升(空间足)、贴近MA20(-1.5%)、大盘股",
+        "last_close": 6.38,
+        "buy_low": 6.04,
+        "buy_high": 6.28,
+        "stop_loss": 4.56,
+        "take_profit_1": 7.76,
+        "take_profit_2": 8.56,
+        "rr_ratio": 1.0,
+        "feasible": true,
+        "entry_trigger": "① 回踩 6.04~6.28 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 7.15 并站稳 → 突破买入（仓位减半）",
+        "exit_trigger": "① 触及 7.76 全部清仓；② 跌破 4.56 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（8.56 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 6.04~6.28，止损 4.56（风险 26.0%），止盈 7.76（+26.0%）",
+        "atr_pct": 4.18,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 2.24,
+          "is_limit_up": false,
+          "risk_pct": 25.97,
+          "reward_pct": 25.97,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "买点锚定于最强近端支撑：缺口下沿 @ 6.15",
+          "结构参考位「买区下沿-1ATR」= 5.77（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：7.76（6.0×ATR）**一次性清仓**；第二目标 8.56（9.0×ATR）仅作参考"
+        ],
+        "intraday": {
+          "date": "20261012",
+          "vwap": 6.36,
+          "day_low": 6.12,
+          "day_high": 6.47,
+          "intraday_stop": 6.23,
+          "signals": [
+            {
+              "type": "回踩支撑不破",
+              "time": "09:30",
+              "price": 6.12,
+              "confirm": "其后3根K线收盘回升至 6.26",
+              "priority": 1
+            },
+            {
+              "type": "站上VWAP回踩不破",
+              "time": "09:55",
+              "price": 6.36,
+              "confirm": "09:55 首次收盘站上 VWAP 6.36，回踩未破",
+              "priority": 2
+            }
+          ],
+          "action_script": [
+            "【09:25 集合竞价】看开盘位置：低于 6.04 可挂单；高于 6.47 则当日放弃（追高不做）",
+            "【09:30-10:00】观察首 30 分钟量能：约占全天 29.6% 为常态",
+            "【触发买点】若出现「回踩支撑不破」（参考 09:30 @ 6.12）→ 买入首笔（总计划仓位 50%）",
+            "【加仓/突破】放量突破 6.47 且量能>1.3倍 → 加仓（累计不超过 80%）",
+            "【日内止损】跌破 6.23（VWAP下方2%）且15分钟不收回 → 减半仓",
+            "【最后防线】跌破日线止损 4.56 → 全部止损",
+            "【尾盘兜底】14:30-14:50 若仍在买区内且无破位 → 补齐剩余仓位",
+            "【禁止事项】不在涨停价挂单、不在 09:35 前抢单、不因盘中拉升追高"
+          ],
+          "time_slots": [
+            {
+              "slot": "09:30-10:00",
+              "vol": 19719481.0,
+              "n": 6,
+              "vol_pct": 29.6,
+              "price_chg_pct": 3.41
+            },
+            {
+              "slot": "10:00-10:30",
+              "vol": 22810592.0,
+              "n": 6,
+              "vol_pct": 34.2,
+              "price_chg_pct": 0.31
+            },
+            {
+              "slot": "10:30-11:30",
+              "vol": 6541795.0,
+              "n": 12,
+              "vol_pct": 9.8,
+              "price_chg_pct": -0.63
+            },
+            {
+              "slot": "13:00-14:00",
+              "vol": 5325800.0,
+              "n": 11,
+              "vol_pct": 8.0,
+              "price_chg_pct": 0.16
+            },
+            {
+              "slot": "14:00-15:00",
+              "vol": 9206450.0,
+              "n": 12,
+              "vol_pct": 13.8,
+              "price_chg_pct": 0.0
+            }
+          ]
+        },
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "drop_reason": "同题材已确定性抽样选出 601179.SH，本只未入选（挂单池 1 只/题材，对齐回测定稿；抽样非打分）"
+      },
+      {
+        "theme": "智能电网",
+        "theme_stage": "发酵期",
+        "route": "低吸(未涨停放量)",
+        "ts_code": "600550.SH",
+        "name": "保变电气",
+        "candidate_score": 7.5,
+        "candidate_reason": "显著放量6.9x、已有涨幅(次日需谨慎)、成交>10亿、换手健康、站上MA20、大盘股",
+        "last_close": 10.94,
+        "buy_low": 10.64,
+        "buy_high": 10.94,
+        "stop_loss": 8.8,
+        "take_profit_1": 12.78,
+        "take_profit_2": 13.78,
+        "rr_ratio": 1.0,
+        "feasible": true,
+        "entry_trigger": "① 回踩 10.64~10.94 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 10.96 并站稳 → 突破买入（仓位减半）",
+        "exit_trigger": "① 触及 12.78 全部清仓；② 跌破 8.8 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（13.78 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 10.64~10.94，止损 8.8（风险 18.4%），止盈 12.78（+18.4%）",
+        "atr_pct": 3.03,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 5.91,
+          "is_limit_up": false,
+          "risk_pct": 18.44,
+          "reward_pct": 18.44,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "notes": [
+          "买点锚定于最强近端支撑：前低 @ 10.77",
+          "结构参考位「MA20失守」= 10.53（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：12.78（6.0×ATR）**一次性清仓**；第二目标 13.78（9.0×ATR）仅作参考"
+        ],
+        "intraday": {
+          "date": "20261012",
+          "vwap": 11.086,
+          "day_low": 10.31,
+          "day_high": 11.36,
+          "intraday_stop": 10.86,
+          "signals": [
+            {
+              "type": "回踩支撑不破",
+              "time": "09:40",
+              "price": 10.43,
+              "confirm": "其后3根K线收盘回升至 11.36",
+              "priority": 1
+            }
+          ],
+          "action_script": [
+            "【09:25 集合竞价】看开盘位置：低于 10.64 可挂单；高于 11.27 则当日放弃（追高不做）",
+            "【09:30-10:00】观察首 30 分钟量能：约占全天 28.2% 为常态",
+            "【触发买点】若出现「回踩支撑不破」（参考 09:40 @ 10.43）→ 买入首笔（总计划仓位 50%）",
+            "【加仓/突破】放量突破 11.36 且量能>1.3倍 → 加仓（累计不超过 80%）",
+            "【日内止损】跌破 10.86（VWAP下方2%）且15分钟不收回 → 减半仓",
+            "【最后防线】跌破日线止损 8.8 → 全部止损",
+            "【尾盘兜底】14:30-14:50 若仍在买区内且无破位 → 补齐剩余仓位",
+            "【禁止事项】不在涨停价挂单、不在 09:35 前抢单、不因盘中拉升追高"
+          ],
+          "time_slots": [
+            {
+              "slot": "09:30-10:00",
+              "vol": 27393543.0,
+              "n": 6,
+              "vol_pct": 28.2,
+              "price_chg_pct": 9.65
+            },
+            {
+              "slot": "10:00-10:30",
+              "vol": 24101093.0,
+              "n": 6,
+              "vol_pct": 24.8,
+              "price_chg_pct": 0.0
+            },
+            {
+              "slot": "10:30-11:30",
+              "vol": 20247488.0,
+              "n": 12,
+              "vol_pct": 20.8,
+              "price_chg_pct": -3.61
+            },
+            {
+              "slot": "13:00-14:00",
+              "vol": 9619969.0,
+              "n": 11,
+              "vol_pct": 9.9,
+              "price_chg_pct": -0.91
+            },
+            {
+              "slot": "14:00-15:00",
+              "vol": 12914264.0,
+              "n": 12,
+              "vol_pct": 13.3,
+              "price_chg_pct": 0.64
+            }
+          ]
+        },
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "drop_reason": "同题材已确定性抽样选出 601179.SH，本只未入选（挂单池 1 只/题材，对齐回测定稿；抽样非打分）"
+      }
+    ],
     "themes": [
       {
         "theme": "房地产",
@@ -1371,6 +1827,25 @@
         "selected_codes": []
       },
       {
+        "theme": "AI应用",
+        "stage_cn": "高潮期",
+        "buy_allowed": false,
+        "limit_count": 15,
+        "max_boards": 2,
+        "vol_ratio": 0.92,
+        "n_picks": 0,
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_count": 0,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
         "theme": "电气设备",
         "stage_cn": "",
         "buy_allowed": false,
@@ -1390,50 +1865,33 @@
         "selected_codes": []
       },
       {
+        "theme": "智能电网",
+        "stage_cn": "发酵期",
+        "buy_allowed": true,
+        "limit_count": 5,
+        "max_boards": 2,
+        "vol_ratio": 0.83,
+        "n_picks": 5,
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_count": 0,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [],
+        "n_cand": 3,
+        "n_pool": 3,
+        "n_selected": 1,
+        "selected_codes": [
+          "601179.SH"
+        ]
+      },
+      {
         "theme": "电子商务",
-        "stage_cn": "退潮期",
+        "stage_cn": "",
         "buy_allowed": false,
         "limit_count": 0,
         "max_boards": 0,
-        "vol_ratio": 0.99,
-        "n_picks": 0,
-        "theme_source": "涨停梯队",
-        "confirm_route": "涨停梯队",
-        "news_count": 0,
-        "news_strong": 0,
-        "news_labels": [],
-        "news_samples": [],
-        "n_cand": 0,
-        "n_pool": 0,
-        "n_selected": 0,
-        "selected_codes": []
-      },
-      {
-        "theme": "并购重组",
-        "stage_cn": "分歧期",
-        "buy_allowed": false,
-        "limit_count": 3,
-        "max_boards": 1,
-        "vol_ratio": 0.62,
-        "n_picks": 0,
-        "theme_source": "涨停梯队",
-        "confirm_route": "涨停梯队",
-        "news_count": 0,
-        "news_strong": 0,
-        "news_labels": [],
-        "news_samples": [],
-        "n_cand": 0,
-        "n_pool": 0,
-        "n_selected": 0,
-        "selected_codes": []
-      },
-      {
-        "theme": "锂电池",
-        "stage_cn": "高潮期",
-        "buy_allowed": false,
-        "limit_count": 1,
-        "max_boards": 6,
-        "vol_ratio": 1.37,
+        "vol_ratio": 0,
         "n_picks": 0,
         "theme_source": "涨停梯队",
         "confirm_route": "涨停梯队",
@@ -1453,33 +1911,35 @@
       "pool_route": "低吸(未涨停放量)",
       "selection": "stable_sample",
       "score_used_for_selection": false,
-      "n_rows": 0,
-      "n_themes_with_pool": 0,
+      "n_rows": 1,
+      "n_themes_with_pool": 1,
       "n_picks_missing_route": 0,
       "backtest_ref": "backtest_plan_portfolio.build_plans(per_theme=1)"
     }
   },
   "budget": {
     "per_pos_cap_pct": 5.0,
-    "n_candidates": 0,
+    "n_candidates": 1,
     "max_pos": 10,
     "cap_pct": 50.0,
     "over_max_pos": false,
-    "keep_n": 0,
+    "keep_n": 1,
     "drop_n": 0,
-    "keep_codes": [],
+    "keep_codes": [
+      "601179.SH"
+    ],
     "drop_codes": [],
-    "total_target_w_pct": 0,
-    "keep_target_w_pct": 0,
+    "total_target_w_pct": 5.0,
+    "keep_target_w_pct": 5.0,
     "over_cap_pct": false,
     "capital_considered": false
   },
-  "input_fingerprint": "f48987549c7302dc7fafe3ea9921fcd1585d7e17",
+  "input_fingerprint": "6ef355164b146d91bd2229b57fa2dfa4f99326e9",
   "input_sources": {
     "ladder": "243512468573",
-    "theme_pick": "47f20e137e4b",
+    "theme_pick": "8c882e5482d6",
     "news": "175c1d022f23",
-    "member_snapshot": "MISSING"
+    "member_snapshot": "19df34576de0"
   },
   "input_knobs": {
     "env_policy": "attack:20x100/defend:10x50/neutral:14x70",
@@ -1492,6 +1952,6 @@
     "risk_per_trade_pct": 1.0
   },
   "delivered_at": "2026-10-13T09:11:23",
-  "restatements": 0,
-  "generated_at": "2026-10-13T09:11:23"
+  "restatements": 1,
+  "generated_at": "2026-10-13T11:48:59"
 }
