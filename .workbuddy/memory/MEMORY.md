@@ -79,12 +79,13 @@
 ## 3. 交付约定
 
 - ★★ **默认交付件 = `reports/pick-latest.html`**（`engine.pick` 产出；含可下单清单 + 挂单池/仓位 + 已知局限 + 免责 footer）。`reports/playbook-<date>.html` 保留为「同一份 theme_pick 结论的执行渲染」，**不是第二套推荐**。
+- ★★ **推送口径（2026-10-13 用户指示「以后每次定时任务的推送也按这个表格格式推送吧」）**：推送正文 = **`engine.pick` 的 stdout 原样粘贴**，格式由代码产出、不靠人复述。列名/列序由 `MD_COLS` / `MD_ORDER_COLS` 锁死；免责 `DISCLAIMER` **内嵌表格末尾**（带表格就必然带上）。★ 铁律：**stdout 必须只有表格本体** —— 除表格外任何 `print` 都必须 `file=sys.stderr`（否则 `--print-only` 之类诊断行会跟着被推给用户）。9 条格式断言在 `selftest._pick_checks()`：AST 扫 stdout 纯度、两张表列名按序出现、**每张表内部竖线数一致**（不齐整表塌掉）、可下单标的不漏行、空结果写「（无）」、未绑定题材不得渲染成 `板块处于「」`。**补充说明（结算进度、ALERT_NEEDED 等）一律放在表格之后。**
 - 报告：自包含 HTML → `reports/<name>-<YYYYMMDD>.html`，**必须带「已知局限」** + 「不构成投资建议」footer；**复用** `build_portfolio_report.CSS/_svg`（`engine/pick.py` 用自闭环 CSS，故有 `selftest._pick_checks` 证明「用到的 class 都有定义」）。
 - **对用户交「动作清单」**（买什么 / 什么价 / 止损止盈在哪 / 买多少 / 什么情况不买）→ 现在由 `engine.pick` 直接给出（内部复用 `build_playbook.build_orders`/`env_gate`/`compute_budget`）。
 - ★ **实盘台账**（`build_sample_ledger.py` → `build_sample_report.py`）：**只读聚合**；基线 `plangeom_*.json`（判据 `per_theme==1 ∧ max_pos==20 ∧ 无 plan_per_theme`）。⚠️ 未取价时穿透数记 `None` 而非 0。
 - ★ **盘中实时推荐**（`live_today.py`）：买区**带容差**（`px ≤ 上沿×1.005` 仍算「在买区·可低吸」）⇒ **必须同报实际价与上下沿**；单次快照不可当「今日结论」。
 - `--capital 0`（默认）= 不考虑本金 ⇒ `orders.rows[].w_pct` **恒为 0**，并发判据在 `budget` 块。**必须说明「按止损距离升序取前 `keep_n` 只，其余标『超并发上限·放弃』」。**
-- 出报告前 `check_freshness.py`；交付前 `present_files`；改模块后 `selftest.py`（**847 项**）+ `smoke.py --date <date>`（**32 项**）+ `gen_scripts_index.py --check`。
+- 出报告前 `check_freshness.py`；交付前 `present_files`；改模块后 `selftest.py`（**936 项**）+ `smoke.py --date <date>`（**32 项**）+ `gen_scripts_index.py --check`。
 - 计划书带「交付件溯源」块（`input_fingerprint`/`delivered_at`/`restatements`）；**重写次数 > 0 且用户已按早先那版下过单 ⇒ 以早先那版为准。**
 - ⚠️ `resolve_trade_date()` 返回元组 ⇒ 必须解包或 `[0]`。⚠️ 用「`generated_at` 早于今天」判「基准日未推进」**会被旁路** ⇒ 用**「基准日是否推进」本身**。
 - ★ `latest_trade_date()` 已在当日未收盘时回退上一交易日（09:00 跑 = 上一交易日）。★ **「基准日 ≈ 昨日」是假设**（长假后不成立）⇒ `build_live_report.py` 必须**现算 `_gap_info()`**。

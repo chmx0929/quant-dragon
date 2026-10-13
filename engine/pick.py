@@ -60,6 +60,9 @@
     reports/pick-<as_of>.html        自包含报告（本次运行）
     reports/pick-latest.html         同上，固定名（永远是最新一次运行）
     data/live/pick_<as_of>_<HHMM>.json   结构化结果（每次新文件，不覆盖）
+    reports/theme_pick_<as_of>.json  既有口径产物（下游 build_playbook/settle/smoke 读它）
+**stdout 额外打印一段 Markdown 表格**（可下单清单 + 挂单池 + 未通过 + 免责），
+供定时任务推送**原样粘贴**（2026-10-13 用户指示「推送也按这个表格格式」）。
 """
 from __future__ import annotations
 
@@ -501,6 +504,138 @@ def brief(pick: dict) -> str:
     return "\n".join(L)
 
 
+# ---------------------------------------------------------------- 推送表格（Markdown）
+#
+# ★ 2026-10-13 用户指示：「以后每次定时任务的推送也按这个表格格式推送吧」
+#   ⇒ 表格**由代码生成**、不靠人复述：定时任务把本函数输出**原样粘贴**即可，
+#     格式不会随每次汇报的口头描述漂移。列名与顺序是**对外约定**，
+#     改它们等于改推送格式 ⇒ 已由 `selftest._pick_checks()` 锁死。
+
+MD_COLS = ("标的", "题材/阶段", "现价", "买区", "止损", "止盈", "止损距离", "路径")
+MD_ORDER_COLS = ("标的", "题材", "挂单价", "止损", "止盈", "目标权重", "止损距离")
+
+#: 免责声明（**原文照抄**，不得改写）。写在表格内 ⇒ 只要推送带表格就必然带上它。
+DISCLAIMER = ("回测绝对收益含成分股前视偏差（题材当前成分中约 2.5% 的股票在回测起点后"
+              "才上市，构成可证明的前视偏差下界），不可当作实盘预期；可信的是规程本身"
+              "（价位怎么定、止损放哪、买多少、什么情况不买）。本内容不构成投资建议。")
+
+
+def _md(cells: list) -> str:
+    """一行 Markdown 表格。★ 单元格内的 `|` 必须转义，否则会**多出一列**、
+    整个表格在渲染端塌掉（这是 Markdown 表格最常见的静默坏法）。"""
+    return "| " + " | ".join(str(c).replace("|", "\\|") for c in cells) + " |"
+
+
+def _md_table(cols: tuple, rows: list[list]) -> list[str]:
+    out = [_md(list(cols)), _md(["---"] * len(cols))]
+    out += [_md(r) for r in rows]
+    return out
+
+
+def md_tables(pick: dict) -> str:
+    """把结论渲染成**可直接粘贴推送的 Markdown 表格**（定时任务推送口径）。
+
+    结构固定三块 + 免责：可下单推荐表 / 挂单池表 / 未通过统计 / 已知局限。
+    空结果**不输出残缺表格**，而是明确写「（无）」—— 空清单本身是有效结论。
+    """
+    res = pick.get("result") or {}
+    rg = pick["regime"]
+    rt = rg.get("realtime") or {}
+    overlay = rg["data_mode"] == "realtime_overlay"
+    buy = res.get("buy_recommendations") or []
+    watch = res.get("watch_only") or []
+    act = pick.get("action") or {}
+    tm = pick.get("theme_meta") or {}
+
+    L: list[str] = []
+    mode = (f"实时叠加（快照 {rt.get('n_quotes')}/{rt.get('n_universe')}，"
+            f"行情时间 {rt.get('quote_ts') or '—'}）" if overlay else "官方收盘")
+    L.append(f"**统一选股推荐** 基准日 {pick['as_of']} · 时点 {rg['moment_cn']} · "
+             f"数据模式 {mode}")
+    L.append(f"题材来源：梯队 {tm.get('ladder_date') or '—'}"
+             f"（落后 {tm.get('ladder_stale_days')} 天） ∪ 舆情 "
+             f"{tm.get('news_date') or '—'}（落后 {tm.get('news_stale_days')} 天）")
+    L.append("")
+
+    L.append(f"**一、可下单推荐（{len(buy)} 只）** —— 题材阶段 ✔ + 风险预算 ✔")
+    L.append("")
+    if buy:
+        rows = []
+        for it in buy:
+            m = it.get("metrics") or {}
+            rows.append([
+                f"{it['name']}({it['ts_code']})",
+                f"{it['theme']}·{it['theme_stage']}",
+                it["last_close"],
+                f"{it['buy_low']}~{it['buy_high']}",
+                it["stop_loss"], it["take_profit_1"],
+                f"{m.get('risk_pct')}%",
+                "低吸" if str(it.get("route", "")).startswith("低吸") else "强势股",
+            ])
+        L += _md_table(MD_COLS, rows)
+    else:
+        L.append("（无）—— 题材阶段或风险预算不满足；空清单本身是有效结论。")
+    L.append("")
+
+    pr = act.get("per_theme")
+    if act.get("orders") and pr is not None:
+        g = act["gate"]
+        o = act["orders"]
+        b = act["budget"]
+        tier_cn = {"attack": "进攻", "neutral": "中性",
+                   "defend": "防守"}.get(g.get("tier"), "?")
+        L.append(f"**二、挂单池（定稿口径：每题材 {pr} 只 · 低吸路径 · 环境档位 {tier_cn}，"
+                 f"上限 {g.get('max_pos')} 笔 / {g.get('cap_pct'):.0f}%）**")
+        L.append("")
+        if o.get("rows"):
+            rows = [[f"{r['name']}({r['ts_code']})", r["theme"], r["buy_high"],
+                     r["stop_loss"], r["take_profit_1"],
+                     f"{r['w_target_pct']}%", f"{r['risk_pct']}%"]
+                    for r in o["rows"]]
+            L += _md_table(MD_ORDER_COLS, rows)
+            L.append("")
+            L.append(f"清单 {b['n_candidates']} 只 → 按止损距离升序截断至 "
+                     f"**{b['keep_n']}** 只（超并发上限放弃 {b['drop_n']} 只）；"
+                     f"目标权重合计 **{b['keep_target_w_pct']}%** / 上限 "
+                     f"{b['cap_pct']:.0f}%"
+                     + ("。" if b.get("capital_considered")
+                        else "（默认不考虑本金：只给价位与目标权重，加 `--capital N` 出股数）。"))
+        else:
+            L.append("（空）—— 低吸路径本日无候选；「强势股/涨停身位」不在回测宇宙内，"
+                     "故不进挂单池（见上表可下单清单）。")
+        L.append("")
+
+    un = res.get("unresolved_themes") or []
+    L.append(f"**未通过**：题材阶段不符或不满足风险预算 {len(watch)} 条（明细见报告）；"
+             + (f"题材名未绑定 A 股同花顺指数 {len(un)} 个："
+                f"{'、'.join(u['theme'] for u in un)}。" if un else "题材名全部绑定成功。"))
+    if watch:
+        L.append("")
+        L.append("_未通过清单（题材 · 阶段 · 原因）_")
+        L.append("")
+        # ★ 未绑定 A 股指数的题材，其 `theme_stage` 为空 ⇒ 上游模板会渲染成
+        #   「板块处于「」」这种坏文案（阶段是空串）。这里在**渲染层**改写，
+        #   不动 theme_pick 的口径（纪律：不得为「更好看」改上游判据）。
+        un_names = {u.get("theme") for u in un if u.get("theme")}
+        rows = []
+        for it in watch[:20]:
+            th = it.get("theme") or "—"
+            st = it.get("theme_stage") or ""
+            rs = it.get("reason") or it.get("verdict") or ""
+            if not st and th in un_names:
+                st = "—"
+                rs = "题材名未绑定 A 股同花顺指数，未能判定阶段 ⇒ 不参与选股"
+            rows.append([th, st or "—", it.get("name") or "—", rs[:40]])
+        L += _md_table(("题材", "阶段", "标的", "原因"), rows)
+        if len(watch) > 20:
+            L.append(f"… 其余 {len(watch) - 20} 条见报告。")
+    L.append("")
+    L.append(f"**已知局限**：{'；'.join(CAVEATS[:2])}")
+    L.append("")
+    L.append(f"> {DISCLAIMER}")
+    return "\n".join(L)
+
+
 # ---------------------------------------------------------------- HTML 报告
 
 CSS = """
@@ -793,13 +928,17 @@ def main() -> int:
                top=args.top, with_intraday=False,
                capital=args.capital, per_theme=args.per_theme)
     print(brief(pick), file=sys.stderr)
+    # ★ 推送表格走 **stdout**（与诊断信息分离）⇒ 定时任务可「原样粘贴」。
+    #   ★ 铁律：**stdout 必须只有表格本体**，任何诊断行/路径行/空行都不得混入
+    #     —— 否则定时任务粘贴时会把诊断噪音一起推给用户（2026-10-13 实测踩坑）。
+    print(md_tables(pick), file=sys.stdout)
     paths = _write(pick, print_only=args.print_only)
     if paths["written"]:
-        print(f"\n[pick] → {paths['paths']['html']}")
-        print(f"[pick] → {paths['paths']['html_latest']}")
-        print(f"[pick] → {paths['paths']['json']}")
+        print(f"[pick] → {paths['paths']['html']}", file=sys.stderr)
+        print(f"[pick] → {paths['paths']['html_latest']}", file=sys.stderr)
+        print(f"[pick] → {paths['paths']['json']}", file=sys.stderr)
     else:
-        print("\n[pick] --print-only：未落盘")
+        print("[pick] --print-only：未落盘", file=sys.stderr)
     return 0
 
 

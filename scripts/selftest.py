@@ -4351,6 +4351,135 @@ def _pick_checks() -> None:
         "不考虑本金" in (P.build_action.__doc__ or "")
         or "不考虑本金" in (P.run.__doc__ or ""))
 
+    # ---- ★ 推送表格格式（2026-10-13 用户指示「推送也按这个表格格式」）
+    #  列名与顺序是**对外约定**：改了列就等于改了推送格式，必须显式改这里。
+    chk("★推送表格·列名与顺序锁死（改列 = 改对外格式，必须同时改此断言）",
+        P.MD_COLS == ("标的", "题材/阶段", "现价", "买区", "止损", "止盈",
+                      "止损距离", "路径")
+        and P.MD_ORDER_COLS == ("标的", "题材", "挂单价", "止损", "止盈",
+                                "目标权重", "止损距离"),
+        f"{P.MD_COLS} / {P.MD_ORDER_COLS}")
+    chk("★推送表格·免责声明原文照抄（表格内必然带上，不靠人复述）",
+        "不构成投资建议" in P.DISCLAIMER
+        and "前视偏差" in P.DISCLAIMER
+        and P.DISCLAIMER.count("。") >= 2,
+        P.DISCLAIMER[:30])
+
+    # 用一份**构造好的** pick 走全流程（离线、不联网）：空结果与有结果都要能渲染
+    _pick = {
+        "as_of": "20261013", "generated_at": "2026-10-13T14:41:00+08:00",
+        "regime": {"moment": "intraday", "moment_cn": "盘中", "trading_day": True,
+                   "today": "20261013", "data_mode": "realtime_overlay",
+                   "overlay_requested": True,
+                   "realtime": {"enabled": True, "n_quotes": 5574,
+                                "n_universe": 5574, "quote_ts": "20261013144118"}},
+        "theme_meta": {"ladder_date": "20261012", "ladder_stale_days": 1,
+                       "news_date": "20261013", "news_stale_days": 0},
+        "themes": ["AI视频"], "caveats": P.CAVEATS,
+        "result": {
+            "themes": {"AI视频": {"stage_cn": "发酵期", "buy_allowed": True,
+                                  "metrics": {}}},
+            "buy_recommendations": [
+                {"ts_code": "603466.SH", "name": "风语筑", "theme": "AI视频",
+                 "theme_stage": "发酵期", "route": "强势股(含涨停身位)",
+                 "last_close": 13.57, "buy_low": 13.71, "buy_high": 14.11,
+                 "stop_loss": 11.88, "take_profit_1": 15.84,
+                 "metrics": {"risk_pct": 14.59}},
+                {"ts_code": "600977.SH", "name": "中国电影", "theme": "AI视频",
+                 "theme_stage": "发酵期", "route": "低吸(未涨停放量)",
+                 "last_close": 14.41, "buy_low": 14.17, "buy_high": 14.48,
+                 "stop_loss": 11.59, "take_profit_1": 17.06,
+                 "metrics": {"risk_pct": 19.09}},
+            ],
+            "watch_only": [
+                {"theme": "智能电网", "theme_stage": "分歧期",
+                 "name": "中国西电", "reason": "板块处于「分歧期」，不属于适合买入的阶段"},
+                # ★ 未绑定 A 股指数 ⇒ theme_stage 为空串：上游模板会渲染成
+                #   「板块处于「」」的坏文案，渲染层必须改写（2026-10-13 实测）
+                {"theme": "电子商务", "theme_stage": "",
+                 "name": None, "reason": "板块处于「」，不属于适合买入的阶段"},
+            ],
+            "unresolved_themes": [{"theme": "电子商务", "reason": "A 股无同名指数"}],
+        },
+        "action": {
+            "per_theme": 1,
+            "gate": {"tier": "defend", "max_pos": 10, "cap_pct": 50.0},
+            "orders": {"rows": [{"name": "中国电影", "ts_code": "600977.SH",
+                                 "theme": "AI视频", "buy_high": 14.48,
+                                 "stop_loss": 11.59, "take_profit_1": 17.06,
+                                 "w_target_pct": 5.0, "risk_pct": 19.09}]},
+            "budget": {"n_candidates": 1, "keep_n": 1, "drop_n": 0,
+                       "keep_target_w_pct": 5.0, "cap_pct": 50.0,
+                       "capital_considered": False},
+        },
+    }
+    _md = P.md_tables(_pick)
+    _lines = [ln for ln in _md.splitlines() if ln.startswith("|")]
+    # 按「连续 `|` 行块」切分 ⇒ 每块 = 一张表。判据三条：
+    #   ① 表数 ≥ 2（可下单表 + 挂单池表，少一张说明渲染逻辑断了）；
+    #   ② 每张表**内部**竖线数唯一（不齐则整张表在渲染端塌掉）；
+    #   ③ 每张表 ≥ 3 行（表头 + 分隔行 + 至少一行数据，否则是残缺表）。
+    # 注：**不得**断言「全集竖线数只有两个取值」——未通过清单表列数不同，
+    #     三类表天然三个取值（2026-10-13 首版断言即因此误报）。
+    # ★ 切块必须用**原始行**（含空行分隔符）—— 若用已过滤的 `_lines`，
+    #   三张表会因中间空行被滤掉而粘连成一块，导致误报（2026-10-13 踩坑）。
+    _blocks, _cur = [], []
+    for _ln in _md.splitlines():
+        if _ln.startswith("|"):
+            _cur.append(_ln)
+        else:
+            if _cur:
+                _blocks.append(_cur)
+            _cur = []
+    if _cur:
+        _blocks.append(_cur)
+    _bad = [sorted({ln.count("|") for ln in b}) for b in _blocks
+            if len({ln.count("|") for ln in b}) != 1]
+    chk("★推送表格·每张表内竖线数一致（不齐则整张表在渲染端塌掉）",
+        len(_blocks) >= 2 and not _bad and all(len(b) >= 3 for b in _blocks),
+        f"表数={len(_blocks)} 各表竖线数={[b[0].count('|') for b in _blocks]} "
+        f"不齐={_bad} 行数={[len(b) for b in _blocks]}")
+    chk("★推送表格·表头列名与约定一致且按序出现",
+        all(("| " + " | ".join(cols) + " |") in _md
+            for cols in (P.MD_COLS, P.MD_ORDER_COLS)),
+        f"表头数={len([ln for ln in _lines if '---' not in ln])}")
+    chk("★推送表格·每个可下单标的都必须出现在表里（不得漏行）",
+        all(f"{it['name']}({it['ts_code']})" in _md
+            for it in _pick["result"]["buy_recommendations"]))
+    chk("★推送表格·空结果不输出残缺表格，而是明写「（无）」",
+        "（无）" in P.md_tables({**_pick, "result": {**_pick["result"],
+                                                "buy_recommendations": []}}))
+    chk("★推送表格·免责声明与「未绑定题材」事实都在推送正文里",
+        P.DISCLAIMER in _md and "电子商务" in _md)
+    chk("★推送表格·未绑定题材不得渲染出空阶段坏文案（「板块处于「」」）",
+        "板块处于「」" not in _md and "未能判定阶段" in _md)
+
+    # ---- ★ stdout 纯度：定时任务是**原样粘贴 stdout**，所以除表格本体外
+    #   任何 print 都必须显式 `file=sys.stderr`。扫**整个模块**（不只 main：
+    #   `_write()` 内部的 print 同样会打到 stdout）。用 AST 查（不用 grep：
+    #   行尾截断会造假发现），可证伪 —— 插一个裸 print 立刻变红。
+    import ast as _ast
+    with open(P.__file__, encoding="utf-8") as _f:
+        _src = _f.read()
+    _tree = _ast.parse(_src)
+    _stray = []
+    for _n in _ast.walk(_tree):
+        if not (isinstance(_n, _ast.Call)
+                and getattr(_n.func, "id", "") == "print"):
+            continue
+        _kw = {k.arg: k.value for k in _n.keywords}
+        _err = (isinstance(_kw.get("file"), _ast.Attribute)
+                and _kw["file"].attr == "stderr")
+        _table = any(isinstance(a, _ast.Call)
+                     and getattr(a.func, "id", "") == "md_tables"
+                     for a in _n.args)
+        if not _err and not _table:
+            _stray.append(_n.lineno)
+    chk("★推送表格·除表格本体外模块内不得输出到 stdout（保证「原样粘贴」干净）",
+        any(isinstance(n, _ast.FunctionDef) and n.name == "main"
+            for n in _tree.body) and not _stray,
+        f"污染行号={_stray}")
+
 
 def _short_horizon_checks() -> None:
     import unittest
