@@ -53,7 +53,6 @@ from __future__ import annotations
 
 import json
 import sys
-from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -65,11 +64,9 @@ from quant.news.sentiment import (  # noqa: E402
     POLICY_CONTEXT,
     POLICY_HINT,
     POLICY_SETTLED,
-    POLICY_TOOLS,
     STRONG_POSITIVE,
     _NOT_SETTLED,
     label_policy_tools,
-    score,
 )
 
 # ---------------- 领域词典：语义标签 -> (同花顺题材名, 触发词元组) ----------------

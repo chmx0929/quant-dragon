@@ -405,8 +405,8 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
                          f"因命中强政策信号（{tm.get('news_strong',0)} 条）予以放行 —— "
                          f"这是**未经验证的激进路径**，仓位与止损须更严格")
         elif st.buy_allowed and route.startswith("消息-弱信号") and not has_limit:
-            gate_note = (f"⚠ 弱信号政策题材但当日无涨停（缺资金确认），"
-                         f"按 fail-closed 规则降级为观望")
+            gate_note = ("⚠ 弱信号政策题材但当日无涨停（缺资金确认），"
+                         "按 fail-closed 规则降级为观望")
         elif st.buy_allowed and route.startswith("消息") and has_limit:
             gate_note = (f"✔ 政策题材 + 涨停确认（当日 {st.metrics.get('limit_count')} 家），"
                          f"走「消息 + 量价双确认」路径")

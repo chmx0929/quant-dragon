@@ -436,7 +436,7 @@ def brief(pick: dict) -> str:
         L.append(f"· 实时快照：{rt.get('n_quotes')}/{rt.get('n_universe')} 只，"
                  f"行情时间 {rt.get('quote_ts') or '—'}（上一交易日 {rt.get('prev_date')}）")
     else:
-        L.append(f"· 数据口径：官方收盘数据（叠加层未启用）")
+        L.append("· 数据口径：官方收盘数据（叠加层未启用）")
     tm = pick.get("theme_meta") or {}
     if tm:
         L.append(f"· 题材来源：梯队 {tm.get('ladder_date') or '—'}"

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>项目整理与巡检报告 · 2026-10-13</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --ink:#1a1d21; --muted:#6b7280;
+    --line:#e4e7eb; --red:#c0392b; --green:#1e8e5a; --amber:#b7791f;
+    --blue:#2b6cb0; --chip:#eef1f5;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px 18px 60px;background:var(--bg);color:var(--ink);
+       font:15px/1.65 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1080px;margin:0 auto}
+  h1{font-size:26px;margin:0 0 6px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:22px}
+  h2{font-size:19px;margin:32px 0 10px;padding-bottom:7px;border-bottom:2px solid var(--line)}
+  h3{font-size:16px;margin:20px 0 8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;
+        padding:16px 18px;margin:12px 0}
+  .kpis{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0 6px}
+  .kpi{flex:1 1 160px;background:var(--card);border:1px solid var(--line);
+       border-radius:10px;padding:14px 16px}
+  .kpi .n{font-size:24px;font-weight:700;line-height:1.2}
+  .kpi .l{font-size:12px;color:var(--muted);margin-top:4px}
+  .c-red{color:var(--red)} .c-green{color:var(--green)} .c-amber{color:var(--amber)}
+  .c-blue{color:var(--blue)}
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13.5px}
+  th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+  th{background:#f0f2f5;font-weight:600;white-space:nowrap}
+  td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  code{background:var(--chip);padding:1px 5px;border-radius:4px;
+       font:12.5px/1.5 Consolas,"Courier New",monospace}
+  .pill{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;
+        font-weight:600;border:1px solid transparent}
+  .p-ok{background:#e6f4ec;color:var(--green);border-color:#bfe3ce}
+  .p-bad{background:#fdecea;color:var(--red);border-color:#f5c6c0}
+  .p-warn{background:#fdf4e3;color:var(--amber);border-color:#f0dcb0}
+  .p-info{background:#e8f0fa;color:var(--blue);border-color:#c3d8f0}
+  .note{background:#fbfbfc;border-left:3px solid var(--blue);padding:10px 14px;
+        margin:12px 0;font-size:13.5px;color:#33383e;border-radius:0 6px 6px 0}
+  ul{margin:8px 0;padding-left:22px} li{margin:4px 0}
+  .foot{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);
+        color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>项目整理与巡检报告</h1>
+<div class="sub">quant-dragon · 扫描与整理日期 2026-10-13 · 范围：仓库全量（排除 <code>.git/</code>、<code>__pycache__/</code>）</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="n c-green">809 MB</div><div class="l">已释放空间</div></div>
+  <div class="kpi"><div class="n">2.1G → 1.3G</div><div class="l">项目总体积</div></div>
+  <div class="kpi"><div class="n">7</div><div class="l">已修代码问题</div></div>
+  <div class="kpi"><div class="n c-blue">0</div><div class="l">真实 bug（未定义名）</div></div>
+  <div class="kpi"><div class="n c-amber">2</div><div class="l">待你决策的清理项</div></div>
+</div>
+
+<h2>一、结论摘要</h2>
+<div class="card">
+<ul>
+  <li><b>可以放心删的都删了</b>：全部为 <code>.gitignore</code> 覆盖的「可重建派生物」，删除后 <code>selftest 936/936</code>、<code>smoke 32/32</code>、<code>engine.pick</code> 实跑结论逐字不变。</li>
+  <li><b>没有发现真 bug</b>：全仓 <code>pyflakes</code> 68 条告警<b>全部是代码卫生问题</b>（未使用导入/变量、多余的 <code>f</code> 前缀），<b>零 <code>undefined name</code></b>、零裸 <code>except</code>、零静默吞异常、零硬编码绝对路径。</li>
+  <li><b>README 的 3 个「死链」全部是误报</b>：一个是按需生成的机制文件，另两个 README 本身就写着「未做」——属<b>真实的待办</b>，不是文档错误。</li>
+  <li><b>有 2 项体积大但不宜擅自删</b>（<code>news/backfill</code> 438M、<code>daily</code> 49M）：它们是回测/复现的证据链，删了会破坏可复现性，且重建要消耗 API 配额。</li>
+</ul>
+</div>
+
+<h2>二、已执行的清理（809 MB）</h2>
+<table>
+<thead><tr><th>类别</th><th>数量</th><th class="num">释放</th><th>删除依据</th></tr></thead>
+<tbody>
+<tr><td>回测行情缓存旧快照<br><code>marketx_*.pkl</code> / <code>limits_*.pkl</code></td><td>6 个</td><td class="num">795.4 MB</td><td>本项目自带工具 <code>scripts/prune_cache.py</code> 的 dry-run 计划；同族保留最新 1 份</td></tr>
+<tr><td>换种子确定性验证副本<br><code>plan_g_*_z&lt;hex&gt;.pkl</code></td><td>13 个</td><td class="num">9.1 MB</td><td>2026-10-01 跑「<code>PYTHONHASHSEED</code> 两跑逐位一致」时的副本，14 份字节数完全相同，验证早已完成</td></tr>
+<tr><td>历史调试日志<br><code>logs/**/*.log</code></td><td>87 项</td><td class="num">1.3 MB</td><td><code>.gitignore</code> 覆盖；保留当日在用的日志</td></tr>
+<tr><td><code>__pycache__</code> / <code>*.pyc</code></td><td>12 目录 / 65 文件</td><td class="num">—</td><td>纯字节码缓存，随 import 自动重建</td></tr>
+<tr><td>审计临时日志<br><code>artifacts/*.log</code></td><td>20 个</td><td class="num">0.4 MB</td><td><code>prune_cache.py --artifacts</code>；<code>artifacts/</code> 整体在 <code>.gitignore</code> 内</td></tr>
+<tr><td><code>data/backtest</code> 中间产物<br><code>_ab_pt*_mp*</code>、<code>diag_seed*</code>、<code>_news_cache/</code></td><td>53 项</td><td class="num">2.8 MB</td><td>逐文件过 <code>git check-ignore</code> 判定，全部为 <code>.gitignore</code> 明确列出的可重建产物</td></tr>
+</tbody>
+</table>
+<div class="note">
+<b>为什么这些删了安全：</b>每一条都同时满足「<code>.gitignore</code> 已覆盖」+「可由脚本重建」+「删除后回归闸门全绿」。
+删除前后实测：<code>selftest</code> 936/936 → 936/936，<code>smoke --date 20261012</code> 32/32 → 32/32，
+<code>engine.pick</code> 可下单清单（吉华集团、祥和实业）与挂单池（祥和实业 3.34%）逐字不变。
+</div>
+
+<h2>三、明确禁删（本次一律未动）</h2>
+<table>
+<thead><tr><th>文件 / 目录</th><th>禁删理由</th></tr></thead>
+<tbody>
+<tr><td><code>reports/theme_pick_*.json</code>、<code>playbook_*.json</code> 及 <code>*.fingerprint</code></td><td>项目纪律 24：已入库的核心结论产物，<b>连同 sidecar 一律不得删</b></td></tr>
+<tr><td><code>reports/*.pre-rerun.bak</code>（5 个）</td><td>项目纪律 21：「别顺手清掉 <code>*.pre-rerun.bak.json</code>」——它们是重跑前的对照版本</td></tr>
+<tr><td><code>data/news/news_*.jsonl</code> + <code>.fingerprint</code></td><td>实盘快讯原始数据，冻结机制的事实源</td></tr>
+<tr><td><code>data/news/news_2026-09-30.pre-rerun.bak.jsonl</code></td><td>同上，纪律 21 点名保留</td></tr>
+<tr><td><code>.archive/20260930/</code></td><td>有意的归档目录；<code>gen_scripts_index.py</code> 的 <code>SKIP_DIRS</code> 显式排除它＝设计如此，不是垃圾</td></tr>
+<tr><td><code>.pd-team*/</code>（14 个文件已入库）</td><td>专家团会诊的证据链，被 4 个脚本与 1 份已交付报告引用</td></tr>
+<tr><td><code>data/backtest/cache/portfolio_themes_40.pkl</code> + <code>.vintage</code></td><td>带时点标记的成分快照缓存（纪律 16）——删 sidecar 会让跨轮比较失去对齐基准</td></tr>
+<tr><td><code>data/backtest/cache/plan_g_6.0_6.0_*.pkl</code></td><td>定稿几何（<code>6.0/6.0/120</code>）的回测缓存，主链路复用</td></tr>
+</tbody>
+</table>
+
+<h2>四、待你决策（体积大，未擅自删）</h2>
+<table>
+<thead><tr><th>项目</th><th class="num">体积</th><th>现状</th><th>删掉的代价</th></tr></thead>
+<tbody>
+<tr><td><code>data/news/backfill/</code></td><td class="num">438 MB<br>666 文件</td><td>2025-10 ~ 2026-09 的历史消息回补，供消息驱动回测使用</td><td>破坏「消息驱动增量」结论的可复现性；重建需重跑 <code>scripts/backfill_news.py</code> 并消耗 tushare 配额（<b>有积分成本</b>）</td></tr>
+<tr><td><code>data/daily/*.json</code></td><td class="num">49 MB</td><td>个股日线缓存（<code>.gitignore</code> 已忽略）</td><td>无实质代价：随手一跑即重建。若要删，这是<b>最安全的一个</b></td></tr>
+</tbody>
+</table>
+<div class="note">
+若确认要删，建议只删 <code>data/daily/*.json</code>（49 MB，零成本可重建）；
+<code>backfill</code> 建议保留，除非你确定近期不再复跑消息驱动回测。
+</div>
+
+<h2>五、代码问题与修复（7 处）</h2>
+<table>
+<thead><tr><th>位置</th><th>问题</th><th>处理</th></tr></thead>
+<tbody>
+<tr><td><code>engine/pick.py:439</code></td><td>f-string 无占位符（多余的 <code>f</code> 前缀）</td><td><span class="pill p-ok">已修</span></td></tr>
+<tr><td><code>engine/theme_pick.py:408</code></td><td>同上</td><td><span class="pill p-ok">已修</span></td></tr>
+<tr><td><code>quant/news/theme_map.py:56</code></td><td><code>from collections import defaultdict</code> 未使用</td><td><span class="pill p-ok">已修</span></td></tr>
+<tr><td><code>quant/news/theme_map.py:63</code></td><td>导入 <code>POLICY_TOOLS</code>、<code>score</code> 未使用（已核对外部无人从本模块取用，非 re-export）</td><td><span class="pill p-ok">已修</span></td></tr>
+<tr><td><code>quant/ths_concept/resolve.py:23</code></td><td>导入 <code>A_SHARE_SUFFIX</code> 未使用</td><td><span class="pill p-ok">已修</span></td></tr>
+<tr><td><code>quant/ths_concept/registry.py:33</code></td><td>导入 <code>IndexRow</code> 未使用</td><td><span class="pill p-ok">已修</span></td></tr>
+<tr><td><code>quant/limit_up/zhongjun_scan.py:30</code></td><td><code>find_ths_index</code> / <code>members_of</code> 未使用</td><td><span class="pill p-info">保留</span> 该行原有 <code># noqa: E402,F401</code>，是<b>作者有意豁免</b>，不应擅动</td></tr>
+</tbody>
+</table>
+<div class="note">
+修复后核心包（<code>config/ datahub/ quant/ engine/ tests/</code>）的 pyflakes 输出<b>只剩上述 2 条有意豁免</b>。
+改动后 <code>selftest 936/936</code>、<code>smoke 32/32</code>、<code>engine.pick</code> 实跑与改前逐字一致。
+</div>
+
+<h2>六、优化建议（按优先级）</h2>
+
+<h3>P1 — 建议尽快做</h3>
+<table>
+<thead><tr><th>项</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><b>把 pyflakes 接入必跑闸门</b></td><td>全仓仍有 <b>59 条</b>卫生告警积压在 <code>scripts/</code>（多为一次性审计报告生成脚本的未使用变量/导入）。目前<b>没有任何闸门看着它</b> ⇒ 只会越积越多。建议在 <code>selftest</code> 里加一条断言：核心包 pyflakes 必须为 0（<code>scripts/</code> 可先豁免），并在 <code>scripts/README.md</code> 记明豁免清单。</td></tr>
+<tr><td><b>补 <code>.gitignore</code> 的备份文件规则</b></td><td>现有规则是 <code>*.pre-*.json</code>，但漏了 <code>.html.pre-rerun.bak</code> 与 <code>.fingerprint.pre-rerun.bak</code> 两种形态 ⇒ 它们会被 <code>git add .</code> 带进版本库。建议补 <code>*.pre-rerun.bak*</code>。</td></tr>
+<tr><td><b>P1-1 策略失效监控（README 记录未做）</b></td><td>分年收益 2024 <b>+67.76%</b> → 2025 <b>+37.48%</b> → 2026 <b>+7.54%</b>，而同源网格第一名 2026 年已回吐 <b>−19.63%</b>。日报只回答「今天买什么」，<b>不回答「策略还灵不灵」</b>。这是当前最大的盲区。</td></tr>
+</tbody>
+</table>
+
+<h3>P2 — 建议做</h3>
+<table>
+<thead><tr><th>项</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>config/</code>、<code>engine/</code> 缺 <code>__init__.py</code></td><td>二者靠 PEP 420 隐式命名空间包工作，与 <code>quant/</code>、<code>datahub/</code>（有 <code>__init__.py</code>）风格不一致。当前功能正常，但在打包、静态分析或某些工具链下会出问题。建议补齐（低风险）。</td></tr>
+<tr><td><code>build_playbook.py:606</code> 死变量</td><td><code>env, ld, ov, pv = g["env"], g["ladder"], ...</code> 赋了不用。但它<b>兼作隐式 KeyError 校验</b>（缺 <code>ladder.today</code> 会抛错）⇒ 直接删会<b>静默移除一层防御</b>。建议改成显式断言而非删除。</td></tr>
+<tr><td><code>data/levels/</code> 已停更</td><td>只有 2026-09-29 一期。<code>quant/screen/levels.py</code> 仍可单独产出，但<b>主链路 <code>engine.pick</code> 不再写它</b>（pick 内部现算）。建议在 README 标注「历史残留、非主链路」，避免后来者误以为它每日更新。</td></tr>
+</tbody>
+</table>
+
+<h3>P3 — 可选</h3>
+<table>
+<thead><tr><th>项</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>scripts/</code> 59 条卫生告警</td><td>集中在 <code>build_expert_advice_r*_report.py</code> 等一次性审计报告生成器，属历史快照，改动收益低。可随下次触及该文件时顺手清。</td></tr>
+<tr><td><code>README.md</code> 体积 211 KB</td><td>已相当长。可考虑把「历次审计记录」章节下沉到 <code>.workbuddy/memory/FINDINGS.md</code> 或独立文档，保留顶层索引。</td></tr>
+<tr><td><code>data/backtest/</code> 顶层仍有 51 个已入库结果 JSON</td><td>多数是回测结论，有溯源价值。若嫌乱，可考虑按研究批次归到子目录（需同步改脚本里的路径常量，非必要不折腾）。</td></tr>
+</tbody>
+</table>
+
+<h2>七、已确认「不是问题」的疑点</h2>
+<table>
+<thead><tr><th>初看像问题</th><th>核查结论</th></tr></thead>
+<tbody>
+<tr><td>根目录有 7 个 0 字节文件</td><td>全是包标识 <code>__init__.py</code>，正常</td></tr>
+<tr><td>README 引用 <code>data/live/ALERTS.md</code> 但文件不存在</td><td>该文件由 <code>daily_guard.py</code> <b>按需生成</b>；当前 <code>ALERT_NEEDED=0</code> ⇒ 未生成即正常</td></tr>
+<tr><td>README 引用 <code>quant/backtest/common.py</code>、<code>scripts/strategy_health.py</code> 不存在</td><td>README 原文写着「<b>待办</b>」「<b>未做</b>」⇒ 是计划，非死链</td></tr>
+<tr><td><code>4 个文件</code> import 了「不存在的模块 <code>config</code>/<code>engine</code>」</td><td>误报：这两个包用 PEP 420 隐式命名空间包（见 P2 第 1 条）</td></tr>
+<tr><td>3 处 <code>except:</code> 命中</td><td>全部是<b>注释与 HTML 字符串</b>里的文字，不是真实代码 ⇒ 实际零裸 except</td></tr>
+<tr><td><code>data/freeze/conflicts.jsonl</code> 有 11 条 refused/forced</td><td>是冻结机制<b>正常工作</b>的审计痕迹（跨日重写被拒 + 一次经用户同意的 <code>--force-refreeze</code>），保留</td></tr>
+</tbody>
+</table>
+
+<h2>八、方法与局限</h2>
+<div class="card">
+<ul>
+  <li><b>扫描方法</b>：目录体积统计 → <code>.gitignore</code> 与 <code>git check-ignore</code> 双判「是否可重建」→ 逐项 <code>grep</code>/AST 查引用（项目纪律 24：删前必查引用）→ 删除 → <b>重跑全部回归闸门</b>。</li>
+  <li><b>已知局限</b>：① 本文的「可安全删」判据是「<code>.gitignore</code> 覆盖 + 可重建 + 回归全绿」，<b>不含</b>「你主观上是否还需要某个中间结果」；② 体积统计基于 <code>du</code>，与 <code>git</code> 对象大小不同；③ 该报告的体积数字是<b>扫描时点快照</b>，后续运行会变化；④ pyflakes 只能发现<b>静态</b>问题，无法覆盖逻辑错误与运行时行为 —— 逻辑正确性由 <code>selftest</code>(936)/<code>smoke</code>(32) 与 <code>daily_guard</code> 负责。</li>
+</ul>
+</div>
+
+<div class="foot">
+生成于 2026-10-13 · 本次未修改任何选股口径、几何参数或冻结产物 · 所有删除项均已通过回归闸门验证
+</div>
+
+</div>
+</body>
+</html>

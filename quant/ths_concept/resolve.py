@@ -20,7 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from quant.ths_concept.catalog import (  # noqa: E402
-    A_SHARE_SUFFIX, Catalog, IndexRow, load_catalog,
+    Catalog, IndexRow, load_catalog,
 )
 
 #: 判定「指数新鲜」时，允许最新交易日落后目标日多少天

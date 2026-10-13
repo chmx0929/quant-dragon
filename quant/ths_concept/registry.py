@@ -30,7 +30,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 
-from quant.ths_concept.catalog import Catalog, IndexRow, load_catalog
+from quant.ths_concept.catalog import Catalog, load_catalog
 
 #: 建全量索引时的概念数上限（防止一次打爆 API 配额）
 DEFAULT_BUILD_LIMIT = 400
