@@ -59,8 +59,8 @@
 
 **F 闸门/运维**
 39. `--date` 不许硬编码；出报告前过新鲜度门（`resolve_trade_date()`，不过则退 3）。修法顺序：`limit_up.engine` → `pick` → `build_playbook`。⚠️ 它返回**元组** ⇒ 要解包或 `[0]`。
-40. 无人值守任务必须有心跳与失败告警：`scripts/daily_guard.py`（`--begin`/`--step ok|fail|skip`/`--check`，退 1 = 需告警）；**软依赖失败记 `skip` 不记 `fail`**。`--check` 有盲区 ⇒ 看门狗 `--watchdog`（自动化 `5ad33aa8`）。Agent Mail 邮箱**未开通** ⇒ 回复即告警通道。
-41. 闸门三必查：输入范围（`SKIP_DIRS` 漏 `artifacts/` ⇒ 假红）、可证伪（要真去试）、封条有无读取方。「缺失 vs 取 0」一律 **`is None`**，不得 `x or 默认值`。
+40. 无人值守任务必须有心跳与失败告警：`scripts/daily_guard.py`（`--begin`/`--step ok|fail|skip`/`--check`，退 1 = 需告警）；**软依赖失败记 `skip` 不记 `fail`**。`--check` 有盲区（主流水线整体没跑就没人调用它）⇒ 看门狗 `--watchdog`（自动化 `6cd65db2`；★ 原 `5ad33aa8` 于 2026-10-14 11:04 后从调度里**消失**，10-15 00:1x 重建，记录见 `.workbuddy/memory/watchdog_log.md`）。Agent Mail 邮箱**未开通** ⇒ 回复即告警通道。
+41. 闸门三必查：输入范围（`SKIP_DIRS` 漏 `artifacts/` ⇒ 假红）、可证伪（要真去试）、封条有无读取方。「缺失 vs 取 0」一律 **`is None`**，不得 `x or 默认值`（★ 实例：`env_gate` 涨停环比曾用 `.get(x, 0)` ⇒ 基准日梯队缺失时写出「63 → 0 家」假事实；2026-10-15 改为如实交代，**判档语义刻意不动**）。
 42. 环境/基准判据缺数据必须 fail-closed（`env_missing` + `ENV_STALE_MAX_DAYS=15`）。`gate.checks` 条目数变化即判据集变了。
 43. 交易日历窗口起点不得硬编码年份（跨年**静默返回固定旧日期**）；窗口须随 `--date` 移动并断言 `<today` 且 `>=today-15d`。**豁免必须写成清单**。
 44. 机械生成物必须接入必跑闸门；改完代码必须重跑 `scripts/gen_scripts_index.py`（`--check` 已并入 `daily_guard` 判据 E）。生成物头部别放「生成日」。
@@ -87,7 +87,7 @@
 - 计划书带「交付件溯源」块；**重写次数 > 0 且用户已按早先那版下过单 ⇒ 以早先那版为准**。
 - 用「`generated_at` 早于今天」判「基准日未推进」**会被旁路** ⇒ 用「基准日是否推进」本身。★「基准日 ≈ 昨日」是假设（长假后不成立）⇒ 必须**现算 `_gap_info()`**。
 - 出报告前 `check_freshness.py`；交付前 `present_files`；改模块后 `selftest.py` + `smoke.py --date <date>` + `gen_scripts_index.py --check`。
-- ★ **定时任务**：主流水线 `e4f5a7e4`（每交易日 09:00，必跑步骤 `limit_up/pick/playbook/settle/snapshot/smoke`）；看门狗 `5ad33aa8`（11:00，只读）。
+- ★ **定时任务**：主流水线 `e4f5a7e4`（每交易日 09:00，必跑步骤 `limit_up/pick/playbook/settle/snapshot/smoke`）；看门狗 `6cd65db2`（11:00，只读）。
 
 ## 4. 已作废 / 已被取代
 - `scripts/nowcast_intraday.py`（盘中梯队预览）与 `scripts/live_today.py` → `build_live_report.py`：**已被 `engine.pick` 实时叠加层取代，不再作为推荐出口**。细节见 `FINDINGS.md §H`。

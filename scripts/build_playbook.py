@@ -199,13 +199,30 @@ def env_gate(env: dict, ladder: dict, gap: int | None) -> dict:
     add("长假休市 ≥ 5 天", long_holiday,
         f"距下一交易日休市 {gap} 天" if gap is not None else "交易日历不可用")
 
-    n_t, n_p = ov.get("total_limit_up", 0), pv.get("total_limit_up", 0)
+    # ★ 2026-10-15：「缺失」不得当成「取 0」（纪律 41④）。
+    #   此前 `ov.get("total_limit_up", 0)` —— 当 `ladder_<基准日>.json` **不存在**时，
+    #   今日家数被静默当成 0 ⇒ `n_t < n_p` 恒真 ⇒ **必然**命中「环比减少」，
+    #   报告里会写出 `63 → 0 家` 这种读起来像「市场今天没有涨停」的**假事实**。
+    #   ⚠️ 判档语义**刻意保持不变**（取不到仍按「不宜进攻」处理，方向是 fail-safe ——
+    #      改成「不命中」会让缺失时反而升到进攻档 = fail-open）。本处只让 detail 如实交代。
+    n_t_raw, n_p_raw = ov.get("total_limit_up"), pv.get("total_limit_up")
+    n_t = 0 if n_t_raw is None else int(n_t_raw)
+    n_p = 0 if n_p_raw is None else int(n_p_raw)
     shrinking = bool(n_p) and n_t < n_p
-    add("涨停家数环比减少", shrinking, f"{n_p} → {n_t} 家")
+    if n_t_raw is None:
+        det = (f"{n_p} → 取不到（当日梯队概览缺失）"
+               "⇒ 按「不宜进攻」处理（注意：这不是「0 家涨停」）")
+    elif n_p_raw is None:
+        det = f"取不到 → {n_t} 家（上一期缺失 ⇒ 不作环比判断）"
+    else:
+        det = f"{n_p} → {n_t} 家"
+    add("涨停家数环比减少", shrinking, det)
 
-    mx = ov.get("max_boards", 0)
+    mx_raw = ov.get("max_boards")
+    mx = 0 if mx_raw is None else int(mx_raw)
     climax = mx >= 6
-    add("最高板 ≥ 6（情绪高位）", climax, f"最高 {mx} 板")
+    add("最高板 ≥ 6（情绪高位）", climax,
+        f"最高 {mx} 板" if mx_raw is not None else "取不到（当日梯队概览缺失）")
 
     if env_missing or bear or long_holiday:
         tier = "defend"
