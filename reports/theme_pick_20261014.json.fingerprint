@@ -1,9 +1,9 @@
 {
   "label": "theme_pick",
   "artifact": "theme_pick_20261014.json",
-  "sha1": "b20ee64860d63d960310bc577d45645a01f10e85",
-  "bytes": 87549,
-  "written_at": "2026-10-14T14:13:11",
+  "sha1": "de2c06d05847e6bc4b19c104ebc681d67a236b5b",
+  "bytes": 87707,
+  "written_at": "2026-10-14T14:38:19",
   "first_written_at": "2026-10-14T09:29:08",
-  "restatements": 9
+  "restatements": 10
 }
