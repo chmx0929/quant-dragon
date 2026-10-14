@@ -4480,6 +4480,65 @@ def _pick_checks() -> None:
             for n in _tree.body) and not _stray,
         f"污染行号={_stray}")
 
+    # ---- ★ 舆情新鲜度（2026-10-14 修复：当日舆情缺失时**不再静默回退**）
+    #   根因：每日 09:00 的定时任务跑的是 `--date <基准日>`（= 最近*完成*交易日 = 昨天）
+    #   ⇒ **今天的舆情从来没被抓过**；而 `resolve_themes()` 的注释假设「当日舆情是有的」
+    #   ⇒ 盘中跑 `engine.pick`（as_of = 今天）时会静默用上一期舆情。
+    chk("★舆情新鲜度·news_paths 同时认 ISO 与 8 位命名（防误判缺失后重复抓）",
+        {p.name for p in P.news_paths("20261014")}
+        == {"news_2026-10-14.jsonl", "news_20261014.jsonl"},
+        [p.name for p in P.news_paths("20261014")])
+
+    _n_hist = P.ensure_today_news("20200101", fetch=True)
+    chk("★舆情新鲜度·非当日一律不抓取（历史回跑必须可复现）",
+        _n_hist["mode"] == "skip" and _n_hist["fetched"] is False
+        and _n_hist["needed"] is False, _n_hist)
+
+    # 把「当日舆情是否存在」变成可控量 —— 不依赖环境里今天恰好有没有真文件
+    _today = P.realtime.today_str()
+    _orig_has = P.has_news
+    try:
+        P.has_news = lambda _d: True
+        _n_already = P.ensure_today_news(_today, fetch=True)
+        chk("★舆情新鲜度·当日已有舆情 ⇒ mode=already 且不抓取",
+            _n_already["mode"] == "already" and _n_already["fetched"] is False
+            and _n_already["needed"] is False, _n_already)
+        P.has_news = lambda _d: False
+        _n_off = P.ensure_today_news(_today, fetch=False)
+        chk("★舆情新鲜度·当日缺失且禁用补抓 ⇒ needed=True / ok=False（不谎报成功）",
+            _n_off["needed"] is True and _n_off["ok"] is False
+            and _n_off["mode"] == "disabled", _n_off)
+    finally:
+        P.has_news = _orig_has
+
+    # ★ 接线断言：`run()` 里 `ensure_today_news()` 必须**在** `resolve_themes()` **之前** ——
+    #   反了就等于没修（resolve_themes 内部早按旧文件静默回退过了）。
+    _fn_run = next((n for n in _ast.walk(_tree)
+                    if isinstance(n, _ast.FunctionDef) and n.name == "run"), None)
+    _ln_ensure = _ln_resolve = None
+    for _c in _ast.walk(_fn_run) if _fn_run is not None else []:
+        if isinstance(_c, _ast.Call):
+            _nm = getattr(_c.func, "id", "") or getattr(_c.func, "attr", "")
+            if _nm == "ensure_today_news" and _ln_ensure is None:
+                _ln_ensure = _c.lineno
+            if _nm == "resolve_themes" and _ln_resolve is None:
+                _ln_resolve = _c.lineno
+    chk("★舆情新鲜度·接线：必须先补舆情再解析题材（顺序反了 = 没修）",
+        _ln_ensure is not None and _ln_resolve is not None
+        and _ln_ensure < _ln_resolve, f"ensure@{_ln_ensure} < resolve@{_ln_resolve}")
+    chk("★舆情新鲜度·main() 暴露 --no-fetch-news 且默认开启补抓",
+        '"--no-fetch-news"' in _src
+        and "fetch_news=not args.no_fetch_news" in _src)
+
+    # ★ 舆情落后时，**推送正文**必须显眼告警（否则「最新舆情」会被误读）
+    _stale = dict(_pick)
+    _stale["theme_meta"] = {**_pick["theme_meta"], "news_stale_days": 2}
+    _stale["news_fetch"] = {"mode": "failed", "needed": True}
+    _md_stale = P.md_tables(_stale)
+    chk("★舆情落后·推送正文必须显眼告警（「最新舆情」不是自动来的）",
+        "本次舆情落后 2 天" in _md_stale and "上一期" in _md_stale,
+        _md_stale.splitlines()[2][:60] if len(_md_stale.splitlines()) > 2 else "")
+
 
 def _short_horizon_checks() -> None:
     import unittest

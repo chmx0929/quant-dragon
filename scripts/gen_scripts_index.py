@@ -447,14 +447,37 @@ def _norm(s: str) -> str:
     return re.sub(r"（生成日 \d{4}-\d{2}-\d{2}）", "（生成日 X）", s)
 
 
+def _diff_lines(old: str, new: str, limit: int = 3) -> list[str]:
+    """列出清单差异的前几行（已抹掉生成日）。
+
+    ★ 为什么需要它（2026-10-14）：原来只报「不一致」，无法区分两种情况 ——
+      ① 代码真的增删了脚本（需要人介入）；② `FINDINGS.md` 归档里新增了一句对某脚本的提及
+      （记忆压缩的副产物，**预期内**、重跑一次生成器即可）。
+      报出差异行后一眼可判。（纪律 32：假红比没红更危险 ⇒ 办法是让「红」有信息量。）
+    """
+    o, n = _norm(old).splitlines(), _norm(new).splitlines()
+    out: list[str] = []
+    for i in range(max(len(o), len(n))):
+        a = o[i] if i < len(o) else ""
+        b = n[i] if i < len(n) else ""
+        if a != b:
+            out.append(f"L{i + 1} 旧 {a[:56]!r} → 新 {b[:56]!r}")
+            if len(out) >= limit:
+                break
+    return out
+
+
 def check_sync() -> tuple[bool, str]:
-    """清单是否与代码现状一致。返回 `(ok, 说明)`。"""
+    """清单是否与代码现状一致。返回 `(ok, 说明)`（不一致时**带上差异行**）。"""
     if not OUT.exists():
         return False, f"{OUT.relative_to(ROOT)} 不存在"
     text, _ = rendered()
-    if _norm(OUT.read_text(encoding="utf-8")) != _norm(text):
-        return False, f"{OUT.relative_to(ROOT)} 与代码不一致"
-    return True, "清单与代码一致"
+    old = OUT.read_text(encoding="utf-8")
+    if _norm(old) == _norm(text):
+        return True, "清单与代码一致"
+    d = _diff_lines(old, text)
+    tail = f"；差异 {len(d)} 处：{' ｜ '.join(d)}" if d else ""
+    return False, f"{OUT.relative_to(ROOT)} 与代码不一致{tail}"
 
 
 def main() -> int:

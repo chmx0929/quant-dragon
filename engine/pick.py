@@ -69,6 +69,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -160,6 +161,69 @@ def _days_between(a: str, b: str) -> int:
         return (datetime.strptime(b, "%Y%m%d") - datetime.strptime(a, "%Y%m%d")).days
     except ValueError:
         return -1
+
+
+# ---------------------------------------------------------------- 舆情新鲜度
+
+def news_paths(date: str) -> list[Path]:
+    """某日舆情文件的候选路径。★ **舆情文件名是 ISO**（`news_2026-10-14.jsonl`），
+    但历史上也出现过 8 位命名 ⇒ 两种都认，避免「命名格式不同 ⇒ 误判缺失 ⇒ 重复抓取」。"""
+    d = str(date)
+    return [NEWS_DIR / f"news_{d[:4]}-{d[4:6]}-{d[6:]}.jsonl",
+            NEWS_DIR / f"news_{d}.jsonl"]
+
+
+def has_news(date: str) -> bool:
+    """某日舆情是否已落盘。"""
+    return any(p.exists() for p in news_paths(date))
+
+
+def ensure_today_news(as_of: str, *, now: datetime | None = None,
+                      fetch: bool = True) -> dict:
+    """确保 `as_of` **当日**的舆情文件存在。只在 `as_of == 今天` 时才可能动手。
+
+    ★ 为什么需要它（2026-10-14 实测暴露的真问题）：
+      `resolve_themes()` 的注释假设「当日舆情是有的」，但**每日 09:00 的定时任务跑的是
+      `--date <基准日>`**，而基准日 = 最近*完成*交易日 = **昨天** ⇒ **今天的舆情从来没被抓过**。
+      于是盘中跑 `engine.pick`（as_of = 今天）时，`latest_news_date()` 会**静默回退到昨天**，
+      而用户看到的字眼是「最新舆情」。⇒ 这里显式补齐，并把「补抓 / 仍缺失」的事实
+      **一路带到产物（`news_fetch`）与推送正文**，不再静默。
+
+    ⚠️ **不碰历史**：`as_of != today` ⇒ 直接返回、绝不抓取（历史回跑必须可复现）。
+    ⚠️ 只补「当日」；**不改写任何已存在的舆情文件**（增量合并与冻结由 pipeline 负责）。
+    """
+    today = realtime.today_str(now)
+    out = {"date": str(as_of), "today": today, "needed": False, "fetched": False,
+           "ok": True, "mode": "skip", "detail": ""}
+    if str(as_of) != today:
+        out["detail"] = f"非当日（as_of={as_of} ≠ today={today}）⇒ 不抓取"
+        return out
+    if has_news(str(as_of)):
+        out.update(mode="already", detail="当日舆情已就位")
+        return out
+
+    out["needed"] = True
+    if not fetch:
+        out.update(mode="disabled", ok=False,
+                   detail="当日舆情缺失，但已禁用自动补抓（--no-fetch-news）")
+        return out
+
+    cmd = [sys.executable, "-m", "quant.news.pipeline",
+           "--mode", "live", "--date", str(as_of)]
+    try:
+        r = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=900)
+    except Exception as e:  # noqa: BLE001
+        out.update(mode="error", ok=False,
+                   detail=f"补抓异常 {type(e).__name__}: {str(e)[:80]}")
+        return out
+    if has_news(str(as_of)):
+        out.update(mode="fetched", fetched=True, ok=True, detail="当日舆情已自动补抓")
+    else:
+        out.update(mode="failed", fetched=False, ok=False,
+                   detail=f"补抓未产出文件（退出码 {r.returncode}）"
+                          + (f"；stderr 尾：{r.stderr.strip()[-120:]}" if r.stderr else ""))
+    return out
 
 
 # ---------------------------------------------------------------- 题材发现
@@ -336,7 +400,8 @@ def build_action(pick: dict, *, capital: float = 0.0, per_theme: int = 1) -> dic
 def run(as_of: str | None = None, *, now: datetime | None = None,
         overlay: bool = True, ladder_top: int = 5, news_top: int = 5,
         top: int = 3, with_intraday: bool = False,
-        capital: float = 0.0, per_theme: int = 1, pro=None) -> dict:
+        capital: float = 0.0, per_theme: int = 1, pro=None,
+        fetch_news: bool = True) -> dict:
     """跑一次完整选股。返回一份自包含的结果字典（含 `regime` 与 `result`）。"""
     ctx = resolve_context(now, pro=pro)
     if as_of:
@@ -352,6 +417,15 @@ def run(as_of: str | None = None, *, now: datetime | None = None,
         realtime.disable()
 
     as_of = ctx["as_of"]
+    # ★ 顺序铁律：**必须先补齐当日舆情，再解析题材**。
+    #   `resolve_themes()` 内部按 `latest_news_date(as_of)` 取文件，当日缺失会**静默回退上一期**
+    #   （2026-10-14 实测踩坑：盘中推荐用着昨天的舆情，字面却写「最新舆情」）。
+    news_fetch = ensure_today_news(as_of, now=now, fetch=fetch_news)
+    if news_fetch["mode"] == "fetched":
+        print(f"[pick] ✓ 当日舆情缺失 ⇒ 已自动补抓 {news_fetch['date']}"
+              f"（未改动任何历史舆情文件）", file=sys.stderr)
+    elif news_fetch["needed"] and not news_fetch["ok"]:
+        print(f"[pick] ⚠ {news_fetch['detail']}", file=sys.stderr)
     themes, meta = resolve_themes(as_of, ladder_top=ladder_top, news_top=news_top)
     print(f"[pick] 基准日 {as_of}（{ctx.get('as_of_source', '?')}）· 时点 "
           f"{realtime.MOMENT_CN.get(ctx['regime'], ctx['regime'])}· 数据模式 "
@@ -380,6 +454,7 @@ def run(as_of: str | None = None, *, now: datetime | None = None,
             "overlay_requested": bool(overlay),
             "realtime": realtime.info() if overlay_ok else {"enabled": False},
         },
+        "news_fetch": news_fetch,
         "theme_meta": {k: v for k, v in meta.items() if k != "by_theme"},
         "themes": themes,
         "result": result,
@@ -555,6 +630,18 @@ def md_tables(pick: dict) -> str:
     L.append(f"题材来源：梯队 {tm.get('ladder_date') or '—'}"
              f"（落后 {tm.get('ladder_stale_days')} 天） ∪ 舆情 "
              f"{tm.get('news_date') or '—'}（落后 {tm.get('news_stale_days')} 天）")
+    # ★ 舆情落后于基准日 ⇒ **必须显眼告警**：「最新舆情」不是自动来的 ——
+    #   engine.pick 只读已落盘文件，当日没抓过就会用上一期（2026-10-14 实测踩坑）。
+    _nsd = tm.get("news_stale_days")
+    if isinstance(_nsd, int) and _nsd > 0:
+        _nf = pick.get("news_fetch") or {}
+        _why = {"failed": "已尝试自动补抓但未成功",
+                "disabled": "已禁用自动补抓（--no-fetch-news）",
+                "error": "自动补抓异常"}.get(
+                    _nf.get("mode"), "该期舆情未被抓取")
+        L.append(f"> ⚠ **本次舆情落后 {_nsd} 天**（{_why}）⇒ 题材发现用的是**上一期**舆情、"
+                 f"不是当日。要当日舆情请先跑 "
+                 f"`python -m quant.news.pipeline --mode live --date {pick['as_of']}`。")
     L.append("")
 
     L.append(f"**一、可下单推荐（{len(buy)} 只）** —— 题材阶段 ✔ + 风险预算 ✔")
@@ -921,12 +1008,17 @@ def main() -> int:
                          "不输出股数金额。传 100000 则给出股数与金额。")
     ap.add_argument("--per-theme", type=int, default=1,
                     help="每题材进挂单池几只（回测定稿口径 = 1）")
+    ap.add_argument("--no-fetch-news", action="store_true",
+                    help="关闭「当日舆情缺失时自动补抓」。默认**开启** —— 定时任务 09:00 跑的是"
+                         "基准日（= 昨天），当天的舆情从未被抓过，不补抓会让盘中推荐用上一期舆情"
+                         "（2026-10-14 实测踩坑）。")
     args = ap.parse_args()
 
     pick = run(as_of=args.date, overlay=not args.no_overlay,
                ladder_top=args.ladder_top, news_top=args.news_top,
                top=args.top, with_intraday=False,
-               capital=args.capital, per_theme=args.per_theme)
+               capital=args.capital, per_theme=args.per_theme,
+               fetch_news=not args.no_fetch_news)
     print(brief(pick), file=sys.stderr)
     # ★ 推送表格走 **stdout**（与诊断信息分离）⇒ 定时任务可「原样粘贴」。
     #   ★ 铁律：**stdout 必须只有表格本体**，任何诊断行/路径行/空行都不得混入

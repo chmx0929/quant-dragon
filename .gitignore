@@ -26,6 +26,10 @@ data/freeze/
 # 一次性备份残留
 *.bak.json
 *.pre-*.json
+# ★ 2026-10-14 补：`*.pre-rerun.bak` 有三种后缀形态，上面的 `*.pre-*.json` 只覆盖第一种 ——
+#   `reports/playbook-20261012.html.pre-rerun.bak` 与
+#   `reports/theme_pick_20261012.json.fingerprint.pre-rerun.bak` 会被 `git add .` 带进版本库。
+*.pre-rerun.bak
 # 记忆压缩前的整份备份（`.workbuddy/memory/MEMORY.md.pre-compact-<date>.bak`）：
 # 压缩前全文**已归档**到 `memory/FINDINGS.md`，此文件属一次性备份，不入库。
 # ★ 不要用 rm 清它（MEMORY 纪律「别顺手清掉备份」）。
