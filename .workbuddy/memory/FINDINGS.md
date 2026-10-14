@@ -1090,3 +1090,23 @@ A 小盘 +7.76 / 大盘 +8.65；B 小盘 +4.70 / 大盘 +5.34；C 小盘 +5.03 /
 - 回归：`selftest` **830/830**、`smoke` **32/32**、`gen_scripts_index --check` 一致（67 脚本 A12/B55/C0）、`daily_guard --check` = **ALERT_NEEDED=0**
 - 过程中闸门自己抓到 2 处疏漏：① `backtest_theme_geometry.py --start` 未登记豁免（纪律 13 判据直接判红）；
   ② 改 `selftest.py` 后未重跑索引生成器（「清单与代码一致」判据判红）。均已修。
+
+## H. 旧「盘中预览」通道细节（2026-10-14 自 MEMORY.md §4 迁入，非破坏性）
+
+> 背景：2026-10-13 用户指示「不要盘前推荐+盘中预览」，选股出口已统一为 `engine.pick`（含实时叠加层）。
+> 以下内容**不再作为推荐出口**，但其中的技术事实仍有效，故归档于此。
+
+### H1. `scripts/nowcast_intraday.py`（已取代）
+- 日频源（`daily`/`limit_list_d`/`kpl_list`/`ths_daily`）盘中全 0 行，但实时行情可得。
+- 腾讯 `qt.gtimg.cn`：**批量 300 只/请求**、全市场约 **17s**；前缀 `sh`/`sz`/**`bj`**（北交所用 `sz` 取不到）；
+  需 **gbk** 解码；**字段 [47] 就是涨停价**（不要自己算各板块舍入）。
+- 推算涨停 = 「现价 == 涨停价」。验证：20261012 推算 **47** / 官方 `limit_list_d(limit='U')` **46** /
+  交集 **46** / 官方有推算无 = ∅；多出的 1 只是 `*ST仕净` ⇒ **排除 ST 后 46 = 46 完全一致**。
+- 连板用官方 `limit_times + 1` 递推（覆盖比 `ladder.boards` 全：**46 vs 39**）。
+- 用途仅限「情绪状态预览」（涨停家数环比 / 最高板 / 题材延续率），**不得产出买入清单**。
+
+### H2. `scripts/live_today.py` → `scripts/build_live_report.py` → `reports/live-action-<date>.html`
+- 走 `pro.rt_tick` **实时快照** → `data/live/live_<YYYYMMDD_HHMM>.json`。
+- 买区**带容差**：`px ≤ 上沿×1.005` 仍算「在买区·可低吸」⇒ **必须同报实际价与上下沿**；
+  单次快照不可当「今日结论」。
+- **不再作为推荐出口**，仅作纯行情快照。
