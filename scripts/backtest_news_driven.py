@@ -40,13 +40,12 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from config.settings import DATA_DIR, REPORT_DIR, resolve_trade_date  # noqa: E402
+from config.settings import DATA_DIR, resolve_trade_date  # noqa: E402
 
 
 # ============================================================ 单日来源对比（原功能保留）

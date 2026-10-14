@@ -113,7 +113,6 @@ def build() -> Path:
     st_last = st[-1] if st else {}
     n_pending = st_last.get("n_pending")
     n_closed = st_last.get("n_closed")
-    n_open = st_last.get("n_open")
     n_orders = st_last.get("n_orders")
     st_date = st_last.get("playbook_date") or MISS
     st_end = st_last.get("data_end") or MISS

@@ -604,7 +604,6 @@ def _freshness_check(date: str, pick: dict) -> dict:
 
 
 def _fmt_gate(g: dict) -> str:
-    env, ld, ov, pv = g["env"], g["ladder"], g["ladder"]["today"], g["ladder"]["prev"]
     rows = []
     for c in g["checks"]:
         pill = ('<span class="pill p-bad">命中</span>' if c["hit"]
@@ -822,12 +821,10 @@ def _fmt_dropped(o: dict) -> str:
 def render(d: dict) -> str:
     g, o, capital = d["gate"], d["orders"], d["capital"]
     b = d.get("budget") or compute_budget(g, o, capital)
-    env = g["env"] or {}
     # ★ 2026-10-01（P1-3）：第七节的结论数字**全部现算**（见 _sweep_stats）。
     #   取不到扫参结果时 T 为空字典 ⇒ 模板显示「—」，绝不回退到旧硬编码数字。
     _sw = _sweep_stats()
     T: dict = (_sw or {}).get("txt") or {}
-    ov, pv = g["ladder"]["today"], g["ladder"]["prev"]
     tier_cn = {"attack": "进攻", "neutral": "中性", "defend": "防守"}[g["tier"]]
     rows = o["rows"]
     cap_considered = bool(b.get("capital_considered"))
@@ -1176,7 +1173,7 @@ def _fmt_sweep() -> str:
     sw = _sweep_stats()
     if sw is None:
         return '<div class="note">未找到扫参结果文件，跳过。</div>'
-    a, b, b_map, bench = sw["a"], sw["b"], sw["b_map"], sw["bench"]
+    a, b_map, bench = sw["a"], sw["b_map"], sw["bench"]
     t = sw["txt"]
     live = LIVE_GEOM_LABEL
     rows = []
@@ -1287,7 +1284,7 @@ def main() -> int:
     print(f"[playbook] 挂单池口径：每题材 {_smp['per_theme'] or '不限'} 只"
           f"（{_smp['pool_route']}；抽样 {_smp['selection']}，"
           f"打分参与选择={_smp['score_used_for_selection']}）", file=sys.stderr)
-    print(f"[playbook] 候选 → 可下单 → 入选：" + "、".join(
+    print("[playbook] 候选 → 可下单 → 入选：" + "、".join(
         f"{t['theme']} {t.get('n_cand', 0)}→{t.get('n_pool', 0)}→{t.get('n_selected', 0)}"
         for t in orders["themes"]), file=sys.stderr)
     if _smp.get("n_picks_missing_route"):

@@ -217,7 +217,7 @@ def main() -> int:
     print(f"[审计] 窗口内退市股 {sv['n_delisted_in_window']} 只 ← 幸存者缺口")
     susp = d.get("suspicious_themes", [])
     if susp:
-        print(f"[审计] ★ 可疑题材（后上市占比 ≥20%，建议剔除）："
+        print("[审计] ★ 可疑题材（后上市占比 ≥20%，建议剔除）："
               + "、".join(f"{t['theme']}({t['pct']}%)" for t in susp))
     print(f"\n[审计] → {out}")
     return 0

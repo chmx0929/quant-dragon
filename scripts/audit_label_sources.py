@@ -278,7 +278,6 @@ def build_html(d: dict) -> str:
     lad = d["ladder"]
     ml = d["multilabel"]
     ab = d["ab"]
-    gm = d["geom"]
     pick = d["theme_pick"]
     base = d["base"]
 
@@ -397,6 +396,9 @@ def build_html(d: dict) -> str:
 
 <h3>被丢弃的「第二个题材」Top（现算）</h3>
 <table><tr><th>题材名</th><th class="num">出现次数（作为第 2 个题材）</th></tr>{sec_html}</table>
+
+<h3>当前线上解析出的题材（现算 · ladder ∪ 消息）</h3>
+<p class="note">{pick_html}</p>
 
 <h2>三、一票多标签实证<span class="en">multi-label evidence</span></h2>
 <div class="grid g4">

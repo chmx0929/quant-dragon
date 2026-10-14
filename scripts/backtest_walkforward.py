@@ -401,7 +401,7 @@ def main() -> int:
           f"后见最优固定 {roll_summary['wf_fixed_no_selection']['return_pct']}% | "
           f"中位 {roll_summary['wf_median']['return_pct']}% | "
           f"基准 {roll_summary['wf_benchmark']['return_pct']}%", file=sys.stderr)
-    print(f"[wf] 选中配置的旋钮变动："
+    print("[wf] 选中配置的旋钮变动："
           + " | ".join(f"{k}:{v['distinct']}种" for k, v in dim_analysis.items()),
           file=sys.stderr)
 

@@ -30,7 +30,6 @@ import json
 import statistics
 import sys
 from datetime import datetime
-from itertools import product
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent

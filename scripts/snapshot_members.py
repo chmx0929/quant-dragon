@@ -24,7 +24,6 @@
 """
 from __future__ import annotations
 
-import json
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -32,7 +31,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from config.settings import MAIN_BOARD_PREFIX  # noqa: E402
 from datahub.freeze import REFUSED_STATUSES, frozen_write_json  # noqa: E402
 from datahub.rate_limit import get_pro  # noqa: E402
 from scripts import backtest_ab_tx as TX  # noqa: E402

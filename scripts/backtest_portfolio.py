@@ -102,8 +102,8 @@ def _warn_theme_cache_vintage(f: Path) -> None:
           f"{'  ⚠ 已超阈值 ' + str(THEME_CACHE_STALE_DAYS) + ' 天' if age > THEME_CACHE_STALE_DAYS else ''}",
           file=sys.stderr)
     if age > THEME_CACHE_STALE_DAYS:
-        print(f"[pf] ⚠ ths_member 无 in/out_date（纪律 16）⇒ 该缓存与现场取数的对象**不同口径**，"
-              f"跨轮比较前必须先对齐成分时点", file=sys.stderr)
+        print("[pf] ⚠ ths_member 无 in/out_date（纪律 16）⇒ 该缓存与现场取数的对象**不同口径**，"
+              "跨轮比较前必须先对齐成分时点", file=sys.stderr)
 
 # ---------------- 交易成本（单边，比例） ----------------
 COMMISSION = 0.00025        # 券商佣金（双边）

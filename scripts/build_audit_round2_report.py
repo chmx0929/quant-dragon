@@ -166,8 +166,8 @@ def build() -> str:
                     'N=96 下期望最大 Sharpe '
                     f'{_num(ds.get("expected_max_sharpe_under_N_trials"), 4)}')
             + '</div>'
-            f'<div class="lead">DSR 对<b>试验次数 N</b> 的敏感性（防止「N 拍脑袋」）：'
-            f'即使只承认 3 次试验，DSR 仍远低于 0.95。</div>'
+            '<div class="lead">DSR 对<b>试验次数 N</b> 的敏感性（防止「N 拍脑袋」）：'
+            '即使只承认 3 次试验，DSR 仍远低于 0.95。</div>'
             + _table(["假设的试验次数 N", "DSR"], rows, num_cols=(0, 1))
         )
 
@@ -206,7 +206,7 @@ def build() -> str:
         '② 资金可以无限大而市场不受影响。本表把两条都打开检验。</div>'
         + _table(["变体", "说明", "收益", "最大回撤", "笔数", "胜率", "单笔均", "参与率中位"],
                  vrows, num_cols=(2, 3, 4, 5, 6, 7))
-        + f'<div class="grid g3">'
+        + '<div class="grid g3">'
         + _card("P2-H 穿透弃单的代价", _num(v.get("P2-H_delta_pp"), 2, "pp", sign=True),
                 f'命中 <b>{v.get("P2-H_penetrated_orders")}</b> 笔'
                 f'（占成交约 42%）。<b>收益与回撤同时恶化</b>')

@@ -50,11 +50,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import config.fees as F  # noqa: E402
 from config.settings import DATA_DIR, resolve_trade_date  # noqa: E402
 from quant.screen.levels import MAX_HOLD_DAYS  # noqa: E402
-# ★ 样本目标同源引用（纪律 11）：绝不在本脚本里另写一个 20。
-from scripts.daily_guard import SAMPLE_TARGET, sample_progress  # noqa: E402
+# ★ 样本进度同源引用（纪律 11）：绝不在本脚本里另写一个阈值或计数口径 ——
+#   进度与判定全部取自 `scripts.daily_guard.sample_progress()`。
+from scripts.daily_guard import sample_progress  # noqa: E402
 
 LIVE_DIR = DATA_DIR / "live"
 SETTLE_FILE = LIVE_DIR / "settlement.jsonl"

@@ -48,7 +48,6 @@ if str(ROOT) not in sys.path:
 import scripts.backtest_ab_tx as TX            # noqa: E402
 import scripts.backtest_orderflow as OF        # noqa: E402
 import scripts.backtest_plan_portfolio as PP   # noqa: E402
-import scripts.backtest_portfolio as PF        # noqa: E402
 from config.settings import MAIN_BOARD_PREFIX, resolve_trade_date  # noqa: E402
 
 #: 定稿几何（纪律 17：参数化默认值即定稿值；本脚本只读，不改几何）
@@ -157,7 +156,6 @@ def run_sim(label: str, names: set, plan: dict, days, mkt, hist, regime,
     tr = r.get("trades", [])
     rets = [t["ret"] * 100 for t in tr]
     n = len(rets)
-    mean = statistics.mean(rets) if n else 0.0
     sd = statistics.stdev(rets) if n > 1 else 0.0
     sem = sd / (n ** 0.5) if n else 0.0
     keep = {k: v for k, v in r.items() if k not in ("equity_curve", "trades")}

@@ -52,7 +52,7 @@ from datahub import freeze as FZ  # noqa: E402
 from datahub.daily_history import load_one  # noqa: E402
 from datahub.rate_limit import get_pro  # noqa: E402
 from scripts import backtest_ab_tx as TX  # noqa: E402
-from scripts.backtest_plan_portfolio import BUY_FEE, ORDER_TTL, SELL_FEE  # noqa: E402
+from scripts.backtest_plan_portfolio import BUY_FEE, ORDER_TTL  # noqa: E402
 from quant.screen.levels import MAX_HOLD_DAYS  # noqa: E402
 
 LIVE_DIR = ROOT / "data" / "live"

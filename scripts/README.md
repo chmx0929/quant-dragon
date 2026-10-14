@@ -72,7 +72,7 @@
 | `daily_guard.py` | 每日任务心跳与失败告警（P1-E，2026-10-01）。 | <b>强制</b>：每日流水线：每日心跳 + 失败告警；另有**独立看门狗**自动化<br><sub>5ad33aa8、e4f5a7e4</sub> | data/live | ✓ |
 | `low_absorb.py` | 板块「初期低吸」候选人 —— 买还没涨停的，而不是追已经涨停的。 | live、code、doc<br><sub>engine/theme_pick.py</sub> | data/levels | ✓ |
 | `merge_news.py` | 消息面归一化 / 去重 / 追加落盘工具。 | live、code、doc<br><sub>quant/news/pipeline.py</sub> | — |  |
-| `selftest.py` | 回归自检 —— 覆盖 2026-09-30 审计中修复的 9 个缺陷，不联网。 | auto、live、code、doc<br><sub>e4f5a7e4、datahub/freeze.py</sub> | data/backtest、data/levels、data/live、data/news/backfill/ | ✓ |
+| `selftest.py` | 回归自检 —— 全项目单元级 + 行为级断言，不联网。 | auto、live、code、doc<br><sub>e4f5a7e4、datahub/freeze.py</sub> | data/backtest、data/levels、data/live、data/news/backfill/ | ✓ |
 | `settle_playbook.py` | 实盘结算闭环（P1-D，2026-10-01）—— 把「建议」变成「可检验的记录」。 | <b>强制</b>：每日流水线：实盘结算闭环（每日推进 pending→closed）<br><sub>scripts/build_expert_advice_r5_report.py、scripts/build_sample_report.py</sub> | — | ✓ |
 | `smoke.py` | 端到端冒烟测试（P1-F，2026-10-01）—— 补上「单元级自检」抓不到的跨模块缺陷。 | <b>强制</b>：每日流水线：端到端冒烟（自动化记录：`smoke 33/33`）<br><sub>e4f5a7e4</sub> | — | ✓ |
 | `snapshot_members.py` | 成分股快照（P0-A 治本路径）—— 为未来的 point-in-time 回测攒历史。 | <b>强制</b>：每日流水线：每日成分快照（P0-A 前视偏差的治本路径）<br><sub>scripts/build_audit_round2_report.py、scripts/gen_scripts_index.py</sub> | — | ✓ |
@@ -88,10 +88,10 @@
 | `backfill_news.py` | 历史政策消息回补 —— 把 tushare `major_news` 拉成本项目 `news_<date>.jsonl` 格式。 | code、doc<br><sub>scripts/backtest_news_driven.py、scripts/build_news_backtest_report.py</sub> | data/news | ✓ |
 | `backtest_ab_v2.py` | P0 全板块全时段复核（高效版）：追涨停 vs 低吸放量。 | code、doc<br><sub>scripts/build_audit_report.py、scripts/build_intraday_report.py</sub> | data/backtest | ✓ |
 | `backtest_exec_reality.py` | 执行现实性敏感性：主路径在「更保守的成交假设」与「容量约束」下还成立吗？ | code、doc<br><sub>scripts/selftest.py</sub> | data/backtest、data/news/backfill/ | ✓ |
-| `backtest_feasible_gate.py` | 研究：风险预算闸门（`feasible`）到底有没有意义 —— 正面对照实验。 | code、doc<br><sub>artifacts/probe_gap_pen.py、artifacts/probe_gap_study.py</sub> | data/backtest | ✓ |
+| `backtest_feasible_gate.py` | 研究：风险预算闸门（`feasible`）到底有没有意义 —— 正面对照实验。 | code、doc<br><sub>scripts/build_feasible_gate_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 | `backtest_news_driven.py` | 消息驱动选股 —— **跨期样本外回测**（2026-10-01 新建）。 | code、doc<br><sub>scripts/backtest_exec_reality.py、scripts/build_expert_advice_r5_report.py</sub> | data/backtest、data/news | ✓ |
 | `backtest_orderflow.py` | 挂单口径回测 —— 用「你真正会下的单」重算收益。 | code、doc<br><sub>scripts/backtest_exec_reality.py、scripts/backtest_feasible_gate.py</sub> | data/backtest | ✓ |
-| `backtest_plan_portfolio.py` | 组合层「照着下单」回测 —— 唯一一个把**真实下单规则**和**资金约束**放在一起的模拟。 | code、doc<br><sub>artifacts/probe_gap_pen.py、artifacts/probe_gap_study.py</sub> | data/backtest | ✓ |
+| `backtest_plan_portfolio.py` | 组合层「照着下单」回测 —— 唯一一个把**真实下单规则**和**资金约束**放在一起的模拟。 | code、doc<br><sub>scripts/backtest_exec_reality.py、scripts/backtest_feasible_gate.py</sub> | data/backtest | ✓ |
 | `backtest_portfolio.py` | 组合层回测：把「逐笔统计」升级成「资金曲线」。 | code、doc<br><sub>scripts/backtest_exec_reality.py、scripts/backtest_feasible_gate.py</sub> | data/backtest | ✓ |
 | `backtest_queqiao.py` | 「鹊桥相会」战法实证检验（2026-10-12）—— 把一段经验描述变成可证伪的命题。 | code<br><sub>scripts/backtest_queqiao_intraday.py、scripts/build_queqiao_report.py</sub> | data/backtest | ✓ |
 | `backtest_queqiao_intraday.py` | 鹊桥相会 · **分钟级**检验（2026-10-12）—— 只测日线测不到的三件事。 | code<br><sub>scripts/build_queqiao_intraday_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
@@ -109,7 +109,7 @@
 | `build_expert_advice_r5_report.py` | 专家团优化建议清单（Round 5 · 2026-10-04）—— reports/expert-advice-round5-<date>.html。 | code、doc<br><sub>scripts/selftest.py</sub> | — | ✓ |
 | `build_expert_advice_r6_report.py` | 专家团优化建议清单（Round 6 · 2026-10-06）—— reports/expert-advice-round6-<date>.html。 | code、doc<br><sub>scripts/selftest.py</sub> | reports/expert-advice-round5-20261004.html | ✓ |
 | `build_expert_advice_r7_report.py` | Round 7 专家团优化建议报告（缺陷审计：运行时边界 / 冻结盲区 / 闸门可证伪性）。 | code、doc<br><sub>scripts/build_portfolio_report.py、scripts/selftest.py</sub> | data/concepts/、data/intraday/、data/levels/、data/limit_up/、data/live/、data/member_snapshots/ | ✓ |
-| `build_feasible_gate_report.py` | 研究报告：风险预算闸门（`feasible`）到底有没有意义。 | code<br><sub>scripts/selftest.py</sub> | data/backtest | ✓ |
+| `build_feasible_gate_report.py` | 研究报告：风险预算闸门（`feasible`）到底有没有意义。 | code、doc<br><sub>scripts/selftest.py</sub> | data/backtest | ✓ |
 | `build_horizon_study_report.py` | 持有期（标签期限）维度研究报告 —— 「期限甜区」到底找不找得到？ | code<br><sub>scripts/selftest.py</sub> | data/backtest | ✓ |
 | `build_intraday_report.py` | 生成第四轮交付报告：分时级买点细化 + 全样本 A/B 复核。 | code、doc<br><sub>scripts/build_audit_round3_report.py、scripts/build_expert_advice_r6_report.py</sub> | — | ✓ |
 | `build_live_report.py` | 生成「盘中实盘操作建议」HTML 报告。 | code、doc<br><sub>scripts/build_expert_advice_r6_report.py、scripts/selftest.py</sub> | — | ✓ |

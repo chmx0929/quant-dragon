@@ -10,7 +10,6 @@
 """
 from __future__ import annotations
 
-import glob
 import json
 import sys
 from datetime import datetime
@@ -92,7 +91,6 @@ def render(data: dict) -> str:
     geom = main["geom"]
     A = main["paths"]["A"]
     B = main["paths"]["B"]
-    delta = main["delta_B_minus_A"]
     bench = main["bench_hold_pct"]
     cov = main["news_coverage"]
 

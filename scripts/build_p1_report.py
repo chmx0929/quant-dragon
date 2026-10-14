@@ -167,8 +167,7 @@ def render(new: dict, base: dict) -> str:
     st = {g["group"]: g for g in new["strict"]["groups"]}
     cs = {g["group"]: g for g in new["cons"]["groups"]}
     a, b = st["A_追涨停"], st["B_低吸放量_3条"]
-    b2, b2t = st["B2_线上low_absorb_7条"], st["B2T_线上打分Top"]
-    c = st["C_板块等权基准"]
+    b2 = st["B2_线上low_absorb_7条"]
     t_a_b2 = new["strict"]["welch_t_A_vs_B2"]
     t_b_b2 = new["strict"]["welch_t_B_vs_B2"]
     t_b_b2t = new["strict"]["welch_t_B_vs_B2T"]

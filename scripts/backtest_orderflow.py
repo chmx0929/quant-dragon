@@ -56,7 +56,7 @@ sys.path.insert(0, str(ROOT))
 import scripts.backtest_ab_tx as TX  # noqa: E402
 import scripts.backtest_portfolio as PF  # noqa: E402
 from config.settings import DATA_DIR, resolve_trade_date  # noqa: E402
-from quant.screen.levels import compute_levels  # noqa: E402
+from quant.screen.levels import MAX_HOLD_DAYS, compute_levels  # noqa: E402
 
 RESULT_DIR = DATA_DIR / "backtest"
 RESULT_DIR.mkdir(parents=True, exist_ok=True)
@@ -64,7 +64,18 @@ RESULT_DIR.mkdir(parents=True, exist_ok=True)
 BUY_FEE = 0.00175          # 0.175%（佣金 0.025% + 滑点 0.15%）
 SELL_FEE = 0.00225         # 0.225%（佣金 + 印花 0.05% + 滑点）
 ORDER_TTL = 3              # 限价买单有效期（交易日）
-MAX_HOLD = 60              # 兜底最大持有（交易日）
+# ★ 兜底最长持有必须与线上同源（`quant/screen/levels.MAX_HOLD_DAYS` = 120）。
+#   2026-10-14 修：此前写死 60 —— 待办 #13「回测兜底持有与线上同源」当时只改了
+#   `backtest_plan_portfolio.py`、**漏了本脚本**，于是本脚本里自称「A 线上当前」的
+#   基准一直用的是 60 日兜底（同源引用纪律被破坏，且没有任何断言看管）。
+#   实测影响（窗口 20240102–20261009，同一批 41,609 笔成交，仅换 max_hold）：
+#     max_hold=60  → 算术均值 +0.142% / 中位 +5.14% / 胜率 61.1% / 平均持仓 32.0 日
+#     max_hold=120 → 算术均值 +0.332% / 中位 +6.25% / 胜率 64.8% / 平均持仓 42.7 日
+#   ⇒ 影响**远大于** R7-7 按「咬合率 2.2%」给的估计（本策略平均持仓本来就长，
+#     60 日上限咬得很紧）。取证脚本：`artifacts/r7_7_probe.py` / `.json`。
+#   ⚠️ 连带后果：README §2.7 那张 2026-09-30 的表**在当前代码上已不可复现**
+#     （该表 A 行写 −0.38% / 胜率 37.8% / 均持 9.5 日），需重跑全网格后重述（见 README §21.4）。
+MAX_HOLD = MAX_HOLD_DAYS
 WINDOW = 160               # 喂给 compute_levels 的日线窗口
 
 

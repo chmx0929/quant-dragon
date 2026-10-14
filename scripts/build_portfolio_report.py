@@ -97,7 +97,6 @@ def _svg(series: list[tuple[str, list[float], str]], dates: list[str],
     hi = max(max(v) for _l, v, _c in series)
     lo, hi = min(lo, 95), max(hi, 110)
     span = hi - lo or 1
-    n = max(len(v) for _l, v, _c in series)
 
     def X(i, ln):
         return pl + (w - pl - pr) * (i / max(1, ln - 1))
@@ -240,8 +239,11 @@ def render(d: dict) -> str:
     n_pos = sum(1 for x in g if x["metrics"]["total_return_pct"] > 0)
     n_beat = sum(1 for x in g if x["metrics"]["total_return_pct"] > bench["total_return_pct"])
     pos_all = [x for x in g if x["metrics"]["total_return_pct"] > 0]
-    all_nostop = all(x["cfg"]["stop_loss"] is None for x in pos_all)
-    all_uprg = all(len(x["cfg"]["allowed_regimes"]) == 2 for x in pos_all)
+    # ★ 现算（纪律 20）：正收益配置里「不设止损」「开环境开关(up+range)」各占几只。
+    #   这两个量原先算完**从未被渲染**，而正文那句「全部满足两个条件」是手写死的
+    #   （专家报告 R7-9 点名：要么补上口径、要么删）。此处补上口径，改成可证伪的现算。
+    n_pos_nostop = sum(1 for x in pos_all if x["cfg"]["stop_loss"] is None)
+    n_pos_uprg = sum(1 for x in pos_all if len(x["cfg"]["allowed_regimes"]) == 2)
 
     chart = _svg([
         ("最优配置（B0 仓5 敞1 无止损 up+range）", best["equity_curve"], "#f85149"),
@@ -344,7 +346,7 @@ def render(d: dict) -> str:
     def _st_row(x, tag: str, note: str) -> str:
         if x is None:
             return ""
-        c, m = x["cfg"], x["metrics"]
+        m = x["metrics"]
         cls = "hl-red" if m["total_return_pct"] > 0 else "hl-green"
         c2 = "hl-red" if m["calmar"] > 0 else "hl-green"
         return (
@@ -391,7 +393,6 @@ def render(d: dict) -> str:
     st_none5 = _st_get(5, "none")["metrics"] if _st_get(5, "none") else None
     st_fixed5 = _st_get(5, "fixed")["metrics"] if _st_get(5, "fixed") else None
     st_atr5 = _st_get(5, "atr", 2.4)["metrics"] if _st_get(5, "atr", 2.4) else None
-    st_atr4 = _st_get(5, "atr", 4.0)["metrics"] if _st_get(5, "atr", 4.0) else None
     n_atr_miss = sum(x["n_stop_without_atr"] for x in st)
 
     return f"""<!DOCTYPE html>
@@ -426,7 +427,7 @@ def render(d: dict) -> str:
     <div class="d">按分数取 Top10 后，B0 的逐笔均值从 {b0["all"]["mean_pct"]:+.3f}% 掉到 <b>{b0["top10"]["mean_pct"]:+.3f}%</b>。<b>越"精挑细选"越差</b>，且单调（Top5 最差）。</div></div>
   <div class="card"><div class="k">结论 ④ 只有环境开关稳定为正</div>
     <div class="v hl-blue">+21.1pp</div>
-    <div class="d">{n_pos} 个正收益配置<b>全部</b>满足两个条件：开环境开关、不设止损。其余旋钮的效果都不稳定。</div></div>
+    <div class="d">{n_pos} 个正收益配置中，<b>不设止损 {n_pos_nostop}/{n_pos}</b>、<b>开环境开关（up+range）{n_pos_uprg}/{n_pos}</b>；其余旋钮的效果都不稳定。</div></div>
 </div>
 
 <div class="note hot"><span class="t">一句话</span>

@@ -59,7 +59,11 @@ AUTOMATION_DIR = ROOT / ".workbuddy" / "memory" / "automations"
 
 #: 扫描引用时跳过的目录（相对 ROOT）
 SKIP_DIRS = {".git", ".archive", "data", "reports", "__pycache__",
-             "node_modules", ".venv", "venv"}
+             "node_modules", ".venv", "venv",
+             # ★ R7-1：本项目惯例是「临时脚本 / 日志一律写 artifacts/、logs/、tmp/」，
+             #   而这些目录都在 `.gitignore` 里 ⇒ 不排除它们会让「往 artifacts/ 丢一个
+             #   临时 .py」直接把 `--check` 判红、跨副本还不可复现（纪律 32：假红比没红更危险）。
+             "artifacts", "logs", "tmp"}
 #: `live` 档的引用方（真正在选股链路上的代码目录）
 LIVE_DIRS = ("engine", "quant", "config", "datahub")
 #: 被这些文件提到算 `doc`

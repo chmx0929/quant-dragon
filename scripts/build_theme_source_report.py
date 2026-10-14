@@ -86,7 +86,6 @@ def build(d: dict) -> str:
                 _f(ly.get("small_mean_pct"), 3), _f(ly.get("big_mean_pct"), 3)))
     attribution_rows = "".join(att_rows)
 
-    n_pool = len(pools)
     return f"""<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>题材来源 A/B 回测 · quant-dragon {rep_date}</title><style>{CSS}</style></head><body>

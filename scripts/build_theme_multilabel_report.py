@@ -93,8 +93,6 @@ def build(d: dict) -> str:
     sem_pool = None
     if S.get("sem_pp") and M.get("sem_pp"):
         sem_pool = (S["sem_pp"] ** 2 + M["sem_pp"] ** 2) ** 0.5
-    z_naive = (d_mean / sem_pool) if sem_pool else None
-
     # ---------------- 一句话结论（现算）----------------
     verdict = (
         f"唯一变量是「涨停股的<b>第 2+ 个题材名</b>是否进题材池」。展开后：题材池 "

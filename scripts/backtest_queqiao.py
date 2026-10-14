@@ -227,12 +227,10 @@ def detect_code(code: str, bars: list[tuple], limit_idx: set[int],
     o, h, l, c, tor, amt = 1, 2, 3, 4, 6, 7
     LK, FM = P["lookback_low"], P["bottom_mult"]
     FRESH, RW, RM = P["fresh_days"], P["rise_win"], P["rise_mult"]
-    PW, NG, SM = P["pb_win"], P["near_gap"], P["shrink_max"]
+    PW, NG = P["pb_win"], P["near_gap"]
     VE, BW = P["vol_expand"], P["buy_win"]
 
-    pos_of = {t: k for k, t in enumerate(limit_idx)}
     for t in sorted(limit_idx):
-        k = pos_of[t]
         if t < LK or t + 1 >= n_days:
             continue
         # ① 必须**留向上跳空缺口**：当日最低价 > 前一日最高价

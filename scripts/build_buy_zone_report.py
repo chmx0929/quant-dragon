@@ -240,8 +240,6 @@ def build() -> str:
         if pre in rmap:
             pts.append((rmap[pre], x["total_return_pct"]))
     pts.sort()
-    r_rows = [[f'{x:g}（{"下沿" if x == 0 else "中点" if x == 0.5 else "上沿" if x == 1 else ""}）',
-               _num(y, 2, "%", True)] for x, y in pts]
     curve = (
         '<h2>三、基准价曲线：为什么 0.50 是顶点 <span class="en">R 族</span></h2>'
         '<div class="lead">止盈/止损都锚在一个<b>基准价</b> `entry_ref = buy_low + t×(buy_high−buy_low)`。'

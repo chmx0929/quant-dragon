@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""回归自检 —— 覆盖 2026-09-30 审计中修复的 9 个缺陷，不联网。
+"""回归自检 —— 全项目单元级 + 行为级断言，不联网。
 
 用法
 ----
-  E:/anaconda3/python.exe scripts/selftest.py
+  E:/anaconda3/python.exe scripts/selftest.py           # 跑全部自检
+  E:/anaconda3/python.exe scripts/selftest.py --help     # 只打印用法，**不跑任何检查**
 
-每条断言对应一个真实发生过的 bug（详见 README「审计修复」一节）。
-改动相关模块后跑一遍，避免回归。
+退出码：`0` 全部通过 / `1` 有失败 / `2` 传了未知参数。
+
+每条断言对应一个真实发生过的 bug，或一条必须成立的口径（详见 README「审计修复」
+与各轮专家团报告）。**改动相关模块后跑一遍**，避免回归。
 """
 from __future__ import annotations
 
@@ -683,6 +686,11 @@ def _orderflow_checks() -> None:
     """
     import scripts.backtest_orderflow as OF
     from quant.screen import levels as LV
+
+    # ★ R7-7（2026-10-14 修）：本脚本的兜底持有必须与线上同源。待办 #13 当年只改了
+    #   backtest_plan_portfolio.py、漏了本脚本，导致自称「A 线上当前」的基准用的是 60 日。
+    chk("回测兜底持有 == 线上 MAX_HOLD_DAYS（orderflow 同源）",
+        OF.MAX_HOLD == LV.MAX_HOLD_DAYS, f"{OF.MAX_HOLD} / {LV.MAX_HOLD_DAYS}")
 
     # ---- 1. 离场模式：默认单段全清；闸门不得退回 rr ----
     chk("离场模式默认 tp1_full", LV.EXIT_MODE == "tp1_full", LV.EXIT_MODE)
@@ -2402,7 +2410,6 @@ def _upstream_gate_checks() -> None:
     —— 真出过的事故：`ladder_20260930.json` 曾是 **0 涨停**的坏版本
     （文件存在、能解析、字段齐全、内容无效），一路穿过所有步骤照常出报告。
     """
-    import json as _j
     import tempfile
     from scripts import check_data as C
 
@@ -2416,7 +2423,6 @@ def _upstream_gate_checks() -> None:
         "return 1 if n_problems else 0" in _src)
 
     # ---- ② 同源锁：目录与阶段白名单都不得在本文件重抄一份 ----
-    from config.settings import DATA_DIR as _DD
     from quant.limit_up import stage as _ST
     chk("★上游闸门·STAGE_DIR 与 quant.limit_up.stage.STAGE_DIR 同源",
         C.STAGE_DIR == _ST.STAGE_DIR, f"{C.STAGE_DIR}")
@@ -2522,8 +2528,6 @@ def _r5_exec_checks() -> None:
     P2-1 策略冻结期：零实盘样本下不许再调策略参数 —— 且必须**可检查**，
     否则只是一句口号（本项目已证「反复重选是负贡献」）。
     """
-    import json as _j
-    import tempfile
     from pathlib import Path as _P
 
     _root = _P(__file__).resolve().parent.parent
@@ -3062,8 +3066,6 @@ def _label_horizon_snr_checks() -> None:
       而更新，锁数字必然天天红。这里锁的是「拐点存在」这个**可证伪的定性结论**：
       若哪天真变成「越长越好」，本条会红，提示结论要重写。
     """
-    import re as _re
-
     _root = Path(__file__).resolve().parent.parent
     _sc = _root / "scripts" / "measure_label_horizon_snr.py"
     chk("★标签期限SNR·测量脚本存在", _sc.exists())
@@ -3362,8 +3364,14 @@ def _sample_ledger_checks() -> None:
 
     chk("★实盘台账·声明「只读聚合 / 不改任何策略参数」（纪律 31 冻结期）",
         "不改任何策略参数" in _l and "只读聚合" in _l)
+    # ★ 纪律 11（同源引用）：判据从「锁字面量 import 写法」改成「锁意图」——
+    #   台账的样本目标必须来自 daily_guard（常量或函数皆可）、必须真的用它、且不得自带硬编码。
+    #   原判据要求字面量 `from scripts.daily_guard import SAMPLE_TARGET`，但该常量在台账里
+    #   **从未被使用**（台账取 `sample_progress()["target"]`）⇒ 判据实际锁的是一行死导入，
+    #   pyflakes 顺手删掉它就会「假红」。此处改为行为/意图判据（纪律 45②、46）。
     chk("★实盘台账·样本目标同源引用（不硬编码 20，纪律 11）",
-        "from scripts.daily_guard import SAMPLE_TARGET" in _l_code
+        "from scripts.daily_guard import" in _l_code
+        and "sample_progress()" in _l_code
         and "SAMPLE_TARGET = 20" not in _l_code)
     chk("★实盘台账·基线选取要求「无 plan_per_theme」（防选中 pt3 实验）",
         'plan_per_theme' in _l_code and "get(\"plan_per_theme\") in (None, 1)" in _l_code)
@@ -3452,15 +3460,6 @@ def _queqiao_checks() -> None:
     _b = _bt.read_text(encoding="utf-8")
     _r = _rp.read_text(encoding="utf-8")
     _h = _ht.read_text(encoding="utf-8")
-
-    def _stripped(src: str) -> str:
-        """去注释 + 去三引号块 —— 「旧写法不存在」这类断言**只能针对代码**（纪律 35②）。"""
-        import re as _re
-        s = _re.sub(r'"""(?:.|\n)*?"""', '""', src)
-        s = _re.sub(r"'''(?:.|\n)*?'''", "''", s)
-        return "\n".join(ln.split("#")[0] for ln in s.splitlines())
-
-    _b_code = _stripped(_b)
 
     # ── A. 冻结期合规（纪律 31：实盘样本 0/20，不许改任何策略参数） ──
     chk("★鹊桥相会·声明不动任何策略参数 + 只出研究结论不接线上（纪律 31 冻结期）",
@@ -4236,7 +4235,6 @@ def _realtime_checks() -> None:
             import pandas as pd
             return pd.DataFrame(self.rows)
 
-    import pandas as pd
     st = RT._State()
     st.today, st.enabled = "20261013", True
     st.names = {"601179.SH": "中国西电"}
@@ -4244,8 +4242,6 @@ def _realtime_checks() -> None:
     st.fetched_at = __import__("time").time()
     st._base = _FakeBase([])
     proxy = RT._RealtimePro(st._base, st)
-    off = pd.DataFrame([{"ts_code": "601179.SH", "trade_date": "20261013",
-                         "close": 13.01}])
     st._base.rows = [{"ts_code": "601179.SH", "trade_date": "20261013",
                       "close": 13.01}]
     chk("★实时叠加·官方当日数据存在时必须**原样返回**（兜底不得变成覆盖）",
@@ -4552,6 +4548,16 @@ def _short_horizon_checks() -> None:
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
+    # ★ R7-8（专家报告 Round 7）：此前**任何**参数（含 `--help`）都被静默忽略，
+    #   随后照跑完整套 ⇒ 既违反「不得静默忽略参数」，又让 `--help` 变成一次昂贵的回归。
+    argv = sys.argv[1:]
+    if any(a in ("-h", "--help") for a in argv):
+        print(__doc__.strip())
+        return 0
+    if argv:
+        print(f"未知参数：{' '.join(argv)}"
+              "（本脚本不接受参数；用 --help 查看用法）", file=sys.stderr)
+        return 2
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
                _news_checks, _backtest_checks, _live_checks,
                _optimization_checks, _qc_checks, _low_absorb_parity_checks,

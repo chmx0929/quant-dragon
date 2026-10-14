@@ -78,7 +78,6 @@ def main() -> int:
 
     b_good = q2.get("未破缺口") or {}
     b_slow = q2.get("破位>60分钟或未收回") or {}
-    b_fast = q2.get("破位≤60分钟收回") or {}
     d_slow = _delta(b_slow.get("excess_median_pct"), b_good.get("excess_median_pct"))
 
     # ★ Q2 分年稳健性：主结论是否只由一年驱动（本项目纪律：单年成立 ≠ 结论）

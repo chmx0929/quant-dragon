@@ -98,7 +98,6 @@ def main() -> int:
             return a - b
         return None
 
-    d_med = _delta(main20.get("median_pct"), ctrl20.get("median_pct"))
     d_exc = _delta(main20.get("excess_median_pct"), ctrl20.get("excess_median_pct"))
     shrink_gap = _delta(shrink20.get("excess_median_pct"), expand20.get("excess_median_pct"))
 

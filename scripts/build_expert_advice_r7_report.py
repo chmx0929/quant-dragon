@@ -335,17 +335,13 @@ def build() -> Path:
                                  "清单一致性 gen_scripts_index --check",
                                  "冻结体检 freeze --check", "心跳 daily_guard --check")
                   if k in g])
-    unc_top = sorted(cov["unc"].items(), key=lambda kv: -kv[1])[:12]
-    unc_rows = "".join(f'<tr><td class="mono">{esc(k)}</td><td class="num">{v}</td></tr>'
-                       for k, v in unc_top)
-
-    headline = (f"本轮抓到 <b>2 处 P1</b>（清单闸门输入范围未界定 ⇒ 假红且跨副本不可复现；"
-                f"费率常量三处独立定义且与真实费率有可量化的双向偏差）、"
-                f"<b>1 处 P0 级监控盲区</b>（结算台账有封条但无体检）、"
-                f"以及 <b>4 处 P2 + 3 处 P3</b> 工程卫生项。"
-                f"策略层<b>未发现新问题</b>；另有 <b>3 个「看起来像 bug」的怀疑被实测推翻</b>，"
-                f"一并如实记录在第七节 —— 只报坐实的问题、不报排除掉的，"
-                f"会让读者以为「没写的就没查过」。")
+    headline = ("本轮抓到 <b>2 处 P1</b>（清单闸门输入范围未界定 ⇒ 假红且跨副本不可复现；"
+                "费率常量三处独立定义且与真实费率有可量化的双向偏差）、"
+                "<b>1 处 P0 级监控盲区</b>（结算台账有封条但无体检）、"
+                "以及 <b>4 处 P2 + 3 处 P3</b> 工程卫生项。"
+                "策略层<b>未发现新问题</b>；另有 <b>3 个「看起来像 bug」的怀疑被实测推翻</b>，"
+                "一并如实记录在第七节 —— 只报坐实的问题、不报排除掉的，"
+                "会让读者以为「没写的就没查过」。")
 
     html = f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">

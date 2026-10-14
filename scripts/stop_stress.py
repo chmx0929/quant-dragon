@@ -37,7 +37,6 @@ import scripts.backtest_orderflow as OF  # noqa: E402
 import scripts.backtest_plan_portfolio as PP  # noqa: E402
 import scripts.backtest_portfolio as PF  # noqa: E402
 from config.settings import DATA_DIR, latest_trade_date  # noqa: E402
-from quant.screen.levels import EXIT_MODE, MAX_HOLD_DAYS  # noqa: E402
 
 INIT_CASH = PP.INIT_CASH
 
