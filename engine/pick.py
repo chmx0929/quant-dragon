@@ -586,8 +586,55 @@ def brief(pick: dict) -> str:
 #     格式不会随每次汇报的口头描述漂移。列名与顺序是**对外约定**，
 #     改它们等于改推送格式 ⇒ 已由 `selftest._pick_checks()` 锁死。
 
-MD_COLS = ("标的", "题材/阶段", "现价", "买区", "止损", "止盈", "止损距离", "路径")
+# ★ 2026-10-16 用户指示：推送表格统一为下方 10 列样式（加序号与「在买区?」，
+#   数值统一 2 位小数；标的写作「名称 (代码)」）——**包括 9:00 定时任务的推送**。
+MD_COLS = ("#", "标的", "题材·阶段", "现价", "买区", "止损", "止盈",
+           "止损距离", "路径", "在买区?")
 MD_ORDER_COLS = ("标的", "题材", "挂单价", "止损", "止盈", "目标权重", "止损距离")
+
+# ---- 「在买区?」展示判定（2026-10-16 新增；**只影响推送展示、不进任何交易口径**）----
+#: 上沿容差：现价 ≤ 上沿×1.005 仍算「容差内」（沿用 live_today 时代的既有容差口径）。
+ZONE_TOL_HIGH = 1.005
+#: 「贴容差界」追加缓冲：刚超出容差界（≤0.1%）记「贴容差界」（本轮新增的展示缓冲）。
+ZONE_TOL_EDGE = 1.001
+
+
+def _f2(x) -> str:
+    """数值 → 2 位小数字符串；取不到 → 「—」（纪律：取不到写「—」，不静默回退）。"""
+    try:
+        return f"{float(x):.2f}"
+    except (TypeError, ValueError):
+        return "—"
+
+
+def _pct(x) -> str:
+    """百分比（数值）→ 2 位小数 + %；取不到 → 「—」。"""
+    if x is None:
+        return "—"
+    try:
+        return f"{float(x):.2f}%"
+    except (TypeError, ValueError):
+        return "—"
+
+
+def _zone_state(px, lo, hi) -> str:
+    """现价相对买区 [lo, hi] 的展示状态（推送表格「在买区?」列）。
+
+    五档（价格自低到高）：低于下沿 / ✅ 在买区 / 容差内 ✅ / 贴容差界 / 高于上沿。
+    ★ 仅展示用：不参与任何买卖闸门（阶段/风险预算照旧在上游判定）。
+    """
+    if px is None or lo is None or hi is None:
+        return "—"
+    px, lo, hi = float(px), float(lo), float(hi)
+    if px < lo:
+        return "低于下沿"
+    if px <= hi:
+        return "✅ 在买区"
+    if px <= hi * ZONE_TOL_HIGH:
+        return "容差内 ✅"
+    if px <= hi * ZONE_TOL_HIGH * ZONE_TOL_EDGE:
+        return "贴容差界"
+    return "高于上沿"
 
 #: 免责声明（**原文照抄**，不得改写）。写在表格内 ⇒ 只要推送带表格就必然带上它。
 DISCLAIMER = ("回测绝对收益含成分股前视偏差（题材当前成分中约 2.5% 的股票在回测起点后"
@@ -648,16 +695,18 @@ def md_tables(pick: dict) -> str:
     L.append("")
     if buy:
         rows = []
-        for it in buy:
+        for _i, it in enumerate(buy, 1):
             m = it.get("metrics") or {}
             rows.append([
-                f"{it['name']}({it['ts_code']})",
+                _i,
+                f"{it['name']} ({it['ts_code']})",
                 f"{it['theme']}·{it['theme_stage']}",
-                it["last_close"],
-                f"{it['buy_low']}~{it['buy_high']}",
-                it["stop_loss"], it["take_profit_1"],
-                f"{m.get('risk_pct')}%",
+                _f2(it["last_close"]),
+                f"{_f2(it['buy_low'])}~{_f2(it['buy_high'])}",
+                _f2(it["stop_loss"]), _f2(it["take_profit_1"]),
+                _pct(m.get("risk_pct")),
                 "低吸" if str(it.get("route", "")).startswith("低吸") else "强势股",
+                _zone_state(it["last_close"], it["buy_low"], it["buy_high"]),
             ])
         L += _md_table(MD_COLS, rows)
     else:
@@ -675,7 +724,7 @@ def md_tables(pick: dict) -> str:
                  f"上限 {g.get('max_pos')} 笔 / {g.get('cap_pct'):.0f}%）**")
         L.append("")
         if o.get("rows"):
-            rows = [[f"{r['name']}({r['ts_code']})", r["theme"], r["buy_high"],
+            rows = [[f"{r['name']} ({r['ts_code']})", r["theme"], r["buy_high"],
                      r["stop_loss"], r["take_profit_1"],
                      f"{r['w_target_pct']}%", f"{r['risk_pct']}%"]
                     for r in o["rows"]]

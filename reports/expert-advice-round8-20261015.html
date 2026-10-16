@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quant-Dragon 策略优化会诊 R8 · 2026-10-15</title>
+<style>
+:root{--bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;--line:#30363d;--fg:#e6edf3;
+--fg2:#8b949e;--fg3:#6e7681;--red:#f85149;--green:#3fb950;--amber:#d29922;
+--blue:#58a6ff;--purple:#bc8cff;--cyan:#39c5cf}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 28px 80px}
+header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px}
+.kicker{font-size:12px;letter-spacing:.18em;color:var(--amber);text-transform:uppercase;margin-bottom:10px;font-weight:600}
+h1{font-size:29px;font-weight:700;letter-spacing:-.5px;margin-bottom:12px}
+.sub{color:var(--fg2)}
+.meta{margin-top:16px;display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--fg3)}
+.meta b{color:var(--fg2);font-weight:500}
+h2{font-size:19px;font-weight:650;margin:48px 0 8px;padding-left:12px;border-left:3px solid var(--amber)}
+h2 .en{font-size:12px;color:var(--fg3);font-weight:400;margin-left:10px}
+.lead{color:var(--fg2);margin:10px 0 20px;padding-left:15px}
+h3{font-size:15px;font-weight:600;margin:26px 0 12px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card .k{font-size:11px;color:var(--fg3);letter-spacing:.1em;margin-bottom:8px}
+.card .v{font-size:25px;font-weight:700;font-family:"SF Mono",Consolas,monospace;letter-spacing:-1px}
+.card .d{font-size:12px;color:var(--fg2);margin-top:6px;line-height:1.6}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+th{background:var(--bg3);color:var(--fg2);font-weight:600;text-align:left;padding:10px 12px;
+border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid #21262d;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#161b22}
+.mono{font-family:"SF Mono",Consolas,monospace;font-size:11.5px}
+.num{text-align:right;font-family:"SF Mono",Consolas,monospace}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.p-ok{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.35)}
+.p-bad{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.35)}
+.p-warn{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.35)}
+.p-info{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.35)}
+.p-mute{background:rgba(110,118,129,.15);color:var(--fg2);border:1px solid var(--line)}
+.p-purple{background:rgba(188,140,255,.15);color:var(--purple);border:1px solid rgba(188,140,255,.35)}
+.note{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--blue);
+border-radius:8px;padding:14px 18px;margin:18px 0;color:var(--fg2);font-size:13px}
+.note.good{border-left-color:var(--green)}.note.warnc{border-left-color:var(--amber)}
+.note.hot{border-left-color:var(--red)}.note.purple{border-left-color:var(--purple)}
+.note b{color:var(--fg)}.note .t{display:block;color:var(--fg);font-weight:600;margin-bottom:6px}
+tr.hl{background:rgba(88,166,255,.10)}
+tr.bench{background:rgba(139,148,158,.08)}
+.foot{color:var(--fg3);font-size:12px}
+code{background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:"SF Mono",Consolas,monospace;
+font-size:11.5px;color:var(--cyan);border:1px solid var(--line)}
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);
+color:var(--fg3);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.hl-red{color:var(--red);font-weight:600}.hl-green{color:var(--green);font-weight:600}
+.hl-amber{color:var(--amber);font-weight:600}.hl-blue{color:var(--blue);font-weight:600}
+/* ── 本报告新增（不改动上方任何既有规则） ── */
+.decision{background:linear-gradient(135deg,#1b2430,#2a1f12);border:1px solid var(--line);
+border-left:4px solid var(--amber);border-radius:12px;padding:26px 28px;margin:0 0 22px}
+.decision .lbl{font-size:12px;letter-spacing:.18em;color:var(--amber);font-weight:600;text-transform:uppercase}
+.decision .big{font-size:30px;font-weight:700;letter-spacing:-.5px;margin:8px 0 6px}
+.decision .desc{color:var(--fg2);font-size:13px}
+.dgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px}
+@media(max-width:900px){.dgrid{grid-template-columns:repeat(2,1fr)}}
+.ditem{background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.ditem .k{font-size:10.5px;letter-spacing:.1em;color:var(--fg3);margin-bottom:6px}
+.ditem .v{font-size:15px;font-weight:650;line-height:1.45}
+.ditem .d{font-size:11.5px;color:var(--fg2);margin-top:5px;line-height:1.55}
+.chartbox{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:20px 22px;margin:18px 0}
+.chartbox .cap{font-size:12px;color:var(--fg3);margin-top:8px;line-height:1.6}
+details{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:12px 0}
+details summary{cursor:pointer;font-weight:600;color:var(--fg)}
+details[open]{padding-bottom:16px}
+details p,details li{color:var(--fg2);font-size:13px;margin-top:8px}
+details ul{padding-left:22px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">Expert Panel Review · Round 8</div>
+  <h1>Quant-Dragon 策略优化会诊</h1>
+  <div class="sub">对 A 股「题材轮动 + 涨停梯队 + 低吸挂单」系统的收益可持续性、风控结构与执行落地做专家团评审 —— 制度性框架，而非第二套推荐</div>
+  <div class="meta">
+    <span><b>会诊日期</b> 2026-10-15</span>
+    <span><b>参与成员</b> 12 人（4 分析师 → 多空 3 → 交易员 → 风险 4）</span>
+    <span><b>前置轮次</b> R4 口径 / R5 运行态 / R6 静态一致 / R7 闸门可证伪 / §21 工程卫生</span>
+    <span><b>本轮边界</b> 只审策略本身，<b>刻意不重复工程卫生类建议</b></span>
+  </div>
+</header>
+
+<div class="decision">
+  <div class="lbl">风险主管 · 最终裁决（已据四方全文更正）</div>
+  <div class="big">一把尺先行 · 并发封顶 2</div>
+  <div class="desc">「<b>先证明水还在流，再花钱换管</b>」—— go/no-go 之前<b>只做度量、不做新建</b>。立即启动唯一测量尺（把 B(a)+B(c) <b>合并</b>为一次性只读「分年 策略−等权题材 ＋ 三基准逐窗」裁决），并将 ④ 舆情刷新与其<b>根因 C1</b> 隔离在展示层并行；<b>2027-04 前不扩敞口、仓位不动</b>。</div>
+  <div class="dgrid">
+    <div class="ditem"><div class="k">立即做 · P0（并发封顶 2）</div><div class="v hl-green">2 条轨道</div><div class="d"><b>Track1 · 合并尺</b>：B(a)+B(c) 一次性只读，打 <code>stage=shadow / verifiable=false</code>，timebox 2 周出<b>否决式</b> go/no-go<br><b>Track2 · 展示层</b>：④ 舆情刷新 + 根因 C1，强制「仅写 <code>data/live</code> + HTML，绝不喂 levels／买单」</div></div>
+    <div class="ditem"><div class="k">条件触发 · P1</div><div class="v hl-blue">2 项</div><div class="d">D(a) 阶段闸门补 OOS（<b>仅离线</b>）<br>B(d) 影子台账（须先落<b>工程级隔离</b>，且尺子判「非失效」）</div></div>
+    <div class="ditem"><div class="k">暂停/择机 · P2</div><div class="v hl-amber">5 项</div><div class="d">D(b) 环境开关改用法<br>D(d) 多题材敞口对冲<br>C① 负面消息否决<br>C3 无单笔硬止损<br>C4 缺口分级（改策略逻辑，须回测正增量）</div></div>
+    <div class="ditem"><div class="k">明确不做</div><div class="v hl-red">4 类</div><div class="d">买区几何再寻优（18 配置无一改善）<br>C2 仓位口径改 1% 风险<br>任何调参 / 扩敞口<br>写封存产物 / 改 <code>.fingerprint</code> / 改 <code>levels.py</code></div></div>
+  </div>
+</div>
+
+<div class="note hot">
+  <span class="t">为什么必须先回答「策略是否还有效」</span>
+  分年收益<b>单调衰减</b>：2024 <b class="hl-red">+67.76%</b> → 2025 <b class="hl-red">+35.55%</b> → 2026（至 9/30）<b class="hl-red">+8.51%</b>；同时 <b>DSR ≈ 0</b>（无法排除「相对选择是运气」）、组合层 72 个配置<b>仅 4.2% 跑赢买入持有上证</b>、中位 <b>−39.3%</b>、<b>42% 的成交来自「开盘跳空跌破整个买区」的被动接货</b>、且实盘闭环为 <b>n_closed = 0</b>（首笔超时约 2027-04）。结论：这不是「该修哪个管道」，而是「水还在不在流」。
+</div>
+
+<h2>一、五维评分<span class="en">Evidence Strength</span></h2>
+<div class="lead">0–10 分，<b>由主理人依据 Phase 1 四份报告的证据强度折算</b>（非量化指标，仅用于快速定位短板）。</div>
+
+<div class="chartbox">
+<svg viewBox="0 0 520 430" width="100%" style="max-width:560px;display:block;margin:0 auto" role="img" aria-label="五维评分雷达图">
+  <polygon points="260,80 412.18,190.56 354.05,369.44 165.95,369.44 107.82,190.56" fill="none" stroke="#30363d" stroke-width="1"/>
+  <polygon points="260,160 336.09,215.28 307.02,304.72 212.98,304.72 183.91,215.28" fill="none" stroke="#30363d" stroke-width="1"/>
+  <line x1="260" y1="240" x2="260" y2="80" stroke="#30363d"/>
+  <line x1="260" y1="240" x2="412.18" y2="190.56" stroke="#30363d"/>
+  <line x1="260" y1="240" x2="354.05" y2="369.44" stroke="#30363d"/>
+  <line x1="260" y1="240" x2="165.95" y2="369.44" stroke="#30363d"/>
+  <line x1="260" y1="240" x2="107.82" y2="190.56" stroke="#30363d"/>
+  <polygon points="260,176 305.65,225.17 297.62,291.78 212.98,304.72 214.35,225.17"
+           fill="rgba(88,166,255,.22)" stroke="#58a6ff" stroke-width="2"/>
+  <circle cx="260" cy="176" r="3.5" fill="#58a6ff"/><circle cx="305.65" cy="225.17" r="3.5" fill="#58a6ff"/>
+  <circle cx="297.62" cy="291.78" r="3.5" fill="#58a6ff"/><circle cx="212.98" cy="304.72" r="3.5" fill="#58a6ff"/>
+  <circle cx="214.35" cy="225.17" r="3.5" fill="#58a6ff"/>
+  <text x="260" y="62" fill="#8b949e" font-size="12.5" text-anchor="middle">技术面 4</text>
+  <text x="432" y="186" fill="#8b949e" font-size="12.5" text-anchor="start">收益质量 3</text>
+  <text x="366" y="394" fill="#8b949e" font-size="12.5" text-anchor="start">新闻面 4</text>
+  <text x="152" y="394" fill="#8b949e" font-size="12.5" text-anchor="end">情绪面 5</text>
+  <text x="88" y="186" fill="#8b949e" font-size="12.5" text-anchor="end">风险面 3</text>
+</svg>
+<div class="cap">折算依据：<b>技术面 4</b>＝买区几何 18 配置无一改善、离场定价权在跳空（16.7% 离场由跳空决定）、固定 6×ATR 是对缺口行情的劣质模型；<b>收益质量 3</b>＝分年单调衰减 + DSR≈0 + 42% 收益依赖接飞刀；<b>新闻面 4</b>＝消息链路「只加不减」是结构性缺陷但未被证伪，存在救活路径；<b>情绪面 5</b>＝阶段闸门无任何回测证据、多题材代价（回撤 22.86%→30.42%）仅得方向性支持；<b>风险面 3</b>＝剔除接飞刀后回撤 16.63%→33.09%、零实盘闭环、组合层中位 −39.3%。</div>
+</div>
+
+<h2>二、分年收益衰减<span class="en">Annual Return Decay</span></h2>
+
+<div class="chartbox">
+<svg viewBox="0 0 700 270" width="100%" style="max-width:720px;display:block;margin:0 auto" role="img" aria-label="分年收益柱状图">
+  <line x1="60" y1="210" x2="660" y2="210" stroke="#30363d" stroke-width="1"/>
+  <line x1="60" y1="45" x2="660" y2="45" stroke="#21262d" stroke-width="1" stroke-dasharray="4 4"/>
+  <line x1="60" y1="128" x2="660" y2="128" stroke="#21262d" stroke-width="1" stroke-dasharray="4 4"/>
+  <text x="52" y="49" fill="#6e7681" font-size="11" text-anchor="end">70%</text>
+  <text x="52" y="132" fill="#6e7681" font-size="11" text-anchor="end">35%</text>
+  <text x="52" y="214" fill="#6e7681" font-size="11" text-anchor="end">0</text>
+  <rect x="120" y="45.4" width="120" height="164.6" fill="rgba(248,81,73,.55)" stroke="#f85149"/>
+  <rect x="320" y="123.7" width="120" height="86.3" fill="rgba(248,81,73,.45)" stroke="#f85149"/>
+  <rect x="520" y="189.3" width="120" height="20.7" fill="rgba(248,81,73,.35)" stroke="#f85149"/>
+  <text x="180" y="36" fill="#f85149" font-size="15" font-weight="700" text-anchor="middle">+67.76%</text>
+  <text x="380" y="114" fill="#f85149" font-size="15" font-weight="700" text-anchor="middle">+35.55%</text>
+  <text x="580" y="180" fill="#f85149" font-size="15" font-weight="700" text-anchor="middle">+8.51%</text>
+  <text x="180" y="234" fill="#8b949e" font-size="13" text-anchor="middle">2024</text>
+  <text x="380" y="234" fill="#8b949e" font-size="13" text-anchor="middle">2025</text>
+  <text x="580" y="234" fill="#8b949e" font-size="13" text-anchor="middle">2026（至 9/30）</text>
+</svg>
+<div class="cap">定稿口径（<code>tp6/stop6·120日</code>、挂单池 1 只/题材、同源 news+ladder）的分年收益，取自项目自有研究产物。两年的下滑幅度已超出「正常环境波动」的直观范围 —— 这正是 P0-B(a) 要回答的问题：<b>衰减发生在 beta（环境）还是 alpha（策略本身的边际）</b>。注意口径警示：README §2.8b 另有一版分年（+37.48% / +7.54%），与线上口径（+35.55% / +8.51%）并存，引用时须注明版本。</div>
+</div>
+
+<h2>三、17 项候选的逐项判定<span class="en">Itemized Verdict</span></h2>
+<div class="lead">Phase 1 共提出 17 项候选（技术面 C1–C4、基本面 a–d、新闻面 ①–④、情绪面 a–e，同义项已合并）。判定与优先级来自研究主管《投资计划》，风险主管在此基础上把 <b>B(a) 由 P1 升为 P0</b>。</div>
+
+<table>
+<thead><tr><th style="width:60px">编号</th><th style="width:230px">候选</th><th style="width:100px">判定</th><th>关键理由（含代价）</th></tr></thead>
+<tbody>
+<tr class="hl"><td class="mono">④</td><td>盘中舆情刷新修复</td><td><span class="pill p-ok">P0 · Track2</span></td><td>当日舆情文件一旦存在<b>永不刷新</b>，盘中静默回退昨天 ⇒ 现行推荐可能基于昨天的舆情。属纯缺陷修复、不触策略，但必须<b>强制隔离</b>（仅写 <code>data/live</code> + HTML，绝不喂 levels／买单）。<b>交易员止损已升为硬约束</b>：同日「09:00 盘前版」vs「盘中刷新版」可下单清单出现<b>任何差异</b> ⇒ 立刻放弃。代价：每次多一次联网抓取（限流）。</td></tr>
+<tr class="hl"><td class="mono">B(a)</td><td>分年拆 beta / alpha</td><td><span class="pill p-ok">P0 · Track1</span></td><td>唯一能<b>快速证伪</b>「策略是否还有效」的只读动作；<b>风险主管裁决其与 B(c) 合并为一把尺</b>。判据：<code>策略−等权题材</code>逐年为正且平稳 + 穿透占比平稳 ⇒ 环境；转负或穿透占比跃升／笔数骤降 ⇒ 失效。代价：需先补等权基准的分年曲线。</td></tr>
+<tr class="hl"><td class="mono">B(c)</td><td>基准载体回写（三基准逐窗）</td><td><span class="pill p-ok">P0 · Track1</span></td><td>真问题不是「未做」而是<b>载体未回写</b>：权威网格与 OOS 至今只写「上证 29.7」，而等权持有题材成分（2143 只、+16.0%）从未进过报告。它是 B(a) 的<b>尺子</b> ⇒ 两者合并为一次测量，避免重复。代价：改 walkforward 口径 ⇒ 须重跑全部比较对象；<b>任一无数据即标「—」并放弃该基准，绝不替代口径</b>。</td></tr>
+<tr><td class="mono">D(a)</td><td>阶段闸门补 OOS</td><td><span class="pill p-info">P1 · 仅离线</span></td><td>生产侧是<b>阻断式 fail-closed</b>（<code>engine/theme_pick.py:398/437</code>），而回测侧只用 <code>len(lim &amp; mem) &lt; min_limit</code>（<code>scripts/backtest_plan_portfolio.py:211</code>），<b>从未调用 stage 分类器</b> ⇒ 这道闸门<b>没有任何回测证据</b>，可能正在误杀好单且剔除从未被计量。这是正确性缺陷，不是调参。裁决降为<b>仅离线探针</b>，接硬闸门前须先评估时长与联网成本。</td></tr>
+<tr><td class="mono">B(d)</td><td>影子台账（+5/+10/+20）</td><td><span class="pill p-warn">P1 · 须先隔离</span></td><td>~2 周即可出首样本、打开全部统计工作；但它是<b>新产物／新口径</b>，裁决降为<b>条件触发</b>：须先落工程级隔离，且<b>尺子判「非失效」才建</b>。硬约束：影子数据<b>不得进入任何实盘／资金／仓位推导</b>。</td></tr>
+<tr><td class="mono">D(b)</td><td>环境开关改用法</td><td><span class="pill p-mute">P2 冻结</span></td><td>组合层动态仓位 5 个方案<b>全部负增量</b>（最好 −89.43pp）⇒ 现用法已被证伪，但改成「只关闸不调档」同样需回测证明正增量，故冻结至 B(a) 判据出。</td></tr>
+<tr><td class="mono">D(d)</td><td>多题材敞口对冲</td><td><span class="pill p-mute">P2 冻结</span></td><td>多题材使 A/B 池 275→358、单笔均 +3.199%→+4.657%，但代价是<b>组合回撤 22.86%→30.42%</b>，且差 &lt; 1 个标准误 ⇒ 仅方向性支持。</td></tr>
+<tr><td class="mono">C①</td><td>负面消息接成否决／降级</td><td><span class="pill p-mute">P2 冻结</span></td><td>空头指出这是<b>唯一未被证伪、可能带来真实增量</b>的机制（negative 方向目前零消费者）；但需另建 negative 映射、负向词典噪声高（ST／个股利空）⇒ 误杀风险。</td></tr>
+<tr><td class="mono">C3</td><td>无单笔硬止损 + walk-forward</td><td><span class="pill p-mute">P2 冻结</span></td><td>止损全网格 Δ 4 正 8 负且<b>变号</b> ⇒ 不是稳定正增量；但改用无硬止损会让单笔下方风险无界，<b>必须补组合止损否则不可上线</b>。</td></tr>
+<tr class="hl"><td class="mono">C1</td><td>ORDER_TTL 参数化（3→1/2）</td><td><span class="pill p-ok">P0 · Track2</span></td><td><code>ORDER_TTL = 3</code> 实为<b>三处各自定义</b>的模块常量（已现场核实）。裁决：<b>只做 C1 的「根因修复」部分</b>——把它并入 ④ 的展示层隔离（不调参、不改下单行为），因为不做它，④ 的舆情判定就永远受挂单窗口径影响。代价：成交笔数↓⇒总收益↓、样本变薄 ⇒ <b>参数化本身仍不做</b>。</td></tr>
+<tr><td class="mono">C4</td><td>缺口分级（接飞刀分桶）</td><td><span class="pill p-mute">P2 冻结</span></td><td>42% 成交同源跳空但内部未必同质。裁决冻结理由：<b>它改的是策略逻辑（入场判定）</b>，须回测证明正增量；且<b>样本仅 110／46 笔，极易过拟合</b>。激进派主张升 P0，风险主管否决。</td></tr>
+<tr><td class="mono">C2</td><td>仓位口径改 1% 风险</td><td><span class="pill p-bad">不做</span></td><td>技术面主张「先取证」、空头主张「不做」。裁决：<b>本轮不做</b> —— 它只是在错误标尺上更精确地读数，应先修标尺（B(a)/B(c)）。</td></tr>
+<tr><td class="mono">B(b)</td><td>DSR 补救</td><td><span class="pill p-purple">先取证</span></td><td>预登记冻结试验次数／白噪声基准／多重比较校正／样本外延长至 ≥20 窗。代价：结论大概率仍是「不显著」。</td></tr>
+<tr><td class="mono">B(e)</td><td>成本口径统一</td><td><span class="pill p-purple">先取证</span></td><td>费率常量<b>三处独立定义</b>，回测成本偏差方向<b>随单笔金额翻转</b>（min 5 元使小单偏乐观、大单偏保守）⇒ 现有报告无法判断偏差方向。</td></tr>
+<tr><td class="mono">C②</td><td>事件窗口 T+0/+1/+3</td><td><span class="pill p-purple">先取证</span></td><td><code>build_map</code> 按天、无窗口衰减。代价：major_news 为盘后发布，pub_time 与可交易时点错配 ⇒ T+0 可能不可执行（前视）。</td></tr>
+<tr><td class="mono">C③</td><td>外部情感标签（caihui／ifind）</td><td><span class="pill p-purple">先取证</span></td><td>两个通道均<b>实时、不可回补</b> ⇒ 无法样本外；且是<b>个股级</b>标签，与宏观政策粒度不匹配。</td></tr>
+<tr><td class="mono">D(c) / D(e)</td><td>真实情绪变量／TTL 与 OPEN_TOL 矛盾</td><td><span class="pill p-purple">先取证</span></td><td>引入北向／连板高度分布／封单额替代「自身涨停数代理」；以及 TTL=1 与「当日必须成交」的口径矛盾。</td></tr>
+<tr class="bench"><td class="mono">—</td><td>买区几何再寻优</td><td><span class="pill p-bad">不做</span></td><td>Z／W／R 共 18 个配置<b>无一改善</b>（Z0 即收益第一且回撤最小）。择参数这条路已走到尽头。</td></tr>
+</tbody>
+</table>
+
+<h2>四、四方立场与终裁分歧点<span class="en">Four Positions</span></h2>
+<div class="lead">本轮的真正价值在于<b>分歧被显性化</b>：四个角色对「先做哪一项」给出完全不同的答案，风险主管逐一对齐后才形成裁决。</div>
+
+<div class="chartbox">
+<svg viewBox="0 0 700 250" width="100%" style="max-width:760px;display:block;margin:0 auto" role="img" aria-label="各方主张立即启动项数">
+  <text x="150" y="34" fill="#8b949e" font-size="12.5" text-anchor="end">激进派</text>
+  <rect x="160" y="20" width="320" height="20" fill="rgba(248,81,73,.45)" stroke="#f85149"/>
+  <text x="490" y="35" fill="#f85149" font-size="12.5">4 项 · C1→C4→B(d)∥D(a)</text>
+  <text x="150" y="88" fill="#8b949e" font-size="12.5" text-anchor="end">交易员</text>
+  <rect x="160" y="74" width="240" height="20" fill="rgba(88,166,255,.45)" stroke="#58a6ff"/>
+  <text x="410" y="89" fill="#58a6ff" font-size="12.5">3 项 · B(a)+B(d)+④（观测层）</text>
+  <text x="150" y="142" fill="#8b949e" font-size="12.5" text-anchor="end">风险主管（终裁）</text>
+  <rect x="160" y="128" width="160" height="20" fill="rgba(63,185,80,.45)" stroke="#3fb950"/>
+  <text x="330" y="143" fill="#3fb950" font-size="12.5">2 项 · 合并尺 (B(a)+B(c)) + ④</text>
+  <text x="150" y="196" fill="#8b949e" font-size="12.5" text-anchor="end">中性派</text>
+  <rect x="160" y="182" width="160" height="20" fill="rgba(210,153,34,.40)" stroke="#d29922"/>
+  <text x="330" y="197" fill="#d29922" font-size="12.5">2 项 · ④→B(a) 硬串联</text>
+  <text x="150" y="232" fill="#8b949e" font-size="12.5" text-anchor="end">空头 + 保守</text>
+  <rect x="160" y="218" width="80" height="20" fill="rgba(188,140,255,.40)" stroke="#bc8cff"/>
+  <text x="250" y="233" fill="#bc8cff" font-size="12.5">1 项 · 仅 B(c) 度量</text>
+</svg>
+<div class="cap">各方主张<b>立即启动</b>的项数（客观计数，非评分）。四方的实质分歧：① 激进派要「快」（把 C1/C4 升格，理由是错失成本与 2027-04 的债务到期）；② 交易员要「宽」（观测层 3 项并行，理由是观测层不触策略）；③ 中性派要「串」（并发恒=1、每步带 Gate）；④ 空头+保守要「窄」（go/no-go 之前只做度量、不做新建，只留 B(c) 这一把尺子）。<b>终裁采「一把尺先行（B(a)+B(c) 合并）＋ ④/C1 展示层并行、并发封顶 2」</b>——采纳空头＋保守的「go/no-go 之前只做度量、不做新建」与中性派的工程级隔离，并把交易员的两条可证伪止损升为硬约束；激进派的升格主张（C1/C4 → P0）被<b>否决</b>。</div>
+</div>
+
+<div class="note purple">
+  <span class="t">反方最有力的一击（必须如实记录）</span>
+  空头研究员的「<b>可做 ≠ 该做</b>」：Phase 1 提出的大多数项目只是「能测试」，不是「能赚钱」。而项目自认的价值锚点是「亏损上界可控」，可组合层 72 个配置的中位数是 <b>−39.3%</b> —— <b>说明这个上界并不可控</b>。若策略本身已失效，所有管道优化都是「给停转的机器做保养」。该论点被风险主管部分采纳：因此<b>先做证伪（B(a)），再做新建（B(d)）</b>。
+</div>
+
+<h2>五、详细结论<span class="en">Details</span></h2>
+
+<details open><summary>四维分析结论（技术面 / 收益质量 / 新闻面 / 情绪面）</summary>
+  <h3>技术面 —— 定价权在跳空，不在均线</h3>
+  <ul>
+    <li><b>16.7% 的离场由跳空决定</b>（tp_gap 13.9% + stop_gap 2.8%）；<b>42% 的入场是「开盘跌破买区」的被动接货</b>。</li>
+    <li>同日双向触发需当日振幅 <b>≥12×ATR</b>，7242 条 plan 中 <b>0 例</b> ⇒ 不必引入分钟线，敏感点是缺口。</li>
+    <li>固定 <b>6×ATR 对称带</b>是对 A 股缺口行情的<b>劣质模型</b>；但买区几何 18 配置无一改善 ⇒ 不动参数、改看结构。</li>
+  </ul>
+  <h3>收益质量 —— 衰减是进行时，且未被证伪</h3>
+  <ul>
+    <li>分年 +67.76% → +35.55% → +8.51%；<b>DSR ≈ 0</b>（无法排除「相对选择是运气」），PBO = 0.184（稳健）。</li>
+    <li>剔除接飞刀后：+146.74% → <b>+56.31%</b>，回撤 16.63% → <b>33.09%</b>，胜率 68.0% → 59.2%。</li>
+    <li><b>零实盘闭环</b>：台账 n_closed = 0 / n_open = 10 / n_pending = 2 / n_feasible = 15；首笔超时约 2027-04。</li>
+  </ul>
+  <h3>新闻面 —— 现状是「用法单侧化」，不是「信号判死」</h3>
+  <ul>
+    <li>消息全域<b>只有一个消费者</b>（<code>theme_map._is_policy_positive</code>），只做「positive → 加题材」；<b>negative 方向零消费者</b>（已现场核实：仅 pipeline 展示用）。</li>
+    <li><code>strong/weak</code> 分层在 fail-closed 下<b>行为完全等价</b>，只影响排序 ⇒ 目前的「强度分档」是标签而非机制。</li>
+    <li>题材内选股仍是<b>纯量价</b>（<code>candidate.py</code>），消息与量价之间没有交互项。</li>
+  </ul>
+  <h3>情绪面 —— 有闸门从未被检验，有代价被轻放</h3>
+  <ul>
+    <li>阶段闸门的 <b>fail-closed 阻断只存在于生产侧</b>；回测侧从未调用 stage 分类器 ⇒ 这道闸门<b>从来没被检验过</b>。</li>
+    <li>组合层动态仓位 5 个方案全部负增量 ⇒ 环境开关目前是<b>人工风险偏好</b>，不是已验证增量。</li>
+  </ul>
+</details>
+
+<details><summary>多空辩论结论</summary>
+  <p><b>多头</b>：不调参、修管道。排序 B(d) &gt; B(c) &gt; D(a) &gt; ④ &gt; C2，主张先打开统计工作、再谈策略优劣。</p>
+  <p><b>空头（本场最强）</b>：把「可取证」当「有价值」是本轮最大的逻辑跳跃；B(d) 的 20 笔样本在统计上是噪音，会制造「看着有数据实则无事发生」的假象；真正该先回答的是「这套系统值不值得继续投入」，而不是「先修哪根管道」。并追加两条硬约束：<b>影子数据禁入实盘决策</b>、<b>C2 此刻不做</b>。</p>
+  <p><b>裁决</b>：两者都被部分采纳 —— 顺序改为「<b>先证伪（B(a)），再新建（B(d)）</b>」，且 B(d) 必须先落隔离机制。</p>
+</details>
+
+<details><summary>风险评估结论与执行细则</summary>
+  <p><b>机制约束（落成断言，不是口头承诺）</b>：影子数据独立目录 <code>SHADOW_*</code> ＋ 字段 <code>advisory_only=true</code>；sidecar 后缀<b>不得以 <code>.json</code> / <code>.jsonl</code> 结尾</b>；<b>实盘下单函数入口断言</b> <code>assert not path.startswith('SHADOW_')</code>，违反即抛异常中断；<b>CI 闸门</b>——实盘配置引用 <code>SHADOW_*</code> 路径即构建失败；台账与实盘账户<b>物理分目录 + 权限隔离</b>。并且必须<b>绑定读取方</b>——这是针对「<code>settlement.jsonl</code> 有封条却没有读取方」那次教训的直接回应。</p>
+  <p><b>加码条件（全满足才翻倍）</b>：① 尺子判「环境 / valid」（穿透占比平稳 ＋ 分年 alpha 为正）；② <b>三处费用口径先归因一致</b>（否则尺子会骗人）；③ 隔离断言通过；④ <code>news_stale_min</code> 连续 10 个交易日 &lt; 30 分钟。</p>
+  <p><b>熔断条件（触发即立刻停止全部投入、转策略重估）</b>：① 尺子判「失效」（穿透占比跃升／笔数骤降／剔除接飞刀后 alpha ≤ 0）；② 口径对账不一致且 <b>1 日内无法归因</b>；③ 每日闸门连续 3 日失败或不可判；④ 隔离断言命中；⑤ 首笔真实成交出现且亏损超预期。</p>
+  <p><b>时间盒</b>：尺子 <b>2 周</b>出<b>否决式</b> go/no-go（不是「通过才继续」，而是「<b>无证据即 no-go</b>」）；Track2 展示层同期推进。<b>2027-04 前不扩敞口、仓位不动。</b></p>
+  <p><b>空头＋保守追加的五条护栏（建议纳入执行细则）</b>：① 影子数据<b>永不参与下单</b>；② 把隔离从「文档」升为<b>工程级断言</b>；③ 尺子做成<b>一次性只读</b>、不得常驻成管道；④ <b>go / no-go 判据前置登记</b>，跑完不得改判据、不得挑窗口；⑤ 输入快照 <b>hash 冻结</b> ＋ 写入备忘正文 ＋ 由<b>非提交方独立复跑复现</b>。并确立默认原则：<b>无证据 ≡ no-go</b>（举证责任在策略方）。</p>
+</details>
+
+<h2>六、已做的核实与未做的事<span class="en">Verified &amp; Out of Scope</span></h2>
+<div class="note good">
+  <span class="t">主理人现场复核的三条事实（均为只读）</span>
+  ① <code>engine/theme_pick.py:398/437</code> 确为阻断式 fail-closed，而 <code>scripts/backtest_plan_portfolio.py:211</code> 只用 <code>len(lim &amp; mem) &lt; min_limit</code> ⇒ <b>阶段闸门无回测证据</b>成立；② <code>negative</code> 舆情在 <code>quant/news/</code> 与 <code>engine/</code> 中<b>只有 pipeline 的展示用途</b>，<code>theme_map</code>／<code>pick</code> 零消费者；③ <code>ORDER_TTL = 3</code> 确为<b>三处各自定义</b>的模块常量（<code>backtest_plan_portfolio.py:67</code>、<code>backtest_orderflow.py:66</code> 等），未进网格扫参维度。
+</div>
+
+<h2>七、已知局限<span class="en">Known Limitations</span></h2>
+<ul class="lead">
+  <li><b>本轮为只读会诊，未执行任何建议</b>，因此「修完是否真解决」尚未验证；落地时每条都须带一条可证伪的验收。</li>
+  <li><b>成员证据强度参差不齐</b>且已在正文标注：C4 的样本仅 110／46 笔、OOS 仅 6 窗（安慰剂分位 p = 0.2059 不显著）、分年判别需要的等权基准分年曲线<b>目前尚不存在</b>。</li>
+  <li><b>方法射程</b>：本轮评审基于代码与既有研究产物，能发现的是<b>结构性</b>缺陷；策略逻辑本身的错误不在本方法射程内。</li>
+  <li><b>五维评分是主理人折算值</b>（0–10），仅用于定位短板，不代表任何量化结论。</li>
+  <li><b>技术分析师给出的「16.7% 离场由跳空决定」等数字</b>来自既有回测产物的再分解；若上游口径变更，需重跑该分解。</li>
+  <li><b>本轮不构成对策略收益的任何判断</b>：既未证伪也未证实「策略失效」，只给出如何证伪的路径。</li>
+  <li>叠加层与回测<b>不同源</b>（盘中最后一根 K 线为实时合成 bar）；绝对收益含成分股前视偏差，不可当作实盘预期。</li>
+</ul>
+
+<footer>
+  <div class="foot">数据来源：<b>项目内研究产物与代码</b>（本轮<b>未调用任何外部行情接口</b> —— 与个股分析模板中的行情数据源不同，特此声明）。<br>
+  生成时间：2026-10-15 · 会诊轮次：Round 8 · 参与成员：12 人</div>
+  <div class="foot" style="text-align:right">本报告为策略研究与工程审查记录，<b>不构成投资建议</b>，<br>不构成任何证券的买卖推荐或收益承诺。<br>投资有风险，决策需谨慎。</div>
+</footer>
+
+</div>
+</body>
+</html>

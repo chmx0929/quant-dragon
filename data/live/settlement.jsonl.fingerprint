@@ -1,11 +1,11 @@
 {
   "label": "settlement",
   "artifact": "settlement.jsonl",
-  "sha1": "60d04243b0a7e26905f99741bd7f737cf52733ad",
-  "bytes": 5354,
-  "written_at": "2026-10-15T09:08:05",
+  "sha1": "c5ad6727423be6853a8e122efc807c1a590eb119",
+  "bytes": 5966,
+  "written_at": "2026-10-16T09:11:30",
   "first_written_at": "2026-10-04T09:47:16",
-  "restatements": 32,
+  "restatements": 39,
   "extra": {
     "facts": {}
   }
