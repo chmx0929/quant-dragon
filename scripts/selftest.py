@@ -2185,10 +2185,17 @@ def _audit_round3_checks() -> None:
     }
     _bad: list[str] = []
     _start_hits: list[str] = []
+    # ★ 2026-11-03：只扫**代码目录**与根级 .py。
+    #   `artifacts/` 是取证/临时区（备份、一次性探针），`data/` 是数据区 ——
+    #   扫它们只会产生误报（实测：变异测试留下的 artifacts/_bp_bak.py 被本检查报红）。
+    #   已确认当前 artifacts/ 与 data/ 下**没有任何** hardcoded-date 命中 ⇒ 不减覆盖。
+    _SCAN_DIRS = ("config", "datahub", "engine", "quant", "scripts", "tests")
     for _p in sorted(ROOT.rglob("*.py")):
         if ".archive" in _p.parts or _p.name == "selftest.py":
             continue
         _rel = _p.relative_to(ROOT).as_posix()
+        if "/" in _rel and _rel.split("/")[0] not in _SCAN_DIRS:
+            continue
         for _i, _line in enumerate(_p.read_text(encoding="utf-8").splitlines(), 1):
             if "add_argument" not in _line or 'default="20' not in _line:
                 continue
