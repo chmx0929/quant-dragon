@@ -523,7 +523,11 @@ def _load_json(path: str) -> dict:
 def dump_daily(pick_path: str, analysis_path: str | None = None,
                ladder_path: str | None = None,
                out_dir: str = "data/live") -> str | None:
-    """★ 2026-10-30：把当日「首选 + 全部候选」落档为 data/live/daily_<信号日>.json。
+    """★ 2026-10-30：把当日「首选 + 全部候选」落档为 data/live/daily_<**运行日**>.json。
+
+    ★ 2026-11-03 更正文档（行为不变）：文件名用的是**运行日**，不是信号日。
+      原因见下方注释：盘前跑（T 日 08:30）的 signal_date 是 T-1，按信号日命名会覆盖
+      T-1 的收盘定稿档。信号日已存进 payload 的 `signal_date` 字段，不会歧义。
 
     设计要点（踩过的坑）：
     1. **候选名单必须取自 pick 产物**，不能用 analysis.json 的 stocks 过滤 ——

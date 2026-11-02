@@ -5042,6 +5042,52 @@ def _exec_path_checks() -> None:
     chk("D2 stderr 解析出本次产物", got.endswith("pick_20261023_0011.json"), got)
     chk("D2 无路径行时返回 None", pick_output_from_stderr("noise") is None)
 
+    # 4½) ★ 2026-11-03：`_write` 里的 `_params` 只能引用**本函数参数**或**模块级名字**。
+    #   事故：params 里写了 `run()` 的局部变量 per_theme ⇒ NameError 被下面的
+    #   `except Exception` 吞成一行 stderr 警告，表现是「报告正常、theme_pick 悄悄不更新」。
+    #   这类"被吞掉的异常"只能靠结构断言 + 端到端实跑抓，故在此锁死。
+    _ptree = ast.parse((pathlib.Path(ROOT) / "engine" / "pick.py").read_text(encoding="utf-8"))
+    _mod_names: set[str] = set()
+    for _n in _ptree.body:
+        if isinstance(_n, ast.Assign):
+            for _t in _n.targets:
+                if isinstance(_t, ast.Name):
+                    _mod_names.add(_t.id)
+        elif isinstance(_n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            _mod_names.add(_n.name)
+        elif isinstance(_n, ast.Import):
+            _mod_names.update((a.asname or a.name.split(".")[0]) for a in _n.names)
+        elif isinstance(_n, ast.ImportFrom):
+            _mod_names.update((a.asname or a.name) for a in _n.names)
+    _w = next((n for n in ast.walk(_ptree)
+               if isinstance(n, ast.FunctionDef) and n.name == "_write"), None)
+    _wargs = (({a.arg for a in _w.args.args} | {a.arg for a in _w.args.kwonlyargs})
+              if _w is not None else set())
+    _pdict = None
+    _local: set[str] = set()
+    if _w is not None:
+        for _n in ast.walk(_w):
+            if (isinstance(_n, ast.Assign)
+                    and any(getattr(_t, "id", "") == "_params" for _t in _n.targets)):
+                _pdict = _n.value
+            # 函数内局部绑定（含 import x as y）也是合法来源
+            if isinstance(_n, ast.Assign):
+                for _t in _n.targets:
+                    if isinstance(_t, ast.Name):
+                        _local.add(_t.id)
+            elif isinstance(_n, (ast.Import, ast.ImportFrom)):
+                _local.update((a.asname or a.name.split(".")[0]) for a in _n.names)
+    import builtins as _bi
+    _ok_names = _wargs | _mod_names | _local | set(dir(_bi))
+    _loose: list[str] = []
+    if isinstance(_pdict, ast.Dict):
+        for _v in _pdict.values:
+            for _nm in ast.walk(_v):
+                if isinstance(_nm, ast.Name) and _nm.id not in _ok_names:
+                    _loose.append(_nm.id)
+    chk("pick·_write 的 params 只引用函数参数/模块级/局部/内置名（防 NameError 被吞）",
+        _pdict is not None and not _loose, _loose)
+
     # 5) ★ D4：超跌台账**两处**写入都必须是复合主键（走 AST，grep 不可靠）
     tree = ast.parse((pathlib.Path(ROOT) / "scripts" / "oversold_bounce.py")
                      .read_text(encoding="utf-8"))

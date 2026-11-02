@@ -1010,6 +1010,12 @@ def run(as_of: str | None = None, *, now: datetime | None = None,
         print(f"[pick] ⚠ 挂单池/仓位计算失败（{type(e).__name__}: {str(e)[:80]}）"
               f"—— 推荐清单不受影响", file=sys.stderr)
         out["action"] = {"error": f"{type(e).__name__}: {e}"}
+    # ★ 2026-11-03：把时点状态固化进产物本身。
+    #   此前 `moment`/`overlay` 只存在于 `ctx`，而 `_write()` 是独立函数、由 main() 调用
+    #   ⇒ params 侧引用 ctx 直接 NameError，被 except 吞成一行警告，
+    #   表现为"报告正常、theme_pick 悄悄不更新"（端到端实跑才发现）。
+    out["moment"] = ctx.get("moment")
+    out["overlay"] = bool(ctx.get("overlay"))
     return out
 
 
@@ -1876,8 +1882,17 @@ def render(pick: dict) -> str:
 """
 
 
-def _write(pick: dict, print_only: bool = False) -> dict:
-    """落盘：报告 + 结构化 JSON（固定名 + 时间戳名）+ 既有口径产物。"""
+def _write(pick: dict, print_only: bool = False,
+           per_theme: int = 1, strict_universe: bool = True,
+           moment: str | None = None, overlay: bool = False) -> dict:
+    """落盘：报告 + 结构化 JSON（固定名 + 时间戳名）+ 既有口径产物。
+
+    ★ 2026-11-03：`per_theme` / `strict_universe` 必须显式传入。
+      此前 `_params` 直接引用 `run()` 里的局部变量 —— `_write` 是独立函数，
+      根本看不到它们 ⇒ 每次写 `theme_pick` 都抛 NameError，被下面的
+      `except Exception` 吞成一行 stderr 警告（2026-11-02 审计加 params 时埋的）。
+      表现是"报告正常、口径产物悄悄不更新"，端到端实跑才发现。
+    """
     stamp = datetime.now(SHANGHAI).strftime("%H%M")
     html = render(pick)
     paths = {
@@ -1934,8 +1949,8 @@ def _write(pick: dict, print_only: bool = False) -> dict:
             "per_theme": per_theme,
             "max_themes_per_pick": MAX_THEMES_PER_PICK,
             "strict_universe": bool(strict_universe),
-            "moment": ctx.get("moment"),
-            "overlay": bool(ctx.get("overlay")),
+            "moment": moment,
+            "overlay": bool(overlay),
         }
         _st, _det = frozen_write_json(paths["theme_pick_json"],
                                       pick.get("result") or {},
@@ -2016,7 +2031,10 @@ def main() -> int:
     #   ★ 铁律：**stdout 必须只有表格本体**，任何诊断行/路径行/空行都不得混入
     #     —— 否则定时任务粘贴时会把诊断噪音一起推给用户（2026-10-13 实测踩坑）。
     print(md_tables(pick), file=sys.stdout)
-    paths = _write(pick, print_only=args.print_only)
+    paths = _write(pick, print_only=args.print_only,
+                   per_theme=(pick.get("action") or {}).get("per_theme") or args.per_theme,
+                   strict_universe=not args.no_strict_backtest_universe,
+                   moment=pick.get("moment"), overlay=bool(pick.get("overlay")))
     if paths["written"]:
         print(f"[pick] → {paths['paths']['html']}", file=sys.stderr)
         print(f"[pick] → {paths['paths']['html_latest']}", file=sys.stderr)
