@@ -144,3 +144,55 @@ def conditions(rec: dict | None) -> dict:
         "ocf_ok": bool(ocf is not None and ocf > 0),
         "missing": roe is None or np_ is None or ocf is None,
     }
+
+
+# ============================================================ PE 三年分位（第 4 条）
+#: PE 序列缓存目录（`daily_basic.pe_ttm`，按小时粒度更新，历史不变 ⇒ 一次取完即可）
+PE_CACHE = ROOT / "data" / "fund" / "pe_cache"
+PE_START = "20200101"      # 取到 2020 起，保证任意成交日都能回溯 3 年（750 交易日）
+PE_END = "20261027"
+PE_WINDOW = 750            # 3 年 ≈ 750 交易日
+
+
+def fetch_pe(pro, code: str, refresh: bool = False) -> dict[str, float]:
+    """单票 PE(TTM) 日序列 {trade_date: pe_ttm}，带磁盘缓存。"""
+    PE_CACHE.mkdir(parents=True, exist_ok=True)
+    cp = PE_CACHE / f"{code}.json"
+    if cp.exists() and not refresh:
+        try:
+            return json.loads(cp.read_text(encoding="utf-8"))
+        except (ValueError, OSError) as e:
+            print(f"[pe] 缓存损坏，重取 {code}（{type(e).__name__}）", file=sys.stderr)
+    out: dict[str, float] = {}
+    try:
+        df = pro.daily_basic(ts_code=code, start_date=PE_START, end_date=PE_END,
+                             fields="trade_date,pe_ttm")
+        for _, r in (df.iterrows() if df is not None and len(df) else []):
+            v = _num(r.get("pe_ttm"))
+            if v is not None:
+                out[str(r.get("trade_date"))] = v
+    except Exception as e:  # noqa: BLE001
+        _FALLBACKS["pe_failed"] = _FALLBACKS.get("pe_failed", 0) + 1
+        print(f"[pe] daily_basic 失败 {code}：{type(e).__name__}", file=sys.stderr)
+        return out
+    cp.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+    return out
+
+
+def pe_pct_3y(series: dict[str, float], date: str, window: int = PE_WINDOW) -> float | None:
+    """`date` 当日的 PE 在其过去 `window` 个交易日中的分位（0~100）。
+
+    ★ 只统计 pe_ttm > 0 的样本（亏损股的负 PE 没有分位意义，与线上同口径）。
+    数据不足（< window 的一半）返回 None ⇒ 由调用方按 fail-closed 处理。
+    """
+    ks = sorted(k for k in series if k <= str(date))
+    if not ks:
+        return None
+    cur = series.get(ks[-1])
+    if cur is None or cur <= 0:
+        return None
+    hist = [series[k] for k in ks[-window:] if series.get(k) is not None and series[k] > 0]
+    if len(hist) < window // 2:
+        return None
+    below = sum(1 for x in hist if x < cur)
+    return round(below / len(hist) * 100.0, 2)

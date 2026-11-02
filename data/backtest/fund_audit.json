@@ -2,6 +2,7 @@
   "source": "data\\backtest\\plangeom_20240102_20261027_pt1_small_auditB_DETAIL.json",
   "n_trades": 177,
   "n_codes": 163,
+  "with_pe": true,
   "all": {
     "n": 177,
     "win_pct": 71.2,
@@ -12,15 +13,24 @@
     "best_pct": 45.2
   },
   "passed": {
-    "n": 67,
-    "win_pct": 79.1,
-    "mean_pct": 11.764,
-    "median_pct": 17.611,
-    "sum_pct": 788.2,
+    "n": 30,
+    "win_pct": 80.0,
+    "mean_pct": 13.847,
+    "median_pct": 19.196,
+    "sum_pct": 415.4,
     "worst_pct": -36.9,
     "best_pct": 41.0
   },
-  "dropped": {
+  "only_pe_dropped": {
+    "n": 30,
+    "win_pct": 80.0,
+    "mean_pct": 8.896,
+    "median_pct": 13.69,
+    "sum_pct": 266.9,
+    "worst_pct": -36.6,
+    "best_pct": 28.6
+  },
+  "other_dropped": {
     "n": 77,
     "win_pct": 75.3,
     "mean_pct": 12.816,
@@ -30,20 +40,20 @@
     "best_pct": 43.9
   },
   "unknown": {
-    "n": 33,
-    "win_pct": 45.5,
-    "mean_pct": 1.001,
-    "median_pct": -2.443,
-    "sum_pct": 33.0,
+    "n": 40,
+    "win_pct": 50.0,
+    "mean_pct": 3.475,
+    "median_pct": 1.286,
+    "sum_pct": 139.0,
     "worst_pct": -40.1,
     "best_pct": 45.2
   },
-  "n_decided": 144,
-  "missing_fin": 33,
+  "n_decided": 137,
+  "missing_fin": 40,
   "fetch_fallbacks": {
     "fin_failed": 0,
     "income_failed": 0,
     "cashflow_failed": 0
   },
-  "note": "事后过滤，非重跑；不含 PE 三年分位；PIT 用 ann_date<=成交日"
+  "note": "事后过滤，非重跑；PIT: 财务 ann_date<=成交日，PE 用成交日市盈率"
 }

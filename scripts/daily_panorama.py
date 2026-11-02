@@ -253,19 +253,34 @@ def print_conclusion(ctx, analysis):
             log(f"⚠ 结论层丢弃 {len(analysis)} 只陈旧分析标的（本次选股 0 只，analysis 不应有内容）")
         analysis = []
     rows, passed = [], []
+    # ★ 2026-11-03：把「财务数据缺失」与「取值不达标」分开统计。
+    #   行为不变（缺失仍 fail-closed 不通过），但报告要能回答
+    #   "少买是因为公司不好，还是因为取不到数"——这两件事的处理方式完全不同。
+    miss_cnt = {"B": 0, "C": 0, "D": 0}
+    miss_only = 0
     for a in analysis:
         v, f, q, pk = a["valuation"], a["finance"], a["quote"], a["pick"]
         L, S = f["latest"], f["stmt"]
         ni = L.get("n_income_yi")
         if ni is None:
             ni = S.get("n_income_yi")
+        m = {
+            "B": L.get("roe_yearly") is None or ni is None,
+            "C": S.get("ocf_yi") is None,
+            "D": v.get("pe_pct_3y") is None,
+        }
+        for _k in "BCD":
+            if m[_k]:
+                miss_cnt[_k] += 1
         conds = {
             "A": in_zone(zone_of(a), q.get("close")),
-            "B": (L.get("roe_yearly") or 0) > 0 and (ni or 0) > 0,
-            "C": (S.get("ocf_yi") or 0) > 0,
-            "D": (v.get("pe_pct_3y") is not None and v["pe_pct_3y"] < 50),
+            "B": (not m["B"]) and (L.get("roe_yearly") or 0) > 0 and (ni or 0) > 0,
+            "C": (not m["C"]) and (S.get("ocf_yi") or 0) > 0,
+            "D": (not m["D"]) and (v.get("pe_pct_3y") or 100) < 50,
         }
         n_ok = sum(conds.values())
+        if n_ok < 4 and any(m.values()):
+            miss_only += 1
         mark = "".join(("✅" if conds[k] else "❌") for k in "ABCD")
         rows.append((a, conds, n_ok, mark))
         if n_ok == 4:
@@ -328,6 +343,13 @@ def print_conclusion(ctx, analysis):
         log(f"⚠ 推荐总表渲染失败（{type(e).__name__}: {str(e)[:80]}）")
         out.append(f"> ⚠ 推荐总表渲染失败（{type(e).__name__}），请查 stderr 日志")
     out.append("")
+    # ★ 2026-11-03：缺数据 vs 不达标要分开说。回测归因显示「财务数据缺失」那批
+    #   胜率仅 45.5%、单笔 +1.0%（全样本最差）——说明这是取数缺口，不是选股结论。
+    if miss_only:
+        out.append(f"⚠ **{miss_only} 只**未能确认四条件是因为**财务数据缺失**（非质量判断）："
+                   f"ROE/净利 {miss_cnt['B']} 只、经营现金流 {miss_cnt['C']} 只、"
+                   f"PE 三分位 {miss_cnt['D']} 只。这类应优先补数，不宜当作「基本面不合格」。")
+        out.append("")
     out.append("> **买区口径（唯一）**：取最近一个**已完成交易日**的官方 K 线算、盘中冻结 —— "
                "与回测「T 日收盘算价 → T+1 挂限价单」同源。盘中不再使用随实时价漂移的动态买区。")
     out.append("")

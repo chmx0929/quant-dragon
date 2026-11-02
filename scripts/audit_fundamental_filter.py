@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""四条件（ROE/净利/经营现金流）对回测交易的**事后归因**（2026-11-03）。
+"""四条件对回测交易的**事后归因**（2026-11-03，含 PE 三年分位）。
 
 为什么做这个而不是直接改回测
 ---------------------------
@@ -11,14 +11,19 @@
 
     如果把四条件套在已成交的 177 笔上，会筛掉多少？筛掉的那批贡献了多少收益？
 
+四条件映射（线上口径）
+--------------------
+  A 现价在买区内 —— 挂单成交口径下天然成立，本报告不单独判定
+  B ROE>0 且 归母净利>0        → `profit_ok`
+  C 经营现金流净额>0           → `ocf_ok`
+  D PE 三年分位 < 50           → `pe_ok`（PE(TTM) 在过去 750 交易日中位数以下）
+
 ★ 重要局限（必须连同结论一起读）
   - 这是**事后过滤**，不是重跑：被筛掉的票腾出的仓位不会去买别的票。
     真实"带过滤重跑"的结果会与这里不同（通常更好，因为空位由其他合格票填）。
-  - 只覆盖四条件里的**第 2、3 条**（ROE/净利、经营现金流）。
-    「现价在买区内」在挂单成交口径下天然成立；「PE 三年分位<50」需要 3 年
-    PE 日序列，当前权限下未实现，**故本报告不含 PE 条件**。
-  - PIT 对齐用 `ann_date <= 成交日`；用成交日（而非信号日）是**保守**取法
-    （只会多给一点信息，不会偷看未来）。
+  - PIT 对齐：财务用 `ann_date <= 成交日`；PE 用成交日**当天的收盘 PE**
+    （收盘后才知道，属轻微保守，不构成前视）。
+  - 样本量：已判定约 144 笔，分组后每组几十笔，结论只能看方向。
 
 用法：python scripts/audit_fundamental_filter.py --from data/backtest/plangeom_xxx.json
 """
@@ -51,11 +56,21 @@ def _stats(rets: list[float]) -> dict:
     }
 
 
+def _print_bucket(name: str, s: dict, share: str = "—") -> None:
+    if not s.get("n"):
+        print(f"{name:<14}{0:>6}")
+        return
+    print(f"{name:<14}{s['n']:>6}{share:>10}{s['win_pct']:>8.1f}"
+          f"{s['mean_pct']:>9.3f}{s['median_pct']:>8.3f}{s['worst_pct']:>8.1f}"
+          f"{s['sum_pct']:>10.1f}")
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description="四条件事后归因（不含 PE 分位）")
+    ap = argparse.ArgumentParser(description="四条件事后归因（含 PE 三年分位）")
     ap.add_argument("--from", dest="src", required=True, help="带 trades 的回测产物 JSON")
     ap.add_argument("--out", default=str(ROOT / "data" / "backtest" / "fund_audit.json"))
-    ap.add_argument("--refresh", action="store_true", help="强制重取财务数据")
+    ap.add_argument("--refresh", action="store_true", help="强制重取财务/PE 数据")
+    ap.add_argument("--no-pe", action="store_true", help="跳过 PE 条件（只测 ROE/净利/现金流）")
     a = ap.parse_args()
 
     src = Path(a.src)
@@ -67,76 +82,86 @@ def main() -> int:
               file=sys.stderr)
         return 2
 
-    codes = sorted({t["code"] for t in trades})
-    print(f"[fund] 交易 {len(trades)} 笔 / 涉及 {len(codes)} 只票；"
-          f"逐只取财务（有缓存可复用）…", file=sys.stderr)
-
-    pro = _pro()
-    fin: dict[str, list[dict]] = {}
-    # ★ 只为每只票的成交日取"最小必要报告期集合"：最近 5 个季度末且 <= 成交日。
-    #   再多也没用（PIT 只可能命中最新的那一期）。
     by_code: dict[str, list[str]] = {}
     for t in trades:
         by_code.setdefault(t["code"], []).append(str(t["entry_date"]))
+    codes = sorted(by_code)
+    print(f"[fund] 交易 {len(trades)} 笔 / 涉及 {len(codes)} 只票；逐只取财务与 PE…",
+          file=sys.stderr)
+
+    pro = _pro()
+    fin: dict[str, list[dict]] = {}
+    pe: dict[str, dict[str, float]] = {}
     for i, c in enumerate(codes, 1):
+        if c not in by_code:
+            continue
+        # 只为该股成交日取"最近 4 个季度末且 <= 成交日"的最小必要集合
         need: set[str] = set()
         for d in by_code[c]:
-            # 每个成交日只需"最近 4 个季度末且 <= 该日"——更早的报告期不可能成为 PIT 最新值
-            cand = [p for p in FD.periods_back(8, end_year=int(d[:4]) + 1) if p <= d][:4]
-            need.update(cand)
+            need.update([p for p in FD.periods_back(8, end_year=int(d[:4]) + 1) if p <= d][:4])
         try:
             fin[c] = FD.fetch_one(pro, c, periods=sorted(need, reverse=True),
                                   refresh=a.refresh)
         except Exception as e:  # noqa: BLE001
-            print(f"[fund] {c} 取数失败（{type(e).__name__}）⇒ 该票按 fail-closed 处理",
-                  file=sys.stderr)
+            print(f"[fund] {c} 财务失败（{type(e).__name__}）⇒ fail-closed", file=sys.stderr)
             fin[c] = []
+        if not a.no_pe:
+            try:
+                pe[c] = FD.fetch_pe(pro, c, refresh=a.refresh)
+            except Exception as e:  # noqa: BLE001
+                print(f"[fund] {c} PE 失败（{type(e).__name__}）⇒ fail-closed", file=sys.stderr)
+                pe[c] = {}
         if i % 20 == 0:
             print(f"[fund]   {i}/{len(codes)}", file=sys.stderr)
 
-    passed, dropped, unknown = [], [], []
+    passed, only_pe_drop, other_drop, unknown = [], [], [], []
     for t in trades:
         rec = FD.latest_asof(fin.get(t["code"]) or [], str(t["entry_date"]))
-        c = FD.conditions(rec)
-        row = dict(t, **c, ann_date=(rec or {}).get("ann_date"),
-                   roe=None if not rec else rec.get("roe"),
-                   ocf_yi=None if not rec or rec.get("ocf") is None
-                   else round(rec["ocf"] / 1e8, 2))
-        if c["missing"]:
-            # ★ 缺数据单列：不能混进"被筛掉"，否则会低估通过率、把数据缺口说成策略结论
+        cond = FD.conditions(rec)
+        pec = FD.pe_pct_3y(pe.get(t["code"]) or {}, str(t["entry_date"])) if not a.no_pe else None
+        pe_ok = (pec is not None and pec < 50) if not a.no_pe else None
+        row = dict(t, **cond, pe_pct=pec, pe_ok=pe_ok,
+                   ann_date=(rec or {}).get("ann_date"))
+        if cond["missing"] or (not a.no_pe and pec is None and cond["profit_ok"] and cond["ocf_ok"]):
+            # 缺数据单列：不能混进"被筛掉"，否则把数据缺口说成策略结论
             unknown.append(row)
-        elif c["profit_ok"] and c["ocf_ok"]:
+            continue
+        base_ok = cond["profit_ok"] and cond["ocf_ok"]
+        if base_ok and (pe_ok or a.no_pe):
             passed.append(row)
+        elif base_ok and not pe_ok:
+            only_pe_drop.append(row)
         else:
-            dropped.append(row)
+            other_drop.append(row)
 
     all_s = _stats([t["ret"] for t in trades])
     pass_s = _stats([t["ret"] for t in passed])
-    drop_s = _stats([t["ret"] for t in dropped])
+    pedrop_s = _stats([t["ret"] for t in only_pe_drop])
+    drop_s = _stats([t["ret"] for t in other_drop])
     unk_s = _stats([t["ret"] for t in unknown])
-    decided = len(passed) + len(dropped)
+    decided = len(passed) + len(only_pe_drop) + len(other_drop)
 
-    print("\n=== 四条件事后归因（ROE/净利 + 经营现金流，不含 PE 分位）===")
-    print(f"{' subset':<12}{'笔数':>6}{'占已判定':>10}{'胜率%':>8}{'单笔均%':>9}"
+    tag = "仅 ROE/净利/现金流" if a.no_pe else "四条件（含 PE 三年分位）"
+    print(f"\n=== 事后归因 · {tag} ===")
+    print(f"{' subset':<14}{'笔数':>6}{'占已判定':>10}{'胜率%':>8}{'单笔均%':>9}"
           f"{'中位%':>8}{'最差%':>8}{'累计%':>10}")
-    rows = (("全部", all_s, None), ("通过", pass_s, len(passed)),
-            ("被筛掉", drop_s, len(dropped)), ("数据缺失", unk_s, None))
-    for name, s, n in rows:
-        if not s.get("n"):
-            print(f"{name:<12}{0:>6}")
-            continue
-        share = (f"{n/decided*100:.1f}%" if n is not None and decided else "—")
-        print(f"{name:<12}{s['n']:>6}{share:>10}{s['win_pct']:>8.1f}"
-              f"{s['mean_pct']:>9.3f}{s['median_pct']:>8.3f}"
-              f"{s['worst_pct']:>8.1f}{s['sum_pct']:>10.1f}")
+    _print_bucket("全部", all_s)
+    _print_bucket("通过", pass_s, f"{len(passed)/decided*100:.1f}%" if decided else "—")
+    if not a.no_pe:
+        _print_bucket("仅 PE 筛掉", pedrop_s,
+                      f"{len(only_pe_drop)/decided*100:.1f}%" if decided else "—")
+    _print_bucket("其他筛掉", drop_s, f"{len(other_drop)/decided*100:.1f}%" if decided else "—")
+    _print_bucket("数据缺失", unk_s)
     print(f"\n已判定 {decided} 笔（占比以已判定为分母）；数据缺失 {len(unknown)} 笔不计入通过率")
     print(f"取数失败计数：{FD._FALLBACKS}")
 
     out = {"source": str(src), "n_trades": len(trades), "n_codes": len(codes),
-           "all": all_s, "passed": pass_s, "dropped": drop_s, "unknown": unk_s,
+           "with_pe": not a.no_pe,
+           "all": all_s, "passed": pass_s, "only_pe_dropped": pedrop_s,
+           "other_dropped": drop_s, "unknown": unk_s,
            "n_decided": decided, "missing_fin": len(unknown),
            "fetch_fallbacks": dict(FD._FALLBACKS),
-           "note": "事后过滤，非重跑；不含 PE 三年分位；PIT 用 ann_date<=成交日"}
+           "note": "事后过滤，非重跑；PIT: 财务 ann_date<=成交日，PE 用成交日市盈率"}
     Path(a.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\n[fund] → {a.out}", file=sys.stderr)
     return 0

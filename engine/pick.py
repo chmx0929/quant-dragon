@@ -1884,6 +1884,21 @@ def _write(pick: dict, print_only: bool = False) -> dict:
     paths["html_latest"].write_text(html, encoding="utf-8")
     paths["json"].write_text(json.dumps(pick, ensure_ascii=False, indent=2),
                              encoding="utf-8")
+    # ★ 2026-11-03：**当日首次推送**留一份不可变凭证（`pick_intent_<as_of>.json`）。
+    #   动机：跨日不得覆写（见下）会造成「推送=新算、theme_pick=旧档」，
+    #   事后无法确认"用户当时看到的是哪一版"。`pick_<as_of>_<HHMM>.json` 存了全量，
+    #   但一天可能有十几个文件；这里只留**第一份**，作为当日口径的锚，不覆盖。
+    try:
+        _intent = LIVE_DIR / f"pick_intent_{pick['as_of']}.json"
+        if _intent.exists():
+            print(f"[pick] 当日推送凭证已存在（{_intent.name}），保留首次不覆盖",
+                  file=sys.stderr)
+        else:
+            _intent.write_text(json.dumps(pick, ensure_ascii=False, indent=2),
+                               encoding="utf-8")
+    except OSError as e:
+        print(f"[pick] 推送凭证写失败（{type(e).__name__}），不影响本次结果",
+              file=sys.stderr)
     try:
         from datahub.freeze import REFUSED_STATUSES, frozen_write_json
         # ★★ 2026-10-30（用户明确口径）：**跨日不得改写已交付的推荐**。

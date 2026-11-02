@@ -215,6 +215,30 @@ def record(step: str, status: str, detail: str) -> dict:
     SNAP.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
     _append({"kind": "step", "run_id": st.get("run_id"), "step": step,
              "status": status, "detail": detail, "at": str(_now())})
+    # ★ 2026-11-03：**按日留档**。`heartbeat.json`（SNAP）是单份快照，
+    #   当天后续任何一次运行都会把它覆盖 ⇒ 早盘 08:30 那次的步骤状态事后查不到
+    #   （2026-11-02 实测：白天跑 3 次后，SNAP 里只剩 21:38 那轮）。
+    #   `heartbeat.jsonl` 虽有全量，但按 run_id 人工拼很痛苦。这里按日期分文件、
+    #   以 run_id 为键留存每轮的完整步骤，专门用来回答「今早那次跑全了吗」。
+    try:
+        _day = str(st.get("started_at") or _now())[:10].replace("-", "")
+        _dp = LIVE_DIR / f"heartbeat_{_day}.json"
+        _runs: dict = {}
+        if _dp.exists():
+            try:
+                _runs = json.loads(_dp.read_text(encoding="utf-8")) or {}
+            except (ValueError, OSError) as e:
+                print(f"[guard] 按日心跳不可读，重建（{type(e).__name__}）", file=sys.stderr)
+                _runs = {}
+        _runs[str(st.get("run_id") or "run")] = {
+            "started_at": st.get("started_at"),
+            "updated_at": st.get("updated_at"),
+            "steps": dict(st.get("steps") or {}),
+        }
+        _dp.write_text(json.dumps(_runs, ensure_ascii=False, indent=2, sort_keys=True),
+                       encoding="utf-8")
+    except OSError as e:
+        print(f"[guard] 按日心跳写失败（{type(e).__name__}），不影响主流程", file=sys.stderr)
     return st
 
 
