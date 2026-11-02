@@ -1,0 +1,1915 @@
+{
+  "label": "oversold_ledger",
+  "artifact": "oversold_ledger.jsonl",
+  "sha1": "f101be42806c4452da7ddb335dfb2fe150c59420",
+  "bytes": 109471,
+  "written_at": "2026-11-02T21:41:32",
+  "first_written_at": "2026-10-22T18:06:36",
+  "restatements": 14,
+  "extra": {
+    "facts": {
+      "20261022|000668.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 16.67,
+        "ret": 0.06111
+      },
+      "20261022|000823.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 20.64,
+        "ret": -0.0631
+      },
+      "20261022|000973.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 10.48,
+        "ret": 0.02947
+      },
+      "20261022|002029.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 7.69,
+        "ret": -0.07349
+      },
+      "20261022|002058.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 18.21,
+        "ret": 0.02765
+      },
+      "20261022|002552.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 38.39,
+        "ret": 0.00052
+      },
+      "20261022|003023.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 21.91,
+        "ret": 0.05897
+      },
+      "20261022|300068.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 3.15,
+        "ret": 0.02606
+      },
+      "20261022|300338.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 2.06,
+        "ret": -0.03286
+      },
+      "20261022|300740.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 17.11,
+        "ret": 0.01423
+      },
+      "20261022|300981.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 17.01,
+        "ret": -0.01448
+      },
+      "20261022|301025.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 9.82,
+        "ret": 0.00102
+      },
+      "20261022|301036.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 21.14,
+        "ret": 0.02821
+      },
+      "20261022|301041.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 32.01,
+        "ret": 0.00692
+      },
+      "20261022|301132.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 58.2,
+        "ret": -0.03547
+      },
+      "20261022|301176.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 44.3,
+        "ret": 0.0288
+      },
+      "20261022|301520.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 53.45,
+        "ret": -0.0054
+      },
+      "20261022|301660.SZ": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 33.64,
+        "ret": 0.20014
+      },
+      "20261022|600721.SH": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 9.58,
+        "ret": -0.01339
+      },
+      "20261022|601872.SH": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 16.58,
+        "ret": 0.01905
+      },
+      "20261022|603200.SH": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 45.83,
+        "ret": 0.03012
+      },
+      "20261022|603328.SH": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 11.09,
+        "ret": -0.05857
+      },
+      "20261022|688265.SH": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 48.65,
+        "ret": 0.00041
+      },
+      "20261022|688652.SH": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 117.49,
+        "ret": -0.01244
+      },
+      "20261022|688661.SH": {
+        "status": "closed",
+        "exit_date": "20261023",
+        "exit_px": 91.35,
+        "ret": 0.03689
+      },
+      "20261023|000993.SZ": {
+        "status": "closed",
+        "exit_date": "20261026",
+        "exit_px": 11.74,
+        "ret": -0.07632
+      },
+      "20261023|002029.SZ": {
+        "status": "closed",
+        "exit_date": "20261026",
+        "exit_px": 7.95,
+        "ret": 0.03381
+      },
+      "20261023|002172.SZ": {
+        "status": "closed",
+        "exit_date": "20261026",
+        "exit_px": 4.34,
+        "ret": 0.02118
+      },
+      "20261023|301010.SZ": {
+        "status": "closed",
+        "exit_date": "20261026",
+        "exit_px": 19.19,
+        "ret": -0.12374
+      },
+      "20261023|600241.SH": {
+        "status": "closed",
+        "exit_date": "20261026",
+        "exit_px": 9.33,
+        "ret": -0.08079
+      },
+      "20261026|000510.SZ": {
+        "status": "closed",
+        "exit_date": "20261027",
+        "exit_px": 10.62,
+        "ret": -0.03279
+      },
+      "20261026|000993.SZ": {
+        "status": "closed",
+        "exit_date": "20261027",
+        "exit_px": 11.74,
+        "ret": 0.0
+      },
+      "20261026|002552.SZ": {
+        "status": "closed",
+        "exit_date": "20261027",
+        "exit_px": 34.1,
+        "ret": -0.02904
+      },
+      "20261026|300338.SZ": {
+        "status": "closed",
+        "exit_date": "20261027",
+        "exit_px": 1.96,
+        "ret": 0.02618
+      },
+      "20261026|300852.SZ": {
+        "status": "closed",
+        "exit_date": "20261027",
+        "exit_px": 54.28,
+        "ret": -0.06139
+      },
+      "20261026|301132.SZ": {
+        "status": "closed",
+        "exit_date": "20261027",
+        "exit_px": 50.0,
+        "ret": -0.0566
+      },
+      "20261026|301176.SZ": {
+        "status": "closed",
+        "exit_date": "20261027",
+        "exit_px": 39.06,
+        "ret": -0.04545
+      },
+      "20261026|600241.SH": {
+        "status": "closed",
+        "exit_date": "20261027",
+        "exit_px": 9.69,
+        "ret": 0.03859
+      },
+      "20261026|601811.SH": {
+        "status": "closed",
+        "exit_date": "20261027",
+        "exit_px": 17.78,
+        "ret": -0.05776
+      },
+      "20261026|603328.SH": {
+        "status": "closed",
+        "exit_date": "20261027",
+        "exit_px": 9.83,
+        "ret": -0.04191
+      },
+      "20261026|603618.SH": {
+        "status": "closed",
+        "exit_date": "20261027",
+        "exit_px": 25.81,
+        "ret": -0.02824
+      },
+      "20261026|605008.SH": {
+        "status": "closed",
+        "exit_date": "20261027",
+        "exit_px": 11.17,
+        "ret": -0.01412
+      },
+      "20261026|688156.SH": {
+        "status": "closed",
+        "exit_date": "20261027",
+        "exit_px": 19.8,
+        "ret": -0.05218
+      },
+      "20261026|688200.SH": {
+        "status": "closed",
+        "exit_date": "20261027",
+        "exit_px": 232.43,
+        "ret": -0.08983
+      },
+      "20261027|001389.SZ": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 103.0,
+        "ret": 0.03988
+      },
+      "20261027|002772.SZ": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 7.88,
+        "ret": -0.00127
+      },
+      "20261027|002833.SZ": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 16.7,
+        "ret": 0.03342
+      },
+      "20261027|002847.SZ": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 37.5,
+        "ret": -0.00398
+      },
+      "20261027|002849.SZ": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 14.85,
+        "ret": 0.01365
+      },
+      "20261027|002913.SZ": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 63.1,
+        "ret": 0.05272
+      },
+      "20261027|300426.SZ": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 7.09,
+        "ret": 0.06777
+      },
+      "20261027|300684.SZ": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 75.6,
+        "ret": 0.14424
+      },
+      "20261027|300876.SZ": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 12.92,
+        "ret": 0.0254
+      },
+      "20261027|300939.SZ": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 67.1,
+        "ret": -0.01425
+      },
+      "20261027|300943.SZ": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 25.34,
+        "ret": 0.0665
+      },
+      "20261027|301041.SZ": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 29.34,
+        "ret": 0.00998
+      },
+      "20261027|301251.SZ": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 55.63,
+        "ret": 0.04059
+      },
+      "20261027|301282.SZ": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 35.93,
+        "ret": -0.00111
+      },
+      "20261027|301366.SZ": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 55.06,
+        "ret": 0.13292
+      },
+      "20261027|301369.SZ": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 91.27,
+        "ret": 0.14045
+      },
+      "20261027|301591.SZ": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 40.31,
+        "ret": 0.06838
+      },
+      "20261027|600629.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 15.04,
+        "ret": -0.01699
+      },
+      "20261027|603226.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 24.26,
+        "ret": 0.10023
+      },
+      "20261027|605058.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 50.77,
+        "ret": 0.03024
+      },
+      "20261027|605208.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 11.5,
+        "ret": 0.0277
+      },
+      "20261027|688037.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 230.18,
+        "ret": 0.02557
+      },
+      "20261027|688072.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 462.35,
+        "ret": 0.01817
+      },
+      "20261027|688112.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 70.73,
+        "ret": 0.07837
+      },
+      "20261027|688120.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 181.69,
+        "ret": 0.00626
+      },
+      "20261027|688147.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 64.7,
+        "ret": 0.05927
+      },
+      "20261027|688200.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 243.79,
+        "ret": 0.04887
+      },
+      "20261027|688234.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 81.0,
+        "ret": 0.04543
+      },
+      "20261027|688296.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 17.45,
+        "ret": 0.03931
+      },
+      "20261027|688309.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 55.83,
+        "ret": 0.04063
+      },
+      "20261027|688328.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 56.46,
+        "ret": 0.03959
+      },
+      "20261027|688409.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 119.5,
+        "ret": 0.04495
+      },
+      "20261027|688627.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 275.0,
+        "ret": 0.04364
+      },
+      "20261027|688652.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 100.01,
+        "ret": 0.02176
+      },
+      "20261027|688655.SH": {
+        "status": "closed",
+        "exit_date": "20261028",
+        "exit_px": 50.25,
+        "ret": 0.10561
+      },
+      "20261028|603669.SH": {
+        "status": "closed",
+        "exit_date": "20261029",
+        "exit_px": 5.59,
+        "ret": -0.03952
+      },
+      "20261029|000510.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 9.3,
+        "ret": -0.07371
+      },
+      "20261029|001389.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 85.5,
+        "ret": -0.08946
+      },
+      "20261029|002076.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 1.87,
+        "ret": -0.01579
+      },
+      "20261029|002134.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 17.41,
+        "ret": -0.03008
+      },
+      "20261029|002388.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 4.97,
+        "ret": -0.05871
+      },
+      "20261029|002579.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 11.66,
+        "ret": -0.01934
+      },
+      "20261029|002585.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 7.97,
+        "ret": -0.02686
+      },
+      "20261029|002789.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 8.9,
+        "ret": -0.01111
+      },
+      "20261029|002815.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 15.55,
+        "ret": -0.02994
+      },
+      "20261029|003029.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 16.1,
+        "ret": -0.04621
+      },
+      "20261029|300068.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 2.61,
+        "ret": 0.00385
+      },
+      "20261029|300243.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 13.52,
+        "ret": -0.08895
+      },
+      "20261029|300567.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 103.68,
+        "ret": -0.08248
+      },
+      "20261029|300765.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 32.35,
+        "ret": -0.07519
+      },
+      "20261029|301132.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 56.08,
+        "ret": 0.20009
+      },
+      "20261029|301251.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 49.63,
+        "ret": -0.02705
+      },
+      "20261029|301511.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 53.81,
+        "ret": -0.06903
+      },
+      "20261029|301591.SZ": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 35.93,
+        "ret": -0.03802
+      },
+      "20261029|600105.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 21.75,
+        "ret": -0.07956
+      },
+      "20261029|600206.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 31.92,
+        "ret": -0.05057
+      },
+      "20261029|600237.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 7.37,
+        "ret": -0.01733
+      },
+      "20261029|600241.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 7.85,
+        "ret": -0.02605
+      },
+      "20261029|601091.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 17.28,
+        "ret": 0.00994
+      },
+      "20261029|601118.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 5.08,
+        "ret": -0.00196
+      },
+      "20261029|601869.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 252.88,
+        "ret": -0.07573
+      },
+      "20261029|603256.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 76.0,
+        "ret": -0.05201
+      },
+      "20261029|603386.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 14.48,
+        "ret": -0.03014
+      },
+      "20261029|603629.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 64.55,
+        "ret": -0.07002
+      },
+      "20261029|603861.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 9.55,
+        "ret": -0.03438
+      },
+      "20261029|603936.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 12.33,
+        "ret": -0.04493
+      },
+      "20261029|605577.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 11.82,
+        "ret": -0.06929
+      },
+      "20261029|688020.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 70.26,
+        "ret": -0.115
+      },
+      "20261029|688048.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 130.3,
+        "ret": -0.08239
+      },
+      "20261029|688147.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 52.45,
+        "ret": -0.11938
+      },
+      "20261029|688200.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 201.89,
+        "ret": -0.09153
+      },
+      "20261029|688260.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 60.73,
+        "ret": -0.05405
+      },
+      "20261029|688409.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 100.71,
+        "ret": -0.08802
+      },
+      "20261029|688448.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 40.53,
+        "ret": -0.11891
+      },
+      "20261029|688500.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 30.02,
+        "ret": -0.08615
+      },
+      "20261029|688603.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 66.26,
+        "ret": -0.09233
+      },
+      "20261029|688630.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 213.42,
+        "ret": -0.0686
+      },
+      "20261029|688652.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 85.03,
+        "ret": -0.08195
+      },
+      "20261029|688668.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 100.62,
+        "ret": -0.07823
+      },
+      "20261029|688813.SH": {
+        "status": "closed",
+        "exit_date": "20261030",
+        "exit_px": 74.08,
+        "ret": -0.09037
+      },
+      "20261030|000510.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 9.27,
+        "ret": -0.00323
+      },
+      "20261030|000636.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 32.8,
+        "ret": 0.01674
+      },
+      "20261030|000988.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 63.63,
+        "ret": 0.02381
+      },
+      "20261030|001211.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 26.57,
+        "ret": -0.00038
+      },
+      "20261030|001216.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 18.68,
+        "ret": 0.10012
+      },
+      "20261030|001229.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 30.62,
+        "ret": 0.07326
+      },
+      "20261030|001330.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 5.57,
+        "ret": 0.10079
+      },
+      "20261030|001389.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 89.31,
+        "ret": 0.04456
+      },
+      "20261030|002008.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 51.83,
+        "ret": 0.02695
+      },
+      "20261030|002268.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 13.68,
+        "ret": 0.07042
+      },
+      "20261030|002281.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 102.44,
+        "ret": -0.00156
+      },
+      "20261030|002384.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 92.2,
+        "ret": 0.07135
+      },
+      "20261030|002456.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 5.38,
+        "ret": 0.03861
+      },
+      "20261030|002463.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 86.05,
+        "ret": -0.01477
+      },
+      "20261030|002474.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 5.6,
+        "ret": 0.07486
+      },
+      "20261030|002543.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 6.61,
+        "ret": 0.02799
+      },
+      "20261030|002587.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 5.32,
+        "ret": 0.06613
+      },
+      "20261030|002777.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 12.11,
+        "ret": 0.07453
+      },
+      "20261030|002787.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 16.69,
+        "ret": 0.00542
+      },
+      "20261030|002791.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 13.72,
+        "ret": 0.02388
+      },
+      "20261030|002819.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 18.5,
+        "ret": 0.05114
+      },
+      "20261030|002836.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 9.08,
+        "ret": 0.01453
+      },
+      "20261030|002837.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 38.39,
+        "ret": 0.01561
+      },
+      "20261030|002849.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 14.4,
+        "ret": 0.05109
+      },
+      "20261030|002869.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 15.13,
+        "ret": 0.04201
+      },
+      "20261030|002908.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 6.78,
+        "ret": 0.07278
+      },
+      "20261030|002916.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 227.88,
+        "ret": -0.02197
+      },
+      "20261030|002955.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 25.8,
+        "ret": 0.04623
+      },
+      "20261030|002972.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 11.47,
+        "ret": 0.05037
+      },
+      "20261030|002980.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 70.4,
+        "ret": 0.03453
+      },
+      "20261030|002983.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 22.22,
+        "ret": 0.1
+      },
+      "20261030|002990.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 33.05,
+        "ret": 0.00486
+      },
+      "20261030|003005.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 13.1,
+        "ret": 0.07026
+      },
+      "20261030|003031.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 85.13,
+        "ret": 0.06015
+      },
+      "20261030|300031.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 24.24,
+        "ret": 0.10989
+      },
+      "20261030|300084.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 7.96,
+        "ret": 0.0
+      },
+      "20261030|300085.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 26.68,
+        "ret": 0.20018
+      },
+      "20261030|300170.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 14.07,
+        "ret": 0.07899
+      },
+      "20261030|300222.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 8.02,
+        "ret": 0.02427
+      },
+      "20261030|300229.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 12.92,
+        "ret": 0.11092
+      },
+      "20261030|300243.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 14.0,
+        "ret": 0.0355
+      },
+      "20261030|300296.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 5.67,
+        "ret": 0.0539
+      },
+      "20261030|300339.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 30.68,
+        "ret": 0.07273
+      },
+      "20261030|300368.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 8.28,
+        "ret": 0.08235
+      },
+      "20261030|300394.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 141.75,
+        "ret": -0.04223
+      },
+      "20261030|300399.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 17.77,
+        "ret": 0.10236
+      },
+      "20261030|300444.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 7.1,
+        "ret": 0.01865
+      },
+      "20261030|300484.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 12.24,
+        "ret": 0.01746
+      },
+      "20261030|300491.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 21.55,
+        "ret": 0.04358
+      },
+      "20261030|300542.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 11.1,
+        "ret": 0.08187
+      },
+      "20261030|300551.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 9.27,
+        "ret": 0.04628
+      },
+      "20261030|300567.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 107.55,
+        "ret": 0.03733
+      },
+      "20261030|300587.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 3.42,
+        "ret": -0.00581
+      },
+      "20261030|300605.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 9.17,
+        "ret": 0.05767
+      },
+      "20261030|300611.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 19.61,
+        "ret": -0.08107
+      },
+      "20261030|300620.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 195.19,
+        "ret": -0.05504
+      },
+      "20261030|300638.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 18.9,
+        "ret": 0.12836
+      },
+      "20261030|300647.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 6.38,
+        "ret": 0.03404
+      },
+      "20261030|300656.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 20.32,
+        "ret": 0.02008
+      },
+      "20261030|300672.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 120.6,
+        "ret": 0.04298
+      },
+      "20261030|300681.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 16.15,
+        "ret": 0.02997
+      },
+      "20261030|300689.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 42.33,
+        "ret": -0.00657
+      },
+      "20261030|300698.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 20.26,
+        "ret": 0.01351
+      },
+      "20261030|300731.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 27.57,
+        "ret": 0.0151
+      },
+      "20261030|300752.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 10.1,
+        "ret": 0.0499
+      },
+      "20261030|300765.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 31.91,
+        "ret": -0.0136
+      },
+      "20261030|300792.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 22.9,
+        "ret": 0.09412
+      },
+      "20261030|300802.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 19.1,
+        "ret": 0.03523
+      },
+      "20261030|300836.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 37.85,
+        "ret": 0.00132
+      },
+      "20261030|300857.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 150.41,
+        "ret": 0.02971
+      },
+      "20261030|300862.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 31.07,
+        "ret": 0.07249
+      },
+      "20261030|300870.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 99.83,
+        "ret": 0.03472
+      },
+      "20261030|300938.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 21.02,
+        "ret": 0.03802
+      },
+      "20261030|300941.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 14.81,
+        "ret": 0.1127
+      },
+      "20261030|300943.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 23.26,
+        "ret": 0.04211
+      },
+      "20261030|300990.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 75.11,
+        "ret": -0.03358
+      },
+      "20261030|301018.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 64.65,
+        "ret": 0.09298
+      },
+      "20261030|301021.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 50.73,
+        "ret": 0.05997
+      },
+      "20261030|301024.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 26.72,
+        "ret": 0.07612
+      },
+      "20261030|301045.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 40.43,
+        "ret": 0.01813
+      },
+      "20261030|301085.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 53.94,
+        "ret": 0.05126
+      },
+      "20261030|301110.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 32.59,
+        "ret": 0.03493
+      },
+      "20261030|301119.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 25.81,
+        "ret": -0.01564
+      },
+      "20261030|301123.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 42.83,
+        "ret": 0.03755
+      },
+      "20261030|301128.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 67.41,
+        "ret": 0.00792
+      },
+      "20261030|301196.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 67.98,
+        "ret": -0.09601
+      },
+      "20261030|301200.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 140.0,
+        "ret": 0.02767
+      },
+      "20261030|301248.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 42.45,
+        "ret": 0.01144
+      },
+      "20261030|301316.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 30.55,
+        "ret": 0.09695
+      },
+      "20261030|301326.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 75.84,
+        "ret": 0.2
+      },
+      "20261030|301338.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 58.35,
+        "ret": 0.00154
+      },
+      "20261030|301345.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 119.84,
+        "ret": 0.00276
+      },
+      "20261030|301356.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 20.11,
+        "ret": 0.05564
+      },
+      "20261030|301362.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 70.4,
+        "ret": 0.03712
+      },
+      "20261030|301373.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 76.56,
+        "ret": 0.01485
+      },
+      "20261030|301391.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 33.67,
+        "ret": 0.01876
+      },
+      "20261030|301568.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 43.98,
+        "ret": 0.01336
+      },
+      "20261030|301678.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 42.8,
+        "ret": 0.01881
+      },
+      "20261030|301707.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 52.87,
+        "ret": 0.02204
+      },
+      "20261030|301718.SZ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 46.64,
+        "ret": 0.03644
+      },
+      "20261030|600095.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 7.1,
+        "ret": 0.05655
+      },
+      "20261030|600105.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 22.66,
+        "ret": 0.04184
+      },
+      "20261030|600178.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 8.55,
+        "ret": 0.02764
+      },
+      "20261030|600183.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 82.08,
+        "ret": -0.05655
+      },
+      "20261030|600360.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 8.35,
+        "ret": 0.0258
+      },
+      "20261030|600522.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 23.72,
+        "ret": 0.02374
+      },
+      "20261030|600667.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 12.99,
+        "ret": 0.01405
+      },
+      "20261030|601869.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 273.5,
+        "ret": 0.08154
+      },
+      "20261030|603067.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 24.04,
+        "ret": -0.00373
+      },
+      "20261030|603101.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 7.02,
+        "ret": 0.02035
+      },
+      "20261030|603221.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 17.71,
+        "ret": 0.04979
+      },
+      "20261030|603255.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 26.12,
+        "ret": 0.03733
+      },
+      "20261030|603280.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 24.02,
+        "ret": 0.03803
+      },
+      "20261030|603322.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 22.49,
+        "ret": 0.07095
+      },
+      "20261030|603496.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 18.54,
+        "ret": 0.02772
+      },
+      "20261030|603559.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 7.33,
+        "ret": 0.03531
+      },
+      "20261030|603608.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 16.03,
+        "ret": 0.02756
+      },
+      "20261030|603629.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 64.34,
+        "ret": -0.00325
+      },
+      "20261030|603679.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 16.51,
+        "ret": -0.01197
+      },
+      "20261030|603773.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 56.04,
+        "ret": 0.02581
+      },
+      "20261030|603803.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 8.2,
+        "ret": 0.02757
+      },
+      "20261030|603918.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 9.82,
+        "ret": 0.07675
+      },
+      "20261030|603929.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 96.81,
+        "ret": 0.0288
+      },
+      "20261030|603950.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 37.06,
+        "ret": 0.0463
+      },
+      "20261030|605178.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 53.79,
+        "ret": 0.00168
+      },
+      "20261030|605289.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 60.05,
+        "ret": 0.03677
+      },
+      "20261030|688001.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 37.62,
+        "ret": 0.05084
+      },
+      "20261030|688007.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 9.58,
+        "ret": 0.0574
+      },
+      "20261030|688023.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 42.92,
+        "ret": 0.06766
+      },
+      "20261030|688030.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 14.54,
+        "ret": 0.04982
+      },
+      "20261030|688031.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 72.9,
+        "ret": 0.0647
+      },
+      "20261030|688041.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 177.0,
+        "ret": 0.03995
+      },
+      "20261030|688048.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 131.7,
+        "ret": 0.01074
+      },
+      "20261030|688058.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 21.59,
+        "ret": 0.072
+      },
+      "20261030|688069.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 26.89,
+        "ret": 0.10658
+      },
+      "20261030|688072.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 425.01,
+        "ret": 0.04238
+      },
+      "20261030|688082.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 169.33,
+        "ret": 0.02234
+      },
+      "20261030|688083.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 49.81,
+        "ret": 0.12185
+      },
+      "20261030|688118.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 17.42,
+        "ret": 0.06349
+      },
+      "20261030|688120.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 173.89,
+        "ret": 0.06387
+      },
+      "20261030|688123.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 98.62,
+        "ret": -0.00934
+      },
+      "20261030|688127.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 40.52,
+        "ret": 0.05796
+      },
+      "20261030|688150.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 29.19,
+        "ret": 0.06261
+      },
+      "20261030|688175.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 25.42,
+        "ret": 0.20019
+      },
+      "20261030|688183.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 65.43,
+        "ret": 0.00153
+      },
+      "20261030|688206.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 32.35,
+        "ret": 0.09661
+      },
+      "20261030|688225.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 14.3,
+        "ret": 0.09831
+      },
+      "20261030|688233.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 58.4,
+        "ret": 0.06589
+      },
+      "20261030|688244.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 15.07,
+        "ret": 0.06577
+      },
+      "20261030|688257.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 29.77,
+        "ret": 0.02478
+      },
+      "20261030|688296.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 16.36,
+        "ret": 0.02378
+      },
+      "20261030|688300.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 79.6,
+        "ret": 0.02025
+      },
+      "20261030|688311.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 23.8,
+        "ret": 0.1039
+      },
+      "20261030|688312.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 31.13,
+        "ret": 0.07419
+      },
+      "20261030|688329.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 16.97,
+        "ret": 0.05338
+      },
+      "20261030|688347.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 141.32,
+        "ret": 0.07061
+      },
+      "20261030|688362.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 37.19,
+        "ret": 0.06837
+      },
+      "20261030|688368.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 90.33,
+        "ret": 0.04067
+      },
+      "20261030|688369.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 17.15,
+        "ret": 0.08751
+      },
+      "20261030|688372.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 69.36,
+        "ret": 0.05091
+      },
+      "20261030|688380.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 27.76,
+        "ret": 0.02739
+      },
+      "20261030|688381.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 26.96,
+        "ret": 0.01928
+      },
+      "20261030|688392.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 104.63,
+        "ret": 0.06213
+      },
+      "20261030|688396.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 47.5,
+        "ret": 0.05275
+      },
+      "20261030|688403.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 14.4,
+        "ret": 0.03004
+      },
+      "20261030|688409.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 109.08,
+        "ret": 0.08311
+      },
+      "20261030|688478.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 28.94,
+        "ret": 0.02588
+      },
+      "20261030|688498.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 678.0,
+        "ret": -0.01595
+      },
+      "20261030|688500.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 34.3,
+        "ret": 0.14257
+      },
+      "20261030|688512.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 10.83,
+        "ret": 0.0217
+      },
+      "20261030|688519.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 184.69,
+        "ret": -0.03182
+      },
+      "20261030|688531.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 79.66,
+        "ret": 0.04131
+      },
+      "20261030|688591.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 26.74,
+        "ret": 0.05276
+      },
+      "20261030|688601.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 38.6,
+        "ret": 0.01901
+      },
+      "20261030|688627.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 222.61,
+        "ret": 0.03242
+      },
+      "20261030|688628.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 67.66,
+        "ret": 0.08813
+      },
+      "20261030|688646.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 56.25,
+        "ret": 0.03439
+      },
+      "20261030|688651.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 20.68,
+        "ret": 0.04234
+      },
+      "20261030|688652.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 88.48,
+        "ret": 0.04057
+      },
+      "20261030|688668.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 102.55,
+        "ret": 0.01918
+      },
+      "20261030|688685.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 28.65,
+        "ret": -0.01816
+      },
+      "20261030|688693.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 50.4,
+        "ret": 0.03746
+      },
+      "20261030|688800.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 34.36,
+        "ret": 0.01958
+      },
+      "20261030|688801.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 349.0,
+        "ret": 0.02475
+      },
+      "20261030|688807.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 189.97,
+        "ret": 0.01155
+      },
+      "20261030|688808.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 917.3,
+        "ret": 0.04488
+      },
+      "20261030|688809.SH": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 205.58,
+        "ret": 0.0077
+      },
+      "20261030|920008.BJ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 17.3,
+        "ret": 0.03469
+      },
+      "20261030|920071.BJ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 18.65,
+        "ret": 0.00377
+      },
+      "20261030|920116.BJ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 34.88,
+        "ret": 0.02952
+      },
+      "20261030|920157.BJ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 47.88,
+        "ret": 0.03681
+      },
+      "20261030|920790.BJ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 19.54,
+        "ret": 0.09529
+      },
+      "20261030|920971.BJ": {
+        "status": "closed",
+        "exit_date": "20261102",
+        "exit_px": 21.46,
+        "ret": 0.05714
+      }
+    }
+  }
+}
