@@ -125,3 +125,23 @@ tmp/
 #                 data/news/ data/levels/ data/intraday/ data/live/
 # ============================================================
 reports/_prev_playbook.json
+
+# ============================================================ 2026-11-03 仓库瘦身
+# 背景：被跟踪 636 个文件里 426 个（67%）是产物（data 234 / reports 188 / artifacts 4），
+#   `git diff` 里 63% 的噪声掩盖真正的代码改动。
+# 原则：产物不入库，改由旁侧 `.fingerprint` 溯源（机制见 datahub/freeze.py）。
+# 例外（必须入库，不可删）：
+#   ① *.fingerprint      —— 冻结凭证；本文件开头第 22 行已明令必须入库
+#   ② theme_pick_*.json / playbook_*.json —— 已交付推荐档，用户按它下单，复盘依据
+#   ③ pick/oversold 台账与 settlement —— 已平仓事实，不可重建
+data/**
+!data/**/
+!data/**/*.fingerprint
+!data/live/*ledger*.jsonl
+!data/live/settlement.jsonl
+reports/**
+!reports/**/
+!reports/**/*.fingerprint
+!reports/theme_pick_*.json
+!reports/playbook_*.json
+!data/live/sample_ledger.json
