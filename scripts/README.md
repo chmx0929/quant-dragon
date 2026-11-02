@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **81** 个脚本 —— A 线上活跃 **16** / B 工具活跃 **64** / C 疑似孤儿 **1**。
+**统计**：共 **82** 个脚本 —— A 线上活跃 **16** / B 工具活跃 **65** / C 疑似孤儿 **1**。
 
 ## 已知局限（必须如实写）
 
@@ -81,7 +81,7 @@
 | `smoke.py` | 端到端冒烟测试（P1-F，2026-10-01）—— 补上「单元级自检」抓不到的跨模块缺陷。 | <b>强制</b>：每日流水线：端到端冒烟（自动化记录：`smoke 33/33`）<br><sub>e4f5a7e4</sub> | — | ✓ |
 | `snapshot_members.py` | 成分股快照（P0-A 治本路径）—— 为未来的 point-in-time 回测攒历史。 | <b>强制</b>：每日流水线：每日成分快照（P0-A 前视偏差的治本路径）<br><sub>scripts/build_audit_round2_report.py、scripts/daily_panorama.py</sub> | — | ✓ |
 
-## B 档 · 工具活跃（64 个）
+## B 档 · 工具活跃（65 个）
 
 被脚本互引 / README·FINDINGS 收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -114,6 +114,7 @@
 | `build_expert_advice_r6_report.py` | 专家团优化建议清单（Round 6 · 2026-10-06）—— reports/expert-advice-round6-<date>.html。 | code、doc<br><sub>scripts/selftest.py</sub> | reports/expert-advice-round5-20261004.html | ✓ |
 | `build_expert_advice_r7_report.py` | Round 7 专家团优化建议报告（缺陷审计：运行时边界 / 冻结盲区 / 闸门可证伪性）。 | code、doc<br><sub>scripts/build_portfolio_report.py、scripts/selftest.py</sub> | data/concepts/、data/intraday/、data/levels/、data/limit_up/、data/live/、data/member_snapshots/ | ✓ |
 | `build_feasible_gate_report.py` | 研究报告：风险预算闸门（`feasible`）到底有没有意义。 | code、doc<br><sub>scripts/selftest.py</sub> | data/backtest | ✓ |
+| `build_fund_panel.py` | 构建全市场财务/估值面板，供回测的「基本面门闸」使用（2026-11-03）。 | code<br><sub>scripts/backtest_plan_portfolio.py</sub> | — |  |
 | `build_horizon_study_report.py` | 持有期（标签期限）维度研究报告 —— 「期限甜区」到底找不找得到？ | code<br><sub>scripts/selftest.py</sub> | data/backtest | ✓ |
 | `build_intraday_report.py` | 生成第四轮交付报告：分时级买点细化 + 全样本 A/B 复核。 | code、doc<br><sub>scripts/build_audit_round3_report.py、scripts/build_expert_advice_r6_report.py</sub> | — | ✓ |
 | `build_live_report.py` | 生成「盘中实盘操作建议」HTML 报告。 | code、doc<br><sub>scripts/build_expert_advice_r6_report.py、scripts/selftest.py</sub> | — | ✓ |

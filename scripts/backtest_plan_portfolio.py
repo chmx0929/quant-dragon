@@ -38,6 +38,7 @@ import json
 import math
 import math
 import pickle
+import numpy as np
 import statistics
 import sys
 from collections import defaultdict
@@ -826,6 +827,87 @@ def build_tier_series(days: list[str], lims: dict,
     return out
 
 
+# ============================================================ 基本面门闸（2026-11-03）
+# 依据：事后归因（data/backtest/fund_audit.json）显示
+#   · 加 PE 三年分位后，通过组单笔均 +11.76% → +13.85%，被 PE 单独筛掉的仅 +8.90%
+#   · 财务数据缺失那批最差（胜率 50%、单笔 +3.48%）
+# ⇒ 用「PE 分位 < 阈值」+「财务数据必须齐全且 ROE/净利/现金流达标」做成交门闸。
+# 面板由 scripts/build_fund_panel.py 预构建，回测全程离线。
+_FUND: dict = {"pe": None, "fin": None, "days_idx": None, "memo": {}}
+
+
+def _load_fund_panels() -> None:
+    if _FUND["pe"] is not None:
+        return
+    pe_p, fin_p = BC.CACHE_DIR / "pe_panel.pkl", BC.CACHE_DIR / "fin_panel.pkl"
+    if not pe_p.exists() or not fin_p.exists():
+        raise SystemExit("[fund] 缺面板，请先跑 scripts/build_fund_panel.py")
+    with pe_p.open("rb") as fh:
+        _FUND["pe"] = pickle.load(fh)
+    with fin_p.open("rb") as fh:
+        _FUND["fin"] = pickle.load(fh)
+    _FUND["days_idx"] = {d: i for i, d in enumerate(_FUND["pe"]["dates"])}
+    _FUND["codes_idx"] = {c: j for j, c in enumerate(_FUND["pe"]["codes"])}
+
+
+def _fin_latest(code: str, day: str) -> list | None:
+    """PIT：ann_date <= day 的最新一条财务记录 [ann, roe, np, ocf]。"""
+    recs = (_FUND["fin"] or {}).get(code) or []
+    best = None
+    for r in recs:
+        if str(r[0]) <= str(day):
+            best = r
+        else:
+            break
+    return best
+
+
+def _pe_pct(code: str, day: str, window: int = 750) -> float | None:
+    """`day` 当日的 PE 在过去 window 日中的分位（只统计 pe>0）。
+
+    ★ 面板的日期轴（1164 日，2022-01 起）与回测窗口（680 日，2024-01 起）**不是同一套**
+      索引，必须按日期查表，不能用回测的日序号 k 直接当面板行号
+      （2026-11-03 首版就是错在这里：取到了 2022 年的 PE，导致 pe_missing 虚高 1352 单）。
+    """
+    memo = _FUND["memo"]
+    key = (code, str(day))
+    if key in memo:
+        return memo[key]
+    pe = _FUND["pe"]
+    val = None
+    k = (_FUND["days_idx"] or {}).get(str(day))
+    j = (_FUND["codes_idx"] or {}).get(code)
+    if k is not None and j is not None and pe is not None:
+        col = pe["mat"][max(0, k - window + 1):k + 1, j]
+        col = col[~np.isnan(col)]
+        col = col[col > 0]
+        cur = pe["mat"][k, j]
+        if not np.isnan(cur) and cur > 0 and len(col) >= window // 2:
+            val = float((col < cur).sum()) / float(len(col)) * 100.0
+    memo[key] = val
+    return val
+
+
+def _fund_pass(code: str, day: str, pe_gate: float) -> tuple[bool, str]:
+    """四条件（可测的 3 条）是否通过。返回 (通过?, 失败原因)。"""
+    rec = _fin_latest(code, day)
+    if rec is None:
+        return False, "fin_missing"
+    _, roe, np_, ocf = rec
+    if roe is None or np_ is None or ocf is None:
+        return False, "fin_incomplete"
+    if not (roe > 0 and np_ > 0):
+        return False, "profit"
+    if not (ocf > 0):
+        return False, "ocf"
+    pct = _pe_pct(code, day)
+    if pct is None:
+        return False, "pe_missing"
+    if pct >= pe_gate:
+        return False, "pe_high"
+    return True, ""
+
+
 def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
              plan: dict[int, list[dict]], regime: dict[str, str]) -> dict:
     # ★ 2026-10-11（跳空研究）：`record_detail=True` 时在 trades/positions 里附带成交细节
@@ -1007,6 +1089,14 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
             if TX._is_one_word(row) and (row.get("pct_chg") or 0) > 0:
                 still_p.append(od)                 # 一字涨停挂不进
                 continue
+            # ★ 2026-11-03 基本面门闸（--fund-gate）：在**成交这一刻**判四条件。
+            #   顺序放在价格/流动性之后：先确认"能买到"，再问"该不该买"，
+            #   这样 rejects 里的 fund_* 计数才是干净的（不含本来就买不到的）。
+            if cfg.get("fund_gate"):
+                _ok, _why = _fund_pass(od["code"], str(d), float(cfg.get("pe_gate", 50.0)))
+                if not _ok:
+                    rej[f"fund_{_why}"] += 1
+                    continue
             # ★ 挂单价（限价单价格）。默认 = 买区上沿 `buy_high`（= 线上口径，逐位一致）。
             #   `order_px="entry_mid"` / `"buy_low"` 用来测「把限价挂低一点」的取舍：
             #   成交价更低（单笔利润更高）但成交率下降。见 optimize_buy_zone.py 的 W 族。
@@ -1335,6 +1425,8 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
               no_stop: bool = False,
               tier_policy: bool = False,
               tier_only_defend: bool = False,
+              fund_gate: bool = False,
+              pe_gate: float = 50.0,
               universe: str = "theme") -> dict:
     """对每个离场几何各跑一次组合模拟。数据只加载一次，plan 按几何缓存。
 
@@ -1375,6 +1467,12 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
     print(f"[geom] 载入 {len(days)} 日 / {len(th_members)} 板块 / "
           f"{len(set().union(*th_members.values()))} 只成分股 "
           f"（挂单池 {plan_per_theme} 只/题材 · 取票 {selector_mode}）", file=sys.stderr)
+
+    # ★ 2026-11-03 基本面门闸：面板只加载一次（约 25MB 矩阵 + 财务字典）
+    if fund_gate:
+        _load_fund_panels()
+        print(f"[fund] 门闸开启：PE 分位 < {pe_gate:g} 且 ROE/净利/现金流达标 才成交",
+              file=sys.stderr)
 
     # ★ 2026-11-02 `--tier-policy`：逐日档位只算一次，simulate 按天取用
     _tiers = (build_tier_series(days, lims, only_defend=tier_only_defend)
@@ -1427,6 +1525,9 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
                 cfg["no_stop"] = True
             if _tiers:
                 cfg["_tiers"] = _tiers
+            if fund_gate:
+                cfg["fund_gate"] = True
+                cfg["pe_gate"] = float(pe_gate)
             r = simulate(cfg, days, mkt, hist, plan, regime)
             r["label"] = cfg["label"]
             r["seed"] = si
@@ -1581,6 +1682,11 @@ def main() -> int:
                          "优先级高于 ATR 倍数与 --tp-pct")
     ap.add_argument("--no-stop", action="store_true",
                     help="不设止损：只靠固定止盈 + max_hold 兜底（用于量化'不止损'的代价）")
+    ap.add_argument("--fund-gate", action="store_true",
+                    help="★ 基本面门闸：成交前判四条件（PE 三年分位 + ROE/净利/现金流）。"
+                         "需先跑 scripts/build_fund_panel.py 构建面板。默认关闭。")
+    ap.add_argument("--pe-gate", type=float, default=50.0,
+                    help="PE 三年分位阈值（默认 50，即分位 <50%% 才买）")
     ap.add_argument("--tier-only-defend", action="store_true",
                     help="★ 档位只保留 defend（空头排列/长假/指数缺失），取消 neutral 的"
                          "14 仓/70%% 压制。隐含启用 --tier-policy。")
@@ -1689,7 +1795,8 @@ def main() -> int:
                       cut_loser_days=a.cut_loser_days,
                       entry_mode=a.entry, tp_fill_pct=a.tp_fill_pct,
                       no_stop=a.no_stop, tier_policy=a.tier_policy,
-                      tier_only_defend=a.tier_only_defend)
+                      tier_only_defend=a.tier_only_defend,
+                      fund_gate=a.fund_gate, pe_gate=a.pe_gate)
         p = Path(a.out) if a.out else RESULT_DIR / (
             f"plangeom_{a.start}_{a.end}" +
             (f"_pt{a.plan_per_theme}" if a.plan_per_theme else "") +
