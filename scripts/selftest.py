@@ -2636,24 +2636,50 @@ def _freeze_checks() -> None:
     if _fz.exists():
         chk("★freeze·模块 docstring 的 sidecar 后缀说明已更新",
             "<artifact>.fingerprint.json" not in _fz.read_text(encoding="utf-8"))
+    # ★ 2026-11-03：改为 AST 判**真实调用**（注释里写一句不再算通过）。
+    import ast as _ast
+
+    def _calls_of(path) -> set:
+        _t = _ast.parse(path.read_text(encoding="utf-8"))
+        return {getattr(n.func, "attr", getattr(n.func, "id", ""))
+                for n in _ast.walk(_t) if isinstance(n, _ast.Call)}
+
+    def _consts_of(path) -> set:
+        _t = _ast.parse(path.read_text(encoding="utf-8"))
+        return {n.value for n in _ast.walk(_t)
+                if isinstance(n, _ast.Constant) and isinstance(n.value, str)}
+
     for rel, api in (("quant/limit_up/engine.py", "frozen_write_json"),
                      ("engine/theme_pick.py", "frozen_write_json"),
                      ("quant/news/pipeline.py", "frozen_append_lines"),
                      ("scripts/snapshot_members.py", "frozen_write_json"),
                      ("scripts/build_playbook.py", "frozen_write_json")):
-        src = (_root / rel).read_text(encoding="utf-8")
-        chk(f"★P0-2 落盘点已接冻结：{rel}", api in src and "--force-refreeze" in src)
+        chk(f"★P0-2 落盘点已接冻结：{rel}",
+            api in _calls_of(_root / rel)
+            and "--force-refreeze" in _consts_of(_root / rel))
 
     # ★ P0-1（2026-10-04）结算落盘点：必须走**分片锁定**写入（不是整文件冻结）
-    _st = (_root / "scripts" / "settle_playbook.py").read_text(encoding="utf-8")
+    _sp = _root / "scripts" / "settle_playbook.py"
     chk("★P0-1 结算落盘点已接分片锁定写入（settle_playbook.py）",
-        "frozen_write_jsonl_locked" in _st and "--force-refreeze" in _st)
-    _lf = _st.split("LOCKED_FIELDS = (")[1].split(")")[0]
+        "frozen_write_jsonl_locked" in _calls_of(_sp)
+        and "--force-refreeze" in _consts_of(_sp))
+
+    # ★ 2026-11-03：锁定字段与「无已平仓返回 None」改为**行为断言**
+    #   （原写法是把源码 split 出来找 '"status"'，注释里出现一次就会误判）
+    from scripts.settle_playbook import LOCKED_FIELDS as _LF, locked_facts as _lf
     chk("★P0-1 锁定字段不含 status（pending→open→closed 是正常推进，必须放行）",
-        "LOCKED_FIELDS" in _st and '"status"' not in _lf, _lf.replace("\n", " ")[:60])
-    chk("★P0-1 locked_facts 在无已平仓时返回 None（防「空集哈希」自锁死）",
-        'if not closed:' in _st and "return None" in _st.split("def locked_facts")[1]
-        .split("def _write")[0])
+        "status" not in _LF, _LF)
+    chk("★P0-1 locked_facts 无已平仓时返回 None（防「空集哈希」自锁死）",
+        _lf({"details": [{"status": "pending"}]}) is None)
+    _dd = {"details": [{"status": "closed", "ts_code": "600000.SH", "fill_px": 10.0,
+                        "exit_px": 11.0, "ret_pct": 10.0},
+                       {"status": "closed", "ts_code": "000001.SZ", "fill_px": 5.0,
+                        "exit_px": 4.0, "ret_pct": -20.0}]}
+    _s1 = _lf(_dd)
+    chk("★P0-1 locked_facts 有已平仓时返回稳定哈希",
+        isinstance(_s1, str) and len(_s1) >= 8, _s1)
+    chk("★P0-1 locked_facts 与明细顺序无关（排序确定性）",
+        _s1 == _lf({"details": list(reversed(_dd["details"]))}))
 
     # ---- ★ P1-2（2026-10-04）冻结覆盖扩展 ----
     #  背景：原 DEFAULT_TARGETS 只覆盖 P0-2 已接线的 5 类，stages / levels /
