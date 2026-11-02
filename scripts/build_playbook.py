@@ -69,6 +69,16 @@ def md_bold(html: str) -> str:
 # （仓位 = 1% / 止损距离），也是回测"等权 1/20"在 20% 止损距离下的同一件事。
 RISK_PER_TRADE_PCT = 1.0
 
+#: ★ 2026-11-02 定稿：档位**是否作用于仓位**（当前 = 关闭）。
+#: 实测（20240102-20261027，680 日，同一挂单池/几何，small 取票，仓 20）：
+#:   固定 20 仓（不压制）  +98.48%  CAGR 27.89%  回撤 23.50%  Calmar 1.19
+#:   全档位压制 20/14/10   +75.57%  CAGR 22.38%  回撤 22.34%  Calmar 1.00
+#:   仅保留 defend 压制    +84.11%  CAGR 24.48%  回撤 23.10%  Calmar 1.06
+#: ⇒ 压制是**负增量**：少赚 22.9pp、年化 −5.5pp，只换 1.16pp 回撤；风险调整后同样更差。
+#:   档位分布：进攻 104 / 中性 318 / 防守 258（680 天）——84.7% 的交易日不在进攻档。
+#: 关闭后**仍然照常判档并写进 `checks`**（保留可观测性与事后复盘），只是不再改仓位。
+#: 要恢复压制：把本常量改回 True（回测用 `--tier-policy` 可复现上表）。
+TIER_POLICY_ENABLED = False
 # 环境分档 → (最多并发持仓数, 总仓位上限)
 # ★ 2026-11-02 审计：这张表**线上生效、但从未被回测**——
 #   `backtest_plan_portfolio.py` 里 ENV_POLICY 命中 0 次（回测只有固定的 max_pos）。
@@ -238,7 +248,12 @@ def env_gate(env: dict, ladder: dict, gap: int | None) -> dict:
     else:
         tier = "attack"
     maxpos, cap = ENV_POLICY[tier]
+    # ★ 2026-11-02：档位默认**不作用仓位**（见 TIER_POLICY_ENABLED 的实测说明）。
+    #   `tier` 仍然原样返回，报告里照常显示"当前防守/中性/进攻"，只是不再据此降仓。
+    if not TIER_POLICY_ENABLED:
+        maxpos, cap = ENV_POLICY["attack"]
     return {"tier": tier, "max_pos": maxpos, "cap_pct": cap, "checks": checks,
+            "tier_applied": TIER_POLICY_ENABLED,
             "env_missing": env_missing, "env": env, "ladder": ladder, "gap": gap}
 
 

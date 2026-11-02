@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实盘台账 · 20261022</title><style>
+:root{--bg:#0f1216;--fg:#e8edf3;--mut:#93a1b0;--line:#26303c;--card:#171d24;
+--up:#ff5f5f;--dn:#2ecc71;--warn:#ffb454;--accent:#5aa9ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.68 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 20px 70px}
+h1{font-size:22px;margin:0 0 6px}
+h2{font-size:16px;margin:32px 0 10px;padding-left:10px;border-left:3px solid var(--accent)}
+h3{font-size:14px;margin:18px 0 8px;color:#cfdae6}
+.sub{color:var(--mut);font-size:13px;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:11px 13px}
+.k{color:var(--mut);font-size:11px}.v{font-size:19px;font-weight:600;margin:2px 0;font-variant-numeric:tabular-nums}
+.d{color:var(--mut);font-size:11px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);
+border-radius:9px;overflow:hidden;margin:8px 0}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);font-size:12.5px;
+font-variant-numeric:tabular-nums}
+th{background:#1d252e;color:var(--mut);font-size:11.5px}th:first-child,td:first-child{text-align:left}
+tr:last-child td{border-bottom:none}
+.up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut)}.warn{color:var(--warn)}
+.note{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--warn);
+border-radius:8px;padding:10px 14px;margin:12px 0;font-size:12.5px;color:var(--mut)}
+.note.ok{border-left-color:var(--dn)}.note.bad{border-left-color:#ff6b6b}.note b{color:var(--fg)}
+code{background:#1d252e;padding:1px 5px;border-radius:4px;font-size:11.5px}
+.foot{margin-top:34px;padding-top:14px;border-top:1px solid var(--line);color:var(--mut);
+font-size:12px;line-height:1.8}
+</style></head>
+<body><div class="wrap">
+
+<h1>实盘推荐台账（策略原生口径）</h1>
+<div class="sub">
+台账 <code>data/live/pick_ledger.jsonl</code> · 40 条推荐 · 生成于 2026-10-22 17:19 ·
+离场几何：止盈 6×ATR / 止损 12×ATR（灾难刹车）/ 最长 120 日
+</div>
+
+<div class="note bad">
+<b>核心结论：机制已就位，样本还没长出来。</b><br>
+已平仓仅 <b>1 笔</b>，持仓中 <b>20 笔</b>。
+按策略原意（最长持有 120 日），短期内平仓样本必然很少 —— <b>这是正确行为，不是故障</b>。
+现在能看的是「持仓浮盈」，不能当胜率。
+</div>
+
+<div class="grid">
+<div class="card"><div class="k">台账条数</div><div class="v">40</div><div class="d">主键 pick_date|ts_code</div></div>
+<div class="card"><div class="k">成交</div><div class="v">21</div>
+<div class="d">成交率 63.6%</div></div>
+<div class="card"><div class="k">已平仓</div><div class="v">1</div><div class="d">胜率 100.0%</div></div>
+<div class="card"><div class="k">持仓中</div><div class="v">20</div><div class="d">浮盈均值 -0.76%</div></div>
+<div class="card"><div class="k">未成交</div><div class="v">7</div><div class="d">次日没回踩到买区</div></div>
+<div class="card"><div class="k">排除</div><div class="v">7</div><div class="d">追高分支（买区>收盘）</div></div>
+</div>
+
+<h2>一、当前状态分布</h2>
+<table><thead><tr><th>状态</th><th>笔数</th><th>含义</th></tr></thead><tbody>
+<tr><td>open（持仓中）</td><td>20</td><td>已成交、未触发止盈止损、未满 120 日</td></tr>
+<tr><td>closed（已平仓）</td><td>1</td><td>已触发止盈/止损/到期</td></tr>
+<tr><td>not_filled（未成交）</td><td>7</td><td>次日 low 未触及买区上沿</td></tr>
+<tr><td>excluded_pursuit（排除）</td><td>7</td>
+<td><b>信号日涨停 → 打板买区</b>（涨停价×1.01~×1.04），必然高于当日收盘；这是次日溢价追买，回测硬拒涨停股，故排除</td></tr>
+<tr><td>pending_next_bar（待定）</td><td>5</td><td>今日推荐，还没有次日行情</td></tr>
+<tr><td>其它</td><td>0</td>
+<td>无行情 / K 线不足 / 算不出买区</td></tr>
+</tbody></table>
+
+<h2>二、持仓浮盈（唯一有信息量的当前指标）</h2>
+<table><thead><tr><th>指标</th><th>值</th></tr></thead><tbody>
+<tr><td>样本</td><td>17 笔</td></tr>
+<tr><td>浮盈均值</td><td class="dn">-0.76%</td></tr>
+<tr><td>浮盈中位</td><td>-1.03%</td></tr>
+<tr><td>浮盈胜率</td><td>41.2%</td></tr>
+</tbody></table>
+<div class="note">
+浮盈是<b>盯市</b>数字，会随行情变化，<b>不是已实现收益</b>。它的价值在于早期发现方向错误
+（若长期浮盈为负且持续恶化，说明买区假设失效），<b>不能当胜率用</b>。
+</div>
+
+<h2>三、已平仓（样本 1 笔）</h2><table><thead><tr><th>指标</th><th>值</th></tr></thead><tbody><tr><td>胜率</td><td>100.0%</td></tr><tr><td>均值</td><td class="up">+18.38%</td></tr><tr><td>中位</td><td>+18.38%</td></tr><tr><td>95% CI</td><td>—（样本 &lt; 3，无法估计）</td></tr></tbody></table>
+
+<h2>四、按信号日</h2>
+<table><thead><tr><th>信号日</th><th>推荐数</th><th>盈利数</th><th>平均（已实现或浮盈）</th></tr></thead>
+<tbody><tr><td>20261013</td><td>3</td><td>0</td><td class="dn">-6.88%</td></tr><tr><td>20261014</td><td>7</td><td>2</td><td class="dn">-0.92%</td></tr><tr><td>20261015</td><td>6</td><td>2</td><td class="up">+9.66%</td></tr><tr><td>20261019</td><td>7</td><td>3</td><td class="up">+3.01%</td></tr><tr><td>20261020</td><td>5</td><td>1</td><td class="dn">-4.11%</td></tr><tr><td>20261021</td><td>7</td><td>0</td><td class="dn">+0.00%</td></tr><tr><td>20261022</td><td>5</td><td>0</td><td class="dn">+0.00%</td></tr></tbody></table>
+
+<div class="note">
+<b>快速口径（10 日强平 / 买区下沿止损）作对照</b>：平仓 40 笔、胜率 50.0%、
+均值 +0.44%。<b>这个数字不可用作结论</b> —— 75% 的离场是「跌破买区下沿」，
+而买区下沿本身是支撑位，等于用最易触发的价位做止损。仅作方向参考。
+</div>
+
+<h2>五、这套台账怎么用</h2>
+<div class="note ok">
+<b>每天收盘后自动结算</b>：<code>daily_panorama.py</code> 在 <code>moment=closed</code> 时会自动调用
+<code>scripts/settle_pick.py</code>（盘中跳过）。也可手动：
+<code>python scripts/settle_pick.py</code> 结算 / <code>--report</code> 只看统计。<br>
+<b>看什么</b>：等 <code>closed</code> 累积到 <b>200 笔以上</b>再看胜率与 CI。
+在那之前，<code>mean</code> 的置信区间会宽到没有意义。<br>
+<b>怎么判死</b>：若 200 笔后 CI 上沿 &lt; 0，说明买区假设不成立；若 CI 跨 0，说明策略无超额。
+</div>
+
+<div class="note">
+<b>已知局限</b>：<br>
+① 台账只覆盖 <code>engine.pick</code> 的 <code>buy_recommendations</code>，不含 <code>watch_only</code>
+（今天真正在买区内的视源就一直在 watch_only，因此不在台账里）；<br>
+② 离场几何用的是 <code>compute_levels</code> 的默认值，若线上调参须同步；<br>
+③ 未计滑点（仅报告毛收益）。
+</div>
+
+<div class="foot">
+脚本：<code>scripts/settle_pick.py</code>（结算）· <code>artifacts/live_verify.py</code>（快速口径对照）<br>
+本报告为研究材料，不构成投资建议。市场有风险，投资需谨慎。
+</div>
+</div></body></html>

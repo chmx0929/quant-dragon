@@ -736,8 +736,8 @@ def _load_index_close(days: list[str]) -> dict[str, float]:
         try:
             with cp.open("rb") as fh:
                 return pickle.load(fh)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as e:  # noqa: BLE001
+            print(f"[idx] 指数缓存损坏，改为重新取数（{type(e).__name__}）", file=sys.stderr)
     pro = TX._pro()
     df = pro.index_daily(ts_code="000001.SH", start_date=days[0], end_date=days[-1])
     out: dict[str, float] = {}
@@ -756,7 +756,8 @@ TIER_MAXPOS = {"attack": 20, "neutral": 14, "defend": 10}
 TIER_CAP = {"attack": 100.0, "neutral": 70.0, "defend": 50.0}
 
 
-def build_tier_series(days: list[str], lims: dict) -> list[tuple[str, int, float]]:
+def build_tier_series(days: list[str], lims: dict,
+                      only_defend: bool = False) -> list[tuple[str, int, float]]:
     """逐日判档 -> [(tier, max_pos, cap_pct), ...]（与 `days` 等长）。
 
     复刻 `scripts/build_playbook.env_gate` 的三条判据（顺序与优先级一致）：
@@ -814,6 +815,12 @@ def build_tier_series(days: list[str], lims: dict) -> list[tuple[str, int, float
         elif climax or shrinking:
             tier = "neutral"
         else:
+            tier = "attack"
+        # ★ `only_defend`：只保留真防守档（空头排列/长假/指数缺失），
+        #   把 neutral 的压制取消（14 仓/70% 总仓 → 20 仓/100%）。
+        #   动机：neutral 占 318/680 天（46.8%），是最频繁的一档；
+        #   2026-11-02 实测全档压制少赚 22.9pp 只换 1.16pp 回撤 ⇒ 先拿掉最频繁的这一档再测。
+        if only_defend and tier == "neutral":
             tier = "attack"
         out.append((tier, TIER_MAXPOS[tier], TIER_CAP[tier]))
     return out
@@ -1317,6 +1324,7 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
               tp_fill_pct: float | None = None,
               no_stop: bool = False,
               tier_policy: bool = False,
+              tier_only_defend: bool = False,
               universe: str = "theme") -> dict:
     """对每个离场几何各跑一次组合模拟。数据只加载一次，plan 按几何缓存。
 
@@ -1359,7 +1367,8 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
           f"（挂单池 {plan_per_theme} 只/题材 · 取票 {selector_mode}）", file=sys.stderr)
 
     # ★ 2026-11-02 `--tier-policy`：逐日档位只算一次，simulate 按天取用
-    _tiers = build_tier_series(days, lims) if tier_policy else None
+    _tiers = (build_tier_series(days, lims, only_defend=tier_only_defend)
+              if (tier_policy or tier_only_defend) else None)
     if _tiers:
         from collections import Counter
         _c = Counter(t for t, _, _ in _tiers)
@@ -1562,6 +1571,9 @@ def main() -> int:
                          "优先级高于 ATR 倍数与 --tp-pct")
     ap.add_argument("--no-stop", action="store_true",
                     help="不设止损：只靠固定止盈 + max_hold 兜底（用于量化'不止损'的代价）")
+    ap.add_argument("--tier-only-defend", action="store_true",
+                    help="★ 档位只保留 defend（空头排列/长假/指数缺失），取消 neutral 的"
+                         "14 仓/70%% 压制。隐含启用 --tier-policy。")
     ap.add_argument("--tier-policy", action="store_true",
                     help="★ 启用线上环境档位（attack/neutral/defend → 持仓 20/14/10、总仓 100/70/50%%）。"
                          "判档规则复刻 scripts/build_playbook.env_gate（指数空头排列 / 长假 / "
@@ -1666,7 +1678,8 @@ def main() -> int:
                       record_detail=a.record_detail,
                       cut_loser_days=a.cut_loser_days,
                       entry_mode=a.entry, tp_fill_pct=a.tp_fill_pct,
-                      no_stop=a.no_stop, tier_policy=a.tier_policy)
+                      no_stop=a.no_stop, tier_policy=a.tier_policy,
+                      tier_only_defend=a.tier_only_defend)
         p = Path(a.out) if a.out else RESULT_DIR / (
             f"plangeom_{a.start}_{a.end}" +
             (f"_pt{a.plan_per_theme}" if a.plan_per_theme else "") +

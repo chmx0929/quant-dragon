@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>30 分钟粒度对买入价的有效性检验 · 20261021</title>
+<style>
+:root{--bg:#0f1216;--fg:#e8edf3;--mut:#93a1b0;--line:#26303c;--card:#171d24;
+--up:#ff5f5f;--dn:#2ecc71;--warn:#ffb454;--accent:#5aa9ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+font:14px/1.68 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1100px;margin:0 auto;padding:28px 20px 70px}
+h1{font-size:23px;margin:0 0 6px}h2{font-size:17px;margin:36px 0 12px;
+padding-left:10px;border-left:3px solid var(--accent)}
+h3{font-size:15px;margin:20px 0 8px;color:#cfdae6}
+.sub{color:var(--mut);font-size:13px;margin-bottom:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(172px,1fr));gap:11px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.k{color:var(--mut);font-size:11.5px;letter-spacing:.4px}
+.v{font-size:20px;font-weight:600;margin:3px 0 1px;font-variant-numeric:tabular-nums}
+.d{color:var(--mut);font-size:11.5px;line-height:1.5}
+table{width:100%;border-collapse:collapse;background:var(--card);
+border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:8px 0}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);font-size:12.5px;
+font-variant-numeric:tabular-nums}
+th{background:#1d252e;color:var(--mut);font-weight:600;font-size:11.5px;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+tr:last-child td{border-bottom:none}
+.up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut)}.warn{color:var(--warn)}.acc{color:var(--accent)}
+.best{background:#14251c}
+.note{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--warn);
+border-radius:8px;padding:10px 14px;margin:12px 0;font-size:12.5px;color:var(--mut)}
+.note.acc{border-left-color:var(--accent)}.note.bad{border-left-color:#ff6b6b}
+.note.ok{border-left-color:var(--dn)}
+.note b{color:var(--fg)}
+code{background:#1d252e;padding:1px 5px;border-radius:4px;font-size:11.5px}
+.foot{margin-top:38px;padding-top:16px;border-top:1px solid var(--line);
+color:var(--mut);font-size:12px;line-height:1.8}
+ul{margin:6px 0 12px;padding-left:20px}li{margin:3px 0;font-size:13px;color:#c6d2de}
+</style></head>
+<body><div class="wrap">
+
+<h1>30 分钟粒度能提升买入价建议吗？—— 配对实证</h1>
+<div class="sub">
+检验窗口 <b>20240102 ~ 20261009</b>（668 个交易日）·
+抽样 300 只 · 124,259 个挂单样本 ·
+生成于 2026-10-21 22:19 · 数据源 Tushare <code>stk_mins(freq=30min)</code> + <code>marketx</code>
+</div>
+
+<div class="note bad">
+<b>结论：不能。30 分钟确认不仅没有提升，反而系统性变差。</b><br>
+在持有 5 日口径下，现行「日线触及即成交」的均值收益 <b>+1.286%</b>、胜率 <b>48.62%</b>；
+加了 30 分钟单根确认后降到 <b>+0.850%</b> / <b>46.9%</b>，
+双根确认进一步降到 <b>+0.807%</b> / <b>46.53%</b>。
+<b>三个买区深度（3%/5%/7%）方向完全一致</b>，H=10 也一致 —— 不是抽样噪音。
+</div>
+
+<div class="grid">
+<div class="card"><div class="k">样本量</div><div class="v">124,259</div>
+<div class="d">651 个交易日 × 300 只 × 3 个买区深度</div></div>
+<div class="card"><div class="k">A 均值收益（H=5）</div><div class="v up">+1.286%</div>
+<div class="d">t = 32.06</div></div>
+<div class="card"><div class="k">B 相对 A</div><div class="v dn">-0.436pp</div>
+<div class="d">成交率仅 74.5%（漏掉 1/4）</div></div>
+<div class="card"><div class="k">C 相对 A</div><div class="v dn">-0.479pp</div>
+<div class="d">成交率仅 57.9%</div></div>
+<div class="card"><div class="k">B 的买入价溢价</div><div class="v warn">+1.54%</div>
+<div class="d">中位 +0.83%（独立测算）</div></div>
+</div>
+
+<h2>一、为什么必须先排除「伪实验」</h2>
+<div class="note acc">
+最容易做错的一版是：把过滤条件写成「<b>当日收盘价</b>站住买区」。<br>
+但 30 分钟的最后一根就是 <b>15:00 那根，其收盘价 = 日线收盘价</b> ——
+所以那种「30 分钟确认」<b>用日线 close 一行代码就能算，跟 30 分钟毫无关系</b>。<br>
+30 分钟真正的增量只可能在<b>日内路径</b>上：回踩之后，是「盘中就站回买区」还是「一路阴跌到收盘」。
+本检验测的就是这件事。
+</div>
+
+<h3>三套入场规则（买入价随规则变化，这才是公平对比）</h3>
+<table><thead><tr><th>规则</th><th>成交条件</th><th>成交价</th></tr></thead><tbody>
+<tr class="best"><td><b>A 日线触及（现行）</b></td><td>当日 <code>low ≤ 买价</code></td>
+<td>买价本身（限价单）</td></tr>
+<tr><td>B 30min 单根确认</td><td>回踩后，第一根 30min 收盘 ≥ 买价</td>
+<td>该 30min 的收盘价（<b>更高</b>）</td></tr>
+<tr><td>C 30min 双根确认</td><td>连续两根 30min 收盘都 ≥ 买价</td>
+<td>第二根收盘价（<b>更高</b>）</td></tr>
+</tbody></table>
+
+<h2>二、结果</h2>
+<h3>H = 5 日（均值收益）</h3>
+<svg viewBox="0 0 980 200" width="100%" height="200" style="display:block"><line x1="20" y1="166" x2="970" y2="166" stroke="#26303c"/><rect x="30" y="36.0" width="90" height="130.0" fill="#3ddc97" rx="3" opacity="1"/><text x="75" y="30.0" fill="#e8edf3" font-size="12" text-anchor="middle">+1.29%</text><text x="75" y="182" fill="#93a1b0" font-size="11" text-anchor="middle">A 日线触及（现行）</text><text x="75" y="196" fill="#66707a" font-size="10" text-anchor="middle">n=123,806</text><rect x="337" y="80.1" width="90" height="85.9" fill="#5a6b7c" rx="3" opacity="0.75"/><text x="382" y="74.1" fill="#e8edf3" font-size="12" text-anchor="middle">+0.85%</text><text x="382" y="182" fill="#93a1b0" font-size="11" text-anchor="middle">B 30min 单根确认</text><text x="382" y="196" fill="#66707a" font-size="10" text-anchor="middle">n=92,266</text><rect x="643" y="84.4" width="90" height="81.6" fill="#5a6b7c" rx="3" opacity="0.75"/><text x="688" y="78.4" fill="#e8edf3" font-size="12" text-anchor="middle">+0.81%</text><text x="688" y="182" fill="#93a1b0" font-size="11" text-anchor="middle">C 30min 双根确认</text><text x="688" y="196" fill="#66707a" font-size="10" text-anchor="middle">n=71,720</text></svg>
+<table><thead><tr><th>规则</th><th>样本</th><th>胜率</th><th>均值</th><th>中位</th>
+<th>t 值</th><th>大亏率(&lt;-10%)</th><th>均盈 / 均亏</th></tr></thead><tbody>
+<tr class="best"><td>A · 日线触及（现行）</td><td>123,806</td><td>48.62%</td><td class="up">+1.286%</td><td>-0.343%</td><td>32.06</td><td>15.58%</td><td>11.36% / -8.24%</td></tr><tr><td>B · 30min 单根确认</td><td>92,266</td><td>46.9%</td><td class="up">+0.850%</td><td>-0.723%</td><td>18.57</td><td>16.37%</td><td>11.18% / -8.27%</td></tr><tr><td>C · 30min 双根确认</td><td>71,720</td><td>46.53%</td><td class="up">+0.807%</td><td>-0.845%</td><td>15.46</td><td>16.61%</td><td>11.23% / -8.26%</td></tr>
+</tbody></table>
+
+<h3>H = 10 日（结论同向）</h3>
+<table><thead><tr><th>规则</th><th>样本</th><th>胜率</th><th>均值</th><th>中位</th>
+<th>t 值</th><th>大亏率(&lt;-10%)</th><th>均盈 / 均亏</th></tr></thead><tbody>
+<tr class="best"><td>A · 日线触及（现行）</td><td>123,691</td><td>49.39%</td><td class="up">+2.394%</td><td>-0.215%</td><td>43.14</td><td>22.83%</td><td>16.12% / -11.00%</td></tr><tr><td>B · 30min 单根确认</td><td>92,184</td><td>47.67%</td><td class="up">+1.812%</td><td>-0.793%</td><td>28.49</td><td>23.84%</td><td>15.93% / -11.04%</td></tr><tr><td>C · 30min 双根确认</td><td>71,662</td><td>47.18%</td><td class="up">+1.743%</td><td>-0.942%</td><td>24.03</td><td>24.11%</td><td>16.02% / -11.01%</td></tr>
+</tbody></table>
+
+<h3>按买区深度分层（H=5，格内为「胜率 / 均值」）</h3>
+<table><thead><tr><th>买区深度</th><th>A 日线触及（现行）</th><th>B 单根确认</th><th>C 双根确认</th></tr></thead>
+<tbody><tr><td>回踩 3%</td><td class="up">47.94% / +1.052% ★</td><td class="up">46.63% / +0.727%</td><td class="up">46.29% / +0.700%</td></tr><tr><td>回踩 5%</td><td class="up">48.88% / +1.331% ★</td><td class="up">46.74% / +0.782%</td><td class="up">46.34% / +0.718%</td></tr><tr><td>回踩 7%</td><td class="up">51.03% / +2.216% ★</td><td class="up">48.39% / +1.516%</td><td class="up">47.98% / +1.474%</td></tr></tbody></table>
+<div class="note">
+★ 标记为三档中最优。<b>三个深度、两个持有期，A 全部优于 B 与 C</b> ——
+这不是某一档参数的偶然，而是方向性结论。
+</div>
+
+<h2>三、机制：为什么反而更差</h2>
+<div class="note bad">
+<b>30 分钟确认赚到的「过滤价值」小于它付出的「买入价溢价」。</b><br>
+· 付出的代价：B 的成交价平均比买价高 <b>+1.54%</b>（中位 +0.83%），
+C 更高达 <b>+2.21%</b> —— 因为要等「收盘站住」，买点必然上移；
+<br>· 换来的收益：均值只比 A 低 0.44pp（B）、
+0.48pp（C），说明过滤<b>确实挡住了</b>一部分坏单；
+<br>· 但<b>净效应为负</b>：挡掉的价值 ≈ 1.1pp &lt; 付出的溢价 1.54pp。
+</div>
+<div class="note">
+<b>还有一层：它漏掉了最好的一类。</b><br>
+B 只成交 74.5%、C 只成交 57.9%。
+被漏掉的正是「<b>回踩后当日直接反弹、收盘站不回去</b>」的样本 —— 恰恰是弹性最强的一批。
+而胜率也未提升（B 46.9% vs A 48.62%），说明
+<b>「盘中站住买区」不是有效的正向信号</b>，它区分不出后续好坏。
+</div>
+
+<h2>四、这个结论与项目既有结论一致</h2>
+<div class="note ok">
+项目此前已实测「<b>还原日内路径零收益</b>」：同日双向触发需要振幅 ≥ 12×ATR，
+而定稿几何（止盈 6×ATR / 止损 12×ATR）下<b>出现 0 例</b>；真正敏感的是<b>跳空</b>
+（约 16.7% 的离场由跳空触发，且是<b>稳定的净正贡献</b>）。<br>
+本次从「入场端」独立验证了同一件事：<b>日线级别的 low / close 已经包含了 30 分钟能提供的全部决策信息</b>，
+再细分时段只会抬高成本。
+</div>
+
+<h2>五、那 30 分钟还有没有用</h2>
+<ul>
+<li><b>买入价建议：不需要。</b>结论如上，加上去净亏。</li>
+<li><b>卖出端：也不建议。</b>项目已证跳空是正贡献，用分钟线规避反而会削弱它。</li>
+<li><b>唯一可能有价值的地方</b>：<code>entry_trigger</code> 里那句「回踩买区且分时不破」——
+本次检验说明<b>这句应当删掉或改为「不额外加价」的软提示</b>，因为它作为硬条件会降低收益。
+若保留，最多用于「提醒人工复核」，<b>不能进回测口径、不能改成交判定</b>。</li>
+</ul>
+
+<h2>六、顺带补全的数据</h2>
+<table><thead><tr><th>补全项</th><th>内容</th><th>状态</th></tr></thead><tbody>
+<tr><td><b>涨停明细历史</b></td>
+<td><code>limit_detail_20240102_20261021.pkl</code>：<code>limit_list_d</code> 全 18 字段 ×
+<b>676 个交易日</b> / 78,717 行 / 19 MB</td>
+<td class="up">✔ 已完成</td></tr>
+<tr><td>30 分钟线池</td>
+<td><code>mins30_pool.pkl</code>：300 只 × 全窗口（2024-01 ~ 2026-10），用于本次检验</td>
+<td class="up">✔ 已完成</td></tr>
+<tr><td>涨停梯队（题材级）</td>
+<td>需要「历史题材成分」，而 <code>ths_member</code> <b>只有当前快照</b>（无日期参数）；
+用今日成分套历史 = 前视偏差</td>
+<td class="warn">✘ 不可补（数据源限制）</td></tr>
+<tr><td>梯队结构（行业级）</td>
+<td>可由 <code>limit_detail</code> 的 <code>limit_times</code> 自行聚合出连板分布 / 龙头，
+但<b>题材标签缺失</b>，与现有 <code>ladder_*.json</code> 口径不同</td>
+<td class="mut">△ 可做，需确认是否值得</td></tr>
+<tr><td>全市场 30 分钟</td>
+<td>5,500 只 × 6084 行 ≈ 3,300 万行 / 约 2~3 GB，拉取约 20 分钟</td>
+<td class="mut">△ 本次未做（实验只需 300 只）</td></tr>
+</tbody></table>
+<div class="note">
+<b>涨停明细的校验</b>：与既有 <code>limits_20240102_20261009.pkl</code>（只有代码集合）比，
+同日「U 名单」的 Jaccard = <b>1.000</b>（抽 200 天）⇒ 数据一致，只是本次保留了此前被丢弃的 14 个字段。
+</div>
+
+<h2>七、口径与局限（必须一起读）</h2>
+<div class="note">
+<b>1. 这是「入场规则」检验，不是策略回测。</b>买价用「前收 ×（1−k）」机械生成，
+不含题材阶段、量价筛选、风险预算闸门 —— 目的是<b>隔离出「买入价判定方式」这一变量</b>，
+因此绝对收益水平不能当作策略预期。
+<br><b>2. 卖出统一按「持有 N 日收盘卖」，未计佣金/滑点/涨跌停约束。</b>
+三组同口径，相对比较有效；绝对值需打折。
+<br><b>3. 抽样偏差。</b>300 只按「触发样本数」降序抽取，偏向波动较大的股票；
+但 A/B/C 是<b>同一批股票、同一批日子</b>的配对设计，组间比较不受该偏差影响。
+<br><b>4. 中位数为负、均值为正</b>：这类抄底结构靠右尾盈利，与项目既有结论一致；
+用均值做决策时必须同时看胜率与尾部。
+<br><b>5. 30 分钟 bar 数为每日 9 根</b>（09:30/10:00/…/15:00，午休无 bar），
+并非均匀 8 根 —— 已按实际返回处理。
+</div>
+
+<div class="foot">
+数据来源：Tushare Pro <code>stk_mins(freq=30min)</code>、<code>limit_list_d</code>、
+<code>daily</code>；回测底座 <code>marketx_20240102_20261009.pkl</code>。<br>
+实验脚本：<code>artifacts/buyzone_30min_study.py</code>（可复现，随机种子 20261021）·
+数据补全：<code>artifacts/backfill_limit_detail.py</code><br>
+本报告为研究材料，不构成投资建议。市场有风险，投资需谨慎。
+</div>
+</div></body></html>

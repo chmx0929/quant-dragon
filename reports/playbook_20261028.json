@@ -1,0 +1,2886 @@
+{
+  "date": "20261028",
+  "capital": 0.0,
+  "gate": {
+    "tier": "defend",
+    "max_pos": 10,
+    "cap_pct": 50.0,
+    "checks": [
+      {
+        "name": "指数环境缺失/过旧",
+        "hit": false,
+        "detail": "指数最新 20261028，落后判档日 0 天（阈值 15）⇒ fail-closed 降防守"
+      },
+      {
+        "name": "上证空头排列",
+        "hit": true,
+        "detail": "收 3681.47 / MA20 3764.55（MA20 下行）"
+      },
+      {
+        "name": "长假休市 ≥ 5 天",
+        "hit": false,
+        "detail": "距下一交易日休市 0 天"
+      },
+      {
+        "name": "涨停家数环比减少",
+        "hit": false,
+        "detail": "36 → 59 家"
+      },
+      {
+        "name": "最高板 ≥ 6（情绪高位）",
+        "hit": false,
+        "detail": "最高 5 板"
+      }
+    ],
+    "env_missing": false,
+    "env": {
+      "date": "20261028",
+      "close": 3681.4691,
+      "ma5": 3675.15818,
+      "ma10": 3697.88692,
+      "ma20": 3764.5529450000004,
+      "ma20_prev": 3813.14021,
+      "regime": "down",
+      "ma20_rising": false,
+      "above_ma20": false,
+      "pct_chg": 0.9091,
+      "stale_days": 0,
+      "window": [
+        "20260519",
+        "20261028"
+      ]
+    },
+    "ladder": {
+      "today": {
+        "total_limit_up": 59,
+        "board_distribution": {
+          "首板": 51,
+          "2板": 5,
+          "3板": 2,
+          "5板": 1
+        },
+        "max_boards": 5,
+        "highest_theme": "汽车零部件",
+        "highest_stock": "襄阳轴承",
+        "ladder_state": "梯队偏弱"
+      },
+      "prev_date": "20261027",
+      "prev": {
+        "total_limit_up": 36,
+        "board_distribution": {
+          "首板": 25,
+          "2板": 7,
+          "4板": 3,
+          "5板": 1
+        },
+        "max_boards": 5,
+        "highest_theme": "一般零售",
+        "highest_stock": "上海九百",
+        "ladder_state": "龙头独苗"
+      },
+      "ladders": [
+        {
+          "theme": "汽车零部件",
+          "limit_count": 8,
+          "max_boards": 5,
+          "second_boards": 3,
+          "first_board_count": 5,
+          "has_zhongjun": false,
+          "state": "梯队偏弱",
+          "desc": "5板领先但次高仅3板、首板5只，中间有断层",
+          "score": 9.0,
+          "tiers": {
+            "5": [
+              "襄阳轴承"
+            ],
+            "3": [
+              "光洋股份"
+            ],
+            "2": [
+              "凯众股份"
+            ],
+            "1": [
+              "万向钱潮",
+              "友升股份",
+              "建设工业",
+              "联明股份",
+              "铁流股份"
+            ]
+          },
+          "dragon": "襄阳轴承",
+          "dragon_code": "000678.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "000678.SZ",
+              "name": "襄阳轴承",
+              "boards": 5,
+              "theme": "汽车零部件",
+              "reason": "",
+              "amount": 826162176.0,
+              "float_mv": 8093763745.17,
+              "first_time": "09:32:15",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 8.26,
+              "float_mv_yi": 80.94
+            },
+            {
+              "ts_code": "002708.SZ",
+              "name": "光洋股份",
+              "boards": 3,
+              "theme": "汽车零部件",
+              "reason": "",
+              "amount": 358318544.0,
+              "float_mv": 9652398847.94,
+              "first_time": "09:30:00",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 3.58,
+              "float_mv_yi": 96.52
+            },
+            {
+              "ts_code": "603037.SH",
+              "name": "凯众股份",
+              "boards": 2,
+              "theme": "汽车零部件",
+              "reason": "",
+              "amount": 371136608.0,
+              "float_mv": 3475920005.62,
+              "first_time": "10:14:09",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 3.71,
+              "float_mv_yi": 34.76
+            },
+            {
+              "ts_code": "000559.SZ",
+              "name": "万向钱潮",
+              "boards": 1,
+              "theme": "汽车零部件",
+              "reason": "",
+              "amount": 1366126592.0,
+              "float_mv": 43850902063.52,
+              "first_time": "09:44:39",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 13.66,
+              "float_mv_yi": 438.51
+            },
+            {
+              "ts_code": "603418.SH",
+              "name": "友升股份",
+              "boards": 1,
+              "theme": "汽车零部件",
+              "reason": "",
+              "amount": 223931454.0,
+              "float_mv": 3961306603.98,
+              "first_time": "11:27:05",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 2.24,
+              "float_mv_yi": 39.61
+            },
+            {
+              "ts_code": "002265.SZ",
+              "name": "建设工业",
+              "boards": 1,
+              "theme": "汽车零部件",
+              "reason": "",
+              "amount": 665672448.0,
+              "float_mv": 21611205314.44,
+              "first_time": "10:09:33",
+              "open_times": 3,
+              "is_zhongjun": false,
+              "amount_yi": 6.66,
+              "float_mv_yi": 216.11
+            },
+            {
+              "ts_code": "603006.SH",
+              "name": "联明股份",
+              "boards": 1,
+              "theme": "汽车零部件",
+              "reason": "",
+              "amount": 30189590.0,
+              "float_mv": 2730690645.0,
+              "first_time": "09:30:02",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 0.3,
+              "float_mv_yi": 27.31
+            },
+            {
+              "ts_code": "603926.SH",
+              "name": "铁流股份",
+              "boards": 1,
+              "theme": "汽车零部件",
+              "reason": "",
+              "amount": 198651273.0,
+              "float_mv": 3938106703.66,
+              "first_time": "11:02:08",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 1.99,
+              "float_mv_yi": 39.38
+            }
+          ]
+        },
+        {
+          "theme": "通用设备",
+          "limit_count": 6,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 6,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 5.8,
+          "tiers": {
+            "1": [
+              "上海沪工",
+              "五洲新春",
+              "宁波东力",
+              "宇晶股份",
+              "神驰机电",
+              "联德股份"
+            ]
+          },
+          "dragon": "宁波东力",
+          "dragon_code": "002164.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603131.SH",
+              "name": "上海沪工",
+              "boards": 1,
+              "theme": "通用设备",
+              "reason": "",
+              "amount": 339118096.0,
+              "float_mv": 4885154690.0,
+              "first_time": "11:04:02",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 3.39,
+              "float_mv_yi": 48.85
+            },
+            {
+              "ts_code": "603667.SH",
+              "name": "五洲新春",
+              "boards": 1,
+              "theme": "通用设备",
+              "reason": "",
+              "amount": 700242112.0,
+              "float_mv": 19149933061.56,
+              "first_time": "09:33:54",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 7.0,
+              "float_mv_yi": 191.5
+            },
+            {
+              "ts_code": "002164.SZ",
+              "name": "宁波东力",
+              "boards": 1,
+              "theme": "通用设备",
+              "reason": "",
+              "amount": 453855648.0,
+              "float_mv": 8108199916.7,
+              "first_time": "09:31:39",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 4.54,
+              "float_mv_yi": 81.08
+            },
+            {
+              "ts_code": "002943.SZ",
+              "name": "宇晶股份",
+              "boards": 1,
+              "theme": "通用设备",
+              "reason": "",
+              "amount": 211620392.0,
+              "float_mv": 4742079244.2,
+              "first_time": "13:03:18",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 2.12,
+              "float_mv_yi": 47.42
+            },
+            {
+              "ts_code": "603109.SH",
+              "name": "神驰机电",
+              "boards": 1,
+              "theme": "通用设备",
+              "reason": "",
+              "amount": 159117844.0,
+              "float_mv": 3744651094.8,
+              "first_time": "09:35:28",
+              "open_times": 4,
+              "is_zhongjun": false,
+              "amount_yi": 1.59,
+              "float_mv_yi": 37.45
+            },
+            {
+              "ts_code": "605060.SH",
+              "name": "联德股份",
+              "boards": 1,
+              "theme": "通用设备",
+              "reason": "",
+              "amount": 158279622.0,
+              "float_mv": 7682509440.0,
+              "first_time": "11:19:49",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.58,
+              "float_mv_yi": 76.83
+            }
+          ]
+        },
+        {
+          "theme": "专用设备",
+          "limit_count": 5,
+          "max_boards": 2,
+          "second_boards": 1,
+          "first_board_count": 4,
+          "has_zhongjun": false,
+          "state": "梯队完整",
+          "desc": "有高度(2板)有宽度(首板4只)有承接，持续性好",
+          "score": 6.7,
+          "tiers": {
+            "2": [
+              "江顺科技"
+            ],
+            "1": [
+              "中重科技",
+              "大丰实业",
+              "山东矿机",
+              "杰克科技"
+            ]
+          },
+          "dragon": "江顺科技",
+          "dragon_code": "001400.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "001400.SZ",
+              "name": "江顺科技",
+              "boards": 2,
+              "theme": "专用设备",
+              "reason": "",
+              "amount": 545017760.0,
+              "float_mv": 2844818340.0,
+              "first_time": "11:05:39",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 5.45,
+              "float_mv_yi": 28.45
+            },
+            {
+              "ts_code": "603135.SH",
+              "name": "中重科技",
+              "boards": 1,
+              "theme": "专用设备",
+              "reason": "",
+              "amount": 107563419.0,
+              "float_mv": 5439209011.2,
+              "first_time": "13:01:39",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 1.08,
+              "float_mv_yi": 54.39
+            },
+            {
+              "ts_code": "603081.SH",
+              "name": "大丰实业",
+              "boards": 1,
+              "theme": "专用设备",
+              "reason": "",
+              "amount": 263323231.0,
+              "float_mv": 4778465375.19,
+              "first_time": "09:34:17",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 2.63,
+              "float_mv_yi": 47.78
+            },
+            {
+              "ts_code": "002526.SZ",
+              "name": "山东矿机",
+              "boards": 1,
+              "theme": "专用设备",
+              "reason": "",
+              "amount": 168489681.0,
+              "float_mv": 5278278625.24,
+              "first_time": "09:33:54",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.68,
+              "float_mv_yi": 52.78
+            },
+            {
+              "ts_code": "603337.SH",
+              "name": "杰克科技",
+              "boards": 1,
+              "theme": "专用设备",
+              "reason": "",
+              "amount": 1598020176.0,
+              "float_mv": 22816905969.53,
+              "first_time": "10:18:48",
+              "open_times": 3,
+              "is_zhongjun": false,
+              "amount_yi": 15.98,
+              "float_mv_yi": 228.17
+            }
+          ]
+        },
+        {
+          "theme": "元件",
+          "limit_count": 3,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 3,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 3.4,
+          "tiers": {
+            "1": [
+              "世运电路",
+              "方正科技",
+              "金安国纪"
+            ]
+          },
+          "dragon": "金安国纪",
+          "dragon_code": "002636.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603920.SH",
+              "name": "世运电路",
+              "boards": 1,
+              "theme": "元件",
+              "reason": "",
+              "amount": 1229537424.0,
+              "float_mv": 27274419198.45,
+              "first_time": "10:34:23",
+              "open_times": 4,
+              "is_zhongjun": false,
+              "amount_yi": 12.3,
+              "float_mv_yi": 272.74
+            },
+            {
+              "ts_code": "600601.SH",
+              "name": "方正科技",
+              "boards": 1,
+              "theme": "元件",
+              "reason": "",
+              "amount": 3100361472.0,
+              "float_mv": 43037426721.84,
+              "first_time": "09:48:22",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 31.0,
+              "float_mv_yi": 430.37
+            },
+            {
+              "ts_code": "002636.SZ",
+              "name": "金安国纪",
+              "boards": 1,
+              "theme": "元件",
+              "reason": "",
+              "amount": 1598783040.0,
+              "float_mv": 42491610226.17,
+              "first_time": "09:25:00",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 15.99,
+              "float_mv_yi": 424.92
+            }
+          ]
+        },
+        {
+          "theme": "化学制品",
+          "limit_count": 3,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 3,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 3.4,
+          "tiers": {
+            "1": [
+              "中欣氟材",
+              "宏柏新材",
+              "福莱蒽特"
+            ]
+          },
+          "dragon": "福莱蒽特",
+          "dragon_code": "605566.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002915.SZ",
+              "name": "中欣氟材",
+              "boards": 1,
+              "theme": "化学制品",
+              "reason": "",
+              "amount": 190396643.0,
+              "float_mv": 4821928942.32,
+              "first_time": "10:22:48",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 1.9,
+              "float_mv_yi": 48.22
+            },
+            {
+              "ts_code": "605366.SH",
+              "name": "宏柏新材",
+              "boards": 1,
+              "theme": "化学制品",
+              "reason": "",
+              "amount": 227705670.0,
+              "float_mv": 5981686398.0,
+              "first_time": "10:57:55",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 2.28,
+              "float_mv_yi": 59.82
+            },
+            {
+              "ts_code": "605566.SH",
+              "name": "福莱蒽特",
+              "boards": 1,
+              "theme": "化学制品",
+              "reason": "",
+              "amount": 156833761.0,
+              "float_mv": 3813524000.0,
+              "first_time": "10:29:59",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.57,
+              "float_mv_yi": 38.14
+            }
+          ]
+        },
+        {
+          "theme": "家电零部",
+          "limit_count": 2,
+          "max_boards": 2,
+          "second_boards": 1,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "龙头独苗",
+          "desc": "2板龙头独走，梯队断层（次高1板/首板1只），易退潮",
+          "score": 4.3,
+          "tiers": {
+            "2": [
+              "东贝集团"
+            ],
+            "1": [
+              "振邦智能"
+            ]
+          },
+          "dragon": "东贝集团",
+          "dragon_code": "601956.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "601956.SH",
+              "name": "东贝集团",
+              "boards": 2,
+              "theme": "家电零部",
+              "reason": "",
+              "amount": 198986298.0,
+              "float_mv": 3785645033.1,
+              "first_time": "09:30:17",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.99,
+              "float_mv_yi": 37.86
+            },
+            {
+              "ts_code": "003028.SZ",
+              "name": "振邦智能",
+              "boards": 1,
+              "theme": "家电零部",
+              "reason": "",
+              "amount": 105873000.0,
+              "float_mv": 1831672341.95,
+              "first_time": "09:31:15",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 1.06,
+              "float_mv_yi": 18.32
+            }
+          ]
+        },
+        {
+          "theme": "非金属材",
+          "limit_count": 2,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 2,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 2.6,
+          "tiers": {
+            "1": [
+              "索通发展",
+              "长江材料"
+            ]
+          },
+          "dragon": "长江材料",
+          "dragon_code": "001296.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603612.SH",
+              "name": "索通发展",
+              "boards": 1,
+              "theme": "非金属材",
+              "reason": "",
+              "amount": 265281817.0,
+              "float_mv": 7909898808.92,
+              "first_time": "09:30:17",
+              "open_times": 2,
+              "is_zhongjun": false,
+              "amount_yi": 2.65,
+              "float_mv_yi": 79.1
+            },
+            {
+              "ts_code": "001296.SZ",
+              "name": "长江材料",
+              "boards": 1,
+              "theme": "非金属材",
+              "reason": "",
+              "amount": 134177529.0,
+              "float_mv": 1638281052.73,
+              "first_time": "11:22:42",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.34,
+              "float_mv_yi": 16.38
+            }
+          ]
+        },
+        {
+          "theme": "电网设备",
+          "limit_count": 2,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 2,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 2.6,
+          "tiers": {
+            "1": [
+              "长城科技",
+              "长缆科技"
+            ]
+          },
+          "dragon": "长城科技",
+          "dragon_code": "603897.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603897.SH",
+              "name": "长城科技",
+              "boards": 1,
+              "theme": "电网设备",
+              "reason": "",
+              "amount": 83457089.0,
+              "float_mv": 5456095048.83,
+              "first_time": "09:30:05",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 0.83,
+              "float_mv_yi": 54.56
+            },
+            {
+              "ts_code": "002879.SZ",
+              "name": "长缆科技",
+              "boards": 1,
+              "theme": "电网设备",
+              "reason": "",
+              "amount": 104080193.0,
+              "float_mv": 2050228363.95,
+              "first_time": "13:24:06",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.04,
+              "float_mv_yi": 20.5
+            }
+          ]
+        },
+        {
+          "theme": "自动化设",
+          "limit_count": 2,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 2,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 2.6,
+          "tiers": {
+            "1": [
+              "凯迪股份",
+              "博杰股份"
+            ]
+          },
+          "dragon": "凯迪股份",
+          "dragon_code": "605288.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "605288.SH",
+              "name": "凯迪股份",
+              "boards": 1,
+              "theme": "自动化设",
+              "reason": "",
+              "amount": 132216225.0,
+              "float_mv": 6427412395.8,
+              "first_time": "09:51:26",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.32,
+              "float_mv_yi": 64.27
+            },
+            {
+              "ts_code": "002975.SZ",
+              "name": "博杰股份",
+              "boards": 1,
+              "theme": "自动化设",
+              "reason": "",
+              "amount": 852060240.0,
+              "float_mv": 11766578691.84,
+              "first_time": "14:31:57",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 8.52,
+              "float_mv_yi": 117.67
+            }
+          ]
+        },
+        {
+          "theme": "小家电",
+          "limit_count": 2,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 2,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 2.6,
+          "tiers": {
+            "1": [
+              "富佳股份",
+              "飞科电器"
+            ]
+          },
+          "dragon": "飞科电器",
+          "dragon_code": "603868.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603219.SH",
+              "name": "富佳股份",
+              "boards": 1,
+              "theme": "小家电",
+              "reason": "",
+              "amount": 126483720.0,
+              "float_mv": 7416094000.0,
+              "first_time": "09:49:37",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.26,
+              "float_mv_yi": 74.16
+            },
+            {
+              "ts_code": "603868.SH",
+              "name": "飞科电器",
+              "boards": 1,
+              "theme": "小家电",
+              "reason": "",
+              "amount": 94895182.0,
+              "float_mv": 14906232000.0,
+              "first_time": "09:37:34",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 0.95,
+              "float_mv_yi": 149.06
+            }
+          ]
+        },
+        {
+          "theme": "家居用品",
+          "limit_count": 2,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 2,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 2.6,
+          "tiers": {
+            "1": [
+              "松霖科技",
+              "菲林格尔"
+            ]
+          },
+          "dragon": "松霖科技",
+          "dragon_code": "603992.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603992.SH",
+              "name": "松霖科技",
+              "boards": 1,
+              "theme": "家居用品",
+              "reason": "",
+              "amount": 189556315.0,
+              "float_mv": 10043758059.4,
+              "first_time": "10:05:13",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.9,
+              "float_mv_yi": 100.44
+            },
+            {
+              "ts_code": "603226.SH",
+              "name": "菲林格尔",
+              "boards": 1,
+              "theme": "家居用品",
+              "reason": "",
+              "amount": 131581485.0,
+              "float_mv": 8624230340.2,
+              "first_time": "10:37:14",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.32,
+              "float_mv_yi": 86.24
+            }
+          ]
+        },
+        {
+          "theme": "消费电子",
+          "limit_count": 2,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 2,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 2.6,
+          "tiers": {
+            "1": [
+              "徕木股份",
+              "科森科技"
+            ]
+          },
+          "dragon": "徕木股份",
+          "dragon_code": "603633.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603633.SH",
+              "name": "徕木股份",
+              "boards": 1,
+              "theme": "消费电子",
+              "reason": "",
+              "amount": 164499272.0,
+              "float_mv": 2714516802.48,
+              "first_time": "09:38:22",
+              "open_times": 2,
+              "is_zhongjun": false,
+              "amount_yi": 1.64,
+              "float_mv_yi": 27.15
+            },
+            {
+              "ts_code": "603626.SH",
+              "name": "科森科技",
+              "boards": 1,
+              "theme": "消费电子",
+              "reason": "",
+              "amount": 1408640368.0,
+              "float_mv": 15442301772.7,
+              "first_time": "09:47:19",
+              "open_times": 2,
+              "is_zhongjun": false,
+              "amount_yi": 14.09,
+              "float_mv_yi": 154.42
+            }
+          ]
+        },
+        {
+          "theme": "休闲食品",
+          "limit_count": 1,
+          "max_boards": 3,
+          "second_boards": 0,
+          "first_board_count": 0,
+          "has_zhongjun": false,
+          "state": "龙头独苗",
+          "desc": "3板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+          "score": 3.0,
+          "tiers": {
+            "3": [
+              "青岛食品"
+            ]
+          },
+          "dragon": "青岛食品",
+          "dragon_code": "001219.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "001219.SZ",
+              "name": "青岛食品",
+              "boards": 3,
+              "theme": "休闲食品",
+              "reason": "",
+              "amount": 55085224.0,
+              "float_mv": 3134454800.0,
+              "first_time": "09:25:00",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 0.55,
+              "float_mv_yi": 31.34
+            }
+          ]
+        },
+        {
+          "theme": "游戏Ⅱ",
+          "limit_count": 1,
+          "max_boards": 2,
+          "second_boards": 0,
+          "first_board_count": 0,
+          "has_zhongjun": false,
+          "state": "龙头独苗",
+          "desc": "2板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+          "score": 2.0,
+          "tiers": {
+            "2": [
+              "文投控股"
+            ]
+          },
+          "dragon": "文投控股",
+          "dragon_code": "600715.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "600715.SH",
+              "name": "文投控股",
+              "boards": 2,
+              "theme": "游戏Ⅱ",
+              "reason": "",
+              "amount": 432493216.0,
+              "float_mv": 5896486816.46,
+              "first_time": "10:52:53",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 4.32,
+              "float_mv_yi": 58.96
+            }
+          ]
+        },
+        {
+          "theme": "一般零售",
+          "limit_count": 1,
+          "max_boards": 2,
+          "second_boards": 0,
+          "first_board_count": 0,
+          "has_zhongjun": false,
+          "state": "龙头独苗",
+          "desc": "2板龙头独走，梯队断层（次高0板/首板0只），易退潮",
+          "score": 2.0,
+          "tiers": {
+            "2": [
+              "茂业商业"
+            ]
+          },
+          "dragon": "茂业商业",
+          "dragon_code": "600828.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "600828.SH",
+              "name": "茂业商业",
+              "boards": 2,
+              "theme": "一般零售",
+              "reason": "",
+              "amount": 533412944.0,
+              "float_mv": 8518292090.52,
+              "first_time": "09:56:48",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 5.33,
+              "float_mv_yi": 85.18
+            }
+          ]
+        },
+        {
+          "theme": "炼化及贸",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "泰山石油"
+            ]
+          },
+          "dragon": "泰山石油",
+          "dragon_code": "000554.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "000554.SZ",
+              "name": "泰山石油",
+              "boards": 1,
+              "theme": "炼化及贸",
+              "reason": "",
+              "amount": 353762400.0,
+              "float_mv": 2382190804.11,
+              "first_time": "10:44:30",
+              "open_times": 8,
+              "is_zhongjun": false,
+              "amount_yi": 3.54,
+              "float_mv_yi": 23.82
+            }
+          ]
+        },
+        {
+          "theme": "其他电子",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "盈方微"
+            ]
+          },
+          "dragon": "盈方微",
+          "dragon_code": "000670.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "000670.SZ",
+              "name": "盈方微",
+              "boards": 1,
+              "theme": "其他电子",
+              "reason": "",
+              "amount": 533638592.0,
+              "float_mv": 5876187316.8,
+              "first_time": "09:37:15",
+              "open_times": 3,
+              "is_zhongjun": false,
+              "amount_yi": 5.34,
+              "float_mv_yi": 58.76
+            }
+          ]
+        },
+        {
+          "theme": "军工电子",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "铖昌科技"
+            ]
+          },
+          "dragon": "铖昌科技",
+          "dragon_code": "001270.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "001270.SZ",
+              "name": "铖昌科技",
+              "boards": 1,
+              "theme": "军工电子",
+              "reason": "",
+              "amount": 767849008.0,
+              "float_mv": 16384260480.0,
+              "first_time": "13:27:03",
+              "open_times": 6,
+              "is_zhongjun": false,
+              "amount_yi": 7.68,
+              "float_mv_yi": 163.84
+            }
+          ]
+        },
+        {
+          "theme": "医疗服务",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "澳洋健康"
+            ]
+          },
+          "dragon": "澳洋健康",
+          "dragon_code": "002172.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002172.SZ",
+              "name": "澳洋健康",
+              "boards": 1,
+              "theme": "医疗服务",
+              "reason": "",
+              "amount": 766080112.0,
+              "float_mv": 3733886762.4,
+              "first_time": "13:29:30",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 7.66,
+              "float_mv_yi": 37.34
+            }
+          ]
+        },
+        {
+          "theme": "其他电源",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "西子洁能"
+            ]
+          },
+          "dragon": "西子洁能",
+          "dragon_code": "002534.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002534.SZ",
+              "name": "西子洁能",
+              "boards": 1,
+              "theme": "其他电源",
+              "reason": "",
+              "amount": 185697599.0,
+              "float_mv": 12710621246.4,
+              "first_time": "14:27:03",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.86,
+              "float_mv_yi": 127.11
+            }
+          ]
+        },
+        {
+          "theme": "饲料",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "百洋股份"
+            ]
+          },
+          "dragon": "百洋股份",
+          "dragon_code": "002696.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002696.SZ",
+              "name": "百洋股份",
+              "boards": 1,
+              "theme": "饲料",
+              "reason": "",
+              "amount": 1202101872.0,
+              "float_mv": 3934227464.86,
+              "first_time": "14:49:33",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 12.02,
+              "float_mv_yi": 39.34
+            }
+          ]
+        },
+        {
+          "theme": "饰品",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "萃华退"
+            ]
+          },
+          "dragon": "萃华退",
+          "dragon_code": "002731.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002731.SZ",
+              "name": "萃华退",
+              "boards": 1,
+              "theme": "饰品",
+              "reason": "",
+              "amount": 9560722.0,
+              "float_mv": 64303792.0,
+              "first_time": "10:38:27",
+              "open_times": 2,
+              "is_zhongjun": false,
+              "amount_yi": 0.1,
+              "float_mv_yi": 0.64
+            }
+          ]
+        },
+        {
+          "theme": "电子化学",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "光华科技"
+            ]
+          },
+          "dragon": "光华科技",
+          "dragon_code": "002741.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002741.SZ",
+              "name": "光华科技",
+              "boards": 1,
+              "theme": "电子化学",
+              "reason": "",
+              "amount": 925790240.0,
+              "float_mv": 8708038548.75,
+              "first_time": "09:48:30",
+              "open_times": 1,
+              "is_zhongjun": false,
+              "amount_yi": 9.26,
+              "float_mv_yi": 87.08
+            }
+          ]
+        },
+        {
+          "theme": "文娱用品",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "实丰文化"
+            ]
+          },
+          "dragon": "实丰文化",
+          "dragon_code": "002862.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002862.SZ",
+              "name": "实丰文化",
+              "boards": 1,
+              "theme": "文娱用品",
+              "reason": "",
+              "amount": 120596228.0,
+              "float_mv": 1977509076.94,
+              "first_time": "11:09:18",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 1.21,
+              "float_mv_yi": 19.78
+            }
+          ]
+        },
+        {
+          "theme": "物流",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "东方嘉盛"
+            ]
+          },
+          "dragon": "东方嘉盛",
+          "dragon_code": "002889.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002889.SZ",
+              "name": "东方嘉盛",
+              "boards": 1,
+              "theme": "物流",
+              "reason": "",
+              "amount": 566121616.0,
+              "float_mv": 3879833513.76,
+              "first_time": "13:25:24",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 5.66,
+              "float_mv_yi": 38.8
+            }
+          ]
+        },
+        {
+          "theme": "光学光电",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "五方光电"
+            ]
+          },
+          "dragon": "五方光电",
+          "dragon_code": "002962.SZ",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "002962.SZ",
+              "name": "五方光电",
+              "boards": 1,
+              "theme": "光学光电",
+              "reason": "",
+              "amount": 254109240.0,
+              "float_mv": 2684237815.9,
+              "first_time": "11:24:45",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 2.54,
+              "float_mv_yi": 26.84
+            }
+          ]
+        },
+        {
+          "theme": "农化制品",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "澄星股份"
+            ]
+          },
+          "dragon": "澄星股份",
+          "dragon_code": "600078.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "600078.SH",
+              "name": "澄星股份",
+              "boards": 1,
+              "theme": "农化制品",
+              "reason": "",
+              "amount": 298042016.0,
+              "float_mv": 6241436350.62,
+              "first_time": "09:31:33",
+              "open_times": 4,
+              "is_zhongjun": false,
+              "amount_yi": 2.98,
+              "float_mv_yi": 62.41
+            }
+          ]
+        },
+        {
+          "theme": "房地产开发",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "卧龙新能"
+            ]
+          },
+          "dragon": "卧龙新能",
+          "dragon_code": "600173.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "600173.SH",
+              "name": "卧龙新能",
+              "boards": 1,
+              "theme": "房地产开发",
+              "reason": "",
+              "amount": 40007343.0,
+              "float_mv": 3817268529.8,
+              "first_time": "09:34:30",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 0.4,
+              "float_mv_yi": 38.17
+            }
+          ]
+        },
+        {
+          "theme": "半导体",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "金海通"
+            ]
+          },
+          "dragon": "金海通",
+          "dragon_code": "603061.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603061.SH",
+              "name": "金海通",
+              "boards": 1,
+              "theme": "半导体",
+              "reason": "",
+              "amount": 946264864.0,
+              "float_mv": 22633050000.0,
+              "first_time": "13:13:46",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 9.46,
+              "float_mv_yi": 226.33
+            }
+          ]
+        },
+        {
+          "theme": "照明设备",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "得邦照明"
+            ]
+          },
+          "dragon": "得邦照明",
+          "dragon_code": "603303.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603303.SH",
+              "name": "得邦照明",
+              "boards": 1,
+              "theme": "照明设备",
+              "reason": "",
+              "amount": 207510017.0,
+              "float_mv": 14193870552.0,
+              "first_time": "13:22:21",
+              "open_times": 5,
+              "is_zhongjun": false,
+              "amount_yi": 2.08,
+              "float_mv_yi": 141.94
+            }
+          ]
+        },
+        {
+          "theme": "数字媒体",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "掌阅科技"
+            ]
+          },
+          "dragon": "掌阅科技",
+          "dragon_code": "603533.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603533.SH",
+              "name": "掌阅科技",
+              "boards": 1,
+              "theme": "数字媒体",
+              "reason": "",
+              "amount": 1358070560.0,
+              "float_mv": 12302278285.05,
+              "first_time": "10:49:39",
+              "open_times": 0,
+              "is_zhongjun": false,
+              "amount_yi": 13.58,
+              "float_mv_yi": 123.02
+            }
+          ]
+        },
+        {
+          "theme": "轨交设备",
+          "limit_count": 1,
+          "max_boards": 1,
+          "second_boards": 0,
+          "first_board_count": 1,
+          "has_zhongjun": false,
+          "state": "无高度",
+          "desc": "全是首板，尚无龙头确立",
+          "score": 1.8,
+          "tiers": {
+            "1": [
+              "今创集团"
+            ]
+          },
+          "dragon": "今创集团",
+          "dragon_code": "603680.SH",
+          "zhongjun": [],
+          "rows": [
+            {
+              "ts_code": "603680.SH",
+              "name": "今创集团",
+              "boards": 1,
+              "theme": "轨交设备",
+              "reason": "",
+              "amount": 208484807.0,
+              "float_mv": 8879533630.11,
+              "first_time": "13:22:48",
+              "open_times": 4,
+              "is_zhongjun": false,
+              "amount_yi": 2.08,
+              "float_mv_yi": 88.8
+            }
+          ]
+        }
+      ]
+    },
+    "gap": 0
+  },
+  "orders": {
+    "rows": [
+      {
+        "theme": "专用设备",
+        "theme_stage": "发酵期",
+        "route": "低吸(未涨停放量)",
+        "ts_code": "002690.SZ",
+        "name": "美亚光电",
+        "candidate_score": 6.6,
+        "candidate_reason": "显著放量2.1x、尚未拉升(空间足)、站上MA20",
+        "last_close": 16.34,
+        "buy_low": 15.48,
+        "buy_high": 15.92,
+        "stop_loss": 9.84,
+        "take_profit_1": 18.63,
+        "take_profit_2": 20.1,
+        "rr_ratio": 0.5,
+        "feasible": true,
+        "entry_trigger": "① 回踩 15.48~15.92 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 16.4 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 15.48 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+        "exit_trigger": "① 触及 18.63 全部清仓；② 跌破 9.84 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（20.1 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 15.48~15.92，止损 9.84（风险 37.3%），止盈 18.63（+18.7%）",
+        "atr_pct": 2.99,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 2.25,
+          "is_limit_up": false,
+          "risk_pct": 37.32,
+          "reward_pct": 18.66,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": 2.25,
+          "amount_yi": 2.02,
+          "circ_mv_yi": 69.8,
+          "turnover": 2.89,
+          "vol_ratio": 2.07,
+          "ma20": 15.34,
+          "dist_ma20_pct": 6.51,
+          "close": 16.34,
+          "vol20": 0.0229,
+          "bias20": 0.06512
+        },
+        "vol_ratio": 2.07,
+        "notes": [
+          "买点锚定于最强近端支撑：缺口下沿 @ 15.68",
+          "结构参考位「MA20失守」= 15.19（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：18.63（6.0×ATR）**一次性清仓**；第二目标 20.1（9.0×ATR）仅作参考"
+        ],
+        "sel_rank": 0,
+        "selection": "small",
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "unbacked_route": false,
+        "stage_cn": "发酵期",
+        "risk_pct": 37.32,
+        "reward_pct": 18.66,
+        "theme_hits": 1,
+        "themes_all": [
+          "专用设备"
+        ],
+        "news_count": 0,
+        "news_labels": [],
+        "w_pct": 0.0,
+        "w_target_pct": 2.68,
+        "shares": 0,
+        "amount": 0.0,
+        "need_capital": 59517.0,
+        "loss_at_stop": 0.0,
+        "loss_pct_of_acct": 0.0
+      },
+      {
+        "theme": "养老概念",
+        "theme_stage": "发酵期",
+        "route": "低吸(未涨停放量)",
+        "ts_code": "002093.SZ",
+        "name": "国脉科技",
+        "candidate_score": 7.1,
+        "candidate_reason": "显著放量4.9x、尚未拉升(空间足)、站上MA20",
+        "last_close": 8.03,
+        "buy_low": 7.39,
+        "buy_high": 7.42,
+        "stop_loss": 2.31,
+        "take_profit_1": 9.95,
+        "take_profit_2": 11.22,
+        "rr_ratio": 0.5,
+        "feasible": true,
+        "entry_trigger": "① 回踩 7.39~7.42 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 8.19 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 7.39 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+        "exit_trigger": "① 触及 9.95 全部清仓；② 跌破 2.31 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（11.22 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 7.39~7.42，止损 2.31（风险 68.8%），止盈 9.95（+34.4%）",
+        "atr_pct": 5.28,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 1.26,
+          "is_limit_up": false,
+          "risk_pct": 68.8,
+          "reward_pct": 34.37,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": 1.26,
+          "amount_yi": 9.83,
+          "circ_mv_yi": 80.9,
+          "turnover": 12.27,
+          "vol_ratio": 4.86,
+          "ma20": 7.1,
+          "dist_ma20_pct": 13.11,
+          "close": 8.03,
+          "vol20": 0.04404,
+          "bias20": 0.13115
+        },
+        "vol_ratio": 4.86,
+        "notes": [
+          "买点锚定于最强近端支撑：缺口下沿 @ 7.21",
+          "结构参考位「MA20失守」= 7.03（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：9.95（6.0×ATR）**一次性清仓**；第二目标 11.22（9.0×ATR）仅作参考"
+        ],
+        "sel_rank": 1,
+        "selection": "small",
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_strong": 0,
+        "unbacked_route": false,
+        "stage_cn": "发酵期",
+        "risk_pct": 68.8,
+        "reward_pct": 34.37,
+        "theme_hits": 1,
+        "themes_all": [
+          "养老概念"
+        ],
+        "news_count": 2,
+        "news_labels": [],
+        "w_pct": 0.0,
+        "w_target_pct": 1.45,
+        "shares": 0,
+        "amount": 0.0,
+        "need_capital": 51139.0,
+        "loss_at_stop": 0.0,
+        "loss_pct_of_acct": 0.0
+      }
+    ],
+    "dropped": [
+      {
+        "theme": "PCB概念",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "001314.SZ",
+        "name": "亿道信息",
+        "candidate_score": 1.8,
+        "candidate_reason": "横盘待启动、换手健康、⚠MA20下方",
+        "last_close": 39.7,
+        "buy_low": 38.56,
+        "buy_high": 39.9,
+        "stop_loss": 7.97,
+        "take_profit_1": 54.86,
+        "take_profit_2": 62.68,
+        "rr_ratio": 0.5,
+        "feasible": false,
+        "entry_trigger": "① 回踩 38.56~39.9 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 45.88 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 38.56 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+        "exit_trigger": "① 触及 54.86 全部清仓；② 跌破 7.97 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（62.68 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "不建议进场：止损距离 79.7% 超过 75% 风险预算",
+        "atr_pct": 6.56,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 0.38,
+          "is_limit_up": false,
+          "risk_pct": 79.68,
+          "reward_pct": 39.84,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": 0.38,
+          "amount_yi": 3.07,
+          "circ_mv_yi": 49.5,
+          "turnover": 6.23,
+          "ma20": 46.07,
+          "above_ma20": false,
+          "boards": 0
+        },
+        "vol_ratio": null,
+        "notes": [
+          "买点锚定于最强近端支撑：缺口下沿 @ 39.6",
+          "结构参考位「最近前低」= 40.7（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：54.86（6.0×ATR）**一次性清仓**；第二目标 62.68（9.0×ATR）仅作参考",
+          "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+        ],
+        "sel_rank": null,
+        "selection": null,
+        "buy_blocked_reason": "强势股路径未通过方向验证",
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "PCB概念",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "002636.SZ",
+        "name": "金安国纪",
+        "candidate_score": 5.2,
+        "candidate_reason": "首板(身位靠前)、成交>10亿、换手健康、⚠MA20下方",
+        "last_close": 58.59,
+        "buy_low": 59.18,
+        "buy_high": 60.93,
+        "stop_loss": 55.38,
+        "take_profit_1": 74.44,
+        "take_profit_2": 94.58,
+        "rr_ratio": 3.08,
+        "feasible": false,
+        "entry_trigger": "① 【半路买入】次日高开 1%~4% 且分时不破均价线 → 介入，买区 59.18~60.93；② 【回踩买入】次日回踩涨停板低位 57.67 附近不破 → 低吸；③ 【放弃】次日一字板或高开 >7% 则放弃（追高风险大）",
+        "exit_trigger": "① 触及 74.44 全部清仓；② 跌破 55.38 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（94.58 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 59.18~60.93，止损 55.38（风险 7.8%），止盈 74.44（+24.0%）",
+        "atr_pct": 9.82,
+        "is_limit_up": true,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 10.01,
+          "is_limit_up": true,
+          "risk_pct": 7.78,
+          "reward_pct": 23.95,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": 10.01,
+          "amount_yi": 15.99,
+          "circ_mv_yi": 424.9,
+          "turnover": 3.77,
+          "ma20": 68.79,
+          "above_ma20": false,
+          "boards": 1
+        },
+        "vol_ratio": null,
+        "notes": [
+          "★ 该股当日涨停（+10.0%）：买点设在次日溢价区 59.18~60.93，止损设在涨停板最低价 57.67 下方（打板战的固有成本）",
+          "止盈按 ATR：74.44（2.5×ATR）**一次性清仓**；第二目标 94.58（6.0×ATR）仅作参考",
+          "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+        ],
+        "sel_rank": null,
+        "selection": null,
+        "buy_blocked_reason": "强势股路径未通过方向验证",
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "PCB概念",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "603920.SH",
+        "name": "世运电路",
+        "candidate_score": 5.2,
+        "candidate_reason": "首板(身位靠前)、成交>10亿、换手健康、⚠MA20下方",
+        "last_close": 37.85,
+        "buy_low": 38.23,
+        "buy_high": 39.36,
+        "stop_loss": 34.23,
+        "take_profit_1": 46.07,
+        "take_profit_2": 56.26,
+        "rr_ratio": 1.59,
+        "feasible": false,
+        "entry_trigger": "① 【半路买入】次日高开 1%~4% 且分时不破均价线 → 介入，买区 38.23~39.36；② 【回踩买入】次日回踩涨停板低位 34.4 附近不破 → 低吸；③ 【放弃】次日一字板或高开 >7% 则放弃（追高风险大）",
+        "exit_trigger": "① 触及 46.07 全部清仓；② 跌破 34.23 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（56.26 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 38.23~39.36，止损 34.23（风险 11.8%），止盈 46.07（+18.8%）",
+        "atr_pct": 7.69,
+        "is_limit_up": true,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 10.0,
+          "is_limit_up": true,
+          "risk_pct": 11.77,
+          "reward_pct": 18.75,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": 10.0,
+          "amount_yi": 12.3,
+          "circ_mv_yi": 272.7,
+          "turnover": 4.64,
+          "ma20": 41.15,
+          "above_ma20": false,
+          "boards": 1
+        },
+        "vol_ratio": null,
+        "notes": [
+          "★ 该股当日涨停（+10.0%）：买点设在次日溢价区 38.23~39.36，止损设在涨停板最低价 34.4 下方（打板战的固有成本）",
+          "止盈按 ATR：46.07（2.5×ATR）**一次性清仓**；第二目标 56.26（6.0×ATR）仅作参考",
+          "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+        ],
+        "sel_rank": null,
+        "selection": null,
+        "buy_blocked_reason": "强势股路径未通过方向验证",
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "PCB概念",
+        "theme_stage": "发酵期",
+        "route": "低吸(未涨停放量)",
+        "ts_code": "002860.SZ",
+        "name": "星帅尔",
+        "candidate_score": 4.9,
+        "candidate_reason": "放量1.8x、温和上涨、换手健康、贴近MA20(-2.8%)",
+        "last_close": 16.43,
+        "buy_low": 15.53,
+        "buy_high": 16.51,
+        "stop_loss": 1.47,
+        "take_profit_1": 23.29,
+        "take_profit_2": 26.93,
+        "rr_ratio": 0.5,
+        "feasible": false,
+        "entry_trigger": "① 回踩 15.53~16.51 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 17.38 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 15.53 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+        "exit_trigger": "① 触及 23.29 全部清仓；② 跌破 1.47 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（26.93 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "不建议进场：止损距离 90.8% 超过 75% 风险预算",
+        "atr_pct": 7.38,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 168,
+          "last_pct_chg": 3.01,
+          "is_limit_up": false,
+          "risk_pct": 90.82,
+          "reward_pct": 45.38,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": 3.01,
+          "amount_yi": 3.71,
+          "circ_mv_yi": 56.5,
+          "turnover": 6.41,
+          "vol_ratio": 1.83,
+          "ma20": 16.91,
+          "dist_ma20_pct": -2.83,
+          "close": 16.43,
+          "vol20": 0.04777,
+          "bias20": -0.0283
+        },
+        "vol_ratio": 1.83,
+        "notes": [
+          "买点锚定于最强近端支撑：前低 @ 16.01",
+          "结构参考位「最近前低」= 14.73（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：23.29（6.0×ATR）**一次性清仓**；第二目标 26.93（9.0×ATR）仅作参考"
+        ],
+        "sel_rank": 0,
+        "selection": "small",
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_strong": 0,
+        "drop_reason": "不建议进场：止损距离 90.8% 超过 75% 风险预算"
+      },
+      {
+        "theme": "养老概念",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "002579.SZ",
+        "name": "中京电子",
+        "candidate_score": 3.1,
+        "candidate_reason": "温和上涨、换手健康、⚠MA20下方",
+        "last_close": 12.8,
+        "buy_low": 11.78,
+        "buy_high": 12.4,
+        "stop_loss": -2.34,
+        "take_profit_1": 19.3,
+        "take_profit_2": 22.91,
+        "rr_ratio": 0.5,
+        "feasible": false,
+        "entry_trigger": "① 回踩 11.78~12.4 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 13.98 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 11.78 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+        "exit_trigger": "① 触及 19.3 全部清仓；② 跌破 -2.34 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（22.91 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "不建议进场：止损距离 119.4% 超过 75% 风险预算",
+        "atr_pct": 9.39,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 3.48,
+          "is_limit_up": false,
+          "risk_pct": 119.35,
+          "reward_pct": 59.64,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": 3.48,
+          "amount_yi": 6.32,
+          "circ_mv_yi": 74.7,
+          "turnover": 8.5,
+          "ma20": 15.71,
+          "above_ma20": false,
+          "boards": 0
+        },
+        "vol_ratio": null,
+        "notes": [
+          "买点锚定于最强近端支撑：缺口下沿 @ 11.8",
+          "结构参考位「最近前低」= 13.06（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：19.3（6.0×ATR）**一次性清仓**；第二目标 22.91（9.0×ATR）仅作参考",
+          "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+        ],
+        "sel_rank": null,
+        "selection": null,
+        "buy_blocked_reason": "强势股路径未通过方向验证",
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "养老概念",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "603716.SH",
+        "name": "塞力医疗",
+        "candidate_score": 2.2,
+        "candidate_reason": "换手健康、站上MA20(趋势未破)",
+        "last_close": 15.97,
+        "buy_low": 14.69,
+        "buy_high": 15.42,
+        "stop_loss": 3.65,
+        "take_profit_1": 20.76,
+        "take_profit_2": 23.61,
+        "rr_ratio": 0.5,
+        "feasible": false,
+        "entry_trigger": "① 回踩 14.69~15.42 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 16.7 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 14.69 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+        "exit_trigger": "① 触及 20.76 全部清仓；② 跌破 3.65 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（23.61 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "不建议进场：止损距离 75.8% 超过 75% 风险预算",
+        "atr_pct": 5.95,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": -3.39,
+          "is_limit_up": false,
+          "risk_pct": 75.76,
+          "reward_pct": 37.89,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": -3.39,
+          "amount_yi": 3.23,
+          "circ_mv_yi": 36.1,
+          "turnover": 8.97,
+          "ma20": 15.67,
+          "above_ma20": true,
+          "boards": 0
+        },
+        "vol_ratio": null,
+        "notes": [
+          "买点锚定于最强近端支撑：缺口下沿 @ 14.94",
+          "结构参考位「买区下沿-1ATR」= 13.74（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：20.76（6.0×ATR）**一次性清仓**；第二目标 23.61（9.0×ATR）仅作参考",
+          "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+        ],
+        "sel_rank": null,
+        "selection": null,
+        "buy_blocked_reason": "强势股路径未通过方向验证",
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "养老概念",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "603883.SH",
+        "name": "老百姓",
+        "candidate_score": 2.0,
+        "candidate_reason": "横盘待启动、站上MA20(趋势未破)",
+        "last_close": 14.6,
+        "buy_low": 13.66,
+        "buy_high": 14.07,
+        "stop_loss": 8.41,
+        "take_profit_1": 16.59,
+        "take_profit_2": 17.95,
+        "rr_ratio": 0.5,
+        "feasible": false,
+        "entry_trigger": "① 回踩 13.66~14.07 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 14.94 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 13.66 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+        "exit_trigger": "① 触及 16.59 全部清仓；② 跌破 8.41 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（17.95 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 13.66~14.07，止损 8.41（风险 39.3%），止盈 16.59（+19.7%）",
+        "atr_pct": 3.11,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": -1.82,
+          "is_limit_up": false,
+          "risk_pct": 39.34,
+          "reward_pct": 19.65,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": -1.82,
+          "amount_yi": 2.22,
+          "circ_mv_yi": 110.8,
+          "turnover": 1.99,
+          "ma20": 14.0,
+          "above_ma20": true,
+          "boards": 0
+        },
+        "vol_ratio": null,
+        "notes": [
+          "买点锚定于最强近端支撑：缺口下沿 @ 13.84",
+          "结构参考位「买区下沿-1ATR」= 13.21（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：16.59（6.0×ATR）**一次性清仓**；第二目标 17.95（9.0×ATR）仅作参考",
+          "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+        ],
+        "sel_rank": null,
+        "selection": null,
+        "buy_blocked_reason": "强势股路径未通过方向验证",
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "养老概念",
+        "theme_stage": "发酵期",
+        "route": "低吸(未涨停放量)",
+        "ts_code": "603583.SH",
+        "name": "捷昌驱动",
+        "candidate_score": 5.6,
+        "candidate_reason": "显著放量2.1x、已有涨幅(次日需谨慎)、站上MA20",
+        "last_close": 29.29,
+        "buy_low": 26.95,
+        "buy_high": 28.0,
+        "stop_loss": 13.05,
+        "take_profit_1": 34.69,
+        "take_profit_2": 38.29,
+        "rr_ratio": 0.5,
+        "feasible": true,
+        "entry_trigger": "① 回踩 26.95~28.0 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 29.64 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 26.95 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+        "exit_trigger": "① 触及 34.69 全部清仓；② 跌破 13.05 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（38.29 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 26.95~28.0，止损 13.05（风险 52.5%），止盈 34.69（+26.3%）",
+        "atr_pct": 4.1,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 6.82,
+          "is_limit_up": false,
+          "risk_pct": 52.5,
+          "reward_pct": 26.26,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": 6.82,
+          "amount_yi": 3.33,
+          "circ_mv_yi": 112.3,
+          "turnover": 3.0,
+          "vol_ratio": 2.08,
+          "ma20": 27.59,
+          "dist_ma20_pct": 6.18,
+          "close": 29.29,
+          "vol20": 0.03081,
+          "bias20": 0.06175
+        },
+        "vol_ratio": 2.08,
+        "notes": [
+          "买点锚定于最强近端支撑：前低 @ 27.4",
+          "结构参考位「买区下沿-1ATR」= 25.75（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：34.69（6.0×ATR）**一次性清仓**；第二目标 38.29（9.0×ATR）仅作参考"
+        ],
+        "sel_rank": 2,
+        "selection": "small",
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_strong": 0,
+        "unbacked_route": false,
+        "drop_reason": "同题材已按 selector 组内位次选出 002093.SZ，本只未入选（挂单池 1 只/题材，对齐回测定稿）"
+      },
+      {
+        "theme": "养老概念",
+        "theme_stage": "发酵期",
+        "route": "低吸(未涨停放量)",
+        "ts_code": "002139.SZ",
+        "name": "拓邦股份",
+        "candidate_score": 5.3,
+        "candidate_reason": "温和放量1.4x、尚未拉升(空间足)、站上MA20",
+        "last_close": 9.94,
+        "buy_low": 9.52,
+        "buy_high": 9.77,
+        "stop_loss": 6.36,
+        "take_profit_1": 11.29,
+        "take_profit_2": 12.11,
+        "rr_ratio": 0.5,
+        "feasible": true,
+        "entry_trigger": "① 回踩 9.52~9.77 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 10.0 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 9.52 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+        "exit_trigger": "① 触及 11.29 全部清仓；② 跌破 6.36 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（12.11 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 9.52~9.77，止损 6.36（风险 34.1%），止盈 11.29（+17.1%）",
+        "atr_pct": 2.75,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 2.26,
+          "is_limit_up": false,
+          "risk_pct": 34.06,
+          "reward_pct": 17.06,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": 2.26,
+          "amount_yi": 2.25,
+          "circ_mv_yi": 106.5,
+          "turnover": 2.11,
+          "vol_ratio": 1.41,
+          "ma20": 9.58,
+          "dist_ma20_pct": 3.76,
+          "close": 9.94,
+          "vol20": 0.01805,
+          "bias20": 0.03763
+        },
+        "vol_ratio": 1.41,
+        "notes": [
+          "买点锚定于最强近端支撑：缺口下沿 @ 9.63",
+          "结构参考位「买区下沿-1ATR」= 9.25（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：11.29（6.0×ATR）**一次性清仓**；第二目标 12.11（9.0×ATR）仅作参考"
+        ],
+        "sel_rank": 0,
+        "selection": "small",
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_strong": 0,
+        "unbacked_route": false,
+        "drop_reason": "同题材已按 selector 组内位次选出 002093.SZ，本只未入选（挂单池 1 只/题材，对齐回测定稿）"
+      },
+      {
+        "theme": "专用设备",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "601717.SH",
+        "name": "中创智领",
+        "candidate_score": 2.0,
+        "candidate_reason": "横盘待启动、站上MA20(趋势未破)",
+        "last_close": 13.85,
+        "buy_low": 13.53,
+        "buy_high": 13.82,
+        "stop_loss": 9.9,
+        "take_profit_1": 15.56,
+        "take_profit_2": 16.51,
+        "rr_ratio": 0.5,
+        "feasible": false,
+        "entry_trigger": "① 回踩 13.53~13.82 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 13.87 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 13.53 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+        "exit_trigger": "① 触及 15.56 全部清仓；② 跌破 9.9 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（16.51 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 13.53~13.82，止损 9.9（风险 27.6%），止盈 15.56（+13.8%）",
+        "atr_pct": 2.27,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 0.95,
+          "is_limit_up": false,
+          "risk_pct": 27.61,
+          "reward_pct": 13.78,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": 0.95,
+          "amount_yi": 2.33,
+          "circ_mv_yi": 213.6,
+          "turnover": 1.09,
+          "ma20": 13.57,
+          "above_ma20": true,
+          "boards": 0
+        },
+        "vol_ratio": null,
+        "notes": [
+          "买点锚定于最强近端支撑：前低 @ 13.66",
+          "结构参考位「买区下沿-1ATR」= 13.22（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：15.56（6.0×ATR）**一次性清仓**；第二目标 16.51（9.0×ATR）仅作参考",
+          "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+        ],
+        "sel_rank": null,
+        "selection": null,
+        "buy_blocked_reason": "强势股路径未通过方向验证",
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "专用设备",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "603337.SH",
+        "name": "杰克科技",
+        "candidate_score": 6.4,
+        "candidate_reason": "首板(身位靠前)、成交>10亿、换手健康、站上MA20(趋势未破)",
+        "last_close": 48.83,
+        "buy_low": 49.32,
+        "buy_high": 50.78,
+        "stop_loss": 43.5,
+        "take_profit_1": 56.2,
+        "take_profit_2": 64.81,
+        "rr_ratio": 0.94,
+        "feasible": false,
+        "entry_trigger": "① 【半路买入】次日高开 1%~4% 且分时不破均价线 → 介入，买区 49.32~50.78；② 【回踩买入】次日回踩涨停板低位 43.72 附近不破 → 低吸；③ 【放弃】次日一字板或高开 >7% 则放弃（追高风险大）",
+        "exit_trigger": "① 触及 56.2 全部清仓；② 跌破 43.5 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（64.81 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 49.32~50.78，止损 43.5（风险 13.1%），止盈 56.2（+12.3%）",
+        "atr_pct": 5.04,
+        "is_limit_up": true,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 10.0,
+          "is_limit_up": true,
+          "risk_pct": 13.09,
+          "reward_pct": 12.29,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": 10.0,
+          "amount_yi": 15.98,
+          "circ_mv_yi": 228.2,
+          "turnover": 7.21,
+          "ma20": 36.8,
+          "above_ma20": true,
+          "boards": 1
+        },
+        "vol_ratio": null,
+        "notes": [
+          "★ 该股当日涨停（+10.0%）：买点设在次日溢价区 49.32~50.78，止损设在涨停板最低价 43.72 下方（打板战的固有成本）",
+          "止盈按 ATR：56.2（2.5×ATR）**一次性清仓**；第二目标 64.81（6.0×ATR）仅作参考",
+          "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+        ],
+        "sel_rank": null,
+        "selection": null,
+        "buy_blocked_reason": "强势股路径未通过方向验证",
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "专用设备",
+        "theme_stage": "发酵期",
+        "route": "低吸(未涨停放量)",
+        "ts_code": "603901.SH",
+        "name": "永创智能",
+        "candidate_score": 6.1,
+        "candidate_reason": "放量1.9x、温和上涨、换手健康、站上MA20",
+        "last_close": 10.85,
+        "buy_low": 10.13,
+        "buy_high": 10.56,
+        "stop_loss": 4.58,
+        "take_profit_1": 13.23,
+        "take_profit_2": 14.67,
+        "rr_ratio": 0.5,
+        "feasible": true,
+        "entry_trigger": "① 回踩 10.13~10.56 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 11.09 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 10.13 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+        "exit_trigger": "① 触及 13.23 全部清仓；② 跌破 4.58 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（14.67 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 10.13~10.56，止损 4.58（风险 55.7%），止盈 13.23（+27.9%）",
+        "atr_pct": 4.43,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 3.83,
+          "is_limit_up": false,
+          "risk_pct": 55.73,
+          "reward_pct": 27.89,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": 3.83,
+          "amount_yi": 6.08,
+          "circ_mv_yi": 61.7,
+          "turnover": 9.91,
+          "vol_ratio": 1.93,
+          "ma20": 9.31,
+          "dist_ma20_pct": 16.6,
+          "close": 10.85,
+          "vol20": 0.03649,
+          "bias20": 0.16598
+        },
+        "vol_ratio": 1.93,
+        "notes": [
+          "买点锚定于最强近端支撑：前低 @ 10.32",
+          "结构参考位「买区下沿-1ATR」= 9.65（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：13.23（6.0×ATR）**一次性清仓**；第二目标 14.67（9.0×ATR）仅作参考"
+        ],
+        "sel_rank": 1,
+        "selection": "small",
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "unbacked_route": false,
+        "drop_reason": "同题材已按 selector 组内位次选出 002690.SZ，本只未入选（挂单池 1 只/题材，对齐回测定稿）"
+      },
+      {
+        "theme": "专用设备",
+        "theme_stage": "发酵期",
+        "route": "低吸(未涨停放量)",
+        "ts_code": "002031.SZ",
+        "name": "巨轮智能",
+        "candidate_score": 6.6,
+        "candidate_reason": "放量1.8x、温和上涨、换手健康、站上MA20",
+        "last_close": 5.41,
+        "buy_low": 5.24,
+        "buy_high": 5.44,
+        "stop_loss": 1.94,
+        "take_profit_1": 7.04,
+        "take_profit_2": 7.89,
+        "rr_ratio": 0.5,
+        "feasible": true,
+        "entry_trigger": "① 回踩 5.24~5.44 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 5.71 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 5.24 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+        "exit_trigger": "① 触及 7.04 全部清仓；② 跌破 1.94 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（7.89 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 5.24~5.44，止损 1.94（风险 63.7%），止盈 7.04（+31.8%）",
+        "atr_pct": 5.24,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 3.05,
+          "is_limit_up": false,
+          "risk_pct": 63.67,
+          "reward_pct": 31.84,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": 3.05,
+          "amount_yi": 9.97,
+          "circ_mv_yi": 119.0,
+          "turnover": 8.36,
+          "vol_ratio": 1.8,
+          "ma20": 5.2,
+          "dist_ma20_pct": 3.99,
+          "close": 5.41,
+          "vol20": 0.02977,
+          "bias20": 0.03988
+        },
+        "vol_ratio": 1.8,
+        "notes": [
+          "买点锚定于最强近端支撑：前低 @ 5.35",
+          "结构参考位「MA20失守」= 5.15（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：7.04（6.0×ATR）**一次性清仓**；第二目标 7.89（9.0×ATR）仅作参考"
+        ],
+        "sel_rank": 2,
+        "selection": "small",
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "unbacked_route": false,
+        "drop_reason": "同题材已按 selector 组内位次选出 002690.SZ，本只未入选（挂单池 1 只/题材，对齐回测定稿）"
+      },
+      {
+        "theme": "元件",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "002636.SZ",
+        "name": "金安国纪",
+        "candidate_score": 5.2,
+        "candidate_reason": "首板(身位靠前)、成交>10亿、换手健康、⚠MA20下方",
+        "last_close": 58.59,
+        "buy_low": 59.18,
+        "buy_high": 60.93,
+        "stop_loss": 55.38,
+        "take_profit_1": 74.44,
+        "take_profit_2": 94.58,
+        "rr_ratio": 3.08,
+        "feasible": false,
+        "entry_trigger": "① 【半路买入】次日高开 1%~4% 且分时不破均价线 → 介入，买区 59.18~60.93；② 【回踩买入】次日回踩涨停板低位 57.67 附近不破 → 低吸；③ 【放弃】次日一字板或高开 >7% 则放弃（追高风险大）",
+        "exit_trigger": "① 触及 74.44 全部清仓；② 跌破 55.38 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（94.58 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 59.18~60.93，止损 55.38（风险 7.8%），止盈 74.44（+24.0%）",
+        "atr_pct": 9.82,
+        "is_limit_up": true,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 10.01,
+          "is_limit_up": true,
+          "risk_pct": 7.78,
+          "reward_pct": 23.95,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": 10.01,
+          "amount_yi": 15.99,
+          "circ_mv_yi": 424.9,
+          "turnover": 3.77,
+          "ma20": 68.79,
+          "above_ma20": false,
+          "boards": 1
+        },
+        "vol_ratio": null,
+        "notes": [
+          "★ 该股当日涨停（+10.0%）：买点设在次日溢价区 59.18~60.93，止损设在涨停板最低价 57.67 下方（打板战的固有成本）",
+          "止盈按 ATR：74.44（2.5×ATR）**一次性清仓**；第二目标 94.58（6.0×ATR）仅作参考",
+          "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+        ],
+        "sel_rank": null,
+        "selection": null,
+        "buy_blocked_reason": "强势股路径未通过方向验证",
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "元件",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "002913.SZ",
+        "name": "奥士康",
+        "candidate_score": 4.7,
+        "candidate_reason": "强势未板(次日有板预期)、成交>10亿、换手健康、⚠MA20下方",
+        "last_close": 63.1,
+        "buy_low": 58.05,
+        "buy_high": 63.42,
+        "stop_loss": -16.02,
+        "take_profit_1": 99.11,
+        "take_profit_2": 118.3,
+        "rr_ratio": 0.5,
+        "feasible": false,
+        "entry_trigger": "① 回踩 58.05~63.42 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 70.66 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 58.05 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+        "exit_trigger": "① 触及 99.11 全部清仓；② 跌破 -16.02 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（118.3 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "不建议进场：止损距离 126.4% 超过 75% 风险预算",
+        "atr_pct": 10.14,
+        "is_limit_up": false,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 5.27,
+          "is_limit_up": false,
+          "risk_pct": 126.38,
+          "reward_pct": 63.18,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": 5.27,
+          "amount_yi": 11.09,
+          "circ_mv_yi": 192.7,
+          "turnover": 5.94,
+          "ma20": 82.54,
+          "above_ma20": false,
+          "boards": 0
+        },
+        "vol_ratio": null,
+        "notes": [
+          "买点锚定于最强近端支撑：前低 @ 60.3",
+          "结构参考位「最近前低」= 54.44（跌破视为题材逻辑走坏，减仓参考）",
+          "止盈按 ATR：99.11（6.0×ATR）**一次性清仓**；第二目标 118.3（9.0×ATR）仅作参考",
+          "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+        ],
+        "sel_rank": null,
+        "selection": null,
+        "buy_blocked_reason": "强势股路径未通过方向验证",
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      },
+      {
+        "theme": "元件",
+        "theme_stage": "发酵期",
+        "route": "强势股(含涨停身位)",
+        "ts_code": "603920.SH",
+        "name": "世运电路",
+        "candidate_score": 5.2,
+        "candidate_reason": "首板(身位靠前)、成交>10亿、换手健康、⚠MA20下方",
+        "last_close": 37.85,
+        "buy_low": 38.23,
+        "buy_high": 39.36,
+        "stop_loss": 34.23,
+        "take_profit_1": 46.07,
+        "take_profit_2": 56.26,
+        "rr_ratio": 1.59,
+        "feasible": false,
+        "entry_trigger": "① 【半路买入】次日高开 1%~4% 且分时不破均价线 → 介入，买区 38.23~39.36；② 【回踩买入】次日回踩涨停板低位 34.4 附近不破 → 低吸；③ 【放弃】次日一字板或高开 >7% 则放弃（追高风险大）",
+        "exit_trigger": "① 触及 46.07 全部清仓；② 跌破 34.23 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（56.26 是第二目标参考位，仅在改用两段式时使用）",
+        "verdict": "可下单：买区 38.23~39.36，止损 34.23（风险 11.8%），止盈 46.07（+18.8%）",
+        "atr_pct": 7.69,
+        "is_limit_up": true,
+        "metrics": {
+          "bars": 178,
+          "last_pct_chg": 10.0,
+          "is_limit_up": true,
+          "risk_pct": 11.77,
+          "reward_pct": 18.75,
+          "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+        },
+        "cand_metrics": {
+          "pct_chg": 10.0,
+          "amount_yi": 12.3,
+          "circ_mv_yi": 272.7,
+          "turnover": 4.64,
+          "ma20": 41.15,
+          "above_ma20": false,
+          "boards": 1
+        },
+        "vol_ratio": null,
+        "notes": [
+          "★ 该股当日涨停（+10.0%）：买点设在次日溢价区 38.23~39.36，止损设在涨停板最低价 34.4 下方（打板战的固有成本）",
+          "止盈按 ATR：46.07（2.5×ATR）**一次性清仓**；第二目标 56.26（6.0×ATR）仅作参考",
+          "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+        ],
+        "sel_rank": null,
+        "selection": null,
+        "buy_blocked_reason": "强势股路径未通过方向验证",
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_strong": 0,
+        "drop_reason": "非「低吸」路径（强势股/含涨停身位不在回测候选宇宙内：回测 la_check 已按涨幅上限把涨停股剔除），不进挂单池（要恢复旧行为：--include-strong）"
+      }
+    ],
+    "themes": [
+      {
+        "theme": "PCB概念",
+        "stage_cn": "发酵期",
+        "buy_allowed": true,
+        "limit_count": 9,
+        "max_boards": 3,
+        "vol_ratio": 0.87,
+        "n_picks": 4,
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_count": 2,
+        "news_strong": 0,
+        "news_labels": [
+          "PCB"
+        ],
+        "news_samples": [
+          "【算力景气具备跨年度订单支撑，创业板算力ETF华夏（158041）放量大涨】10",
+          "【覆铜板、PCB向少布、无布升级？多家电子布上市公司回应】近期，部分券商发布研报"
+        ],
+        "n_cand": 1,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "养老概念",
+        "stage_cn": "发酵期",
+        "buy_allowed": true,
+        "limit_count": 2,
+        "max_boards": 1,
+        "vol_ratio": 0.88,
+        "n_picks": 6,
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_count": 2,
+        "news_strong": 0,
+        "news_labels": [
+          "养老"
+        ],
+        "news_samples": [
+          "财政金融促内需“组合拳”政策效能加速释放",
+          "【“长钱长投”市场生态建设持续推进 三季度中长期资金结构性加仓】万得数据显示，截"
+        ],
+        "n_cand": 3,
+        "n_pool": 3,
+        "n_selected": 1,
+        "selected_codes": [
+          "002093.SZ"
+        ]
+      },
+      {
+        "theme": "CPO",
+        "stage_cn": "分歧期",
+        "buy_allowed": false,
+        "limit_count": 4,
+        "max_boards": 1,
+        "vol_ratio": 0.93,
+        "n_picks": 0,
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_count": 1,
+        "news_strong": 0,
+        "news_labels": [
+          "光模块"
+        ],
+        "news_samples": [
+          "高盛大幅上调全球光模块市场预期！CPO概念震荡反弹，杰普特涨超15%"
+        ],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "PPP概念",
+        "stage_cn": "退潮期",
+        "buy_allowed": false,
+        "limit_count": 0,
+        "max_boards": 0,
+        "vol_ratio": 0.96,
+        "n_picks": 0,
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_count": 1,
+        "news_strong": 0,
+        "news_labels": [
+          "PPP"
+        ],
+        "news_samples": [
+          "【“长钱长投”市场生态建设持续推进 三季度中长期资金结构性加仓】万得数据显示，截"
+        ],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "东数西算",
+        "stage_cn": "分歧期",
+        "buy_allowed": false,
+        "limit_count": 6,
+        "max_boards": 1,
+        "vol_ratio": 1.08,
+        "n_picks": 0,
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_count": 1,
+        "news_strong": 0,
+        "news_labels": [
+          "算力基建"
+        ],
+        "news_samples": [
+          "【算力景气具备跨年度订单支撑，创业板算力ETF华夏（158041）放量大涨】10"
+        ],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "汽车零部件",
+        "stage_cn": "高潮期",
+        "buy_allowed": false,
+        "limit_count": 11,
+        "max_boards": 5,
+        "vol_ratio": 1.32,
+        "n_picks": 0,
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_count": 0,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "通用设备",
+        "stage_cn": "分歧期",
+        "buy_allowed": false,
+        "limit_count": 7,
+        "max_boards": 1,
+        "vol_ratio": 1.33,
+        "n_picks": 0,
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_count": 0,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "专用设备",
+        "stage_cn": "发酵期",
+        "buy_allowed": true,
+        "limit_count": 5,
+        "max_boards": 2,
+        "vol_ratio": 1.29,
+        "n_picks": 5,
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_count": 0,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [],
+        "n_cand": 3,
+        "n_pool": 3,
+        "n_selected": 1,
+        "selected_codes": [
+          "002690.SZ"
+        ]
+      },
+      {
+        "theme": "元件",
+        "stage_cn": "发酵期",
+        "buy_allowed": true,
+        "limit_count": 3,
+        "max_boards": 1,
+        "vol_ratio": 0.87,
+        "n_picks": 3,
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_count": 0,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "化学制品",
+        "stage_cn": "分歧期",
+        "buy_allowed": false,
+        "limit_count": 3,
+        "max_boards": 1,
+        "vol_ratio": 0.87,
+        "n_picks": 0,
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_count": 0,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      }
+    ],
+    "sampling": {
+      "per_theme": 1,
+      "include_strong": false,
+      "pool_route": "低吸(未涨停放量)",
+      "selection": "vol_pos",
+      "score_used_for_selection": false,
+      "n_rows": 2,
+      "n_themes_with_pool": 2,
+      "n_picks_missing_route": 0,
+      "backtest_ref": "backtest_plan_portfolio.build_plans(per_theme=1)"
+    }
+  },
+  "budget": {
+    "per_pos_cap_pct": 5.0,
+    "n_candidates": 2,
+    "max_pos": 10,
+    "cap_pct": 50.0,
+    "over_max_pos": false,
+    "keep_n": 2,
+    "drop_n": 0,
+    "keep_codes": [
+      "002690.SZ",
+      "002093.SZ"
+    ],
+    "drop_codes": [],
+    "total_target_w_pct": 4.13,
+    "keep_target_w_pct": 4.13,
+    "over_cap_pct": false,
+    "capital_considered": false
+  },
+  "input_fingerprint": "ecca051885cc0261472c2dafdf336f712b2bc9c7",
+  "input_sources": {
+    "ladder": "460a1d26b027",
+    "theme_pick": "b71ce0988d9f",
+    "news": "d185cbb51474",
+    "member_snapshot": "2e1e783bf141"
+  },
+  "input_knobs": {
+    "env_policy": "attack:20x100/defend:10x50/neutral:14x70",
+    "env_stale_max_days": 15,
+    "exit_rule": "tp1_full",
+    "holiday_gap_days": 5,
+    "include_strong": false,
+    "live_geom": "tp6/stop6·120日",
+    "per_theme": 1,
+    "risk_per_trade_pct": 1.0
+  },
+  "delivered_at": "2026-10-28T23:21:59",
+  "restatements": 1,
+  "generated_at": "2026-10-28T23:24:14"
+}

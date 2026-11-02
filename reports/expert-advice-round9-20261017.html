@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quant-Dragon 策略复审 Round 9 · 2026-10-17</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2128; --line:#30363d;
+    --text:#e6edf3; --dim:#8b949e; --faint:#6e7681;
+    --red:#f85149; --green:#3fb950; --amber:#d29922; --blue:#58a6ff;
+    --purple:#bc8cff; --teal:#39c5cf;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:15px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:1080px;margin:0 auto;padding:44px 26px 70px}
+  header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px}
+  .kicker{color:var(--teal);font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:600}
+  h1{font-size:31px;margin:12px 0 8px;line-height:1.3;font-weight:700}
+  .sub{color:var(--dim);font-size:14px}
+  h2{font-size:20px;margin:44px 0 16px;padding-left:11px;border-left:3px solid var(--teal)}
+  h3{font-size:15.5px;margin:26px 0 10px;color:var(--blue)}
+  p{margin:11px 0}
+  .lead{font-size:16.5px;color:#c9d1d9}
+  .grid{display:grid;gap:14px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:1fr 1fr 1fr}
+  @media(max-width:760px){.g2,.g3{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:18px 20px}
+  .card .k{color:var(--dim);font-size:12.5px;letter-spacing:.05em}
+  .card .v{font-size:25px;font-weight:700;margin:7px 0 4px;font-variant-numeric:tabular-nums}
+  .card .d{color:var(--dim);font-size:13px;line-height:1.65}
+  .q{background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--amber);
+     border-radius:7px;padding:17px 20px;margin:14px 0}
+  .q .ask{font-size:15.5px;font-weight:600}
+  .q .ans{margin-top:9px;font-size:14.5px;color:#c9d1d9}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px}
+  th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{color:var(--dim);font-weight:600;font-size:12.5px;letter-spacing:.04em;background:var(--panel2)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr:last-child td{border-bottom:none}
+  .neg{color:var(--green)} /* A股：跌=绿 */
+  .pos{color:var(--red)}  /* A股：涨=红 */
+  .warn{color:var(--amber)}
+  .mono{font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#c9d1d9;
+        background:var(--panel2);padding:1px 5px;border-radius:4px}
+  .tag{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:11px;
+       border:1px solid var(--line);color:var(--dim);margin-right:6px}
+  .tag.done{border-color:#1f6f3f;color:var(--green);background:rgba(63,185,80,.08)}
+  .tag.todo{border-color:#7a5c14;color:var(--amber);background:rgba(210,153,34,.08)}
+  .tag.no{border-color:#7d2b26;color:var(--red);background:rgba(248,81,73,.07)}
+  ul{margin:10px 0;padding-left:22px}
+  li{margin:6px 0}
+  .foot{margin-top:52px;padding-top:20px;border-top:1px solid var(--line);
+        color:var(--faint);font-size:12.5px;line-height:1.8}
+  .bar{height:7px;border-radius:4px;background:var(--panel2);overflow:hidden;margin-top:8px}
+  .bar i{display:block;height:100%;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">Expert Panel Review · Round 9</div>
+  <h1>Quant-Dragon 策略复审</h1>
+  <div class="sub">
+    19 位投资大师独立复审 R8 终裁（「一把尺先行 · 并发封顶 2」）· 2026-10-17 ·
+    数据来源：项目内研究产物与代码（本轮<b>未调用任何外部行情接口</b>）
+  </div>
+</header>
+
+<div class="card" style="border-color:#7d2b26;background:rgba(248,81,73,.05);margin-bottom:22px">
+  <div class="k">组合层 · 最终决策（Phase 3 · 投资组合经理）</div>
+  <div class="v neg" style="font-size:31px;letter-spacing:.06em">SELL</div>
+  <div class="d"><b>作用域：不投入增量资本、不扩建、存量只减不增。</b>
+  唯一例外 —— <b>P0 度量可继续</b>（零资金成本、不影响仓位、不改变下单行为）。<br><br>
+  ⚠️ <b>本决策不读作「看空」</b>：体系层信号是 <b>Neutral</b>（全样本 Newey-West t=2.36 仍能拒绝「期望为零」），
+  <b>SELL 只作用于「资本配置」，不作用于「体系是否有效」</b>。这两件事必须分开读。</div>
+</div>
+
+<p class="lead">
+这一轮最重要的产出不是「策略好不好」，而是三个分离：<br>
+① <b>把问题拆成两个可以分别回答的问句</b>（现在该不该投入 / 策略是否已失效）；<br>
+② <b>发现这两个问句的答案方向相反</b> —— 动作层全票 no（19/19），事实层却<b>无法判死</b>（判死信心仅 30%）；<br>
+③ <b>把「测量」与「投资」分成两个科目</b>，从此不再用投资的名义做研究。
+</p>
+
+<div class="q">
+  <div class="ask">问句①　现在该不该扩建（加仓、加敞口、加新机制）？</div>
+  <div class="ans"><b class="neg">全票 no（19/19）。</b>不依赖任何统计推断 —— 依据是几条<b>结构事实</b>（见下），
+  它们只需要读代码和数数，不需要显著性检验。动作层信心 <b>90%</b>。</div>
+</div>
+
+<div class="q">
+  <div class="ask">问句②　这套策略已经失效了吗？</div>
+  <div class="ans"><b class="warn">不能判「失效」，也不能判「有效」—— 卡在同一个地方：假设未定价。</b><br>
+  <b>全样本</b> 33 个月：月均 <b>+2.96%</b>、<b>Newey-West t = 2.36</b>（自相关 +0.234/+0.070/−0.196，
+  有效样本 <b>25.7</b>）、年化 CI <b>[+4.9%, +90.6%]</b> —— <b>统计上可以拒绝「期望为零」</b>。<br>
+  但下沿那个 <b>+4.9%</b> <b>没有扣</b>：V1 拒绝穿透单 <b>−90.43pp</b>、W4 止损重锚 <b>−72.37pp</b>、
+  PIT 前视未定价、三处费率未对账。<br>
+  ⇒ <b>缺口不是统计功效，是「这些数在什么假设下成立」还没结清。</b>事实判断层信心 <b>55%</b>。</div>
+</div>
+
+<div class="q" style="border-left-color:#f85149">
+  <div class="ask">事实 −1 · 报告取的那一行，线上不会执行</div>
+  <div class="ans">
+    <b>线上把两件事解耦了：</b>单笔 = <span class="mono">min(1% ÷ 止损距离, 5%)</span>
+    （<span class="mono">build_playbook.py:397-399</span>，<span class="mono">w_cap = 100/20 = 5%</span>），
+    按实测止损均值 <b>−24.094%</b> 算 <b>≈4.15%</b>；总仓位靠<b>档位</b>调 ——
+    进攻 20 只/100%、中性 14/70%、防守 10/50%（<span class="mono">README:910-912</span>）。<br>
+    <b>★ 而这张档位表在回测里出现 0 次</b>：<span class="mono">grep -c "ENV_POLICY|exposure|attack" backtest_plan_portfolio.py</span> = <b>0</b>
+    ⇒ 档位从未进过回测。<br>
+    <b>回测的 <span class="mono">pos</span> 把两件事绑在一起：</b>
+    <span class="mono">alloc = min(cash, cur_equity / max_pos)</span> ⇒ pos 同时决定<b>单笔权重</b>与<b>总仓位</b>。<br>
+    ⇒ <b><span class="mono">pos10</span> = 单笔 10% + 满仓 100%，这个组合线上不存在</b>
+    （线上单笔上限 5%）。而报告引用的 <b>+146.74% 正是取自 pos10</b>。<br><br>
+    <b>★ 唯一有交集的是 <span class="mono">pos20</span></b>（单笔 5% × 20 = 满仓 = 进攻档）。
+    <b>防守档 50%、中性档 70% 在 96 格里没有对应格</b> —— 换句话说，线上两个档位从未被任何回测覆盖。
+    <b>取与可执行口径对应的那一格（<span class="mono">pos20</span> = 单笔 5% + 满仓 = 进攻档）：</b>
+    <table style="margin-top:10px">
+      <tr><th>格位</th><th class="num">单笔</th><th class="num">累计</th><th class="num">CAGR</th><th class="num">回撤</th><th class="num">收益/回撤</th><th>线上对应</th></tr>
+      <tr><td><b>pos10（报告采用）</b></td><td class="num">10.0%</td><td class="num">+146.74%</td><td class="num">39.22%</td><td class="num">16.63%</td><td class="num pos">8.82</td><td class="neg"><b>无对应</b></td></tr>
+      <tr><td><b>pos20（≈可执行）</b></td><td class="num">5.0%</td><td class="num">+38.06%</td><td class="num">12.54%</td><td class="num">24.59%</td><td class="num neg"><b>1.55</b></td><td>≈ 进攻档</td></tr>
+      <tr><td>pos30</td><td class="num">3.3%</td><td class="num">+31.98%</td><td class="num">10.70%</td><td class="num">24.34%</td><td class="num neg">1.31</td><td>—</td></tr>
+      <tr><td>pos50</td><td class="num">2.0%</td><td class="num">+23.89%</td><td class="num">8.16%</td><td class="num">17.14%</td><td class="num neg">1.39</td><td>—</td></tr>
+      <tr><td><b>上证</b></td><td class="num">—</td><td class="num">+29.70%</td><td class="num">9.91%</td><td class="num">14.70%</td><td class="num pos"><b>2.02</b></td><td>—</td></tr>
+    </table>
+    <b>⇒ 可执行区段（pos20/30/50）的收益/回撤比 1.31~1.55 —— 全部劣于指数的 2.02。</b><br>
+    <b class="warn">⚠ 但 pos20 只是「近似」，不是「等价」</b>：回测是<b>等权 1/max_pos</b>（固定分数，与止损距离无关，每笔一律 5.0%），
+    线上是<b>固定分数风险法 1% ÷ 止损距离</b>（上限 5%，止损均值 24.094% ⇒ 均值 4.15%）——
+    <b>这是两条不同的规则，不是两个档位。</b>
+    所以这里做的是「取同一量级、同一量纲的近似格」，<b>不是「把 pos10 等比例缩放到 pos20」</b>
+    （后者要面对复利非线性，前者不必）。这一点必须写明，否则一句「那是等权不是风险法」就能把结论打回。<br>
+    这条<b>不依赖统计、不依赖缩放、不依赖插值</b>，只要求承认一件事：<b>这是同一张表里的四行数。</b><br>
+    <span class="dim" style="font-size:12.5px">所以问题不是「调参调不出好结果」，是「<b>报告取的那一行，线上不会执行</b>」。
+    项目的文档没写错（它说 1/20），是报告取错了行。</span>
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid #30363d">
+      <b>★ 闭环（成员封稿前最后补充，主理人已 grep 复核）</b><br><br>
+      ① <b>被验证最优的那个，没上线</b>：固定 10 仓 + 满仓是回测最优，线上不用它。<br>
+      ② <b>上线的那个，项目自己测过是负的</b>：<span class="mono">README:905-909</span> 原文 ——
+      「<span class="mono">ENV_POLICY</span> 的「进攻 20 / 中性 14 / 防守 10」<b>从未在回测里证明有正增量</b>……
+      同源回测下 5 个动态仓位方案<b>全部负增量（最好 −89.43pp）</b>，固定 10 反而最优。
+      保留它属<b>人工风险偏好判断</b>，不是已验证的 alpha」。<br>
+      ③ <b>报告采用的那个，线上到不了</b>：<span class="mono">pos10</span> = 10 仓 × 10% = 满仓。<br><br>
+      <b>⇒ 这个项目里，「最优的配置」「执行的配置」「报告引用的配置」是三套不同的东西。</b><br>
+      前面那些断裂是「两边不一样」；这一条是「<b>两边各自测过、结论相反</b>」——
+      后者<b>不能靠对齐解决，只能靠重测</b>。
+    </div>
+  </div>
+</div>
+
+<h2>一、七条结构事实（不需要统计推断）</h2>
+<p>它们的共同点：<b>换成任何一年、任何统计口径都成立</b>，因为描述的是「线上在做什么」与「回测验证过什么」之间的缺口。</p>
+
+<div class="q">
+  <div class="ask">事实 0 · 两套闸门：一套对用户，一套对机器</div>
+  <div class="ans">
+    <b>挂单层已经做对了，这点必须给项目记功：</b>
+    <span class="mono">scripts/build_playbook.py:352-367</span> 默认 <span class="mono">include_strong=False</span>，
+    只放行 <span class="mono">route=="low"</span>；强势股整条 <span class="mono">dropped</span> 并记 <span class="mono">drop_reason</span>；
+    未知 route <b>fail-closed</b>。
+    ⇒ <b>线上会下的单 = 低吸 = 回测真正测过的宇宙。</b><br><br>
+    <b>但展示层用的是另一套闸门：</b>可下单清单里 <b>39 条（44.8%）</b>的买区<b>整条在收盘价之上</b>
+    （<span class="mono">buy_low &gt; last_close</span>，只能由向上跳空成交），全部来自「强势股(含涨停身位)」分支 ——
+    而这些条目<b>按默认配置一条都不会成为挂单</b>。<br>
+    回测对涨停股是<b>双重硬拒</b>：<span class="mono">backtest_plan_portfolio.py:215-216</span>
+    的 <span class="mono">if c in lim: continue</span>，以及 <span class="mono">:234</span> 的 <span class="mono">lv.is_limit_up</span>
+    ⇒ 该分支<b>覆盖率 0</b>。<br><br>
+    <b>⇒ 这不是「交易反向」，是「披露不一致」：用户看到的「可下单」清单里，相当一部分系统根本不会下单；
+    而那一部分的机制（追涨）从未被 96 格检验。</b><br>
+    <span class="dim" style="font-size:12.5px">（本条经成员三轮互相纠错后定稿：初版误判为「线上在买涨、与回测符号相反」，
+    被 <span class="mono">include_strong=False</span> 一行推翻。）</span>
+    <table style="margin-top:12px">
+      <tr><th>统计口径</th><th class="num">条目</th><th class="num">route 强势股 / 低吸</th><th class="num">买区在收盘价上</th><th class="num">「可下单」标签</th></tr>
+      <tr><td><span class="mono">reports/theme_pick_*.json</span>（逐日）</td><td class="num">68</td><td class="num">34 / 34</td><td class="num"><b>22（32.4%）</b></td><td class="num neg"><b>68/68 = 100% 恒真</b></td></tr>
+      <tr><td><span class="mono">data/live/pick_*.json</span>（25 个盘中快照）</td><td class="num">87</td><td class="num">61 / 26</td><td class="num"><b>39（44.8%）</b></td><td class="num">—</td></tr>
+    </table>
+    <b>两个口径的分母不同（逐日 vs 逐快照，同一标的会重复计），但结论同向：
+    约 1/3 ~ 1/2 的「可下单」条目，按默认配置<b>一条都不会成为挂单</b>。</b>
+  </div>
+</div>
+
+<div class="grid g2">
+  <div class="card">
+    <div class="k">事实 1 · 覆盖率缺口</div>
+    <div class="v neg">70.1%</div>
+    <div class="d">87 条可下单中 <b>61 条</b>走「强势股(含涨停身位)」分支（其中 39 条买区在上、22 条在下），
+    低吸 <b>26 条</b>全部买区在下。<br>
+    ⇒ <b>七成推荐量来自一个回测覆盖率为 0 的分支。</b></div>
+  </div>
+  <div class="card">
+    <div class="k">事实 2 · 针尖，不是平台</div>
+    <div class="v warn">−66pp</div>
+    <div class="d">买区几何 18 组里，<b>Z0 同时是收益 argmax 与回撤 argmin</b>，其余 17 组在两个维度上<b>全部更差</b>。
+    最轻扰动——<b>地板 0.92→0.88（挪 4%）</b>——掉 <b class="neg">−66.10pp</b>（→80.64%）、回撤升 +4.15pp；<b>W1 掉 −118.7pp</b>。<br>
+    ⇒ 不是「曲面平坦所以稳健」，是<b>基准坐在针尖上</b>。</div>
+  </div>
+  <div class="card">
+    <div class="k">事实 3 · 16.63% 的低回撤是借来的</div>
+    <div class="v warn">2 条路径</div>
+    <div class="d">两条彼此独立的「规范化」路径，都掉一半以上、<b>且回撤都上升</b>：<br>
+    <b>W4</b>（止损随成交价重锚）→ +74.37%（<b>−72.37pp</b>），回撤 <b>16.63%→22.90%</b><br>
+    <b>V1</b>（拒绝穿透单）→ +56.31%（<b>−90.43pp</b>），回撤 <b>16.63%→33.09%</b><br>
+    ⇒ 低回撤不是策略属性，是两个<b>不规范口径</b>共同制造的。</div>
+  </div>
+  <div class="card">
+    <div class="k">事实 4 · 哈希彩票（最硬）</div>
+    <div class="v neg">7.8×</div>
+    <div class="d">固定几何、固定 <span class="mono">pos=10</span>，<b>只改每题材几只</b>：<br>
+    pool1 → <b>100 笔 / 在仓 84.5% / MDD 16.63% / <span class="pos">+146.74%</span></b><br>
+    pool3 → <b>97 笔 / 86.5% / MDD 38.05% / +18.86%</b><br>
+    pool5 → <b>100 笔 / 85.1% / MDD 23.04% / +97.63%</b><br>
+    <b>同样下注次数、同样部署，唯一差别是 sha1 抽到哪只股票 —— 结果差 7.8 倍、回撤差 2.3 倍。</b><br>
+    <b>⇒ 风控原理在这里失效：回撤不由止损参数决定，由 sha1 前几位决定。</b></div>
+  </div>
+  <div class="card">
+    <div class="k">事实 5 · 选股是零信息</div>
+    <div class="v">sha1</div>
+    <div class="d"><span class="mono">quant/screen/sampling.py:36</span> 的选票是 <b>sha1 哈希排序</b>，
+    docstring 自述「<b>无信息</b>……这是刻意的」（因为打分排序已被证负增量）。
+    ⇒「这套系统在选股」<b>不成立</b>，收益不可能来自选股。</div>
+  </div>
+  <div class="card">
+    <div class="k">事实 6 · 2026 与「零趋势」不可区分</div>
+    <div class="v neg">t=1.19</div>
+    <div class="d">2026 净值年化斜率 <b>+1.49%</b>、<b>t=1.19</b>、<b>R²=0.008</b>（2024 t=16.17 / 2025 t=31.34）。
+    ⇒ 不是「变差了」，是<b>没有在工作</b>。</div>
+  </div>
+</div>
+
+<h3>为什么不直接说「策略失效」：五个部件全部只在冠军那一格为正</h3>
+<table>
+  <tr><th style="width:18%">部件</th><th class="num" style="width:14%">冠军格</th><th class="num" style="width:20%">离开冠军格</th><th>性质</th></tr>
+  <tr><td>选票</td><td class="num">部署 argmax</td><td class="num">12 变体中位 +26.84%</td><td>机制为 sha1（无信息）</td></tr>
+  <tr><td>几何</td><td class="num pos">Z0 双极值</td><td class="num neg">Z1（4% 扰动）−66.1pp</td><td><b>针尖</b></td></tr>
+  <tr><td>仓位</td><td class="num">pos10</td><td class="num neg">+38.06 / +31.98 / +23.89</td><td>边界（pos50 回撤反更低）</td></tr>
+  <tr><td>题材源 news+ladder</td><td class="num pos">+34.37pp</td><td class="num neg">−54.25pp（网格第一）</td><td><b>符号翻转</b></td></tr>
+  <tr><td>跳空接客（穿透单）</td><td class="num pos">−90.43pp</td><td class="num neg">+39.76pp（<b>8/18 为正</b>）</td><td><b>符号翻转</b></td></tr>
+</table>
+<p>
+<b>⇒ 中位上它 ≈ 上证</b>（96 组中位 +29.58% vs 上证 +29.70%，跑赢 <b>48/96</b> = 抛硬币）；
+<b>极值上它是 96 次搜索的 argmax</b>；<b>部件上五个全部只在冠军格为正</b>。
+所以本框架下能留下的只有 <b>beta</b>。
+</p>
+
+<h2>二、为什么不能靠「收益数字」下判断</h2>
+<p>这是我这一轮最大的方法论收获：<b>同一个「2026 年」用收益口径测和用外生变量口径测，功效差 14 倍。</b></p>
+
+<table>
+  <tr><th>判据</th><th class="num">t 值</th><th class="num">能否判定</th><th>说明</th></tr>
+  <tr><td>2026 月度收益（冠军）</td><td class="num">0.51</td><td class="neg">不能</td><td>月度均值 +1.09%、t=0.51 ⇒ 「+8.51%」与「−12.22%」在噪声里无法区分。<b>具体置信区间端点一律不引用</b>（两种外推构造互相矛盾，见下）</td></tr>
+  <tr><td>2026 净值斜率</td><td class="num">1.19</td><td class="neg">不能</td><td>R²=0.008</td></tr>
+  <tr><td>2026 单年捕获率</td><td class="num">—</td><td class="neg">不能</td><td>9 个月 ⇒ 点估计可用、量级不可精确</td></tr>
+  <tr><td><b>次日续板率 2025 vs 2026</b></td><td class="num pos"><b>7.38</b></td><td class="pos"><b>能</b></td><td>差 5.23pp、SE 0.709；外生变量，不受策略自己影响</td></tr>
+</table>
+
+<div class="card">
+  <div class="k">外生状态变量 · 次日续板率（20 日均值口径）</div>
+  <table>
+    <tr><th>年</th><th class="num">日均涨停家数</th><th class="num">次日续板率</th><th class="num">滚动 20 日均值 触发率<br><span style="font-weight:400">(阈值 = 2024-25 的 20 分位 = 20.40%)</span></th></tr>
+    <tr><td>2024</td><td class="num">51</td><td class="num">24.70%</td><td class="num">22.9%</td></tr>
+    <tr><td>2025</td><td class="num">61</td><td class="num">23.54%</td><td class="num">18.8%</td></tr>
+    <tr><td><b>2026</b></td><td class="num">69</td><td class="num neg"><b>18.31%</b></td><td class="num neg"><b>91.4%</b></td></tr>
+  </table>
+  <div class="d">
+    <b>阈值口径不能混：</b>日度序列的 20 分位是 <b>16.67%</b>，而滚动 20 日均值序列的 20 分位是 <b>20.40%</b>。
+    用 16.67% 去判滚动均值，2024-25 年<b>一次都不会触发</b>（那等于把闸门定在 0 分位）。
+    用 20.40% 判，2024-25 触发率恰好 20%、2026 触发率 <b>91.4%</b> —— 这是一个口径自洽的闸门。
+  </div>
+</div>
+
+<h2>三、19 位成员的收敛状态</h2>
+<p>成员共提交 <b>30+ 份</b>报告（多位做了 3–5 次更正）。<b>事实层已收敛</b>，剩余差异不是「多空分歧」，而是<b>分别回答上面两个不同问句</b>。</p>
+
+<div class="grid g3">
+  <div class="card"><div class="k">看空</div><div class="v neg">17</div><div class="d">主张「现在不投入」</div></div>
+  <div class="card"><div class="k">中性/看空</div><div class="v warn">2</div><div class="d">条件性：先钉口径再说</div></div>
+  <div class="card"><div class="k">看多</div><div class="v">0</div><div class="d">—</div></div>
+</div>
+
+<p style="margin-top:16px">其中<b>五位成员主动撤回</b>了自己先前的论据，这比坚持更有价值：</p>
+<table>
+  <tr><th style="width:20%">成员</th><th>撤回的论证</th><th>撤回理由</th></tr>
+  <tr><td>奥马哈先知</td><td>「选股是负信息」（引 selection_diag Top5 −0.796%）</td><td>选票是 sha1 零信息，该数据测的是<b>已弃用的打分路径</b> —— 用测错对象的数支撑对结论，比结论错更危险</td></tr>
+  <tr><td>芒格</td><td>「捕获率塌 87%」「环境解释力上界 5%」「−16.31% 是定稿 OOS」</td><td>前两条是 9 个月点估计、量级不可精确；第三条属 <b>pool5</b>，定稿是 <b>pool1</b></td></tr>
+  <tr><td>黑天鹅之父</td><td>「Spearman(n_trades, 笔均) = −0.701 ⇒ 过拟合」「接飞刀是唯一赚钱来源」</td><td>前者只描述均值、不描述因果；后者未说清「命中桶」</td></tr>
+  <tr><td>麦哲伦舵手</td><td>「IS×OOS 一乘即证 OOS 是曲线切片」「赔率判据 2026 转负」</td><td>乘算两边不是同一策略；赔率中位/均值两口径结论相反</td></tr>
+  <tr><td>费雪</td><td>「捕获率塌 87% 可作判据」「用 route 字段做覆盖率断言」</td><td>前者功效不足；后者<b>不可实现</b>（回测产物里没有 route 字段，会 fail-open）</td></tr>
+</table>
+
+<div class="q">
+  <div class="ask">所以请把「17 看空」读作什么？</div>
+  <div class="ans">读作「<b>期望不可估 ⇒ 在尺子给出可估的估计量之前，不投入</b>」，
+  <b>不是</b>「我认为它死了」。判死这件事，本轮没有人有资格下结论。</div>
+</div>
+
+<h2>四、R8 终裁里被本轮更正的口径</h2>
+<table>
+  <tr><th style="width:34%">R8 / 底稿原表述</th><th>更正后</th></tr>
+  <tr><td>分年 +67.76 / +35.55 / +8.51「单调衰减」</td><td>绝对收益如此；但 <b>2026 只有 181 个交易日</b>，年化后为 <b>+11.64%</b>，不能与全年直接比</td></tr>
+  <tr><td>「42% 成交来自跳空接飞刀」</td><td><b>≈30%</b>（V0 33/110、V1 46/154）。原 42% 的分子混入了后续被拒的单</td></tr>
+  <tr><td>「组合层 72 配置中位 −39.3%」</td><td>那是 <b>5 日持有变体</b>（<span class="mono">hold_days</span> 全为 5），<b>不能</b>用来论证 56.3 日均持的主路径</td></tr>
+  <tr><td>「等权题材 +16.0%」</td><td>存在两版：<b>+16.00%（2143 只）</b> / <b>+17.25%（2387 只）</b>，R8 只引了前一版</td></tr>
+  <tr><td>「OOS +17.96%、22/22 窗为正」</td><td>22 窗<b>重叠 91.8%</b>（有效独立窗 ≈1.1）；+17.96% 是<b>曲线切片</b>（文件自述「非从现金启动的独立 OOS」）；<b>择优过程不可靠</b>（IS 选 pool5 → OOS −16.31%，第 68.4 百分位）</td></tr>
+  <tr><td>「16.7% 离场由跳空决定」</td><td>跳空是<b>正贡献</b>（tp_gap +22.19% vs intrabar +16.20%），不是伤口</td></tr>
+  <tr><td>「容量上界 ¥1546 万 ⇒ 做不大」</td><td>容量钳制只花 <b>−1.99pp</b>（V3 = +137.10%）；真正花钱的是<b>弃掉穿透单 −90.43pp</b>。容量不是瓶颈，<b>成交机制才是</b></td></tr>
+  <tr><td>「跳空接客是收益引擎」</td><td>只在<b>冠军格</b>成立：同一敏感性量在 18 个几何上从 <b>+39.76（W6）</b>到 <b>−90.43（Z0）</b>，<b>8/18 为正</b> ⇒ 符号随格翻转，不能当机制</td></tr>
+  <tr><td>「题材源 news+ladder 是唯一正贡献（+34.37pp）」</td><td>网格<b>第一格</b>（几何 tp4.5/stop5）是 <b>−54.25pp</b>（纯量价反而更好）⇒ 同样符号翻转，撤回</td></tr>
+  <tr><td>「赔率判据 A/|L| ≥ (1−p)/p」</td><td><b>删除该判据</b>：中位口径 2026 跌破、均值口径 2026 未跌破，同一数据两结论 ⇒ 不作正式判据</td></tr>
+  <tr><td>「年度超额 ¥269~458 万」</td><td><b>本轮不再给新数字</b>：那些数都按 V3（单笔 10%）算，而线上单笔 ≈4.15%；连「容量上界 ¥1546 万」本身也是在 pos10 下推出的。
+  ⇒ 改为定性表述：<b>按可执行仓位口径，年度超额的量级显著低于按 10% 单笔算出的数；确切值需在 1% 风险法下重跑容量，本轮不做。</b>
+  （再给一个数，就是第四次「把某个口径下的数搬到另一个口径」——正是本报告在批评的那件事）</td></tr>
+</table>
+
+<div class="q">
+  <div class="ask">公共根（本轮一句话）</div>
+  <div class="ans">
+    <b>这台机器上，没有任何一个部件的符号在邻域内是稳定的。</b>
+    选票（sha1，pool 1/3/5 → +146.74/+18.86/+97.63）、几何（穿透敏感度 −90.43 ~ +39.76，7/16 为正）、
+    题材源（冠军格 +34.37pp / 邻格 −54.25pp）、仓位（最优落在搜索下界）——<b>四个部件全部如此</b>。<br>
+    <b>一个部件在冠军格为正、在邻格为负，那不是部件的性质，是那个格子的性质。</b>
+    所以争论「哪个部件是引擎」本身没有意义 —— 这也解释了为什么 96 格、18 几何、5 轮会诊都收敛不出结论：
+    <b>大家一直在给一堆积木的某一格拍特写。</b>
+  </div>
+</div>
+
+<div class="q">
+  <div class="ask">所以该怎么给它定价？（不要说「它是一份未定价的期权」）</div>
+  <div class="ans">
+    那句话里藏着一个<b>未证明的前件：「alpha 存在」</b>。
+    <b>我们不知道有没有期权</b> —— 这不等于「有价值但便宜」。前者意味着<b>不能出价</b>（期望符号未知），
+    后者意味着小仓位合理。<b>小仓位只让错误变得温和；温和的错误仍然是错误。</b><br><br>
+    <b>任何仓位 = 可定价部分 + 不可定价部分：</b>
+    可定价的（beta）<b>重复</b>（指数 ETF 更便宜、更透明、回撤 14.7% vs 中位 27.6%）；
+    不可定价的（alpha）<b>没有价格，因此不是「太贵」，是「无价可报」</b>。
+    ⇒ 两块相加，<b>整笔仓位不可出价</b>。
+  </div>
+</div>
+
+<div class="q">
+  <div class="ask">那到底该花多少钱？（分两个科目，不给一个百分比）</div>
+  <div class="ans">
+    底稿里最刺眼的一个数是 <span class="mono">n_orders=16 / n_closed=0</span> ——
+    <b>它一直被当成「待上线的策略」在跑，于是既不敢加仓、也不肯记研究支出；用投资的名义做研究，两头都落空。</b>
+    <table style="margin-top:12px">
+      <tr><th style="width:22%">科目</th><th style="width:18%">额度</th><th>规则</th></tr>
+      <tr><td><b>投资科目</b></td><td><b class="neg">0</b></td><td>整笔仓位不可出价（见上）</td></tr>
+      <tr><td><b>探索科目</b></td><td>单笔 ≤0.5% · 在险 ≤5%</td><td>5 日硬到期；<b>n_closed ≥ 20 为唯一继续/终止判据</b>；亏损记「研究支出」，<b>不得写作「策略回撤」</b></td></tr>
+    </table>
+    <b>这个信息的价格是纯算术，不依赖任何统计假设</b>：单笔 ≤0.5% × 最多 10 仓并发 ⇒ 在险 ≤5%；
+    n_closed ≥ 20、均持 56~120 日 ⇒ <b>约 2 年</b>。<br>
+    ⇒ <b>买这个信息要花「≤5% 在险 + 约 2 年」。</b>问「值不值得花 5% 和两年买这个信息」，
+    比问「这套策略能不能赚钱」更容易回答，也更诚实。<br>
+    这也让 P0 的定位清楚了：<b>P0 属探索科目，不属投资科目</b> —— 所以「支持落地度量」与「对持有 Bearish」并不矛盾。
+  </div>
+</div>
+
+<h2>四之二、文档内部对账失败：两例形状相同</h2>
+<p>这不是「某处笔误」，而是<b>文档没有把「数」和「它对应的口径」绑在一起</b>。两例并列，比分开列更能说明问题不是个案。</p>
+<table>
+  <tr><th style="width:6%">#</th><th style="width:36%">位置</th><th>症状</th></tr>
+  <tr><td>1</td><td><span class="mono">README:733/737</span> 写 <b>42%</b>（46/110）<br>vs <span class="mono">README:818</span> 写 <b>30.0%</b></td>
+      <td><b>数不对</b>：46 是 <b>V1</b> 的 <span class="mono">rejects.penetrated</span>，110 是 <b>V0</b> 的 <span class="mono">n_fills</span>
+      —— <b>两个互斥总体相除</b></td></tr>
+  <tr><td>2</td><td><span class="mono">README:917</span> 写「与回测等权 <b>1/20</b> 同源」<br>vs 报告抬头取自 <b>pos10</b></td>
+      <td><b>数对但指错行</b>：1/20 = 5% 指的正是 <span class="mono">pos20</span>，而抬头是 10% 的 <span class="mono">pos10</span>
+      —— 两处都「正确」，但说的不是同一格</td></tr>
+</table>
+
+<div class="q">
+  <div class="ask">C2（仓位口径改 1% 风险）：从「明确不做」改为「<b>条件必做</b>」</div>
+  <div class="ans">
+    <b>前置条件 = 尺子判「非失效」。</b>三步顺序：<br>
+    ① <b>现在不做</b> —— 要重写全部 96 格、重解网格，两周出不了结论，而且会<b>挤掉 Track1</b>；<br>
+    ② <b>现在用 pos20 做近似判据</b> —— 同一量级、同一量纲，足以裁决 go/no-go；<br>
+    ③ <b>若尺子判「继续」，C2 必须先于任何上线动作</b> —— 在等权口径下验证过的结论，
+    <b>不适用于风险法口径的实盘</b>。<br>
+    <span class="dim" style="font-size:12.5px">举证责任仍在策略方：<b>尺子先过关，才配谈对齐。</b></span>
+  </div>
+</div>
+
+<h2>五、本次实际落地了什么</h2>
+<p>用户已拍板落地 R8 的 P0 两条轨道。以下是<b>已进代码并通过回归</b>的部分（<code>selftest 946/946</code>）。</p>
+
+<h3>★ 口径对账表（Track1 的真正内容）</h3>
+<p>这不是「再测一次策略」，是<b>把回测口径与真实下单口径逐格对齐</b>。四项里三项<b>不需要联网、不需要重跑</b>，今天就能做。</p>
+<table>
+  <tr><th style="width:20%">项</th><th>回测假设</th><th>线上实际</th><th style="width:22%">差距的性质</th></tr>
+  <tr><td><b>单笔仓位</b></td><td>10%（<span class="mono">equity/max_pos</span>，<span class="mono">:382</span>）</td>
+      <td>1% ÷ 止损距离 ≈ <b>4.2%</b>（上限 5%；止损均值 24.1%）</td><td class="neg"><b>2.4 倍</b></td></tr>
+  <tr><td><b>总仓</b></td><td>无上限</td><td>防守档 <b>50%</b> / 中性 70% / 进攻 100%</td><td class="neg"><b>缺一层</b></td></tr>
+  <tr><td><b>入场宇宙</b></td><td>涨停股<b>双重硬拒</b>（<span class="mono">:215-216</span> + <span class="mono">:234</span>）</td>
+      <td>挂单层 <span class="mono">include_strong=False</span> 只放行低吸 —— <b>交易方向一致</b>，但<b>展示层多出 44.8% 永不执行的条目</b></td>
+      <td class="warn"><b>覆盖层</b></td></tr>
+  <tr><td><b>成交口径</b></td><td colspan="2" class="warn"><b>缺层：不可比 —— 未对账</b></td><td class="warn">待补</td></tr>
+</table>
+<p><b>收口句（本轮最值得记住的一句）：两个口径之间隔着的不是误差，是 2.4 倍仓位、一层缺失的总仓闸门，
+和一道从未被回测的展示闸门。</b></p>
+
+<h3><span class="tag done">已落地</span> Track2 · 舆情增量刷新</h3>
+<ul>
+  <li><b>修的是什么：</b><span class="mono">engine/pick.py</span> 原实现只要当日舆情文件存在就 <span class="mono">mode="already"</span> 直接返回
+  ⇒ <b>盘中重跑永不刷新</b>，同一天多轮跑的是第一次抓到的同一份（2026-10-16 实测三轮 <span class="mono">news_matched_rows</span> 全为 0）。</li>
+  <li><b>怎么修：</b>新增 <span class="mono">refresh=True</span>，走 pipeline 的「同日追加去重、跨日拒绝」，只增加新 <span class="mono">dedup_key</span>，
+  带 <b>10 分钟间隔保护</b>（避免重复联网）；返回 <span class="mono">before/after/appended</span>，推送正文显式写出「N → M 行」。</li>
+  <li><b>隔离边界：</b>只改变进入 <span class="mono">resolve_themes()</span> 的<b>新闻输入</b>，
+  <b>不触碰任何几何参数</b>（ATR 倍数 / 买区上下沿 / 风险预算 / 止损止盈全在 <span class="mono">levels.py</span>）。</li>
+  <li><b>代价（明确说清）：</b>盘中每轮多一次联网抓取；且因选股是零信息、下注次数与笔均负相关（−0.70），
+  <b>刷新会增加下注次数</b> —— 这是负贡献方向。它修的是「静默用旧舆情」这个<b>缺陷</b>，不是提升收益。</li>
+</ul>
+
+<h3><span class="tag done">已落地</span> 回测覆盖率 fail-closed 标记</h3>
+<ul>
+  <li><b>新函数</b> <span class="mono">mark_unbacked()</span>：用 <span class="mono">buy_low &gt; last_close</span> 作机器可判代理
+  （<b>不依赖 route 字符串</b> —— 回测产物里没有 route 字段，按 route 匹配会 fail-open），
+  给每条推荐打 <span class="mono">unbacked_route</span>，并输出 <span class="mono">n_total / n_unbacked / pct_unbacked / unbacked_routes</span> 到 <span class="mono">result.backtest_coverage</span>。</li>
+  <li><b>读取方：</b>推送正文在可下单表后输出「其中 N/M 条走次日溢价分支，回测从未采样」——
+  <b>取不到时写「—」，不静默缺失</b>。</li>
+  <li><b>开关：</b><span class="mono">--strict-backtest-universe</span> 可把这些条目移入观望（<b>默认关闭</b>，见下「待拍板」）。</li>
+  <li><b>并已把两者分开显示：</b>表格标题从「可下单推荐 N 只」改为「<b>推荐 N 只（其中可挂单 M 只）</b>」，
+  路径列把这类条目标为「<b>强势股·非挂单</b>」—— 不再让用户以为系统会下它不会下的单。
+  这一条每天 09:00 产生一次效果，是本轮<b>成本最低、覆盖最广</b>的改动。</li>
+</ul>
+
+<h3><span class="tag done">已验证</span> M 值验收：剔除打板分支后还剩多少可下</h3>
+<p>这是本轮唯一可能直接推翻「策略不能用」的检验 —— 如果剔除后<b>无单可下</b>，那就不是「口径错」而是「没东西卖」。</p>
+<div class="grid g2">
+  <div class="card">
+    <div class="k">日级（同日取最后一轮）</div>
+    <div class="v warn">M = 3</div>
+    <div class="d">20261013 <b>M=3</b> · 20261014 <b>M=7</b> · 20261015 <b>M=2</b>；
+    中位 <b>3</b>、最小 <b>2</b>。对比 R8 并发上限 10 ⇒ <b>M=3 仍可运行</b>。</div>
+  </div>
+  <div class="card">
+    <div class="k">文件级（21 个盘中/盘前快照）</div>
+    <div class="v">1</div>
+    <div class="d">剔除后条目中位 <b>1</b>、均值 2.29、最大 8；
+    <b>23.8%（5/21）为 0</b> ⇒ 有近四分之一的时点<b>一只都不剩</b>。</div>
+  </div>
+</div>
+<p><b>结论：不是「没东西卖」，是「货少一半到三分之二」。</b>剔除打板分支后系统仍然能跑，但
+<b>它跑的是那 26 条低吸条目</b> —— 而低吸才是回测真正采样过的口径。M 值验收<b>通过</b>（不致命），
+代价是日常清单会明显变短。</p>
+
+<h3><span class="tag done">已按建议执行</span> 三项（2026-10-17）</h3>
+<table>
+  <tr><th style="width:24%">项</th><th>怎么落地的</th><th style="width:22%">回退方式</th></tr>
+  <tr><td><b>① strict 默认开启</b><br><span class="mono">--strict-backtest-universe</span></td>
+      <td>未经回测覆盖的分支<b>移入观望而非删除</b>，推送里显式交代「另有 N 条因回测未覆盖移入观望 ——
+      <b>它们不是不合格，是我们没有它的证据</b>」；观望区不再把它们统称「题材阶段不符」（那是两件完全不同的事）。<br>
+      <b>实测代价：20261015 的 7 条 → 2 条（移走 5 条，71%）。</b></td>
+      <td><span class="mono">--no-strict-backtest-universe</span></td></tr>
+  <tr><td><b>② 续板率探针</b><br><span class="mono">scripts/cont_rate.py</span></td>
+      <td>只读，<b>不进任何 gate</b>：日频续板率 + 20 日滚动均值，阈值取 2024–25 滚动均值的 20 分位。
+      <span class="mono">--check</span> 内置口径自检；<span class="mono">--write</span> 落盘强制带
+      <span class="mono">advisory_only=true / verifiable=false / stage=shadow</span>。</td>
+      <td>—（无副作用）</td></tr>
+  <tr><td><b>③ include_strong 断言</b></td>
+      <td>selftest 新增：挂单层 <span class="mono">build_orders</span> 签名必须是
+      <span class="mono">include_strong: bool = False</span> —— 为 True 会把强势股放进一个
+      <b>96 格从未检验过</b>的池。<b>回归 949/949 全绿。</b></td>
+      <td>—</td></tr>
+</table>
+
+<div class="card" style="margin-top:14px">
+  <div class="k">续板率探针首次实测（含两处口径纠正）</div>
+  <table>
+    <tr><th>年</th><th class="num">日频均值</th><th class="num">滚动 20 日均值</th><th class="num">滚动最低</th>
+        <th class="num">触发率<br><span style="font-weight:400">(阈 20.40%)</span></th><th class="num">若误用日度阈值 16.67%</th></tr>
+    <tr><td>2024</td><td class="num">24.73%</td><td class="num">24.51%</td><td class="num">16.96%</td><td class="num">22.9%</td><td class="num">0.0%</td></tr>
+    <tr><td>2025</td><td class="num">23.54%</td><td class="num">23.60%</td><td class="num">18.53%</td><td class="num">17.3%</td><td class="num">0.0%</td></tr>
+    <tr><td><b>2026</b></td><td class="num neg">18.31%</td><td class="num neg">18.41%</td><td class="num">14.65%</td><td class="num neg"><b>81.9%</b></td><td class="num">27.5%</td></tr>
+  </table>
+  <div class="d">
+    <b>① 阈值口径：</b>用日度阈值 16.67% 判滚动均值，2024–25 触发率 <b>0.0%</b> —— 等于把闸门定在 0 分位。
+    只能用 <b>20.40%</b>（滚动均值的 20 分位，与触发量同口径）。<br>
+    <b>② 2026 触发率：</b><b>连续滚动 = 81.9%</b>（本探针采用，与实盘逐日推进一致）；
+    <b>分年各自滚动 = 91.4%</b>（每年开头 19 天被丢弃，边界效应抬高）。<b>引用必须注明是哪一个。</b><br>
+    <b>★ 但「2026 全年触发 81.9%」不等于「现在关闭」</b>：基准日 20261008 滚动均值 <b>22.40% &gt; 20.40% ⇒ 当前可运作</b>。
+    这正是「状态标签」与「闸门」的区别 —— 标签逐日变，闸门不会。
+  </div>
+</div>
+
+<h3><span class="tag todo">仍需你决定</span> 一项</h3>
+<table>
+  <tr><th style="width:24%">项</th><th>为什么需要你定</th><th style="width:26%">选项</th></tr>
+  <tr><td><b>PIT 成分重放</b><br><span class="dim" style="font-size:12px">仪器登记，不是本轮判据</span></td>
+      <td><span class="mono">data/member_snapshots/</span> 现有 <b>7 个交易日</b>（20260930–20261015），需要 <b>666</b> 日
+      ⇒ 只靠快照要到 <b>2029-Q1</b>。它<b>不能</b>作为本轮 go/no-go 的判据，<b>只能登记为仪器缺口</b>。
+      在此之前，Track1 的主判据必须<b>用相对口径</b>（同含前视，可比），绝对收益一律标「不可当实盘预期」。</td>
+      <td>A. 登记为仪器缺口<br>B. 用历史成分接口回溯（需联网、口径另议）</td></tr>
+</table>
+
+<div class="q" style="border-left-color:#1f6f3f">
+  <div class="ask">关于 R8 给 Track1 的「2 周 timebox」</div>
+  <div class="ans"><b>这个 timebox 今天已经用掉了 —— 合并尺是本次现场算完的，不是「两周后再出结论」。</b><br>
+  β 校准回归、三基准分年、96 组横截面、续板率外生变量、M 值验收，全部在本轮完成（脚本见页脚）。
+  所以 R8 的「2 周出否决式 go/no-go」<b>不需要再等</b>；现在缺的不是时间，是<b>你在这三项上拍板</b>。</div>
+</div>
+
+<h2>六、熔断条件（机器可判）</h2>
+<table>
+  <tr><th style="width:44%">触发条件</th><th>数据源 / 阈值</th><th>动作</th></tr>
+  <tr><td>策略净值趋势连续两季不可区分于 0</td><td><span class="mono">reports/theme_pick_*.json</span> 重建净值；滚动 60 日斜率 <b>|t| &lt; 2</b></td><td>停止一切扩建</td></tr>
+  <tr><td>续板率 20 日均值跌破 20.40%</td><td><span class="mono">data/limit_up/ladder_*.json</span> 的涨停集合；连续 10 日</td><td>打板分支全量停用</td></tr>
+  <tr><td>覆盖率缺口继续扩大</td><td><span class="mono">result.backtest_coverage.pct_unbacked</span> &gt; <b>50%</b> 连续 5 日</td><td>冻结新推荐，回到只看低吸</td></tr>
+  <tr><td>口径对账不一致且 1 日内无法归因</td><td>同 <span class="mono">as_of</span> 的两份产物 <span class="mono">n_unbacked</span> 不等</td><td>停止交付，先修对账</td></tr>
+  <tr><td>首笔真实成交亏损超预期</td><td>实盘台账 <span class="mono">realized_pct &lt; −15%</span></td><td>全面复核</td></tr>
+</table>
+
+<h2>七、已知局限（必须如实写）</h2>
+<ul>
+  <li><b>成分股无 PIT</b>：40 个题材用的是<b>当前快照</b>成分回算到 2024，等权基准与策略<b>同样含前视</b>
+  ⇒ 相对结论可用，<b>绝对收益不可当实盘预期</b>。</li>
+  <li><b>等权基准不得用 <span class="mono">data/daily/</span> 构建</b>：该缓存是滚动窗口，1909 只里多数缺 2024 数据。
+  本轮用的是 <span class="mono">data/backtest/cache/market_20240102_20260929.pkl</span>（665 天全覆盖）。</li>
+  <li><b>穿透占比分年未算</b>：<span class="mono">record_detail</span> 默认 False，现有产物不含逐笔穿透标记 ⇒ 标「—」，不替代口径。</li>
+  <li><b>三处费用口径未对账</b>：费率常量独立定义，成本偏差方向随单笔金额翻转 ⇒ 尺子存在系统性偏差风险。</li>
+  <li><b>成员证据强度参差</b>：本轮 5 位成员撤回论据，说明「一人一次结论」不可依赖；本报告只采信<b>主理人独立复算过</b>的数字。</li>
+  <li><b>Phase 3 组合层（投资组合经理）未在时限内交付</b>：本报告的最终建议由主理人依据
+  19 份成员材料 + 风险层裁决汇总而成，<b>不代表组合层已签署</b>。</li>
+  <li><b>本报告不构成对策略收益的任何判断</b>：既未证伪也未证实「策略失效」，只给出<b>如何证伪</b>的路径与已钉住的口径。</li>
+</ul>
+
+<h2>八、方法学（本轮比任何投资结论都更实际的产出）</h2>
+<p>19 位成员共出现 <b>16 次自我修正</b>（麦哲伦 7 次、黑天鹅之父 9 次），按「错在哪一层」分布如下：</p>
+<table>
+  <tr><th style="width:16%">层</th><th class="num" style="width:14%">修正数</th><th>触发方式</th></tr>
+  <tr><td><b>精度</b></td><td class="num">4</td><td>全部来自<b>「算」</b>（别人给数 / 自己重算）</td></tr>
+  <tr><td><b>有效性</b></td><td class="num">2</td><td>来自<b>「这个门槛能不能回答它自己」</b></td></tr>
+  <tr><td><b>构造</b></td><td class="num">3</td><td class="neg"><b>全部来自「打开原始文件」</b> —— 重算只会告诉他「4 对、16 对」，然后放行</td></tr>
+</table>
+<p><b>本轮真正碰到构造层的四个动作，全部是「打开文件」：</b></p>
+<ul>
+  <li>读 <span class="mono">quant/screen/sampling.py</span> → 发现选股层按设计恒为零（sha1）；</li>
+  <li>读 <span class="mono">backtest_plan_portfolio.py:215-216 / :234</span> → 发现涨停股被<b>双重排除</b>；</li>
+  <li>读 <span class="mono">README:920-925</span> + <span class="mono">gap_study.json</span> → 发现单笔 1% 风控<b>从未被回测</b>；</li>
+  <li>读 <span class="mono">buy_zone_*.json</span> 的 <span class="mono">verdict</span> → 发现 <b>Z0 双极值</b>、「18 配置无一改善」的读法需翻转。</li>
+</ul>
+<p><b>共同点不是「更聪明」，是「没有人在给这几个数」</b> —— 它们不在任何人的报告里、也不在本轮底稿的硬事实里，
+只能自己去翻。<b>计算器只能核对「别人给你的数」，而错误通常发生在「这个数被造出来的那一刻」，那一步没有人给你。</b></p>
+<div class="q">
+  <div class="ask">⇒ 下一轮的分工建议</div>
+  <div class="ans"><b>按「层」守，不按「人」轮。</b>至少留一个人的任务不是「验别人的数」，
+  而是<b>「去读没有人在引用的那几行」</b>。<br>
+  <span class="dim" style="font-size:12.5px">本轮若没有人做这件事，所有人会在精度层互相确认到一致，然后<b>一致地错</b>。
+  16 次修正<b>全部发生在有人打开文件之后，没有一次发生在讨论里</b>。</span></div>
+</div>
+
+<div class="foot">
+  <b>数据来源：</b>项目内研究产物与代码。本轮<b>未调用任何外部行情接口</b>（与个股分析模板中的行情源不同，特此声明）。<br>
+  <b>复算脚本：</b><span class="mono">artifacts/t1_annual.py · t1_eqbench.py · t1_quarter.py · t1_eqindex.py · t1_cross96.py · t1_beta.py · t1_odds.py · t1_capture.py · t1_power.py · t1_roll.py · probe_daban.py</span><br>
+  <b>回归：</b><span class="mono">selftest 946/946</span> ·
+  生成时间：2026-10-17 · Round 9 · 参与成员 19 人（含 1 位未在时限内交付，已在正文标注）<br><br>
+  ⚠️ 以上内容由 AI 基于项目内公开研究产物整理生成，仅供参考，不构成任何投资建议或个股推荐。投资有风险，决策需谨慎。
+</div>
+
+</div>
+</body>
+</html>

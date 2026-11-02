@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数据资产盘点 · 20261021</title>
+<style>
+:root{--bg:#0f1216;--fg:#e8edf3;--mut:#93a1b0;--line:#26303c;--card:#171d24;
+--up:#ff5f5f;--dn:#2ecc71;--warn:#ffb454;--accent:#5aa9ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+font:14px/1.68 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 70px}
+h1{font-size:23px;margin:0 0 6px}h2{font-size:17px;margin:36px 0 12px;
+padding-left:10px;border-left:3px solid var(--accent)}
+h3{font-size:15px;margin:22px 0 8px;color:#cfdae6}
+.sub{color:var(--mut);font-size:13px;margin-bottom:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:11px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.k{color:var(--mut);font-size:11.5px;letter-spacing:.4px}
+.v{font-size:20px;font-weight:600;margin:3px 0 1px;font-variant-numeric:tabular-nums}
+.d{color:var(--mut);font-size:11.5px;line-height:1.5}
+table{width:100%;border-collapse:collapse;background:var(--card);
+border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:8px 0}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);font-size:12.5px;
+vertical-align:top}
+th{background:#1d252e;color:var(--mut);font-weight:600;font-size:11.5px;white-space:nowrap}
+tr:last-child td{border-bottom:none}
+.mut{color:var(--mut)}.acc{color:var(--accent)}.warn{color:var(--warn)}.ok{color:var(--dn)}
+.note{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--warn);
+border-radius:8px;padding:10px 14px;margin:12px 0;font-size:12.5px;color:var(--mut)}
+.note.acc{border-left-color:var(--accent)}.note.ok{border-left-color:var(--dn)}
+.note b{color:var(--fg)}
+code{background:#1d252e;padding:1px 5px;border-radius:4px;font-size:11.5px}
+.foot{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);
+color:var(--mut);font-size:12px;line-height:1.8}
+.tag{display:inline-block;font-size:11px;padding:0 7px;border-radius:5px;
+background:#1d252e;color:var(--mut);border:1px solid var(--line);margin-left:4px}
+</style></head>
+<body><div class="wrap">
+
+<h1>本地数据资产盘点</h1>
+<div class="sub">扫描于 <b>2026-10-21 22:01</b> · 口径：只读扫描 <code>data/</code> 与 <code>artifacts/</code> ·
+所有数字可复核（路径已列在每行下方）</div>
+
+<div class="note acc">
+<b>三句话结论</b>：<br>
+① <b>行情是日线为主</b>，回测底座 <code>marketx</code> 覆盖 <b>2024-01-02 ~ 2026-10-09（668 个交易日 / 2.75 年）</b>，
+每日 5,300~5,559 只（含北交所）；<b>没有 30 分钟数据</b>，1 分钟线只有 716 个「股票×日」抽样组合。<br>
+② <b>因子层比行情层更厚</b>：<code>alt_*.pkl</code> 提供 667 天 × 全市场 × <b>10 个另类字段</b>
+（获利盘、筹码偏离、主力/大单净额、热度、PE/PB、自由流通换手），是真正的回测底座。<br>
+③ <b>最大的断层在「实盘侧」</b>：舆情实盘只有 <b>14 天</b>、涨停梯队 <b>12 天</b>、成分快照 <b>10 天</b>
+—— 回测数据有 2.75 年，但这些<b>线上依赖的数据只有两周</b>，且不可回补。
+</div>
+
+<div class="grid">
+<div class="card"><div class="k">项目总体积</div><div class="v">2.0 GB</div>
+<div class="d">data 1.9G · artifacts 90M · reports 8.6M</div></div>
+<div class="card"><div class="k">回测行情</div><div class="v">668 <span style="font-size:13px">交易日</span></div>
+<div class="d">2024-01-02 ~ 2026-10-09（2.75 年）</div></div>
+<div class="card"><div class="k">行情粒度</div><div class="v" style="font-size:17px">日线</div>
+<div class="d">另有 1 分钟抽样 716 组 · 无 30 分钟</div></div>
+<div class="card"><div class="k">个股日线缓存</div><div class="v">2,039 <span style="font-size:13px">只</span></div>
+<div class="d">中位 100 根/只（按需拉取）</div></div>
+<div class="card"><div class="k">另类因子</div><div class="v">10 <span style="font-size:13px">字段</span></div>
+<div class="d">667 天 × 全市场（328 MB）</div></div>
+<div class="card"><div class="k">舆情覆盖</div><div class="v">666 <span style="font-size:13px">天</span></div>
+<div class="d">回补 666 天 + 实盘 14 天</div></div>
+</div>
+
+<h2>一、时间覆盖全景</h2>
+<svg viewBox="0 0 1100 316" width="100%" height="316" style="display:block"><line x1="215.0" y1="12" x2="215.0" y2="288" stroke="#26303c" stroke-width="1" stroke-dasharray="3 3"/><text x="218.0" y="10" fill="#93a1b0" font-size="10.5">2024</text><line x1="512.5" y1="12" x2="512.5" y2="288" stroke="#26303c" stroke-width="1" stroke-dasharray="3 3"/><text x="515.5" y="10" fill="#93a1b0" font-size="10.5">2025</text><line x1="809.3" y1="12" x2="809.3" y2="288" stroke="#26303c" stroke-width="1" stroke-dasharray="3 3"/><text x="812.3" y="10" fill="#93a1b0" font-size="10.5">2026</text><text x="0" y="31" fill="#93a1b0" font-size="10.5">回测行情 marketx（668 交易日）</text><rect x="215.8" y="20" width="821.9" height="14" rx="3" fill="#5aa9ff" opacity="0.85"/><text x="0" y="61" fill="#93a1b0" font-size="10.5">回测另类因子 alt_（10 字段）</text><rect x="215.8" y="50" width="821.9" height="14" rx="3" fill="#7c8cff" opacity="0.85"/><text x="0" y="91" fill="#93a1b0" font-size="10.5">涨停集合 limits_（668 天）</text><rect x="215.8" y="80" width="821.9" height="14" rx="3" fill="#ffb454" opacity="0.85"/><text x="0" y="121" fill="#93a1b0" font-size="10.5">舆情回补 backfill（666 天）</text><rect x="215.8" y="110" width="814.6" height="14" rx="3" fill="#ff8a5f" opacity="0.85"/><text x="0" y="151" fill="#93a1b0" font-size="10.5">个股日线缓存 data/daily（按需）</text><rect x="906.8" y="140" width="140.6" height="14" rx="3" fill="#3ddc97" opacity="0.85"/><text x="0" y="181" fill="#93a1b0" font-size="10.5">舆情实盘 news_*.jsonl（14 天）</text><rect x="1029.6" y="170" width="17.9" height="14" rx="3" fill="#e06c9f" opacity="0.85"/><text x="0" y="211" fill="#93a1b0" font-size="10.5">涨停梯队 ladder（12 天）</text><rect x="1029.6" y="200" width="17.1" height="14" rx="3" fill="#9b7bff" opacity="0.85"/><text x="0" y="241" fill="#93a1b0" font-size="10.5">成分快照 member_snapshots（10 天）</text><rect x="1030.4" y="230" width="16.3" height="14" rx="3" fill="#4dd0e1" opacity="0.85"/><text x="0" y="271" fill="#93a1b0" font-size="10.5">选股产物 pick_*.json（66 份）</text><rect x="1041.0" y="260" width="6.5" height="14" rx="3" fill="#c0ca33" opacity="0.85"/></svg>
+<div class="note">
+横轴 2024-01 ~ 2026-11。<b>能看出两件事</b>：① 回测侧（蓝/紫/橙/红四条）齐整铺满 2.75 年；
+② 线上侧（绿/粉/紫/青/黄五条）全部挤在最近 1~3 个月，其中三条只有 10~14 天。
+</div>
+
+<h2>二、粒度阶梯</h2>
+<table><thead><tr><th>层级</th><th>粒度</th><th>覆盖</th><th>是否落盘</th><th>说明</th></tr></thead><tbody>
+<tr><td>实时快照</td><td><b>秒级</b>（约 3 秒一刷）</td><td>仅运行时刻 · 5,576 只</td>
+<td class="warn">不落盘</td><td>腾讯行情，用于盘中选股与全景报告兜底；合成 bar 明确不进回测</td></tr>
+<tr><td>分钟线</td><td><b>1 分钟</b></td><td>716 个「股票×日」抽样</td>
+<td>落盘（20.5 MB）</td><td>仅用于日内路径研究；<b>没有 30 分钟线</b>，也不打算引入</td></tr>
+<tr><td>日线</td><td><b>日</b></td><td>668 交易日 × 5,300+ 只</td>
+<td>落盘（397 MB）</td><td>★ 回测与选股的共同底座</td></tr>
+<tr><td>题材 / 涨停</td><td><b>日</b></td><td>668 天（回测）/ 12 天（梯队）</td>
+<td>落盘</td><td>日频四源盘中都不发布，故有实时叠加层兜底</td></tr>
+<tr><td>资金 / 筹码</td><td><b>日</b>（北向为季度、两融 T+1）</td><td>667 天</td>
+<td>落盘（328 MB）</td><td>盘中没有当日口径，全景报告会标注落后天数</td></tr>
+<tr><td>财务</td><td><b>季度</b></td><td>最近 3 年（fina_indicator）/ 9 期</td>
+<td>按需拉取</td><td>三表与比率接口更新时点不同步，报告中已显式标注</td></tr>
+<tr><td>舆情</td><td><b>日</b>（逐条消息带时间戳）</td><td>666 天回补 + 14 天实盘</td>
+<td>落盘（463 MB）</td><td>实盘部分<b>不可回补</b>，跨日只能靠 major_news 重建</td></tr>
+</tbody></table>
+
+<h2>三、逐层清单</h2><h3>行情（日线）</h3><table><thead><tr><th>数据集</th><th>粒度</th><th>时间覆盖</th><th>规模</th><th>来源</th></tr></thead><tbody><tr>
+<td><b>marketx_*.pkl</b><br><span class="mut" style="font-size:11.5px">data/backtest/cache/</span></td>
+<td>日线 · 9 字段</td>
+<td>20240102 ~ 20261009（668 交易日）</td>
+<td>5,329~5,559 只/日 · 397 MB</td>
+<td class="mut" style="font-size:11.5px">Tushare daily + daily_basic</td>
+</tr>
+<tr><td colspan="5" style="border-bottom:1px solid var(--line);padding-top:0">
+<span class="mut" style="font-size:11.5px">字段：</span>
+<span style="font-size:11.5px">open / high / low / close / pre_close / pct_chg / amount / turnover_rate / circ_mv</span><br>
+<span class="mut" style="font-size:11.5px">用途：★ 回测主底座（唯一全市场全窗口）</span>
+<span class="warn" style="font-size:11.5px">　⚠ 单日 5,300+ 只，含北交所 920xxx.BJ</span>
+</td></tr><tr>
+<td><b>market_*.pkl</b><br><span class="mut" style="font-size:11.5px">data/backtest/cache/</span></td>
+<td>日线 · 4 字段</td>
+<td>20240102 ~ 20260929（665 交易日）</td>
+<td>5,329 只/日 · 206 MB</td>
+<td class="mut" style="font-size:11.5px">同上（精简列）</td>
+</tr>
+<tr><td colspan="5" style="border-bottom:1px solid var(--line);padding-top:0">
+<span class="mut" style="font-size:11.5px">字段：</span>
+<span style="font-size:11.5px">open / close / pct_chg / turnover_rate</span><br>
+<span class="mut" style="font-size:11.5px">用途：轻量版行情（只算涨跌与换手时用）</span>
+<span class="warn" style="font-size:11.5px">　⚠ 与 marketx 同源不同列，同时存在属历史遗留</span>
+</td></tr><tr>
+<td><b>data/daily/*.json</b><br><span class="mut" style="font-size:11.5px">data/daily/</span></td>
+<td>日线 · 按只缓存</td>
+<td>各股不同，中位 <b>100 根</b>（约 5 个月）</td>
+<td>2,039 只 · 59 MB · 最新到 20261021</td>
+<td class="mut" style="font-size:11.5px">Tushare daily（按需拉取）</td>
+</tr>
+<tr><td colspan="5" style="border-bottom:1px solid var(--line);padding-top:0">
+<span class="mut" style="font-size:11.5px">字段：</span>
+<span style="font-size:11.5px">ts_code / trade_date / open / high / low / close / pre_close / change / pct_chg / vol / amount</span><br>
+<span class="mut" style="font-size:11.5px">用途：线上选股的个股 K 线（不是回测底座）</span>
+<span class="warn" style="font-size:11.5px">　⚠ ★ 起点 60% 在 2026-05、25% 在 2026-06 ⇒ <b>不是全历史</b>，是按需增量缓存</span>
+</td></tr></tbody></table><h3>行情（分钟 / 快照）</h3><table><thead><tr><th>数据集</th><th>粒度</th><th>时间覆盖</th><th>规模</th><th>来源</th></tr></thead><tbody><tr>
+<td><b>qq_mins_1min.pkl</b><br><span class="mut" style="font-size:11.5px">data/backtest/cache/</span></td>
+<td><b>1 分钟</b> K 线</td>
+<td>716 个「股票×交易日」组合（非连续）</td>
+<td>20.5 MB</td>
+<td class="mut" style="font-size:11.5px">腾讯行情（按需回补）</td>
+</tr>
+<tr><td colspan="5" style="border-bottom:1px solid var(--line);padding-top:0">
+<span class="mut" style="font-size:11.5px">字段：</span>
+<span style="font-size:11.5px">t / hm / open / high / low / close / vol / amount（09:30 起逐分钟）</span><br>
+<span class="mut" style="font-size:11.5px">用途：日内路径研究（实测「还原日内路径」零收益，已不用于主链路）</span>
+<span class="warn" style="font-size:11.5px">　⚠ ★ <b>只有 1 分钟，没有 30 分钟</b>；且是抽样回补，不是全市场全历史</span>
+</td></tr><tr>
+<td><b>data/intraday/</b><br><span class="mut" style="font-size:11.5px">data/intraday/</span></td>
+<td>分时方案快照</td>
+<td>仅 20260929 一天</td>
+<td>1 KB</td>
+<td class="mut" style="font-size:11.5px">engine.theme_pick 产出</td>
+</tr>
+<tr><td colspan="5" style="border-bottom:1px solid var(--line);padding-top:0">
+<span class="mut" style="font-size:11.5px">字段：</span>
+<span style="font-size:11.5px">分时买卖点建议</span><br>
+<span class="mut" style="font-size:11.5px">用途：历史产物，已停止更新</span>
+<span class="warn" style="font-size:11.5px">　⚠ 链路已由 engine.pick 取代</span>
+</td></tr><tr>
+<td><b>实时快照（不落盘）</b><br><span class="mut" style="font-size:11.5px">datahub/realtime.py</span></td>
+<td><b>秒级</b>（3 秒一刷）</td>
+<td>仅运行时刻</td>
+<td>5,576 只/次</td>
+<td class="mut" style="font-size:11.5px">腾讯 qt.gtimg.cn</td>
+</tr>
+<tr><td colspan="5" style="border-bottom:1px solid var(--line);padding-top:0">
+<span class="mut" style="font-size:11.5px">字段：</span>
+<span style="font-size:11.5px">name / price / pre_close / open / vol / quote_ts / pct_chg / high / low / amount / turnover / pb / total_mv / limit_up_px</span><br>
+<span class="mut" style="font-size:11.5px">用途：★ 盘中选股 + 全景报告兜底</span>
+<span class="warn" style="font-size:11.5px">　⚠ <b>不落盘</b>（纪律：合成 bar 不进回测）；每次跑选股拉一次全市场</span>
+</td></tr></tbody></table><h3>涨停 / 题材 / 成分</h3><table><thead><tr><th>数据集</th><th>粒度</th><th>时间覆盖</th><th>规模</th><th>来源</th></tr></thead><tbody><tr>
+<td><b>limits_*.pkl</b><br><span class="mut" style="font-size:11.5px">data/backtest/cache/</span></td>
+<td>日度 · 涨停股集合</td>
+<td>20240102 ~ 20261009（668 天）</td>
+<td>667 个 set · 0.5 MB</td>
+<td class="mut" style="font-size:11.5px">Tushare limit_list_d</td>
+</tr>
+<tr><td colspan="5" style="border-bottom:1px solid var(--line);padding-top:0">
+<span class="mut" style="font-size:11.5px">字段：</span>
+<span style="font-size:11.5px">trade_date → {ts_code, ...}</span><br>
+<span class="mut" style="font-size:11.5px">用途：题材阶段判定的「涨停家数」来源</span>
+<span class="warn" style="font-size:11.5px">　⚠ 回测里只用 len(lim & mem)</span>
+</td></tr><tr>
+<td><b>kpl_themes_*.pkl</b><br><span class="mut" style="font-size:11.5px">data/backtest/cache/</span></td>
+<td>题材 → 强度</td>
+<td>690 个题材（当前快照，非时序）</td>
+<td>< 0.1 MB</td>
+<td class="mut" style="font-size:11.5px">开盘啦 kpl_list</td>
+</tr>
+<tr><td colspan="5" style="border-bottom:1px solid var(--line);padding-top:0">
+<span class="mut" style="font-size:11.5px">字段：</span>
+<span style="font-size:11.5px">题材名 → 强度分</span><br>
+<span class="mut" style="font-size:11.5px">用途：题材热度参考</span>
+<span class="warn" style="font-size:11.5px">　⚠ kpl_list 当日常为 0 行，主链路不依赖</span>
+</td></tr><tr>
+<td><b>data/limit_up/ladder_*.json</b><br><span class="mut" style="font-size:11.5px">data/limit_up/</span></td>
+<td>日度 · 涨停梯队</td>
+<td>20260929 ~ 20261020（<b>12 天</b>）</td>
+<td>503 KB</td>
+<td class="mut" style="font-size:11.5px">Tushare limit_list_d 派生</td>
+</tr>
+<tr><td colspan="5" style="border-bottom:1px solid var(--line);padding-top:0">
+<span class="mut" style="font-size:11.5px">字段：</span>
+<span style="font-size:11.5px">分组 / 连板高度 / 龙头股 / 梯队状态</span><br>
+<span class="mut" style="font-size:11.5px">用途：★ 题材发现（梯队 ∪ 舆情）</span>
+<span class="warn" style="font-size:11.5px">　⚠ ★ 只有 12 天，<b>没有更长历史</b>；回测用的是 limits pkl</span>
+</td></tr><tr>
+<td><b>data/member_snapshots/</b><br><span class="mut" style="font-size:11.5px">data/member_snapshots/</span></td>
+<td>日度 · 题材成分快照</td>
+<td>20260930 ~ 20261020（10 天）</td>
+<td>962 KB</td>
+<td class="mut" style="font-size:11.5px">同花顺 ths_member</td>
+</tr>
+<tr><td colspan="5" style="border-bottom:1px solid var(--line);padding-top:0">
+<span class="mut" style="font-size:11.5px">字段：</span>
+<span style="font-size:11.5px">题材 → 成分股列表（带 .vintage sidecar）</span><br>
+<span class="mut" style="font-size:11.5px">用途：PIT 成分自建快照（只对未来有效，2029-Q1 才形成完整历史）</span>
+<span class="warn" style="font-size:11.5px">　⚠ ★ 10 天太短，当前回测<b>仍无 PIT</b></span>
+</td></tr></tbody></table><h3>另类因子（估值 / 资金 / 筹码）</h3><table><thead><tr><th>数据集</th><th>粒度</th><th>时间覆盖</th><th>规模</th><th>来源</th></tr></thead><tbody><tr>
+<td><b>alt_*.pkl</b><br><span class="mut" style="font-size:11.5px">data/backtest/cache/</span></td>
+<td>日度 · <b>10 字段</b></td>
+<td>20240102 ~ 20261009（668 天）</td>
+<td>全市场 · 328 MB</td>
+<td class="mut" style="font-size:11.5px">Tushare moneyflow / daily_basic / cyq_perf</td>
+</tr>
+<tr><td colspan="5" style="border-bottom:1px solid var(--line);padding-top:0">
+<span class="mut" style="font-size:11.5px">字段：</span>
+<span style="font-size:11.5px">win_rate（获利盘）/ cost15_dev / cost50_dev / cost85_dev（筹码偏离）/ mf_net（主力净额）/ mf_lg（大单净额）/ hot_rank（热度）/ pe_ttm / pb / tor_free（自由流通换手）</span><br>
+<span class="mut" style="font-size:11.5px">用途：★ 最丰富的因子集合，回测的「另类数据」底座</span>
+<span class="warn" style="font-size:11.5px">　⚠ 列式存储 {cols, rows}，行按 trade_date</span>
+</td></tr><tr>
+<td><b>alt_chips_*.pkl</b><br><span class="mut" style="font-size:11.5px">data/backtest/cache/</span></td>
+<td>日度 · 2 字段</td>
+<td>20240102 ~ 20261009（668 天）</td>
+<td>110 MB</td>
+<td class="mut" style="font-size:11.5px">Tushare cyq_perf</td>
+</tr>
+<tr><td colspan="5" style="border-bottom:1px solid var(--line);padding-top:0">
+<span class="mut" style="font-size:11.5px">字段：</span>
+<span style="font-size:11.5px">cost15_dev / cost85_dev</span><br>
+<span class="mut" style="font-size:11.5px">用途：筹码偏离度的轻量缓存（alt_ 的子集）</span>
+<span class="warn" style="font-size:11.5px">　⚠ 与 alt_ 重复度高，可考虑合并</span>
+</td></tr></tbody></table><h3>舆情 / 消息</h3><table><thead><tr><th>数据集</th><th>粒度</th><th>时间覆盖</th><th>规模</th><th>来源</th></tr></thead><tbody><tr>
+<td><b>data/news/news_*.jsonl（实盘）</b><br><span class="mut" style="font-size:11.5px">data/news/</span></td>
+<td>日度 · 逐条消息</td>
+<td>2026-09-29 ~ 2026-10-21（<b>14 天</b>）</td>
+<td>单日 4,747 行 · 合计约 46 MB</td>
+<td class="mut" style="font-size:11.5px">多源抓取（新闻 / 政策）</td>
+</tr>
+<tr><td colspan="5" style="border-bottom:1px solid var(--line);padding-top:0">
+<span class="mut" style="font-size:11.5px">字段：</span>
+<span style="font-size:11.5px">title / content / source / pub_time / category / direction / strong（强信号）/ themes</span><br>
+<span class="mut" style="font-size:11.5px">用途：★ 当日舆情 → 题材发现</span>
+<span class="warn" style="font-size:11.5px">　⚠ ★ 实盘只有 14 天；<b>不可回补</b>（pro.news 不回补，须用 major_news）</span>
+</td></tr><tr>
+<td><b>data/news/backfill/</b><br><span class="mut" style="font-size:11.5px">data/news/backfill/</span></td>
+<td>日度 · 逐条消息</td>
+<td>2024-01-02 ~ 2026-09-30（<b>666 天</b>）</td>
+<td>单日 1,046 行 · 合计约 417 MB</td>
+<td class="mut" style="font-size:11.5px">Tushare major_news 分页回补</td>
+</tr>
+<tr><td colspan="5" style="border-bottom:1px solid var(--line);padding-top:0">
+<span class="mut" style="font-size:11.5px">字段：</span>
+<span style="font-size:11.5px">同上（回测用）</span><br>
+<span class="mut" style="font-size:11.5px">用途：★ 回测的消息底座，与 marketx 窗口对齐</span>
+<span class="warn" style="font-size:11.5px">　⚠ 与实盘目录隔离，回测必须显式指定路径</span>
+</td></tr></tbody></table><h3>基本面（本次新增）</h3><table><thead><tr><th>数据集</th><th>粒度</th><th>时间覆盖</th><th>规模</th><th>来源</th></tr></thead><tbody><tr>
+<td><b>artifacts/panorama/</b><br><span class="mut" style="font-size:11.5px">artifacts/panorama/</span></td>
+<td><b>季度</b>（财报）+ 日度快照</td>
+<td>当前 7 只标的（20261021 一版）</td>
+<td>9 个 JSON · 6.2 MB</td>
+<td class="mut" style="font-size:11.5px">Tushare 27 个接口</td>
+</tr>
+<tr><td colspan="5" style="border-bottom:1px solid var(--line);padding-top:0">
+<span class="mut" style="font-size:11.5px">字段：</span>
+<span style="font-size:11.5px">基本资料 / 日线 / 估值 5 年 / fina_indicator 3 年 / 三表 3 年 / 股东 / 筹码 / 资金 / 事件</span><br>
+<span class="mut" style="font-size:11.5px">用途：个股全景报告（四硬条件）</span>
+<span class="warn" style="font-size:11.5px">　⚠ ★ 只覆盖<b>当日选中的标的</b>，不是全市场基本面库</span>
+</td></tr></tbody></table><h3>选股与派生</h3><table><thead><tr><th>数据集</th><th>粒度</th><th>时间覆盖</th><th>规模</th><th>来源</th></tr></thead><tbody><tr>
+<td><b>data/live/pick_*.json</b><br><span class="mut" style="font-size:11.5px">data/live/</span></td>
+<td><b>时点快照</b>（每次跑一份）</td>
+<td>2026-10-13 ~ 2026-10-21（66 份）</td>
+<td>6.4 MB</td>
+<td class="mut" style="font-size:11.5px">engine.pick</td>
+</tr>
+<tr><td colspan="5" style="border-bottom:1px solid var(--line);padding-top:0">
+<span class="mut" style="font-size:11.5px">字段：</span>
+<span style="font-size:11.5px">完整选股结果（含 buy_recommendations / orders / gate / regime）</span><br>
+<span class="mut" style="font-size:11.5px">用途：★ 复盘与审计的唯一事实源</span>
+<span class="warn" style="font-size:11.5px">　⚠ 同日多次跑会产生多份（时间戳区分）</span>
+</td></tr><tr>
+<td><b>data/concepts / levels / stages</b><br><span class="mut" style="font-size:11.5px">data/concepts|levels|stages</span></td>
+<td>日度派生</td>
+<td><b>仅 20260929~20260930</b>（1~2 天）</td>
+<td>26 + 4 + 2 个文件</td>
+<td class="mut" style="font-size:11.5px">theme_pick 中间产物</td>
+</tr>
+<tr><td colspan="5" style="border-bottom:1px solid var(--line);padding-top:0">
+<span class="mut" style="font-size:11.5px">字段：</span>
+<span style="font-size:11.5px">中军扫描 / 买卖点 / 题材阶段</span><br>
+<span class="mut" style="font-size:11.5px">用途：排障与复现</span>
+<span class="warn" style="font-size:11.5px">　⚠ 已被 engine.pick 的内联计算取代，保留少量样本</span>
+</td></tr></tbody></table>
+<h2>四、覆盖缺口（按影响排序）</h2>
+<div class="note">
+<b>1. 线上依赖的数据只有两周，回测有 2.75 年 —— 这是最大的不对称。</b><br>
+<code>data/limit_up/ladder_*.json</code> 12 天、<code>member_snapshots</code> 10 天、舆情实盘 14 天。
+意味着：<b>任何需要「题材梯队历史」的复盘都做不了</b>；回测里用的是 <code>limits_*.pkl</code>（涨停集合），
+不是梯队结构（连板高度 / 龙头 / 梯队状态）—— 两者不是一回事。
+</div>
+<div class="note">
+<b>2. 个股日线缓存不是全市场，也不是全历史。</b><br>
+2,039 只（全市场 5,576 只）、每只中位 100 根。它是 <b>engine.pick 跑过哪些票就缓存哪些</b> 的副产品，
+<b>不能当回测数据源</b>。回测必须走 <code>marketx_*.pkl</code>。
+</div>
+<div class="note">
+<b>3. 没有 30 分钟 / 60 分钟线。</b><br>
+只有 1 分钟抽样（716 组）。而项目已实测「还原日内路径零收益」（需振幅 ≥12×ATR 才触发双向，
+定稿几何 0 例）⇒ <b>不引入分钟线是有依据的取舍，不是缺数据</b>。
+</div>
+<div class="note">
+<b>4. 基础面无全市场库。</b><br>
+<code>artifacts/panorama/</code> 只存当日选中的 7 只（27 个接口的原始返回）。
+要做全市场基本面筛选，需现拉 Tushare，本地没有 <code>fina_indicator</code> 全量。
+</div>
+
+<h2>五、冗余与可优化点</h2>
+<table><thead><tr><th>问题</th><th>现状</th><th>影响</th><th>建议</th></tr></thead><tbody>
+<tr><td><code>market_</code> 与 <code>marketx_</code> 并存</td>
+<td>206 MB + 397 MB，同源不同列（4 字段 vs 9 字段）</td>
+<td>占 30% 体积，易混用</td>
+<td>只需 <code>marketx</code> 时删 <code>market_</code>（可从 marketx 投影出 4 列）</td></tr>
+<tr><td><code>alt_chips_</code> 是 <code>alt_</code> 的子集</td>
+<td>110 MB，两列均为 alt_ 已有字段</td>
+<td>重复存储</td>
+<td>确认无脚本单独读它后可删</td></tr>
+<tr><td><code>data/daily/</code> 与 <code>marketx</code> 重叠</td>
+<td>2,039 只日线，latest 20261021</td>
+<td>近 1 个月增量只有这里有</td>
+<td><b>保留</b>（线上要用当日最新，marketx 只到 20261009）</td></tr>
+<tr><td><code>data/concepts|levels|stages</code></td>
+<td>仅 20260929~0930 的 1~2 天样本</td>
+<td>体积可忽略</td>
+<td>保留作排障样本</td></tr>
+</tbody></table>
+
+<div class="foot">
+<b>扫描方法</b>：目录遍历（<code>find / du</code>）+ 抽样反序列化（<code>json.load</code> / <code>pickle.load</code>）读取真实结构与首末键，
+未加载任何 >400MB 文件的全部内容做统计（<code>marketx</code> 只取首末日的股票数与单票字段）。<br>
+<b>口径声明</b>：日线字段名沿用 Tushare（<code>vol</code> 单位手、<code>amount</code> 单位千元）；
+分位与规模均为本次实测，重跑选股/回测会改变 <code>data/daily</code> 与 <code>data/live</code> 的数量。<br>
+本报告为只读盘点，不含任何投资建议。
+</div>
+</div></body></html>

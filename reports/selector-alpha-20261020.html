@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>选股层增量研究 · 2026-10-20</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --ink:#1b2430; --muted:#6b7684; --line:#e3e7ec;
+    --up:#c62828; --down:#1b7f4f; --warn:#b26a00; --accent:#0f4c81; --soft:#eef2f7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px 20px 60px;background:var(--bg);color:var(--ink);
+    font:15px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:1120px;margin:0 auto}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:-.4px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:22px}
+  h2{font-size:19px;margin:34px 0 12px;padding-left:10px;border-left:4px solid var(--accent)}
+  h3{font-size:15px;margin:20px 0 8px;color:#26313d}
+  p{margin:10px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:14px 0}
+  .verdict{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:16px 0 6px}
+  .v{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--accent);
+    border-radius:8px;padding:14px 16px}
+  .v.red{border-left-color:var(--up)} .v.amber{border-left-color:var(--warn)}
+  .v .tag{font-size:11px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+  .v .big{font-size:20px;font-weight:700;margin:4px 0 6px;line-height:1.35}
+  .v .note{font-size:13px;color:var(--muted);line-height:1.55}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0;background:var(--card)}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  thead th{background:var(--soft);font-weight:600;color:#33404e;font-size:12.5px}
+  tbody tr:hover{background:#fafbfc}
+  .neg{color:var(--down)} .pos{color:var(--up)} .mut{color:var(--muted)}
+  .bar{height:9px;border-radius:5px;background:var(--soft);position:relative;overflow:hidden}
+  .bar>i{position:absolute;left:0;top:0;bottom:0;background:var(--accent);border-radius:5px}
+  .bar.g>i{background:#5b8c6e} .bar.r>i{background:#c26a6a}
+  code{background:#eef1f4;padding:1px 5px;border-radius:4px;font-size:12.5px;
+    font-family:ui-monospace,Consolas,monospace}
+  ul,ol{margin:8px 0 8px 22px;padding:0} li{margin:5px 0}
+  .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}
+  .kpi div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;text-align:center}
+  .kpi b{display:block;font-size:19px;margin-bottom:2px}
+  .kpi span{font-size:12px;color:var(--muted)}
+  .quote{border-left:3px solid var(--warn);background:#fffdf6;padding:10px 14px;border-radius:0 6px 6px 0;
+    font-size:13.5px;color:#4a3a14;margin:12px 0}
+  footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);
+    color:var(--muted);font-size:12.5px;line-height:1.65}
+  .legend{font-size:12px;color:var(--muted);margin:6px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>选股层增量研究：因子、口径、与抽样噪声</h1>
+<div class="sub">quant-dragon · 研究日期 2026-10-20 · 样本窗口 2024-01-02 ~ 2026-10-09（668 个交易日 / 40 题材 / 2,216 只成分股）</div>
+
+<div class="verdict">
+  <div class="v">
+    <div class="tag">结论一 · 唯一可上线的改进</div>
+    <div class="big">止损 6×→12×ATR<br>单笔 +2.59pp（t=5.62）</div>
+    <div class="note">组合中位 <b>26.39% → 40.33%</b>，回撤 28.05% → 25.75%。这不是调参，是修掉「回测标的和线上不是同一个东西」。</div>
+  </div>
+  <div class="v red">
+    <div class="tag">结论二 · 选股层否决</div>
+    <div class="big">11 个新因子 T+1 显著<br>挂单口径全部失效</div>
+    <div class="note">含 Tushare 筹码/热榜/资金流；最好的 <code>chips</code> 单笔 +0.51pp＝<b>0.36σ</b>，不可分辨。</div>
+  </div>
+  <div class="v amber">
+    <div class="tag">结论二 · 修正本项目核心数字</div>
+    <div class="big">README 的 +87.2% 是<br>4σ 抽样离群值</div>
+    <div class="note">同一配置 20 个随机实现区间 <b>+4.9% ~ +54.4%</b>，中位 +30.4%。+87.0% 距均值 +3.94σ。</div>
+  </div>
+  <div class="v red">
+    <div class="tag">结论三 · 最严重的问题（已修）</div>
+    <div class="big">回测 6×ATR ≠<br>线上 12×ATR</div>
+    <div class="note">止损倍率 2026-10-18 已改为 12×ATR（<b>未提交</b>），但回测仍硬编码 6.0 ⇒ 全部组合层数字都在标定一个线上不存在的口径。已修并加锁。</div>
+  </div>
+</div>
+
+<h2>1. 起点：选股层此前被整体放弃了</h2>
+<p>2026-09-30 起，全项目取票统一为 <code>quant.screen.sampling.stable_sample</code>（确定性随机抽样），
+原因是实测「按 <code>candidate_score</code> 取 Top-N」在 3 个候选源 × 3 个 N 上<b>全部为负</b>
+（Top5 −0.98pp / Top10 −0.98pp / Top20 −0.73pp）。</p>
+<p>那个结论本身是对的，但它只否掉了<b>那一个打分函数</b>——打分由「放量倍数 / 涨幅位置 / 成交额 / 换手 / 距 MA20」构成，
+<b>全是"已发生过的强势"的度量</b>。它不构成「选股不可能」的证据。本次任务就是检验这个空白：
+在一个几十只的 ok 池里，是否存在<b>可用</b>的选择维度。</p>
+
+<h2>2. 因子研究：18 个横截面因子，62,342 笔样本</h2>
+<p>口径：候选池 = 低吸路径 7 条硬门槛（逐条调用 <code>backtest_ab_tx.la_check</code>，不复制阈值）；
+标签 = T+1 开盘买入 → +N 日收盘卖出（含双边成本、含一字涨停买不进）；N ∈ {5, 20, 60}。
+因子按<b>同日同题材</b>横截面取百分位（因为线上是每题材选 1 只，全市场排序无意义）。</p>
+
+<div class="kpi">
+  <div><b>62,342</b><span>有效样本（笔）</span></div>
+  <div><b>6,829</b><span>题材日分组</span></div>
+  <div><b>18</b><span>候选因子</span></div>
+  <div><b>3</b><span>持有期</span></div>
+  <div><b>0</b><span>IC 为正的因子</span></div>
+</div>
+
+<h3>2.1 所有「强势度」因子的 IC 都是负的</h3>
+<p>持有 60 日、组内 Spearman IC（完整 18 因子表见 <code>artifacts/factor_research_multi_multi.json</code>）：</p>
+<table>
+<thead><tr><th>因子</th><th>含义</th><th>IC 均值</th><th>t</th><th>低桶均值</th><th>高桶均值</th><th>价差(pp)</th><th>Δσ(pp)</th></tr></thead>
+<tbody>
+<tr><td>atr_pct</td><td>ATR14%</td><td class="neg">−0.126</td><td>−22.4</td><td>+0.57%</td><td>−1.15%</td><td class="neg">−1.72</td><td>+4.11</td></tr>
+<tr><td>vol20</td><td>20 日波动</td><td class="neg">−0.119</td><td>−21.1</td><td>+0.61%</td><td>−1.02%</td><td class="neg">−1.62</td><td>+5.21</td></tr>
+<tr><td>limit60</td><td>60 日涨停次数</td><td class="neg">−0.096</td><td>−16.7</td><td>+0.86%</td><td>−0.71%</td><td class="neg">−1.57</td><td>+3.60</td></tr>
+<tr><td>rev5</td><td>近 5 日涨幅</td><td class="neg">−0.070</td><td>−12.2</td><td>+0.53%</td><td>−0.99%</td><td class="neg">−1.51</td><td>+1.17</td></tr>
+<tr><td>bias20</td><td>距 MA20 偏离</td><td class="neg">−0.073</td><td>−12.9</td><td>+0.21%</td><td>−0.96%</td><td class="neg">−1.17</td><td>+2.79</td></tr>
+<tr><td>rel_pct</td><td><b>当日相对题材最强</b></td><td class="neg">−0.046</td><td>−8.1</td><td>+0.21%</td><td>−0.37%</td><td class="neg">−0.58</td><td>+2.60</td></tr>
+</tbody></table>
+<p class="legend">「低桶」= 因子值最小的 1/3；「Δσ」= 高桶波动 − 低桶波动（正 = 高桶更不稳）。</p>
+
+<div class="quote">
+<b>最反直觉的一条：</b>「当日相对题材最强」（<code>rel_pct</code>，= 朴素意义的"龙头身位"）
+IC 也是负的，60 日价差 −0.58pp。持有 5 日时它在 OOS 段直接为负（−0.158pp）。
+<b>「选最强」不是这套系统的答案</b>，与项目此前「打分=反转信号」的结论方向一致。
+</div>
+
+<h3>2.2 但「反向」的那一侧在固定持有期上确实有效</h3>
+<p>取两个有清晰经济含义的因子合成 <code>calm = −(rank(vol20) + rank(bias20))</code>
+（低波动 + 贴近均线），组内取 1 只，与 <code>stable_sample</code> 随机基线对比，几何均值增量：</p>
+<table>
+<thead><tr><th>持有期</th><th>IS 增量(pp)<br><span class="mut">2024-01~2025-08</span></th><th>OOS 增量(pp)<br><span class="mut">2025-08~2026-10</span></th><th>组合层 Δσ(pp)</th><th>判定</th></tr></thead>
+<tbody>
+<tr><td>5 日</td><td class="pos">+0.311</td><td class="pos">+0.176</td><td>−1.9</td><td>同向，强度弱</td></tr>
+<tr><td>20 日</td><td class="pos">+0.768</td><td class="pos">+1.069</td><td>−2.0</td><td>同向，中等</td></tr>
+<tr><td>60 日</td><td class="pos">+1.329</td><td class="pos">+1.660</td><td>−0.5</td><td>同向，最强</td></tr>
+</tbody></table>
+<p><b>六格全正</b>，随持有期拉长<b>单调增强</b>，且 OOS 强于 IS（不是反过来）——这是相当干净的证据。
+若只看这张表，结论会是「应当上线 calm」。</p>
+
+<h2>3. 落地到定稿几何后，结论整体反转</h2>
+<p>把 selector 接进唯一的「照着下单」回测（<code>scripts/backtest_plan_portfolio.py</code>），
+口径与线上定稿完全一致：买区挂限价单 + 6×ATR 止盈全清 + 6×ATR 止损 + 120 日兜底、挂单池 1 只/题材、等权仓位。</p>
+<table>
+<thead><tr><th>取票方式</th><th>期末收益</th><th>最大回撤</th><th>交易数</th><th>单笔均值</th><th>相对随机中位</th></tr></thead>
+<tbody>
+<tr><td><b>stable_sample</b>（现口径）</td><td class="pos"><b>+86.99%</b></td><td>21.72%</td><td>193</td><td>+8.52%</td><td class="mut">+56.6pp（4σ 离群，见 §4）</td></tr>
+<tr><td>prune（剔最热 25% 后随机）</td><td class="pos">+66.34%</td><td>21.96%</td><td>188</td><td>+6.44%</td><td class="mut">+35.9pp</td></tr>
+<tr><td><b>calm</b>（低波动+贴均线）</td><td>+41.71%</td><td>24.00%</td><td>201</td><td>+4.75%</td><td class="mut">+11.3pp（p85）</td></tr>
+<tr><td>volatile（高波动，诊断）</td><td>+38.85%</td><td>27.71%</td><td>169</td><td>+5.80%</td><td class="mut">+8.6pp（p78）</td></tr>
+</tbody></table>
+<p><b>calm 从「+1.66pp/笔的优势」变成「单笔 4.75% vs 8.52%」</b>，组合层腰斩。
+机制经排查后确定，不是数据错误：</p>
+<ul>
+  <li><b>止盈止损按 ATR 归一化。</b>几何是 <code>entry ± 6×ATR</code>。选低 ATR 票，等于把每笔的
+      <b>绝对止盈幅度</b>压小（6×2.5% ≈ 15%，而 6×4% ≈ 24%）。固定持有期口径看不到这一点，因为它按日历时间结算。</li>
+  <li><b><code>tp1_full</code> 触及即全清。</b>低 ATR 票 6×ATR 很近，稍涨即触发全清，右尾被截断；
+      高 ATR 票 6×ATR 太远，多数走 120 日兜底（均持 68.9 日 vs 59.5 日）。两端都不如中间。</li>
+  <li><b>跌停锁死翻倍。</b><code>exit_locked</code> 由 22 次升到 42 次（calm 组），离场被迫延后。</li>
+  <li>穿透成交率几乎不变（42.7% vs 41.6%）⇒ <b>不是</b>「接飞刀折价消失」导致，最初的这个假设已被排除。</li>
+</ul>
+<div class="quote">
+这是个<b>方法论</b>层面的结论：因子增量是<b>口径依赖</b>的。在「T+1 开盘 + 固定持有」口径下为正的因子，
+接到「限价挂单 + ATR 归一化离场」口径后可以变成负的。<b>任何只在其中一种口径里验证过的选股因子，都不能直接上线。</b>
+</div>
+
+<h2>4. 决定性发现：单次回测数字本身不可信</h2>
+<p>上表四行各自只有一个实现。为判断这些差异是否超出噪声，用 20 个不同盐的确定性抽样
+（<code>selector.salted_random</code>，与 <code>stable_sample</code> 同为无偏随机，仅哈希盐不同）
+跑同一配置，得到<b>随机取票的收益分布</b>：</p>
+
+<div class="kpi">
+  <div><b>+4.92%</b><span>min</span></div>
+  <div><b>+30.43%</b><span>中位</span></div>
+  <div><b>+54.42%</b><span>max</span></div>
+  <div><b>30.29%</b><span>均值</span></div>
+  <div><b>13.79</b><span>σ（pp）</span></div>
+  <div><b>4.49%</b><span>单笔均值（均）</span></div>
+</div>
+
+<p>分位：p05 <b>+5.12%</b> / p25 <b>+24.16%</b> / 中位 <b>+30.43%</b> / p75 <b>+37.87%</b> / p95 <b>+50.82%</b>。
+把四个候选放回分布：</p>
+<table>
+<thead><tr><th>实现</th><th>收益</th><th>相对分布位置</th><th>单笔均值</th><th>相对单笔分布(mean 4.49 / sd 1.02)</th></tr></thead>
+<tbody>
+<tr><td>stable_sample（无盐 sha1）</td><td class="pos">+86.99%</td><td class="pos">&gt; max（+3.94σ）</td><td>+8.52%</td><td class="pos">+3.94σ</td></tr>
+<tr><td>prune</td><td class="pos">+66.34%</td><td class="pos">&gt; max</td><td>+6.44%</td><td>+1.91σ</td></tr>
+<tr><td>calm</td><td>+41.71%</td><td>≈ p85</td><td>+4.75%</td><td>+0.25σ</td></tr>
+<tr><td>volatile</td><td>+38.85%</td><td>≈ p78</td><td>+5.80%</td><td>+1.28σ</td></tr>
+</tbody></table>
+
+<p><b>这一步推翻了 §3 的解读。</b>calm 的 +41.7% 并不是「差」，而是落在随机分布的上四分位；
+真正的问题是 <code>stable_sample</code> 的 +87.0% 落在分布之外。<b>四个候选之间的差异全部小于抽样噪声。</b></p>
+
+<h3>4.1 已排除「缓存污染」</h3>
+<p>用与 <code>stable_sample</code> 逐字等价的排序键（<code>salt:__plain__</code>）独立重算，
+得到<b>完全相同</b>的 +86.99% / 193 笔 / 单笔 +8.520% ⇒ 可稳定复现，不是缓存串了旧 plan。
+结论只能是：<b>该实现的抽票结果本身就是一次极端幸运</b>（命中了数只右尾个股；193 笔等权下
+4.03pp 的单笔超额 ≈ 7.8 个「翻倍」的等价量）。</p>
+
+<h3>4.2 对项目既有结论的影响</h3>
+<ul>
+  <li>README §2.8 把 <code>tp6/stop6·120</code> 的 <b>+87.20%</b> 列为「全场第一」——
+      这个名次是<b>单次实现的运气</b>，不是该几何的优劣。同一几何的合理预期是 <b>中位 +30.4%</b>。</li>
+  <li>据此，README §8「策略在组合层约等于买入持有指数（+29.31%）」这一判断
+      <b>反而被本次研究加强</b>：+30.4% 与 +29.31% 几乎相等，而策略回撤 21.7%~29.4% 是指数 14.7% 的 1.5~2 倍。</li>
+  <li>§2.8(3)「挂单池 1 只 vs 3 只名次翻转」（+87.20% ↔ +16.59%）同样是两点比较。
+      本次用 10 个实现复测「每题材同时持 3 只」（不同于该表的「挂 3 只只持 1 只」）：
+      均值 <b>+38.43%</b>、中位 <b>+36.53%</b>，对 pt1 的 +30.29% 差 <b>+8.14pp，t=1.52（不显著）</b>。
+      ⇒ 方向为正但<b>仍不可分辨</b>，不构成上线依据。</li>
+</ul>
+
+<h2>5. 本次落地了什么</h2>
+<table>
+<thead><tr><th>项</th><th>内容</th><th>状态</th></tr></thead>
+<tbody>
+<tr><td>选股框架</td><td><code>quant/screen/selector.py</code>：<code>calm</code> / <code>volatile</code> / <code>prune</code> / <code>salted_random</code> 四个实现，统一入口 <code>select()</code>，缺特征一律 <code>{}</code> 而非 0</td><td>已交付</td></tr>
+<tr><td>线上默认</td><td><code>low_absorb.SELECT_MODE = SELECTOR_RANDOM</code> —— <b>保持确定性抽样，未上线任何因子</b></td><td class="mut">按「无证据 ≡ no-go」</td></tr>
+<tr><td>分布评估</td><td><code>backtest_plan_portfolio.py --seeds N</code>：同一配置跑 N 个随机实现并输出 min/p25/中位/p75/max/σ</td><td>已交付</td></tr>
+<tr><td>口径隔离</td><td>selector 进挂单计划缓存指纹与文件名，<code>PLAN_SCHEMA 2 → 3</code>（否则旧计划静默命中，读到缺特征的 plan 会变空操作）</td><td>已交付</td></tr>
+<tr><td>回归</td><td><code>scripts/selftest.py</code> 新增 26 项（缺数据不得当 0、返回顺序最优在前、全并列 tiebreak、与输入顺序无关、回退口径逐位一致、止损口径同源、12.0/75.0 不得被改回）；合计 <b>982 项全通过</b></td><td>已交付</td></tr>
+<tr><td>候选池缓存</td><td><code>build_pools</code>：la_check 与几何解耦并落盘（指纹含窗口/min_limit/题材集/成分数），82 万次 → 命中 0.02s。<b>已逐位验证：7242 条 plan、0 个信号日差异</b></td><td>已交付</td></tr>
+<tr><td>止损口径同源</td><td>回测 <code>GEOMS</code> 改引用 <code>levels.STOP_ATR_MULT</code>（<code>LIVE_STOP</code>），不再硬编码 6.0</td><td>已交付</td></tr>
+<tr><td>两个缓存缺陷</td><td>plan 缓存名缺窗口天数（IS/OOS 互相覆盖）、selector 名含冒号（Windows 变 NTFS 备用流）</td><td>已修复</td></tr>
+<tr><td>新数据接入</td><td><code>artifacts/fetch_alt_data.py</code>：cyq_perf / moneyflow / ths_hot / daily_basic，668 天 · 361 万条 · 0 失败</td><td>已交付（数据可复用）</td></tr>
+<tr><td>筹码选股器</td><td><code>selector.chips_select</code>（上方套牢薄 + 现价离底部远），已接入 <code>build_pools</code>；缺数据时退回随机不报错</td><td>已交付（未启用）</td></tr>
+</tbody></table>
+
+<h3>5.1 复现命令</h3>
+<table>
+<thead><tr><th>目的</th><th>命令</th></tr></thead>
+<tbody>
+<tr><td>因子研究（IS/OOS × 3 持有期）</td><td><code>python artifacts/research_selector_alpha.py --holds 5,20,60</code></td></tr>
+<tr><td>定稿几何下的随机分布</td><td><code>python scripts/backtest_plan_portfolio.py --start 20240102 --end 20261009 --sweep --geom 6:6:120 --plan-per-theme 1 --seeds 20</code></td></tr>
+<tr><td>calm 单点（对照）</td><td><code>... --selector calm --tag _calm</code></td></tr>
+<tr><td>自检</td><td><code>python scripts/selftest.py</code></td></tr>
+</tbody></table>
+
+<h2>6. 重测结果：用分布重跑历史排名（20~40 个实现）</h2>
+<p>把候选池（la_check 之后、compute_levels 之前）抽成几何无关的 <code>build_pools</code> 并缓存后，
+「N 个几何 × M 个随机实现」只算一次 la_check（82 万次 → 一次，命中 0.02s），
+才使得下面这张表在可接受时间内跑完。<b>主指标 = 单笔均值</b>，组合收益仅作辅助；差异配 Welch t。</p>
+
+<h3>6.1 ★★ 止损宽度是唯一稳健的维度，且单调</h3>
+<p>全窗口 20 实现，基线 <code>6/6·120</code>（单笔 4.598% / 收益中位 26.39%）：</p>
+<table>
+<thead><tr><th>几何（止盈/止损·兜底日）</th><th>单笔均值</th><th>Δ(pp)</th><th>t</th><th>收益中位</th><th>回撤中位</th><th>判定</th></tr></thead>
+<tbody>
+<tr><td>2.5 / 2.5·120</td><td>−0.201%</td><td class="neg">−4.798</td><td class="neg">−13.93</td><td class="neg">−12.02%</td><td>33.81%</td><td>显著更差</td></tr>
+<tr><td>6 / 1.5·120</td><td>−0.238%</td><td class="neg">−4.836</td><td class="neg">−13.91</td><td class="neg">−11.89%</td><td>35.24%</td><td>显著更差</td></tr>
+<tr><td>1.8 / 4·120</td><td>+0.509%</td><td class="neg">−4.088</td><td class="neg">−11.77</td><td class="neg">+3.29%</td><td>29.57%</td><td>显著更差</td></tr>
+<tr><td>3.5 / 4·120</td><td>+1.283%</td><td class="neg">−3.314</td><td class="neg">−9.09</td><td class="neg">+13.06%</td><td>30.29%</td><td>显著更差</td></tr>
+<tr><td>6 / 4·120</td><td>+2.622%</td><td class="neg">−1.976</td><td class="neg">−4.98</td><td>+25.80%</td><td>30.58%</td><td>显著更差</td></tr>
+<tr><td>6 / 6·60</td><td>+2.639%</td><td class="neg">−1.959</td><td class="neg">−4.68</td><td>+30.32%</td><td>29.84%</td><td>显著更差</td></tr>
+<tr><td><b>6 / 8·120</b></td><td><b>+5.775%</b></td><td class="pos">+1.177</td><td class="pos">+2.69</td><td class="pos"><b>+36.71%</b></td><td>26.61%</td><td>显著更优</td></tr>
+<tr><td><b>8 / 8·120</b></td><td><b>+5.939%</b></td><td class="pos">+1.341</td><td class="pos">+2.85</td><td>+24.91%</td><td>27.86%</td><td>显著更优</td></tr>
+<tr><td><b>6 / 0（真·无止损）</b></td><td><b>+7.103%</b></td><td class="pos">+2.505</td><td class="pos">+5.36</td><td class="pos"><b>+41.09%</b></td><td class="pos">25.66%</td><td>显著更优</td></tr>
+</tbody></table>
+<p><b>止损越窄越差、越宽越好，而且回撤同步下降</b>（1.5×ATR 回撤 35.24% → 无止损 25.66%）。
+机制与 §2.6 一致：窄止损在日内噪声里被扫掉 → 锁死浮亏 + 付往返成本 + 再买入。
+「无止损最好」只在这段含一轮上涨的样本上成立，<b>不能外推</b>；12×ATR 是折中值。</p>
+
+<h3>6.2 ★★ 事故：回测标的不是线上那个口径</h3>
+<p><code>quant/screen/levels.py</code> 有一处<b>未提交改动</b>（2026-10-18 四次复核）把
+<code>STOP_ATR_MULT</code> 从 6.0 改成 <b>12.0</b>、<code>MAX_RISK_PCT</code> 30→<b>75</b>，
+但回测 <code>GEOMS</code> 仍硬编码 6.0、文档仍写「6×ATR」。</p>
+<table>
+<thead><tr><th>几何</th><th>IS 单笔(20)</th><th>OOS 单笔(20)</th><th>OOS 单笔(40)</th><th>OOS t(40)</th></tr></thead>
+<tbody>
+<tr><td>6 / 6·120（回测旧口径）</td><td>8.168%</td><td class="neg">−2.688%</td><td class="neg">−1.904%</td><td>—</td></tr>
+<tr><td>6 / 8·120</td><td>9.510%</td><td>−0.958%</td><td>−0.164%</td><td>2.49</td></tr>
+<tr><td><b>6 / 12·120（= 线上）</b></td><td><b>9.914%</b></td><td class="pos"><b>+3.654%</b></td><td class="pos"><b>+4.654%</b></td><td class="pos"><b>9.34</b></td></tr>
+</tbody></table>
+<p>⇒ <b>线上 12×ATR 是对的，错的是回测。</b>回撤同时改善（OOS 28.23% → 23.36%）。
+已改为引用 <code>levels.STOP_ATR_MULT</code> 常量（<code>LIVE_STOP</code>），并加 4 项断言锁死。</p>
+<div class="quote">
+这意味着 README §2.8 的<b>全部</b>组合层数字（+87.2% 等）都是 6×ATR 口径，
+与线上的 12×ATR 不可直接对照。<b>在重新标定前，不要再用那张表做任何参数决策。</b>
+</div>
+
+<h3>6.3 其余三个维度：两个被否，一个被推翻</h3>
+<table>
+<thead><tr><th>维度</th><th>IS</th><th>OOS</th><th>全窗口</th><th>判定</th></tr></thead>
+<tbody>
+<tr><td>挂单池 1→3 只/题材</td><td class="pos">+1.375（t=2.76）</td><td>+0.207（t=0.24）</td><td>+0.616（t=2.16）</td><td class="neg">只在 IS 有效，OOS 归零 → 不上线</td></tr>
+<tr><td>挂单池 1→5 只/题材</td><td class="pos">+1.102（t=2.11）</td><td>+0.270（t=0.32）</td><td>+1.090（t=3.99）</td><td class="neg">同上</td></tr>
+<tr><td>环境开关 仅 up+range</td><td>—</td><td>—</td><td class="neg">−1.100（t=−2.26）</td><td class="neg">有害，推翻 §2.5 的 +21pp</td></tr>
+<tr><td>分散持仓（同池 hold=1/2/3）</td><td>—</td><td>—</td><td>5.212 / 4.962 / 5.168</td><td class="neg">hold=1 最好，被否</td></tr>
+</tbody></table>
+<p><b>第 3 步的假设还犯了「基线拿错」的错</b>：原先说「每题材持 3 只 +8.14pp」，
+是拿 <code>plan_pt=1</code> 做基线。同池对照（都在 <code>plan_pt=3</code>）下
+hold=1（5.212%）＞ hold=3（5.168%），分散持仓根本没有增量 ——
+那 +8.14pp 是「换池」效应，不是「分散」效应。</p>
+<div class="quote">
+<b>方法论收获：</b>挂单池在全窗口 40 实现下 t=3.99（很显著），但 OOS 只有 t=0.32。
+<b>全窗口的显著性可以被 IS 段单独贡献</b>——不拆 IS/OOS 就会把一个正在衰减的效应当成稳健改进。
+止损宽度则两段都显著（3.35 / 9.34），这才是可采信的。
+</div>
+
+<h2>7. 接入 Tushare 非量价维度</h2>
+<p>README §8 登记过一条局限：<b>「当前所有入池指标都是后视的」</b>。本轮首次接入<b>当日截面</b>字段
+（而非历史累计），检验能否跳出「量价反转」这一个维度。回补 668 个交易日 / 361 万 (日,股) / <b>0 失败</b>。</p>
+<table>
+<thead><tr><th>接口</th><th>字段</th><th>处理</th></tr></thead>
+<tbody>
+<tr><td><code>cyq_perf</code></td><td>winner_rate、cost_15/50/85pct</td><td>成本位按当日收盘价归一化成偏离才有横截面可比性</td></tr>
+<tr><td><code>moneyflow</code></td><td>net_mf_amount、大单净额</td><td>按当日成交额归一化</td></tr>
+<tr><td><code>ths_hot</code></td><td>rank（热股约 99 只/日）</td><td>未上榜记 100 + 0/1 标志</td></tr>
+<tr><td><code>daily_basic</code></td><td>turnover_rate_f、pe_ttm、pb</td><td>自由流通换手比总换手更真实</td></tr>
+</tbody></table>
+
+<h3>7.1 因子初筛：方向全对，t 值比量价因子还高</h3>
+<table>
+<thead><tr><th>因子</th><th>IC</th><th>t</th><th>低桶</th><th>高桶</th><th>价差(pp)</th><th>解读</th></tr></thead>
+<tbody>
+<tr><td><b>hot_rank</b>（未上榜=100）</td><td class="pos"><b>+0.099</b></td><td class="pos">+11.26</td><td>−5.06%</td><td>−2.39%</td><td class="pos">+2.66</td><td><b>上热榜 = 未来跑输 3.3pp</b></td></tr>
+<tr><td><b>tor_free</b>（自由流通换手）</td><td class="neg">−0.122</td><td class="neg">−21.65</td><td>+0.89%</td><td>−1.44%</td><td class="neg">−2.33</td><td>最强的「过热」代理</td></tr>
+<tr><td>pb</td><td class="neg">−0.065</td><td class="neg">−11.39</td><td>+0.52%</td><td>−0.75%</td><td class="neg">−1.26</td><td>低估值占优</td></tr>
+<tr><td>cost15_dev</td><td class="pos">+0.045</td><td class="pos">+7.88</td><td>−0.35%</td><td>+0.31%</td><td class="pos">+0.65</td><td>现价离底部筹码远</td></tr>
+<tr><td>cost50_dev</td><td class="pos">+0.037</td><td class="pos">+6.60</td><td>−0.43%</td><td>+0.46%</td><td class="pos">+0.89</td><td>平均成本位</td></tr>
+<tr><td><b>cost85_dev</b></td><td class="pos">+0.031</td><td class="pos">+5.55</td><td>−0.55%</td><td>+0.38%</td><td class="pos">+0.93</td><td><b>上方套牢盘薄→阻力小</b></td></tr>
+<tr><td>win_rate（获利盘）</td><td class="neg">−0.038</td><td class="neg">−6.73</td><td>+0.10%</td><td>−0.37%</td><td class="neg">−0.46</td><td>获利盘低更好（符合低吸）</td></tr>
+<tr><td>mf_net_ratio</td><td>+0.010</td><td>+1.73</td><td>—</td><td>—</td><td>+0.17</td><td class="mut">资金流基本无用</td></tr>
+<tr><td>mf_lg_ratio</td><td>+0.010</td><td>+1.79</td><td>—</td><td>—</td><td>+0.21</td><td class="mut">同上</td></tr>
+</tbody></table>
+<p><b>方向全部符合「低吸」的经济逻辑</b>（不追热、不追换手、上方套牢少、估值低），
+<code>hot_rank</code>/<code>tor_free</code> 的 t 值（11.3 / 21.7）比<b>任何量价因子</b>都高。</p>
+
+<h3>7.2 但组合层没有一个能超过已放弃的 <code>calm</code></h3>
+<table>
+<thead><tr><th>组合（组内取 1 只，持有 60 日）</th><th>IS Δgeo</th><th>OOS Δgeo</th><th>判定</th></tr></thead>
+<tbody>
+<tr><td><code>calm</code>（已判不可分辨）</td><td>+1.329</td><td>+1.660</td><td class="mut">基准线</td></tr>
+<tr><td><code>calm_hot_chips</code></td><td>+1.333</td><td class="pos">+1.775</td><td>高 0.115pp，可忽略</td></tr>
+<tr><td><code>chips</code>（纯筹码）</td><td>+0.760</td><td>+1.590</td><td class="neg">弱于 calm</td></tr>
+<tr><td><code>anti_hot</code>（纯热榜）</td><td class="neg"><b>−0.804</b></td><td>+0.331</td><td class="neg"><b>IS 为负 ⇒ 时变，不可用</b></td></tr>
+</tbody></table>
+<p><code>anti_hot</code> 的全样本 IC 是 +0.099（最强），但组合选择在 IS 段<b>为负</b> ——
+热榜效应集中在 2025H2 之后，属<b>时变信号</b>。<b>IC 显著 ≠ 可交易。</b></p>
+
+<h3>7.3 挂单口径复核（唯一该看的那个口径）</h3>
+<table>
+<thead><tr><th></th><th>单笔均值</th><th>组合收益</th></tr></thead>
+<tbody>
+<tr><td>随机 20 个实现</td><td>7.188%（σ 1.405）</td><td>中位 40.33% / 均值 45.86%（σ 17.95）</td></tr>
+<tr><td><b><code>chips</code></b>（确定性，无随机性）</td><td><b>7.700%</b></td><td><b>51.75%</b></td></tr>
+<tr><td>差异</td><td>+0.512pp = <b>0.36σ</b></td><td>+5.9pp = <b>0.33σ</b></td></tr>
+</tbody></table>
+<p>⇒ <b>仍不可分辨。</b>与 <code>calm</code> 的结论完全一致：
+<b>T+1 口径有效的因子，接到挂单+ATR 几何后增量消失。</b></p>
+
+<h2>8. 分离实验：ATR 止盈 vs 固定百分比 vs 半仓保留</h2>
+<p>上一节把「因子失效」归因于<b>几何</b>（ATR 归一化 + <code>tp1_full</code> 截断右尾）。
+这一节把两个效应拆开验：全部固定 <b>止损 12×ATR（线上值）</b>、挂单池 1、每题材持 1、120 日兜底、20 个随机实现。</p>
+<table>
+<thead><tr><th>配置</th><th>单笔均值</th><th>组合收益中位</th><th>收益均值</th><th>收益σ</th><th>回撤中位</th><th>vs A 的 t（单笔）</th></tr></thead>
+<tbody>
+<tr><td><b>A 基线：6×ATR 止盈·全清</b></td><td>7.188%</td><td>40.33%</td><td>45.86%</td><td>17.95</td><td>25.75%</td><td>—</td></tr>
+<tr><td>B 固定 <b>15%</b>·全清</td><td>4.323%</td><td>26.52%</td><td>28.69%</td><td>11.43</td><td>25.02%</td><td class="neg"><b>−8.2（显著更差）</b></td></tr>
+<tr><td>B 固定 <b>22%</b>·全清</td><td>6.852%</td><td class="pos"><b>47.41%</b></td><td>47.36%</td><td>16.45</td><td class="pos"><b>24.32%</b></td><td>−0.8（不可分辨）</td></tr>
+<tr><td>B 固定 <b>30%</b>·全清</td><td><b>7.504%</b></td><td>41.27%</td><td>41.28%</td><td>14.04</td><td>24.70%</td><td>+0.8（不可分辨）</td></tr>
+<tr><td>C 6×ATR·<b>触及卖一半，余仓持到 120 日</b></td><td>15.500%*</td><td class="neg"><b>22.36%</b></td><td>29.16%</td><td>15.05</td><td>25.54%</td><td>口径不同</td></tr>
+</tbody></table>
+<p class="legend">* C 的单笔均值<b>不可与其它行直接比</b>：一笔交易被拆成「半仓止盈」+「余仓离场」两笔，
+前一笔必然盈利 ⇒ 均值虚高。<b>只看组合收益。</b></p>
+
+<h3>8.1 ATR 归一化不是原因 —— 假设被否</h3>
+<p>固定 22%（≈ 6×ATR 的中位幅度）与 ATR 口径<b>完全不可分辨</b>（Δ −0.34pp，t=−0.8）；固定 30% 也是（+0.32pp，t=+0.8）。
+<b>换成固定百分比止盈，组合层没有任何改善。</b></p>
+<p>更进一步：把 <code>chips</code> 选股器放到「+30% 固定止盈」口径下重测——</p>
+<table>
+<thead><tr><th></th><th>单笔均值</th><th>组合收益</th><th>交易数 / 均持</th></tr></thead>
+<tbody>
+<tr><td>随机 20 个实现（30% 口径）</td><td>7.414%（σ 1.420）</td><td>中位 43.73% / 均值 40.35%</td><td>— / 80~84 日</td></tr>
+<tr><td><b><code>chips</code></b>（30% 口径）</td><td class="neg"><b>6.176%</b></td><td class="neg"><b>26.44%</b></td><td>142 / 80.4 日</td></tr>
+</tbody></table>
+<p>⇒ <b>放宽止盈之后 chips 反而更差</b>（单笔 −1.24pp，约 −0.87σ）。
+<b>「几何压小了因子」这个假设彻底不成立。</b>因子在挂单口径失效，与止盈怎么定无关。</p>
+
+<h3>8.2 「卖一半让利润奔跑」是显著负贡献（t=−3.43）</h3>
+<p>C 的组合收益中位 <b>22.36%</b>，比 A 低 <b>17.97pp</b>（SE 5.24 ⇒ t=−3.43）。
+机制<b>不是止盈，而是仓位名额</b>：半仓止盈后剩余半仓继续占用 <code>max_pos</code> 的一个坑，
+于是少开新仓。在「每题材持 1 只、总仓 20」的约束下，把资金锁在一只<b>已经涨过 22%</b> 的票上，
+机会成本高于它后续上涨空间。</p>
+<div class="quote">
+这条与 §2.8(1)「换手率是成本主因」方向相反、机制一致：
+<b>这套系统的收益来自「不断换到新的启动题材」，而不是「让赢家跑」。</b>
+半仓同时做错两件事 —— 降低周转率 + 保留已实现涨幅后的低赔率仓位。
+</div>
+
+<h3>8.3 所以瓶颈在容量层，不在几何</h3>
+<p>三个几何（6ATR / 固定22% / 固定30%）在组合层<b>全部不可分辨</b> ⇒ 离场几何不是瓶颈。
+真正显著的两个方向只有：<b>止损宽度</b>（§6.1，已采纳 12×ATR）与
+<b>周转率 × 仓位占用</b>（C 的负结果反证）。</p>
+<p><code>B22</code> 的组合中位 47.41% 比 A 高 7.08pp，看似最好 —— 但 σ 16.45/17.95、SE≈5.44 ⇒
+<b>t=1.30，不显著</b>，且单笔均值还略低。按「无证据 ≡ no-go」<b>不上线</b>。</p>
+
+<h2>9. 选股推荐的两个空白：候选池门槛 & 题材层</h2>
+<p>前面 8 节全部在回答「<b>题材内选哪只</b>」。但「选股推荐」还有两个从没用分布法测过的上游环节。</p>
+
+<h3>9.1 候选池 7 条硬门槛的逐条 ablation</h3>
+<p>这 7 条 2026-09 定稿，此前只用「7 条 vs 3 条」的<b>单点</b>比过（§2.4）。做法：逐条设为最宽松（=去掉），12 个随机实现。</p>
+<table>
+<thead><tr><th>去掉哪条</th><th>单笔均值</th><th>Δ(pp)</th><th>收益中位</th><th>候选池（个）</th></tr></thead>
+<tbody>
+<tr><td>—— 基线 7 条全开</td><td>7.375%</td><td>—</td><td>42.66%</td><td>62,750</td></tr>
+<tr><td>换手 2~15%</td><td class="neg"><b>5.857%</b></td><td class="neg"><b>−1.52</b></td><td class="neg">31.94%</td><td>87,711</td></tr>
+<tr><td>涨幅 −1~7%</td><td>6.563%</td><td class="neg">−0.81</td><td>42.91%</td><td>79,514</td></tr>
+<tr><td>放量 1.2×</td><td>7.112%</td><td class="neg">−0.26</td><td>37.12%</td><td>125,100</td></tr>
+<tr><td>成交额 ≥2 亿</td><td>7.220%</td><td>−0.16</td><td class="pos"><b>53.87%</b></td><td>82,195</td></tr>
+<tr><td>流通 ≥30 亿</td><td>7.424%</td><td class="pos">+0.05</td><td class="pos"><b>53.65%</b></td><td>65,185</td></tr>
+<tr><td><b>距 MA20 ≥−3%</b></td><td class="pos"><b>7.602%</b></td><td class="pos">+0.23</td><td class="pos"><b>54.42%</b></td><td>68,256</td></tr>
+</tbody></table>
+<p>Δ 的标准误约 <b>0.58pp</b>。读法：</p>
+<ul>
+  <li><b>「换手 2~15%」是唯一显著必要的</b>（−1.52pp，t≈−2.6）。</li>
+  <li>「涨幅 −1~7%」方向有用但不显著（−0.81，t≈−1.4）。</li>
+  <li><b>「流通 ≥30 亿」「成交额 ≥2 亿」「距 MA20 ≥−3%」三条：去掉后单笔不降、组合中位反而更高
+      （+11~12pp），候选池分别扩 4% / 31% / 9%</b> —— 在砍机会而没有可证实的贡献。</li>
+</ul>
+<div class="quote">
+<b>可落地的低风险改动</b>：把这三条从「硬门槛」降为「排序偏好」，推荐数量立刻 +4%~31%，
+而单笔期望不下降。<b>这是配置层面的改进（收益不变、机会变多），不是收益层面的</b> —— 别把它当 alpha。
+</div>
+
+<h3>9.2 题材层：6,222 个题材日的跨题材分析</h3>
+<p><code>theme_lim</code>（当日涨停家数）/ <code>breadth</code>（上涨占比）在组内是<b>常量</b> ⇒ 组内 IC 恒为 0、
+在因子研究里被静默跳过。它们回答的是另一个问题：<b>同一天 5 个题材启动，先买哪个？</b></p>
+<table>
+<thead><tr><th>当日涨停家数</th><th>组数</th><th>均值</th><th>几何</th><th>中位</th><th>胜率</th></tr></thead>
+<tbody>
+<tr><td><b>3–5 家</b></td><td>3,851</td><td class="pos"><b>+1.06%</b></td><td>−0.44%</td><td>−1.59%</td><td class="pos"><b>45.5%</b></td></tr>
+<tr><td>5–8 家</td><td>1,712</td><td>−0.66%</td><td>−1.81%</td><td>−1.96%</td><td>43.1%</td></tr>
+<tr><td>8–12 家</td><td>459</td><td>−1.30%</td><td>−2.31%</td><td>−2.82%</td><td>38.8%</td></tr>
+<tr><td><b>12–20 家</b></td><td>152</td><td class="neg"><b>−2.66%</b></td><td>−3.27%</td><td>−4.10%</td><td class="neg"><b>38.2%</b></td></tr>
+</tbody></table>
+<p><b>单调下降</b>：涨停越多 → 后续越差。<br>
+而 <b>breadth ≥ 0.75</b>（题材内 3/4 上涨）是唯一几何为正的一组：均值 +1.57%、几何 +0.27%、胜率 47.0%。<br>
+⇒ 两个信号方向相反但互补：<b>涨停家数高 = 情绪亢奋 → 差</b>；<b>上涨占比高 = 健康扩散 → 好</b>。
+线上 <code>resolve_themes</code> 对两者<b>都没有任何偏好</b>。</p>
+
+<h3>9.3 ★★ 但接进挂单口径，题材层信号同样反转</h3>
+<table>
+<thead><tr><th>配置</th><th>单笔均值</th><th>Δ(pp)</th><th>收益中位</th><th>回撤中位</th></tr></thead>
+<tbody>
+<tr><td><b>不设限（线上现状）</b></td><td><b>7.375%</b></td><td>—</td><td><b>42.66%</b></td><td>25.40%</td></tr>
+<tr><td>只买 ≤8 家涨停的题材</td><td class="neg">6.620%</td><td class="neg"><b>−0.76</b></td><td class="neg">33.94%</td><td>25.62%</td></tr>
+<tr><td>只买 ≤5 家涨停的题材</td><td class="neg">6.551%</td><td class="neg"><b>−0.82</b></td><td class="neg">36.41%</td><td>27.82%</td></tr>
+</tbody></table>
+<p><b>跨题材表说「刚启动更好」，挂单回测说「限制它更差」。</b>（Δ 的 SE≈0.6pp ⇒ 约 −1.3σ，方向明确但不显著。）</p>
+<p>不是矛盾，是<b>口径差</b>：跨题材表用「T+1 开盘买入 + 固定持有 60 日」，挂单回测用「买区限价成交 + 6×ATR 止盈全清」。
+在挂单口径下，<b>能成交的票是「跌回买区」的票</b>，它赚的是「这次回踩会不会反弹」，不是「未来 60 日的漂移」。</p>
+<div class="quote">
+至此 —— <b>29 个股因子 + 题材层闸门 + 三档止盈几何，在同一件事上全部失败</b>：
+凡是「T+1 固定持有」口径下有效的信号，接到「挂单 + ATR 几何」后都不成立。
+这已经不是「某个因子不行」，而是<b>目标函数选错了</b>。
+</div>
+
+<h3>9.4 由此得到的方向：改标签，不是加因子</h3>
+<p>「选股」在这套系统里的正确目标不是 <code>max E[未来 N 日收益]</code>，而是
+<b><code>max P(挂单成交 ∧ 成交后触及止盈)</code></b> —— 即「回踩买入 → 反弹」这一<b>事件</b>。
+要优化它，必须先构造对应标签（成交率 × 反弹幅度），再找特征。
+<b>在这之前，任何「预测涨跌」的因子都不该再测。</b></p>
+
+<h2>10. ★★ 换标签：从「预测收益」到「挂单成交 × 反弹」</h2>
+<p>§9 的结论是 29 个因子在 <code>fwd_ret</code> 下全灭。但这不是「因子不行」，是<b>标签测的不是系统在做的事</b>：</p>
+<table>
+<thead><tr><th></th><th>旧标签 <code>fwd_ret</code></th><th>新标签（事件）</th></tr></thead>
+<tbody>
+<tr><td>进场</td><td>T+1 <b>开盘市价</b>，必成交</td><td>买区上沿<b>挂限价</b>，<b>可能挂不到</b></td></tr>
+<tr><td>离场</td><td>固定持有 N 日收盘卖</td><td>6×ATR 止盈 / 12×ATR 止损 / 120 日兜底</td></tr>
+<tr><td>赚什么</td><td>未来 N 日的<b>漂移</b></td><td>这次<b>回踩后会不会反弹</b></td></tr>
+</tbody></table>
+<p>新标签直接用 <code>backtest_orderflow.sim_trade</code>（与线上<b>同源</b>）逐笔模拟，
+拆成 <code>filled</code>（是否成交）/ <code>ret</code>（每挂一单期望，未成交记 0）/ <code>ret_filled</code>（成交后收益）三个分量。</p>
+<p><b>全样本基准：每挂一单期望 +1.13% · 成交率 66.9% · 成交后均值 +1.69%</b>
+（与 §2.7「扣成本后 B2 +0.057%」同量级，口径自洽）。</p>
+
+<h3>10.1 ★★ 同一个因子，换标签后从「无效」变成全项目最大价差</h3>
+<table>
+<thead><tr><th>因子</th><th>低桶</th><th>高桶</th><th>Δret(pp)</th><th>Δ成交率(pp)</th><th>旧口径 Δret</th></tr></thead>
+<tbody>
+<tr><td><b><code>lnamt20</code>（20 日均成交额）</b></td><td class="pos"><b>+3.28%</b></td><td class="neg">−1.00%</td><td class="neg"><b>−4.28</b></td><td>−4.3</td><td class="mut">−0.30</td></tr>
+<tr><td><b><code>lncirc</code>（流通市值）</b></td><td class="pos"><b>+3.18%</b></td><td class="neg">−0.96%</td><td class="neg"><b>−4.14</b></td><td>−3.5</td><td class="mut">−0.41</td></tr>
+<tr><td><code>lnprice</code>（股价）</td><td>+2.50%</td><td>−0.18%</td><td>−2.68</td><td>−1.9</td><td class="mut">−0.65</td></tr>
+<tr><td><code>vol20</code></td><td>+2.12%</td><td>+0.33%</td><td>−1.80</td><td>−4.2</td><td class="mut">−0.36</td></tr>
+<tr><td><code>atr_pct</code></td><td>+1.80%</td><td>+0.21%</td><td>−1.59</td><td>−2.3</td><td class="mut">−0.21</td></tr>
+<tr><td><code>breadth</code>（题材上涨占比）</td><td>+0.61%</td><td class="pos">+1.77%</td><td class="pos">+1.16</td><td>−7.7</td><td class="mut">组内常量</td></tr>
+</tbody></table>
+<p><b><code>lnamt20</code> 在新口径下 Δret = −4.28pp，旧口径只有 −0.30pp —— 差 14 倍。</b>
+方向也符合直觉：<b>成交额/流通盘偏小的票，在「挂单 + 宽止损」几何下期望更高</b>
+（弹性大、买区更容易被回踩触发）。</p>
+
+<h3>10.2 ★ 组合层：唯一落在随机分布之外的选股因子</h3>
+<table>
+<thead><tr><th></th><th>单笔均值</th><th>组合收益</th><th>回撤</th><th>交易数</th></tr></thead>
+<tbody>
+<tr><td>随机 20 个实现（中位 / 区间）</td><td>6.414%（σ 1.308）</td><td>38.09% / <b>14.87% ~ 71.82%</b></td><td>—</td><td>—</td></tr>
+<tr><td><b><code>small</code>（成交额+流通盘双低）</b></td><td class="pos"><b>+10.072%</b></td><td class="pos"><b>+108.48%</b></td><td class="pos">23.50%</td><td>175</td></tr>
+</tbody></table>
+<p><b>IS / OOS 分段（同样用 20 个随机实现作对照）</b>：</p>
+<table>
+<thead><tr><th>段</th><th><code>small</code> 单笔</th><th>随机单笔（σ）</th><th>t</th><th><code>small</code> 收益</th><th>随机收益中位 / 区间</th></tr></thead>
+<tbody>
+<tr><td>IS 2024-01~2025-08</td><td class="pos"><b>+12.554%</b></td><td>9.345（1.281）</td><td class="pos"><b>+11.2</b></td><td class="pos"><b>+82.38%</b></td><td>48.81% / 33.31~69.70</td></tr>
+<tr><td>OOS 2025-08~2026-10</td><td class="pos"><b>+5.012%</b></td><td>3.018（2.583）</td><td class="pos"><b>+3.45</b></td><td class="neg"><b>−1.89%</b></td><td>−10.79% / −20.23~4.36</td></tr>
+<tr><td>全窗口</td><td>+10.072%</td><td>6.414（1.308）</td><td>+12.5</td><td>+108.48%</td><td>38.09% / 14.87~71.82</td></tr>
+</tbody></table>
+<p><b>单笔均值两段都显著</b>（IS t=+11.2、OOS t=+3.45）—— 这是本项目<b>第一个通过 IS/OOS 双检验的选股因子</b>。</p>
+<div class="quote">
+<b>但请看组合收益那两列：</b>IS 段 +82.38% 超出分布 max（69.70），
+而 <b>OOS 段仍是 −1.89%（亏钱）</b>，只是比随机的 −10.79% 少亏 9pp。
+⇒ <b><code>small</code> 改善的是「相对表现」，不是「绝对盈利」</b>；
+全窗口 +108.48% 主要由 IS 段贡献，<b>不要当成年化预期</b>。
+</div>
+
+<h3>10.3 ⚠️ 三条必须一起报的代价</h3>
+<ol>
+  <li><b>容量</b>：项目原测容量上界 ≈ <b>¥1,546 万</b>。选「成交额偏小」的票会把容量<b>进一步压低</b>
+      —— 这是用容量换收益，不是白拿。实盘前必须跑 <code>scripts/analyze_capacity.py</code>。</li>
+  <li><b><code>small</code> 是确定性 selector，没有自己的分布</b>：上面比的是「一个点 vs 20 个随机实现的分布」，
+      严格说不是同分布假设检验；但落点已在 max 之外，方向可采信。</li>
+  <li><b>样本期含一轮显著上涨</b>（上证 +29.31%）。小盘低流动性在下跌市的表现<b>未验证</b>。</li>
+</ol>
+
+<h2>10.4 容量测试与上线</h2>
+<p><code>small</code> 选的是候选池里成交额偏低的一档，必须先回答「多大资金就不行了」。</p>
+<table>
+<thead><tr><th></th><th>中位 ADV</th><th>p10</th><th>p90</th><th>样本</th></tr></thead>
+<tbody>
+<tr><td>候选池全部（la_check 通过）</td><td><b>3.10 亿</b></td><td>1.25 亿</td><td>13.46 亿</td><td>62,750</td></tr>
+<tr><td><b><code>small</code> 选中</b></td><td><b>1.47 亿</b></td><td>0.83 亿</td><td>3.11 亿</td><td>7,363</td></tr>
+</tbody></table>
+<p>ADV 比 = <b>0.48x</b> ⇒ 按比例律，盈亏平衡规模 ≈ 8,919 万 × 0.48 ≈ <b>4,242 万</b>。
+<b>对 100~500 万的个人账户不构成约束</b>；资金 ≥3,000 万时不宜全仓用 <code>small</code>。</p>
+
+<table>
+<thead><tr><th>判据</th><th>结果</th><th>结论</th></tr></thead>
+<tbody>
+<tr><td>IS 单笔显著性</td><td>+12.554% vs 9.345%（t=+11.2）</td><td class="pos">✅ 通过</td></tr>
+<tr><td>OOS 单笔显著性</td><td>+5.012% vs 3.018%（t=+3.45）</td><td class="pos">✅ 通过</td></tr>
+<tr><td>容量（个人资金）</td><td>≈4,242 万</td><td class="pos">✅ 通过</td></tr>
+<tr><td>OOS <b>组合收益</b></td><td class="neg">−1.89%（随机 −10.79%）</td><td class="neg">⚠️ 仍亏钱，只是少亏 9pp</td></tr>
+</tbody></table>
+<div class="quote">
+<b>上线判断：选股层可以上 <code>small</code>，但它不改变「该不该买」。</b>
+OOS 段整策略（含随机取票）都是亏的，它只是把 −10.8% 变成 −1.9%。
+<b>环境/仓位开关比选股更重要</b> —— 这部分按用户要求由其自行安排。
+</div>
+
+<h3>10.5 ★★ 上线时踩到两个「不报错、只给错结果」的 bug</h3>
+<p>切换 <code>SELECT_MODE = SELECTOR_SMALL</code> 后做端到端验证，发现取票并没有按 small 排序。
+两个 bug 叠加，<b>都不抛异常</b>：</p>
+<table>
+<thead><tr><th>#</th><th>bug</th><th>表现</th><th>修法</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>线上 <code>cands</code> 只带 <code>vol20</code>/<code>bias20</code>，缺 <code>lnamt20</code>/<code>lncirc</code></td>
+    <td>特征全 None ⇒ <b>静默退回随机抽样</b>，但 <code>selection</code> 仍写 "small"</td>
+    <td>候选补两列</td></tr>
+<tr><td>2</td><td>所有 <code>*_select</code> 在「池 ≤ k」时直接返回 <b>按 code 排序</b>的全集</td>
+    <td>下游按 <code>sel_rank=0</code> 取票 ⇒ 取到<b>代码最小</b>的那只，不是最优的</td>
+    <td>删除该分支，统一排序后截断</td></tr>
+</tbody></table>
+<p><b>修复后实测（20261020）</b>：</p>
+<table>
+<thead><tr><th>题材</th><th>合格数</th><th>rank 0（最优）</th><th>rank 1</th><th>rank 2</th></tr></thead>
+<tbody>
+<tr><td>低空经济</td><td>6</td><td class="pos"><b>麦迪科技</b>（3.58 亿 / 61.6 亿）</td><td>海能达（2.65 / 102.7）</td><td>天汽模（7.12 / 64.1）</td></tr>
+<tr><td>东数西算</td><td>3</td><td class="pos"><b>白云电器</b>（5.31 / 66.4，两项都最小）</td><td>太极股份（5.7 / 82.9）</td><td>能科科技（8.58 / 99.3）</td></tr>
+</tbody></table>
+<div class="quote">
+这类错误的共同特征：<b>配置生效了、日志也写了、产物也生成了，但特征没接上 / 顺序退化</b>。
+它们不会让任何闸门变红 —— 只有「拿真实数据跑一遍、人眼看结果是否合理」才能发现。
+已加 4 条断言（selftest 1004 项）看管。
+</div>
+
+<h2>10.6 ★ 上线版本的成绩单（含胜率）</h2>
+<p>当前线上：<code>SELECT_MODE = SELECTOR_SMALL</code>，几何 6×ATR 止盈 / 12×ATR 止损 / 120 日兜底、
+挂单池 1 只/题材、每题材持 1 只、等权。</p>
+<table>
+<thead><tr><th>段</th><th>收益</th><th>CAGR</th><th>最大回撤</th><th>笔数</th><th>胜率</th><th>单笔均</th><th>单笔几何</th><th>中位</th><th>均持</th></tr></thead>
+<tbody>
+<tr><td>IS 2024-01~2025-08</td><td class="pos"><b>+82.38%</b></td><td class="pos">+44.28%</td><td>23.50%</td><td>104</td><td class="pos"><b>74.0%</b></td><td>+12.554%</td><td>+10.578%</td><td>+18.200%</td><td>59.7 日</td></tr>
+<tr><td>OOS 2025-08~2026-10</td><td class="neg"><b>−1.89%</b></td><td class="neg">−1.72%</td><td>27.35%</td><td>46</td><td class="neg"><b>58.7%</b></td><td>+5.012%</td><td>+2.783%</td><td>+15.396%</td><td>66.5 日</td></tr>
+<tr><td><b>全窗口 2024-01~2026-10</b></td><td class="pos"><b>+108.48%</b></td><td class="pos"><b>+30.78%</b></td><td>23.50%</td><td>175</td><td class="pos"><b>70.9%</b></td><td>+10.072%</td><td>+8.033%</td><td>+16.844%</td><td>65.7 日</td></tr>
+</tbody></table>
+<p>对照：上证买入持有 <b>+29.31%</b>（回撤 14.73%）；随机取票 20 个实现中位 <b>+38.09%</b>（14.87~71.82）。</p>
+<div class="quote">
+<b>三条必须一起看：</b><br>
+① 全窗口 +108.48% / 胜率 70.9% 是<b>名义值</b>，含成分股前视偏差，<b>不可当作实盘预期</b>；<br>
+② <b>OOS −1.89%、胜率掉到 58.7%</b> —— 策略在 2025H2 后整体转负（随机 −10.79%），
+<code>small</code> 只做到「少亏 9pp」。这是<b>环境变差</b>，不是因子失效；<br>
+③ 175 笔的胜率标准误 ≈3.4pp ⇒ 70.9% 的 95% 区间约 <b>[64%, 78%]</b>。
+</div>
+
+<h3>10.7 「继续找因子」的否定结果 —— 第 5 次同一模式</h3>
+<p>用事件标签重扫全表后，逐笔价差为正的还有 <code>pos60</code>（60 日位置，低桶 +0.91% → 高桶 +1.86%）。
+接进 selector 实测：</p>
+<table>
+<thead><tr><th>取票方式</th><th>收益</th><th>CAGR</th><th>回撤</th><th>笔数</th><th>胜率</th><th>单笔均</th><th>vs <code>small</code></th></tr></thead>
+<tbody>
+<tr><td><b><code>small</code>（当前线上）</b></td><td class="pos"><b>+108.48%</b></td><td>+30.78%</td><td>23.50%</td><td>175</td><td class="pos"><b>70.9%</b></td><td><b>+10.072%</b></td><td>—</td></tr>
+<tr><td><code>highpos</code>（纯 60 日位置）</td><td class="neg">+33.56%</td><td>+11.15%</td><td>27.97%</td><td>153</td><td>64.1%</td><td>+6.660%</td><td class="neg"><b>−74.9pp</b></td></tr>
+<tr><td><code>small_pos</code>（small 0.6 + pos60 0.4）</td><td class="neg">+67.93%</td><td>+20.85%</td><td>25.04%</td><td>169</td><td>63.9%</td><td>+8.621%</td><td class="neg"><b>−40.6pp</b></td></tr>
+</tbody></table>
+<p><b><code>pos60</code> 在逐笔口径 +0.95pp，组合层却把 <code>small</code> 从 +108% 拉低到 +68%。</b>
+<code>highpos</code> 单独用（+33.56%）甚至低于随机中位（+38.09%）。</p>
+<div class="quote">
+<b>第 5 次同一模式：逐笔价差为正 ≠ 组合收益变好。</b>
+因为组合每题材只取 1 只，任何「与 <code>small</code> 不完全一致的排序」都会<b>稀释</b>它的优势，
+而自身优势又不足以补偿。
+⇒ <b><code>small</code> 保持不动，不要复合。</b>除非找到与它相关性极低、且逐笔价差 &gt;3pp 的因子。
+</div>
+
+<h3>10.8 <code>pos60</code> 的符号反转（值得单独记）</h3>
+<table>
+<thead><tr><th>口径</th><th><code>pos60</code> 方向</th><th>低桶 → 高桶</th></tr></thead>
+<tbody>
+<tr><td><code>fwd_ret</code>（T+1 开盘 + 固定持有）</td><td class="neg">负向（追高差）</td><td>见 §2 表</td></tr>
+<tr><td><b>事件标签</b>（挂单成交 × 反弹）</td><td class="pos">正向</td><td>+0.91% → <b>+1.86%</b></td></tr>
+</tbody></table>
+<p>解释：挂单口径赚的是「回踩后反弹」。接近 60 日高点的强势票，回踩买区通常是<b>强势中的回调</b>，
+反弹概率高于「下跌趋势里的反弹」。<b>同一个量，两个标签给出相反的操作含义。</b></p>
+
+<h2>11. 下一步应按此优先级做</h2>
+<ol>
+  <li>✅ <b>已完成</b>：分布法重测（§6）、12×ATR 重标定（§6.2）、Tushare 新维度（§7）、
+      分离实验（§8）、门槛与题材层（§9）、换标签 + <code>small</code>（§10）、
+      容量测试 4,242 万（§10.4）、上线验证与两个 bug 修复（§10.5）、
+      成绩单（§10.6）、继续找因子的否定结果（§10.7）。</li>
+  <li><b>上线后前 20 个交易日做对照记录</b>（最优先）：用 <code>settle_live.py</code> 结算推荐与实际成交，
+      核对「推荐的确实是池里成交额最小的那只」。§10.5 两个 bug 都只有这样才能发现。</li>
+  <li><b>验证 `small` 在下跌市</b>：样本只含一轮上涨；OOS 已显示「少亏但没赚」，
+      需要一段真实下跌才能判断尾部风险（小盘低流动性的滑点/跌停锁死）。</li>
+  <li><b>不建议继续复合因子</b>（§10.7 已第 5 次否定）。若还要试，门槛应提高为：
+      <b>与 <code>small</code> 相关性极低 且 逐笔 Δret &gt;3pp</b>，
+      否则只会稀释。当前全表里没有满足的（次高的 <code>pos60</code> 只有 +0.95pp）。</li>
+  <li><b>真正还有空间的两块</b>：① 环境/仓位层（OOS 亏损的主要来源，由用户自行安排）；
+      ② PIT 成分（消除前视偏差，需付费源或自建快照，见 §8）。</li>
+</ol>
+
+<h2>12. 已知局限</h2>
+<ul>
+  <li>因子研究用的题材成分是 <code>portfolio_themes_40.pkl</code>（快照时点 2026-09-30，落后 20 天），
+      含<b>成分股前视偏差</b>；但同向偏差不改变「因子两段同号 / 反号」这类相对判断。</li>
+  <li>20 个实现的分布只能估计 σ，<b>无法刻画右尾</b>；+87.0% 落在 max 之外，恰好说明 20 个样本
+      不足以覆盖总体极值。要判「是否离群」需 ≥100 个实现。</li>
+  <li>T+1 与挂单两种口径的差异已定位到「ATR 归一化 + tp1_full」，但<b>未做分离实验</b>
+      （固定止盈百分比 vs ATR 止盈各跑一遍）来量化两者的贡献比例。</li>
+  <li>「每题材持 3 只」只跑了 10 个实现，<b>t=1.52 不显著</b>，不得作为上线依据，只能作为下一步假设。</li>
+  <li>本次未触及题材层（阶段闸门）、择时层、仓位分配层；这些维度可能比选股层更有空间，
+      但同样需要先用分布法重测。</li>
+  <li>IS/OOS 是**单次固定分割**（2024-01~2025-08 / 2025-08~2026-10），不是 walk-forward；
+      OOS 段策略本身为负（基线单笔 −1.9%），绝对水平不代表长期。</li>
+  <li>「无止损最好」只在含一轮上涨的样本上成立，不能外推到单边下跌市；12×ATR 是折中值。</li>
+  <li>挂单池扩容的机制（成交率 vs 逆向选择）未拆解；OOS 归零的成因未查明。</li>
+</ul>
+
+<footer>
+<p><b>数据来源</b>：Tushare Pro（<code>daily</code> / <code>daily_basic</code> / <code>limit_list_d</code> / <code>ths_member</code> / <code>index_daily</code> / <code>trade_cal</code>），经 <code>data/backtest/cache/</code> 本地缓存；重测数据见
+<code>artifacts/resweep_geom_n20.json</code>、<code>resweep_geom_n20_20240102_20250826.json</code>、
+<code>resweep_geom_n40_20250827.json</code>、<code>resweep_pool_n40.json</code>、<code>resweep_pool_regime_spread_n20.json</code>；
+新维度因子见 <code>factor_research_multi_alt.json</code>（<code>cyq_perf</code> / <code>moneyflow</code> / <code>ths_hot</code> / <code>daily_basic</code>）；
+因子研究读 <code>artifacts/factor_research_multi_multi.json</code>，分布研究读
+<code>artifacts/selector_seed_spread_n20.json</code> 与 <code>data/backtest/plangeom_20240102_20261009_pt3_pt3ht3.json</code>。
+所有数字均为本次现算，未从旧报告抄录。</p>
+<p><b>口径提示</b>：本文所有组合收益为「100 万起始、等权仓位、买区挂限价单、双边成本、T+1、一字板约束」下的结果，
+含成分股前视偏差，<b>不可当作实盘预期</b>。回测绝对收益只用于<b>相对比较</b>，且相对比较也须先过抽样噪声检验。</p>
+<p>风险提示：以上内容仅供研究参考，不构成投资建议。市场有风险，投资需谨慎。</p>
+</footer>
+
+</div>
+</body>
+</html>

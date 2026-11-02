@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>个股全景分析 · 20261029</title>
+<style>
+:root{--bg:#0f1216;--fg:#e8edf3;--mut:#93a1b0;--line:#26303c;--card:#171d24;
+--up:#ff5f5f;--dn:#2ecc71;--warn:#ffb454;--accent:#5aa9ff;--ok:#3ddc97;--bad:#ff6b6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+font:14px/1.68 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 70px}
+h1{font-size:23px;margin:0 0 6px;letter-spacing:.2px}
+h2{font-size:17px;margin:38px 0 12px;padding-left:10px;border-left:3px solid var(--accent)}
+h3{font-size:15px;margin:22px 0 8px;color:#cfdae6}
+h4{font-size:13.5px;margin:16px 0 6px;color:var(--mut);font-weight:600;letter-spacing:.3px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:20px}
+.hr{height:1px;background:var(--line);margin:30px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(164px,1fr));gap:11px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.k{color:var(--mut);font-size:11.5px;letter-spacing:.4px}
+.v{font-size:19px;font-weight:600;margin:3px 0 1px;font-variant-numeric:tabular-nums}
+.d{color:var(--mut);font-size:11.5px;line-height:1.5}
+table{width:100%;border-collapse:collapse;background:var(--card);
+border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);font-size:12.5px;
+font-variant-numeric:tabular-nums}
+th{background:#1d252e;color:var(--mut);font-weight:600;font-size:11.5px;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+tr:last-child td{border-bottom:none}
+.up{color:var(--up)}.dn{color:var(--dn)}.warn{color:var(--warn)}.mut{color:var(--mut)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.acc{color:var(--accent)}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;
+border:1px solid var(--line);color:var(--mut)}
+.pill.up{border-color:#5a2a2a;color:var(--up);background:#241416}
+.pill.dn{border-color:#1d4030;color:var(--dn);background:#132019}
+.note{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--warn);
+border-radius:8px;padding:10px 14px;margin:12px 0;font-size:12.5px;color:var(--mut)}
+.note b{color:var(--fg)}
+.note.ok{border-left-color:var(--ok)}
+.note.bad{border-left-color:var(--bad)}
+.note.acc{border-left-color:var(--accent)}
+.stock{border:1px solid var(--line);border-radius:14px;padding:18px 18px 6px;margin:26px 0;
+background:linear-gradient(180deg,#161c23 0%,#141a20 100%)}
+.stock h3{margin-top:0;font-size:18px;color:#fff}
+.tag{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:6px;
+background:#1d252e;color:var(--mut);border:1px solid var(--line);margin-right:6px}
+.foot{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);
+color:var(--mut);font-size:12px;line-height:1.8}
+code{background:#1d252e;padding:1px 5px;border-radius:4px;font-size:11.5px}
+.bar{height:6px;background:#1d252e;border-radius:3px;overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;border-radius:3px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+ul{margin:6px 0 12px;padding-left:20px}
+li{margin:3px 0;color:#c6d2de;font-size:13px}
+li b{color:#fff}
+.small{font-size:11.5px;color:var(--mut)}
+</style></head>
+<body><div class="wrap">
+
+<h1>个股全景分析报告 · 项目选股 × Tushare 基本面</h1>
+<div class="sub">
+基准日 <b>20261029</b> · 生成于 2026-10-30 09:10 ·
+数据源 <b>Tushare Pro</b>（行情 / 财务 / 资金 / 事件）+ 本项目 <code>engine.pick</code>（题材与价位）·
+标的 6 只
+</div>
+
+
+
+<div class="note bad"><b>结论</b>：本次没有标的同时满足四项硬条件（在买区内 / 不亏损 / 经营现金流为正 / PE 三年分位 &lt; 50）⇒ <b>本次不建议下单</b>，观望等回踩或等阶段切换。</div><table><thead><tr><th>标的</th><th>现价</th><th>买区（官方 T-1）</th><th>硬条件（A 可执行 / B 盈利 / C 现金 / D 估值）</th><th>结果</th></tr></thead><tbody><tr><td><b>峨眉山A</b> <span class='small'>000888.SZ</span></td><td>9.77</td><td>9.40~9.69</td><td><span class="pill" style="margin-right:3px;opacity:.45;border-color:#2a323c;color:#93a1b0">A✗</span><span class="pill" style="margin-right:3px;;border-color:#2b5b46;color:#3ddc97">B✓</span><span class="pill" style="margin-right:3px;;border-color:#2b5b46;color:#3ddc97">C✓</span><span class="pill" style="margin-right:3px;;border-color:#2b5b46;color:#3ddc97">D✓</span></td><td class='mut'>3/4</td></tr><tr><td><b>梦网科技</b> <span class='small'>002123.SZ</span></td><td>7.60</td><td>7.40~7.64</td><td><span class="pill" style="margin-right:3px;;border-color:#2b5b46;color:#3ddc97">A✓</span><span class="pill" style="margin-right:3px;opacity:.45;border-color:#2a323c;color:#93a1b0">B✗</span><span class="pill" style="margin-right:3px;opacity:.45;border-color:#2a323c;color:#93a1b0">C✗</span><span class="pill" style="margin-right:3px;opacity:.45;border-color:#2a323c;color:#93a1b0">D✗</span></td><td class='mut'>1/4</td></tr><tr><td><b>普天科技</b> <span class='small'>002544.SZ</span></td><td>15.02</td><td>14.36~14.94</td><td><span class="pill" style="margin-right:3px;opacity:.45;border-color:#2a323c;color:#93a1b0">A✗</span><span class="pill" style="margin-right:3px;;border-color:#2b5b46;color:#3ddc97">B✓</span><span class="pill" style="margin-right:3px;opacity:.45;border-color:#2a323c;color:#93a1b0">C✗</span><span class="pill" style="margin-right:3px;;border-color:#2b5b46;color:#3ddc97">D✓</span></td><td class='mut'>2/4</td></tr><tr><td><b>龙建股份</b> <span class='small'>600853.SH</span></td><td>3.65</td><td>3.45~3.60</td><td><span class="pill" style="margin-right:3px;opacity:.45;border-color:#2a323c;color:#93a1b0">A✗</span><span class="pill" style="margin-right:3px;;border-color:#2b5b46;color:#3ddc97">B✓</span><span class="pill" style="margin-right:3px;opacity:.45;border-color:#2a323c;color:#93a1b0">C✗</span><span class="pill" style="margin-right:3px;opacity:.45;border-color:#2a323c;color:#93a1b0">D✗</span></td><td class='mut'>1/4</td></tr><tr><td><b>大丰实业</b> <span class='small'>603081.SH</span></td><td>11.30</td><td>10.41~10.95</td><td><span class="pill" style="margin-right:3px;opacity:.45;border-color:#2a323c;color:#93a1b0">A✗</span><span class="pill" style="margin-right:3px;;border-color:#2b5b46;color:#3ddc97">B✓</span><span class="pill" style="margin-right:3px;opacity:.45;border-color:#2a323c;color:#93a1b0">C✗</span><span class="pill" style="margin-right:3px;opacity:.45;border-color:#2a323c;color:#93a1b0">D✗</span></td><td class='mut'>1/4</td></tr><tr><td><b>航天发展</b> <span class='small'>000547.SZ</span></td><td>12.90</td><td>11.75~11.87</td><td><span class="pill" style="margin-right:3px;opacity:.45;border-color:#2a323c;color:#93a1b0">A✗</span><span class="pill" style="margin-right:3px;opacity:.45;border-color:#2a323c;color:#93a1b0">B✗</span><span class="pill" style="margin-right:3px;opacity:.45;border-color:#2a323c;color:#93a1b0">C✗</span><span class="pill" style="margin-right:3px;opacity:.45;border-color:#2a323c;color:#93a1b0">D✗</span></td><td class='mut'>0/4</td></tr></tbody></table>
+
+<div class="note acc">
+<b>三句话把结论说清</b>：<br>
+① 系统本次在<b>官方收盘口径</b>下给出 6 只可下单标的（元宇宙·启动期 3 只、旅游概念·启动期 1 只、水利·发酵期 1 只、旅游概念/水利·启动期 1 只）。<br>
+② 加上 Tushare 基本面后，<b>只有 无 同时满足</b>
+「已在买区 / 不亏损 / 经营现金流为正 / PE 三年分位 &lt; 50」四个硬条件，
+其余 6 只各有一项到两项不达标（详见上方硬条件表）。<br>
+③ 但必须说清：<b>入选靠的是「题材阶段 + 量价 + 风险预算」，基本面没有参与选股</b>，
+它的作用是<b>判断该不该在这个价位接、用多大仓位</b>。
+</div>
+
+<h2>一、六只标的一览</h2>
+<table><thead><tr><th>标的</th><th>题材·阶段</th><th>收盘</th><th>当日</th>
+<th>PE(TTM)</th><th>PE 三年分位%</th><th>PB</th><th>ROE年化%</th><th>营收同比</th>
+<th>净利同比</th><th>市值(亿)</th><th>20日主力净额</th></tr></thead>
+<tbody><tr>
+<td><b>峨眉山A</b><br><span class="small">000888.SZ · 旅游景点</span></td>
+<td><span class="pill">旅游概念·启动期</span></td>
+<td>9.77</td>
+<td><span class="up">+2.63%</span></td>
+<td>23.26</td>
+<td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">8.5%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:8.5%;background:#5aa9ff;border-radius:3px"></span></span></span></td>
+<td>1.90</td>
+<td>10.40</td>
+<td><span class="dn">-9.09%</span></td>
+<td><span class="dn">-8.99%</span></td>
+<td>51.5</td>
+<td class="dn">-0.84亿</td>
+</tr><tr>
+<td><b>梦网科技</b><br><span class="small">002123.SZ · 互联网</span></td>
+<td><span class="pill">元宇宙·启动期</span></td>
+<td>7.60</td>
+<td><span class="up">+2.01%</span></td>
+<td>—</td>
+<td><span class="mut">—</span></td>
+<td>4.32</td>
+<td>-13.02</td>
+<td><span class="dn">-19.44%</span></td>
+<td><span class="dn">-149.76%</span></td>
+<td>61.2</td>
+<td class="dn">-0.21亿</td>
+</tr><tr>
+<td><b>普天科技</b><br><span class="small">002544.SZ · 通信设备</span></td>
+<td><span class="pill">水利·发酵期</span></td>
+<td>15.02</td>
+<td><span class="up">+0.74%</span></td>
+<td>485.25</td>
+<td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">48.3%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:48.3%;background:#ffb454;border-radius:3px"></span></span></span></td>
+<td>2.73</td>
+<td>0.48</td>
+<td><span class="dn">-6.28%</span></td>
+<td><span class="dn">-23.06%</span></td>
+<td>102.2</td>
+<td class="dn">-0.66亿</td>
+</tr><tr>
+<td><b>龙建股份</b><br><span class="small">600853.SH · 建筑工程</span></td>
+<td><span class="pill">旅游概念/水利·启动期</span></td>
+<td>3.65</td>
+<td><span class="up">+2.82%</span></td>
+<td>10.84</td>
+<td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">77.3%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:77.3%;background:#ff6b6b;border-radius:3px"></span></span></span></td>
+<td>0.99</td>
+<td>6.87</td>
+<td><span class="dn">-14.16%</span></td>
+<td><span class="dn">-18.52%</span></td>
+<td>37.0</td>
+<td class="dn">-1.86亿</td>
+</tr><tr>
+<td><b>大丰实业</b><br><span class="small">603081.SH · 专用机械</span></td>
+<td><span class="pill">元宇宙·启动期</span></td>
+<td>11.30</td>
+<td><span class="dn">-0.09%</span></td>
+<td>72.42</td>
+<td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">63.5%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:63.5%;background:#ffb454;border-radius:3px"></span></span></span></td>
+<td>1.48</td>
+<td>3.76</td>
+<td><span class="up">+20.20%</span></td>
+<td><span class="dn">-1.15%</span></td>
+<td>47.7</td>
+<td class="dn">-3.66亿</td>
+</tr><tr>
+<td><b>航天发展</b><br><span class="small">000547.SZ · 通信设备</span></td>
+<td><span class="pill">元宇宙·启动期</span></td>
+<td>12.90</td>
+<td><span class="up">+4.03%</span></td>
+<td>—</td>
+<td><span class="mut">—</span></td>
+<td>5.81</td>
+<td>-11.93</td>
+<td><span class="dn">-15.11%</span></td>
+<td><span class="up">+31.96%</span></td>
+<td>206.2</td>
+<td class="dn">-0.22亿</td>
+</tr></tbody></table>
+<div class="small" style="margin-top:8px">报告期：峨眉山A 2026 三季报；梦网科技 2026 三季报；普天科技 2026 三季报；龙建股份 2026 三季报；大丰实业 2026 三季报；航天发展 2026 三季报。
+同比口径为<b>报告期累计同比</b>（非单季）。PE 分位取近三年正 PE 样本，亏损期不参与。</div>
+
+<h2>二、项目选股结论（价位口径，来自 engine.pick）</h2>
+<table><thead><tr><th>标的</th><th>题材</th><th>阶段</th><th>买区</th>
+<th>止盈</th><th>止损</th><th>止损距离</th><th>止盈距离</th><th>盈亏比</th>
+<th>现价 vs 买区上沿</th><th>挂单价</th><th>目标权重</th></tr></thead>
+<tbody><tr>
+<td><b>峨眉山A</b><br><span class="small">000888.SZ</span></td>
+<td>旅游概念</td><td>启动期</td>
+<td>9.40 ~ 9.69</td>
+<td class="up">11.49</td>
+<td class="dn">5.66</td>
+<td>41.59%</td><td>18.58%</td><td>0.45</td>
+<td><span class="up">+0.83%</span></td>
+<td class="acc"><span class="mut">未挂单</span></td><td>—</td></tr><tr>
+<td><b>梦网科技</b><br><span class="small">002123.SZ</span></td>
+<td>元宇宙</td><td>启动期</td>
+<td>7.40 ~ 7.64</td>
+<td class="up">9.48</td>
+<td class="dn">3.60</td>
+<td>52.88%</td><td>24.08%</td><td>0.46</td>
+<td><span class="dn">-0.52%</span></td>
+<td class="acc"><span class="mut">未挂单</span></td><td>—</td></tr><tr>
+<td><b>普天科技</b><br><span class="small">002544.SZ</span></td>
+<td>水利</td><td>发酵期</td>
+<td>14.36 ~ 14.94</td>
+<td class="up">18.51</td>
+<td class="dn">6.93</td>
+<td>53.61%</td><td>23.90%</td><td>0.45</td>
+<td><span class="up">+0.54%</span></td>
+<td class="acc"><span class="mut">未挂单</span></td><td>—</td></tr><tr>
+<td><b>龙建股份</b><br><span class="small">600853.SH</span></td>
+<td>旅游概念/水利</td><td>启动期</td>
+<td>3.45 ~ 3.60</td>
+<td class="up">4.54</td>
+<td class="dn">1.50</td>
+<td>58.33%</td><td>26.11%</td><td>0.45</td>
+<td><span class="up">+1.39%</span></td>
+<td class="acc"><span class="mut">未挂单</span></td><td>—</td></tr><tr>
+<td><b>大丰实业</b><br><span class="small">603081.SH</span></td>
+<td>元宇宙</td><td>启动期</td>
+<td>10.41 ~ 10.95</td>
+<td class="up">14.30</td>
+<td class="dn">3.43</td>
+<td>68.68%</td><td>30.59%</td><td>0.45</td>
+<td><span class="up">+3.20%</span></td>
+<td class="acc"><span class="mut">未挂单</span></td><td>—</td></tr><tr>
+<td><b>航天发展</b><br><span class="small">000547.SZ</span></td>
+<td>元宇宙</td><td>启动期</td>
+<td>11.75 ~ 11.87</td>
+<td class="up">16.10</td>
+<td class="dn">3.23</td>
+<td>70.32%</td><td>31.33%</td><td>0.45</td>
+<td><span class="up">+8.68%</span></td>
+<td class="acc"><span class="mut">未挂单</span></td><td>—</td></tr></tbody></table>
+<div class="note">
+口径说明：基准日 20261029 按<b>官方收盘口径</b>跑 <code>engine.pick</code>。题材指数日线若个别指数尚未更新，该题材会因数据未到而 <b>fail-closed</b>（是数据问题、不是策略结论；<code>ths_daily</code> 按指数分批更新，单点探测报「未更新」不等于全部未更新）。本次题材来源：涨停梯队 <b>20261029</b>（当日） ∪ 舆情 <b>20261029</b>。
+买区 / 止损 / 止盈均由技术位 + ATR 算出，是<b>风险预算</b>而非收益预测；
+「止损距离」= 买区上沿到止损位的比例，越小代表同等风险预算下可放更大仓位。
+</div>
+
+<h2>三、逐只全景</h2>
+
+<div class="stock" id="s1">
+<h3>1. 峨眉山A（000888.SZ）</h3>
+<div style="margin:6px 0 14px">
+<span class="tag">主板</span><span class="tag">旅游景点</span>
+<span class="tag">四川</span><span class="tag">深股通</span>
+<span class="tag">上市 19971021</span>
+<span class="tag">实控人 乐山市国有资产监督管理委员会</span>
+<span class="tag">总市值 51.48 亿</span>
+</div>
+<div class="note acc" style="margin:12px 0 0"><b>一句话画像</b>：PE 23.26（三年 8.5% 分位） · ROE 年化 10.40%（中等） · 营收同比 -9.09%、净利同比 -8.99% · 经营现金流 1.10 亿、现金含量 0.90（偏低） · 20 日主力净流出 0.84 亿</div>
+
+<div class="grid">
+<div class="card"><div class="k">最新收盘</div><div class="v">9.77</div>
+<div class="d">当日 <span class="up">+2.63%</span> · 成交 3.26 亿</div></div>
+<div class="card"><div class="k">PE(TTM)</div><div class="v">23.26</div>
+<div class="d">三年分位 8.5 · 行业 36.04</div></div>
+<div class="card"><div class="k">PB</div><div class="v">1.90</div>
+<div class="d">三年分位 13.9 · 行业 2.10</div></div>
+<div class="card"><div class="k">ROE（年化）</div><div class="v">10.40%</div>
+<div class="d">2026 三季报 累计口径 ROE 7.80%</div></div>
+<div class="card"><div class="k">营收 / 归母净利同比</div>
+<div class="v" style="font-size:16px"><span class="dn">-9.09%</span> / <span class="dn">-8.99%</span></div>
+<div class="d">2026 三季报 累计</div></div>
+<div class="card"><div class="k">20 日主力净额</div>
+<div class="v" style="font-size:16px">-0.84亿</div>
+<div class="d">大单 -0.27亿 · 连续流入 1 日</div></div>
+</div>
+
+<h4>一、公司画像</h4>
+<div class="small" style="line-height:1.8">
+<b>全称</b>：峨眉山旅游股份有限公司　<b>董事长</b>：许拉弟　
+<b>总经理</b>：童建明　<b>员工</b>：1705 人　
+<b>注册资本</b>：52,691.31 万元　<b>注册地</b>：四川·乐山市<br>
+<b>主营</b>：峨眉山风景区游山票、客运索道、旅游宾馆、水电综合开发、旅行社及相关旅游服务等。
+</div>
+
+<h4>二、行情与位置（截至 20261029）</h4>
+<div class="two">
+<div>
+<table><tbody>
+<tr><td>近 20 日涨跌</td><td><span class="up">+4.60%</span></td></tr>
+<tr><td>近 60 日涨跌</td><td><span class="up">+1.66%</span></td></tr>
+<tr><td>近 250 日涨跌</td><td><span class="dn">-27.95%</span></td></tr>
+<tr><td>偏离 20 日均线</td><td><span class="up">+6.54%</span></td></tr>
+<tr><td>偏离 60 日均线</td><td><span class="up">+1.35%</span></td></tr>
+<tr><td>60 日价格位置</td><td>49.5% <span class="small">（0=区间低点）</span></td></tr>
+<tr><td>60 日区间</td><td>8.81 ~ 10.75</td></tr>
+<tr><td>换手率 / 量比</td><td>6.41% / 1.38</td></tr>
+</tbody></table>
+</div>
+<div><svg viewBox="0 0 520 92" width="100%" height="92" preserveAspectRatio="none" style="display:block"><defs><linearGradient id="g94959" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ff5f5f" stop-opacity="0.28"/><stop offset="100%" stop-color="#ff5f5f" stop-opacity="0"/></linearGradient></defs><path d="M6.0,78.0 L12.3,74.4 L18.7,67.3 L25.1,59.3 L31.4,71.3 L37.8,69.1 L44.1,79.8 L50.5,70.4 L56.8,77.6 L63.1,68.7 L69.5,46.4 L75.8,41.6 L82.2,58.4 L88.5,62.0 L94.9,62.4 L101.2,62.0 L107.6,58.9 L114.0,74.9 L120.3,66.9 L126.7,58.4 L133.0,54.4 L139.3,53.1 L145.7,45.6 L152.1,42.0 L158.4,47.8 L164.8,49.1 L171.1,50.9 L177.4,53.1 L183.8,43.8 L190.2,44.7 L196.5,43.3 L202.8,48.7 L209.2,47.8 L215.6,50.0 L221.9,49.1 L228.2,58.0 L234.6,43.3 L240.9,47.3 L247.3,46.9 L253.7,38.4 L260.0,34.0 L266.4,39.8 L272.7,22.9 L279.1,22.9 L285.4,20.7 L291.8,15.3 L298.1,26.0 L304.4,23.8 L310.8,12.2 L317.1,6.0 L323.5,10.0 L329.9,20.7 L336.2,38.9 L342.6,47.8 L348.9,72.7 L355.2,73.1 L361.6,71.3 L367.9,65.6 L374.3,57.6 L380.6,63.8 L387.0,66.4 L393.4,71.8 L399.7,75.3 L406.1,78.0 L412.4,78.9 L418.8,84.7 L425.1,78.4 L431.4,80.2 L437.8,74.9 L444.1,77.1 L450.5,81.1 L456.9,84.2 L463.2,75.8 L469.6,81.1 L475.9,80.7 L482.2,86.0 L488.6,77.6 L494.9,73.6 L501.3,32.7 L507.6,58.4 L514.0,47.3 L514.0,86 L6.0,86 Z" fill="url(#g94959)"/><path d="M6.0,78.0 L12.3,74.4 L18.7,67.3 L25.1,59.3 L31.4,71.3 L37.8,69.1 L44.1,79.8 L50.5,70.4 L56.8,77.6 L63.1,68.7 L69.5,46.4 L75.8,41.6 L82.2,58.4 L88.5,62.0 L94.9,62.4 L101.2,62.0 L107.6,58.9 L114.0,74.9 L120.3,66.9 L126.7,58.4 L133.0,54.4 L139.3,53.1 L145.7,45.6 L152.1,42.0 L158.4,47.8 L164.8,49.1 L171.1,50.9 L177.4,53.1 L183.8,43.8 L190.2,44.7 L196.5,43.3 L202.8,48.7 L209.2,47.8 L215.6,50.0 L221.9,49.1 L228.2,58.0 L234.6,43.3 L240.9,47.3 L247.3,46.9 L253.7,38.4 L260.0,34.0 L266.4,39.8 L272.7,22.9 L279.1,22.9 L285.4,20.7 L291.8,15.3 L298.1,26.0 L304.4,23.8 L310.8,12.2 L317.1,6.0 L323.5,10.0 L329.9,20.7 L336.2,38.9 L342.6,47.8 L348.9,72.7 L355.2,73.1 L361.6,71.3 L367.9,65.6 L374.3,57.6 L380.6,63.8 L387.0,66.4 L393.4,71.8 L399.7,75.3 L406.1,78.0 L412.4,78.9 L418.8,84.7 L425.1,78.4 L431.4,80.2 L437.8,74.9 L444.1,77.1 L450.5,81.1 L456.9,84.2 L463.2,75.8 L469.6,81.1 L475.9,80.7 L482.2,86.0 L488.6,77.6 L494.9,73.6 L501.3,32.7 L507.6,58.4 L514.0,47.3" fill="none" stroke="#ff5f5f" stroke-width="1.6" stroke-linejoin="round"/></svg>
+<div class="small" style="margin-top:4px">近 60 个交易日收盘走势（不复权，来源 <code>daily</code>）</div></div>
+</div>
+
+<h4>三、估值</h4>
+
+<table><thead><tr><th>指标</th><th>当前</th><th>三年分位</th><th>五年分位</th><th>同行业中位数</th></tr></thead>
+<tbody>
+<tr><td>PE(TTM)</td><td>23.26</td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">8.5%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:8.5%;background:#5aa9ff;border-radius:3px"></span></span></span></td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">6.4%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:6.4%;background:#5aa9ff;border-radius:3px"></span></span></span></td><td>36.04</td></tr>
+<tr><td>PB</td><td>1.90</td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">13.9%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:13.9%;background:#5aa9ff;border-radius:3px"></span></span></span></td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">31.7%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:31.7%;background:#5aa9ff;border-radius:3px"></span></span></span></td><td>2.10</td></tr>
+<tr><td>PS(TTM)</td><td>5.60</td><td colspan="3" class="mut">Tushare 未提供历史分位序列</td></tr>
+<tr><td>股息率(TTM)</td><td>2.35%</td><td colspan="3" class="mut">仅对有派现历史的样本有意义，未算分位</td></tr>
+</tbody></table>
+<div class="small" style="margin-top:7px">
+PE 分位样本量：三年 726 个交易日 / 五年 968 个（已剔除亏损期的负值）。
+PB 分位样本量：三年 726 / 五年 1211。
+PE 处于近三年<b>低分位</b>；PB 处于近三年<b>低分位</b>。
+
+</div>
+<div class="note acc">同行业（Tushare 细分「旅游景点」，18 只）PE(TTM) 中位数 36.04、PB 中位数 2.10、市值中位数 46.0 亿；本公司市值排名 6/18。</div>
+
+<h4>四、财务与盈利</h4>
+<div class="note"><b>报告期不同步</b>：比率类指标取 <b>2026 三季报</b>（fina_indicator 已更新），但利润表 / 现金流量表 / 资产负债表最新只到 <b>2026 中报</b> ⇒ 本页<b>绝对额与三表结构</b>均按 2026 中报 口径，不与比率口径混用。</div>
+<table><thead><tr><th>报告期</th><th>营收(亿)</th><th>归母净利(亿)</th><th>营收同比</th>
+<th>净利同比</th><th>毛利率%</th><th>净利率%</th><th>ROE年化%</th><th>资产负债率%</th>
+<th>经营现金流(亿)</th><th>现金流/净利</th></tr></thead>
+<tbody><tr><td>2026 三季报</td>
+<td>—</td><td>—</td>
+<td><span class="dn">-9.09%</span></td><td><span class="dn">-8.99%</span></td>
+<td>50.25</td><td>32.06</td>
+<td>10.40</td><td>25.44</td>
+<td>—</td><td>—</td></tr><tr><td>2026 中报</td>
+<td>4.43</td><td>1.23</td>
+<td><span class="dn">-3.12%</span></td><td><span class="up">+1.07%</span></td>
+<td>48.75</td><td>29.26</td>
+<td>9.12</td><td>27.07</td>
+<td>1.10</td><td>0.90</td></tr><tr><td>2026 一季报</td>
+<td>2.21</td><td>0.59</td>
+<td><span class="dn">-2.44%</span></td><td><span class="up">+0.53%</span></td>
+<td>52.01</td><td>25.10</td>
+<td>8.79</td><td>25.29</td>
+<td>0.65</td><td>1.10</td></tr><tr><td>2025 年报</td>
+<td>9.33</td><td>2.20</td>
+<td><span class="dn">-7.88%</span></td><td><span class="dn">-6.23%</span></td>
+<td>49.89</td><td>14.14</td>
+<td>8.33</td><td>26.46</td>
+<td>3.55</td><td>1.61</td></tr><tr><td>2025 三季报</td>
+<td>7.33</td><td>2.34</td>
+<td><span class="dn">-9.06%</span></td><td><span class="dn">-3.98%</span></td>
+<td>52.97</td><td>29.49</td>
+<td>11.69</td><td>25.82</td>
+<td>3.31</td><td>1.41</td></tr><tr><td>2025 中报</td>
+<td>4.57</td><td>1.21</td>
+<td><span class="dn">-10.07%</span></td><td><span class="dn">-8.48%</span></td>
+<td>48.07</td><td>24.30</td>
+<td>9.28</td><td>28.56</td>
+<td>1.56</td><td>1.29</td></tr></tbody></table>
+<div class="small" style="margin-top:7px">
+同比均为<b>报告期累计同比</b>（中报 = 上半年累计，三季报 = 前三季累计），不是单季同比。
+ROE 年化来自 <code>fina_indicator.roe_yearly</code>；累计 ROE 见上方指标卡。
+绝对额空白处表示该期利润表 / 现金流量表尚未入库（Tushare 与 fina_indicator 更新时点不同步）。
+</div>
+
+<h4>五、资产负债与现金流质量</h4>
+<div class="two">
+<div><table><tbody>
+<tr><td>总资产</td><td>33.45 亿</td></tr>
+<tr><td>总负债</td><td>9.05 亿</td></tr>
+<tr><td>资产负债率</td><td>25.44%</td></tr>
+<tr><td>货币资金</td><td>17.78 亿</td></tr>
+<tr><td>商誉</td><td>0.00 亿</td></tr>
+<tr><td>应收账款</td><td>0.49 亿</td></tr>
+<tr><td>存货</td><td>0.34 亿</td></tr>
+<tr><td>研发费用</td><td>0.01 亿</td></tr>
+</tbody></table></div>
+<div><table><tbody>
+<tr><td>经营现金流净额</td><td class="up">1.10 亿</td></tr>
+<tr><td>投资现金流净额</td><td class="up">0.17 亿</td></tr>
+<tr><td>筹资现金流净额</td><td class="dn">-0.17 亿</td></tr>
+<tr><td>销售收现</td><td>4.60 亿</td></tr>
+<tr><td>收现比（收现/营收）</td><td>1.04</td></tr>
+<tr><td>经营现金流 / 归母净利</td><td>0.90</td></tr>
+<tr><td>口径期</td><td>2026 中报</td></tr>
+</tbody></table></div>
+</div>
+<div class="small" style="margin-top:7px">
+收现比 &lt; 1 说明收入未完全转化为现金；经营现金流 / 净利 &lt; 1 说明利润的现金含量偏低
+（口径为「经营活动现金流净额 ÷ 归母净利润」，净利为负时该比值无意义，一律显示 —）。
+</div>
+
+<h4>六、股东与筹码</h4>
+<div class="two">
+<div><table><thead><tr><th>报告期</th><th>股东户数</th></tr></thead>
+<tbody><tr><td>20260630</td><td>41,073</td></tr><tr><td>20260605</td><td>42,545</td></tr><tr><td>20260529</td><td>42,545</td></tr><tr><td>20260331</td><td>39,121</td></tr><tr><td>20251231</td><td>50,830</td></tr></tbody></table>
+<div class="small" style="margin-top:6px">最近一期较上一期变化 <span class="dn">-3.46%</span>（户数下降 = 筹码集中）。</div>
+</div>
+<div><table><thead><tr><th>前十大股东（20260930）</th><th>持股%</th><th>变动(股)</th></tr></thead>
+<tbody><tr><td>四川省峨眉山乐山大佛旅游集团有限公司</td><td>32.59</td><td>+0</td></tr><tr><td>乐山市红珠山宾馆</td><td>7.01</td><td>+0</td></tr><tr><td>中国银行股份有限公司-富国中证旅游主题交易型开放式指数证券投资基金</td><td>1.03</td><td>+75,326</td></tr><tr><td>方金格</td><td>0.95</td><td>+0</td></tr><tr><td>华夏基金管理有限公司-社保基金四二二组合</td><td>0.77</td><td>-400,700</td></tr><tr><td>香港中央结算有限公司</td><td>0.76</td><td>+743,542</td></tr></tbody></table>
+<div class="small" style="margin-top:6px">前十大合计持股 45.85%。</div>
+</div>
+</div>
+<div class="grid" style="margin-top:12px">
+<div class="card"><div class="k">获利盘比例</div><div class="v">66.7%</div>
+<div class="d">截至 20261029</div></div>
+<div class="card"><div class="k">加权平均成本</div><div class="v">9.67</div>
+<div class="d">现价较成本 <span class="up">+1.03%</span></div></div>
+<div class="card"><div class="k">筹码成本带 50%~95%</div><div class="v" style="font-size:15px">9.60 ~ 10.50</div>
+<div class="d">50% / 95% 成本线</div></div>
+</div>
+
+<h4>七、资金流向</h4>
+<div class="grid">
+<div class="card"><div class="k">5 日主力净额</div><div class="v" style="font-size:16px">-0.27亿</div></div>
+<div class="card"><div class="k">10 日主力净额</div><div class="v" style="font-size:16px">-0.45亿</div></div>
+<div class="card"><div class="k">20 日主力净额</div><div class="v" style="font-size:16px">-0.84亿</div></div>
+<div class="card"><div class="k">20 日大单净额</div><div class="v" style="font-size:16px">-0.27亿</div></div>
+<div class="card"><div class="k">北向持股比例</div><div class="v" style="font-size:16px">0.75%</div>
+<div class="d">近一年变化 -0.33pp（季度口径）</div></div>
+<div class="card"><div class="k">融资余额</div><div class="v" style="font-size:16px">
+1.79 亿</div>
+<div class="d">两融标的 · 20261029</div></div>
+</div>
+<div style="margin-top:14px"><svg viewBox="0 0 520 84" width="100%" height="84" preserveAspectRatio="none" style="display:block"><line x1="0" y1="42.0" x2="520" y2="42.0" stroke="#26303c" stroke-width="1"/><rect x="10.2" y="35.6" width="13.7" height="6.4" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="32.3" y="42.0" width="13.7" height="10.9" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="54.4" y="42.0" width="13.7" height="3.9" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="76.5" y="42.0" width="13.7" height="5.4" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="98.5" y="42.0" width="13.7" height="3.6" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="120.6" y="42.0" width="13.7" height="3.7" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="142.7" y="42.0" width="13.7" height="0.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="164.8" y="42.0" width="13.7" height="5.9" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="186.9" y="37.3" width="13.7" height="4.7" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="209.0" y="42.0" width="13.7" height="2.1" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="231.1" y="39.2" width="13.7" height="2.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="253.2" y="42.0" width="13.7" height="2.4" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="275.2" y="42.0" width="13.7" height="1.0" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="297.3" y="42.0" width="13.7" height="5.6" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="319.4" y="35.4" width="13.7" height="6.6" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="341.5" y="42.0" width="13.7" height="5.6" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="363.6" y="42.0" width="13.7" height="0.8" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="385.7" y="42.0" width="13.7" height="2.9" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="407.8" y="39.7" width="13.7" height="2.3" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="429.8" y="41.8" width="13.7" height="0.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="451.9" y="26.7" width="13.7" height="15.3" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="474.0" y="42.0" width="13.7" height="36.0" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="496.1" y="35.4" width="13.7" height="6.6" fill="#ff5f5f" opacity="0.85" rx="1"/></svg>
+<div class="small" style="margin-top:4px">
+近 23 个交易日主力净主动买入额（红 = 净流入，绿 = 净流出；单位亿元）。
+「主力净额」与「大单净额」可能背离 —— 前者含中小单，后者只看大单与超大单。
+北向为<b>季度披露</b>口径，不是当日值；融资融券为 T+1 口径。</div></div>
+
+<h4>八、重大事件</h4>
+<ul><li><b>股权质押</b> 最近一条记录为 20200306（<span class='warn'>距今 2428 天，已过时</span>，比例 0.00%），<b>当前无有效质押数据</b></li><li><b>限售解禁</b> 未来 6 个月无解禁记录（Tushare <code>share_float</code> 返回 0 条）</li><li><b>机构调研</b> 近半年 1 次，最近 20260512 · 业绩说明会,网络远程</li><li><b>分红</b> 最近一期 20260930 · 预披露 · 每股税前 0.060 元</li></ul>
+<h4>近期公告（近 3 个月，节选）</h4>
+<ul class="small"><li>20260902 · 关于全资子公司完成工商登记的公告</li><li>20260828 · 2026年半年度报告摘要</li><li>20260828 · 2026年半年度报告</li><li>20260828 · 2026年半年度非经营性资金占用及其他关联资金往来情况汇总表</li><li>20260828 · 关于2026年半年度募集资金存放与使用情况的专项报告</li><li>20260828 · 第六届董事会第五次会议决议公告</li><li>20260807 · 关于对外投资设立全资子公司的公告</li><li>20260807 · 关于继续使用暂时闲置募集资金进行现金管理的公告</li></ul>
+
+<h4>九、与本项目选股结论的对照</h4>
+<table><tbody>
+<tr><td>所属题材 / 阶段</td><td><span class="pill">旅游概念 · 启动期</span></td></tr>
+<tr><td>买区 / 止损 / 止盈</td><td>9.40 ~ 9.69 / <span class="dn">5.66</span> / <span class="up">11.49</span></td></tr>
+<tr><td>止损距离 / 止盈距离 / 盈亏比</td><td>41.59% / 18.58% / 0.45</td></tr>
+<tr><td>当前价相对买区</td><td><span class="up">+0.83%</span> <span class="small">（较买区上沿，正 = 已高出，尚未回踩）</span></td></tr>
+<tr><td>挂单池</td><td><span class="mut">未进入挂单池（止损距离排序落在每题材 1 只之外）</span></td></tr>
+</tbody></table>
+</div>
+
+<div class="stock" id="s2">
+<h3>2. 梦网科技（002123.SZ）</h3>
+<div style="margin:6px 0 14px">
+<span class="tag">主板</span><span class="tag">互联网</span>
+<span class="tag">辽宁</span><span class="tag">深股通</span>
+<span class="tag">上市 20070328</span>
+<span class="tag">实控人 余文胜</span>
+<span class="tag">总市值 61.21 亿</span>
+</div>
+<div class="note acc" style="margin:12px 0 0"><b>一句话画像</b>：<b class="warn">亏损期 PE 无意义</b>，PB 4.32（三年 40.2% 分位） · <b class="dn">ROE 年化 -13.02%（亏损）</b> · 营收同比 -19.44%、净利同比 -149.76% · <b class="warn">三表期经营现金流为负（-2.77 亿）</b> · 20 日主力净流出 0.21 亿</div>
+
+<div class="grid">
+<div class="card"><div class="k">最新收盘</div><div class="v">7.60</div>
+<div class="d">当日 <span class="up">+2.01%</span> · 成交 2.06 亿</div></div>
+<div class="card"><div class="k">PE(TTM)</div><div class="v">—</div>
+<div class="d">三年分位 — · 行业 38.15</div></div>
+<div class="card"><div class="k">PB</div><div class="v">4.32</div>
+<div class="d">三年分位 40.2 · 行业 3.32</div></div>
+<div class="card"><div class="k">ROE（年化）</div><div class="v">-13.02%</div>
+<div class="d">2026 三季报 累计口径 ROE -9.76%</div></div>
+<div class="card"><div class="k">营收 / 归母净利同比</div>
+<div class="v" style="font-size:16px"><span class="dn">-19.44%</span> / <span class="dn">-149.76%</span></div>
+<div class="d">2026 三季报 累计</div></div>
+<div class="card"><div class="k">20 日主力净额</div>
+<div class="v" style="font-size:16px">-0.21亿</div>
+<div class="d">大单 -0.62亿 · 连续流入 1 日</div></div>
+</div>
+
+<h4>一、公司画像</h4>
+<div class="small" style="line-height:1.8">
+<b>全称</b>：梦网云科技集团股份有限公司　<b>董事长</b>：余文胜　
+<b>总经理</b>：徐刚　<b>员工</b>：872 人　
+<b>注册资本</b>：80,542.26 万元　<b>注册地</b>：辽宁·鞍山市<br>
+<b>主营</b>：移动互联网云通信服务业务和大功率电力电子设备的设计和制造业务
+</div>
+
+<h4>二、行情与位置（截至 20261029）</h4>
+<div class="two">
+<div>
+<table><tbody>
+<tr><td>近 20 日涨跌</td><td><span class="dn">-4.64%</span></td></tr>
+<tr><td>近 60 日涨跌</td><td><span class="dn">-7.77%</span></td></tr>
+<tr><td>近 250 日涨跌</td><td><span class="dn">-43.24%</span></td></tr>
+<tr><td>偏离 20 日均线</td><td><span class="up">+0.80%</span></td></tr>
+<tr><td>偏离 60 日均线</td><td><span class="dn">-4.40%</span></td></tr>
+<tr><td>60 日价格位置</td><td>22.9% <span class="small">（0=区间低点）</span></td></tr>
+<tr><td>60 日区间</td><td>7.03 ~ 9.52</td></tr>
+<tr><td>换手率 / 量比</td><td>3.74% / 1.74</td></tr>
+</tbody></table>
+</div>
+<div><svg viewBox="0 0 520 92" width="100%" height="92" preserveAspectRatio="none" style="display:block"><defs><linearGradient id="g96559" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2ecc71" stop-opacity="0.28"/><stop offset="100%" stop-color="#2ecc71" stop-opacity="0"/></linearGradient></defs><path d="M6.0,62.6 L12.3,54.6 L18.7,61.1 L25.1,57.2 L31.4,54.3 L37.8,42.4 L44.1,35.9 L50.5,35.5 L56.8,25.8 L63.1,6.0 L69.5,40.2 L75.8,70.9 L82.2,76.6 L88.5,53.6 L94.9,56.5 L101.2,71.2 L107.6,65.5 L114.0,73.7 L120.3,63.3 L126.7,51.8 L133.0,50.7 L139.3,62.2 L145.7,50.0 L152.1,44.2 L158.4,37.7 L164.8,34.5 L171.1,31.9 L177.4,44.6 L183.8,33.7 L190.2,37.0 L196.5,35.9 L202.8,37.0 L209.2,37.0 L215.6,43.8 L221.9,53.2 L228.2,68.0 L234.6,65.1 L240.9,59.0 L247.3,70.1 L253.7,63.7 L260.0,61.1 L266.4,55.4 L272.7,56.5 L279.1,53.2 L285.4,43.8 L291.8,47.1 L298.1,52.5 L304.4,50.7 L310.8,54.6 L317.1,51.8 L323.5,59.0 L329.9,62.2 L336.2,68.0 L342.6,66.5 L348.9,70.9 L355.2,71.6 L361.6,75.2 L367.9,72.7 L374.3,58.6 L380.6,48.2 L387.0,60.4 L393.4,68.7 L399.7,76.3 L406.1,71.6 L412.4,75.9 L418.8,81.0 L425.1,71.2 L431.4,71.2 L437.8,68.3 L444.1,70.1 L450.5,80.2 L456.9,86.0 L463.2,84.2 L469.6,80.6 L475.9,71.2 L482.2,83.5 L488.6,73.4 L494.9,71.2 L501.3,79.2 L507.6,79.2 L514.0,73.7 L514.0,86 L6.0,86 Z" fill="url(#g96559)"/><path d="M6.0,62.6 L12.3,54.6 L18.7,61.1 L25.1,57.2 L31.4,54.3 L37.8,42.4 L44.1,35.9 L50.5,35.5 L56.8,25.8 L63.1,6.0 L69.5,40.2 L75.8,70.9 L82.2,76.6 L88.5,53.6 L94.9,56.5 L101.2,71.2 L107.6,65.5 L114.0,73.7 L120.3,63.3 L126.7,51.8 L133.0,50.7 L139.3,62.2 L145.7,50.0 L152.1,44.2 L158.4,37.7 L164.8,34.5 L171.1,31.9 L177.4,44.6 L183.8,33.7 L190.2,37.0 L196.5,35.9 L202.8,37.0 L209.2,37.0 L215.6,43.8 L221.9,53.2 L228.2,68.0 L234.6,65.1 L240.9,59.0 L247.3,70.1 L253.7,63.7 L260.0,61.1 L266.4,55.4 L272.7,56.5 L279.1,53.2 L285.4,43.8 L291.8,47.1 L298.1,52.5 L304.4,50.7 L310.8,54.6 L317.1,51.8 L323.5,59.0 L329.9,62.2 L336.2,68.0 L342.6,66.5 L348.9,70.9 L355.2,71.6 L361.6,75.2 L367.9,72.7 L374.3,58.6 L380.6,48.2 L387.0,60.4 L393.4,68.7 L399.7,76.3 L406.1,71.6 L412.4,75.9 L418.8,81.0 L425.1,71.2 L431.4,71.2 L437.8,68.3 L444.1,70.1 L450.5,80.2 L456.9,86.0 L463.2,84.2 L469.6,80.6 L475.9,71.2 L482.2,83.5 L488.6,73.4 L494.9,71.2 L501.3,79.2 L507.6,79.2 L514.0,73.7" fill="none" stroke="#2ecc71" stroke-width="1.6" stroke-linejoin="round"/></svg>
+<div class="small" style="margin-top:4px">近 60 个交易日收盘走势（不复权，来源 <code>daily</code>）</div></div>
+</div>
+
+<h4>三、估值</h4>
+<div class="note bad"><b>PE 缺失</b>：Tushare <code>daily_basic</code> 未返回 PE（最近 12 个月归母净利为负时该字段为空），估值只能以 PB / PS 衡量。</div>
+<table><thead><tr><th>指标</th><th>当前</th><th>三年分位</th><th>五年分位</th><th>同行业中位数</th></tr></thead>
+<tbody>
+<tr><td>PE(TTM)</td><td>—</td><td><span class="mut">—</span></td><td><span class="mut">—</span></td><td>38.15</td></tr>
+<tr><td>PB</td><td>4.32</td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">40.2%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:40.2%;background:#ffb454;border-radius:3px"></span></span></span></td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">64.4%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:64.4%;background:#ffb454;border-radius:3px"></span></span></span></td><td>3.32</td></tr>
+<tr><td>PS(TTM)</td><td>2.77</td><td colspan="3" class="mut">Tushare 未提供历史分位序列</td></tr>
+<tr><td>股息率(TTM)</td><td>—</td><td colspan="3" class="mut">仅对有派现历史的样本有意义，未算分位</td></tr>
+</tbody></table>
+<div class="small" style="margin-top:7px">
+PE 分位样本量：三年 125 个交易日 / 五年 234 个（已剔除亏损期的负值）。
+PB 分位样本量：三年 716 / 五年 1201。
+
+
+</div>
+<div class="note acc">同行业（Tushare 细分「互联网」，81 只）PE(TTM) 中位数 38.15、PB 中位数 3.32、市值中位数 61.7 亿；本公司市值排名 44/81。</div>
+
+<h4>四、财务与盈利</h4>
+
+<table><thead><tr><th>报告期</th><th>营收(亿)</th><th>归母净利(亿)</th><th>营收同比</th>
+<th>净利同比</th><th>毛利率%</th><th>净利率%</th><th>ROE年化%</th><th>资产负债率%</th>
+<th>经营现金流(亿)</th><th>现金流/净利</th></tr></thead>
+<tbody><tr><td>2026 三季报</td>
+<td>16.65</td><td>-1.46</td>
+<td><span class="dn">-19.44%</span></td><td><span class="dn">-149.76%</span></td>
+<td>10.77</td><td>-6.89</td>
+<td>-13.02</td><td>49.54</td>
+<td>-2.77</td><td>—</td></tr><tr><td>2026 中报</td>
+<td>11.23</td><td>-0.97</td>
+<td><span class="dn">-27.04%</span></td><td><span class="dn">-1154.28%</span></td>
+<td>11.24</td><td>-6.99</td>
+<td>-12.85</td><td>50.60</td>
+<td>-0.82</td><td>—</td></tr><tr><td>2026 一季报</td>
+<td>5.62</td><td>-0.44</td>
+<td><span class="dn">-22.09%</span></td><td><span class="dn">-1278.24%</span></td>
+<td>11.75</td><td>-6.05</td>
+<td>-11.40</td><td>51.05</td>
+<td>-1.16</td><td>—</td></tr><tr><td>2025 年报</td>
+<td>26.09</td><td>-2.17</td>
+<td><span class="dn">-40.75%</span></td><td><span class="dn">-667.55%</span></td>
+<td>11.37</td><td>-7.62</td>
+<td>-13.23</td><td>48.00</td>
+<td>1.82</td><td>—</td></tr><tr><td>2025 三季报</td>
+<td>20.66</td><td>-0.58</td>
+<td><span class="dn">-37.47%</span></td><td><span class="dn">-291.43%</span></td>
+<td>11.98</td><td>-2.27</td>
+<td>-4.52</td><td>46.53</td>
+<td>2.38</td><td>—</td></tr><tr><td>2025 中报</td>
+<td>15.39</td><td>0.09</td>
+<td><span class="dn">-33.89%</span></td><td><span class="up">+0.05%</span></td>
+<td>12.58</td><td>1.47</td>
+<td>1.05</td><td>48.73</td>
+<td>1.87</td><td>20.27</td></tr></tbody></table>
+<div class="small" style="margin-top:7px">
+同比均为<b>报告期累计同比</b>（中报 = 上半年累计，三季报 = 前三季累计），不是单季同比。
+ROE 年化来自 <code>fina_indicator.roe_yearly</code>；累计 ROE 见上方指标卡。
+绝对额空白处表示该期利润表 / 现金流量表尚未入库（Tushare 与 fina_indicator 更新时点不同步）。
+</div>
+
+<h4>五、资产负债与现金流质量</h4>
+<div class="two">
+<div><table><tbody>
+<tr><td>总资产</td><td>29.73 亿</td></tr>
+<tr><td>总负债</td><td>14.73 亿</td></tr>
+<tr><td>资产负债率</td><td>49.54%</td></tr>
+<tr><td>货币资金</td><td>4.66 亿</td></tr>
+<tr><td>商誉</td><td>0.00 亿</td></tr>
+<tr><td>应收账款</td><td>9.75 亿</td></tr>
+<tr><td>存货</td><td>0.01 亿</td></tr>
+<tr><td>研发费用</td><td>0.58 亿</td></tr>
+</tbody></table></div>
+<div><table><tbody>
+<tr><td>经营现金流净额</td><td class="dn">-2.77 亿</td></tr>
+<tr><td>投资现金流净额</td><td class="up">0.06 亿</td></tr>
+<tr><td>筹资现金流净额</td><td class="dn">-0.50 亿</td></tr>
+<tr><td>销售收现</td><td>20.43 亿</td></tr>
+<tr><td>收现比（收现/营收）</td><td>1.23</td></tr>
+<tr><td>经营现金流 / 归母净利</td><td>—</td></tr>
+<tr><td>口径期</td><td>2026 三季报</td></tr>
+</tbody></table></div>
+</div>
+<div class="small" style="margin-top:7px">
+收现比 &lt; 1 说明收入未完全转化为现金；经营现金流 / 净利 &lt; 1 说明利润的现金含量偏低
+（口径为「经营活动现金流净额 ÷ 归母净利润」，净利为负时该比值无意义，一律显示 —）。
+</div>
+
+<h4>六、股东与筹码</h4>
+<div class="two">
+<div><table><thead><tr><th>报告期</th><th>股东户数</th></tr></thead>
+<tbody><tr><td>20260930</td><td>119,186</td></tr><tr><td>20260630</td><td>123,280</td></tr><tr><td>20260331</td><td>138,113</td></tr><tr><td>20251231</td><td>152,839</td></tr><tr><td>20251224</td><td>166,930</td></tr></tbody></table>
+<div class="small" style="margin-top:6px">最近一期较上一期变化 <span class="dn">-3.32%</span>（户数下降 = 筹码集中）。</div>
+</div>
+<div><table><thead><tr><th>前十大股东（20260930）</th><th>持股%</th><th>变动(股)</th></tr></thead>
+<tbody><tr><td>余文胜</td><td>14.05</td><td>+0</td></tr><tr><td>深圳市松禾创业投资有限公司</td><td>3.29</td><td>+0</td></tr><tr><td>郭燕</td><td>0.83</td><td>-1,203,121</td></tr><tr><td>梦网云科技集团股份有限公司-第一期员工持股计划</td><td>0.73</td><td>+0</td></tr><tr><td>香港中央结算有限公司</td><td>0.69</td><td>+1,508,482</td></tr><tr><td>张江汉</td><td>0.26</td><td>+0</td></tr></tbody></table>
+<div class="small" style="margin-top:6px">前十大合计持股 20.80%。</div>
+</div>
+</div>
+<div class="grid" style="margin-top:12px">
+<div class="card"><div class="k">获利盘比例</div><div class="v">28.6%</div>
+<div class="d">截至 20261029</div></div>
+<div class="card"><div class="k">加权平均成本</div><div class="v">7.85</div>
+<div class="d">现价较成本 <span class="dn">-3.18%</span></div></div>
+<div class="card"><div class="k">筹码成本带 50%~95%</div><div class="v" style="font-size:15px">7.70 ~ 8.60</div>
+<div class="d">50% / 95% 成本线</div></div>
+</div>
+
+<h4>七、资金流向</h4>
+<div class="grid">
+<div class="card"><div class="k">5 日主力净额</div><div class="v" style="font-size:16px">+0.32亿</div></div>
+<div class="card"><div class="k">10 日主力净额</div><div class="v" style="font-size:16px">+0.33亿</div></div>
+<div class="card"><div class="k">20 日主力净额</div><div class="v" style="font-size:16px">-0.21亿</div></div>
+<div class="card"><div class="k">20 日大单净额</div><div class="v" style="font-size:16px">-0.62亿</div></div>
+<div class="card"><div class="k">北向持股比例</div><div class="v" style="font-size:16px">0.68%</div>
+<div class="d">近一年变化 +0.07pp（季度口径）</div></div>
+<div class="card"><div class="k">融资余额</div><div class="v" style="font-size:16px">
+2.96 亿</div>
+<div class="d">两融标的 · 20261029</div></div>
+</div>
+<div style="margin-top:14px"><svg viewBox="0 0 520 84" width="100%" height="84" preserveAspectRatio="none" style="display:block"><line x1="0" y1="42.0" x2="520" y2="42.0" stroke="#26303c" stroke-width="1"/><rect x="10.2" y="17.4" width="13.7" height="24.6" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="32.3" y="16.2" width="13.7" height="25.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="54.4" y="42.0" width="13.7" height="36.0" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="76.5" y="42.0" width="13.7" height="16.5" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="98.5" y="42.0" width="13.7" height="12.3" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="120.6" y="35.2" width="13.7" height="6.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="142.7" y="42.0" width="13.7" height="10.2" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="164.8" y="42.0" width="13.7" height="9.5" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="186.9" y="24.2" width="13.7" height="17.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="209.0" y="42.0" width="13.7" height="1.5" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="231.1" y="41.1" width="13.7" height="0.9" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="253.2" y="42.0" width="13.7" height="1.4" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="275.2" y="42.0" width="13.7" height="8.0" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="297.3" y="42.0" width="13.7" height="11.0" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="319.4" y="38.2" width="13.7" height="3.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="341.5" y="39.1" width="13.7" height="2.9" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="363.6" y="25.6" width="13.7" height="16.4" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="385.7" y="42.0" width="13.7" height="11.9" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="407.8" y="31.4" width="13.7" height="10.6" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="429.8" y="41.5" width="13.7" height="0.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="451.9" y="42.0" width="13.7" height="7.9" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="474.0" y="42.0" width="13.7" height="2.9" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="496.1" y="22.0" width="13.7" height="20.0" fill="#ff5f5f" opacity="0.85" rx="1"/></svg>
+<div class="small" style="margin-top:4px">
+近 23 个交易日主力净主动买入额（红 = 净流入，绿 = 净流出；单位亿元）。
+「主力净额」与「大单净额」可能背离 —— 前者含中小单，后者只看大单与超大单。
+北向为<b>季度披露</b>口径，不是当日值；融资融券为 T+1 口径。</div></div>
+
+<h4>八、重大事件</h4>
+<ul><li><b>业绩预告</b> 20260715 · 20260630 · <b>首亏</b>（净利变动 -1182% ~ -966%）<br><span class='small'>2026年上半年度净利润同比下降,主要原因系:(1)报告期内受国内运营商监管政策收紧影响、传统国内短信行业价格竞争加剧,加之5G阅信新产品导入不及预期,公司业务规模和毛利率短期内持续下滑导致毛利额同比下降;(2)报告期内客户信用周期延长,回款进度放缓,导致应收账款规模有所增加。相应计提的应收账款坏账</span></li><li><b>业绩预告</b> 20260130 · 20251231 · <b>首亏</b>（净利变动 -650% ~ -467%）<br><span class='small'>2025年，公司业绩下滑的主要原因系：1、报告期内，公司传统云短信业务受运营商政策及行业竞争加剧的双重影响，导致传统云短信业务规模及毛利较上一年度出现较大幅度下滑。同时，为推广5G阅信等新业务导致公司费用支出较上一年度增加，但相关业务发展未达预期。2.报告期内，公司终止发行股份及支付现金购买资产，确</span></li><li><b>股权质押</b> 截至 20261023：质押比例 <b class=''>11.64%</b>，质押笔数 18</li><li><b>限售解禁</b> 未来 6 个月无解禁记录（Tushare <code>share_float</code> 返回 0 条）</li><li><b>分红</b> 最近一期 20260630 · 股东大会通过 · 每股税前 — 元</li></ul>
+<h4>近期公告（近 3 个月，节选）</h4>
+<ul class="small"><li>20261028 · 2026年三季度报告</li><li>20261028 · 第九届董事会第十四次会议决议公告</li><li>20261028 · 梦网云科技集团股份有限公司关于召开2026年第三次临时股东会的通知</li><li>20261028 · 关于拟变更独立董事的公告</li><li>20261017 · 关于调整2026年股票期权激励计划激励对象及授予数量的公告</li><li>20261017 · 董事会薪酬与考核委员会关于公司2026年股票期权激励计划调整事项及激励对象名单（截至授予日）的核查意见</li><li>20261017 · 浙江天册（深圳）律师事务所关于梦网云科技集团股份有限公司2026年股票期权激励计划授予相关事项的法律意见书</li><li>20261017 · 第九届董事会第十三次会议决议公告</li></ul>
+
+<h4>九、与本项目选股结论的对照</h4>
+<table><tbody>
+<tr><td>所属题材 / 阶段</td><td><span class="pill">元宇宙 · 启动期</span></td></tr>
+<tr><td>买区 / 止损 / 止盈</td><td>7.40 ~ 7.64 / <span class="dn">3.60</span> / <span class="up">9.48</span></td></tr>
+<tr><td>止损距离 / 止盈距离 / 盈亏比</td><td>52.88% / 24.08% / 0.46</td></tr>
+<tr><td>当前价相对买区</td><td><span class="dn">-0.52%</span> <span class="small">（较买区上沿，正 = 已高出，尚未回踩）</span></td></tr>
+<tr><td>挂单池</td><td><span class="mut">未进入挂单池（止损距离排序落在每题材 1 只之外）</span></td></tr>
+</tbody></table>
+</div>
+
+<div class="stock" id="s3">
+<h3>3. 普天科技（002544.SZ）</h3>
+<div style="margin:6px 0 14px">
+<span class="tag">主板</span><span class="tag">通信设备</span>
+<span class="tag">广东</span><span class="tag">深股通</span>
+<span class="tag">上市 20110128</span>
+<span class="tag">实控人 中国电子科技集团有限公司</span>
+<span class="tag">总市值 102.22 亿</span>
+</div>
+<div class="note acc" style="margin:12px 0 0"><b>一句话画像</b>：PE 485.25（三年 48.3% 分位） · ROE 年化 0.48%（偏低） · 营收同比 -6.28%、净利同比 -23.06% · <b class="warn">三表期经营现金流为负（-2.43 亿）</b> · 20 日主力净流出 0.66 亿</div>
+
+<div class="grid">
+<div class="card"><div class="k">最新收盘</div><div class="v">15.02</div>
+<div class="d">当日 <span class="up">+0.74%</span> · 成交 2.56 亿</div></div>
+<div class="card"><div class="k">PE(TTM)</div><div class="v">485.25</div>
+<div class="d">三年分位 48.3 · 行业 64.09</div></div>
+<div class="card"><div class="k">PB</div><div class="v">2.73</div>
+<div class="d">三年分位 1.9 · 行业 3.67</div></div>
+<div class="card"><div class="k">ROE（年化）</div><div class="v">0.48%</div>
+<div class="d">2026 三季报 累计口径 ROE 0.36%</div></div>
+<div class="card"><div class="k">营收 / 归母净利同比</div>
+<div class="v" style="font-size:16px"><span class="dn">-6.28%</span> / <span class="dn">-23.06%</span></div>
+<div class="d">2026 三季报 累计</div></div>
+<div class="card"><div class="k">20 日主力净额</div>
+<div class="v" style="font-size:16px">-0.66亿</div>
+<div class="d">大单 +0.62亿 · 连续流入 2 日</div></div>
+</div>
+
+<h4>一、公司画像</h4>
+<div class="small" style="line-height:1.8">
+<b>全称</b>：中电科普天科技股份有限公司　<b>董事长</b>：沈文明　
+<b>总经理</b>：沈文明　<b>员工</b>：3475 人　
+<b>注册资本</b>：68,053.39 万元　<b>注册地</b>：广东·广州市<br>
+<b>主营</b>：面向信息网络建设提供综合解决方案服务及相关信息网络产品。
+</div>
+
+<h4>二、行情与位置（截至 20261029）</h4>
+<div class="two">
+<div>
+<table><tbody>
+<tr><td>近 20 日涨跌</td><td><span class="dn">-5.30%</span></td></tr>
+<tr><td>近 60 日涨跌</td><td><span class="dn">-4.09%</span></td></tr>
+<tr><td>近 250 日涨跌</td><td><span class="dn">-48.30%</span></td></tr>
+<tr><td>偏离 20 日均线</td><td><span class="up">+0.13%</span></td></tr>
+<tr><td>偏离 60 日均线</td><td><span class="dn">-5.30%</span></td></tr>
+<tr><td>60 日价格位置</td><td>22.6% <span class="small">（0=区间低点）</span></td></tr>
+<tr><td>60 日区间</td><td>13.80 ~ 19.19</td></tr>
+<tr><td>换手率 / 量比</td><td>2.50% / 1.60</td></tr>
+</tbody></table>
+</div>
+<div><svg viewBox="0 0 520 92" width="100%" height="92" preserveAspectRatio="none" style="display:block"><defs><linearGradient id="g98223" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2ecc71" stop-opacity="0.28"/><stop offset="100%" stop-color="#2ecc71" stop-opacity="0"/></linearGradient></defs><path d="M6.0,14.8 L12.3,26.9 L18.7,14.8 L25.1,27.1 L31.4,37.6 L37.8,41.9 L44.1,36.4 L50.5,6.0 L56.8,39.8 L63.1,57.8 L69.5,61.7 L75.8,59.2 L82.2,69.0 L88.5,72.8 L94.9,69.0 L101.2,70.8 L107.6,66.4 L114.0,77.6 L120.3,68.9 L126.7,70.3 L133.0,63.3 L139.3,68.9 L145.7,62.1 L152.1,49.0 L158.4,48.7 L164.8,41.7 L171.1,45.3 L177.4,42.6 L183.8,35.3 L190.2,44.8 L196.5,37.8 L202.8,41.2 L209.2,40.1 L215.6,31.5 L221.9,37.6 L228.2,59.9 L234.6,54.6 L240.9,55.5 L247.3,58.7 L253.7,55.5 L260.0,54.8 L266.4,53.0 L272.7,53.7 L279.1,51.7 L285.4,52.2 L291.8,52.6 L298.1,57.1 L304.4,58.0 L310.8,60.1 L317.1,54.0 L323.5,54.8 L329.9,54.6 L336.2,59.0 L342.6,59.8 L348.9,63.3 L355.2,54.0 L361.6,61.7 L367.9,54.4 L374.3,52.1 L380.6,53.7 L387.0,59.8 L393.4,62.8 L399.7,70.5 L406.1,67.8 L412.4,72.1 L418.8,69.9 L425.1,74.6 L431.4,79.4 L437.8,76.5 L444.1,72.8 L450.5,85.8 L456.9,80.8 L463.2,76.7 L469.6,75.5 L475.9,71.0 L482.2,80.3 L488.6,74.2 L494.9,75.1 L501.3,86.0 L507.6,76.7 L514.0,74.8 L514.0,86 L6.0,86 Z" fill="url(#g98223)"/><path d="M6.0,14.8 L12.3,26.9 L18.7,14.8 L25.1,27.1 L31.4,37.6 L37.8,41.9 L44.1,36.4 L50.5,6.0 L56.8,39.8 L63.1,57.8 L69.5,61.7 L75.8,59.2 L82.2,69.0 L88.5,72.8 L94.9,69.0 L101.2,70.8 L107.6,66.4 L114.0,77.6 L120.3,68.9 L126.7,70.3 L133.0,63.3 L139.3,68.9 L145.7,62.1 L152.1,49.0 L158.4,48.7 L164.8,41.7 L171.1,45.3 L177.4,42.6 L183.8,35.3 L190.2,44.8 L196.5,37.8 L202.8,41.2 L209.2,40.1 L215.6,31.5 L221.9,37.6 L228.2,59.9 L234.6,54.6 L240.9,55.5 L247.3,58.7 L253.7,55.5 L260.0,54.8 L266.4,53.0 L272.7,53.7 L279.1,51.7 L285.4,52.2 L291.8,52.6 L298.1,57.1 L304.4,58.0 L310.8,60.1 L317.1,54.0 L323.5,54.8 L329.9,54.6 L336.2,59.0 L342.6,59.8 L348.9,63.3 L355.2,54.0 L361.6,61.7 L367.9,54.4 L374.3,52.1 L380.6,53.7 L387.0,59.8 L393.4,62.8 L399.7,70.5 L406.1,67.8 L412.4,72.1 L418.8,69.9 L425.1,74.6 L431.4,79.4 L437.8,76.5 L444.1,72.8 L450.5,85.8 L456.9,80.8 L463.2,76.7 L469.6,75.5 L475.9,71.0 L482.2,80.3 L488.6,74.2 L494.9,75.1 L501.3,86.0 L507.6,76.7 L514.0,74.8" fill="none" stroke="#2ecc71" stroke-width="1.6" stroke-linejoin="round"/></svg>
+<div class="small" style="margin-top:4px">近 60 个交易日收盘走势（不复权，来源 <code>daily</code>）</div></div>
+</div>
+
+<h4>三、估值</h4>
+
+<table><thead><tr><th>指标</th><th>当前</th><th>三年分位</th><th>五年分位</th><th>同行业中位数</th></tr></thead>
+<tbody>
+<tr><td>PE(TTM)</td><td>485.25</td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">48.3%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:48.3%;background:#ffb454;border-radius:3px"></span></span></span></td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">74.2%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:74.2%;background:#ff6b6b;border-radius:3px"></span></span></span></td><td>64.09</td></tr>
+<tr><td>PB</td><td>2.73</td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">1.9%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:1.9%;background:#5aa9ff;border-radius:3px"></span></span></span></td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">1.2%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:1.2%;background:#5aa9ff;border-radius:3px"></span></span></span></td><td>3.67</td></tr>
+<tr><td>PS(TTM)</td><td>2.18</td><td colspan="3" class="mut">Tushare 未提供历史分位序列</td></tr>
+<tr><td>股息率(TTM)</td><td>0.12%</td><td colspan="3" class="mut">仅对有派现历史的样本有意义，未算分位</td></tr>
+</tbody></table>
+<div class="small" style="margin-top:7px">
+PE 分位样本量：三年 484 个交易日 / 五年 969 个（已剔除亏损期的负值）。
+PB 分位样本量：三年 726 / 五年 1211。
+PE 处于近三年<b>中段</b>；PB 处于近三年<b>低分位</b>。
+
+</div>
+<div class="note acc">同行业（Tushare 细分「通信设备」，138 只）PE(TTM) 中位数 64.09、PB 中位数 3.67、市值中位数 63.9 亿；本公司市值排名 50/138。</div>
+
+<h4>四、财务与盈利</h4>
+
+<table><thead><tr><th>报告期</th><th>营收(亿)</th><th>归母净利(亿)</th><th>营收同比</th>
+<th>净利同比</th><th>毛利率%</th><th>净利率%</th><th>ROE年化%</th><th>资产负债率%</th>
+<th>经营现金流(亿)</th><th>现金流/净利</th></tr></thead>
+<tbody><tr><td>2026 三季报</td>
+<td>29.54</td><td>0.14</td>
+<td><span class="dn">-6.28%</span></td><td><span class="dn">-23.06%</span></td>
+<td>12.99</td><td>0.46</td>
+<td>0.48</td><td>57.41</td>
+<td>-2.43</td><td>-17.97</td></tr><tr><td>2026 中报</td>
+<td>17.65</td><td>-0.25</td>
+<td><span class="dn">-12.78%</span></td><td><span class="dn">-19.79%</span></td>
+<td>11.94</td><td>-1.40</td>
+<td>-1.34</td><td>56.58</td>
+<td>-2.80</td><td>—</td></tr><tr><td>2026 一季报</td>
+<td>8.44</td><td>-0.17</td>
+<td><span class="dn">-3.07%</span></td><td><span class="dn">-1.05%</span></td>
+<td>13.78</td><td>-1.82</td>
+<td>-1.78</td><td>55.85</td>
+<td>-4.55</td><td>—</td></tr><tr><td>2025 年报</td>
+<td>48.85</td><td>0.25</td>
+<td><span class="dn">-1.75%</span></td><td><span class="up">+124.39%</span></td>
+<td>15.40</td><td>0.39</td>
+<td>0.67</td><td>58.76</td>
+<td>2.78</td><td>11.07</td></tr><tr><td>2025 三季报</td>
+<td>31.52</td><td>0.18</td>
+<td><span class="dn">-7.82%</span></td><td><span class="dn">-3.80%</span></td>
+<td>14.81</td><td>0.39</td>
+<td>0.63</td><td>59.14</td>
+<td>-1.70</td><td>-9.67</td></tr><tr><td>2025 中报</td>
+<td>20.24</td><td>-0.21</td>
+<td><span class="dn">-16.96%</span></td><td><span class="dn">-152.91%</span></td>
+<td>14.14</td><td>-1.18</td>
+<td>-1.12</td><td>59.62</td>
+<td>-1.10</td><td>—</td></tr></tbody></table>
+<div class="small" style="margin-top:7px">
+同比均为<b>报告期累计同比</b>（中报 = 上半年累计，三季报 = 前三季累计），不是单季同比。
+ROE 年化来自 <code>fina_indicator.roe_yearly</code>；累计 ROE 见上方指标卡。
+绝对额空白处表示该期利润表 / 现金流量表尚未入库（Tushare 与 fina_indicator 更新时点不同步）。
+</div>
+
+<h4>五、资产负债与现金流质量</h4>
+<div class="two">
+<div><table><tbody>
+<tr><td>总资产</td><td>89.72 亿</td></tr>
+<tr><td>总负债</td><td>51.51 亿</td></tr>
+<tr><td>资产负债率</td><td>57.41%</td></tr>
+<tr><td>货币资金</td><td>15.54 亿</td></tr>
+<tr><td>商誉</td><td>0.00 亿</td></tr>
+<tr><td>应收账款</td><td>34.80 亿</td></tr>
+<tr><td>存货</td><td>13.65 亿</td></tr>
+<tr><td>研发费用</td><td>1.52 亿</td></tr>
+</tbody></table></div>
+<div><table><tbody>
+<tr><td>经营现金流净额</td><td class="dn">-2.43 亿</td></tr>
+<tr><td>投资现金流净额</td><td class="dn">-1.15 亿</td></tr>
+<tr><td>筹资现金流净额</td><td class="dn">-1.28 亿</td></tr>
+<tr><td>销售收现</td><td>30.97 亿</td></tr>
+<tr><td>收现比（收现/营收）</td><td>1.05</td></tr>
+<tr><td>经营现金流 / 归母净利</td><td>-17.97</td></tr>
+<tr><td>口径期</td><td>2026 三季报</td></tr>
+</tbody></table></div>
+</div>
+<div class="small" style="margin-top:7px">
+收现比 &lt; 1 说明收入未完全转化为现金；经营现金流 / 净利 &lt; 1 说明利润的现金含量偏低
+（口径为「经营活动现金流净额 ÷ 归母净利润」，净利为负时该比值无意义，一律显示 —）。
+</div>
+
+<h4>六、股东与筹码</h4>
+<div class="two">
+<div><table><thead><tr><th>报告期</th><th>股东户数</th></tr></thead>
+<tbody><tr><td>20260930</td><td>53,377</td></tr><tr><td>20260630</td><td>54,755</td></tr><tr><td>20260331</td><td>58,882</td></tr><tr><td>20251231</td><td>55,454</td></tr><tr><td>20251119</td><td>28,785</td></tr></tbody></table>
+<div class="small" style="margin-top:6px">最近一期较上一期变化 <span class="dn">-2.52%</span>（户数下降 = 筹码集中）。</div>
+</div>
+<div><table><thead><tr><th>前十大股东（20260930）</th><th>持股%</th><th>变动(股)</th></tr></thead>
+<tbody><tr><td>中电网络通信集团有限公司</td><td>27.50</td><td>+0</td></tr><tr><td>中电科投资控股有限公司</td><td>3.52</td><td>+0</td></tr><tr><td>广州通信研究所(中国电子科技集团公司第七研究所)</td><td>3.51</td><td>+0</td></tr><tr><td>产业投资基金有限责任公司</td><td>3.37</td><td>+0</td></tr><tr><td>香港中央结算有限公司</td><td>1.44</td><td>-2,182,877</td></tr><tr><td>中信建投证券股份有限公司-永赢国证商用卫星通信产业交易型开放式指数证券投资基金</td><td>1.39</td><td>-1,002,380</td></tr></tbody></table>
+<div class="small" style="margin-top:6px">前十大合计持股 44.30%。</div>
+</div>
+</div>
+<div class="grid" style="margin-top:12px">
+<div class="card"><div class="k">获利盘比例</div><div class="v">37.2%</div>
+<div class="d">截至 20261029</div></div>
+<div class="card"><div class="k">加权平均成本</div><div class="v">16.31</div>
+<div class="d">现价较成本 <span class="dn">-7.91%</span></div></div>
+<div class="card"><div class="k">筹码成本带 50%~95%</div><div class="v" style="font-size:15px">15.60 ~ 20.80</div>
+<div class="d">50% / 95% 成本线</div></div>
+</div>
+
+<h4>七、资金流向</h4>
+<div class="grid">
+<div class="card"><div class="k">5 日主力净额</div><div class="v" style="font-size:16px">+0.45亿</div></div>
+<div class="card"><div class="k">10 日主力净额</div><div class="v" style="font-size:16px">+0.66亿</div></div>
+<div class="card"><div class="k">20 日主力净额</div><div class="v" style="font-size:16px">-0.66亿</div></div>
+<div class="card"><div class="k">20 日大单净额</div><div class="v" style="font-size:16px">+0.62亿</div></div>
+<div class="card"><div class="k">北向持股比例</div><div class="v" style="font-size:16px">1.44%</div>
+<div class="d">近一年变化 -0.67pp（季度口径）</div></div>
+<div class="card"><div class="k">融资余额</div><div class="v" style="font-size:16px">
+7.76 亿</div>
+<div class="d">两融标的 · 20261029</div></div>
+</div>
+<div style="margin-top:14px"><svg viewBox="0 0 520 84" width="100%" height="84" preserveAspectRatio="none" style="display:block"><line x1="0" y1="42.0" x2="520" y2="42.0" stroke="#26303c" stroke-width="1"/><rect x="10.2" y="42.0" width="13.7" height="0.8" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="32.3" y="42.0" width="13.7" height="14.5" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="54.4" y="42.0" width="13.7" height="20.6" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="76.5" y="42.0" width="13.7" height="17.6" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="98.5" y="42.0" width="13.7" height="22.1" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="120.6" y="40.5" width="13.7" height="1.5" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="142.7" y="42.0" width="13.7" height="20.7" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="164.8" y="42.0" width="13.7" height="5.9" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="186.9" y="42.0" width="13.7" height="1.2" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="209.0" y="42.0" width="13.7" height="11.3" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="231.1" y="39.8" width="13.7" height="2.2" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="253.2" y="37.9" width="13.7" height="4.1" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="275.2" y="42.0" width="13.7" height="24.0" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="297.3" y="31.3" width="13.7" height="10.7" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="319.4" y="32.7" width="13.7" height="9.3" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="341.5" y="42.0" width="13.7" height="1.0" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="363.6" y="34.8" width="13.7" height="7.2" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="385.7" y="42.0" width="13.7" height="11.5" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="407.8" y="28.7" width="13.7" height="13.3" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="429.8" y="42.0" width="13.7" height="4.4" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="451.9" y="42.0" width="13.7" height="18.5" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="474.0" y="6.0" width="13.7" height="36.0" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="496.1" y="35.7" width="13.7" height="6.3" fill="#ff5f5f" opacity="0.85" rx="1"/></svg>
+<div class="small" style="margin-top:4px">
+近 23 个交易日主力净主动买入额（红 = 净流入，绿 = 净流出；单位亿元）。
+「主力净额」与「大单净额」可能背离 —— 前者含中小单，后者只看大单与超大单。
+北向为<b>季度披露</b>口径，不是当日值；融资融券为 T+1 口径。</div></div>
+
+<h4>八、重大事件</h4>
+<ul><li><b>业绩预告</b> 20260715 · 20260630 · <b>续亏</b>（净利变动 -54% ~ +23%）<br><span class='small'>报告期内,公司预计亏损,主要受以下因素综合影响:公网通信板块,受行业周期及竞争持续加剧影响,收入规模和盈利能力承压,仍处于低位运行;智能制造板块,特定客户需求周期性暂时回落,规模有所下降,又叠加原材料持续涨价和加大核心技术研发投入综合影响,盈利能力阶段性下降。面对当前形势,公司将动态调整优化管控措施</span></li><li><b>业绩预告</b> 20260130 · 20251231 · <b>预增</b>（净利变动 +72% ~ +157%）<br><span class='small'>公司预计2025年度归属于上市公司股东的净利润、扣除非经常性损益后的净利润同比上升，主要原因为：报告期内专网通信与智慧应用业务，由于推进业务结构优化，强化成本管控，加强回款，实现利润同比上升；智能制造业务由于特定市场需求回振，实现利润同比上升。</span></li><li><b>股权质押</b> 最近一条记录为 20201113（<span class='warn'>距今 2176 天，已过时</span>，比例 0.00%），<b>当前无有效质押数据</b></li><li><b>限售解禁</b> 未来 6 个月无解禁记录（Tushare <code>share_float</code> 返回 0 条）</li><li><b>股东增减持</b> 20251126 · 产业投资基金有限责任公司（C） <span class='dn'>减持</span> 659.88 万股</li><li><b>机构调研</b> 近半年 5 次，最近 20260915 · 业绩说明会</li><li><b>分红</b> 最近一期 20260630 · 股东大会通过 · 每股税前 — 元</li></ul>
+<h4>近期公告（近 3 个月，节选）</h4>
+<ul class="small"><li>20261027 · 关于完成工商变更登记（备案）的公告</li><li>20261026 · 2026年三季度报告</li><li>20261026 · 第七届董事会第十九次会议决议公告</li><li>20261026 · 董事会秘书工作制度（202610）</li><li>20261026 · 总裁工作细则（202610）</li><li>20261017 · 2026年第三次临时股东会决议公告</li><li>20261017 · 广东连越律师事务所关于中电科普天科技股份有限公司2026年第三次临时股东会法律意见书</li><li>20261009 · 关于公司银行账户部分资金被冻结的公告</li></ul>
+
+<h4>九、与本项目选股结论的对照</h4>
+<table><tbody>
+<tr><td>所属题材 / 阶段</td><td><span class="pill">水利 · 发酵期</span></td></tr>
+<tr><td>买区 / 止损 / 止盈</td><td>14.36 ~ 14.94 / <span class="dn">6.93</span> / <span class="up">18.51</span></td></tr>
+<tr><td>止损距离 / 止盈距离 / 盈亏比</td><td>53.61% / 23.90% / 0.45</td></tr>
+<tr><td>当前价相对买区</td><td><span class="up">+0.54%</span> <span class="small">（较买区上沿，正 = 已高出，尚未回踩）</span></td></tr>
+<tr><td>挂单池</td><td><span class="mut">未进入挂单池（止损距离排序落在每题材 1 只之外）</span></td></tr>
+</tbody></table>
+</div>
+
+<div class="stock" id="s4">
+<h3>4. 龙建股份（600853.SH）</h3>
+<div style="margin:6px 0 14px">
+<span class="tag">主板</span><span class="tag">建筑工程</span>
+<span class="tag">黑龙江</span><span class="tag">非陆股通标的</span>
+<span class="tag">上市 19940404</span>
+<span class="tag">实控人 黑龙江省人民政府国有资产监督管理委员会</span>
+<span class="tag">总市值 37.00 亿</span>
+</div>
+<div class="note acc" style="margin:12px 0 0"><b>一句话画像</b>：PE 10.84（三年 77.3% 分位） · ROE 年化 6.87%（偏低） · 营收同比 -14.16%、净利同比 -18.52% · <b class="warn">三表期经营现金流为负（-13.39 亿）</b> · 20 日主力净流出 1.86 亿</div>
+
+<div class="grid">
+<div class="card"><div class="k">最新收盘</div><div class="v">3.65</div>
+<div class="d">当日 <span class="up">+2.82%</span> · 成交 2.77 亿</div></div>
+<div class="card"><div class="k">PE(TTM)</div><div class="v">10.84</div>
+<div class="d">三年分位 77.3 · 行业 27.23</div></div>
+<div class="card"><div class="k">PB</div><div class="v">0.99</div>
+<div class="d">三年分位 12.5 · 行业 1.74</div></div>
+<div class="card"><div class="k">ROE（年化）</div><div class="v">6.87%</div>
+<div class="d">2026 三季报 累计口径 ROE 5.16%</div></div>
+<div class="card"><div class="k">营收 / 归母净利同比</div>
+<div class="v" style="font-size:16px"><span class="dn">-14.16%</span> / <span class="dn">-18.52%</span></div>
+<div class="d">2026 三季报 累计</div></div>
+<div class="card"><div class="k">20 日主力净额</div>
+<div class="v" style="font-size:16px">-1.86亿</div>
+<div class="d">大单 +0.62亿 · 连续流入 1 日</div></div>
+</div>
+
+<h4>一、公司画像</h4>
+<div class="small" style="line-height:1.8">
+<b>全称</b>：龙建路桥股份有限公司　<b>董事长</b>：宁长远　
+<b>总经理</b>：陈涛　<b>员工</b>：5986 人　
+<b>注册资本</b>：101,370.45 万元　<b>注册地</b>：黑龙江·哈尔滨市<br>
+<b>主营</b>：建筑工程投资建设运营（道路桥梁、市政公用设施、相关环保工程、相关战略性新兴产业）及建筑产品制造。
+</div>
+
+<h4>二、行情与位置（截至 20261029）</h4>
+<div class="two">
+<div>
+<table><tbody>
+<tr><td>近 20 日涨跌</td><td><span class="up">+11.96%</span></td></tr>
+<tr><td>近 60 日涨跌</td><td><span class="up">+15.14%</span></td></tr>
+<tr><td>近 250 日涨跌</td><td><span class="dn">-9.65%</span></td></tr>
+<tr><td>偏离 20 日均线</td><td><span class="up">+5.19%</span></td></tr>
+<tr><td>偏离 60 日均线</td><td><span class="up">+8.63%</span></td></tr>
+<tr><td>60 日价格位置</td><td>83.8% <span class="small">（0=区间低点）</span></td></tr>
+<tr><td>60 日区间</td><td>2.98 ~ 3.78</td></tr>
+<tr><td>换手率 / 量比</td><td>7.54% / 1.43</td></tr>
+</tbody></table>
+</div>
+<div><svg viewBox="0 0 520 92" width="100%" height="92" preserveAspectRatio="none" style="display:block"><defs><linearGradient id="g40425" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ff5f5f" stop-opacity="0.28"/><stop offset="100%" stop-color="#ff5f5f" stop-opacity="0"/></linearGradient></defs><path d="M6.0,76.2 L12.3,76.2 L18.7,67.5 L25.1,68.8 L31.4,79.8 L37.8,78.6 L44.1,86.0 L50.5,73.7 L56.8,76.2 L63.1,68.8 L69.5,61.4 L75.8,61.4 L82.2,65.1 L88.5,70.0 L94.9,79.8 L101.2,79.8 L107.6,70.0 L114.0,82.3 L120.3,76.2 L126.7,74.9 L133.0,68.8 L139.3,68.8 L145.7,63.8 L152.1,54.0 L158.4,56.5 L164.8,61.4 L171.1,60.2 L177.4,65.1 L183.8,57.7 L190.2,60.2 L196.5,52.8 L202.8,55.2 L209.2,55.2 L215.6,52.8 L221.9,55.2 L228.2,61.4 L234.6,52.8 L240.9,58.9 L247.3,56.5 L253.7,49.1 L260.0,44.2 L266.4,47.8 L272.7,44.2 L279.1,44.2 L285.4,39.2 L291.8,40.5 L298.1,46.6 L304.4,42.9 L310.8,44.2 L317.1,35.5 L323.5,38.0 L329.9,39.2 L336.2,49.1 L342.6,47.8 L348.9,60.2 L355.2,58.9 L361.6,55.2 L367.9,57.7 L374.3,50.3 L380.6,56.5 L387.0,57.7 L393.4,57.7 L399.7,60.2 L406.1,54.0 L412.4,50.3 L418.8,54.0 L425.1,49.1 L431.4,50.3 L437.8,9.7 L444.1,29.4 L450.5,46.6 L456.9,17.1 L463.2,23.2 L469.6,30.6 L475.9,13.4 L482.2,10.9 L488.6,6.0 L494.9,26.9 L501.3,25.7 L507.6,22.0 L514.0,9.7 L514.0,86 L6.0,86 Z" fill="url(#g40425)"/><path d="M6.0,76.2 L12.3,76.2 L18.7,67.5 L25.1,68.8 L31.4,79.8 L37.8,78.6 L44.1,86.0 L50.5,73.7 L56.8,76.2 L63.1,68.8 L69.5,61.4 L75.8,61.4 L82.2,65.1 L88.5,70.0 L94.9,79.8 L101.2,79.8 L107.6,70.0 L114.0,82.3 L120.3,76.2 L126.7,74.9 L133.0,68.8 L139.3,68.8 L145.7,63.8 L152.1,54.0 L158.4,56.5 L164.8,61.4 L171.1,60.2 L177.4,65.1 L183.8,57.7 L190.2,60.2 L196.5,52.8 L202.8,55.2 L209.2,55.2 L215.6,52.8 L221.9,55.2 L228.2,61.4 L234.6,52.8 L240.9,58.9 L247.3,56.5 L253.7,49.1 L260.0,44.2 L266.4,47.8 L272.7,44.2 L279.1,44.2 L285.4,39.2 L291.8,40.5 L298.1,46.6 L304.4,42.9 L310.8,44.2 L317.1,35.5 L323.5,38.0 L329.9,39.2 L336.2,49.1 L342.6,47.8 L348.9,60.2 L355.2,58.9 L361.6,55.2 L367.9,57.7 L374.3,50.3 L380.6,56.5 L387.0,57.7 L393.4,57.7 L399.7,60.2 L406.1,54.0 L412.4,50.3 L418.8,54.0 L425.1,49.1 L431.4,50.3 L437.8,9.7 L444.1,29.4 L450.5,46.6 L456.9,17.1 L463.2,23.2 L469.6,30.6 L475.9,13.4 L482.2,10.9 L488.6,6.0 L494.9,26.9 L501.3,25.7 L507.6,22.0 L514.0,9.7" fill="none" stroke="#ff5f5f" stroke-width="1.6" stroke-linejoin="round"/></svg>
+<div class="small" style="margin-top:4px">近 60 个交易日收盘走势（不复权，来源 <code>daily</code>）</div></div>
+</div>
+
+<h4>三、估值</h4>
+
+<table><thead><tr><th>指标</th><th>当前</th><th>三年分位</th><th>五年分位</th><th>同行业中位数</th></tr></thead>
+<tbody>
+<tr><td>PE(TTM)</td><td>10.84</td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">77.3%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:77.3%;background:#ff6b6b;border-radius:3px"></span></span></span></td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">52.2%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:52.2%;background:#ffb454;border-radius:3px"></span></span></span></td><td>27.23</td></tr>
+<tr><td>PB</td><td>0.99</td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">12.5%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:12.5%;background:#5aa9ff;border-radius:3px"></span></span></span></td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">7.5%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:7.5%;background:#5aa9ff;border-radius:3px"></span></span></span></td><td>1.74</td></tr>
+<tr><td>PS(TTM)</td><td>0.23</td><td colspan="3" class="mut">Tushare 未提供历史分位序列</td></tr>
+<tr><td>股息率(TTM)</td><td>1.07%</td><td colspan="3" class="mut">仅对有派现历史的样本有意义，未算分位</td></tr>
+</tbody></table>
+<div class="small" style="margin-top:7px">
+PE 分位样本量：三年 726 个交易日 / 五年 1211 个（已剔除亏损期的负值）。
+PB 分位样本量：三年 726 / 五年 1211。
+PE 处于近三年<b>中段</b>；PB 处于近三年<b>低分位</b>。
+
+</div>
+<div class="note acc">同行业（Tushare 细分「建筑工程」，128 只）PE(TTM) 中位数 27.23、PB 中位数 1.74、市值中位数 35.9 亿；本公司市值排名 64/128。</div>
+
+<h4>四、财务与盈利</h4>
+
+<table><thead><tr><th>报告期</th><th>营收(亿)</th><th>归母净利(亿)</th><th>营收同比</th>
+<th>净利同比</th><th>毛利率%</th><th>净利率%</th><th>ROE年化%</th><th>资产负债率%</th>
+<th>经营现金流(亿)</th><th>现金流/净利</th></tr></thead>
+<tbody><tr><td>2026 三季报</td>
+<td>92.45</td><td>2.09</td>
+<td><span class="dn">-14.16%</span></td><td><span class="dn">-18.52%</span></td>
+<td>14.63</td><td>2.27</td>
+<td>6.87</td><td>80.88</td>
+<td>-13.39</td><td>-6.40</td></tr><tr><td>2026 中报</td>
+<td>49.22</td><td>0.74</td>
+<td><span class="dn">-3.17%</span></td><td><span class="up">+5.35%</span></td>
+<td>15.73</td><td>1.51</td>
+<td>3.56</td><td>80.09</td>
+<td>-17.45</td><td>-23.68</td></tr><tr><td>2026 一季报</td>
+<td>18.00</td><td>0.08</td>
+<td><span class="dn">-0.01%</span></td><td><span class="dn">-4.81%</span></td>
+<td>11.67</td><td>0.46</td>
+<td>0.76</td><td>80.46</td>
+<td>-16.15</td><td>-206.45</td></tr><tr><td>2025 年报</td>
+<td>176.13</td><td>3.89</td>
+<td><span class="dn">-3.70%</span></td><td><span class="dn">-5.84%</span></td>
+<td>11.61</td><td>2.24</td>
+<td>10.04</td><td>81.53</td>
+<td>0.35</td><td>0.09</td></tr><tr><td>2025 三季报</td>
+<td>107.71</td><td>2.57</td>
+<td><span class="dn">-3.57%</span></td><td><span class="up">+9.51%</span></td>
+<td>13.37</td><td>2.40</td>
+<td>9.01</td><td>81.38</td>
+<td>-13.69</td><td>-5.33</td></tr><tr><td>2025 中报</td>
+<td>50.83</td><td>0.70</td>
+<td><span class="up">+1.98%</span></td><td><span class="up">+1.13%</span></td>
+<td>14.63</td><td>1.78</td>
+<td>3.74</td><td>80.99</td>
+<td>-20.76</td><td>-29.69</td></tr></tbody></table>
+<div class="small" style="margin-top:7px">
+同比均为<b>报告期累计同比</b>（中报 = 上半年累计，三季报 = 前三季累计），不是单季同比。
+ROE 年化来自 <code>fina_indicator.roe_yearly</code>；累计 ROE 见上方指标卡。
+绝对额空白处表示该期利润表 / 现金流量表尚未入库（Tushare 与 fina_indicator 更新时点不同步）。
+</div>
+
+<h4>五、资产负债与现金流质量</h4>
+<div class="two">
+<div><table><tbody>
+<tr><td>总资产</td><td>366.88 亿</td></tr>
+<tr><td>总负债</td><td>296.73 亿</td></tr>
+<tr><td>资产负债率</td><td>80.88%</td></tr>
+<tr><td>货币资金</td><td>46.19 亿</td></tr>
+<tr><td>商誉</td><td>0.02 亿</td></tr>
+<tr><td>应收账款</td><td>93.16 亿</td></tr>
+<tr><td>存货</td><td>8.12 亿</td></tr>
+<tr><td>研发费用</td><td>3.30 亿</td></tr>
+</tbody></table></div>
+<div><table><tbody>
+<tr><td>经营现金流净额</td><td class="dn">-13.39 亿</td></tr>
+<tr><td>投资现金流净额</td><td class="dn">-2.45 亿</td></tr>
+<tr><td>筹资现金流净额</td><td class="up">4.44 亿</td></tr>
+<tr><td>销售收现</td><td>101.36 亿</td></tr>
+<tr><td>收现比（收现/营收）</td><td>1.10</td></tr>
+<tr><td>经营现金流 / 归母净利</td><td>-6.40</td></tr>
+<tr><td>口径期</td><td>2026 三季报</td></tr>
+</tbody></table></div>
+</div>
+<div class="small" style="margin-top:7px">
+收现比 &lt; 1 说明收入未完全转化为现金；经营现金流 / 净利 &lt; 1 说明利润的现金含量偏低
+（口径为「经营活动现金流净额 ÷ 归母净利润」，净利为负时该比值无意义，一律显示 —）。
+</div>
+
+<h4>六、股东与筹码</h4>
+<div class="two">
+<div><table><thead><tr><th>报告期</th><th>股东户数</th></tr></thead>
+<tbody><tr><td>20260930</td><td>54,377</td></tr><tr><td>20260630</td><td>54,056</td></tr><tr><td>20260331</td><td>59,484</td></tr><tr><td>20251231</td><td>63,026</td></tr><tr><td>20250930</td><td>65,255</td></tr></tbody></table>
+<div class="small" style="margin-top:6px">最近一期较上一期变化 <span class="up">+0.59%</span>（户数下降 = 筹码集中）。</div>
+</div>
+<div><table><thead><tr><th>前十大股东（20260930）</th><th>持股%</th><th>变动(股)</th></tr></thead>
+<tbody><tr><td>黑龙江省建设投资集团有限公司</td><td>44.07</td><td>+0</td></tr><tr><td>周宇光</td><td>2.06</td><td>-15,361,141</td></tr><tr><td>中国建设银行股份有限公司-富国中证价值交易型开放式指数证券投资基金</td><td>1.64</td><td>+2,716,737</td></tr><tr><td>周爽</td><td>1.58</td><td>+3,285,028</td></tr><tr><td>章安</td><td>0.46</td><td>+1,460,000</td></tr><tr><td>杨喜军</td><td>0.32</td><td>+40,400</td></tr></tbody></table>
+<div class="small" style="margin-top:6px">前十大合计持股 51.16%。</div>
+</div>
+</div>
+<div class="grid" style="margin-top:12px">
+<div class="card"><div class="k">获利盘比例</div><div class="v">84.4%</div>
+<div class="d">截至 20261029</div></div>
+<div class="card"><div class="k">加权平均成本</div><div class="v">3.53</div>
+<div class="d">现价较成本 <span class="up">+3.40%</span></div></div>
+<div class="card"><div class="k">筹码成本带 50%~95%</div><div class="v" style="font-size:15px">3.50 ~ 3.70</div>
+<div class="d">50% / 95% 成本线</div></div>
+</div>
+
+<h4>七、资金流向</h4>
+<div class="grid">
+<div class="card"><div class="k">5 日主力净额</div><div class="v" style="font-size:16px">-0.26亿</div></div>
+<div class="card"><div class="k">10 日主力净额</div><div class="v" style="font-size:16px">-0.91亿</div></div>
+<div class="card"><div class="k">20 日主力净额</div><div class="v" style="font-size:16px">-1.86亿</div></div>
+<div class="card"><div class="k">20 日大单净额</div><div class="v" style="font-size:16px">+0.62亿</div></div>
+<div class="card"><div class="k">北向持股比例</div><div class="v" style="font-size:16px">—</div>
+<div class="d">近一年变化 —（季度口径）</div></div>
+<div class="card"><div class="k">融资余额</div><div class="v" style="font-size:16px">
+— 亿</div>
+<div class="d">非两融标的（无记录）</div></div>
+</div>
+<div style="margin-top:14px"><svg viewBox="0 0 520 84" width="100%" height="84" preserveAspectRatio="none" style="display:block"><line x1="0" y1="42.0" x2="520" y2="42.0" stroke="#26303c" stroke-width="1"/><rect x="10.2" y="39.1" width="13.7" height="2.9" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="32.3" y="42.0" width="13.7" height="2.5" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="54.4" y="42.0" width="13.7" height="1.0" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="76.5" y="41.4" width="13.7" height="0.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="98.5" y="42.0" width="13.7" height="0.8" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="120.6" y="40.4" width="13.7" height="1.6" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="142.7" y="41.4" width="13.7" height="0.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="164.8" y="42.0" width="13.7" height="1.4" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="186.9" y="40.5" width="13.7" height="1.5" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="209.0" y="42.0" width="13.7" height="0.9" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="231.1" y="42.0" width="13.7" height="36.0" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="253.2" y="42.0" width="13.7" height="12.4" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="275.2" y="42.0" width="13.7" height="12.7" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="297.3" y="42.0" width="13.7" height="32.1" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="319.4" y="42.0" width="13.7" height="8.5" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="341.5" y="42.0" width="13.7" height="14.3" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="363.6" y="32.2" width="13.7" height="9.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="385.7" y="37.5" width="13.7" height="4.5" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="407.8" y="42.0" width="13.7" height="0.8" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="429.8" y="42.0" width="13.7" height="24.8" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="451.9" y="38.2" width="13.7" height="3.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="474.0" y="42.0" width="13.7" height="6.5" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="496.1" y="30.1" width="13.7" height="11.9" fill="#ff5f5f" opacity="0.85" rx="1"/></svg>
+<div class="small" style="margin-top:4px">
+近 23 个交易日主力净主动买入额（红 = 净流入，绿 = 净流出；单位亿元）。
+「主力净额」与「大单净额」可能背离 —— 前者含中小单，后者只看大单与超大单。
+北向为<b>季度披露</b>口径，不是当日值；融资融券为 T+1 口径。</div></div>
+
+<h4>八、重大事件</h4>
+<ul><li><b>业绩快报</b> 20260717 · 20260630 · 归母净利 0.74 亿 · 同比 +69935700.00%</li><li><b>业绩快报</b> 20260105 · 20251231 · 归母净利 4.05 亿 · 同比 +412960400.00%</li><li><b>股权质押</b> 最近一条记录为 20200612（<span class='warn'>距今 2330 天，已过时</span>，比例 13.89%），<b>当前无有效质押数据</b></li><li><b>限售解禁</b> 未来 6 个月无解禁记录（Tushare <code>share_float</code> 返回 0 条）</li><li><b>分红</b> 最近一期 20260630 · 股东大会通过 · 每股税前 — 元</li></ul>
+<h4>近期公告（近 3 个月，节选）</h4>
+<ul class="small"><li>20261028 · 龙建股份第十届董事会第四十二次会议决议公告</li><li>20261028 · 龙建股份关于变更会计师事务所的公告</li><li>20261028 · 龙建股份2026第三季度报告</li><li>20261028 · 龙建股份“十五五”规划纲要</li><li>20261028 · 龙建股份关于召开2026年第二次临时股东会的通知</li><li>20261021 · 龙建股份关于公司为子公司提供担保进展的公告</li><li>20261021 · 龙建股份2026年第三季度经营数据公告</li><li>20261014 · 中银证券关于龙建股份部分募投项目结项并将节余募集资金投入其他募投项目暨使用部分募集资金向全资子公司提供借款以实施部分募投项目的核查意见</li></ul>
+
+<h4>九、与本项目选股结论的对照</h4>
+<table><tbody>
+<tr><td>所属题材 / 阶段</td><td><span class="pill">旅游概念/水利 · 启动期</span></td></tr>
+<tr><td>买区 / 止损 / 止盈</td><td>3.45 ~ 3.60 / <span class="dn">1.50</span> / <span class="up">4.54</span></td></tr>
+<tr><td>止损距离 / 止盈距离 / 盈亏比</td><td>58.33% / 26.11% / 0.45</td></tr>
+<tr><td>当前价相对买区</td><td><span class="up">+1.39%</span> <span class="small">（较买区上沿，正 = 已高出，尚未回踩）</span></td></tr>
+<tr><td>挂单池</td><td><span class="mut">未进入挂单池（止损距离排序落在每题材 1 只之外）</span></td></tr>
+</tbody></table>
+</div>
+
+<div class="stock" id="s5">
+<h3>5. 大丰实业（603081.SH）</h3>
+<div style="margin:6px 0 14px">
+<span class="tag">主板</span><span class="tag">专用机械</span>
+<span class="tag">浙江</span><span class="tag">沪股通</span>
+<span class="tag">上市 20170420</span>
+<span class="tag">实控人 丰华</span>
+<span class="tag">总市值 47.74 亿</span>
+</div>
+<div class="note acc" style="margin:12px 0 0"><b>一句话画像</b>：PE 72.42（三年 63.5% 分位） · ROE 年化 3.76%（偏低） · 营收同比 +20.20%、净利同比 -1.15% · <b class="warn">三表期经营现金流为负（-0.57 亿）</b> · 20 日主力净流出 3.66 亿</div>
+
+<div class="grid">
+<div class="card"><div class="k">最新收盘</div><div class="v">11.30</div>
+<div class="d">当日 <span class="dn">-0.09%</span> · 成交 5.38 亿</div></div>
+<div class="card"><div class="k">PE(TTM)</div><div class="v">72.42</div>
+<div class="d">三年分位 63.5 · 行业 49.16</div></div>
+<div class="card"><div class="k">PB</div><div class="v">1.48</div>
+<div class="d">三年分位 33.3 · 行业 2.97</div></div>
+<div class="card"><div class="k">ROE（年化）</div><div class="v">3.76%</div>
+<div class="d">2026 三季报 累计口径 ROE 2.82%</div></div>
+<div class="card"><div class="k">营收 / 归母净利同比</div>
+<div class="v" style="font-size:16px"><span class="up">+20.20%</span> / <span class="dn">-1.15%</span></div>
+<div class="d">2026 三季报 累计</div></div>
+<div class="card"><div class="k">20 日主力净额</div>
+<div class="v" style="font-size:16px">-3.66亿</div>
+<div class="d">大单 +0.09亿 · 连续流出 5 日</div></div>
+</div>
+
+<h4>一、公司画像</h4>
+<div class="small" style="line-height:1.8">
+<b>全称</b>：浙江大丰实业股份有限公司　<b>董事长</b>：丰华　
+<b>总经理</b>：丰华　<b>员工</b>：2675 人　
+<b>注册资本</b>：42,249.91 万元　<b>注册地</b>：浙江·宁波市<br>
+<b>主营</b>：本公司的主要业务包括智能舞台、建筑声学工程、公共装饰、座椅看台
+</div>
+
+<h4>二、行情与位置（截至 20261029）</h4>
+<div class="two">
+<div>
+<table><tbody>
+<tr><td>近 20 日涨跌</td><td><span class="up">+19.45%</span></td></tr>
+<tr><td>近 60 日涨跌</td><td><span class="up">+32.63%</span></td></tr>
+<tr><td>近 250 日涨跌</td><td><span class="dn">-12.13%</span></td></tr>
+<tr><td>偏离 20 日均线</td><td><span class="up">+15.07%</span></td></tr>
+<tr><td>偏离 60 日均线</td><td><span class="up">+17.10%</span></td></tr>
+<tr><td>60 日价格位置</td><td>73.7% <span class="small">（0=区间低点）</span></td></tr>
+<tr><td>60 日区间</td><td>8.10 ~ 12.44</td></tr>
+<tr><td>换手率 / 量比</td><td>10.86% / 1.85</td></tr>
+</tbody></table>
+</div>
+<div><svg viewBox="0 0 520 92" width="100%" height="92" preserveAspectRatio="none" style="display:block"><defs><linearGradient id="g38505" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ff5f5f" stop-opacity="0.28"/><stop offset="100%" stop-color="#ff5f5f" stop-opacity="0"/></linearGradient></defs><path d="M6.0,68.2 L12.3,68.2 L18.7,59.4 L25.1,63.7 L31.4,68.9 L37.8,71.7 L44.1,74.0 L50.5,71.5 L56.8,77.7 L63.1,77.2 L69.5,73.0 L75.8,60.7 L82.2,71.0 L88.5,78.0 L94.9,82.7 L101.2,85.2 L107.6,81.2 L114.0,86.0 L120.3,78.2 L126.7,74.7 L133.0,76.0 L139.3,78.2 L145.7,71.0 L152.1,65.9 L158.4,66.7 L164.8,62.7 L171.1,49.9 L177.4,47.4 L183.8,51.4 L190.2,48.4 L196.5,39.1 L202.8,47.4 L209.2,49.4 L215.6,50.4 L221.9,52.4 L228.2,59.2 L234.6,55.4 L240.9,53.6 L247.3,54.7 L253.7,46.6 L260.0,35.6 L266.4,38.1 L272.7,42.6 L279.1,40.9 L285.4,39.1 L291.8,39.1 L298.1,38.4 L304.4,37.6 L310.8,40.4 L317.1,37.6 L323.5,40.1 L329.9,41.6 L336.2,46.4 L342.6,49.1 L348.9,54.7 L355.2,54.7 L361.6,53.4 L367.9,55.2 L374.3,51.4 L380.6,51.9 L387.0,52.4 L393.4,53.9 L399.7,54.4 L406.1,53.1 L412.4,54.9 L418.8,52.9 L425.1,52.4 L431.4,49.9 L437.8,47.4 L444.1,54.4 L450.5,59.2 L456.9,57.7 L463.2,56.4 L469.6,51.4 L475.9,49.1 L482.2,46.9 L488.6,22.6 L494.9,6.3 L501.3,31.8 L507.6,6.0 L514.0,6.3 L514.0,86 L6.0,86 Z" fill="url(#g38505)"/><path d="M6.0,68.2 L12.3,68.2 L18.7,59.4 L25.1,63.7 L31.4,68.9 L37.8,71.7 L44.1,74.0 L50.5,71.5 L56.8,77.7 L63.1,77.2 L69.5,73.0 L75.8,60.7 L82.2,71.0 L88.5,78.0 L94.9,82.7 L101.2,85.2 L107.6,81.2 L114.0,86.0 L120.3,78.2 L126.7,74.7 L133.0,76.0 L139.3,78.2 L145.7,71.0 L152.1,65.9 L158.4,66.7 L164.8,62.7 L171.1,49.9 L177.4,47.4 L183.8,51.4 L190.2,48.4 L196.5,39.1 L202.8,47.4 L209.2,49.4 L215.6,50.4 L221.9,52.4 L228.2,59.2 L234.6,55.4 L240.9,53.6 L247.3,54.7 L253.7,46.6 L260.0,35.6 L266.4,38.1 L272.7,42.6 L279.1,40.9 L285.4,39.1 L291.8,39.1 L298.1,38.4 L304.4,37.6 L310.8,40.4 L317.1,37.6 L323.5,40.1 L329.9,41.6 L336.2,46.4 L342.6,49.1 L348.9,54.7 L355.2,54.7 L361.6,53.4 L367.9,55.2 L374.3,51.4 L380.6,51.9 L387.0,52.4 L393.4,53.9 L399.7,54.4 L406.1,53.1 L412.4,54.9 L418.8,52.9 L425.1,52.4 L431.4,49.9 L437.8,47.4 L444.1,54.4 L450.5,59.2 L456.9,57.7 L463.2,56.4 L469.6,51.4 L475.9,49.1 L482.2,46.9 L488.6,22.6 L494.9,6.3 L501.3,31.8 L507.6,6.0 L514.0,6.3" fill="none" stroke="#ff5f5f" stroke-width="1.6" stroke-linejoin="round"/></svg>
+<div class="small" style="margin-top:4px">近 60 个交易日收盘走势（不复权，来源 <code>daily</code>）</div></div>
+</div>
+
+<h4>三、估值</h4>
+
+<table><thead><tr><th>指标</th><th>当前</th><th>三年分位</th><th>五年分位</th><th>同行业中位数</th></tr></thead>
+<tbody>
+<tr><td>PE(TTM)</td><td>72.42</td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">63.5%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:63.5%;background:#ffb454;border-radius:3px"></span></span></span></td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">78.1%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:78.1%;background:#ff6b6b;border-radius:3px"></span></span></span></td><td>49.16</td></tr>
+<tr><td>PB</td><td>1.48</td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">33.3%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:33.3%;background:#5aa9ff;border-radius:3px"></span></span></span></td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">20.0%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:20.0%;background:#5aa9ff;border-radius:3px"></span></span></span></td><td>2.97</td></tr>
+<tr><td>PS(TTM)</td><td>1.85</td><td colspan="3" class="mut">Tushare 未提供历史分位序列</td></tr>
+<tr><td>股息率(TTM)</td><td>0.53%</td><td colspan="3" class="mut">仅对有派现历史的样本有意义，未算分位</td></tr>
+</tbody></table>
+<div class="small" style="margin-top:7px">
+PE 分位样本量：三年 726 个交易日 / 五年 1211 个（已剔除亏损期的负值）。
+PB 分位样本量：三年 726 / 五年 1211。
+PE 处于近三年<b>中段</b>。
+
+</div>
+<div class="note acc">同行业（Tushare 细分「专用机械」，294 只）PE(TTM) 中位数 49.16、PB 中位数 2.97、市值中位数 46.0 亿；本公司市值排名 142/294。</div>
+
+<h4>四、财务与盈利</h4>
+<div class="note"><b>报告期不同步</b>：比率类指标取 <b>2026 三季报</b>（fina_indicator 已更新），但利润表 / 现金流量表 / 资产负债表最新只到 <b>2026 中报</b> ⇒ 本页<b>绝对额与三表结构</b>均按 2026 中报 口径，不与比率口径混用。</div>
+<table><thead><tr><th>报告期</th><th>营收(亿)</th><th>归母净利(亿)</th><th>营收同比</th>
+<th>净利同比</th><th>毛利率%</th><th>净利率%</th><th>ROE年化%</th><th>资产负债率%</th>
+<th>经营现金流(亿)</th><th>现金流/净利</th></tr></thead>
+<tbody><tr><td>2026 三季报</td>
+<td>—</td><td>—</td>
+<td><span class="up">+20.20%</span></td><td><span class="dn">-1.15%</span></td>
+<td>25.57</td><td>4.25</td>
+<td>3.76</td><td>59.03</td>
+<td>—</td><td>—</td></tr><tr><td>2026 中报</td>
+<td>12.06</td><td>0.53</td>
+<td><span class="up">+20.14%</span></td><td><span class="dn">-29.09%</span></td>
+<td>26.11</td><td>4.21</td>
+<td>3.32</td><td>57.83</td>
+<td>-0.57</td><td>-1.06</td></tr><tr><td>2026 一季报</td>
+<td>3.66</td><td>0.04</td>
+<td><span class="up">+26.15%</span></td><td><span class="dn">-88.41%</span></td>
+<td>29.02</td><td>0.26</td>
+<td>0.47</td><td>57.37</td>
+<td>-0.67</td><td>-17.55</td></tr><tr><td>2025 年报</td>
+<td>23.84</td><td>0.88</td>
+<td><span class="up">+29.33%</span></td><td><span class="up">+35.89%</span></td>
+<td>25.03</td><td>3.48</td>
+<td>2.90</td><td>58.37</td>
+<td>4.73</td><td>5.39</td></tr><tr><td>2025 三季报</td>
+<td>16.95</td><td>0.92</td>
+<td><span class="up">+45.20%</span></td><td><span class="up">+75.02%</span></td>
+<td>26.81</td><td>5.20</td>
+<td>4.05</td><td>59.96</td>
+<td>1.64</td><td>1.78</td></tr><tr><td>2025 中报</td>
+<td>10.04</td><td>0.75</td>
+<td><span class="up">+52.16%</span></td><td><span class="up">+56.81%</span></td>
+<td>26.12</td><td>7.19</td>
+<td>4.92</td><td>57.99</td>
+<td>-0.09</td><td>-0.12</td></tr></tbody></table>
+<div class="small" style="margin-top:7px">
+同比均为<b>报告期累计同比</b>（中报 = 上半年累计，三季报 = 前三季累计），不是单季同比。
+ROE 年化来自 <code>fina_indicator.roe_yearly</code>；累计 ROE 见上方指标卡。
+绝对额空白处表示该期利润表 / 现金流量表尚未入库（Tushare 与 fina_indicator 更新时点不同步）。
+</div>
+
+<h4>五、资产负债与现金流质量</h4>
+<div class="two">
+<div><table><tbody>
+<tr><td>总资产</td><td>77.23 亿</td></tr>
+<tr><td>总负债</td><td>44.66 亿</td></tr>
+<tr><td>资产负债率</td><td>59.03%</td></tr>
+<tr><td>货币资金</td><td>6.39 亿</td></tr>
+<tr><td>商誉</td><td>0.01 亿</td></tr>
+<tr><td>应收账款</td><td>16.22 亿</td></tr>
+<tr><td>存货</td><td>2.72 亿</td></tr>
+<tr><td>研发费用</td><td>0.58 亿</td></tr>
+</tbody></table></div>
+<div><table><tbody>
+<tr><td>经营现金流净额</td><td class="dn">-0.57 亿</td></tr>
+<tr><td>投资现金流净额</td><td class="up">0.22 亿</td></tr>
+<tr><td>筹资现金流净额</td><td class="dn">-0.21 亿</td></tr>
+<tr><td>销售收现</td><td>12.78 亿</td></tr>
+<tr><td>收现比（收现/营收）</td><td>1.06</td></tr>
+<tr><td>经营现金流 / 归母净利</td><td>-1.06</td></tr>
+<tr><td>口径期</td><td>2026 中报</td></tr>
+</tbody></table></div>
+</div>
+<div class="small" style="margin-top:7px">
+收现比 &lt; 1 说明收入未完全转化为现金；经营现金流 / 净利 &lt; 1 说明利润的现金含量偏低
+（口径为「经营活动现金流净额 ÷ 归母净利润」，净利为负时该比值无意义，一律显示 —）。
+</div>
+
+<h4>六、股东与筹码</h4>
+<div class="two">
+<div><table><thead><tr><th>报告期</th><th>股东户数</th></tr></thead>
+<tbody><tr><td>20260630</td><td>16,374</td></tr><tr><td>20260331</td><td>18,359</td></tr><tr><td>20251231</td><td>19,597</td></tr><tr><td>20251218</td><td>28,151</td></tr><tr><td>20251126</td><td>28,151</td></tr></tbody></table>
+<div class="small" style="margin-top:6px">最近一期较上一期变化 <span class="dn">-10.81%</span>（户数下降 = 筹码集中）。</div>
+</div>
+<div><table><thead><tr><th>前十大股东（20260930）</th><th>持股%</th><th>变动(股)</th></tr></thead>
+<tbody><tr><td>丰华</td><td>23.20</td><td>+0</td></tr><tr><td>丰岳</td><td>8.60</td><td>+0</td></tr><tr><td>王小红</td><td>4.85</td><td>—</td></tr><tr><td>宁波上丰盛世投资合伙企业(有限合伙)</td><td>3.98</td><td>+0</td></tr><tr><td>中国建设银行股份有限公司-广发价值领先混合型证券投资基金</td><td>3.63</td><td>+0</td></tr><tr><td>傅哲尔</td><td>2.95</td><td>+0</td></tr></tbody></table>
+<div class="small" style="margin-top:6px">前十大合计持股 57.29%。</div>
+</div>
+</div>
+<div class="grid" style="margin-top:12px">
+<div class="card"><div class="k">获利盘比例</div><div class="v">64.2%</div>
+<div class="d">截至 20261029</div></div>
+<div class="card"><div class="k">加权平均成本</div><div class="v">10.64</div>
+<div class="d">现价较成本 <span class="up">+6.20%</span></div></div>
+<div class="card"><div class="k">筹码成本带 50%~95%</div><div class="v" style="font-size:15px">10.60 ~ 12.20</div>
+<div class="d">50% / 95% 成本线</div></div>
+</div>
+
+<h4>七、资金流向</h4>
+<div class="grid">
+<div class="card"><div class="k">5 日主力净额</div><div class="v" style="font-size:16px">-3.65亿</div></div>
+<div class="card"><div class="k">10 日主力净额</div><div class="v" style="font-size:16px">-3.58亿</div></div>
+<div class="card"><div class="k">20 日主力净额</div><div class="v" style="font-size:16px">-3.66亿</div></div>
+<div class="card"><div class="k">20 日大单净额</div><div class="v" style="font-size:16px">+0.09亿</div></div>
+<div class="card"><div class="k">北向持股比例</div><div class="v" style="font-size:16px">1.10%</div>
+<div class="d">近一年变化 -0.30pp（季度口径）</div></div>
+<div class="card"><div class="k">融资余额</div><div class="v" style="font-size:16px">
+— 亿</div>
+<div class="d">非两融标的（无记录）</div></div>
+</div>
+<div style="margin-top:14px"><svg viewBox="0 0 520 84" width="100%" height="84" preserveAspectRatio="none" style="display:block"><line x1="0" y1="42.0" x2="520" y2="42.0" stroke="#26303c" stroke-width="1"/><rect x="10.2" y="42.0" width="13.7" height="0.8" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="32.3" y="42.0" width="13.7" height="0.8" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="54.4" y="42.0" width="13.7" height="0.8" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="76.5" y="42.0" width="13.7" height="0.8" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="98.5" y="41.9" width="13.7" height="0.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="120.6" y="41.7" width="13.7" height="0.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="142.7" y="42.0" width="13.7" height="0.8" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="164.8" y="41.5" width="13.7" height="0.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="186.9" y="42.0" width="13.7" height="0.8" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="209.0" y="41.5" width="13.7" height="0.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="231.1" y="41.8" width="13.7" height="0.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="253.2" y="42.0" width="13.7" height="1.0" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="275.2" y="42.0" width="13.7" height="1.3" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="297.3" y="41.9" width="13.7" height="0.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="319.4" y="41.9" width="13.7" height="0.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="341.5" y="40.8" width="13.7" height="1.2" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="363.6" y="41.7" width="13.7" height="0.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="385.7" y="41.7" width="13.7" height="0.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="407.8" y="42.0" width="13.7" height="27.1" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="429.8" y="42.0" width="13.7" height="36.0" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="451.9" y="42.0" width="13.7" height="2.8" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="474.0" y="42.0" width="13.7" height="27.0" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="496.1" y="42.0" width="13.7" height="17.9" fill="#2ecc71" opacity="0.85" rx="1"/></svg>
+<div class="small" style="margin-top:4px">
+近 23 个交易日主力净主动买入额（红 = 净流入，绿 = 净流出；单位亿元）。
+「主力净额」与「大单净额」可能背离 —— 前者含中小单，后者只看大单与超大单。
+北向为<b>季度披露</b>口径，不是当日值；融资融券为 T+1 口径。</div></div>
+
+<h4>八、重大事件</h4>
+<ul><li><b>股权质押</b> 截至 20261023：质押比例 <b class=''>7.56%</b>，质押笔数 4</li><li><b>限售解禁</b> 未来 6 个月无解禁记录（Tushare <code>share_float</code> 返回 0 条）</li><li><b>分红</b> 最近一期 20260630 · 股东大会通过 · 每股税前 — 元</li></ul>
+<h4>近期公告（近 3 个月，节选）</h4>
+<ul class="small"><li>20261009 · 浙江天册律师事务所关于浙江大丰实业股份有限公司2026年第二次临时股东会的法律意见书</li><li>20261009 · 浙江大丰实业股份有限公司2026年第二次临时股东会决议公告</li><li>20260923 · 浙江大丰实业股份有限公司第五届董事会第四次会议决议公告</li><li>20260923 · 浙江大丰实业股份有限公司关于申请注册发行银行间债券市场非金融企业债务融资工具的公告</li><li>20260923 · 浙江大丰实业股份有限公司银行间债券市场非金融企业债务融资工具信息披露事务管理制度</li><li>20260923 · 浙江大丰实业股份有限公司关于项目中标的公告</li><li>20260923 · 浙江大丰实业股份有限公司关于召开2026年第二次临时股东会的通知</li><li>20260923 · 浙江大丰实业股份有限公司2026年第二次临时股东会会议资料</li></ul>
+
+<h4>九、与本项目选股结论的对照</h4>
+<table><tbody>
+<tr><td>所属题材 / 阶段</td><td><span class="pill">元宇宙 · 启动期</span></td></tr>
+<tr><td>买区 / 止损 / 止盈</td><td>10.41 ~ 10.95 / <span class="dn">3.43</span> / <span class="up">14.30</span></td></tr>
+<tr><td>止损距离 / 止盈距离 / 盈亏比</td><td>68.68% / 30.59% / 0.45</td></tr>
+<tr><td>当前价相对买区</td><td><span class="up">+3.20%</span> <span class="small">（较买区上沿，正 = 已高出，尚未回踩）</span></td></tr>
+<tr><td>挂单池</td><td><span class="mut">未进入挂单池（止损距离排序落在每题材 1 只之外）</span></td></tr>
+</tbody></table>
+</div>
+
+<div class="stock" id="s6">
+<h3>6. 航天发展（000547.SZ）</h3>
+<div style="margin:6px 0 14px">
+<span class="tag">主板</span><span class="tag">通信设备</span>
+<span class="tag">福建</span><span class="tag">深股通</span>
+<span class="tag">上市 19931130</span>
+<span class="tag">实控人 国务院国有资产监督管理委员会</span>
+<span class="tag">总市值 206.20 亿</span>
+</div>
+<div class="note acc" style="margin:12px 0 0"><b>一句话画像</b>：<b class="warn">亏损期 PE 无意义</b>，PB 5.81（三年 72.3% 分位） · <b class="dn">ROE 年化 -11.93%（亏损）</b> · 营收同比 -15.11%、净利同比 +31.96% · <b class="warn">三表期经营现金流为负（-3.77 亿）</b> · 20 日主力净流出 0.22 亿</div>
+
+<div class="grid">
+<div class="card"><div class="k">最新收盘</div><div class="v">12.90</div>
+<div class="d">当日 <span class="up">+4.03%</span> · 成交 18.64 亿</div></div>
+<div class="card"><div class="k">PE(TTM)</div><div class="v">—</div>
+<div class="d">三年分位 — · 行业 64.09</div></div>
+<div class="card"><div class="k">PB</div><div class="v">5.81</div>
+<div class="d">三年分位 72.3 · 行业 3.67</div></div>
+<div class="card"><div class="k">ROE（年化）</div><div class="v">-11.93%</div>
+<div class="d">2026 三季报 累计口径 ROE -8.95%</div></div>
+<div class="card"><div class="k">营收 / 归母净利同比</div>
+<div class="v" style="font-size:16px"><span class="dn">-15.11%</span> / <span class="up">+31.96%</span></div>
+<div class="d">2026 三季报 累计</div></div>
+<div class="card"><div class="k">20 日主力净额</div>
+<div class="v" style="font-size:16px">-0.22亿</div>
+<div class="d">大单 +1.07亿 · 连续流入 2 日</div></div>
+</div>
+
+<h4>一、公司画像</h4>
+<div class="small" style="line-height:1.8">
+<b>全称</b>：航天工业发展股份有限公司　<b>董事长</b>：胡庆荣　
+<b>总经理</b>：孙逊　<b>员工</b>：1983 人　
+<b>注册资本</b>：159,846.83 万元　<b>注册地</b>：福建·福州市<br>
+<b>主营</b>：电子蓝军及仿真应用、指控通信、电磁安防和发电设备制造
+</div>
+
+<h4>二、行情与位置（截至 20261029）</h4>
+<div class="two">
+<div>
+<table><tbody>
+<tr><td>近 20 日涨跌</td><td><span class="dn">-9.85%</span></td></tr>
+<tr><td>近 60 日涨跌</td><td><span class="dn">-9.03%</span></td></tr>
+<tr><td>近 250 日涨跌</td><td><span class="up">+68.63%</span></td></tr>
+<tr><td>偏离 20 日均线</td><td><span class="dn">-1.68%</span></td></tr>
+<tr><td>偏离 60 日均线</td><td><span class="dn">-9.22%</span></td></tr>
+<tr><td>60 日价格位置</td><td>12.7% <span class="small">（0=区间低点）</span></td></tr>
+<tr><td>60 日区间</td><td>11.81 ~ 20.42</td></tr>
+<tr><td>换手率 / 量比</td><td>9.05% / 2.77</td></tr>
+</tbody></table>
+</div>
+<div><svg viewBox="0 0 520 92" width="100%" height="92" preserveAspectRatio="none" style="display:block"><defs><linearGradient id="g38538" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2ecc71" stop-opacity="0.28"/><stop offset="100%" stop-color="#2ecc71" stop-opacity="0"/></linearGradient></defs><path d="M6.0,6.5 L12.3,15.0 L18.7,6.0 L25.1,24.3 L31.4,35.6 L37.8,42.3 L44.1,37.1 L50.5,19.2 L56.8,39.0 L63.1,52.1 L69.5,55.9 L75.8,58.6 L82.2,68.7 L88.5,73.6 L94.9,68.5 L101.2,65.0 L107.6,61.1 L114.0,66.3 L120.3,61.9 L126.7,62.6 L133.0,62.5 L139.3,67.1 L145.7,62.6 L152.1,58.2 L158.4,52.9 L164.8,49.4 L171.1,46.4 L177.4,43.0 L183.8,38.5 L190.2,46.2 L196.5,42.6 L202.8,45.1 L209.2,46.4 L215.6,42.4 L221.9,43.6 L228.2,60.9 L234.6,65.9 L240.9,65.7 L247.3,70.3 L253.7,66.3 L260.0,65.9 L266.4,64.0 L272.7,62.7 L279.1,62.0 L285.4,60.4 L291.8,60.2 L298.1,62.3 L304.4,57.8 L310.8,60.6 L317.1,57.5 L323.5,56.1 L329.9,53.7 L336.2,56.3 L342.6,57.8 L348.9,60.0 L355.2,55.8 L361.6,59.1 L367.9,54.3 L374.3,53.4 L380.6,56.3 L387.0,61.1 L393.4,58.4 L399.7,63.8 L406.1,65.8 L412.4,67.9 L418.8,66.3 L425.1,70.7 L431.4,77.1 L437.8,73.3 L444.1,74.6 L450.5,80.1 L456.9,75.8 L463.2,75.5 L469.6,75.9 L475.9,73.9 L482.2,79.0 L488.6,76.8 L494.9,79.5 L501.3,86.0 L507.6,81.8 L514.0,76.4 L514.0,86 L6.0,86 Z" fill="url(#g38538)"/><path d="M6.0,6.5 L12.3,15.0 L18.7,6.0 L25.1,24.3 L31.4,35.6 L37.8,42.3 L44.1,37.1 L50.5,19.2 L56.8,39.0 L63.1,52.1 L69.5,55.9 L75.8,58.6 L82.2,68.7 L88.5,73.6 L94.9,68.5 L101.2,65.0 L107.6,61.1 L114.0,66.3 L120.3,61.9 L126.7,62.6 L133.0,62.5 L139.3,67.1 L145.7,62.6 L152.1,58.2 L158.4,52.9 L164.8,49.4 L171.1,46.4 L177.4,43.0 L183.8,38.5 L190.2,46.2 L196.5,42.6 L202.8,45.1 L209.2,46.4 L215.6,42.4 L221.9,43.6 L228.2,60.9 L234.6,65.9 L240.9,65.7 L247.3,70.3 L253.7,66.3 L260.0,65.9 L266.4,64.0 L272.7,62.7 L279.1,62.0 L285.4,60.4 L291.8,60.2 L298.1,62.3 L304.4,57.8 L310.8,60.6 L317.1,57.5 L323.5,56.1 L329.9,53.7 L336.2,56.3 L342.6,57.8 L348.9,60.0 L355.2,55.8 L361.6,59.1 L367.9,54.3 L374.3,53.4 L380.6,56.3 L387.0,61.1 L393.4,58.4 L399.7,63.8 L406.1,65.8 L412.4,67.9 L418.8,66.3 L425.1,70.7 L431.4,77.1 L437.8,73.3 L444.1,74.6 L450.5,80.1 L456.9,75.8 L463.2,75.5 L469.6,75.9 L475.9,73.9 L482.2,79.0 L488.6,76.8 L494.9,79.5 L501.3,86.0 L507.6,81.8 L514.0,76.4" fill="none" stroke="#2ecc71" stroke-width="1.6" stroke-linejoin="round"/></svg>
+<div class="small" style="margin-top:4px">近 60 个交易日收盘走势（不复权，来源 <code>daily</code>）</div></div>
+</div>
+
+<h4>三、估值</h4>
+<div class="note bad"><b>PE 缺失</b>：Tushare <code>daily_basic</code> 未返回 PE（最近 12 个月归母净利为负时该字段为空），估值只能以 PB / PS 衡量。</div>
+<table><thead><tr><th>指标</th><th>当前</th><th>三年分位</th><th>五年分位</th><th>同行业中位数</th></tr></thead>
+<tbody>
+<tr><td>PE(TTM)</td><td>—</td><td><span class="mut">—</span></td><td><span class="mut">—</span></td><td>64.09</td></tr>
+<tr><td>PB</td><td>5.81</td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">72.3%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:72.3%;background:#ff6b6b;border-radius:3px"></span></span></span></td><td><span style="display:inline-flex;align-items:center;gap:7px;justify-content:flex-end"><span style="font-variant-numeric:tabular-nums">83.4%</span><span style="display:inline-block;width:54px;height:5px;background:#2c3846;border-radius:3px;overflow:hidden;vertical-align:middle"><span style="display:block;height:100%;width:83.4%;background:#ff6b6b;border-radius:3px"></span></span></span></td><td>3.67</td></tr>
+<tr><td>PS(TTM)</td><td>9.19</td><td colspan="3" class="mut">Tushare 未提供历史分位序列</td></tr>
+<tr><td>股息率(TTM)</td><td>—</td><td colspan="3" class="mut">仅对有派现历史的样本有意义，未算分位</td></tr>
+</tbody></table>
+<div class="small" style="margin-top:7px">
+PE 分位样本量：三年 0 个交易日 / 五年 371 个（已剔除亏损期的负值）。
+PB 分位样本量：三年 726 / 五年 1211。
+
+
+</div>
+<div class="note acc">同行业（Tushare 细分「通信设备」，138 只）PE(TTM) 中位数 64.09、PB 中位数 3.67、市值中位数 63.9 亿；本公司市值排名 29/138。</div>
+
+<h4>四、财务与盈利</h4>
+
+<table><thead><tr><th>报告期</th><th>营收(亿)</th><th>归母净利(亿)</th><th>营收同比</th>
+<th>净利同比</th><th>毛利率%</th><th>净利率%</th><th>ROE年化%</th><th>资产负债率%</th>
+<th>经营现金流(亿)</th><th>现金流/净利</th></tr></thead>
+<tbody><tr><td>2026 三季报</td>
+<td>14.41</td><td>-3.33</td>
+<td><span class="dn">-15.11%</span></td><td><span class="up">+31.96%</span></td>
+<td>13.48</td><td>-28.23</td>
+<td>-11.93</td><td>46.64</td>
+<td>-3.77</td><td>—</td></tr><tr><td>2026 中报</td>
+<td>10.84</td><td>-2.24</td>
+<td><span class="up">+57.23%</span></td><td><span class="up">+40.92%</span></td>
+<td>12.01</td><td>-24.13</td>
+<td>-11.86</td><td>47.07</td>
+<td>-2.19</td><td>—</td></tr><tr><td>2026 一季报</td>
+<td>6.33</td><td>-1.10</td>
+<td><span class="up">+118.36%</span></td><td><span class="up">+39.16%</span></td>
+<td>7.92</td><td>-20.05</td>
+<td>-11.51</td><td>47.96</td>
+<td>-2.35</td><td>—</td></tr><tr><td>2025 年报</td>
+<td>25.01</td><td>-13.09</td>
+<td><span class="up">+33.82%</span></td><td><span class="up">+21.77%</span></td>
+<td>-2.12</td><td>-56.59</td>
+<td>-28.85</td><td>50.78</td>
+<td>3.72</td><td>—</td></tr><tr><td>2025 三季报</td>
+<td>16.97</td><td>-4.89</td>
+<td><span class="up">+42.59%</span></td><td><span class="up">+12.38%</span></td>
+<td>5.09</td><td>-32.27</td>
+<td>-13.18</td><td>46.33</td>
+<td>-0.17</td><td>—</td></tr><tr><td>2025 中报</td>
+<td>6.89</td><td>-3.78</td>
+<td><span class="dn">-20.25%</span></td><td><span class="dn">-4.05%</span></td>
+<td>4.54</td><td>-61.80</td>
+<td>-15.13</td><td>47.41</td>
+<td>-2.29</td><td>—</td></tr></tbody></table>
+<div class="small" style="margin-top:7px">
+同比均为<b>报告期累计同比</b>（中报 = 上半年累计，三季报 = 前三季累计），不是单季同比。
+ROE 年化来自 <code>fina_indicator.roe_yearly</code>；累计 ROE 见上方指标卡。
+绝对额空白处表示该期利润表 / 现金流量表尚未入库（Tushare 与 fina_indicator 更新时点不同步）。
+</div>
+
+<h4>五、资产负债与现金流质量</h4>
+<div class="two">
+<div><table><tbody>
+<tr><td>总资产</td><td>78.91 亿</td></tr>
+<tr><td>总负债</td><td>36.80 亿</td></tr>
+<tr><td>资产负债率</td><td>46.64%</td></tr>
+<tr><td>货币资金</td><td>12.47 亿</td></tr>
+<tr><td>商誉</td><td>14.30 亿</td></tr>
+<tr><td>应收账款</td><td>18.69 亿</td></tr>
+<tr><td>存货</td><td>10.41 亿</td></tr>
+<tr><td>研发费用</td><td>1.26 亿</td></tr>
+</tbody></table></div>
+<div><table><tbody>
+<tr><td>经营现金流净额</td><td class="dn">-3.77 亿</td></tr>
+<tr><td>投资现金流净额</td><td class="dn">-5.55 亿</td></tr>
+<tr><td>筹资现金流净额</td><td class="dn">-1.51 亿</td></tr>
+<tr><td>销售收现</td><td>11.56 亿</td></tr>
+<tr><td>收现比（收现/营收）</td><td>0.80</td></tr>
+<tr><td>经营现金流 / 归母净利</td><td>—</td></tr>
+<tr><td>口径期</td><td>2026 三季报</td></tr>
+</tbody></table></div>
+</div>
+<div class="small" style="margin-top:7px">
+收现比 &lt; 1 说明收入未完全转化为现金；经营现金流 / 净利 &lt; 1 说明利润的现金含量偏低
+（口径为「经营活动现金流净额 ÷ 归母净利润」，净利为负时该比值无意义，一律显示 —）。
+</div>
+
+<h4>六、股东与筹码</h4>
+<div class="two">
+<div><table><thead><tr><th>报告期</th><th>股东户数</th></tr></thead>
+<tbody><tr><td>20261020</td><td>379,025</td></tr><tr><td>20260930</td><td>383,402</td></tr><tr><td>20260918</td><td>386,040</td></tr><tr><td>20260910</td><td>397,411</td></tr><tr><td>20260831</td><td>396,340</td></tr></tbody></table>
+<div class="small" style="margin-top:6px">最近一期较上一期变化 <span class="dn">-1.14%</span>（户数下降 = 筹码集中）。</div>
+</div>
+<div><table><thead><tr><th>前十大股东（20260930）</th><th>持股%</th><th>变动(股)</th></tr></thead>
+<tbody><tr><td>中国航天系统工程有限公司</td><td>12.16</td><td>+0</td></tr><tr><td>中国航天科工防御技术研究院(中国长峰机电技术研究设计院)</td><td>7.27</td><td>+0</td></tr><tr><td>香港中央结算有限公司</td><td>1.43</td><td>+385,420</td></tr><tr><td>南京江北新区产业投资集团有限公司</td><td>0.74</td><td>+0</td></tr><tr><td>航天科工资产管理有限公司</td><td>0.73</td><td>+0</td></tr><tr><td>南京晨光高科创业投资有限公司</td><td>0.71</td><td>+0</td></tr></tbody></table>
+<div class="small" style="margin-top:6px">前十大合计持股 24.92%。</div>
+</div>
+</div>
+<div class="grid" style="margin-top:12px">
+<div class="card"><div class="k">获利盘比例</div><div class="v">45.1%</div>
+<div class="d">截至 20261029</div></div>
+<div class="card"><div class="k">加权平均成本</div><div class="v">13.32</div>
+<div class="d">现价较成本 <span class="dn">-3.15%</span></div></div>
+<div class="card"><div class="k">筹码成本带 50%~95%</div><div class="v" style="font-size:15px">12.90 ~ 15.00</div>
+<div class="d">50% / 95% 成本线</div></div>
+</div>
+
+<h4>七、资金流向</h4>
+<div class="grid">
+<div class="card"><div class="k">5 日主力净额</div><div class="v" style="font-size:16px">+2.27亿</div></div>
+<div class="card"><div class="k">10 日主力净额</div><div class="v" style="font-size:16px">+1.59亿</div></div>
+<div class="card"><div class="k">20 日主力净额</div><div class="v" style="font-size:16px">-0.22亿</div></div>
+<div class="card"><div class="k">20 日大单净额</div><div class="v" style="font-size:16px">+1.07亿</div></div>
+<div class="card"><div class="k">北向持股比例</div><div class="v" style="font-size:16px">1.43%</div>
+<div class="d">近一年变化 -1.30pp（季度口径）</div></div>
+<div class="card"><div class="k">融资余额</div><div class="v" style="font-size:16px">
+7.70 亿</div>
+<div class="d">两融标的 · 20261029</div></div>
+</div>
+<div style="margin-top:14px"><svg viewBox="0 0 520 84" width="100%" height="84" preserveAspectRatio="none" style="display:block"><line x1="0" y1="42.0" x2="520" y2="42.0" stroke="#26303c" stroke-width="1"/><rect x="10.2" y="36.3" width="13.7" height="5.7" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="32.3" y="42.0" width="13.7" height="21.7" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="54.4" y="42.0" width="13.7" height="18.2" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="76.5" y="17.1" width="13.7" height="24.9" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="98.5" y="42.0" width="13.7" height="25.0" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="120.6" y="42.0" width="13.7" height="14.7" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="142.7" y="42.0" width="13.7" height="5.0" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="164.8" y="36.2" width="13.7" height="5.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="186.9" y="42.0" width="13.7" height="12.0" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="209.0" y="42.0" width="13.7" height="15.5" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="231.1" y="30.0" width="13.7" height="12.0" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="253.2" y="38.2" width="13.7" height="3.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="275.2" y="42.0" width="13.7" height="3.5" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="297.3" y="20.7" width="13.7" height="21.3" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="319.4" y="42.0" width="13.7" height="7.8" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="341.5" y="42.0" width="13.7" height="2.7" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="363.6" y="42.0" width="13.7" height="1.4" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="385.7" y="42.0" width="13.7" height="20.3" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="407.8" y="41.3" width="13.7" height="0.8" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="429.8" y="42.0" width="13.7" height="5.1" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="451.9" y="42.0" width="13.7" height="15.0" fill="#2ecc71" opacity="0.85" rx="1"/><rect x="474.0" y="22.1" width="13.7" height="19.9" fill="#ff5f5f" opacity="0.85" rx="1"/><rect x="496.1" y="6.0" width="13.7" height="36.0" fill="#ff5f5f" opacity="0.85" rx="1"/></svg>
+<div class="small" style="margin-top:4px">
+近 23 个交易日主力净主动买入额（红 = 净流入，绿 = 净流出；单位亿元）。
+「主力净额」与「大单净额」可能背离 —— 前者含中小单，后者只看大单与超大单。
+北向为<b>季度披露</b>口径，不是当日值；融资融券为 T+1 口径。</div></div>
+
+<h4>八、重大事件</h4>
+<ul><li><b>业绩预告</b> 20260715 · 20260630 · <b>减亏</b>（净利变动 +21% ~ +47%）<br><span class='small'>2026年上半年,公司聚焦主责主业,履行强军首责,坚持科技创新驱动,服务国家战略,持续推进业务结构优化、降本节支、提质增效等工作的落实,生产经营整体平稳有序开展。受部分子公司新签合同不及预期、未能覆盖固定成本等因素影响,公司当期仍处于亏损状态,但随着降本增效各项举措持续落地以及新一代通信与指控装备等</span></li><li><b>业绩预告</b> 20260131 · 20251231 · <b>续亏</b>（净利变动 +1% ~ +40%）<br><span class='small'>2025年，公司进一步聚焦主责主业，采取有效措施推进业务结构优化、降本节支、提质增效等工作的落实，持续推动公司平稳发展。其中，新一代通信与指控装备板块通过积极布局新型网信体系发展方向，大力开拓市场、加强应收账款催收等措施，经营业绩较上年改善；蓝军体系及装备板块受市场环境尚未完全恢复、新签合同不及预期</span></li><li><b>股权质押</b> 截至 20250228：质押比例 <b class=''>0.06%</b>，质押笔数 2（<span class='warn'>数据已 608 天未更新</span>）</li><li><b>限售解禁</b> 未来 6 个月无解禁记录（Tushare <code>share_float</code> 返回 0 条）</li><li><b>股东增减持</b> 20260128 · 中国航天系统工程有限公司（C） <span class='dn'>减持</span> 635.33 万股</li><li><b>股东增减持</b> 20260115 · 中国航天系统工程有限公司（C） <span class='dn'>减持</span> 838.00 万股</li><li><b>股东增减持</b> 20260115 · 中国航天系统工程有限公司（C） <span class='dn'>减持</span> 1,226.09 万股</li><li><b>股东增减持</b> 20260115 · 机构专用（P） <span class='dn'>减持</span> 11.00 万股</li><li><b>机构调研</b> 近半年 1 次，最近 20260519 · 业绩说明会,网络远程互动</li><li><b>分红</b> 最近一期 20260630 · 股东大会通过 · 每股税前 — 元</li></ul>
+<h4>近期公告（近 3 个月，节选）</h4>
+<ul class="small"><li>20261027 · 2026年三季度报告</li><li>20261027 · 第十一届董事会第六次会议决议公告</li><li>20260930 · 关于参股公司经营情况的提示性公告</li><li>20260826 · 关于子公司业绩承诺补偿涉及诉讼事项进展的公告</li><li>20260820 · 2026年半年度报告摘要</li><li>20260820 · 2026年半年度报告</li><li>20260820 · 公司2026年半年度非经营性资金占用及其他关联资金往来情况汇总表</li><li>20260820 · 公司关于与航天科工财务有限责任公司关联交易的风险持续评估报告（2026年半年度）</li></ul>
+
+<h4>九、与本项目选股结论的对照</h4>
+<table><tbody>
+<tr><td>所属题材 / 阶段</td><td><span class="pill">元宇宙 · 启动期</span></td></tr>
+<tr><td>买区 / 止损 / 止盈</td><td>11.75 ~ 11.87 / <span class="dn">3.23</span> / <span class="up">16.10</span></td></tr>
+<tr><td>止损距离 / 止盈距离 / 盈亏比</td><td>70.32% / 31.33% / 0.45</td></tr>
+<tr><td>当前价相对买区</td><td><span class="up">+8.68%</span> <span class="small">（较买区上沿，正 = 已高出，尚未回踩）</span></td></tr>
+<tr><td>挂单池</td><td><span class="mut">未进入挂单池（止损距离排序落在每题材 1 只之外）</span></td></tr>
+</tbody></table>
+</div>
+
+
+<h2>四、横向对比</h2>
+<table><thead><tr><th>标的</th><th>市值(亿)</th><th>PE</th><th>PE分位%</th>
+<th>PB</th><th>PB分位%</th><th>2025营收(亿)</th><th>2025净利(亿)</th><th>2025 ROE%</th>
+<th>2025毛利率%</th><th>最新营收同比</th><th>最新净利同比</th><th>三表期经营现金流</th>
+<th>20日主力</th><th>质押%</th><th>获利盘%</th></tr></thead>
+<tbody><tr>
+<td><b>峨眉山A</b><br><span class="small">000888.SZ</span></td>
+<td>51.5</td>
+<td>23.26</td><td>8.5</td>
+<td>1.90</td><td>13.9</td>
+<td>9.33</td><td>2.20</td>
+<td>8.33</td><td>49.89</td>
+<td><span class="dn">-9.09%</span></td><td><span class="dn">-8.99%</span></td>
+<td>1.10</td>
+<td class="dn">-0.84亿</td>
+<td>0.00</td>
+<td>66.7</td>
+</tr><tr>
+<td><b>梦网科技</b><br><span class="small">002123.SZ</span></td>
+<td>61.2</td>
+<td>—</td><td>—</td>
+<td>4.32</td><td>40.2</td>
+<td>26.09</td><td>-2.17</td>
+<td>-13.23</td><td>11.37</td>
+<td><span class="dn">-19.44%</span></td><td><span class="dn">-149.76%</span></td>
+<td>-2.77</td>
+<td class="dn">-0.21亿</td>
+<td>11.64</td>
+<td>28.6</td>
+</tr><tr>
+<td><b>普天科技</b><br><span class="small">002544.SZ</span></td>
+<td>102.2</td>
+<td>485.25</td><td>48.3</td>
+<td>2.73</td><td>1.9</td>
+<td>48.85</td><td>0.25</td>
+<td>0.67</td><td>15.40</td>
+<td><span class="dn">-6.28%</span></td><td><span class="dn">-23.06%</span></td>
+<td>-2.43</td>
+<td class="dn">-0.66亿</td>
+<td>0.00</td>
+<td>37.2</td>
+</tr><tr>
+<td><b>龙建股份</b><br><span class="small">600853.SH</span></td>
+<td>37.0</td>
+<td>10.84</td><td>77.3</td>
+<td>0.99</td><td>12.5</td>
+<td>176.13</td><td>3.89</td>
+<td>10.04</td><td>11.61</td>
+<td><span class="dn">-14.16%</span></td><td><span class="dn">-18.52%</span></td>
+<td>-13.39</td>
+<td class="dn">-1.86亿</td>
+<td>13.89</td>
+<td>84.4</td>
+</tr><tr>
+<td><b>大丰实业</b><br><span class="small">603081.SH</span></td>
+<td>47.7</td>
+<td>72.42</td><td>63.5</td>
+<td>1.48</td><td>33.3</td>
+<td>23.84</td><td>0.88</td>
+<td>2.90</td><td>25.03</td>
+<td><span class="up">+20.20%</span></td><td><span class="dn">-1.15%</span></td>
+<td>-0.57</td>
+<td class="dn">-3.66亿</td>
+<td>7.56</td>
+<td>64.2</td>
+</tr><tr>
+<td><b>航天发展</b><br><span class="small">000547.SZ</span></td>
+<td>206.2</td>
+<td>—</td><td>—</td>
+<td>5.81</td><td>72.3</td>
+<td>25.01</td><td>-13.09</td>
+<td>-28.85</td><td>-2.12</td>
+<td><span class="dn">-15.11%</span></td><td><span class="up">+31.96%</span></td>
+<td>-3.77</td>
+<td class="dn">-0.22亿</td>
+<td>0.06</td>
+<td>45.1</td>
+</tr></tbody></table>
+<div class="small" style="margin-top:8px">
+「2025 年报」列是各家<b>唯一完全可比</b>的口径（最新报告期分别为中报 / 三季报，不可横比）；
+「最新同比」「三表期经营现金流」按各家最新可得期呈现，报告期不同步，仅作单家趋势参考。</div>
+
+<h2>五、组合层观察</h2>
+<ul><li><b>峨眉山A</b>：未触发本报告的四项硬性关注点（亏损 / 现金流为负 / 高负债 / 高质押）。</li><li><b>梦网科技</b>：2026 三季报（三表最新可得期）经营现金流为负（-2.77 亿）；股权质押 11.64%。</li><li><b>普天科技</b>：2026 三季报（三表最新可得期）经营现金流为负（-2.43 亿）。</li><li><b>龙建股份</b>：2026 三季报（三表最新可得期）经营现金流为负（-13.39 亿）；资产负债率 80.88% 偏高；股权质押 13.89%。</li><li><b>大丰实业</b>：2026 中报（三表最新可得期）经营现金流为负（-0.57 亿）。</li><li><b>航天发展</b>：净利同比为正但归母净利仍为负（同比是「亏损收窄」，不是盈利）；2026 三季报（三表最新可得期）经营现金流为负（-3.77 亿），而同期归母净利同比 +31.96%（2026 三季报 口径）—— 增长尚未转化为现金。</li></ul>
+<div class="note bad">
+<b>必须点明的结构性事实</b>：本系统的入选逻辑是「题材阶段 + 量价结构 + 风险预算」，
+<b>完全不读财报</b>。因此「入选」与「基本面好」之间<b>没有因果关系</b>——
+本次 6 只中有 2 只处于亏损状态、5 只的三表期经营现金流为负。
+在实盘里，基本面只能用来<b>调节仓位与持有信心</b>（例如亏损股即便技术面达标，
+也不宜用标准仓位），<b>不能</b>反过来当作入选理由。若要把基本面纳入筛选，
+需要先回测证明正增量——本报告不提供该结论。
+</div>
+
+<h2>六、口径、已知局限与免责</h2>
+<div class="note">
+<b>1. 时点与基准日</b>：全部行情/估值数据截至 20261029 收盘；
+财务比率的最近报告期见各股「财务与盈利」表；Tushare 的 <code>income</code> / <code>cashflow</code>
+与 <code>fina_indicator</code> 更新时点不同步，本次各股最新报告期的比率与三表明细均已齐全（个别缺失已在正文显式标注），<b>没有</b>把中报绝对额挂到三季报标题下。<br>
+<b>2. 同比口径</b>：一律为<b>报告期累计同比</b>；「中报同比」= 上半年累计同比，不可读作 Q2 单季。
+<b>3. 估值分位</b>：以近 3 / 5 年正 PE、正 PB 样本计算，亏损期不参与；分位低不等于便宜
+（盈利下滑会推高 PE，盈利暴增也会把 PE 压到低分位 —— 那是<b>分母效应</b>，不是估值变便宜）。
+<b>4. 资金口径</b>：主力资金为 Tushare <code>moneyflow</code> 净主动买入额（万元已换算亿元）；
+北向持股为<b>季度披露</b>，不是当日；融资融券为 T+1，非两融标的无数据。
+<b>5. 事件口径</b>：质押、解禁、增减持、研报以 Tushare 入库记录为准，
+「无记录」不等于「未发生」；质押数据可能长时间未更新，已标注距今天数。
+<b>6. 选股与基本面互不背书</b>：价位与阶段来自本项目系统，基本面来自 Tushare，两者分区呈现，
+未做任何加权合成。
+</div>
+
+<div class="foot">
+数据来源：Tushare Pro（<code>stock_basic / stock_company / daily / daily_basic / fina_indicator /
+income / balancesheet / cashflow / top10_holders / stk_holdernumber / cyq_perf / moneyflow /
+hk_hold / margin_detail / forecast / express / stk_surv / pledge_stat / share_float / repurchase /
+stk_holdertrade / dividend / research_report / anns_d</code>）；
+选股结论来自本项目 <code>engine.pick</code>（<code>reports/pick-20261029.html</code>）。<br>
+本报告为程序化生成的研究材料，所有数字可回溯到上述接口与报告期；
+缺失数据一律显示「—」，不做估算填充。<br><br>
+<b>风险提示：以上内容仅供研究参考，不构成投资建议。市场有风险，投资需谨慎。</b>
+</div>
+</div></body></html>

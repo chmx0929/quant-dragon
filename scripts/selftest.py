@@ -1087,8 +1087,15 @@ def _playbook_checks() -> None:
         gate(bull, 50, 40, 2, 8)["tier"] == "defend")
     chk("环境闸门·多头+缩量+高板 → 中性",
         gate(bull, 30, 50, 7, 1)["tier"] == "neutral")
-    chk("环境闸门·防守档额度正确",
-        gate(bear, 1, 1, 1, 1)["cap_pct"] == PB.ENV_POLICY["defend"][1])
+    # ★ 2026-11-02：`TIER_POLICY_ENABLED=False`（回测证明档位压制是负增量）⇒
+    #   tier 仍照常判、但额度**不随之变化**。这两条要一起验，否则"关掉了"和"判错了"分不清。
+    _bear_gate = gate(bear, 1, 1, 1, 1)
+    chk("环境闸门·防守档仍被正确判定（可观测性不因关压制而丢失）",
+        _bear_gate["tier"] == "defend" and _bear_gate["tier_applied"] is False)
+    _want_cap = (PB.ENV_POLICY["defend"][1] if getattr(PB, "TIER_POLICY_ENABLED", True)
+                 else PB.ENV_POLICY["attack"][1])
+    chk("环境闸门·额度与 TIER_POLICY_ENABLED 一致",
+        _bear_gate["cap_pct"] == _want_cap)
     chk("环境闸门·判据条数固定为 5",
         len(gate(bear, 1, 1, 1, 1)["checks"]) == 5)
     # ★★ 2026-10-01（P0-4）fail-closed：指数环境**取不到**时绝不能静默判成进攻档。
