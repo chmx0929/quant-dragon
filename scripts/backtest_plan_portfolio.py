@@ -912,21 +912,40 @@ def _fund_pass(code: str, day: str, pe_gate: float) -> tuple[bool, str]:
 #   ★ 与已证伪的 ENV_POLICY（按**大盘**档位降仓）不是一回事：
 #     那个看市场状态，这个看"我最近做得怎么样"（净值反馈）。
 #   分档依据：OOS 年化 4.86%、IS 40.96% —— 收益本身剧烈漂移，按近期表现下注是合理反应。
-HEALTH_TIERS = ((15.0, 20), (10.0, 12), (0.0, 6), (float("-inf"), 0))
+#   ★ 阈值可通过 `--health-tiers "15:20,10:12,0:6,-99:0"` 覆盖（敏感性扫描用）。
+#   ★★ 单一事实源在 `scripts/strategy_health.py`（线上读数与回测共用一张表），此处只做别名 ——
+#     避免"回测按 15%、线上按 10%"这类静默漂移。
+from scripts.strategy_health import HEALTH_TIERS  # noqa: E402
 
 
-def _health_cap(eq: list[float], k: int, win: int = 252) -> int:
+def _parse_tiers(spec: str) -> tuple:
+    """「阈值:仓位」逗号分隔 → 降序元组。`-99` 表示兜底档（当作负无穷）。"""
+    out = []
+    for part in spec.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        thr_s, cap_s = part.split(":")
+        thr = float("-inf") if thr_s.strip() in ("-99", "-inf") else float(thr_s)
+        out.append((thr, int(cap_s)))
+    out.sort(key=lambda x: -x[0] if x[0] != float("-inf") else float("inf"))
+    return tuple(out)
+
+
+def _health_cap(eq: list[float], k: int, win: int = 252,
+                tiers: tuple | None = None) -> int:
     """第 k 天允许的最大持仓数（只用到 k-1 及之前的净值，无前视）。"""
+    tl = tiers or HEALTH_TIERS
     if k <= win or len(eq) < k:
-        return HEALTH_TIERS[0][1]
+        return tl[0][1]
     e0, e1 = eq[k - win], eq[k - 1]
     if not e0 or e0 <= 0:
-        return HEALTH_TIERS[0][1]
+        return tl[0][1]
     ann = (e1 / e0 - 1.0) * 100.0
-    for thr, cap in HEALTH_TIERS:
+    for thr, cap in tl:
         if ann >= thr:
             return cap
-    return HEALTH_TIERS[-1][1]
+    return tl[-1][1]
 
 
 def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
@@ -960,7 +979,9 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
             _tier, _mp, _cap = None, cfg["max_pos"], 100.0
         # ★ 2026-11-03 健康度定仓（--health-scale）：再叠一层"按自己近期表现"的上限
         if cfg.get("health_scale"):
-            _hc = _health_cap(equity_curve, k)
+            _hc = _health_cap(equity_curve, k,
+                              int(cfg.get("health_win") or 252),
+                              cfg.get("health_tiers") or None)
             if _hc < _mp:
                 _mp = _hc
                 n_health_trim += 1
@@ -1457,6 +1478,8 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
               fund_gate: bool = False,
               pe_gate: float = 50.0,
               health_scale: bool = False,
+              health_win: int = 252,
+              health_tiers: str | None = None,
               universe: str = "theme") -> dict:
     """对每个离场几何各跑一次组合模拟。数据只加载一次，plan 按几何缓存。
 
@@ -1560,6 +1583,9 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
                 cfg["pe_gate"] = float(pe_gate)
             if health_scale:
                 cfg["health_scale"] = True
+                cfg["health_win"] = int(health_win)
+                if health_tiers:
+                    cfg["health_tiers"] = _parse_tiers(health_tiers)
             r = simulate(cfg, days, mkt, hist, plan, regime)
             r["label"] = cfg["label"]
             r["seed"] = si
@@ -1718,6 +1744,15 @@ def main() -> int:
                     help="★ 健康度定仓：按策略**自身**过去 252 日收益决定持仓上限"
                          "（≥15%%→20 / 10~15%%→12 / 0~10%%→6 / <0→暂停开新仓）。"
                          "与 --tier-policy（按大盘档位）不同，这是净值反馈。默认关闭。")
+    ap.add_argument("--mark-baseline", action="store_true",
+                    help="★ 把本次产物登记为**策略健康监控的基准**（data/backtest/LAST_RUN.json）。"
+                         "只有全窗口、定稿几何的跑动才该加这个开关 —— "
+                         "IS/OOS 子窗口或扫参变体加它会让监控读到局部窗口，口径失真。")
+    ap.add_argument("--health-win", type=int, default=252,
+                    help="健康度定仓的回看交易日数（默认 252 ≈ 1 年）")
+    ap.add_argument("--health-tiers", default=None,
+                    help='覆盖分档，格式 "阈值:仓位,阈值:仓位"，如 "20:20,10:12,0:6,-99:0"'
+                         "（-99 表示兜底档）。用于敏感性扫描。")
     ap.add_argument("--fund-gate", action="store_true",
                     help="★ 基本面门闸：成交前判四条件（PE 三年分位 + ROE/净利/现金流）。"
                          "需先跑 scripts/build_fund_panel.py 构建面板。默认关闭。")
@@ -1833,7 +1868,8 @@ def main() -> int:
                       no_stop=a.no_stop, tier_policy=a.tier_policy,
                       tier_only_defend=a.tier_only_defend,
                       fund_gate=a.fund_gate, pe_gate=a.pe_gate,
-                      health_scale=a.health_scale)
+                      health_scale=a.health_scale, health_win=a.health_win,
+                      health_tiers=a.health_tiers)
         p = Path(a.out) if a.out else RESULT_DIR / (
             f"plangeom_{a.start}_{a.end}" +
             (f"_pt{a.plan_per_theme}" if a.plan_per_theme else "") +
@@ -1883,16 +1919,25 @@ def main() -> int:
                       f"{d['ret_min']:>9.2f}{d['ret_max']:>9.2f}")
             slim["seed_distribution"] = dist
         p.write_text(json.dumps(slim, ensure_ascii=False, indent=2), encoding="utf-8")
-        # ★ 2026-11-03：登记"最近一次回测产物"，供 strategy_health 读取。
-        #   不用 mtime 猜最新（纪律 14），也不按文件名排序（跨午夜会失真）。
-        try:
-            (RESULT_DIR / "LAST_RUN.json").write_text(
-                json.dumps({"path": str(p),
-                            "at": datetime.now().isoformat(timespec="seconds")},
-                           ensure_ascii=False, indent=2), encoding="utf-8")
-        except OSError as e:
-            print(f"[geom] ⚠ LAST_RUN 登记失败（{type(e).__name__}）："
-                  f"策略健康监控将读不到这次回测", file=sys.stderr)
+        # ★ 2026-11-03：只由**显式标记的基准跑**登记 LAST_RUN。
+        #   教训（当天实测）：一开始每次都登记，结果跑完 IS 子窗口后 LAST_RUN 指向它，
+        #   策略健康监控读到的"滚动年化"变成该子窗口的 +79.73%（截至 20250630）——
+        #   一个**局部窗口冒充全窗口**，会让定仓建议直接失真。
+        #   ⇒ 只有 `--mark-baseline` 的跑动才更新指针；其余（IS/OOS/扫参）一律不动。
+        if a.mark_baseline:
+            try:
+                (RESULT_DIR / "LAST_RUN.json").write_text(
+                    json.dumps({"path": str(p),
+                                "window": [a.start, a.end],
+                                "at": datetime.now().isoformat(timespec="seconds")},
+                               ensure_ascii=False, indent=2), encoding="utf-8")
+                print(f"[geom] ✓ 已登记为基准跑（{a.start}~{a.end}）", file=sys.stderr)
+            except OSError as e:
+                print(f"[geom] ⚠ LAST_RUN 登记失败（{type(e).__name__}）："
+                      f"策略健康监控将读不到这次回测", file=sys.stderr)
+        else:
+            print("[geom] （未加 --mark-baseline，不改动策略健康监控的基准指针）",
+                  file=sys.stderr)
         print(f"\n[geom] → {p}", file=sys.stderr)
         return 0
 

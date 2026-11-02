@@ -5278,6 +5278,18 @@ def _strategy_health_checks() -> None:
     chk("策略健康·告警阈值落在 (2%, 27.89%) 之间",
         2.0 < ROLL_ALERT < 27.89, ROLL_ALERT)
 
+    # ④ 健康度定仓分档（2026-11-03）：线上读数与回测必须共用同一张表
+    from scripts.strategy_health import HEALTH_TIERS, position_cap
+    cases = [(50.0, 20), (15.0, 20), (14.9, 12), (10.0, 12),
+             (9.9, 6), (0.0, 6), (-0.1, 0), (-30.0, 0)]
+    bad = [(a, c, position_cap(a)) for a, c in cases if position_cap(a) != c]
+    chk("策略健康·分档映射正确（≥15→20 / 10~15→12 / 0~10→6 / <0→0）",
+        not bad, bad)
+    chk("策略健康·数据不足返回 None（不臆断仓位）", position_cap(None) is None)
+    chk("策略健康·分档阈值降序（否则命中顺序错）",
+        all(HEALTH_TIERS[i][0] > HEALTH_TIERS[i + 1][0]
+            for i in range(len(HEALTH_TIERS) - 1)), HEALTH_TIERS)
+
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")

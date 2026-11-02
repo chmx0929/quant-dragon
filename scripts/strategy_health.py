@@ -53,6 +53,26 @@ MIN_CLOSED = 20
 ALERT_WIN = 50.0
 ALERT_AVG = 2.0
 
+#: 健康度定仓分档（2026-11-03 定稿，**单一事实源**；回测 `--health-scale` 直接 import 本表）。
+#: 依据：OOS（20250701-20261027）基线年化 4.86% → 加本规则 9.60%，且样本内零影响；
+#: 敏感性扫描 5 组阈值/窗口全部为正（+7.52%~+12.82%，基线 +6.44%）⇒ 结论不依赖具体阈值。
+#:   滚动 12 个月年化 ≥15% → 20 仓（正常）
+#:   10%~15%              → 12 仓
+#:   0%~10%               →  6 仓
+#:   <0%                   →  0 仓（暂停开新仓）
+HEALTH_TIERS: tuple[tuple[float, int], ...] = (
+    (15.0, 20), (10.0, 12), (0.0, 6), (float("-inf"), 0))
+
+
+def position_cap(ann_pct: float | None) -> int | None:
+    """按滚动年化给出**建议持仓上限**（只数）。None（数据不足）⇒ None，不臆断。"""
+    if ann_pct is None:
+        return None
+    for thr, cap in HEALTH_TIERS:
+        if ann_pct >= thr:
+            return cap
+    return HEALTH_TIERS[-1][1]
+
 
 def rolling_ann(monthly: list[list], months: int = ROLL_MONTHS) -> list[tuple[str, float]]:
     """按月度权益算滚动年化：[(末月日期, 年化%), ...]。
@@ -112,14 +132,31 @@ def model_channel(path: Path | None) -> tuple[bool | None, str]:
     ser = rolling_ann(monthly)
     if not ser:
         return None, "模型通道跳过：滚动序列为空"
+    # ★ 2026-11-03：基准跑的**新鲜度**检查。
+    #   当天实测事故：跑完 IS 子窗口后 LAST_RUN 指向它，监控读到"截至 20250630"
+    #   的 +79.73% —— 局部窗口冒充全窗口，定仓建议会直接失真。
+    #   ⇒ 这里对窗口末日做一次明确提示（不阻断，但必须看得见）。
+    _end = str((res.get("dates") or [""])[-1] or "")
+    _stale = ""
+    if _end:
+        try:
+            _d0 = datetime.strptime(_end, "%Y%m%d").date()
+            _age = (datetime.now().date() - _d0).days
+            if _age > 30:
+                _stale = f"｜⚠ 基准窗口止于 {_end}（落后 {_age} 天，建议重跑全窗口基准）"
+        except ValueError:
+            _stale = "｜⚠ 基准窗口日期不可解析"
     last_d, last_v = ser[-1]
     med = statistics.median(v for _, v in ser)
     lo = min(v for _, v in ser)
     flag = last_v < ROLL_ALERT
+    _cap = position_cap(last_v)
     msg = (f"滚动 {ROLL_MONTHS} 个月年化 {last_v:+.2f}%（截至 {last_d}，"
            f"阈值 {ROLL_ALERT:.0f}%）"
            f"｜序列中位 {med:+.2f}% / 最低 {lo:+.2f}%｜基线全窗口 {BASELINE_CAGR:+.2f}%"
+           f"｜**建议持仓上限 {_cap} 只**"
            + ("  ⚠ **低于阈值，疑似失效**" if flag else "  ✓ 正常")
+           + _stale
            + (f"（{src}）" if src else ""))
     return flag, msg
 
