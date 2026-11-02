@@ -2013,20 +2013,56 @@ def _buy_zone_checks() -> None:
         hasattr(base, "entry_ref"))
 
     # ---- ② 买区必须进 plan 缓存指纹（纪律 10）----
-    _pp = root / "backtest_plan_portfolio.py"
-    if _pp.exists():
-        _p = _pp.read_text(encoding="utf-8")
-        chk("★组合回测·买区几何进 plan 缓存指纹 _zone_sig（否则静默命中旧缓存）",
-            "def _zone_sig" in _p and "zone_sig" in _p and '"zone": zone_sig' in _p)
-        chk("组合回测·build_plans 把 zone 透传给 compute_levels（线上/回测同源）",
-            "zone=zone" in _p and "def build_plans(" in _p)
-        chk("组合回测·plan 缓存名含 zone_sig 片段", "zs}" in _p or "{zs}" in _p)
-        chk("组合回测·挂单价可配置 order_px（默认 buy_high，逐位一致）",
-            "order_px" in _p)
-        chk("组合回测·止盈止损可随实际成交价重锚 anchor_to_fill",
-            "anchor_to_fill" in _p)
-        chk("★组合回测·穿透成交默认**照常成交**（买区优化 ≠ 事后拒单）",
-            'cfg.get("fill_no_penetrate")' in _p and "fill_penetrated" in _p)
+    #   ★ 2026-11-03：这一组原本是「搜 backtest_plan_portfolio.py 源码文本」。
+    #     现改为**直接调纯函数断言行为** —— 缓存名的每一项（几何/题材来源/窗口/池大小/
+    #     selector/基本面/两融）都决定「这是不是同一份计划」，用文本匹配只能测到
+    #     「字符串出现过」，测不到「不同口径真的落到不同文件」。
+    import ast
+
+    from scripts import backtest_plan_portfolio as _BP
+    _s_none, _s_hi = _BP._zone_sig(None), _BP._zone_sig({"zone_ref": "high"})
+    _s_lo = _BP._zone_sig({"zone_ref": "low"})
+    chk("买区·zone=None 指纹为空串（= 默认口径，与参数化前逐位一致）", _s_none == "")
+    chk("买区·不同几何不同指纹（不得只标 custom 共用一份计划）",
+        len({_s_none, _s_hi, _s_lo}) == 3, (_s_none, _s_hi, _s_lo))
+    chk("买区·同一几何指纹稳定（可复现）", _BP._zone_sig({"zone_ref": "high"}) == _s_hi)
+
+    def _cp(**kw):
+        base = dict(tp_mult=6.0, stop_mult=12.0, per_theme=1, ndays=680)
+        base.update(kw)
+        return _BP._plan_cache_path(**base).name
+
+    chk("★买区几何进 plan 缓存名（否则静默命中旧缓存）",
+        _cp(zone_sig=_s_none) != _cp(zone_sig=_s_hi),
+        (_cp(zone_sig=_s_none), _cp(zone_sig=_s_hi)))
+    chk("题材来源进 plan 缓存名（纯量价 vs 含消息必须分开）",
+        _cp(theme_sig="t1") != _cp(theme_sig="t2"))
+    chk("窗口天数进 plan 缓存名（IS/OOS 不得互相覆盖）",
+        _cp(ndays=680) != _cp(ndays=400))
+    chk("取票口径 selector 进 plan 缓存名",
+        _cp(sel_sig="small") != _cp())
+    chk("基本面签名进 plan 缓存名（硬条件优先 vs 纯量能必须分开）",
+        _cp(fund_sig="f1") != _cp())
+    chk("冒号会被替换（Windows 不允许，曾导致文件存在但内容为空）",
+        ":" not in _cp(sel_sig="salt:x"))
+
+    # 结构项：参数确实被接受/透传（AST 级，抗改名与换行）
+    _bp_ast = ast.parse((root / "backtest_plan_portfolio.py").read_text(encoding="utf-8"))
+    _bp_funcs = {n.name: n for n in ast.walk(_bp_ast) if isinstance(n, ast.FunctionDef)}
+    _bp_kw = {k.arg for n in ast.walk(_bp_ast) if isinstance(n, ast.Call)
+              for k in n.keywords if k.arg}
+    _bp_strs = {n.value for n in ast.walk(_bp_ast)
+                if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    chk("组合回测·build_plans 接受 zone 参数（线上/回测同源）",
+        "zone" in {a.arg for a in _bp_funcs["build_plans"].args.args}
+        or "zone" in {a.arg for a in _bp_funcs["build_plans"].args.kwonlyargs})
+    chk("组合回测·调用处确实透传 zone", "zone" in _bp_kw)
+    chk("组合回测·挂单价可配置 order_px（默认 buy_high，逐位一致）",
+        "order_px" in _bp_strs)
+    chk("组合回测·止盈止损可随实际成交价重锚 anchor_to_fill",
+        "anchor_to_fill" in _bp_strs)
+    chk("★组合回测·穿透成交默认照常成交（买区优化 ≠ 事后拒单）",
+        {"fill_no_penetrate", "fill_penetrated"} <= _bp_strs)
 
     # ---- ③ 买区寻优脚本的纪律 ----
     _bz = root / "optimize_buy_zone.py"
