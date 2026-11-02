@@ -5037,12 +5037,20 @@ def _exec_path_checks() -> None:
     chk("舆情·as_of 文件非当日不抓（ensure_today_news 保留）",
         "非当日（as_of=" in _pk)
     # ★★ 2026-10-30 **口径反转**（用户明确）：跨日**不得**覆写已交付的推荐。
-    #   用户按当日名单真实下单（如 10-30 开盘买峨眉山A），事后重算会改掉他的决策依据。
-    #   ⇒ force 必须由 `as_of >= 今天` 决定，而不是恒为 True。
-    #   （旧断言是 2026-10-24 的「重算优先」，针对**同一天内**多次重算，二者不冲突）
-    _force_ok = ("_allow_force = (_as_of_s >= _today_s)" in _pk
-                 and "force=_allow_force" in _pk)
-    chk("跨日不覆写：theme_pick 的 force 由 as_of>=今天 决定", _force_ok)
+    #   ★ 2026-11-03：从「搜源码文本」改为**行为断言** —— 规则已提取为
+    #     `engine.pick.allow_force_for(as_of, today)`，改变量名/换行不再误报，
+    #     真把逻辑写反则必红。
+    from engine.pick import allow_force_for as _aff
+    chk("跨日不覆写·行为：同日(as_of==今天) 允许 force",
+        _aff("20261030", "20261030") is True)
+    chk("跨日不覆写·行为：盘前跑 T-1 必须拒绝 force",
+        _aff("20261023", "20261026") is False)
+    chk("跨日不覆写·行为：事后回补更早日期必须拒绝 force",
+        _aff("20261020", "20261026") is False)
+    # 光有正确的函数不够，写入处必须真的调它（AST 级，抗改名/换行）
+    _calls = [n for n in ast.walk(ast.parse(_pk))
+              if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "allow_force_for"]
+    chk("链路：theme_pick 写入处确实调用 allow_force_for", len(_calls) >= 1, len(_calls))
 
     # 10) ★ 挂单池落选原因必须进交付件（2026-10-25 用户疑问驱动）
     #     "ABCD 4/4 的首选为何不在挂单池" —— 原因是「每题材 1 只 + selector 组内位次」，
@@ -5060,18 +5068,21 @@ def _exec_path_checks() -> None:
         .read_text(encoding="utf-8"))
     # ★ 2026-10-27：挂单价必须取自 official_zone（官方 T-1），不能取叠加层 orders.buy_high
     #   否则「=买区上沿」列名会说谎（实测良品铺子 9.52 vs 官方 9.72）
-    chk("挂单价须取自 official_zone.buy_high（与买区同源）",
-        'official_zone' in (Path(ROOT) / "scripts" / "pick_table.py").read_text(encoding="utf-8")
-        and 'buy_high' in (Path(ROOT) / "scripts" / "pick_table.py").read_text(encoding="utf-8"))
+    #   ★ 2026-11-03：改 AST 常量检查 —— 注释里提一句不再算通过，格式调整也不再误报。
+    _pt_ast = ast.parse((Path(ROOT) / "scripts" / "pick_table.py").read_text(encoding="utf-8"))
+    _pt_consts = {n.value for n in ast.walk(_pt_ast)
+                  if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    chk("挂单价须取自 official_zone.buy_high（AST 常量级）",
+        {"official_zone", "buy_high"} <= _pt_consts,
+        sorted({"official_zone", "buy_high"} - _pt_consts))
     # ★ 2026-10-28：量价形态标记列（只展示、不改选票）
     # ★★ 2026-10-30（用户口径）：**跨日不得改写已交付的推荐**。
     #   用户按当日名单真实下单，事后重算会改掉他的决策依据。
     #   实现：theme_pick 只在 as_of >= 今天时才 force；跨日走冻结保护。
     _pk_src = (Path(ROOT) / "engine" / "pick.py").read_text(encoding="utf-8")
-    chk("theme_pick 跨日不得覆写（force 须由 as_of>=今天 决定）",
-        "_allow_force = (_as_of_s >= _today_s)" in _pk_src
-        and "force=_allow_force" in _pk_src)
-    chk("跨日保护须留痕（拒绝覆写时打印原因）",
+    # ★ 2026-11-03：规则本身已由 `allow_force_for` 行为断言覆盖（见上），
+    #   这里只留「用户可见文案」的锁（改文案属产品决策，需显式确认）。
+    chk("跨日保护须留痕（拒绝覆写时打印原因，文案锁）",
         "保留原档不覆写" in _pk_src)
     # ★ 2026-10-30：`build_rows` 返回值个数必须与所有解包点一致
     #   （实测：加第 4 个返回值后，挂单池那处仍按 3 元组解包 ⇒ ValueError，整表消失）
@@ -5080,9 +5091,19 @@ def _exec_path_checks() -> None:
                 if "= build_rows(" in ln and not ln.strip().startswith("def ")]
     chk("build_rows 的所有解包点都取 4 个值",
         bool(_unpacks) and all("_bd" in u or "best_detail" in u for u in _unpacks))
-    chk("推荐表须含三个量价形态标记列（N/P6/U）",
-        all(k in (Path(ROOT) / "scripts" / "pick_table.py").read_text(encoding="utf-8")
-            for k in ("N回马枪", "P6天量", "U量价")))
+    # ★ 2026-11-03：改断言**模块常量**而不是源码文本（表头就是交付契约，查常量最稳）。
+    #   三个常量的关系：HEADER（基础）→ SHAPE_HEADER（+三形态）→ ORDER_HEADER（+挂单价）。
+    from scripts import pick_table as _PT
+    chk("推荐表头须含三个量价形态列（N/P6/U）",
+        all(k in _PT.SHAPE_HEADER for k in ("N回马枪", "P6天量", "U量价")),
+        _PT.SHAPE_HEADER[:60])
+    chk("挂单池表头须含「挂单价（=买区上沿）」且排在形态列之后",
+        "挂单价（=买区上沿）" in _PT.ORDER_HEADER
+        and _PT.ORDER_HEADER.index("挂单价") > _PT.ORDER_HEADER.index("U量价"),
+        _PT.ORDER_HEADER[:60])
+    chk("两张表头的列数只差 1 列（只多了挂单价）",
+        _PT.ORDER_HEADER.count("|") - _PT.SHAPE_HEADER.count("|") == 1,
+        (_PT.SHAPE_HEADER.count("|"), _PT.ORDER_HEADER.count("|")))
     # ★ 2026-10-28：加列后**必须校验列数与顺序**（今日实测挂单池形态列与挂单价错位过一次）
     chk("两张表的表头列数须与数据行一致（16 列 / 17 列）",
         (lambda t: ("N回马枪 | P6天量 | U量价 | 权重" in t

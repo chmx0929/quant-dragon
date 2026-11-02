@@ -111,6 +111,20 @@ CAVEATS = [
 # ---------------------------------------------------------------- 时点 / 基准日
 
 
+def allow_force_for(as_of: str, today: str) -> bool:
+    """跨日是否允许覆写已交付的推荐（2026-11-03 从内联表达式提取为可测函数）。
+
+    ★ 规则（用户 2026-10-30 定稿）：只有 `as_of >= today`（**同一天内**重算）才允许 force；
+      `as_of < today`（盘前跑 T-1、或事后回补历史）一律走冻结保护 ——
+      用户按当日名单真实下单，事后重算会改掉他的决策依据，复盘即失真。
+
+    为什么单独成函数：此前这条规则是 run() 里的一行内联表达式，selftest 只能靠
+    **搜索源码文本**来锁，改个变量名或换行就误报、真把逻辑写反反而可能漏报。
+    提取后可直接断言行为（见 selftest `_exec_path_checks`）。
+    """
+    return str(as_of or "") >= str(today or "")
+
+
 def resolve_context(now: datetime | None = None, pro=None) -> dict:
     """判定「现在该用哪个基准日、哪种数据模式」（纯 IO 壳，不含选股逻辑）。
 
@@ -1908,7 +1922,7 @@ def _write(pick: dict, print_only: bool = False) -> dict:
         #     不适用于跨日覆写历史档。
         _as_of_s = str(pick.get("as_of") or "")
         _today_s = datetime.now().strftime("%Y%m%d")
-        _allow_force = (_as_of_s >= _today_s)
+        _allow_force = allow_force_for(_as_of_s, _today_s)
         # ★ 2026-11-02 审计 B2：把"用哪套开关算的"写进 sidecar。
         #   此前 79 处冻结写入 **0 处**记录 params ⇒ 只能证明"内容没变"，
         #   无法回答"这份产物是哪套口径算出来的"（README Round 9 的"三套配置"教训）。
