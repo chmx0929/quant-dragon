@@ -724,6 +724,101 @@ def build_plans(days: list[str], mkt: dict, lims: dict, th_members: dict,
 
 
 # ============================================================ 阶段二：组合模拟
+def _load_index_close(days: list[str]) -> dict[str, float]:
+    """上证收盘价序列（带磁盘缓存）。
+
+    ★ 2026-11-02：`--tier-policy` 需要复刻线上 `env_gate` 的"空头排列"判据，
+      而本地 marketx 只有个股、不含指数。这里取一次 `index_daily` 并落缓存
+      （680 天 = 1 次请求），避免每天回测都打接口。
+    """
+    cp = BC.CACHE_DIR / f"index_000001SH_{days[0]}_{days[-1]}.pkl"
+    if cp.exists():
+        try:
+            with cp.open("rb") as fh:
+                return pickle.load(fh)
+        except Exception:  # noqa: BLE001
+            pass
+    pro = TX._pro()
+    df = pro.index_daily(ts_code="000001.SH", start_date=days[0], end_date=days[-1])
+    out: dict[str, float] = {}
+    if df is not None and len(df):
+        for _, r in df.iterrows():
+            out[str(r["trade_date"])] = float(r["close"])
+    if out:
+        cp.parent.mkdir(parents=True, exist_ok=True)
+        with cp.open("wb") as fh:
+            pickle.dump(out, fh)
+    return out
+
+
+#: 线上 `ENV_POLICY`（与 scripts/build_playbook.py:73 同源，改一处必须改两处）
+TIER_MAXPOS = {"attack": 20, "neutral": 14, "defend": 10}
+TIER_CAP = {"attack": 100.0, "neutral": 70.0, "defend": 50.0}
+
+
+def build_tier_series(days: list[str], lims: dict) -> list[tuple[str, int, float]]:
+    """逐日判档 -> [(tier, max_pos, cap_pct), ...]（与 `days` 等长）。
+
+    复刻 `scripts/build_playbook.env_gate` 的三条判据（顺序与优先级一致）：
+      ① defend：指数缺失/空头排列（收<MA20 且 MA20 下行）/ 长假 ≥ 5 天
+      ② neutral：最高板 ≥ 6，或涨停家数环比减少
+      ③ attack：其余
+    ★ 差异（回测能做、线上不同）：`stale_days` 恒 0（历史回放不存在"数据过旧"）。
+    ★ 最高板由 `lims`（每日涨停代码集）递推连板高度，属**近似**：
+      一字板/停牌断板的口径与官方 ladder 略有出入，已在此注明。
+    """
+    idx = _load_index_close(days)
+    closes = [idx.get(d) for d in days]
+
+    # 连板高度：同一代码连续出现在涨停集合里就 +1（缺失日即断板）
+    streak: dict[str, int] = {}
+    maxboards: dict[str, int] = {}
+    for d in days:
+        codes = lims.get(d) or set()
+        streak = {c: streak.get(c, 0) + 1 for c in codes}
+        maxboards[d] = max(streak.values()) if streak else 0
+
+    out: list[tuple[str, int, float]] = []
+    for k, d in enumerate(days):
+        c = closes[k]
+        ma20 = None
+        prev_ma20 = None
+        if c is not None and k >= 19:
+            w = [x for x in closes[k - 19:k + 1] if x is not None]
+            if len(w) == 20:
+                ma20 = sum(w) / 20.0
+        if ma20 is not None and k >= 20 and closes[k - 20] is not None:
+            w2 = [x for x in closes[k - 20:k] if x is not None]
+            if len(w2) == 20:
+                prev_ma20 = sum(w2) / 20.0
+        env_missing = c is None or ma20 is None
+        bear = (not env_missing) and (c < ma20) and (prev_ma20 is not None and ma20 < prev_ma20)
+
+        # 长假：与下一交易日的日历间隔 ≥ 5 天
+        gap = None
+        if k + 1 < len(days):
+            try:
+                gap = (datetime.strptime(days[k + 1], "%Y%m%d")
+                       - datetime.strptime(d, "%Y%m%d")).days
+            except ValueError:
+                gap = None
+        long_holiday = gap is not None and gap >= 5
+
+        n_t = len(lims.get(d) or set())
+        n_p = len(lims.get(days[k - 1]) or set()) if k > 0 else 0
+        shrinking = bool(n_p) and n_t < n_p
+        climax = maxboards.get(d, 0) >= 6
+
+        if env_missing or bear or long_holiday:
+            tier = "defend"
+        elif climax or shrinking:
+            tier = "neutral"
+        else:
+            tier = "attack"
+        out.append((tier, TIER_MAXPOS[tier], TIER_CAP[tier]))
+    return out
+
+
 def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
              plan: dict[int, list[dict]], regime: dict[str, str]) -> dict:
     # ★ 2026-10-11（跳空研究）：`record_detail=True` 时在 trades/positions 里附带成交细节
@@ -745,6 +840,13 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
 
     for k, d in enumerate(days):
         q = mkt.get(d, {})
+        # ★ 2026-11-02 `--tier-policy`：按线上环境档位动态约束持仓数与总仓位。
+        #   关闭时 `_tiers` 为 None ⇒ 沿用 cfg["max_pos"] 与 100% 上限（既有结果逐位不变）。
+        _tiers = cfg.get("_tiers")
+        if _tiers:
+            _tier, _mp, _cap = _tiers[k]
+        else:
+            _tier, _mp, _cap = None, cfg["max_pos"], 100.0
 
         # ---------- 0) 形态加仓（N 回马枪出现在**持仓期间**）----------
         #   ★ 2026-10-28：这是「形态引入主系统」唯一没试过的位置：不改选票、不改初始仓位，
@@ -889,7 +991,7 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
             if od["code"] in held:
                 rej["already_held"] += 1
                 continue
-            if len(positions) >= cfg["max_pos"]:
+            if len(positions) >= _mp:
                 still_p.append(od)
                 continue
             if (row.get("amount") or 0) < TX.MIN_AMOUNT:
@@ -942,7 +1044,14 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
             cur_equity = cash + sum(
                 p["shares"] * (q.get(p["code"], {}).get("close") or p["entry_px"])
                 for p in positions)
-            alloc = min(cash, cur_equity / cfg["max_pos"]) if cur_equity > 0 else 0.0
+            alloc = min(cash, cur_equity / _mp) if cur_equity > 0 else 0.0
+            # ★ 档位的**总仓位上限**：attack 100% / neutral 70% / defend 50%。
+            #   线上同时用 max_pos 与 cap 两个约束（§build_playbook "同义约束"），
+            #   回测必须一起复刻，否则只测到"少几个仓位"，测不到"不许满仓"。
+            if _cap < 100.0 and cur_equity > 0:
+                _cur_val = sum(p["shares"] * (q.get(p["code"], {}).get("close") or p["entry_px"])
+                               for p in positions)
+                alloc = min(alloc, max(0.0, cur_equity * _cap / 100.0 - _cur_val))
             # ★★ 2026-10-28：两融档位 → **仓位系数**（A 加仓 / D 减仓），不改选票
             if cfg.get("margin_boost"):
                 _m = _margin_mult(od["code"], days[k], days, k,
@@ -1207,6 +1316,7 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
               entry_mode: str = "zone",
               tp_fill_pct: float | None = None,
               no_stop: bool = False,
+              tier_policy: bool = False,
               universe: str = "theme") -> dict:
     """对每个离场几何各跑一次组合模拟。数据只加载一次，plan 按几何缓存。
 
@@ -1248,6 +1358,15 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
           f"{len(set().union(*th_members.values()))} 只成分股 "
           f"（挂单池 {plan_per_theme} 只/题材 · 取票 {selector_mode}）", file=sys.stderr)
 
+    # ★ 2026-11-02 `--tier-policy`：逐日档位只算一次，simulate 按天取用
+    _tiers = build_tier_series(days, lims) if tier_policy else None
+    if _tiers:
+        from collections import Counter
+        _c = Counter(t for t, _, _ in _tiers)
+        print(f"[tier] 档位分布：进攻 {_c['attack']} / 中性 {_c['neutral']} / 防守 {_c['defend']}"
+              f"（共 {len(_tiers)} 天）→ 对应持仓 20/14/10、总仓 100/70/50%",
+              file=sys.stderr)
+
     # ★ 2026-10-20：`--seeds N` ⇒ 用 N 个带盐随机实现取代单一实现。
     #   动机：取票是**确定性**抽样，单次结果 = 一个实现的运气。
     #   实测同一配置 20 个实现为 +4.9%~+54.4%（中位 +30.4%），
@@ -1287,6 +1406,8 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
                 cfg["tp_fill_pct"] = float(tp_fill_pct)
             if no_stop:
                 cfg["no_stop"] = True
+            if _tiers:
+                cfg["_tiers"] = _tiers
             r = simulate(cfg, days, mkt, hist, plan, regime)
             r["label"] = cfg["label"]
             r["seed"] = si
@@ -1441,6 +1562,11 @@ def main() -> int:
                          "优先级高于 ATR 倍数与 --tp-pct")
     ap.add_argument("--no-stop", action="store_true",
                     help="不设止损：只靠固定止盈 + max_hold 兜底（用于量化'不止损'的代价）")
+    ap.add_argument("--tier-policy", action="store_true",
+                    help="★ 启用线上环境档位（attack/neutral/defend → 持仓 20/14/10、总仓 100/70/50%%）。"
+                         "判档规则复刻 scripts/build_playbook.env_gate（指数空头排列 / 长假 / "
+                         "最高板≥6 / 涨停家数环比减少），指数取一次 index_daily 落缓存。"
+                         "默认关闭 ⇒ 固定 cfg.max_pos、满仓上限，既有结果逐位不变。")
     ap.add_argument("--top-themes", type=int, default=0,
                     help="每日只取热度最高的 N 个活跃标签（0=不限制）")
     ap.add_argument("--cut-loser-days", type=int, default=None,
@@ -1540,7 +1666,7 @@ def main() -> int:
                       record_detail=a.record_detail,
                       cut_loser_days=a.cut_loser_days,
                       entry_mode=a.entry, tp_fill_pct=a.tp_fill_pct,
-                      no_stop=a.no_stop)
+                      no_stop=a.no_stop, tier_policy=a.tier_policy)
         p = Path(a.out) if a.out else RESULT_DIR / (
             f"plangeom_{a.start}_{a.end}" +
             (f"_pt{a.plan_per_theme}" if a.plan_per_theme else "") +
