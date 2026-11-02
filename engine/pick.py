@@ -1888,10 +1888,25 @@ def _write(pick: dict, print_only: bool = False) -> dict:
         _as_of_s = str(pick.get("as_of") or "")
         _today_s = datetime.now().strftime("%Y%m%d")
         _allow_force = (_as_of_s >= _today_s)
+        # ★ 2026-11-02 审计 B2：把"用哪套开关算的"写进 sidecar。
+        #   此前 79 处冻结写入 **0 处**记录 params ⇒ 只能证明"内容没变"，
+        #   无法回答"这份产物是哪套口径算出来的"（README Round 9 的"三套配置"教训）。
+        from quant.screen import levels as _LV
+        _params = {
+            "stop_atr_mult": _LV.STOP_ATR_MULT,
+            "max_risk_pct": _LV.MAX_RISK_PCT,
+            "min_reward_pct": _LV.MIN_REWARD_PCT,
+            "per_theme": per_theme,
+            "max_themes_per_pick": MAX_THEMES_PER_PICK,
+            "strict_universe": bool(strict_universe),
+            "moment": ctx.get("moment"),
+            "overlay": bool(ctx.get("overlay")),
+        }
         _st, _det = frozen_write_json(paths["theme_pick_json"],
                                       pick.get("result") or {},
                                       label="theme_pick", artifact_date=pick["as_of"],
-                                      force=_allow_force, indent=2)
+                                      force=_allow_force, indent=2,
+                                      extra={"params": _params})
         if _st in REFUSED_STATUSES:
             print(f"[pick] ⛔ theme_pick_{pick['as_of']}.json 已存在且为历史日（as_of<Today）"
                   f"⇒ 保留原档不覆写（用户 2026-10-30 口径：按当时实际推荐，不重算）",

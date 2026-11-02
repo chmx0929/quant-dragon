@@ -1490,8 +1490,14 @@ def main() -> int:
     if _old_sem is not None and _old_sem != _semantic_sha1(out):
         out["restatements"] += 1
     # ★ 计划书本身也走冻结：跨日重写直接拒绝（这是最该保护的一份交付件）
+    # ★ 2026-11-02 审计 B2：口径入 sidecar（此前 0 处记录 params）。
     st, det = frozen_write_json(p, out, label="playbook", artifact_date=date,
-                                force=args.force_refreeze, indent=2)
+                                force=args.force_refreeze, indent=2,
+                                extra={"params": {
+                                    "risk_per_trade_pct": RISK_PER_TRADE_PCT,
+                                    "plan_per_theme": DEFAULT_PLAN_PER_THEME,
+                                    "tier_policy_backtested": TIER_POLICY_BACKTESTED,
+                                }})
     if st in REFUSED_STATUSES:
         print(f"[playbook] ✗ 未更新 playbook_{date}.json（{st}）—— 已保留旧计划书。"
               f"若确认要改写（例如修了 bug 要重出计划），显式加 --force-refreeze。",

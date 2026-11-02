@@ -336,10 +336,28 @@ def seal(p, label: str, extra: dict | None = None) -> dict:
     h = sha1_of_json_file(p) if p.suffix == ".json" else sha1_of_file(p)
     if h is None:
         raise FileNotFoundError(f"产物不存在或不可读：{p}")
-    return _write_fingerprint(p, h, label, extra=extra)
+    return _write_fingerprint(p, h, label, extra=extra, **_carried_meta(p))
 
 
 # ============================================================ 冻结写入
+def _carried_meta(path) -> dict:
+    """从**旧**指纹透传 `restatements` / `first_written_at`（2026-11-02 审计 P2-13）。
+
+    ★ 为什么必须有这个函数
+    ----------------------
+    "关冻结"（`QUANT_FREEZE=0`）与"补封"（`--seal`）这两条路径原本直接调
+    `_write_fingerprint(...)` 且**不传**这两个字段 ⇒ 取默认 0 / None，把它们刷掉。
+    实测后果：28 个 bootstrap 件的 `first_written_at` 已被永久擦成当天，
+    "这个产物第一次何时落地"不可再证。
+
+    放行内容（不阻止写入）≠ 允许销毁元数据 —— 两件事必须分开。
+    `_write_fingerprint` 的 docstring 也早就写明了这一点，只是调用方没遵守。
+    """
+    fp = read_fingerprint(path) or {}
+    return {"restatements": int(fp.get("restatements") or 0),
+            "first_written_at": fp.get("first_written_at")}
+
+
 def frozen_write_text(path, text: str, *, label: str, artifact_date: str | None = None,
                       force: bool = False, extra: dict | None = None
                       ) -> tuple[str, dict]:
@@ -352,7 +370,7 @@ def frozen_write_text(path, text: str, *, label: str, artifact_date: str | None 
     if not enabled():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-        _write_fingerprint(path, new_sha, label, extra=extra)
+        _write_fingerprint(path, new_sha, label, extra=extra, **_carried_meta(path))
         return STATUS_WRITTEN, {"sha1": new_sha, "freeze": "disabled"}
 
     old_sha = sha1_of_file(path)
@@ -419,7 +437,7 @@ def frozen_write_json(path, obj, *, label: str, artifact_date: str | None = None
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(obj, ensure_ascii=False, indent=indent,
                                    default=str), encoding="utf-8")
-        _write_fingerprint(path, new_sha, label, extra=extra)
+        _write_fingerprint(path, new_sha, label, extra=extra, **_carried_meta(path))
         return STATUS_WRITTEN, {"sha1": new_sha, "freeze": "disabled"}
 
     old_sem = sha1_of_json_file(path, drop_keys) if path.exists() else None
@@ -500,7 +518,8 @@ def frozen_append_lines(path, lines: list[str], *, label: str,
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as fh:
             fh.writelines(lines)
-        _write_fingerprint(path, sha1_of_file(path) or "", label, extra=extra)
+        _write_fingerprint(path, sha1_of_file(path) or "", label, extra=extra,
+                           **_carried_meta(path))
         return STATUS_WRITTEN, {"appended": len(lines), "freeze": "disabled"}
 
     fp = read_fingerprint(path)
@@ -576,7 +595,8 @@ def frozen_write_jsonl_locked(path, rows: list, *, key: str, facts: dict,
     if not enabled():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-        _write_fingerprint(path, new_sha, label, extra={"facts": dict(facts)})
+        _write_fingerprint(path, new_sha, label, extra={"facts": dict(facts)},
+                           **_carried_meta(path))
         return STATUS_WRITTEN, {"sha1": new_sha, "freeze": "disabled"}
 
     fp = read_fingerprint(path)
