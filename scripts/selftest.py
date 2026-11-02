@@ -2305,11 +2305,17 @@ def _audit_round3_checks() -> None:
         chk("★审计报告·交付件无残留星号", "**" not in _rtxt)
 
     # ---- ⑧ 纪律锁：README 必须记录本轮审计 ----
+    #   ★ 2026-11-03：流水章节已迁至 docs/CHANGELOG.md（README 只留标题+指针），
+    #   故改为「README ∪ CHANGELOG」联合判定 —— 否则搬迁后这条会退化成
+    #   "README 里任意出现'工程审计'即可通过"的空壳断言。
     _rd = ROOT / "README.md"
     if _rd.exists():
         _rt = _rd.read_text(encoding="utf-8")
-        chk("README·记录了第三轮工程审计",
-            ("第三轮" in _rt and "审计" in _rt) or "工程审计" in _rt)
+        _chg = ROOT / "docs" / "CHANGELOG.md"
+        _ct = _chg.read_text(encoding="utf-8") if _chg.exists() else ""
+        chk("README·记录了第三轮工程审计（README∪CHANGELOG）",
+            ("第三轮" in (_rt + _ct) and "审计" in (_rt + _ct))
+            or "工程审计" in (_rt + _ct))
 
 
 def _pos_cap_checks() -> None:
