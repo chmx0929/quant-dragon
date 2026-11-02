@@ -109,7 +109,14 @@ WATCHDOG = LIVE_DIR / "watchdog.json"
 #   ★ 2026-10-13：`theme_pick` → `pick`。选股/推荐出口统一到 `engine.pick`
 #     （它内部就是 theme_pick 引擎，并额外产出 `theme_pick_<date>.json` 口径产物
 #     与统一报告），故不再单独登记 `theme_pick` 一步。
-REQUIRED_STEPS = ("limit_up", "pick", "playbook", "settle", "snapshot", "smoke")
+#   ★ 2026-10-22：主流水线一体化改造 —— 09:00 自动化由「编排层逐句调六步」
+#     改为**单一入口 `scripts/daily_panorama.py`**（选股→取数→指标→报告→结论）。
+#     旧的 `limit_up/playbook/settle/snapshot/smoke` 六步不再由自动化逐句调用，
+#     而 `daily_panorama.py` 内部**不登记心跳** ⇒ 心跳与主流水线脱节（曾致看门狗
+#     结构性误报，最终看门狗于 10-22 删除）。故本清单对齐 `daily_panorama.py`
+#     的真实核心阶段（详见其 main() 的登记点），`settle/oversold` 仅在收盘后
+#     执行、**不进必跑清单**（否则盘前/盘中必然误报「漏跑」）。
+REQUIRED_STEPS = ("pick", "fetch", "analyze", "report")
 
 _STATUS_CN = {"ok": "成功", "fail": "失败", "skip": "跳过（已说明原因）"}
 
@@ -161,10 +168,12 @@ def sample_progress() -> dict:
 
 
 def _now() -> datetime:
+    """当前时间（**截到秒**）—— 心跳文件名/run_id 都用它，必须去掉微秒才可复现。"""
     return datetime.now().replace(microsecond=0)
 
 
 def _load(path: Path, default):
+    """读 JSON 状态文件；不存在或损坏返回 `default`（心跳不能因为坏文件而崩）。"""
     if not path.exists():
         return default
     try:
@@ -174,6 +183,7 @@ def _load(path: Path, default):
 
 
 def _append(line: dict) -> None:
+    """向 `heartbeat.jsonl` 追加一行事件（`run_begin` / `run_end` / 步骤流水）。"""
     LIVE_DIR.mkdir(parents=True, exist_ok=True)
     with JSONL.open("a", encoding="utf-8") as f:
         f.write(json.dumps(line, ensure_ascii=False, default=str) + "\n")
@@ -289,6 +299,11 @@ def _index_sync() -> tuple[list[str], dict]:
 def check(max_silence_hours: float, with_freeze: bool = True,
           with_index: bool = True
           ) -> tuple[bool, list[str], dict]:
+    """判定本轮是否需要告警：A 有 fail 步骤 / B 必跑步骤漏跑 / C 静默超时 / D 冻结体检 / E 脚本清单陈旧。
+
+    返回 `(ok, problems, info)`；`ok=False` 时 `problems` 里每条都是可执行的问题描述。
+    ★ 判据**可以增删，但条目数变化即判据集变了** —— 必须同步 README 与自检。
+    """
     st = _load(SNAP, None) or {}
     steps = st.get("steps") or {}
     problems: list[str] = []
@@ -416,6 +431,11 @@ def watchdog(now: datetime | None = None) -> tuple[bool, list[str], dict]:
 
 
 def _write_alerts(problems: list[str], info: dict) -> None:
+    """把告警写成 `ALERTS.md`（含判定时间/run_id/静默时长 + **修法顺序**）。
+
+    ★ 修法顺序不可颠倒（engine → pick → build_playbook → settle_playbook）：
+      上游没修好就重跑下游，只会产出「看起来自洽但过期」的产物。
+    """
     lines = ["# ⚠ quant-dragon 每日任务告警", "",
              f"- 判定时间：{info['checked_at']}",
              f"- run_id：{info.get('run_id')}",
@@ -431,6 +451,11 @@ def _write_alerts(problems: list[str], info: dict) -> None:
 
 
 def main() -> int:
+    """CLI：心跳登记与告警判定（`--begin` / `--step...--status` / `--check` / `--watchdog`）。
+
+    ★ **登记与 `--check` 必须严格串行**：并行会让 check 读到半写状态，误报漏跑并写脏
+      `ALERTS.md`（2026-10-22 实测踩坑）。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description="每日任务心跳与失败告警")
     g = ap.add_mutually_exclusive_group(required=True)

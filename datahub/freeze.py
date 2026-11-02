@@ -162,14 +162,21 @@ def canonical(obj) -> str:
 
 
 def sha1_text(s: str) -> str:
+    """UTF-8 文本的 sha1 十六进制（**先按 UTF-8 编码**，跨平台一致）。"""
     return hashlib.sha1(s.encode("utf-8")).hexdigest()
 
 
 def sha1_bytes(b: bytes) -> str:
+    """原始字节的 sha1 十六进制（非 JSON 产物用整文件字节哈希）。"""
     return hashlib.sha1(b).hexdigest()
 
 
 def sha1_of_file(p) -> str | None:
+    """整文件字节哈希；文件不存在/读不了返回 **None**（= 「没有可比对的旧内容」）。
+
+    ★ 必须区分 None 与「哈希不等」：None 表示产物原本就不存在（补历史产物合法），
+      哈希不等才表示「已有内容被改动」（要拒绝）。合并成假值会让两种情况混为一谈。
+    """
     try:
         return sha1_bytes(Path(p).read_bytes())
     except OSError:
@@ -196,6 +203,11 @@ def sha1_of_json_file(p, drop_keys=VOLATILE_KEYS) -> str | None:
 
 
 def enabled() -> bool:
+    """冻结是否生效（环境变量 `QUANT_FREEZE`；**只有** 0/off/false/no/空 才关闭）。
+
+    ★ 用「黑名单式关闭」而不是「白名单式开启」：默认必须保护，
+      环境变量写错（如 `QUANT_FREEZE=No`）也应按关闭处理，但漏写必须是开启。
+    """
     return os.environ.get(ENV_SWITCH, "1").strip().lower() not in (
         "0", "off", "false", "no", "")
 
@@ -232,11 +244,17 @@ def date_of(path) -> str:
 
 # ============================================================ sidecar 读写
 def fingerprint_path(p) -> Path:
+    """sidecar 路径 = 产物名 + `.fingerprint`（★ 后**不带** `.json`，见 `SUFFIX` 注释）。"""
     p = Path(p)
     return p.with_name(p.name + SUFFIX)
 
 
 def read_fingerprint(p) -> dict | None:
+    """读 sidecar；不存在/损坏/不是 dict 一律 **None**（= 从未封存）。
+
+    ★ 调用方用 `fp is None` 区分「从未封存」与「封存过且内容一致」——
+      这两者决定的动作完全不同（前者要就地补封，后者直接放行）。
+    """
     try:
         d = json.loads(fingerprint_path(p).read_text(encoding="utf-8"))
         return d if isinstance(d, dict) else None
@@ -247,6 +265,11 @@ def read_fingerprint(p) -> dict | None:
 def _write_fingerprint(p, sha1: str, label: str, *, restatements: int = 0,
                        first_written_at: str | None = None,
                        extra: dict | None = None) -> dict:
+    """写 sidecar 指纹并返回记录。
+
+    `first_written_at` 必须由调用方从**旧**指纹透传 —— 否则每次重写都会把它刷成
+    今天，「这个产物第一次是什么时候落地的」就永久丢失（restatements 会失去参照）。
+    """
     p = Path(p)
     fp = fingerprint_path(p)
     fp.parent.mkdir(parents=True, exist_ok=True)
@@ -278,6 +301,11 @@ def _conflict_log_for(p) -> Path:
 
 
 def _log_conflict(p, label: str, status: str, old_sha, new_sha, note: str) -> None:
+    """追加一条冲突流水（JSONL，一事件一行）—— 拒绝与强制改写都要留痕。
+
+    `origin` 由 `_conflict_log_for()` 判定（prod / selftest），保证运维信号里
+    只有真实生产事件；这是「把红当常态」的根治点。
+    """
     target = _conflict_log_for(p)
     origin = "prod" if target == CONFLICT_LOG else "selftest"
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -292,6 +320,10 @@ def _log_conflict(p, label: str, status: str, old_sha, new_sha, note: str) -> No
 
 
 def _warn(p, label, status, note) -> None:
+    """往 stderr 打「已拒绝」告警（必须说清：旧内容保留 + 怎么才能强制改）。
+
+    ★ 走 stderr 而不是 stdout：stdout 是推送正文/表格本体，混进告警会污染交付件。
+    """
     print(f"[freeze] ✗ {status}：{label} → {Path(p).name}\n"
           f"         {note}\n"
           f"         旧内容<b>已保留</b>。确要改写请显式加 --force-refreeze"
@@ -531,7 +563,10 @@ def frozen_write_jsonl_locked(path, rows: list, *, key: str, facts: dict,
     #   写错键名（例如把 `playbook_date` 写成 `date`）会让冲突检测**静默失效** ——
     #   已锁定事实改了也不会报，正是本机制最该防的失效模式 ⇒ 宁可抛异常。
     if facts:
-        present = {str(r.get(key)) for r in rows}
+        # ★ 支持复合主键（2026-10-23）：key 可为单字段名或字段名元组，用 `|` 拼接。
+        #   超跌反弹台账主键是「date + ts_code」（同日多只票），单字段 key 会误判。
+        _keys = tuple(key) if isinstance(key, (tuple, list)) else (key,)
+        present = {"|".join(str(r.get(k)) for k in _keys) for r in rows}
         stray = sorted(str(k) for k in facts if str(k) not in present)
         if stray:
             raise ValueError(
@@ -603,6 +638,7 @@ def check(targets=DEFAULT_TARGETS) -> dict:
 
 
 def _print_check(r: dict) -> None:
+    """打印体检结果的两类风险：**已封存但无指纹**（未武装）与**指纹内容漂移**（被改过）。"""
     print(f"[freeze] 体检基准日 {r['today']}，扫描 {r['n_files']} 个产物")
     print(f"[freeze] 已封存但**无指纹**（存在被静默改写的风险）：{len(r['unsealed'])} 个")
     for x in r["unsealed"]:
@@ -616,6 +652,11 @@ def _print_check(r: dict) -> None:
 
 
 def main() -> int:
+    """CLI：`--check` 体检 / `--conflicts N` 看流水 / `--seal` 单件补封 / `--seal-scan` 批量补封。
+
+    无参数时等同 `--check`。只读操作（体检/看流水）永不改动产物；
+    只有 `--seal*` 会写 sidecar，且**不修改产物内容**。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description="派生物内容冻结 / 体检")
     ap.add_argument("--check", action="store_true", help="体检历史产物的封存状态")

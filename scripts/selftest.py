@@ -438,8 +438,10 @@ def _sampling_checks() -> None:
 
     # ---- 源码锁：线上取票口径必须是抽样，不能回到「按分数取 Top」----
     la_src = (ROOT / "scripts" / "low_absorb.py").read_text(encoding="utf-8")
-    chk("LA 源码锁·使用 stable_sample 取票",
-        "stable_sample(" in la_src and "from quant.screen.sampling import stable_sample" in la_src)
+    chk("LA 源码锁·保留 stable_sample 作为回退",
+        "from quant.screen.sampling import stable_sample" in la_src)
+    chk("LA 源码锁·取票入口已改用 selector（2026-10-20）",
+        "SEL.select(" in la_src and "SELECT_MODE" in la_src)
     chk("LA 源码锁·已移除按分数排序取 Top",
         "out.sort(key=lambda x: -x[\"score\"])" not in la_src)
     chk("LA 源码锁·显式声明 score 不参与选择",
@@ -450,6 +452,238 @@ def _sampling_checks() -> None:
         "-x[\"candidate_score\"]" not in tp_src and "-x['candidate_score']" not in tp_src)
     chk("TP 源码锁·不再对低吸候选二次切片",
         "top_candidates + 2" not in tp_src)
+
+
+def _selector_checks() -> None:
+    """★ 题材内选股器（2026-10-20）：`calm` = 组内「低波动 + 贴近 MA20」。
+
+    为什么必须锁：
+      ① 取票是**收益的入口** —— 改错了没有任何下游闸门能发现（产物照样生成、
+         照样有价位、照样"看起来正常"）；
+      ② `calm_features` 缺数据返回 `{}`。任何一处把它回退成 `0`，都会把
+         "无数据"排成"最优"（0 恰是 vol20/bias20 的下界）—— 这是本模块最危险的
+         失效方向，且**静默**；
+      ③ 返回顺序**必须**最优在前：`build_orders` 靠它做「每题材留 1 只」。
+         若像 `stable_sample` 那样返回升序，等于在 `find_low_absorb` 里白选一次，
+         而且**不报错**。
+    """
+    import random
+
+    import quant.screen.selector as SEL
+    from quant.screen.sampling import stable_sample as SS
+
+    # ---- ① 缺数据必须返回 {}，不得返回 0 ----
+    chk("SEL·样本不足返回空字典", SEL.calm_features([10.0] * 20) == {})
+    chk("SEL·空序列返回空字典", SEL.calm_features([]) == {})
+    chk("SEL·含 0 价返回空字典", SEL.calm_features([0.0] + [10.0] * 20) == {})
+
+    # ---- ② 特征值方向 ----
+    flat = SEL.calm_features([10.0] * 21)
+    chk("SEL·横盘序列 vol20=0 且 bias20=0",
+        flat.get("vol20") == 0.0 and flat.get("bias20") == 0.0, flat)
+
+    # 交替 ±2%：σ 应≈2%（用日收益率，不是百分点）
+    alt, px = [10.0], 10.0
+    for k in range(20):
+        px *= 1.02 if k % 2 == 0 else 1 / 1.02
+        alt.append(px)
+    fa = SEL.calm_features(alt)
+    chk("SEL·vol20 为日收益率标准差（≈2%）",
+        fa.get("vol20") is not None and 0.015 <= fa["vol20"] <= 0.025, fa)
+
+    # 一路阴跌 → bias20 < 0（贴近/跌破均线）；一路阴跌但最后跳回均线上方 → > 0
+    down = [10.0 * (0.995 ** k) for k in range(21)]
+    fd = SEL.calm_features(down)
+    chk("SEL·单调下跌时 bias20 < 0",
+        fd.get("bias20") is not None and fd["bias20"] < 0, fd)
+
+    # ---- ③ 返回顺序：最优在前 ----
+    best = {"code": "A.SH", "vol20": 0.010, "bias20": -0.01}   # 低波动 + 贴均线
+    mid = {"code": "B.SH", "vol20": 0.020, "bias20": 0.02}
+    bad = {"code": "C.SH", "vol20": 0.060, "bias20": 0.15}     # 高波动 + 已拉升
+    got = SEL.calm_select([bad, mid, best], 3)
+    chk("SEL·最优在前（低波动+贴均线）", got[0] == "A.SH", got)
+    chk("SEL·最差在末", got[-1] == "C.SH", got)
+    chk("SEL·k 小于池大小时只返回 k 个", len(SEL.calm_select([bad, mid, best], 2)) == 2)
+
+    # ---- ④ 确定性 / 顺序无关 / tiebreak ----
+    pool = [{"code": f"{i:06d}.SH", "vol20": (i % 7) / 100.0,
+             "bias20": ((i * 3) % 11 - 5) / 100.0} for i in range(1, 60)]
+    a = SEL.calm_select(pool, 5)
+    perm = list(pool)
+    random.Random(20261020).shuffle(perm)
+    chk("SEL·与输入顺序无关", a == SEL.calm_select(perm, 5), (a, SEL.calm_select(perm, 5)))
+    chk("SEL·确定性（同输入同输出）", a == SEL.calm_select(pool, 5))
+    chk("SEL·无重复且长度正确", len(set(a)) == 5, a)
+
+    same = [{"code": "X.SH", "vol20": 0.02, "bias20": 0.0},
+            {"code": "Y.SH", "vol20": 0.02, "bias20": 0.0},
+            {"code": "Z.SH", "vol20": 0.02, "bias20": 0.0}]
+    chk("SEL·全并列时按 code 升序（唯一 tiebreak）",
+        SEL.calm_select(same, 2) == ["X.SH", "Y.SH"], SEL.calm_select(same, 2))
+
+    # ---- ⑤ 缺特征不得排到最前（最危险的失效方向）----
+    withmiss = [{"code": "M.SH", "vol20": None, "bias20": None},
+                {"code": "N.SH", "vol20": 0.05, "bias20": 0.10},
+                {"code": "O.SH", "vol20": 0.06, "bias20": 0.12}]
+    chk("SEL·缺特征不排前", SEL.calm_select(withmiss, 2)[0] != "M.SH",
+        SEL.calm_select(withmiss, 2))
+    chk("SEL·全缺特征时退回确定性抽样",
+        sorted(SEL.calm_select([{"code": c, "vol20": None, "bias20": None}
+                                for c in ("P.SH", "Q.SH", "R.SH")], 2))
+        == SS(["P.SH", "Q.SH", "R.SH"], 2))
+
+    # ---- ⑥ 回退口径必须逐位等于原抽样 ----
+    chk("SEL·stable_sample 模式与 sampling 逐位一致",
+        SEL.select(pool, 5, SEL.SELECTOR_RANDOM) == SS([p["code"] for p in pool], 5))
+
+    # ---- ⑦ 源码锁：三处口径必须同源 ----
+    la_src = (ROOT / "scripts" / "low_absorb.py").read_text(encoding="utf-8")
+    chk("LA 源码锁·取票走 selector.select", "SEL.select(" in la_src)
+    chk("LA 源码锁·候选带 sel_rank（下游按位次取票的前提）",
+        "sel_rank" in la_src)
+    chk("LA 源码锁·特征走 selector.calm_features（不得自算）",
+        "calm_features(" in la_src)
+    pb_src = (ROOT / "scripts" / "build_playbook.py").read_text(encoding="utf-8")
+    chk("PB 源码锁·sel_rank 存在时按位次取票", "sel_rank" in pb_src)
+    chk("PB 源码锁·sampling.selection 不得写死（否则谎报取票口径）",
+        '"selection": "stable_sample",' not in pb_src and "sel_mode_used" in pb_src)
+    bp_src = (ROOT / "scripts" / "backtest_plan_portfolio.py").read_text(encoding="utf-8")
+    chk("BP 源码锁·selector 进挂单计划指纹", '"selector": selector_mode' in bp_src)
+    chk("BP 源码锁·selector 进缓存文件名", "sel_sig" in bp_src and "_sel" in bp_src)
+    chk("BP 源码锁·plan 结构版本已提升",
+        "PLAN_SCHEMA = 3" in bp_src)
+    # ★ 2026-10-20：候选池（几何无关）缓存 + 多种子主指标
+    chk("BP 源码锁·候选池缓存指纹覆盖 窗口/min_limit/题材集/成分数",
+        all(k in bp_src for k in ('"d0"', '"d1"', '"min_limit"',
+                                  '"themes"', '"ncodes"', "POOL_SCHEMA")))
+    chk("BP 源码锁·多种子分布以单笔均值为主指标（而非组合收益）",
+        '"single_mean"' in bp_src and "单笔均值" in bp_src)
+    chk("BP 源码锁·--seeds 默认 1（不改原行为）",
+        'ap.add_argument("--seeds", type=int, default=1' in bp_src)
+
+    # ---- ⑦b 筹码选股器（2026-10-20 首次接入 Tushare cyq_perf）----
+    chips = [{"code": "A.SH", "cost15_dev": -0.10, "cost85_dev": 0.05},
+             {"code": "B.SH", "cost15_dev": -0.30, "cost85_dev": -0.20},
+             {"code": "C.SH", "cost15_dev": 0.10, "cost85_dev": 0.20}]
+    got = SEL.chips_select(chips, 2)
+    chk("CHIPS·上方套牢薄+现价离底部远者优先（正向因子方向）",
+        got == ["C.SH", "A.SH"], got)
+    chk("CHIPS·缺筹码数据时不排前（退回随机）",
+        SEL.chips_select([{"code": "M.SH", "cost15_dev": None, "cost85_dev": None},
+                          {"code": "N.SH", "cost15_dev": 0.0, "cost85_dev": 0.0},
+                          {"code": "O.SH", "cost15_dev": 0.1, "cost85_dev": 0.1}], 1)
+        == ["O.SH"])
+    chk("CHIPS·稳定抽样模式下与 sampling 一致",
+        SEL.select(chips, 2, SEL.SELECTOR_RANDOM)
+        == SS([c["code"] for c in chips], 2))
+    chk("BP 源码锁·候选池带筹码特征", '"cost85_dev"' in bp_src)
+    chk("BP 源码锁·筹码缺失时按可选增强处理（不报错）", "_load_chips" in bp_src)
+    # ★ 2026-10-20 事件标签：small_select（成交额/流通盘双低）
+    _sm = [{"code": "A.SH", "lnamt20": 10.0, "lncirc": 3.0},
+           {"code": "B.SH", "lnamt20": 12.0, "lncirc": 4.0},
+           {"code": "C.SH", "lnamt20": 11.0, "lncirc": 3.5}]
+    chk("SMALL·成交额/流通盘更小者优先", SEL.small_select(_sm, 2) == ["A.SH", "C.SH"],
+        SEL.small_select(_sm, 2))
+    # ★ 池 ≤ k 时也必须按偏好排序：否则 build_orders(per_theme=1) 取 sel_rank=0
+    #   会拿到「代码最小」的那只，而不是最优的，且**不报错**（2026-10-20 实测踩到）
+    chk("SMALL·池≤k 时仍按偏好排序（不退回 code 序）",
+        SEL.small_select(_sm, 3) == ["A.SH", "C.SH", "B.SH"],
+        SEL.small_select(_sm, 3))
+    _ch = [{"code": "X.SH", "cost15_dev": -0.1, "cost85_dev": 0.05},
+           {"code": "Y.SH", "cost15_dev": 0.2, "cost85_dev": 0.3},
+           {"code": "Z.SH", "cost15_dev": -0.3, "cost85_dev": -0.2}]
+    chk("CHIPS·池≤k 时仍按偏好排序", SEL.chips_select(_ch, 3) == ["Y.SH", "X.SH", "Z.SH"],
+        SEL.chips_select(_ch, 3))
+    _ca = [{"code": "P.SH", "vol20": 0.06, "bias20": 0.10},
+           {"code": "Q.SH", "vol20": 0.01, "bias20": -0.01},
+           {"code": "R.SH", "vol20": 0.03, "bias20": 0.02}]
+    chk("CALM·池≤k 时仍按偏好排序", SEL.calm_select(_ca, 3) == ["Q.SH", "R.SH", "P.SH"],
+        SEL.calm_select(_ca, 3))
+    chk("LA 源码锁·线上取票特征必须含 lnamt20/lncirc（否则 small 静默退回随机）",
+        '"lnamt20"' in la_src and '"lncirc"' in la_src)
+    # ★★ 2026-10-21：**字段必须在每一层都透传**。`_mk_item` 曾丢掉 `sel_rank`
+    #   ⇒ build_orders 判定"没有位次"→ 回退随机 → small 在线上从未生效（不报错）。
+    tp_src = (ROOT / "engine" / "theme_pick.py").read_text(encoding="utf-8")
+    chk("TP 源码锁·_mk_item 必须透传 sel_rank（否则线上 small 静默失效）",
+        '"sel_rank": c.get("sel_rank")' in tp_src)
+    chk("LA 源码锁·每个候选逐条带 selection", 'c["selection"] = SELECT_MODE' in la_src)
+    # ★ 2026-10-21：舆情合并 + 口径不得谎报
+    pk_src = (ROOT / "engine" / "pick.py").read_text(encoding="utf-8")
+    chk("PICK 源码锁·盘前必须合并今日舆情（extra_news_date）",
+        "extra_news_date" in pk_src and '"news_dates_merged"' in pk_src)
+    chk("PICK 源码锁·历史回跑不抓今日（按是否显式传 as_of 判定）",
+        "_explicit_as_of" in pk_src)
+    chk("PICK 源码锁·ensure_today_news 的 cur 必须先初始化",
+        "cur: Path | None = None" in pk_src)
+    # ★ 2026-10-21：收盘后指数日线未更新时不得静默出「0 推荐」
+    chk("PICK 源码锁·数据新鲜度探针（多候选）", "INDEX_PROBES" in pk_src)
+    chk("PICK 源码锁·指数未更新必须显式提示",
+        "这不是策略结论" in pk_src and '"data_freshness": data_fresh' in pk_src)
+    try:
+        import engine.pick as _PICK
+        _f1 = _PICK.check_index_freshness("20200101")   # 远古日期：探针有数据但不等 ⇒ ok=False
+        chk("PICK·探针在「日期 ≠ 最新」时返回 ok=False", _f1.get("ok") is False, _f1)
+    except Exception as e:  # noqa: BLE001
+        chk("PICK·探针可调用", False, repr(e))
+    chk("PB 源码锁·selection 不得把「无需选择」谎报为抽样",
+        '"selector_rank"' in pb_src)
+    # ★ 2026-10-21：pos60（事件标签下正向，旧标签下负向）
+    _hp = [{"code": "A.SH", "pos60": 0.9}, {"code": "B.SH", "pos60": 0.2},
+           {"code": "C.SH", "pos60": 0.6}]
+    chk("HIGHPOS·60日位置更高者优先（事件标签口径）",
+        SEL.highpos_select(_hp, 2) == ["A.SH", "C.SH"], SEL.highpos_select(_hp, 2))
+    chk("HIGHPOS·池≤k 时仍按偏好排序",
+        SEL.highpos_select(_hp, 3) == ["A.SH", "C.SH", "B.SH"])
+    chk("BP 源码锁·候选池带 pos60", '"pos60"' in bp_src)
+    chk("SMALL·缺特征时退回随机", SEL.small_select(
+        [{"code": "M.SH", "lnamt20": None, "lncirc": None},
+         {"code": "N.SH", "lnamt20": 11.0, "lncirc": 3.5}], 1) == ["N.SH"])
+    chk("BP 源码锁·候选池带 lnamt20/lncirc", '"lnamt20"' in bp_src and '"lncirc"' in bp_src)
+    # ★ 2026-10-20：缓存键的两处漏接（上游变了、下游缓存键没变）
+    chk("BP 源码锁·plan 缓存键包含 pools 指纹（否则改池会命中旧 plan）",
+        '"pools": pools_sig' in bp_src)
+    chk("BP 源码锁·题材热度上限进池指纹", '"max_theme_lim": max_theme_lim' in bp_src)
+    chk("BP 同源·池指纹含 la_check 全部阈值",
+        all(k in bp_src for k in ("LA_MIN_CIRC_YI", "LA_MIN_AMT_YI",
+                                  "LA_VOL_RATIO", "LA_TOR_LO", "LA_DIST_MA20")))
+    chk("BP 源码锁·候选池结构版本已提升（POOL_SCHEMA = 4）",
+        "POOL_SCHEMA = 4" in bp_src)
+
+    # ---- ⑦c 分离实验：固定百分比止盈 + 半仓离场（2026-10-20）----
+    import quant.screen.levels as _LV
+    _rows = [{"open": 10.0, "high": 10.2, "low": 9.8, "close": 10.0,
+              "pct_chg": 1.0, "amount": 1e6}] * 40
+    _a = _LV.compute_levels(_rows)
+    _b = _LV.compute_levels(_rows, tp_pct=0.22)
+    # 止盈价 round 到分 ⇒ 容差按「半分钱/价格」给，不能用 1e-6
+    chk("LV·tp_pct 使止盈 = entry_ref×(1+pct)",
+        abs(_b.take_profit_1 / _b.entry_ref - 1.22) < 0.005,
+        (_b.take_profit_1, _b.entry_ref))
+    chk("LV·tp_pct=None 与默认口径逐位一致",
+        _a.take_profit_1 == _LV.compute_levels(_rows, tp_pct=None).take_profit_1)
+    chk("BP 源码锁·plan 指纹含 tp_pct", '"tp_pct": tp_pct' in bp_src)
+    chk("BP 源码锁·plan 缓存名含 tp_pct", "_tpp" in bp_src)
+    chk("BP 源码锁·半仓后止盈置空且离场判定容忍 None",
+        'pos["tp"] = None' in bp_src and 'pos["tp"] and o >= pos["tp"]' in bp_src)
+    chk("BP 源码锁·half_exit 半仓分支存在", '"tp_half"' in bp_src)
+
+    # ---- ⑧ 止损口径同源（2026-10-20）----
+    #   事故：2026-10-18 把 levels.STOP_ATR_MULT 6.0→12.0（未提交），
+    #   但回测 GEOMS 仍硬编码 6.0、README 仍写 6×ATR ⇒ 回测标定的是线上不存在的口径。
+    #   实测 OOS 40 实现：6×ATR 单笔 −1.904%，12×ATR +4.654%（t=9.34）。
+    import quant.screen.levels as LV
+    import scripts.backtest_plan_portfolio as PP
+    live_stops = [g[1] for g in PP.GEOMS]
+    chk("BP 同源·GEOMS 必须包含线上止损档（= levels.STOP_ATR_MULT）",
+        PP.LIVE_STOP == LV.STOP_ATR_MULT and LV.STOP_ATR_MULT in live_stops,
+        (PP.LIVE_STOP, LV.STOP_ATR_MULT))
+    chk("BP 源码锁·LIVE_STOP 引用常量而非硬编码",
+        "LIVE_STOP = STOP_ATR_MULT" in bp_src)
+    chk("LV 源码锁·低吸止损倍数为 12×ATR（2026-10-18 采纳，勿调窄）",
+        LV.STOP_ATR_MULT == 12.0, LV.STOP_ATR_MULT)
+    chk("LV 源码锁·风险上限为 75%（灾难刹车口径，随 12×ATR 同步）",
+        LV.MAX_RISK_PCT == 75.0, LV.MAX_RISK_PCT)
 
 
 def _portfolio_checks() -> None:
@@ -916,10 +1150,13 @@ def _playbook_checks() -> None:
         0 < by["600001.SH"]["loss_pct_of_acct"] <= PB.RISK_PER_TRADE_PCT,
         by["600001.SH"]["loss_pct_of_acct"])
 
-    # ---- ⑧ ★ P0-1：挂单池按题材确定性抽样（对齐回测定稿 per_theme=1）----
+    # ---- ⑧ ★ P0-1：挂单池按题材确定性抽样 ----
+    #   ★ 2026-10-26：默认 per_theme 由 1 改为 `PB.DEFAULT_PLAN_PER_THEME`（现 = 2）。
+    #     这些断言测的是「**per_theme=1 时**的行为」，故显式传参，不再依赖默认值；
+    #     默认值本身另有一条断言（下面）。
     from quant.screen.sampling import stable_sample as _ss
-    o1 = PB.build_orders(fake, {}, 100000.0)          # 默认 per_theme=1
-    chk("★P0-1 默认每题材只留 1 只（对齐回测 plan_per_theme=1）",
+    o1 = PB.build_orders(fake, {}, 100000.0, per_theme=1)   # 显式 1 只/题材
+    chk("★P0-1 per_theme=1 时每题材只留 1 只",
         len(o1["rows"]) == 1, [r["ts_code"] for r in o1["rows"]])
     chk("★P0-1 抽样用 stable_sample（不是按分数取前 1）",
         [r["ts_code"] for r in o1["rows"]]
@@ -941,6 +1178,31 @@ def _playbook_checks() -> None:
          for t in o1["themes"] if t["theme"] == "T1"] == [(3, 2, 1)],
         [(t.get("n_cand"), t.get("n_pool"), t.get("n_selected"))
          for t in o1["themes"]])
+    # ★ 2026-10-26：默认每题材只数只认 build_playbook 的常量，且 `engine.pick`
+    #   不得另写默认值（曾出现 pick 写死 1、常量改 2 也不生效）。
+    chk("默认每题材只数 = DEFAULT_PLAN_PER_THEME（回测最优 = 1）",
+        PB.DEFAULT_PLAN_PER_THEME == 1, PB.DEFAULT_PLAN_PER_THEME)
+    o_def = PB.build_orders(fake, {}, 100000.0)      # 不传 ⇒ 用常量
+    chk("不传 per_theme 时按常量留票（1 只/题材）",
+        len(o_def["rows"]) == 1,
+        [r["ts_code"] for r in o_def["rows"]])
+    chk("组内排序 = 量能优先、同量能看位次（源码口径）",
+        "-_vol_ratio(p), p[\"sel_rank\"], p[\"ts_code\"]"
+        in (Path(ROOT) / "scripts" / "build_playbook.py").read_text(encoding="utf-8"))
+    chk("engine.pick 的 --per-theme 默认 None（与常量同源）",
+        '"--per-theme", type=int, default=None'
+        in (Path(ROOT) / "engine" / "pick.py").read_text(encoding="utf-8"))
+    # ★ 2026-10-26 用户口径：一股被多个题材同时选出 = 双重认可 ⇒ 排序更靠前
+    _bpsrc = (Path(ROOT) / "scripts" / "build_playbook.py").read_text(encoding="utf-8")
+    # ★ 2026-10-26 撤销：多题材**不参与排序**（统计不支持，见 README §25.10），
+    #   只保留在产物里供展示（报告打 ×N 标记）。
+    chk("多题材已撤销为「仅展示」：不参与排序",
+        '-int(x.get("theme_hits") or 1)' not in _bpsrc)
+    chk("rows 带 theme_hits / themes_all 字段",
+        '"theme_hits": len(_hits.get(p["ts_code"], {th}))' in _bpsrc
+        and '"themes_all": sorted(_hits.get(p["ts_code"], {th}))' in _bpsrc)
+    chk("多题材统计只认可买且可下单的题材",
+        'if not _blk0.get("buy_allowed"):' in _bpsrc and 'if not _p0.get("feasible"):' in _bpsrc)
     # 非低吸路径（强势股）默认不进挂单池；显式 --include-strong 才恢复
     fake2 = {"themes": {"T1": {"stage_cn": "发酵期", "buy_allowed": True,
                               "metrics": {}, "picks": [
@@ -1538,6 +1800,22 @@ def _audit_round2_checks() -> None:
             "ALERT_NEEDED" in _d2 and "ALERT: " in _d2)
         chk("心跳·可用 QD_LIVE_DIR 隔离测试（不污染真实心跳）",
             "QD_LIVE_DIR" in _d2)
+
+        # ---- ★ 心跳登记链路接通（2026-10-22，记忆 §2-F/34a）----
+        # 背景：主流水线一体化为 daily_panorama.py 后，其 run_step 原不登记心跳 ⇒
+        # 心跳与自动化脱节、看门狗结构性误报（已删）。这里断言登记已**内联**进
+        # daily_panorama，并断言必跑步骤对齐一体化，否则下次改造会静默再脱节。
+        _dp = root / "daily_panorama.py"
+        if _dp.exists():
+            _dps = _dp.read_text(encoding="utf-8")
+            chk("★心跳·登记已内联进 daily_panorama（防一体化改造后再脱节）",
+                "_hb_begin" in _dps and "_hb_check" in _dps
+                and "daily_guard" in _dps)
+            chk("★心跳·daily_panorama 透传 regime.moment（台账结算只在 closed 执行）",
+                '(d.get("regime") or {}).get("moment")' in _dps
+                and 'ctx.get("moment") == "closed"' in _dps)
+        chk("★心跳·必跑步骤对齐一体化（pick/fetch/analyze/report）",
+            '"pick", "fetch", "analyze", "report"' in _d2)
 
         # ---- ★ P0-2（2026-10-04）独立看门狗 ----
         # 背景：`--check` 由主流水线**自己在最后一步**调用 ⇒ 主流水线整体没跑
@@ -4340,7 +4618,8 @@ def _pick_checks() -> None:
         (ld == "" or ld <= as_of) and (nw == "" or nw <= as_of),
         f"ladder={ld} news={nw} as_of={as_of}")
     chk("★统一入口·题材数上限常量存在且为正（防止一天跑几百个题材）",
-        isinstance(P.MAX_THEMES, int) and P.MAX_THEMES > 0, f"MAX_THEMES={P.MAX_THEMES}")
+        isinstance(P.MAX_THEMES_PER_PICK, int) and P.MAX_THEMES_PER_PICK > 0,
+        f"MAX_THEMES_PER_PICK={P.MAX_THEMES_PER_PICK}")
 
     # ---- "买多少" 必须能算；--capital 0（默认）不得凭空给出股数
     chk("★统一入口·默认「不考虑本金」口径写在文档里（w_pct 恒 0 不当作超仓）",
@@ -4371,7 +4650,15 @@ def _pick_checks() -> None:
                    "realtime": {"enabled": True, "n_quotes": 5574,
                                 "n_universe": 5574, "quote_ts": "20261013144118"}},
         "theme_meta": {"ladder_date": "20261012", "ladder_stale_days": 1,
-                       "news_date": "20261013", "news_stale_days": 0},
+                       "news_date": "20261013", "news_stale_days": 0,
+                       # ★ 2026-10-19：per-题材来源/证据（推送「题材来源与逻辑」表读取）
+                       "by_theme": {"AI视频": {
+                           "source": "消息", "route": "消息-强信号",
+                           "news_count": 2, "news_strong": 1,
+                           "news_labels": ["政策"], "news_tools": ["发改委"],
+                           "samples": ["测试样本标题"], "ladder_group": 1,
+                           "ladder_group_label": "AI视频、AI应用",
+                           "ths_code": "886068.TI"}}},
         "themes": ["AI视频"], "caveats": P.CAVEATS,
         "result": {
             "themes": {"AI视频": {"stage_cn": "发酵期", "buy_allowed": True,
@@ -4469,6 +4756,13 @@ def _pick_checks() -> None:
         P.DISCLAIMER in _md and "电子商务" in _md)
     chk("★推送表格·未绑定题材不得渲染出空阶段坏文案（「板块处于「」」）",
         "板块处于「」" not in _md and "未能判定阶段" in _md)
+    # ★ 2026-10-19（用户指示「方案1：标注来源和逻辑」）：题材来源/证据可审计
+    chk("★推送表格·「题材来源与逻辑」表存在且覆盖全部题材（来源/证据可追溯）",
+        "**三、题材来源与逻辑" in _md
+        and "| 题材 | 阶段 | 来源 | 证据 | 判定依据 |" in _md
+        and all(f"| {th} |" in _md for th in _pick["themes"])
+        and "消息-强信号" in _md and "梯队第 1 组" in _md,
+        f"含表头={'| 题材 | 阶段 | 来源 | 证据 | 判定依据 |' in _md}")
 
     # ---- ★ stdout 纯度：定时任务是**原样粘贴 stdout**，所以除表格本体外
     #   任何 print 都必须显式 `file=sys.stderr`。扫**整个模块**（不只 main：
@@ -4546,6 +4840,23 @@ def _pick_checks() -> None:
         '"--no-fetch-news"' in _src
         and "fetch_news=not args.no_fetch_news" in _src)
 
+    # ★★ 2026-10-17（R9 三项落地）：两个「默认为真」的开关必须被钉住 ——
+    #    它们直接改变对外行为，静默改回就等于「悄悄多推荐一批回测从未采样的单」。
+    chk("★回测覆盖·strict 默认开启（未覆盖分支默认不进可下单清单）",
+        "strict_universe: bool = True" in _src
+        and '"--no-strict-backtest-universe"' in _src
+        and "strict_universe=not args.no_strict_backtest_universe" in _src)
+    chk("★舆情新鲜度·main() 暴露 --no-refresh-news（默认增量刷新，可关）",
+        '"--no-refresh-news"' in _src
+        and "refresh_news=not args.no_refresh_news" in _src)
+    # ★ 挂单层 `include_strong` 必须签名默认 False —— 为 True 时会把「强势股(含涨停身位)」
+    #   放进一个 96 格**从未检验过**的池（`candidate.py` 的分数切片会进来）。
+    #   这是 R9 全会共识项：任何一个「未经回测的入口」都不允许默认打开。
+    _bp_src = (Path(__file__).resolve().parent.parent
+               / "scripts" / "build_playbook.py").read_text(encoding="utf-8")
+    chk("★挂单层·include_strong 签名默认 False（True 会放入 96 格从未检验的池）",
+        "include_strong: bool = False" in _bp_src)
+
     # ★ 舆情落后时，**推送正文**必须显眼告警（否则「最新舆情」会被误读）
     _stale = dict(_pick)
     _stale["theme_meta"] = {**_pick["theme_meta"], "news_stale_days": 2}
@@ -4566,6 +4877,274 @@ def _short_horizon_checks() -> None:
         f"{result.testsRun} cases; {result.failures + result.errors}")
 
 
+def _of_samesource_checks() -> None:
+    """★ 回测基准必须与线上同源（2026-10-18 修）。
+
+    事故：backtest_orderflow 的「A 线上当前」把几何硬编码成「两段 1.8/3.5 + 结构止损 + 60 日」，
+    而 levels.py 早已是「单段 6.0×ATR + 6×ATR 止损 + 120 日」——
+    连续两个版本里，那个自称「线上当前」的基准都不是线上口径，且无断言看管。
+    """
+    import scripts.backtest_orderflow as OF
+    from quant.screen import levels as LV
+
+    t1, t2 = LV.TP_MULTS["normal"]
+    cfg = {c["label"]: c for c in OF.default_cfgs()}
+    a = cfg["A 线上当前(同源 levels.py)"]
+    chk("OF-A 止盈倍数同源 levels", (a["t1"], a["t2"]) == (t1, t2), (a["t1"], a["t2"], t1, t2))
+    chk("OF-A 止损同源 levels", a["stop_atr"] == LV.STOP_ATR_MULT, a["stop_atr"])
+    chk("OF-A 兜底持有同源 levels", a["max_hold"] == LV.MAX_HOLD_DAYS, a["max_hold"])
+    chk("OF-A 离场模式同源 levels",
+        (a["tp_mode"] == "tp1") == (LV.EXIT_MODE == "tp1_full"))
+    # 源码锁：不得再出现硬编码的线上几何
+    src = pathlib.Path(OF.__file__).read_text(encoding="utf-8")
+    chk("源码锁：OF 基准不得硬编码 1.8/结构止损",
+        'stop_mode="struct", stop_atr=2.4' not in src)
+
+
+def _exec_path_checks() -> None:
+    """★ 执行路径（定时任务 / 盘中 / 收盘后）的日期与产物选择（2026-10-24 修）。
+
+    事故：周六 00:05 跑完整流水线，出现「表格读 10-23、挂单池算 10-22」的口径错配，
+    并覆写了 10-22 的历史产物。根因是**四个互不相关的日期/文件选择缺陷叠加**，
+    每一个单独看都像正常。这里把每条口径锁死，避免换个形式复发。
+    """
+    import ast
+    import pathlib
+    from datetime import datetime as _dt
+
+    import pandas as _pd
+    from datahub import realtime as RT
+    from engine.pick import resolve_context
+    from scripts.daily_panorama import pick_output_from_stderr
+
+    class _FakePro:
+        """只实现 trade_cal：周末 is_open=0、工作日 1（够判分支，不联网）。"""
+
+        def trade_cal(self, exchange="SSE", start_date=None, end_date=None,
+                      is_open=None, fields=None):
+            days = _pd.date_range(start_date, end_date, freq="D")
+            return _pd.DataFrame([{"cal_date": d.strftime("%Y%m%d"),
+                                   "is_open": 0 if d.weekday() >= 5 else 1}
+                                  for d in days])
+
+    pro = _FakePro()
+
+    # 1) market_moment 五个边界（准点必须落在新档，不能停在上一档）
+    for hh, mm, want in [(9, 14, "preopen"), (9, 15, "auction"), (9, 30, "intraday"),
+                         (15, 0, "closing"), (16, 30, "closed")]:
+        got = RT.market_moment(_dt(2026, 10, 26, hh, mm))
+        chk(f"时段边界 {hh:02d}:{mm:02d} -> {want}", got == want, got)
+
+    # 2) ★ D1：非交易日 as_of 必须取「含当天」的最近交易日；
+    #    用 prev_trading_day（严格早于）会多退一天 —— 这是 10-22 被误算的直接原因
+    c = resolve_context(now=_dt(2026, 10, 24, 0, 5), pro=pro)
+    chk("D1 周六 as_of = 最近交易日 20261023", c["as_of"] == "20261023", c["as_of"])
+    chk("D1 周六 overlay 关闭", c["overlay"] is False)
+    chk("D1 周六 regime = non_trading", c["regime"] == "non_trading", c["regime"])
+
+    # 3) 盘前用 T-1；盘中/收盘后未发布用今天且开叠加层
+    c = resolve_context(now=_dt(2026, 10, 26, 9, 0), pro=pro)
+    chk("盘前 as_of = T-1 20261023", c["as_of"] == "20261023", c["as_of"])
+    chk("盘前 overlay 关闭", c["overlay"] is False)
+    for hh, mm in [(9, 20), (10, 30), (15, 30)]:
+        c = resolve_context(now=_dt(2026, 10, 26, hh, mm), pro=pro)
+        chk(f"{hh:02d}:{mm:02d} as_of = 今天且 overlay 开",
+            c["as_of"] == "20261026" and c["overlay"] is True,
+            (c["as_of"], c["overlay"]))
+    c = resolve_context(now=_dt(2026, 10, 26, 17, 0), pro=pro)
+    chk("16:30 后 overlay 关闭（官方口径）", c["overlay"] is False)
+
+    # 4) ★ D2：本次产物必须从 pick 的 stderr 解析；目录扫描跨午夜会失真
+    fake = "[pick] → E:\\q\\data\\live\\pick_20261023_0011.json\n"
+    got = pick_output_from_stderr(fake) or ""
+    chk("D2 stderr 解析出本次产物", got.endswith("pick_20261023_0011.json"), got)
+    chk("D2 无路径行时返回 None", pick_output_from_stderr("noise") is None)
+
+    # 5) ★ D4：超跌台账**两处**写入都必须是复合主键（走 AST，grep 不可靠）
+    tree = ast.parse((pathlib.Path(ROOT) / "scripts" / "oversold_bounce.py")
+                     .read_text(encoding="utf-8"))
+    keys = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "frozen_write_jsonl_locked":
+            for kw in n.keywords:
+                if kw.arg == "key":
+                    keys.append(isinstance(kw.value, ast.Tuple))
+    chk("D4 台账写入主键均为复合键(≥2处)", len(keys) >= 2 and all(keys), keys)
+
+    # 6) ★ D5：JSON 被冻结拒绝后必须回读磁盘旧 JSON 再渲染 HTML（否则两形态不同源）
+    _bp = (pathlib.Path(ROOT) / "scripts" / "build_playbook.py").read_text(encoding="utf-8")
+    chk("D5 refused 后回读磁盘 JSON 渲染", "REFUSED_STATUSES" in _bp and "_disk = json.loads(" in _bp)
+
+    # 7) ★ D7：盘中必须跳过「当日涨停梯队」生成（否则心跳天天 ALERT，真告警被淹）
+    #    ★ 但判据不能只看钟点：非交易日 16:21 同样落在 closing，会被误跳过（2026-10-25 修）
+    from scripts.daily_panorama import should_skip_ladder
+    _T = "20261026"
+    for moment, as_of, want in [
+            ("auction", _T, True),      # 交易日竞价，目标日=今天 ⇒ 官方未发布，跳过
+            ("intraday", _T, True),
+            ("closing", _T, True),
+            ("preopen", "20261023", False),   # 盘前目标是 T-1，数据已发布 ⇒ 照跑
+            ("closed", _T, False),            # 16:30 后照跑（数据没出就该真告警）
+            ("closing", "20261023", False),   # ★ 非交易日 16:21：目标日是过去 ⇒ 照跑重算
+            ("non_trading", "20261023", False)]:
+        chk(f"D7 moment={moment} as_of={as_of} 跳过={want}",
+            should_skip_ladder(moment, None, as_of, _T) is want, moment)
+    # 显式日期 = 补历史日，任何时段都必须照跑
+    chk("D7 显式 --date 不跳过（盘中）",
+        should_skip_ladder("intraday", "20261020", "20261020", _T) is False)
+    chk("D7 显式 --date 不跳过（收盘后）",
+        should_skip_ladder("closing", "20261020", "20261020", _T) is False)
+
+    # 8) ★ D8：当日行情为空时必须失败，不得把「没数据」说成「没信号」
+    _ob = (pathlib.Path(ROOT) / "scripts" / "oversold_bounce.py").read_text(encoding="utf-8")
+    # 行为断言：假 pro 返回空表 ⇒ scan 必须抛 RuntimeError（不能静默返回 []）
+    from scripts import oversold_bounce as OB
+
+    class _EmptyPro(_FakePro):
+        def daily(self, **kw):
+            return _pd.DataFrame()
+
+    _trl_rl = __import__("datahub.rate_limit", fromlist=["x"])
+    _orig = _trl_rl.get_pro
+    try:
+        _trl_rl.get_pro = lambda: _EmptyPro()
+        _raised = False
+        try:
+            OB.scan("20261023")
+        except RuntimeError:
+            _raised = True
+        chk("D8 行为：空行情 scan 抛 RuntimeError", _raised, _raised)
+    finally:
+        _trl_rl.get_pro = _orig
+
+    # 9) ★ 用户口径（2026-10-24 确认「就是要重算，用最新舆情和行情」）
+    #    ——实盘盘前 as_of=T-1 时，必须把「今天」的舆情**额外**并进题材发现；
+    #      但显式传 as_of（历史回跑）两者都不做，保证历史可复现。
+    from engine.pick import needs_today_news
+    chk("舆情·盘前实盘 → 合并今日", needs_today_news(None, "20261023", "20261026") is True)
+    chk("舆情·盘中实盘(as_of=今天) → 不额外合并",
+        needs_today_news(None, "20261026", "20261026") is False)
+    chk("舆情·历史回跑(显式 date) → 绝不合并",
+        needs_today_news("20261020", "20261020", "20261026") is False)
+    _pk = (pathlib.Path(ROOT) / "engine" / "pick.py").read_text(encoding="utf-8")
+    chk("舆情·as_of 文件非当日不抓（ensure_today_news 保留）",
+        "非当日（as_of=" in _pk)
+    # ★★ 2026-10-30 **口径反转**（用户明确）：跨日**不得**覆写已交付的推荐。
+    #   用户按当日名单真实下单（如 10-30 开盘买峨眉山A），事后重算会改掉他的决策依据。
+    #   ⇒ force 必须由 `as_of >= 今天` 决定，而不是恒为 True。
+    #   （旧断言是 2026-10-24 的「重算优先」，针对**同一天内**多次重算，二者不冲突）
+    _force_ok = ("_allow_force = (_as_of_s >= _today_s)" in _pk
+                 and "force=_allow_force" in _pk)
+    chk("跨日不覆写：theme_pick 的 force 由 as_of>=今天 决定", _force_ok)
+
+    # 10) ★ 挂单池落选原因必须进交付件（2026-10-25 用户疑问驱动）
+    #     "ABCD 4/4 的首选为何不在挂单池" —— 原因是「每题材 1 只 + selector 组内位次」，
+    #     与硬条件无关。若报告只给结果不给原因，读起来就像漏了。
+    chk("pick 报告必须渲染「同题材落选说明」", "同题材落选说明" in _pk)
+    chk("pick 报告须说明 selector 是纯量价（不看基本面）",
+        "纯量价、不看基本面" in _pk)
+    # ★ 2026-10-26：多题材只打 ×N 不够，必须列出**具体是哪几个题材**
+    # ★ 2026-10-26 盘中实测：pick 用今天、playbook 用 T-1 ⇒ smoke 曾误报"playbook 缺失"
+    #   并把整轮断言中断在 2 项。必须保留降级逻辑。
+    # ★ 2026-10-26 折中方案：四条全过但未进挂单池的票必须显式列出（人工判断用）
+    # ★ 2026-10-26：挂单池必须与推荐总表同格式（不能退回几行简写文字）
+    chk("挂单池表须用完整列（含题材/来源/舆情/梯队/四条件）",
+        "挂单池（可执行清单" in (Path(ROOT) / "scripts" / "daily_panorama.py")
+        .read_text(encoding="utf-8"))
+    # ★ 2026-10-27：挂单价必须取自 official_zone（官方 T-1），不能取叠加层 orders.buy_high
+    #   否则「=买区上沿」列名会说谎（实测良品铺子 9.52 vs 官方 9.72）
+    chk("挂单价须取自 official_zone.buy_high（与买区同源）",
+        'official_zone' in (Path(ROOT) / "scripts" / "pick_table.py").read_text(encoding="utf-8")
+        and 'buy_high' in (Path(ROOT) / "scripts" / "pick_table.py").read_text(encoding="utf-8"))
+    # ★ 2026-10-28：量价形态标记列（只展示、不改选票）
+    # ★★ 2026-10-30（用户口径）：**跨日不得改写已交付的推荐**。
+    #   用户按当日名单真实下单，事后重算会改掉他的决策依据。
+    #   实现：theme_pick 只在 as_of >= 今天时才 force；跨日走冻结保护。
+    _pk_src = (Path(ROOT) / "engine" / "pick.py").read_text(encoding="utf-8")
+    chk("theme_pick 跨日不得覆写（force 须由 as_of>=今天 决定）",
+        "_allow_force = (_as_of_s >= _today_s)" in _pk_src
+        and "force=_allow_force" in _pk_src)
+    chk("跨日保护须留痕（拒绝覆写时打印原因）",
+        "保留原档不覆写" in _pk_src)
+    # ★ 2026-10-30：`build_rows` 返回值个数必须与所有解包点一致
+    #   （实测：加第 4 个返回值后，挂单池那处仍按 3 元组解包 ⇒ ValueError，整表消失）
+    _pt_src = (Path(ROOT) / "scripts" / "pick_table.py").read_text(encoding="utf-8")
+    _unpacks = [ln.strip() for ln in _pt_src.splitlines()
+                if "= build_rows(" in ln and not ln.strip().startswith("def ")]
+    chk("build_rows 的所有解包点都取 4 个值",
+        bool(_unpacks) and all("_bd" in u or "best_detail" in u for u in _unpacks))
+    chk("推荐表须含三个量价形态标记列（N/P6/U）",
+        all(k in (Path(ROOT) / "scripts" / "pick_table.py").read_text(encoding="utf-8")
+            for k in ("N回马枪", "P6天量", "U量价")))
+    # ★ 2026-10-28：加列后**必须校验列数与顺序**（今日实测挂单池形态列与挂单价错位过一次）
+    chk("两张表的表头列数须与数据行一致（16 列 / 17 列）",
+        (lambda t: ("N回马枪 | P6天量 | U量价 | 权重" in t
+                    and "N回马枪 | P6天量 | U量价 | 挂单价（=买区上沿） | 权重" in t))(
+            (Path(ROOT) / "scripts" / "pick_table.py").read_text(encoding="utf-8")))
+    chk("形态标记不得参与选票（只在 pick_table 渲染层）",
+        "shape_flags" in (Path(ROOT) / "scripts" / "pick_table.py").read_text(encoding="utf-8")
+        and "shape_flags" not in (Path(ROOT) / "scripts" / "backtest_plan_portfolio.py")
+        .read_text(encoding="utf-8"))
+    chk("挂单池表须有「挂单价（=买区上沿）」列",
+        "挂单价（=买区上沿）" in (Path(ROOT) / "scripts" / "pick_table.py")
+        .read_text(encoding="utf-8"))
+    # ★★★ 2026-10-29 事故驱动的回归锁：**分隔行必须与表头同列数**。
+    #   实测：DIVIDER 写死 13 段，而 SHAPE_HEADER 已 16 段 / ORDER_HEADER 17 段
+    #   ⇒ 分隔行少 3~4 列，严格 Markdown 解析器把整张「个股推荐总表」渲染成纯文本
+    #   （用户反馈「推荐总表没渲染成功」）。判据 = 逐表比对表头与分隔行的单元格数。
+    chk("推荐总表：分隔行单元格数须等于表头列数（13/16/17）",
+        (lambda m: all(
+            len(m.divider_for(h).strip().strip("|").split("|"))
+            == len(h.strip().strip("|").split("|"))
+            for h in (m.HEADER, m.SHAPE_HEADER, m.ORDER_HEADER)))(
+            __import__("scripts.pick_table", fromlist=["pick_table"])))
+    chk("报告须列出「四条全过但未进挂单池」",
+        "四条全过、但未进挂单池" in (Path(ROOT) / "scripts" / "daily_panorama.py")
+        .read_text(encoding="utf-8"))
+    chk("该区块须声明不参与选池（避免误解为推荐）",
+        "仅供人工判断，不参与选池" in (Path(ROOT) / "scripts" / "daily_panorama.py")
+        .read_text(encoding="utf-8"))
+    chk("smoke 盘中降级：无配套 playbook 时退到配对齐全的日期",
+        "无配套 playbook" in (Path(ROOT) / "scripts" / "smoke.py").read_text(encoding="utf-8"))
+    chk("多题材票必须列出具体题材名（不只 ×N）",
+        "同时属：" in _pk
+        and "同时属：" in (Path(ROOT) / "scripts" / "build_playbook.py").read_text(encoding="utf-8"))
+    # ★★ 2026-10-27 事故驱动的回归锁：**选股 0 只时不得渲染陈旧分析标的**。
+    #   实测当天 09:18：可下单 0 只，但 panorama_analyze 回退到内置 7 只旧快照（2026-10-21 名单
+    #   + 硬编码买区），结论段打出「首选 瑞芯微 200.00」——数字全是 10-22 09:57 的盘中快照。
+    #   同一交付件里「可下单 0 只」与「首选某只」并存 = 比不更新更危险的假信息。
+    _dp = (Path(ROOT) / "scripts" / "daily_panorama.py").read_text(encoding="utf-8")
+    _pa = (Path(ROOT) / "artifacts" / "panorama_analyze.py").read_text(encoding="utf-8")
+    _pr = (Path(ROOT) / "artifacts" / "panorama_report.py").read_text(encoding="utf-8")
+    chk("结论层：选股 0 只必须丢弃 analysis（防陈旧标的冒充本次结论）",
+        'if not (ctx.get("picks") or []):' in _dp and "analysis = []" in _dp)
+    chk("panorama_analyze：内置快照仅限完全没有 context.json 时启用",
+        "_NO_CTX" in _pa and "if _NO_CTX and not PICK:" in _pa)
+    chk("panorama_report：口径文案不得硬编码「官方收盘口径（叠加层未启用）」",
+        "官方收盘口径（叠加层未启用）" not in _pr)
+    chk("panorama_report：盘中口径提示不得只依赖 is_synth 标的",
+        '_moment in ("auction", "intraday", "closing")' in _pr)
+
+
+def _connector_probe_truth_checks() -> None:
+    """连接器探针必须与「此刻能否真实调用」一致（2026-10-24 实测复核）。
+
+    事故（同一天查出两处**假绿**）：
+    - `pandadata` 的 `probe()` 把 concept/lhb 声明为 True，而 `call_pandadata`
+      对任意 get_* 方法都返回 `200103 API访问权限不足`；
+    - `caihui` 连接器已 `disabled`，探针却仍声明 3 条可用。
+    两者都会让体检把一条**不响应**的通道算作可用，编排层据此去取数、直接空手而归。
+    """
+    from datahub.adapters.mcp_adapters import CaihuiAdapter, PandaDataAdapter
+
+    pd = [s for s in PandaDataAdapter().probe() if s.capability in ("concept", "lhb")]
+    chk("pandadata concept/lhb 不得声明可用（实测 200103）",
+        bool(pd) and all(not s.ok for s in pd), [(s.capability, s.ok) for s in pd])
+    cai = CaihuiAdapter().probe()
+    chk("caihui 连接器 disabled ⇒ 全部 ok=False",
+        bool(cai) and all(not s.ok for s in cai), [(s.capability, s.ok) for s in cai])
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     # ★ R7-8（专家报告 Round 7）：此前**任何**参数（含 `--help`）都被静默忽略，
@@ -4581,7 +5160,8 @@ def main() -> int:
     for fn in (_ladder_checks, _levels_checks, _rate_limit_checks,
                _news_checks, _backtest_checks, _live_checks,
                _optimization_checks, _qc_checks, _low_absorb_parity_checks,
-               _sampling_checks, _portfolio_checks, _orderflow_checks,
+               _sampling_checks, _selector_checks, _portfolio_checks,
+               _orderflow_checks,
                _plan_parity_checks, _playbook_checks, _freshness_checks,
                _news_theme_map_checks, _expert_round_checks,
                _audit_round2_checks, _buy_zone_checks, _audit_round3_checks,
@@ -4595,7 +5175,8 @@ def main() -> int:
                _queqiao_intraday_checks, _smoke_theme_label_checks,
                _label_audit_checks, _theme_multilabel_checks,
                _nowcast_checks, _realtime_checks, _pick_checks,
-               _short_horizon_checks):
+               _short_horizon_checks, _exec_path_checks,
+               _connector_probe_truth_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

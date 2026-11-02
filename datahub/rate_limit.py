@@ -70,6 +70,11 @@ _call_times_by_iface: dict[str, deque] = {}
 
 
 def _limit_of(name: str) -> int:
+    """该接口的每分钟上限；未登记的接口吃默认值 `DEFAULT_PER_MIN`(480)。
+
+    登记表 `_PER_INTERFACE` 只放**实测**额度异常的接口（如 rt_tick 10/分钟），
+    因此「没登记」不代表无限制，只是与 daily 同档。
+    """
     return _PER_INTERFACE.get(name, DEFAULT_PER_MIN)
 
 
@@ -97,27 +102,60 @@ _RATE_ERROR_PATTERNS = ("频率超限", "每分钟", "rate limit", "ratelimit",
 
 
 def _is_rate_error(e: Exception) -> bool:
+    """异常是否属于「频率超限」（决定重试还是直接抛）。
+
+    ★ 判定必须靠 `_RATE_ERROR_PATTERNS` 里的明确短语，不能靠裸 "rate" 子串：
+      generate / separate / accurate 都含 "rate"，会让普通异常白白退避 30 秒。
+    """
     s = str(e).lower()
     return any(p in s for p in _RATE_ERROR_PATTERNS)
+
+
+def _hashable(v):
+    """把缓存键的实参归一成可哈希形态（2026-11-02 审计 B1）。
+
+    ★ 原实现直接把 `args/kwargs` 当字典键，只要调用方传了 list（例如 tushare 的
+      `fields=["open","close"]`）就抛 `TypeError: unhashable type: 'list'`，
+      而且崩在限流之前、报错信息完全指不到原因。
+    """
+    if isinstance(v, (str, bytes, int, float, bool, type(None))):
+        return v
+    if isinstance(v, (list, tuple)):
+        return tuple(_hashable(x) for x in v)
+    if isinstance(v, dict):
+        return tuple(sorted(((k, _hashable(val)) for k, val in v.items()),
+                            key=lambda kv: str(kv[0])))
+    if isinstance(v, (set, frozenset)):
+        return tuple(sorted((_hashable(x) for x in v), key=repr))
+    return repr(v)          # DataFrame / ndarray 等：只做稳定标识，不参与等值语义
 
 
 class _Wrapped:
     """包装 pro_api，对每个方法透明加限流 + 重试 + 缓存。"""
 
     def __init__(self, pro, cache_ttl: float = _CACHE_TTL):
+        """包住裸 pro_api；`cache_ttl` 是**默认**TTL，接口级 TTL（如 rt_tick=0）优先。
+
+        `stats` 是进程级计数器（calls / cache_hits / retries），`stats()` 读取它。
+        """
         self._pro = pro
         self._ttl = cache_ttl
         self.stats = {"calls": 0, "cache_hits": 0, "retries": 0}
 
     def __getattr__(self, name: str):
+        """按属性名惰性生成包装函数 —— 因此**任何** pro 接口都自动获得限流。
+
+        非 callable 属性原样透传（`pro.daily` 之类才是函数，其它常量照旧）。
+        """
         fn = getattr(self._pro, name)
         if not callable(fn):
             return fn
 
         @wraps(fn)
         def wrapper(*args, **kwargs):
+            """单次调用的完整链路：查缓存 → 限流 → 执行 → 写缓存，限流错误指数退避重试。"""
             ttl = _PER_INTERFACE_TTL.get(name, self._ttl)
-            key = (name, args, tuple(sorted(kwargs.items())))
+            key = (name, _hashable(args), _hashable(kwargs))
             # 缓存命中
             if ttl > 0:
                 with _lock:
@@ -170,6 +208,7 @@ def set_override(obj) -> None:
 
 
 def get_override():
+    """当前覆盖层对象（None = 未安装）；供排障与自检断言使用。"""
     return _override
 
 
@@ -199,9 +238,17 @@ def get_pro(cache_ttl: float = _CACHE_TTL):
 
 
 def stats() -> dict:
+    """限流器进程级统计：`{"calls", "cache_hits", "retries"}`；单例未建立时返回 `{}`。
+
+    ★ 返回的是**副本** ⇒ 调用方改它不会影响计数器。
+    """
     return dict(_singleton.stats) if _singleton else {}
 
 
 def clear_cache() -> None:
+    """清空接口结果缓存（不影响限流窗口计数）。
+
+    典型用途：盘中切到实时口径、或回测中途需要强制重取同一参数时。
+    """
     with _lock:
         _cache.clear()

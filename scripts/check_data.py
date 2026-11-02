@@ -113,6 +113,7 @@ def _date_part(name: str, prefix: str, suffix: str) -> str | None:
 
 
 def _read_json(p: Path):
+    """读 JSON —— 这里**故意不吞异常**：体检的对象就是坏文件，坏了必须炸出来。"""
     return json.loads(p.read_text(encoding="utf-8"))
 
 
@@ -358,6 +359,11 @@ def _print_daily(r: dict) -> int:
 
 
 def main() -> int:
+    """CLI：日线缓存体检 + 上游内容合理性闸门（默认**两段都跑**）。
+
+    返回码按位或：任一段有问题即非 0 ⇒ 可直接当每日流水线的前置门。
+    ★ `--upstream-only` 是每日任务里的推荐用法（只判内容有效性，不动缓存）。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--fix", action="store_true", help="清洗并原地重写（会先备份）")
@@ -380,6 +386,11 @@ def main() -> int:
 
 
 def scan(fix: bool = False, quiet: bool = False) -> dict:
+    """逐文件体检日线缓存（OHLC 结构 + 涨跌幅 + 次新股豁免），可选备份后清洗。
+
+    ★ `fix=True` 会**先备份**到 `data/daily_backup_<时间戳>/` 再原地重写。
+    ★ 「次新股豁免」是必需的（首日无涨跌幅限制），否则新股数据会被全量误删。
+    """
     files = sorted(DAILY_DIR.glob("*.json"))
     total_files = len(files)
     total_rows = 0

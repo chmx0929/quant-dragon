@@ -95,9 +95,16 @@ def _assert_window(d: str, ref: str, allow_equal: bool = False,
 
 
 class TushareAdapter(BaseAdapter):
+    """Tushare Pro 通道 —— 主链路唯一的数据源（情绪/题材标签/涨停梯队/交易日历）。
+
+    与 MCP 通道的区别：它是**同步可调用**的，`probe()` 报的是本次真实调用结果，
+    而不是声明式状态。因此本通道体检失败必须当故障处理（MCP 通道则只作参考）。
+    """
+
     name = "tushare"
 
     def __init__(self):
+        """只记占位，真正的 pro 在首次访问 `pro` 属性时才建立（延迟联网）。"""
         self._pro = None
 
     @property
@@ -115,10 +122,19 @@ class TushareAdapter(BaseAdapter):
 
     # ---------------- 体检 ----------------
     def probe(self) -> list[ChannelStatus]:
+        """逐接口体检 6 项能力：政策新闻 / 宏观通讯 / 涨停梯队 / 题材标签 / 交易日历 / 快讯。
+
+        ★ 每项**独立 try**：某一接口无权限或超时，只让该项显示 FAIL，其余照常报；
+          整体永不抛异常 —— 体检工具本身不能成为故障源。
+        ★ 样本日 `PROBE_TRADE_DATE` 是**固定历史日**，好处是结果可复现、不随盘后发布
+          时点抖动；坏处是「接口当天挂了」也可能显示 OK（数据是老的）。
+          判当天是否真的有数据要看 `check_freshness.py`，不是这里。
+        """
         out: list[ChannelStatus] = []
 
         # 1. 政策新闻：新闻联播
         def _cctv():
+            """新闻联播文字稿（22:30 更新）—— 政策方向的最上游文本。"""
             return self.pro.cctv_news(date=PROBE_TRADE_DATE)
         try:
             df, ms = self._timed(_cctv)
@@ -131,6 +147,7 @@ class TushareAdapter(BaseAdapter):
 
         # 2. 宏观长篇通讯
         def _major():
+            """长篇通讯（每 2 小时一批、800 条触顶）—— 注意用**带时分秒**的时间串。"""
             _pd = f"{PROBE_TRADE_DATE[:4]}-{PROBE_TRADE_DATE[4:6]}-{PROBE_TRADE_DATE[6:]}"
             return self.pro.major_news(start_date=f"{_pd} 00:00:00",
                                        end_date=f"{_pd} 23:59:59")
@@ -145,6 +162,7 @@ class TushareAdapter(BaseAdapter):
 
         # 3. 涨停梯队（龙头战法核心）
         def _limit():
+            """涨停梯队（龙头战法核心输入），含连板数/封板时间/流通市值。"""
             return self.pro.limit_list_d(trade_date=PROBE_TRADE_DATE, limit_type="U")
         try:
             df, ms = self._timed(_limit)
@@ -157,6 +175,7 @@ class TushareAdapter(BaseAdapter):
 
         # 4. 开盘啦题材标签
         def _kpl():
+            """开盘啦题材标签 + 涨停原因（题材发现的另一条腿）。"""
             return self.pro.kpl_list(trade_date=PROBE_TRADE_DATE, tag="涨停")
         try:
             df, ms = self._timed(_kpl)
@@ -170,6 +189,7 @@ class TushareAdapter(BaseAdapter):
         # 5. 交易日历（基准日校验，必须项）
         # ★ 探针窗口同样**随当天移动**（不得写死年份），见 `_cal_window`。
         def _cal():
+            """交易日历（基准日必须靠它确认；探针窗口随当天移动，不写死年份）。"""
             _s, _e = _cal_window(datetime.now().strftime("%Y%m%d"))
             return self.pro.trade_cal(exchange="SSE", start_date=_s, end_date=_e)
         try:
@@ -183,6 +203,7 @@ class TushareAdapter(BaseAdapter):
 
         # 6. 实时滚动快讯（★ 修订：可用，但只能取滚动窗口）
         def _news():
+            """滚动快讯（只能取当前窗口，不能回补；回补历史要用 `major_news`）。"""
             return self.pro.news()
         try:
             df, ms = self._timed(_news)

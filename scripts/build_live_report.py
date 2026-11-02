@@ -93,6 +93,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);
 
 
 def _f(x, d=2):
+    """数值格式化（定小数位）；None / 空 / `—` / 不可转数字一律显示 `—`。"""
     if x in (None, "", "—"):
         return "—"
     try:
@@ -102,6 +103,7 @@ def _f(x, d=2):
 
 
 def _pct(x):
+    """涨跌幅转 HTML 片段：**正红负绿**（A 股惯例），带符号两位小数。"""
     if x is None:
         return "—"
     try:
@@ -113,6 +115,10 @@ def _pct(x):
 
 
 def stock_card(c: dict) -> str:
+    """单只票的盘中卡片：现价对照买区 + 判定（可买 / 观望 / 已破位）+ 计划价位。
+
+    `c["verdict_cls"]` 决定卡片配色（`ok` 买 / `bad` 不买 / `warn` 注意 / `mute` 无数据）。
+    """
     s = c.get("live") or {}
     pb = c.get("plan_buy") or [None, None]
     is_buy = c["verdict_cls"] == "ok"
@@ -316,6 +322,11 @@ def _gap_info(base_date: str | None, report_date: str) -> dict:
 
 
 def build(live_path: Path | None = None, report_date: str | None = None) -> Path:
+    """读 `data/live/live_<date>_<HHMM>.json` 渲染盘中报告，返回产物路径。
+
+    ★ 找不到 live 文件直接 `SystemExit` —— 盘中报告**没有**可用替代数据，
+      静默产出空报告比失败更糟（会被误当「今天没机会」）。
+    """
     report_date = report_date or datetime.now().strftime("%Y%m%d")
     if live_path is None:
         live_path = _pick_live(report_date)

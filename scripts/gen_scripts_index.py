@@ -138,6 +138,8 @@ DAILY_PIPELINE: dict[str, str] = {
     "check_data.py": "P1-1 已接入**每日自动化第二步**（上游内容合理性闸门）",
     "check_freshness.py": "出报告前的数据新鲜度门（纪律 13）",
     "daily_guard.py": "每日心跳 + 失败告警；另有**独立看门狗**自动化",
+    "daily_panorama.py": ("**09:00 自动化唯一入口**：engine.pick 选股 → Tushare 27 接口取数 → "
+                          "四硬条件结论 → 交付 `reports/panorama-<date>.html`"),
     "settle_playbook.py": "实盘结算闭环（每日推进 pending→closed）",
     "snapshot_members.py": "每日成分快照（P0-A 前视偏差的治本路径）",
     "smoke.py": "端到端冒烟（自动化记录：`smoke 33/33`）",
@@ -197,6 +199,11 @@ def _code_tokens(p: Path) -> set[str] | None:
 
 
 def _iter_py_files() -> list[Path]:
+    """全库 `.py` 文件（跳过 `SKIP_DIRS`：data / reports / .git / .archive 等）。
+
+    ★ `SKIP_DIRS` 漏一个目录，引用扫描就会把**数据/产物里的字符串**当成代码引用，
+      档位判定会假绿（README 纪律 35 的「输入范围」那一类）。
+    """
     out = []
     for p in sorted(ROOT.rglob("*.py")):
         rel = p.relative_to(ROOT)
@@ -207,6 +214,7 @@ def _iter_py_files() -> list[Path]:
 
 
 def _iter_md_files() -> list[Path]:
+    """全库 `.md` 文件（排除 `AUTOMATION_DIR`，自动化提示词单独按 `auto` 统计）。"""
     out = []
     for p in sorted(ROOT.rglob("*.md")):
         rel = p.relative_to(ROOT)
@@ -219,12 +227,18 @@ def _iter_md_files() -> list[Path]:
 
 
 def _automation_prompts() -> list[Path]:
+    """自动化执行记录（`.workbuddy/memory/automations/*/memory.md`）。
+
+    ★ 这是「脚本是否真在线上跑」的**唯一**可在仓库内取证的材料 ——
+      提示词本身存在应用侧，不在仓库里。
+    """
     if not AUTOMATION_DIR.exists():
         return []
     return sorted(AUTOMATION_DIR.glob("*/memory.md"))
 
 
 def _stem_hits(text: str, stem: str) -> int:
+    """在 `.md` 文本里数脚本名的出现次数（文档侧口径：提到即算）。"""
     return len(re.findall(_RE_TMPL.format(stem=re.escape(stem)), text))
 
 
@@ -347,6 +361,11 @@ TIER_DOC = {
 
 
 def render(rows: list[dict]) -> str:
+    """把分类结果渲染成 `scripts/README.md` 全文。
+
+    ★ 清单**不含任何时间戳之外的运行态字段**（刻意）：它必须是「代码结构 + 文档收录」
+      的纯函数，`--check` 才能逐字节比对。
+    """
     n_a = sum(1 for r in rows if r["tier"] == "A")
     n_b = sum(1 for r in rows if r["tier"] == "B")
     n_c = sum(1 for r in rows if r["tier"] == "C")
@@ -485,6 +504,11 @@ def check_sync() -> tuple[bool, str]:
 
 
 def main() -> int:
+    """CLI：生成或校验 `scripts/README.md`。
+
+    `--check` 只校验，不一致退出码 3（已接入 `daily_guard` 判据 E）；
+    `--print` 只打印不写盘。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description="scripts/ 活性清单生成 / 校验")
     ap.add_argument("--check", action="store_true",

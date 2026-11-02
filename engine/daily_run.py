@@ -38,6 +38,13 @@ from quant.news.pipeline import run as run_news  # noqa: E402
 
 def daily(date: str | None = None, themes: list[str] | None = None,
           skip_news: bool = False, force_refreeze: bool = False) -> dict:
+    """整条日更流水线：基准日 → 消息 → 涨停梯队 → 中军 → 题材选股 → 闸门判定 → 落盘。
+
+    ★ 这是**旧版**全流程入口。线上 09:00 定时任务的唯一入口已换成
+      `scripts/daily_panorama.py`（选股 + Tushare 个股研究 + 最终结论一体化），
+      本函数保留用于手工复现与排障。
+    ★ 任一环节失败不影响其它环节，但**闸门**会因此判不过 ⇒ 结论不出。
+    """
     t0 = time.time()
     ts = TushareAdapter()
     gate = Gate()
@@ -159,6 +166,10 @@ def brief(r: dict) -> dict:
 
 
 def main() -> int:
+    """CLI：跑完整日更流程，stdout 打 JSON 摘要，stderr 打全量结果路径。
+
+    `--skip-news` 跳过消息抓取（纯量价口径）；`--force-refreeze` 才允许改写历史日产物。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=None, help="YYYYMMDD")

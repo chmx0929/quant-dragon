@@ -128,6 +128,7 @@ def qc_stats() -> dict:
 
 
 def qc_reset() -> None:
+    """清零校验统计（仅供测试；线上不要调用，否则会抹掉巡检看到的剔除计数）。"""
     _QC_STATS.update({"checked": 0, "rejected": 0, "samples": []})
 
 
@@ -165,10 +166,21 @@ def _norm_record(rec: dict) -> dict:
 
 
 def _cache_path(code: str) -> Path:
+    """单票磁盘缓存路径：`data/daily/<600000_SH>.json`（点号换成下划线）。
+
+    与 `quant/gate/ma_timing.py` 的历史缓存**同路径同格式**，故两个模块可以互相
+    复用对方的缓存；改名或改目录会让既有缓存全部失效（回测数字不变，但首次会变慢）。
+    """
     return DAILY_DIR / f"{code.replace('.', '_')}.json"
 
 
 def _read_disk(code: str) -> list[dict]:
+    """读单票磁盘缓存；文件不存在/损坏/非列表一律返回 `[]`（不抛异常）。
+
+    返回的是**已通过 QC 的行**（见 `_filter_rows`），排序与磁盘一致（升序）。
+    ★ 注意：读盘返回空 ≠ 该票没有历史 —— 也可能是缓存损坏后静默降级，
+      调用方会因此再走一次接口（慢但结果正确）。
+    """
     p = _cache_path(code)
     if not p.exists():
         return []
@@ -183,6 +195,12 @@ def _read_disk(code: str) -> list[dict]:
 
 
 def _write_disk(code: str, rows: list[dict]) -> None:
+    """把该票**全量**序列写回缓存（落盘前再过一次 QC，失败只计数 + stderr，不抛）。
+
+    ★ 写的是并集后的完整序列，不是本次增量 ⇒ 多次调用不会让缓存变小。
+    ★ 失败不抛异常：单只票缓存写不进去不该中断整轮选股，但必须打日志，
+      否则「缓存命中率骤降」在日志里无迹可寻（表现为莫名其妙变慢）。
+    """
     try:
         DAILY_DIR.mkdir(parents=True, exist_ok=True)
         # ★ 落盘前最后一道闸：确保写入的永远只有合格数据。
@@ -212,6 +230,11 @@ def _merge(old: list[dict], new: list[dict]) -> list[dict]:
 
 
 def _covers(rows: list[dict], start: str, end: str) -> bool:
+    """缓存是否已覆盖 [start, end]：首行 <= start 且末行 >= end（行必须升序）。
+
+    用「首尾包住」判断而不是逐日核对 —— 中间缺一两天（停牌/接口漏行）也算命中，
+    这是刻意的取舍：逐日核对会强制每次全量重取，代价远大于少量缺口。
+    """
     return bool(rows) and rows[0]["trade_date"] <= start and rows[-1]["trade_date"] >= end
 
 
@@ -230,6 +253,11 @@ def trade_days(pro, start: str, end: str) -> list[str]:
 
 
 def _fetch_multi(pro, codes: list[str], start: str, end: str) -> dict[str, list[dict]]:
+    """按「多票合并」取数：每 CHUNK(50) 只拼成一次 `pro.daily(ts_code="a,b,c")`。
+
+    单批失败只跳过该批（打 stderr），不影响其它批；返回值按 code 分组、组内按
+    trade_date 升序，且已过接口侧 QC（`_qc_keep`，不做涨跌幅校验）。
+    """
     out: dict[str, list[dict]] = {}
     for i in range(0, len(codes), CHUNK):
         chunk = codes[i:i + CHUNK]
@@ -248,6 +276,11 @@ def _fetch_multi(pro, codes: list[str], start: str, end: str) -> dict[str, list[
 
 
 def _fetch_by_day(pro, days: list[str], wanted: set[str]) -> dict[str, list[dict]]:
+    """按「交易日」取数：逐个交易日拉全市场，只保留 `wanted` 里的票。
+
+    请求数 = 交易日数 D，与标的数 N 无关 ⇒ 只在 `ceil(N/50) > D` 时才划算，
+    由 `load_history` 负责择低。同样逐日 catch，单日失败只跳过该日。
+    """
     out: dict[str, list[dict]] = {}
     for d in days:
         try:

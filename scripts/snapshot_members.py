@@ -39,6 +39,12 @@ SNAP_DIR = ROOT / "data" / "member_snapshots"
 
 
 def snapshot(date: str, top: int = 40, include_all: bool = False) -> dict:
+    """快照当日各题材的成分股 → `data/member_snapshots/ths_<date>.json`（为将来 PIT 攒历史）。
+
+    ★ 必须每天跑：`ths_member` 只返回**当前**成分，历史成分无法回溯 ——
+      今天不存，将来就永远无法做真正 point-in-time 的回测。
+    ★ 题材按 `(-成分数, 代码)` 排序（确定性 tiebreak），否则「前 40 个」会随接口行序变化。
+    """
     pro = get_pro()
     if include_all:
         idx = pro.ths_index()
@@ -60,6 +66,10 @@ def snapshot(date: str, top: int = 40, include_all: bool = False) -> dict:
 
 
 def main() -> int:
+    """CLI：跑一次成分快照（`--top` 默认 40 个题材；`--all` 全量 2517 个，很慢）。
+
+    ★ 产物按日命名并受冻结保护 ⇒ 跨日重写需要 `--force-refreeze`。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     import argparse
     from config.settings import resolve_trade_date

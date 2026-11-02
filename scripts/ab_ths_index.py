@@ -45,6 +45,11 @@ DEFAULT_THEMES = ["房地产", "半导体", "水利", "银行",
 
 
 def _exchange_of(pro, code: str) -> tuple[str, str, int]:
+    """查一个指数代码的 `(交易所, type, 成分数)`；查不到返回 `("?", "?", 0)`。
+
+    ★ 每次调用都重拉整张 `ths_index`（几千行）——只用于离线 A/B 验证的少量代码，
+      不要在批量循环里用；线上判归属走 `quant.ths_concept.catalog`（有缓存）。
+    """
     df = pro.ths_index()
     df = df.copy()
     df["ts_code"] = df["ts_code"].astype(str)
@@ -56,11 +61,17 @@ def _exchange_of(pro, code: str) -> tuple[str, str, int]:
 
 
 def _legacy_wrapper(pro, kw, date=None, **kw2):
+    """A/B 对照用的**旧实现**包装（`find_ths_index_legacy`）。
+
+    ★ 存在的意义就是「保留可复现的旧行为」——不要顺手把它升级成新实现，
+      否则这份 A/B 报告就失去了对照组。
+    """
     from quant.limit_up.ths_index import find_ths_index_legacy
     return find_ths_index_legacy(pro, kw)
 
 
 def _esc(s) -> str:
+    """HTML 转义；None 显示为 `—`（报告里所有外部文本都要过这里）。"""
     import html as _h
     return _h.escape(str(s if s is not None else "—"))
 
@@ -228,6 +239,10 @@ A 股没有同名指数，这是子串匹配的固有局限，本轮<b>未改</b
 
 
 def main() -> int:
+    """CLI：旧/新「题材名 → 同花顺指数」匹配的 A/B 对照（`--date` 必填）。
+
+    `--html` 额外渲染 `reports/ths-align-<生成日>.html`；`--json` 指定结果落盘路径。
+    """
     ap = argparse.ArgumentParser(description="同花顺题材指数匹配 A/B 验证")
     ap.add_argument("--date", required=True, help="目标交易日 YYYYMMDD")
     ap.add_argument("--themes", nargs="*", default=None, help="自定义题材清单")

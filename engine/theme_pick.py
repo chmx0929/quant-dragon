@@ -157,7 +157,8 @@ def _ladder_themes(date: str, top: int = 5, *, multi: bool = True) -> list[str]:
 def resolve_themes(date: str, explicit: list[str] | None = None,
                    source: str = "both", news_top: int = 5,
                    ladder_top: int = 5, *, ladder_multi: bool = True,
-                   verify_news: bool = True) -> tuple[list[str], dict]:
+                   verify_news: bool = True,
+                   llm_judge: bool = False) -> tuple[list[str], dict]:
     """解析当日要处理的题材清单，并标注每个题材的**来源与确认路径**。
 
     ★ 2026-09-30 改造：这是「政策/利好驱动选股」的入口。
@@ -188,8 +189,11 @@ def resolve_themes(date: str, explicit: list[str] | None = None,
     闸门决定。本函数只决定「处理哪些题材」以及「该题材走哪条确认路径」。
     """
     meta: dict[str, dict] = {}
+    # ★ LLM 缓存（跨题材去重，省 token）
+    _llm_cache: dict = {}
 
-    nm = build_news_map(date, verify=verify_news)
+    nm = build_news_map(date, verify=verify_news, llm_judge=llm_judge,
+                        llm_cache=_llm_cache)
     # 消息题材也归一化（防御：若 DOMAIN_MAP 未来写了窄名，这里统一）
     news_themes = [_canon(t) for t in nm.get("themes", {}).keys()]
     # 去重保序（归一化后可能出现重复）
@@ -249,17 +253,38 @@ def resolve_themes(date: str, explicit: list[str] | None = None,
         "news_rows": nm.get("news_file_rows", 0),
         "news_policy_positive": nm.get("policy_positive", 0),
         "news_matched_rows": nm.get("matched_rows", 0),
+        # ★ 方案 C（2026-10-23）：LLM 兜底发现（只展示、未回测、不进选股闸门）
+        "llm_discovered": nm.get("llm_discovered") or [],
+        # ★ 交叉验证（2026-10-23）：关键词已分类消息的 LLM 复核（一致/分歧，只提示）
+        "llm_crosscheck": nm.get("llm_crosscheck") or [],
+        "llm_judge": bool(llm_judge),
         "source": source,
     }
     return ordered, {"by_theme": meta, **diag}
 
 
 def _name_map(pro) -> dict[str, str]:
+    """代码 → 名称；取不到返回 `{}`（名称缺失只影响展示，不影响价位计算）。"""
     try:
         nb = pro.stock_basic(exchange="", list_status="L", fields="ts_code,name")
         return {str(r["ts_code"]): str(r["name"]) for _, r in nb.iterrows()}
     except Exception:  # noqa: BLE001
         return {}
+
+
+# ★ 2026-10-18：强势股路径不进可下单清单。
+# 该路径标的是首板/二板/近涨停（= 追涨停组 A），实测 -1.40%/笔、胜率 39.3%，
+# 是全项目唯一「方向被证否却仍在供货」的路径；且 candidate.py 的 score 把
+# 「涨停身位」当加分项（首板+3.0/二板+2.0），等于系统性优选负期望标的。
+STRONG_ROUTE_NO_BUY = True
+_STRONG_PREFIX = "强势股"
+
+
+def _buy_allowed(pl, route: str) -> bool:
+    """强势股路径只作观察；低吸路径按风险预算闸门。"""
+    if STRONG_ROUTE_NO_BUY and str(route).startswith(_STRONG_PREFIX):
+        return False
+    return bool(pl.feasible)
 
 
 def _mk_item(c: dict, pl, th: str, st, route: str,
@@ -279,14 +304,34 @@ def _mk_item(c: dict, pl, th: str, st, route: str,
         "take_profit_1": pl.take_profit_1,
         "take_profit_2": pl.take_profit_2,
         "rr_ratio": pl.rr_ratio,
-        "feasible": pl.feasible,
+        "feasible": _buy_allowed(pl, route),
         "entry_trigger": pl.entry_trigger,
         "exit_trigger": pl.exit_trigger,
         "verdict": pl.verdict,
         "atr_pct": pl.atr_pct,
         "is_limit_up": pl.metrics.get("is_limit_up", False),
         "metrics": pl.metrics,
+        # ★★ 2026-10-26：**必须透传候选器的原始指标**（含 `vol_ratio` 量能、
+        #   `amount_yi` 成交额、`pct_chg`）。`pl.metrics` 是**价位**指标
+        #   （bars/last_pct_chg/risk_pct/reward_pct），会把候选器的量能字段**覆盖掉**
+        #   ⇒ 下游「按量能排序」拿不到数据，只能从 `candidate_reason` 的文本里猜
+        #   （"放量1.9x"），既脆弱又不可复现。
+        #   与 `sel_rank` 丢失（2026-10-21）是**同一类**问题：字段在中间层被静默丢弃，
+        #   不报错、不触发任何闸门。
+        "cand_metrics": c.get("metrics") or {},
+        #: 量能：当日成交额 / 前 5 日均额（低吸闸门要求 ≥1.2x）。
+        #: 顶层冗余一份，便于 `build_orders` 排序直接用；缺失为 None（不臆造 0）。
+        "vol_ratio": (c.get("metrics") or {}).get("vol_ratio"),
         "notes": pl.notes,
+        # ★★ 2026-10-21：**必须透传 `sel_rank`**。
+        #   `find_low_absorb` 按 `SELECT_MODE`（现为 small）排序并给每个候选打了
+        #   `sel_rank`（0 = 组内最优），但 `_mk_item` 显式重组字段时把它丢掉了
+        #   ⇒ 下游 `build_orders` 判定「没有位次」→ **回退 stable_sample**，
+        #   于是 `small` 在线上**从未生效**，而产物里看不出异常。
+        #   实测 20261021 盘前 pick：picks 的 `selection` 与 `sel_rank` 全是 None。
+        #   教训同 §10.5 两个 bug：**字段在中间层被丢掉**，不报错、不触发闸门。
+        "sel_rank": c.get("sel_rank"),
+        "selection": c.get("selection"),
     }
     # 分时执行方案（仅对可执行的标的花费额外调用）
     if intraday_day and pl.feasible:
@@ -304,6 +349,10 @@ def _mk_item(c: dict, pl, th: str, st, route: str,
             }
         except Exception as e:  # noqa: BLE001
             item["intraday"] = {"error": f"分时方案失败: {e}"}
+    if STRONG_ROUTE_NO_BUY and str(route).startswith(_STRONG_PREFIX):
+        item.setdefault("notes", []).append(
+            "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）")
+        item.setdefault("buy_blocked_reason", "强势股路径未通过方向验证")
     return item
 
 
@@ -540,6 +589,7 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
 
 
 def brief(r: dict) -> str:
+    """终端摘要：逐题材的梯队/阶段/候选 + 可下单清单 + 风控结论（人读排版）。"""
     lines = [f"\n{'='*66}",
              f"板块初期选股 + 买卖点方案   基准日 {r['date']}",
              f"{'='*66}"]
@@ -590,6 +640,10 @@ def brief(r: dict) -> str:
 
 
 def main() -> int:
+    """CLI：底层选股引擎（`pick` 内部调用它；单独跑用于排障/复现，**不是**第二套推荐）。
+
+    `--themes` 不传时自动解析（涨停梯队 ∪ 政策/利好消息）。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     import argparse
     ap = argparse.ArgumentParser()

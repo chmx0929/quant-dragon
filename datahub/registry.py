@@ -21,6 +21,8 @@ def probe_all(live_mcp: bool = True) -> list[ChannelStatus]:
     live_mcp : 是否对 MCP 通道做真实调用（Python 无法直接调 MCP，
                故这里的 MCP 通道返回的是**声明式状态**，
                真实连通性由 Agent 在会话中复核）。
+               ★ 当前实现**未使用**该参数（历史遗留签名，保留以免破坏调用方）——
+                 行为恒等于「MCP 只报声明式状态」。
     """
     out: list[ChannelStatus] = []
     for a in ALL_ADAPTERS:
@@ -32,6 +34,11 @@ def probe_all(live_mcp: bool = True) -> list[ChannelStatus]:
 
 
 def save_report(statuses: list[ChannelStatus], path: Path | None = None) -> Path:
+    """把体检结果写成 JSON 报告（默认 `logs/connector_health_<时间戳>.json`）。
+
+    返回实际写入路径。内容是「一次运行一个文件」，不做覆盖 —— 便于对照两次体检
+    之间哪个通道退化了；`total/ok/fail` 是**本次**状态的计数，不跨运行累加。
+    """
     root = Path(__file__).resolve().parent.parent
     path = path or (root / "logs" / f"connector_health_{datetime.now():%Y%m%d_%H%M%S}.json")
     payload = {

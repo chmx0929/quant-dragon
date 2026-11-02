@@ -36,6 +36,7 @@ import argparse
 import bisect
 import json
 import math
+import math
 import pickle
 import statistics
 import sys
@@ -51,7 +52,19 @@ import scripts.backtest_orderflow as OF  # noqa: E402
 import scripts.backtest_portfolio as PF  # noqa: E402
 from config.settings import DATA_DIR, resolve_trade_date  # noqa: E402
 from quant.backtest import cache as BC  # noqa: E402
-from quant.screen.levels import EXIT_MODE, MAX_HOLD_DAYS, compute_levels  # noqa: E402
+import quant.screen.selector as SEL  # noqa: E402
+from quant.screen.levels import (EXIT_MODE, MAX_HOLD_DAYS,  # noqa: E402
+                                 STOP_ATR_MULT, compute_levels)
+
+# ★★ 2026-10-20：**线上止损倍数必须同源**，不得在这里硬编码。
+#   2026-10-18 把 `levels.STOP_ATR_MULT` 由 6.0 改为 12.0（灾障刹车口径，MAX_RISK_PCT 30→75），
+#   但本脚本的 GEOMS 仍写 6.0 ⇒ 回测标定的是**线上已不存在的口径**。
+#   实测（20 个随机实现，单笔均值 / OOS 40 个实现）：
+#     6×ATR  IS 8.168% / OOS −1.904%
+#     8×ATR  IS 9.510% / OOS −0.164%（OOS t=2.49）
+#     12×ATR IS 9.914% / OOS **+4.654%**（OOS t=9.34，且回撤 28.23%→23.36%）
+#   ⇒ 线上 12×ATR 是对的；错的是回测。这里改为引用常量，杜绝再次漂移。
+LIVE_STOP = STOP_ATR_MULT  # noqa: E402
 from quant.screen.sampling import stable_sample  # noqa: E402
 
 RESULT_DIR = DATA_DIR / "backtest"
@@ -80,7 +93,7 @@ PLAN_CACHE = CACHE_DIR / "plan_orders_s2.pkl"
 #   本项目的历史事故：`plan_orders.pkl` 是「结构止损年代」写的，改代码后仍命中，
 #   结论从「全亏」翻到「全正」。
 #   v2（2026-10-01）：plan 增加 `buy_low` —— P2-H 的「价格穿透买区不成交」口径需要它。
-PLAN_SCHEMA = 2
+PLAN_SCHEMA = 3
 
 
 def _bh_mdd(vals: list[float]) -> float:
@@ -120,7 +133,11 @@ def _zone_sig(zone: dict | None) -> str:
 
 def _plan_cache_path(tp_mult: float | None, stop_mult: float | None,
                      per_theme: int, theme_sig: str | None = None,
-                     zone_sig: str = "") -> Path:
+                     zone_sig: str = "", sel_sig: str = "",
+                     ndays: int | None = None,
+                     tp_pct: float | None = None,
+                     fund_sig: str = "",
+                     margin_sig: str = "") -> Path:
     """挂单计划的缓存路径。带几何、**挂单池大小**、以及**题材来源指纹**。
 
     ★ 文件名必须同时包含：
@@ -139,14 +156,382 @@ def _plan_cache_path(tp_mult: float | None, stop_mult: float | None,
         return PLAN_CACHE
     ts = f"_{theme_sig}" if theme_sig else ""
     zs = f"_{zone_sig}" if zone_sig else ""
-    return CACHE_DIR / f"plan_g_{tp_mult}_{stop_mult}_pt{per_theme}{ts}{zs}_s{PLAN_SCHEMA}.pkl"
+    # ★ selector 决定「plan 里有哪几只」，与几何/池大小同等重要 ⇒ 必须进文件名与指纹
+    # ★ selector 名里可能有冒号（如 "salt:x"）—— Windows 文件名不允许，
+    #   会被当成 NTFS 备用数据流（写入后表现为「文件存在但内容为空」）。必须替换。
+    ss = ("" if (not sel_sig or sel_sig == SEL.SELECTOR_RANDOM)
+          else "_sel" + str(sel_sig).replace(":", "-"))
+    # ★ 2026-10-20：文件名必须含**窗口天数**。此前只有指纹校验 —— 不同窗口
+    #   （IS 400 日 / OOS 268 日）会写同一个文件、互相覆盖，虽然指纹能拦住
+    #   「用错口径的计划」，但代价是每次都重建、且并行时互相打断。
+    dn = f"_d{ndays}" if ndays else ""
+    tpp = f"_tpp{tp_pct:g}" if tp_pct else ""
+    # ★ 2026-10-26：**硬条件优先（方案 A）**同样决定「plan 里有哪几只」⇒ 必须进文件名。
+    #   否则「基本面优先」与「纯量能」两种口径会命中同一份缓存，
+    #   跑出来的差异为 0，会被误读成「基本面没用」（与题材来源那次是同一类陷阱）。
+    fs = f"_{fund_sig}" if fund_sig else ""
+    ms = f"_{margin_sig}" if margin_sig else ""
+    return CACHE_DIR / (f"plan_g_{tp_mult}_{stop_mult}_pt{per_theme}"
+                        f"{dn}{tpp}{ts}{zs}{ss}{fs}{ms}_s{PLAN_SCHEMA}.pkl")
+
+
+POOL_SCHEMA = 4
+
+# ★ 流动性闸门用的日度量能比（20日均额 / 250日均额），由 scripts/build_amt_ratio.py 生成。
+#   缺失时闸门自动失效（`_AMT_RATIO=None`），不影响任何无闸门的口径。
+_AMT_RATIO: dict[str, float] | None = None
+# ★ 题材行业集中度（HHI），由 scripts/build_theme_hhi.py 生成；缺失时闸门失效。
+_THEME_HHI: dict | None = None
+
+# ★★ 2026-10-26 方案 A：「硬条件通过数」PIT 快照 {date: {code: 0..3}}，
+#   由 `artifacts/build_fund_snap.py` 生成。缺失 ⇒ `fund_priority=True` 时**直接报警**，
+#   不能静默退化成纯量能（那会把「没数据」当成「基本面无效」）。
+_NPASS_CACHE: dict = {}
+
+# ★★ 2026-10-28：**融资余额 20 日变化**（去杠杆因子）。
+#   实测（680 日、640 个信号日、全市场 4485 只）四档完美单调：
+#     A 强去杠杆 ≤−15%：5/10/20 日 +1.11/+1.30/+1.01%
+#     D 加杠杆 >+5%  ：−0.03/+0.13/−0.15%
+#     D−A 稳定 −1.14~−1.17pp，t=−3.06~−5.62（三窗口全显著）
+#   ⇒ 假设「加杠杆的票抛压未出清」成立，本开关用于**排除加杠杆档**。
+_MARGIN: dict = {}
+_MARGIN_LB = 20
+
+
+def _load_margin() -> dict:
+    """加载 {date: {code: rzye}}；缺失时抛错（不静默退化）。"""
+    global _MARGIN
+    if _MARGIN:
+        return _MARGIN
+    p = ROOT / "data" / "margin" / "margin.pkl"
+    if not p.exists():
+        raise FileNotFoundError(
+            f"缺 {p.name}：`--margin-filter` 需要两融数据。先跑 `artifacts/fetch_margin.py`。")
+    _MARGIN = pickle.loads(p.read_bytes())
+    return _MARGIN
+
+
+def _is_u_shape(h: dict, p: int, k_up: float = 1.5, k_dn: float = 0.7) -> bool:
+    """用户提出的量价结构：D2 放量 → D3 缩量 → D4 再放量，全程未涨停。
+
+    实测（643 信号日 / 39,272 票-日，`artifacts/stat_volume_shape.py`；脚本已于
+    2026-11-02 清理移除、数字保留）：
+      命中 851 次（2.2%），10 日 +1.00% vs 基准 +0.24%（+0.76pp），20 日 +0.54%（t=+0.73 不显著）。
+    ⇒ 只作**同题材内的优先排序**（不硬过滤，否则交易数会暴跌）。
+    """
+    if p < 3:
+        return False
+    a1, a2, a3, a4 = (h["amt"][p - 3], h["amt"][p - 2],
+                      h["amt"][p - 1], h["amt"][p])
+    if min(a1, a2, a3, a4) <= 0:
+        return False
+    if any(h["pc"][j] >= 9.5 for j in range(p - 3, p + 1)):
+        return False
+    return (a2 / a1 >= k_up) and (a3 / a2 <= k_dn) and (a4 / a3 >= k_up)
+
+
+def _is_n_shape(h: dict, p: int) -> bool:
+    """N 涨停回马枪：首板涨停 → 缩量回调 3~8 日（量<涨停日50%）→ 当日放量阳线。
+
+    全市场实测（342 万票-日、216 次）：20 日 **+18.17%** vs 基准 +1.82%，
+    胜率 57.4%、中位 +2.77%、最差单笔 −44.90%。
+    ⇒ 效应峰值在 **20 日**（60 日衰减到 +10.25%），故可用于**缩短该类票的持有期**。
+    """
+    if p < 11:
+        return False
+    amt, pc = h["amt"], h["pc"]
+    for d in range(3, 9):
+        q = p - d
+        if q < 0:
+            break
+        if pc[q] < 9.5:
+            continue
+        lim = amt[q]
+        if lim <= 0:
+            continue
+        if any(pc[j] >= 9.5 for j in range(q + 1, p)):
+            continue
+        if any(amt[j] > lim * 0.5 for j in range(q + 1, p)):
+            continue
+        if amt[p] > amt[p - 1] * 1.5 and pc[p] > 0:
+            return True
+        return False
+    return False
+
+
+def _margin_mult(code: str, date: str, days: list, di: int,
+                 boost_a: float, boost_d: float) -> float:
+    """按融资余额 20 日变化返回**仓位系数**（不是选票过滤）。
+
+    A 强去杠杆 ≤−15% ⇒ ×boost_a；D 加杠杆 >+5% ⇒ ×boost_d；其余 1.0；
+    非两融标的/数据缺失 ⇒ 1.0（中性，不误伤）。
+    依据：分组四档单调（D−A ≈ −1.16pp，t 显著），但「排除式」用法实测更差
+    （−4.34pp 收益、+2.87pp 回撤）⇒ 改用**仓位调节**而非选票过滤。
+    """
+    # ★ 必须先确保数据已加载 —— 否则 `_MARGIN` 为空、系数恒为 1.0，
+    #   结果与基线**逐位相同**却误以为"测过了"（2026-10-28 实测踩坑一次）。
+    _load_margin()
+    if not _MARGIN or di < _MARGIN_LB or di >= len(days):
+        return 1.0
+    cur = _MARGIN.get(days[di]) or {}
+    prev = _MARGIN.get(days[di - _MARGIN_LB]) or {}
+    a, b = cur.get(code), prev.get(code)
+    if not a or not b or b <= 0:
+        return 1.0
+    chg = a / b - 1.0
+    if chg <= -0.15:
+        return boost_a
+    if chg > 0.05:
+        return boost_d
+    return 1.0
+
+
+def _load_npass() -> dict:
+    """加载硬条件 PIT 快照；缺失时抛错（fail-closed，不静默降级）。"""
+    global _NPASS_CACHE
+    if _NPASS_CACHE:
+        return _NPASS_CACHE
+    p = ROOT / "data" / "fund" / "npass.pkl"
+    if not p.exists():
+        raise FileNotFoundError(
+            f"缺 {p.name}：`fund_priority=True` 需要 PIT 硬条件快照。"
+            f"先跑 `artifacts/build_fund_snap.py`。"
+            f"（**不允许静默退化为纯量能** —— 那会把「没数据」误判成「基本面无效」）")
+    _NPASS_CACHE = pickle.loads(p.read_bytes())
+    return _NPASS_CACHE
+
+
+def _load_chips() -> dict:
+    """加载精简版筹码数据（`alt_chips_*.pkl`，只有 cost15_dev/cost85_dev 两列）。
+
+    缺失时返回 `{}`（调用方按"无此特征"处理，selector 会退回随机），**不报错** ——
+    筹码是**可选增强**，不该让没有这份数据的环境跑不起来。
+    """
+    fs = sorted(CACHE_DIR.glob("alt_chips_*.pkl"))
+    if not fs:
+        return {}
+    try:
+        with fs[-1].open("rb") as fh:
+            return pickle.load(fh).get("rows") or {}
+    except Exception as e:  # noqa: BLE001
+        print(f"[plan] 筹码数据读取失败（按缺失处理）{fs[-1].name}: "
+              f"{type(e).__name__}", file=sys.stderr)
+        return {}
+
+
+def _pools_path(days: list[str], min_limit: int, th_members: dict,
+                hist: dict, max_theme_lim: int | None = None,
+                min_amt_ratio: float | None = None,
+                min_theme_hhi: float | None = None,
+                top_themes: int = 0,
+                max_theme_streak: int | None = None) -> Path:
+    """候选池缓存路径。
+
+    ★ 候选池是**几何无关**的（la_check 只用到信号日及以前的量价），
+      与 tp/stop/max_hold 无关 ⇒ 扫参时同一个池要被复用于 N 个几何 × N 个 seed。
+      不做这层缓存，每次都要重跑 82 万次 la_check（实测单次 ≈40s），
+      30 个实现的扫参就要多花 20 分钟。**这只是省算力，不改变任何结果。**
+    指纹覆盖：窗口 / min_limit / 题材集合 / 成分股数 —— 任一变即重建。
+    """
+    import hashlib
+    raw = json.dumps({
+        "d0": days[0], "d1": days[-1], "n": len(days),
+        "min_limit": min_limit, "themes": sorted(th_members),
+        "ncodes": len(hist), "schema": POOL_SCHEMA,
+        # ★★ 2026-10-20：**la_check 的 7 条阈值必须进指纹**。
+        #   否则做「去掉某条门槛」的 ablation 时会命中旧池、测的还是同一份数据
+        #   —— 这是「产物命名被开关覆盖」（陷阱 122）的同一类错误。
+        "la": [TX.LA_MAX_ABS_PCT_LO, TX.LA_MAX_ABS_PCT_HI, TX.LA_MIN_CIRC_YI,
+               TX.LA_MIN_AMT_YI, TX.LA_VOL_RATIO, TX.LA_TOR_LO, TX.LA_TOR_HI,
+               TX.LA_DIST_MA20, TX.LA_MIN_HIST],
+        "max_theme_lim": max_theme_lim,
+        "min_amt_ratio": min_amt_ratio,
+        "min_theme_hhi": min_theme_hhi,
+        "top_themes": top_themes,
+        "max_theme_streak": max_theme_streak,
+    }, ensure_ascii=False, sort_keys=True)
+    sig = hashlib.md5(raw.encode("utf-8")).hexdigest()[:12]
+    return CACHE_DIR / f"pools_{len(days)}_{min_limit}_{sig}.pkl"
+
+
+def build_pools(days: list[str], mkt: dict, lims: dict, th_members: dict,
+                hist: dict, min_limit: int = 3,
+                use_cache: bool = True,
+                max_theme_lim: int | None = None,
+                min_amt_ratio: float | None = None,
+                amt_ratio: dict[str, float] | None = None,
+                min_theme_hhi: float | None = None,
+                theme_hhi: dict | None = None,
+                top_themes: int = 0,
+                max_theme_streak: int | None = None) -> dict[int, dict[str, list[dict]]]:
+    """产出 {信号日下标: {题材: [{"code","vol20","bias20"}, ...]}}。
+
+    这是 `build_plans` 里**与离场几何无关**的那一半：题材启动日判定 +
+    `low_absorb` 7 条硬门槛 + selector 需要的两个特征。抽出来是为了让
+    「N 个几何 × M 个随机实现」只算一次（selector 的选票仍在 build_plans 里做，
+    因为它依赖 per_theme 与 mode）。
+    """
+    cp = _pools_path(days, min_limit, th_members, hist,
+                     max_theme_lim=max_theme_lim, min_amt_ratio=min_amt_ratio,
+                     min_theme_hhi=min_theme_hhi, top_themes=top_themes,
+                     max_theme_streak=max_theme_streak)
+    if use_cache and cp.exists():
+        try:
+            with cp.open("rb") as fh:
+                d = pickle.load(fh)
+            if isinstance(d, dict) and d.get("pools") is not None:
+                print(f"[plan] 命中候选池缓存 {cp.name}"
+                      f"（{len(d['pools'])} 个信号日）", file=sys.stderr)
+                return d["pools"]
+        except Exception as e:  # noqa: BLE001
+            print(f"[plan] 候选池缓存损坏（按未命中处理）{cp.name}: "
+                  f"{type(e).__name__}: {str(e)[:80]}", file=sys.stderr)
+
+    chips = _load_chips()
+    if chips:
+        print(f"[plan] 筹码数据 {len(chips)} 天（用于 chips 取票）", file=sys.stderr)
+    pools: dict[int, dict[str, list[dict]]] = {}
+    n_gated = 0
+    # ★★ 2026-10-28：题材**连续启动天数**表（theme -> (最后启动日下标, 连续天数)）
+    #   实测（同池同票、按连续启动天数分档）：
+    #     首次 +0.53%(20日) / 连续2日 +0.36% / **连续3日+ −0.58%**，首次−连续3+ = +1.11pp (t=+7.2)
+    #   ⇒ `max_theme_streak` 用于**排除已炒多日的题材**（题材层，不覆盖 small 选票）
+    _streak_tbl: dict[str, tuple[int, int]] = {}
+    for i, d in enumerate(days):
+        # ★★ 2026-10-21（用户提出「交易量急剧萎缩、流动性很差」）：
+        #   **流动性闸门** —— 信号日全市场量能比（20日均额/250日均额）低于阈值 ⇒ 该日不开仓。
+        #   依据：当前量能比 0.749 处于 2019 年以来 **2.4% 分位**；这种缩量历史上集中在 2022~2024。
+        #   低吸靠「回踩后反弹」，缩量环境下反弹弱、挂单成交率也低 ⇒ 双重不利。
+        #   `min_amt_ratio=None`（默认）= 不设闸门，与原口径逐位一致。
+        if min_amt_ratio and amt_ratio:
+            _ar = amt_ratio.get(str(d))
+            if _ar is not None and _ar < min_amt_ratio:
+                n_gated += 1
+                continue
+        lim = lims.get(d) or set()
+        if not lim:
+            continue
+        q = mkt[d]
+        per_day: dict[str, list[dict]] = {}
+        # ★★ 2026-10-22：每日只保留「热度最高」的 top_themes 个活跃标签。
+        #   动机：893 个标签全上时，挂单计划从 2 万条暴涨到 11 万条 ⇒ 候选池爆炸、
+        #   等于没有筛选（实测 893 标签 +30.94% < 行业+地域 +40.74%）。
+        #   这里按 "当日涨停家数" 排序取 top K，K=0 表示不限制（原口径）。
+        _items = list(th_members.items())
+        if top_themes and top_themes > 0:
+            _scored = []
+            for _n, _m in _items:
+                _c = len(lim & _m)
+                if _c >= min_limit and (not max_theme_lim or _c <= max_theme_lim):
+                    _scored.append((_c, _n, _m))
+            _scored.sort(key=lambda x: (-x[0], x[1]))
+            _items = [(_n, _m) for _c, _n, _m in _scored[:top_themes]]
+        for th_name, mem in _items:
+            n_lim = len(lim & mem)
+            if n_lim < min_limit:
+                continue
+            # ★ 题材连续启动天数（隔日中断则重置为 1）
+            _pv = _streak_tbl.get(th_name)
+            _sk = (_pv[1] + 1) if (_pv and _pv[0] == i - 1) else 1
+            _streak_tbl[th_name] = (i, _sk)
+            if max_theme_streak and _sk > max_theme_streak:
+                continue
+            # ★★ 2026-10-22（用户要求试「同花顺行业维度标签」）：
+            #   **题材结构性排除** —— 成分股行业集中度 HHI < 阈值 ⇒ 该题材是"大杂烩"，不开仓。
+            #   依据：6,664 组实测 HHI<0.10 均值 −0.01%/胜率 42.2%，中档 0.10~0.25 是
+            #   +1.24%/45.9%（差 1.25pp / 3.7pp）。典型噪音题材：参股银行 0.022、证金持股 0.026。
+            #   ⚠️ 只做**排除**、不做优选 —— 高集中(≥0.25)反而只有 +0.72%，不单调。
+            if min_theme_hhi and theme_hhi:
+                _h = (theme_hhi.get(th_name) or {}).get("hhi")
+                if _h is not None and _h < min_theme_hhi:
+                    continue
+            # ★★ 2026-10-20：题材层「过热」闸门。跨题材分析（6,222 个题材日）显示
+            #   当日涨停家数 3-5 家 60 日均值 +1.06%、胜率 45.5%；
+            #   12-20 家 −2.66%、胜率 38.2%，**单调下降**。
+            #   线上 `resolve_themes` 对题材没有这个偏好（只按涨停梯队排序）。
+            if max_theme_lim and n_lim > max_theme_lim:
+                continue
+            cands: list[dict] = []
+            for c in mem:
+                if c in lim:
+                    continue
+                row = q.get(c)
+                h = hist.get(c)
+                if not row or not h:
+                    continue
+                p = bisect.bisect_left(h["idx"], i)
+                if p >= len(h["idx"]) or h["idx"][p] != i:
+                    continue
+                if TX.la_check(row["pct_chg"], (row.get("circ_mv") or 0) / 1e4,
+                               (row.get("amount") or 0) / 1e5, row["turnover_rate"],
+                               h["amt"], h["c"], p):
+                    continue
+                # ★ 两种 hist 结构的键不同：`PF.build_hist` 用 "close"，
+                #   `OF.build_hist_ohlc`（本脚本走的这个）用 "c"。取到哪个用哪个。
+                _cl = h.get("c") or h.get("close") or []
+                ft = SEL.calm_features(_cl[:p + 1])
+                # ★ 2026-10-20：接入 Tushare `cyq_perf` 的两个筹码维度
+                #   （上方 85% 成本位 / 下方 15% 成本位相对现价的偏离）。
+                cch = (chips.get(d) or {}).get(c) if chips else None
+                # ★ 2026-10-20（事件标签研究）：`lnamt20` / `lncirc` 在**挂单口径**下
+                #   给出全项目最大的单因子价差（低桶 +3.28% vs 高桶 −1.00%，Δ −4.28pp）。
+                #   同一个因子在 `fwd_ret` 口径下只有 −0.30pp —— 标签换了才看得见。
+                amt20 = (sum(h["amt"][max(0, p - 19):p + 1])
+                         / len(h["amt"][max(0, p - 19):p + 1]))
+                # ★ 2026-10-21：`pos60` 在**事件标签**下是**正向**的（高桶 +1.86% vs 低桶 +0.91%），
+                #   而它在 `fwd_ret` 口径下是**负向**的 —— 又一个「标签决定符号」的例子。
+                #   含义：接近 60 日高点的票，回踩买区后反弹更强（强势票回踩 > 弱势票）。
+                _lo60 = min(h["l"][max(0, p - 59):p + 1])
+                _hi60 = max(h["h"][max(0, p - 59):p + 1])
+                pos60 = ((h["c"][p] - _lo60) / (_hi60 - _lo60)
+                         if _hi60 > _lo60 else None)
+                _cm = float(row.get("circ_mv") or 0)
+                cands.append({"code": c,
+                              "vol20": ft.get("vol20"),
+                              "bias20": ft.get("bias20"),
+                              "cost15_dev": (cch[0] if cch else None),
+                              "cost85_dev": (cch[1] if cch else None),
+                              "lnamt20": (math.log(amt20 + 1.0)
+                                          if amt20 > 0 else None),
+                              "lncirc": (math.log(_cm / 1e4) if _cm > 0 else None),
+                              "pos60": pos60})
+            if cands:
+                per_day[th_name] = cands
+        if per_day:
+            pools[i] = per_day
+    BC.dump_pickle(cp, {"pools": pools, "days": len(days)}, tag="plan")
+    if min_amt_ratio:
+        print(f"[plan] 流动性闸门 {min_amt_ratio}：{n_gated}/{len(days)} 个信号日不开仓",
+              file=sys.stderr)
+    if min_theme_hhi and theme_hhi:
+        _kept = [n for n in th_members if ((theme_hhi.get(n) or {}).get("hhi")
+                                           or 0) >= min_theme_hhi]
+        print(f"[plan] HHI 闸门 {min_theme_hhi}：保留 {len(_kept)}/{len(th_members)} "
+              f"个题材（剔除 {sorted(n for n in th_members if n not in set(_kept))[:6]}"
+              f"{'...' if len(_kept) < len(th_members) - 6 else ''}）", file=sys.stderr)
+    print(f"[plan] 候选池 {sum(len(v) for v in pools.values())} 个（日×题材），"
+          f"覆盖 {len(pools)} 个信号日 → {cp.name}", file=sys.stderr)
+    return pools
 
 
 def build_plans(days: list[str], mkt: dict, lims: dict, th_members: dict,
                 hist: dict, per_theme: int = 3, min_limit: int = 3,
+                top_themes: int = 0,
                 use_cache: bool = True, tp_mult: float | None = None,
                 stop_mult: float | None = None, theme_sig: str | None = None,
-                zone: dict | None = None) -> dict[int, list[dict]]:
+                zone: dict | None = None,
+                selector_mode: str = SEL.SELECTOR_RANDOM,
+                tp_pct: float | None = None,
+                max_theme_lim: int | None = None,
+                min_amt_ratio: float | None = None,
+                amt_ratio: dict[str, float] | None = None,
+                min_theme_hhi: float | None = None,
+                theme_hhi: dict | None = None,
+                fund_priority: bool = False,
+                max_theme_streak: int | None = None,
+                margin_filter: float | None = None,
+                shape_boost: bool = False,
+                shape_and: bool = False) -> dict[int, list[dict]]:
     """产出 {信号日下标: [挂单计划, ...]}。与仓位/环境配置无关，只算一次并缓存。
 
     ★ 离场几何（tp_mult / stop_mult）、挂单池大小（per_theme）、以及
@@ -159,7 +544,16 @@ def build_plans(days: list[str], mkt: dict, lims: dict, th_members: dict,
       此时指纹为空串、与既有的 `_s2` 缓存**同名命中**，不浪费一次重算。
     """
     zone_sig = _zone_sig(zone)
-    cache_path = _plan_cache_path(tp_mult, stop_mult, per_theme, theme_sig, zone_sig)
+    fund_sig = "fundA" if fund_priority else ""
+    margin_sig = f"mgeq{margin_filter:g}" if margin_filter else ""
+    if shape_boost:
+        margin_sig += "_ushape"
+    if shape_and:
+        margin_sig += "_uand"
+    cache_path = _plan_cache_path(tp_mult, stop_mult, per_theme, theme_sig,
+                                  zone_sig, selector_mode, len(days),
+                                  tp_pct=tp_pct, fund_sig=fund_sig,
+                                  margin_sig=margin_sig)
 
     # 低吸路径的止盈倍数：只覆盖 strong / normal 两档（涨停股分支不参与标定，
     # 且本脚本的 plan 会直接跳过涨停股）。t2 在 tp1_full 模式下不参与模拟，仅作展示，
@@ -177,9 +571,32 @@ def build_plans(days: list[str], mkt: dict, lims: dict, th_members: dict,
     #   这与审计陷阱 122「产物命名被开关覆盖」同源：**只看条数，不看内容**。
     #   现在指纹覆盖：天数 / 候选池大小 / 题材门槛 / 止盈倍数 / 止损倍数 / 离场模式 /
     #   **题材来源（theme_sig）**。
+    # ★★ 2026-10-20：**plan 的缓存键必须包含 candidate pool 的缓存键**。
+    #   否则「改了 pool（如 ablation 去掉某条门槛）→ plan 命中旧缓存 → 测的还是同一份数据」。
+    #   这不是假设：本轮 ablation 第一次跑时 7 个配置输出**逐位相同**，
+    #   而候选池从 62,750 变到 125,100 —— 正是这个漏接造成的。
+    #   （与陷阱 122「产物命名被开关覆盖」同源；这类错误的共性是
+    #    **上游变了但下游缓存键没变**。）
+    pools_sig = _pools_path(days, min_limit, th_members, hist,
+                            max_theme_lim=max_theme_lim,
+                            min_amt_ratio=min_amt_ratio,
+                            min_theme_hhi=min_theme_hhi,
+                            max_theme_streak=max_theme_streak).stem.rsplit("_", 1)[-1]
     sig = {"ndays": len(days), "per_theme": per_theme, "min_limit": min_limit,
            "tp_mults": tpm, "stop_mult": stop_mult, "exit_mode": EXIT_MODE,
-           "theme_sig": theme_sig, "zone": zone_sig}
+           "theme_sig": theme_sig, "zone": zone_sig,
+           "selector": selector_mode, "tp_pct": tp_pct,
+           "pools": pools_sig}
+    # ★ 只在开启时加字段：否则 `False` 也会改变指纹，让**已有的基线缓存全部失效**
+    #   （纯属浪费一次重造，且会让新旧结果无法直接对照）。
+    if fund_priority:
+        sig["fund_priority"] = True
+    if margin_filter:
+        sig["margin_filter"] = margin_filter
+    if shape_boost:
+        sig["shape_boost"] = True
+    if shape_and:
+        sig["shape_and"] = True
 
     if use_cache and cache_path.exists():
         try:
@@ -201,36 +618,94 @@ def build_plans(days: list[str], mkt: dict, lims: dict, th_members: dict,
         elif d is not None:
             print(f"[plan] 缓存 {cache_path.name} 无指纹（旧格式），重建", file=sys.stderr)
 
+    # ★ 2026-10-20：候选池（几何无关）抽到 `build_pools` 并缓存。
+    #   同一批数据下「N 个几何 × M 个随机实现」只算一次 la_check。
+    pools = build_pools(days, mkt, lims, th_members, hist, min_limit,
+                        top_themes=top_themes,
+                        use_cache=use_cache, max_theme_lim=max_theme_lim,
+                        min_amt_ratio=min_amt_ratio, amt_ratio=amt_ratio,
+                        min_theme_hhi=min_theme_hhi, theme_hhi=theme_hhi,
+                        max_theme_streak=max_theme_streak)
     plan: dict[int, list[dict]] = defaultdict(list)
-    for i, d in enumerate(days):
-        lim = lims.get(d) or set()
-        if not lim:
-            continue
-        q = mkt[d]
-        for th_name, mem in th_members.items():
-            if len(lim & mem) < min_limit:
-                continue
-            ok: list[str] = []
-            for c in mem:
-                if c in lim:
-                    continue
-                row = q.get(c)
-                h = hist.get(c)
-                if not row or not h:
-                    continue
-                p = bisect.bisect_left(h["idx"], i)
-                if p >= len(h["idx"]) or h["idx"][p] != i:
-                    continue
-                if TX.la_check(row["pct_chg"], (row.get("circ_mv") or 0) / 1e4,
-                               (row.get("amount") or 0) / 1e5, row["turnover_rate"],
-                               h["amt"], h["c"], p):
-                    continue
-                ok.append(c)
-            for c in stable_sample(sorted(ok), per_theme):
+    # ★★ 2026-10-26（方案 A）：**硬条件通过数优先**选票 —— 同题材内先让「基本面三条全过」
+    #   的票占坑，同层内再用原 selector 排序。与线上 `build_orders` 的组内排序同源。
+    #   注意 A 条件（现价在买区内）不在此处判断 —— 回测的成交机制已内含：
+    #   挂单没成交就没有这笔交易，等价于已要求价格到过买区。
+    _snap = _load_npass() if fund_priority else {}
+    _mg = _load_margin() if margin_filter else {}
+
+    def _pick(cands: list, k: int, day_i: int) -> list:
+        # ★★ 2026-10-28：**排除「融资余额仍在加杠杆」的票**（20 日变化 > 阈值）。
+        #   依据：四档实测中 D 档（>+5%）三窗口均最差（−0.03/+0.13/−0.15%），
+        #   机制=杠杆抛压未出清。非两融标的 / 数据缺失 ⇒ **不排除**（保守，避免误杀）。
+        if margin_filter:
+            _i = int(day_i)
+            if _i >= _MARGIN_LB and _i < len(days):
+                _cur = _mg.get(days[_i]) or {}
+                _prev = _mg.get(days[_i - _MARGIN_LB]) or {}
+                if _cur and _prev:
+                    def _keep(c):
+                        _a, _b = _cur.get(c.get("code")), _prev.get(c.get("code"))
+                        if not _a or not _b or _b <= 0:
+                            return True
+                        return (_a / _b - 1.0) <= margin_filter
+                    cands = [c for c in cands if _keep(c)]
+                    if not cands:
+                        return []
+        # ★ 2026-10-28（方案 A）：**U 结构命中者优先占坑**，同层内仍用原 selector。
+        #   不硬过滤 —— 命中率仅 2.2%，硬过滤会让交易数从 177 掉到个位数。
+        if shape_and and cands:
+            _only = []
+            for _c in cands:
+                _h = hist.get(_c.get("code"))
+                _pp = (bisect.bisect_left(_h["idx"], int(day_i)) if _h else -1)
+                if (_h and 0 <= _pp < len(_h["idx"]) and _h["idx"][_pp] == int(day_i)
+                        and _is_u_shape(_h, _pp)):
+                    _only.append(_c)
+            if not _only:
+                return []
+            return SEL.select(_only, k, mode=selector_mode)
+        if shape_boost and cands:
+            _hit, _rest = [], []
+            for _c in cands:
+                _h = hist.get(_c.get("code"))
+                _pp = (bisect.bisect_left(_h["idx"], int(day_i))
+                       if _h else -1)
+                if (_h and 0 <= _pp < len(_h["idx"])
+                        and _h["idx"][_pp] == int(day_i)
+                        and _is_u_shape(_h, _pp)):
+                    _hit.append(_c)
+                else:
+                    _rest.append(_c)
+            if _hit:
+                _out = SEL.select(_hit, k, mode=selector_mode)
+                if len(_out) < k:
+                    _out += SEL.select(_rest, k - len(_out), mode=selector_mode)
+                return _out[:k]
+        if not fund_priority:
+            return SEL.select(cands, k, mode=selector_mode)
+        _d = days[day_i] if 0 <= day_i < len(days) else ""
+        sm = _snap.get(_d) or {}
+        layers: dict[int, list] = defaultdict(list)
+        for c in cands:
+            layers[int(sm.get(c.get("code"), -1))].append(c)
+        out: list = []
+        for n in sorted(layers, reverse=True):
+            if len(out) >= k:
+                break
+            out.extend(SEL.select(layers[n], k - len(out), mode=selector_mode))
+        return out[:k]
+
+    for i, per_day in pools.items():
+        for th_name, cands in per_day.items():
+            # ★ 2026-10-20：取票由「确定性随机」改为可选 selector（默认仍随机）。
+            #   `calm` = 组内低波动 + 贴近 MA20，见 quant/screen/selector.py。
+            for c in _pick(cands, per_theme, i):
                 h = hist[c]
                 p = bisect.bisect_left(h["idx"], i)
                 lv = compute_levels(OF._rows_window(h, p), tp_mults=tpm,
-                                    stop_atr_mult=stop_mult, zone=zone)
+                                    stop_atr_mult=stop_mult, zone=zone,
+                                    tp_pct=tp_pct)
                 if lv is None or lv.is_limit_up or lv.buy_high <= 0 or lv.atr <= 0:
                     continue
                 plan[i].append({
@@ -266,9 +741,39 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
     #   用来回答「这套策略能吃多大资金」，而不是靠拍脑袋。
     parts: list[float] = []
     n_fills = 0
+    n_adds = 0
 
     for k, d in enumerate(days):
         q = mkt.get(d, {})
+
+        # ---------- 0) 形态加仓（N 回马枪出现在**持仓期间**）----------
+        #   ★ 2026-10-28：这是「形态引入主系统」唯一没试过的位置：不改选票、不改初始仓位，
+        #   只在已持仓的票上、当它走出 N 回马枪时**加一笔等额仓**（每票只加一次）。
+        if cfg.get("n_add") and positions and k > 0:
+            for _pos in positions:
+                if _pos.get("n_added") or _pos["entry_idx"] >= k:
+                    continue
+                _row = q.get(_pos["code"])
+                if not _row:
+                    continue
+                _h2 = hist.get(_pos["code"])
+                _p2 = (bisect.bisect_left(_h2["idx"], k) if _h2 else -1)
+                if not (_h2 and 0 <= _p2 < len(_h2["idx"]) and _h2["idx"][_p2] == k):
+                    continue
+                if not _is_n_shape(_h2, _p2):
+                    continue
+                _px = float(_row.get("close") or 0)
+                if _px <= 0:
+                    continue
+                _add_sh = _pos["shares"]
+                _add_cost = _add_sh * _px * (1 + BUY_FEE)
+                if cash < _add_cost:
+                    continue
+                cash -= _add_cost
+                _pos["shares"] += _add_sh
+                _pos["cost"] += _add_cost
+                _pos["n_added"] = True
+                n_adds += 1
 
         # ---------- 1) 离场 ----------
         still: list[dict] = []
@@ -286,16 +791,38 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
                 still.append(pos)
                 continue
             o, hh, ll, cl = row["open"], row["high"], row["low"], row["close"]
+            # ★ 2026-10-27 P3：先更新持仓期最高价（当日高点计入后再判回撤）
+            if pos.get("highest") is not None:
+                pos["highest"] = max(pos["highest"], hh)
             px = None
             reason = ""
+            # ★ 2026-10-20：`pos["tp"]` 可能为 None —— 半仓止盈后剩余仓位
+            #   取消止盈、只保留止损与兜底。此前这里直接比较会 TypeError。
             if pos["stop"] and o <= pos["stop"]:
                 px, reason = o, "stop_gap"
-            elif o >= pos["tp"]:
+            elif pos["tp"] and o >= pos["tp"]:
                 px, reason = o, "tp_gap"
             elif pos["stop"] and ll <= pos["stop"]:
                 px, reason = pos["stop"], "stop"
-            elif hh >= pos["tp"]:
+            elif pos["tp"] and hh >= pos["tp"]:
                 px, reason = pos["tp"], "tp"
+            elif (cfg.get("trail_atr") and pos.get("atr", 0) > 0
+                  and (pos.get("highest") or pos["entry_px"]) > pos["entry_px"] * 1.03):
+                # ★ 移动止损：涨幅超 3% 后，止损线上移到「最高价 − trail_atr×ATR」，
+                #   回撤即离场（锁住利润、不再吃回头）。仅当上移后高于原止损才生效。
+                _tr = round((pos.get("highest") or pos["entry_px"])
+                            - cfg["trail_atr"] * pos["atr"], 2)
+                if _tr > pos["stop"] and ll <= _tr:
+                    px, reason = _tr, "trail"
+            elif (cfg.get("cut_loser_days")
+                  and (k - pos["entry_idx"]) >= int(cfg["cut_loser_days"])
+                  and cl < pos["entry_px"]):
+                # ★★ 2026-10-28：**只砍「熬了很久还亏」的票**，不是统一缩短持有期。
+                #   实测依据：25 笔亏损≥15% 的交易里 23 笔是 timeout_close（持满 120 天割肉），
+                #   止损 12×ATR 实际距离 −48.6% ⇒ 177 笔里只触发 2 次（形同虚设）。
+                #   与已证伪的「统一缩短 max_hold」（30日 −56pp / 60日 −22pp）不同：
+                #   这里只对**浮亏**的票提前退出，盈利中的票仍走原 120 天逻辑。
+                px, reason = cl, "cut_loser"
             elif k >= pos["exit_idx"]:
                 if TX._is_one_word(row) and (row.get("pct_chg") or 0) < 0:
                     pos["exit_idx"] = k + 1        # 一字跌停卖不掉 → 顺延
@@ -305,11 +832,37 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
             if px is None or px <= 0:
                 still.append(pos)
                 continue
+            # ★★ 2026-10-20 分离实验：`half_exit` ⇒ 触及第一止盈只卖**一半**，
+            #   剩余仓位继续持有（`tp=None` 取消止盈，**止损仍有效**），
+            #   直到 max_hold 兜底或触发止损。动机：`tp1_full` 会把右尾整段截断 ——
+            #   这正是「低波动/低 ATR 因子在挂单口径失效」的怀疑机制。
+            if (cfg.get("half_exit") and not pos.get("half_done")
+                    and reason in ("tp", "tp_gap")):
+                n_half = (pos["shares"] // 200) * 100        # 整百股，且≤一半
+                if n_half >= 100 and pos["shares"] - n_half >= 100:
+                    gross_h = n_half * px
+                    cost_h = pos["cost"] * (n_half / pos["shares"])
+                    cash += F.sell_cash(gross_h, pos["code"])
+                    _h = {"code": pos["code"], "theme": pos["theme"],
+                          "ret": F.sell_cash(gross_h, pos["code"]) / cost_h - 1,
+                          "reason": "tp_half", "hold": k - pos["entry_idx"]}
+                    if rd:
+                        _h.update({"entry_px": pos["entry_px"], "exit_px": px,
+                                   "stop": pos["stop"], "tp": pos["tp"],
+                                   "half": True, "exit_idx": k})
+                    trades.append(_h)
+                    pos["shares"] -= n_half
+                    pos["cost"] -= cost_h
+                    pos["half_done"] = True
+                    pos["tp"] = None                     # 剩余仓位不再止盈
+                    still.append(pos)                    # **仍持有**
+                    continue
             gross = pos["shares"] * px
             cash += F.sell_cash(gross, pos["code"])
             _tr = {"code": pos["code"], "theme": pos["theme"],
                    "ret": F.sell_cash(gross, pos["code"]) / pos["cost"] - 1,
-                   "reason": reason, "hold": k - pos["entry_idx"]}
+                   "reason": reason, "hold": k - pos["entry_idx"],
+                   "entry_date": days[pos["entry_idx"]], "exit_date": d}
             if rd:
                 _tr.update({
                     "entry_px": pos["entry_px"], "exit_px": px,
@@ -380,6 +933,12 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
                 p["shares"] * (q.get(p["code"], {}).get("close") or p["entry_px"])
                 for p in positions)
             alloc = min(cash, cur_equity / cfg["max_pos"]) if cur_equity > 0 else 0.0
+            # ★★ 2026-10-28：两融档位 → **仓位系数**（A 加仓 / D 减仓），不改选票
+            if cfg.get("margin_boost"):
+                _m = _margin_mult(od["code"], days[k], days, k,
+                                  float(cfg["boost_a"]), float(cfg["boost_d"]))
+                if _m != 1.0:
+                    alloc = min(cash, alloc * _m)
             shares = math.floor(alloc / (fill * (1 + BUY_FEE)) / 100) * 100
             # ★ P2-I（2026-10-01）：**容量约束** —— 单笔名义金额不得超过
             #   当日成交额 × capacity_pct。tushare daily.amount 单位是**千元**，
@@ -419,10 +978,20 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
                 tm_ = (od["tp"] - od.get("entry_mid", 0.0)) / od["atr"]
                 st_px = round(fill - sm_ * od["atr"], 2) if sm_ > 0 else od["stop"]
                 tp_px = round(fill + tm_ * od["atr"], 2) if tm_ > 0 else od["tp"]
+            # ★ 2026-10-28：N 回马枪命中 ⇒ 用**更短**的持有期（该形态最优为 20 日）
+            _hold = cfg["max_hold"]
+            if cfg.get("shape_hold"):
+                _hh = hist.get(od["code"])
+                _p = bisect.bisect_left(_hh["idx"], k) if _hh else -1
+                if (_hh and 0 <= _p < len(_hh["idx"]) and _hh["idx"][_p] == k
+                        and _is_n_shape(_hh, _p)):
+                    _hold = int(cfg["shape_hold"])
             _pos = {"code": od["code"], "theme": od["theme"],
                     "shares": shares, "cost": cost, "entry_px": fill,
                     "entry_idx": k, "stop": st_px, "tp": tp_px,
-                    "exit_idx": k + cfg["max_hold"]}
+                    "exit_idx": k + _hold,
+                    # ★ 2026-10-27 P3 移动止损：记录 ATR 与持仓期最高价
+                    "atr": od.get("atr", 0.0), "highest": fill}
             if rd:
                 _pos.update({
                     "buy_low": od.get("buy_low"), "buy_high": od.get("buy_high"),
@@ -544,16 +1113,17 @@ def default_cfgs() -> list[dict]:
 #
 # 格式：(止盈 ATR 倍数, 止损 ATR 倍数 | None=不设止损, 最长持有交易日)
 GEOMS: list[tuple] = [
-    (1.8, 4.0, 120),      # 旧线上止盈 1.8（对照）
-    (1.8, None, 120),     # 旧止盈 + 不设止损
+    (1.8, 4.0, 120),        # 旧线上止盈 1.8（对照）
+    (1.8, 0, 120),          # 旧止盈 + **真·不设止损**（0 才是不设；None 会回退 LIVE_STOP）
     (2.5, 2.5, 120),
     (3.5, 4.0, 120),
     (4.5, 5.0, 120),
     (6.0, 4.0, 120),
-    (6.0, 6.0, 120),      # ★ 线上定稿
-    (6.0, 6.0, 60),
-    (6.0, 6.0, 30),
-    (6.0, 6.0, 250),
+    (6.0, 6.0, 120),        # 旧口径 6×ATR —— **仅作对照**，2026-10-18 起线上已不是这个
+    (6.0, LIVE_STOP, 120),  # ★ 线上定稿（与 levels.STOP_ATR_MULT 同源）
+    (6.0, LIVE_STOP, 60),
+    (6.0, LIVE_STOP, 30),
+    (6.0, LIVE_STOP, 250),
     (8.0, 8.0, 120),
 ]
 
@@ -564,20 +1134,58 @@ def _geom_label(tp: float, stop: float | None, mh: int) -> str:
 
 def sweep_cfgs(tp: float, stop: float | None, max_hold: int,
                max_pos: int = 20, per_theme: int = 1,
-               regimes: tuple = ("up", "down", "range", "unknown")) -> list[dict]:
+               regimes: tuple = ("up", "down", "range", "unknown"),
+               trail_atr: float | None = None,
+               margin_boost: bool = False,
+               boost_a: float = 1.5, boost_d: float = 0.5,
+               shape_hold: int | None = None,
+               n_add: bool = False,
+               record_detail: bool = False,
+               cut_loser_days: int | None = None) -> list[dict]:
     """同一个离场几何下，要跑的资金约束配置（默认单个）。"""
     lbl = _geom_label(tp, stop, max_hold)
     if len(regimes) == 2:
         lbl += "·up+range"
+    if trail_atr:
+        lbl += f"·trail{trail_atr:g}ATR"
+    if margin_boost:
+        lbl += f"·两融仓{boost_a:g}/{boost_d:g}"
+    if shape_hold:
+        lbl += f"·N回马枪持{shape_hold}d"
+    if n_add:
+        lbl += "·N加仓"
     return [{"source": "B2", "max_pos": max_pos, "per_theme": per_theme,
              "allowed_regimes": tuple(regimes), "max_hold": max_hold,
-             "init_cash": INIT_CASH, "label": lbl}]
+             "init_cash": INIT_CASH, "trail_atr": trail_atr,
+             "margin_boost": margin_boost, "boost_a": boost_a, "boost_d": boost_d,
+             "shape_hold": shape_hold, "n_add": n_add,
+             "record_detail": record_detail,
+             "cut_loser_days": cut_loser_days, "label": lbl}]
 
 
 def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
               geoms=None, per_theme=1, max_pos=20,
               regimes=("up", "down", "range", "unknown"),
-              plan_per_theme: int | None = None) -> dict:
+              plan_per_theme: int | None = None,
+              selector_mode: str = SEL.SELECTOR_RANDOM,
+              seeds: int = 1,
+              tp_pct: float | None = None,
+              min_amt_ratio: float | None = None,
+              min_theme_hhi: float | None = None,
+              fund_priority: bool = False,
+              zone: dict | None = None,
+              trail_atr: float | None = None,
+              margin_filter: float | None = None,
+              margin_boost: bool = False,
+              boost_a: float = 1.5, boost_d: float = 0.5,
+              shape_boost: bool = False,
+              shape_and: bool = False,
+              shape_hold: int | None = None,
+              n_add: bool = False,
+              max_theme_streak: int | None = None,
+              record_detail: bool = False,
+              cut_loser_days: int | None = None,
+              universe: str = "theme") -> dict:
     """对每个离场几何各跑一次组合模拟。数据只加载一次，plan 按几何缓存。
 
     ★ 注意 `per_theme` 与 `plan_per_theme` 是**两个不同的参数**，同名会误用：
@@ -599,31 +1207,76 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
     mkt = TX.load_market(pro, days)
     lims = TX.load_limits(pro, days)
     days = [d for d in days if d in mkt]
-    th_members = PF.load_themes_cached(pro, max_themes)
+    if universe == "industry":
+        # ★ 去前视版：用行业替代题材成分股（ths_member 无历史快照）
+        th_members = PF.load_industries(pro)
+    else:
+        th_members = (PF.load_ths_full(pro, "ths_narrow_*.pkl") if universe == "ths_narrow"
+                  else PF.load_ths_full(pro) if universe == "ths_full"
+                  else PF.load_multidim(pro) if universe == "multidim"
+                  else PF.load_industries(pro) if universe == "industry"
+                  else PF.load_themes_cached(pro, max_themes,
+                        segs=("885", "886"), min_m=20, max_m=70, tag="fine")
+                       if universe == "ths_fine"
+                  else PF.load_themes_cached(pro, max_themes))
     idx_close = PF.load_index(pro, start, end)
     regime = TX.market_regime(pro, days)
     hist = OF.build_hist_ohlc(mkt, days, set().union(*th_members.values()))
     print(f"[geom] 载入 {len(days)} 日 / {len(th_members)} 板块 / "
           f"{len(set().union(*th_members.values()))} 只成分股 "
-          f"（挂单池 {plan_per_theme} 只/题材）", file=sys.stderr)
+          f"（挂单池 {plan_per_theme} 只/题材 · 取票 {selector_mode}）", file=sys.stderr)
 
+    # ★ 2026-10-20：`--seeds N` ⇒ 用 N 个带盐随机实现取代单一实现。
+    #   动机：取票是**确定性**抽样，单次结果 = 一个实现的运气。
+    #   实测同一配置 20 个实现为 +4.9%~+54.4%（中位 +30.4%），
+    #   而固定实现给 +87.0% ⇒ 单点数字不足以比较任何两个配置。
+    if seeds > 1 and selector_mode != SEL.SELECTOR_RANDOM:
+        # ★ 确定性 selector（calm / chips / prune / volatile）**没有随机实现**，
+        #   重复跑 N 次结果完全相同。此前 `--seeds N` 会**静默把 selector 换成
+        #   盐化随机**（modes 整体替换）⇒ 用户以为测了 chips，其实测的是随机。
+        #   这里改为：忽略 seeds，只跑一次，并在 stderr 明确告知。
+        print(f"[geom] ⚠ --seeds {seeds} 对确定性 selector「{selector_mode}」无意义"
+              f" ⇒ 只跑 1 次（要对比随机分布，另跑 --selector "
+              f"{SEL.SELECTOR_RANDOM} --seeds {seeds}）", file=sys.stderr)
+        seeds = 1
+    modes = ([selector_mode] if seeds <= 1
+             else [f"salt:sd{s:02d}" for s in range(seeds)])
     results = []
     for tp, stop, mh in (geoms or GEOMS):
+      for si, sel in enumerate(modes):
         plan = build_plans(days, mkt, lims, th_members, hist, plan_per_theme,
-                           min_limit, tp_mult=tp, stop_mult=stop)
-        for cfg in sweep_cfgs(tp, stop, mh, max_pos, per_theme, regimes):
+                           min_limit, tp_mult=tp, stop_mult=stop,
+                           selector_mode=sel, tp_pct=tp_pct,
+                           min_amt_ratio=min_amt_ratio, amt_ratio=_AMT_RATIO,
+                           min_theme_hhi=min_theme_hhi, theme_hhi=_THEME_HHI,
+                           fund_priority=fund_priority, zone=zone,
+                           max_theme_streak=max_theme_streak,
+                           margin_filter=margin_filter,
+                           shape_boost=shape_boost, shape_and=shape_and)
+        for cfg in sweep_cfgs(tp, stop, mh, max_pos, per_theme, regimes,
+                              trail_atr=trail_atr, margin_boost=margin_boost,
+                              boost_a=boost_a, boost_d=boost_d, shape_hold=shape_hold,
+                              n_add=n_add, record_detail=record_detail,
+                              cut_loser_days=cut_loser_days):
             r = simulate(cfg, days, mkt, hist, plan, regime)
             r["label"] = cfg["label"]
+            r["seed"] = si
+            r["selector"] = sel
             r["cfg"] = {k: (list(v) if isinstance(v, tuple) else v)
                         for k, v in cfg.items() if k != "label"}
             r["geom"] = {"tp_mult": tp, "stop_mult": stop, "max_hold": mh}
             r["plan_orders"] = sum(len(v) for v in plan.values())
             results.append(r)
-            print("[geom] %-28s 期末%10.0f 收益%+8.2f%% 回撤%6.2f%% 交易%5d "
-                  "单笔均%+6.3f%% 中位%+7.3f%% 均持%5.1f日"
-                  % (cfg["label"], r["final_equity"], r["total_return_pct"],
-                     r["max_drawdown_pct"], r["n_trades"], r["trade_mean_pct"],
-                     r["trade_median_pct"], r["hold_mean_days"]), file=sys.stderr)
+            # ★ 2026-10-21：补 **胜率** 与 **CAGR** —— 用户问「胜率和收益率」时
+            #   这两个是必答项，此前只在 JSON 里、不打印。
+            print("[geom] %-24s 收益%+8.2f%% CAGR%+6.2f%% 回撤%6.2f%% "
+                  "交易%5d 胜率%5.1f%% 单笔均%+6.3f%% 几何%+6.3f%% "
+                  "中位%+7.3f%% 均持%5.1f日"
+                  % (cfg["label"], r["total_return_pct"], r.get("cagr_pct") or 0,
+                     r["max_drawdown_pct"], r["n_trades"],
+                     r.get("trade_win_pct") or 0, r["trade_mean_pct"],
+                     r.get("trade_geo_pct") or 0, r["trade_median_pct"],
+                     r["hold_mean_days"]), file=sys.stderr)
 
     bench = 0.0
     bench_mdd = 0.0
@@ -662,7 +1315,8 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
 
 
 def run(start="20240101", end=None, min_limit=3, max_themes=40,
-        per_theme=3, cfgs=None) -> dict:
+        per_theme=3, cfgs=None, universe: str = "theme",
+        top_themes: int = 0) -> dict:
     # ★ end 默认 None ⇒ 取最近已完成交易日（纪律 13）；不再静默沿用固定历史日。
     end, _src = resolve_trade_date(end)
     pro = TX._pro()
@@ -671,11 +1325,19 @@ def run(start="20240101", end=None, min_limit=3, max_themes=40,
     mkt = TX.load_market(pro, days)
     lims = TX.load_limits(pro, days)
     days = [d for d in days if d in mkt]
-    th_members = PF.load_themes_cached(pro, max_themes)
+    th_members = (PF.load_ths_full(pro, "ths_narrow_*.pkl") if universe == "ths_narrow"
+                  else PF.load_ths_full(pro) if universe == "ths_full"
+                  else PF.load_multidim(pro) if universe == "multidim"
+                  else PF.load_industries(pro) if universe == "industry"
+                  else PF.load_themes_cached(pro, max_themes,
+                        segs=("885", "886"), min_m=20, max_m=70, tag="fine")
+                       if universe == "ths_fine"
+                  else PF.load_themes_cached(pro, max_themes))
     idx_close = PF.load_index(pro, start, end)
     regime = TX.market_regime(pro, days)
     hist = OF.build_hist_ohlc(mkt, days, set().union(*th_members.values()))
-    plan = build_plans(days, mkt, lims, th_members, hist, per_theme, min_limit)
+    plan = build_plans(days, mkt, lims, th_members, hist, per_theme, min_limit,
+                       top_themes=top_themes)
 
     cfgs = cfgs or default_cfgs()
     results = []
@@ -724,7 +1386,79 @@ def main() -> int:
                          "但实测对结果影响很大（1 只/题材 vs 3 只/题材差 28pp）")
     ap.add_argument("--regimes", default="all",
                     help="扫参模式的环境开关：all 或 up,range")
+    ap.add_argument("--selector", default=SEL.SELECTOR_RANDOM,
+                    help="题材内取票方式：stable_sample（确定性随机，原口径）、"
+                         "calm（低波动+贴近MA20）、volatile/prune（诊断）、"
+                         "salt:<n>（带盐随机，用于测量抽样离散度）")
+    ap.add_argument("--tag", default="", help="产物文件名的后缀（用于区分口径）")
+    ap.add_argument("--min-theme-hhi", type=float, default=None,
+                    help="题材结构性排除闸门：成分股行业集中度 HHI 低于此值则该题材不开仓。"
+                         "实测 HHI<0.10 均值 −0.01%/胜率 42.2%（中档 0.10~0.25 为 +1.24%/45.9%）")
+    ap.add_argument("--min-limit", type=int, default=3,
+                    help="题材启动门槛：当日该题材涨停家数下限（默认 3，2026-09 定稿。"
+                         "★ 2026-10-22 由用户要求做扫描检验，此前从未被单独验证过）")
+    ap.add_argument("--min-amt-ratio", type=float, default=None,
+                    help="流动性闸门：信号日全市场量能比(20日均额/250日均额)低于此值则不开仓。"
+                         "不传=不设闸门（与原口径逐位一致）")
+    ap.add_argument("--tp-pct", type=float, default=None,
+                    help="固定百分比止盈（如 0.30 = +30%%），替代 N×ATR。"
+                         "用于把「ATR 归一化」与「止盈幅度」两个效应分离")
+    ap.add_argument("--top-themes", type=int, default=0,
+                    help="每日只取热度最高的 N 个活跃标签（0=不限制）")
+    ap.add_argument("--cut-loser-days", type=int, default=None,
+                    help="持有 N 天后若仍浮亏 ⇒ 提前平仓（只砍亏损票，盈利票仍走 max_hold）。")
+    ap.add_argument("--record-detail", action="store_true",
+                    help="记录每笔交易明细（含 entry_date/exit_date），供分年/IS-OOS 切片分析。")
+    ap.add_argument("--max-theme-streak", type=int, default=None,
+                    help="排除「连续启动天数 > N」的题材（题材层过滤，不覆盖 small 选票）。"
+                         "实测首次 +0.53%% / 连续3日+ −0.58%%（20日），t=+7.2。建议 2。")
+    ap.add_argument("--n-add", action="store_true",
+                    help="持仓期间出现 N 回马枪 ⇒ 加一笔等额仓（每票只加一次）。不改选票。")
+    ap.add_argument("--shape-hold", type=int, default=None,
+                    help="N回马枪命中的票改用该持有期（如 20）。其余票仍用 max_hold。不改选票。")
+    ap.add_argument("--shape-and", action="store_true",
+                    help="交集：要求命中「放量→缩量→再放量」才选（硬 AND，交易数会大减）。")
+    ap.add_argument("--shape-boost", action="store_true",
+                    help="方案A：同题材内「放量→缩量→再放量」形态命中者优先占坑（不硬过滤）。")
+    ap.add_argument("--margin-boost", action="store_true",
+                    help="两融档位→仓位系数：强去杠杆(A) 加仓、加杠杆(D) 减仓（不改选票）。")
+    ap.add_argument("--boost-a", type=float, default=1.5, help="A 档仓位系数（默认 1.5）")
+    ap.add_argument("--boost-d", type=float, default=0.5, help="D 档仓位系数（默认 0.5）")
+    ap.add_argument("--margin-filter", type=float, default=None,
+                    help="排除「融资余额 20 日变化 > 该值」的票（如 0.05 = 排除加杠杆 >5%%）。"
+                         "依据：D 档（加杠杆）三个窗口均最差。需 data/margin/margin.pkl。")
+    ap.add_argument("--trail-atr", type=float, default=None,
+                    help="P3 移动止损：涨幅>3%% 后止损线上移为「最高价 − 该倍数×ATR」，"
+                         "回撤即离场（锁定利润）。None=关闭（与基线逐位一致）。")
+    ap.add_argument("--zone-ref", type=float, default=None,
+                    help="挂单价在买区内的相对位置：0=下沿 / 0.5=中点（默认）/ 1=上沿。"
+                         "买区几何寻优已在 2026-10-01 做过 18 组（见 optimize_buy_zone.py），"
+                         "当时中点最优；本参数用于在**当前几何**下复验。")
+    ap.add_argument("--fund-priority", action="store_true",
+                    help="方案A：同题材内「硬条件通过数」优先占坑（同层再用 selector）。"
+                         "需 data/fund/npass.pkl（先跑 artifacts/build_fund_snap.py）")
+    ap.add_argument("--universe",
+                    choices=["theme", "industry", "multidim", "ths_full",
+                             "ths_narrow", "ths_fine"], default="theme",
+                    help="★ theme=题材成分股（含前视）；industry=行业（去前视代理）")
+    ap.add_argument("--seeds", type=int, default=1,
+                    help="★ 重复抽样次数（默认 1 = 原行为）。>1 时对同一配置跑 N 个"
+                         "带盐随机实现，输出分布而非单点 —— 用于判断"
+                         "「两个配置的差异是否超出抽样噪声」。"
+                         "2026-10-20 实测：定稿几何下 20 个实现为 +4.9%%~+54.4%%、"
+                         "中位 +30.4%%，而固定实现 stable_sample 给 +87.0%%（4σ 离群）")
     a = ap.parse_args()
+    # ★ 流动性闸门：按需加载日度量能比；缺失则闸门失效（不阻断）
+    global _AMT_RATIO
+    if a.min_amt_ratio:
+        _rp = CACHE_DIR / "amt_ratio_by_day.pkl"
+        if _rp.exists():
+            with _rp.open("rb") as _fh:
+                _AMT_RATIO = pickle.load(_fh)
+            print(f"[geom] 流动性闸门 min_amt_ratio={a.min_amt_ratio}，"
+                  f"载入量能比 {len(_AMT_RATIO)} 天", file=sys.stderr)
+        else:
+            print(f"[geom] ⚠ 缺少 {_rp.name} ⇒ 流动性闸门未生效", file=sys.stderr)
 
     # ★ 不再硬编码默认日期（纪律 13）；resolve_trade_date 返回元组，必须解包。
     a.end, _src = resolve_trade_date(a.end)
@@ -742,20 +1476,84 @@ def main() -> int:
     if a.sweep or geoms:
         regimes = (("up", "range") if a.regimes.strip() != "all"
                    else ("up", "down", "range", "unknown"))
-        r = run_sweep(a.start, a.end, geoms=geoms or None,
+        if a.min_theme_hhi:
+            global _THEME_HHI
+            _hp = CACHE_DIR / "theme_hhi.pkl"
+            if _hp.exists():
+                with _hp.open("rb") as _hf:
+                    _THEME_HHI = pickle.load(_hf)
+                print(f"[geom] HHI 闸门 {a.min_theme_hhi}，"
+                      f"载入 {len(_THEME_HHI)} 个题材", file=sys.stderr)
+            else:
+                print(f"[geom] ⚠ 缺少 {_hp.name} ⇒ HHI 闸门未生效", file=sys.stderr)
+        r = run_sweep(a.start, a.end, min_theme_hhi=a.min_theme_hhi, min_limit=a.min_limit,
+                  universe=a.universe, geoms=geoms or None,
                       per_theme=a.per_theme, max_pos=a.max_pos, regimes=regimes,
-                      plan_per_theme=a.plan_per_theme)
+                      plan_per_theme=a.plan_per_theme,
+                      selector_mode=a.selector, seeds=a.seeds,
+                      tp_pct=a.tp_pct, min_amt_ratio=a.min_amt_ratio,
+                      fund_priority=a.fund_priority,
+                      zone=({"zone_ref": a.zone_ref} if a.zone_ref is not None else None),
+                      trail_atr=a.trail_atr, margin_filter=a.margin_filter,
+                      margin_boost=a.margin_boost, boost_a=a.boost_a, boost_d=a.boost_d,
+                      shape_boost=a.shape_boost, shape_and=a.shape_and,
+                      shape_hold=a.shape_hold, n_add=a.n_add,
+                      max_theme_streak=a.max_theme_streak,
+                      record_detail=a.record_detail,
+                      cut_loser_days=a.cut_loser_days)
         p = Path(a.out) if a.out else RESULT_DIR / (
             f"plangeom_{a.start}_{a.end}" +
-            (f"_pt{a.plan_per_theme}" if a.plan_per_theme else "") + ".json")
+            (f"_pt{a.plan_per_theme}" if a.plan_per_theme else "") +
+            (f"_tpp{a.tp_pct:g}" if a.tp_pct else "") +
+            (f"_{a.selector}" if a.selector != SEL.SELECTOR_RANDOM else "") +
+            (a.tag or "") + ".json")
         slim = dict(r)
         slim["results"] = [{k: v for k, v in x.items() if k != "equity_curve"}
                            for x in r["results"]]
+        # ★ 多种子：按 label 汇总分布（单点数字无法比较两个配置）
+        if a.seeds > 1:
+            by_lbl: dict[str, list[dict]] = {}
+            for x in r["results"]:
+                by_lbl.setdefault(x["label"], []).append(x)
+            dist = {}
+            print("\n" + "=" * 84)
+            print(f"多种子分布（{a.seeds} 个实现 · 取票 = 盐化随机）")
+            print("=" * 84)
+            # ★ 2026-10-20（README §22.7 第 2 步）：**主指标 = 单笔均值**。
+            #   组合收益由右尾主导，单次实现的标准差达 13.8pp；
+            #   单笔均值的抽样 σ 只有约 1.0pp，信噪比高一个数量级。
+            print(f"{'配置':<24}{'单笔均值':>10}{'单笔σ':>8}{'单笔中位':>10}"
+                  f"{'收益中位':>10}{'收益均值':>10}{'收益σ':>8}"
+                  f"{'收益min':>9}{'收益max':>9}")
+            for lbl, xs in by_lbl.items():
+                v = sorted(float(x["total_return_pct"]) for x in xs)
+                def q(seq, f):
+                    seq = sorted(seq)
+                    k = (len(seq) - 1) * f
+                    lo, hi = int(k), min(int(k) + 1, len(seq) - 1)
+                    return seq[lo] + (seq[hi] - seq[lo]) * (k - lo)
+                singles = [float(x.get("trade_mean_pct") or 0) for x in xs]
+                d = {"n": len(v), "ret_min": round(v[0], 2),
+                     "ret_p25": round(q(v, .25), 2), "ret_median": round(q(v, .5), 2),
+                     "ret_p75": round(q(v, .75), 2), "ret_max": round(v[-1], 2),
+                     "ret_mean": round(statistics.mean(v), 2),
+                     "ret_sd": round(statistics.pstdev(v), 2),
+                     # ★ 主指标
+                     "single_mean": round(statistics.mean(singles), 3),
+                     "single_sd": (round(statistics.pstdev(singles), 3)
+                                   if len(singles) > 1 else 0.0),
+                     "single_median": round(q(singles, .5), 3)}
+                dist[lbl] = d
+                print(f"{lbl:<24}{d['single_mean']:>10.3f}{d['single_sd']:>8.3f}"
+                      f"{d['single_median']:>10.3f}{d['ret_median']:>10.2f}"
+                      f"{d['ret_mean']:>10.2f}{d['ret_sd']:>8.2f}"
+                      f"{d['ret_min']:>9.2f}{d['ret_max']:>9.2f}")
+            slim["seed_distribution"] = dist
         p.write_text(json.dumps(slim, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"\n[geom] → {p}", file=sys.stderr)
         return 0
 
-    r = run(a.start, a.end)
+    r = run(a.start, a.end, universe=a.universe, top_themes=a.top_themes)
     p = Path(a.out) if a.out else RESULT_DIR / f"planpf_{a.start}_{a.end}.json"
     slim = dict(r)
     slim["results"] = [{k: v for k, v in x.items() if k != "equity_curve"} for x in r["results"]]

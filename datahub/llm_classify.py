@@ -50,7 +50,7 @@ _KEY_FILE = Path.home() / ".llm_api_key"
 _MODEL_FILE = Path.home() / ".llm_model"
 
 BATCH = 20                # 每次请求条数
-MAX_THEMES = 3            # 每条最多保留题材数
+MAX_THEMES_PER_NEWS = 3   # 每条舆情最多保留题材数（★ 与 engine/pick.MAX_THEMES_PER_PICK 不同义）
 MIN_CONF = 0.50           # 进池最低置信度
 STRONG_CONF = 0.70        # 强信号阈值
 
@@ -176,7 +176,7 @@ def _parse(raw: str, allowed: set[str]) -> dict[int, list[dict]]:
                 continue
             keep.append({"theme": name, "confidence": round(conf, 3)})
         keep.sort(key=lambda x: -x["confidence"])
-        out[idx] = keep[:MAX_THEMES]
+        out[idx] = keep[:MAX_THEMES_PER_NEWS]
     return out
 
 

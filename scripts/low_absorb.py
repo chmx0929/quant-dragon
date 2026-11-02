@@ -37,6 +37,7 @@
 """
 from __future__ import annotations
 import json, sys
+import math
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -46,13 +47,34 @@ from config.settings import DATA_DIR, resolve_trade_date  # noqa: E402
 from datahub.daily_history import load_history  # noqa: E402
 from datahub.freeze import REFUSED_STATUSES, frozen_write_json  # noqa: E402
 from quant.limit_up.theme_ctx import build as build_ctx  # noqa: E402
+import quant.screen.selector as SEL  # noqa: E402
 from quant.screen.sampling import stable_sample  # noqa: E402
+from quant.screen.selector import (SELECTOR_CALM, SELECTOR_RANDOM,  # noqa: E402
+                                   SELECTOR_SMALL)
+
+# 取票方式（2026-10-21 定稿：**切换为 small**）。
+#
+# ★ 为什么这次可以上线（与 `calm` 的区别）：
+#   标签从「T+1 开盘 + 固定持有」换成**与下单一致的挂单逐笔模拟**后，
+#   `lnamt20` / `lncirc` 的价差从 −0.30pp 变成 **−4.28 / −4.14pp**（差 14 倍）。
+#   `small` = 成交额 + 流通盘双低，IS/OOS **单笔均值双显著**：
+#       IS  +12.554% vs 随机 9.345%（t=+11.2）
+#       OOS  +5.012% vs 随机 3.018%（t=+3.45）
+#   容量：选中票 ADV 中位 1.47 亿（全候选 3.10 亿）⇒ 盈亏平衡 ≈ **4,242 万**
+#   ⇒ 对 ≤3,000 万的个人账户不构成约束。
+#
+# ⚠️ 它**不改变「该不该买」**：OOS 段整策略仍是亏的（small −1.89%、随机 −10.79%），
+#   只是少亏 9pp。环境/仓位开关（由用户自行安排）比选股更重要。
+# ⚠️ 回滚：改回 `SELECTOR_RANDOM` 一行即退；`small_select` 缺特征时也会自动退回随机。
+# 完整证据见 README §22.14~22.15 与 reports/selector-alpha-20261020.html。
+SELECT_MODE = SELECTOR_SMALL
 
 LEVEL_DIR = DATA_DIR / "levels"
 LEVEL_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def _pro():
+    """取带限流的 pro（延迟导入）。线上与回测共用本模块，取数必须走限流器。"""
     from datahub.rate_limit import get_pro
     return get_pro()
 
@@ -166,6 +188,9 @@ def find_low_absorb(theme: str, date: str, top_n: int = 5,
         elif circ_yi >= 100:
             score += 0.5
 
+        # ★ 取票特征（2026-10-20）：与 quant/screen/selector.py 同一实现。
+        #   `closes` 已按 trade_date 升序，直接喂。
+        ft = SEL.calm_features(closes)
         out.append({
             "ts_code": code, "name": ctx.name_of(code), "theme": ths_name,
             "score": round(score, 2), "reason": "、".join(tags), "tags": tags,
@@ -173,19 +198,44 @@ def find_low_absorb(theme: str, date: str, top_n: int = 5,
                         "circ_mv_yi": round(circ_yi, 1), "turnover": round(tor, 2),
                         "vol_ratio": round(vol_ratio, 2),
                         "ma20": round(ma20, 2), "dist_ma20_pct": round(dist_ma20, 2),
-                        "close": round(last, 2)},
+                        "close": round(last, 2),
+                        "vol20": (round(ft["vol20"], 5) if ft else None),
+                        "bias20": (round(ft["bias20"], 5) if ft else None)},
         })
-    # ★ 取票改为确定性抽样（与已验证的 B2 组同口径），不再按 score 排序取 Top。
-    #   见模块 docstring「关于取哪几只」。score 仍保留在结果里，但只是解释标签。
+    # ★ 取票（2026-10-20 变更）：calm = 组内「低波动 + 贴近 MA20」。
+    #   旧口径稳定抽样仍保留为 SELECT_MODE 回退，见 quant/screen/selector.py。
+    #   **`score` 依然不参与选择** —— 它是解释标签，且实测为负增量。
     qualified = sorted(c["ts_code"] for c in out)
-    picked = set(stable_sample(qualified, top_n))
-    out = sorted((c for c in out if c["ts_code"] in picked),
-                 key=lambda c: c["ts_code"])
+    # ★★ 2026-10-21：**取票特征必须与 `selector` 需要的字段对齐**。
+    #   此前只传了 vol20/bias20 ⇒ 切到 `small` 后 `lnamt20`/`lncirc` 全是 None，
+    #   `small_select` 找不到特征 → **静默退回随机抽样**，而产物里 `selection`
+    #   仍写着 "small"。实测 20261020 低空经济返回的 3 只按成交额乱序（13.0/7.1/2.7 亿），
+    #   就是退回随机的表现。这类「配置生效了但特征没接上」的错不会报错，只会给错结果。
+    #   ⇒ 已加 selftest 断言：线上源码必须含这两个键。
+    cands = []
+    for c in out:
+        _m = c["metrics"]
+        _amt_yi = float(_m.get("amount_yi") or 0.0)
+        _circ = float(_m.get("circ_mv_yi") or 0.0)
+        cands.append({"code": c["ts_code"],
+                      "vol20": _m.get("vol20"),
+                      "bias20": _m.get("bias20"),
+                      # 与回测同定义：ln(20 日均额)，单位对齐后仅差常数（组内排序不受影响）
+                      "lnamt20": (math.log(_amt_yi * 1e5 + 1.0)
+                                  if _amt_yi > 0 else None),
+                      "lncirc": (math.log(_circ) if _circ > 0 else None)})
+    ordered = SEL.select(cands, top_n, mode=SELECT_MODE)
+    rank = {code: i for i, code in enumerate(ordered)}
+    out = sorted((c for c in out if c["ts_code"] in rank),
+                 key=lambda c: (rank[c["ts_code"]], c["ts_code"]))
+    for c in out:
+        c["sel_rank"] = rank[c["ts_code"]]      # 0 = 组内最优
+        c["selection"] = SELECT_MODE            # ★ 逐条带上，供下游/报告审计
     return {
         "theme": theme, "matched_index": {"code": ctx.ths_code, "name": ths_name},
         "date": date, "candidates": out,
         "total_qualified": len(qualified),
-        "selection": "stable_sample",       # 取票方式，便于审计与 diff
+        "selection": SELECT_MODE,           # 取票方式，便于审计与 diff
         "score_used_for_selection": False,  # 显式声明：score 不参与选择
         "blocked_count": len(blocked), "blocked_sample": blocked[:5],
         "total_scanned": len(m),
@@ -193,6 +243,11 @@ def find_low_absorb(theme: str, date: str, top_n: int = 5,
 
 
 def main() -> int:
+    """CLI：低吸候选器（七条硬门槛），落 `data/levels/low_absorb_<date>.json`。
+
+    ★ 这是**线上与回测共用**的同一份规则实现 —— 改这里等于同时改两边，
+      必须配回测复核，不能只跑一次线上看结果。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     import argparse
     ap = argparse.ArgumentParser()

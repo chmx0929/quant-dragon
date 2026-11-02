@@ -40,6 +40,7 @@ LADDER_DIR = DATA_DIR / "limit_up"
 
 
 def _load(p: Path, default=None):
+    """读 JSON；文件不存在/损坏返回 `default`（体检工具本身不能因坏文件崩溃）。"""
     try:
         return json.loads(p.read_text(encoding="utf-8"))
     except Exception:  # noqa: BLE001
@@ -113,6 +114,11 @@ def check_ladder(date: str) -> dict:
 
 
 def check_playbook(date: str) -> dict:
+    """体检当日计划书：是否存在、`mtime` / `generated_at`、闸门档位、订单行数、本金口径。
+
+    ★ 同时给出 `mtime` 与 `generated_at`：前者是「文件什么时候被写」，
+      后者是「内容自称的生成时间」—— 两者不一致说明文件被外部改动过。
+    """
     p = REPORT_DIR / f"playbook_{date}.json"
     if not p.exists():
         return {"exists": False, "path": str(p)}
@@ -126,6 +132,11 @@ def check_playbook(date: str) -> dict:
 
 
 def main() -> int:
+    """CLI：只读体检（逐类列出数据终点 / 生成顺序 / 问题清单），**不修正任何数据**。
+
+    `--date` **必填**（刻意不自动取：体检的对象是「你心里那个基准日」）。
+    `--json` 把结果另存，便于与历史体检对比。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", required=True, help="目标交易日（playbook 的 --date）")

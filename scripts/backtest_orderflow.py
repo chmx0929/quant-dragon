@@ -72,7 +72,7 @@ ORDER_TTL = 3              # 限价买单有效期（交易日）
 #     max_hold=60  → 算术均值 +0.142% / 中位 +5.14% / 胜率 61.1% / 平均持仓 32.0 日
 #     max_hold=120 → 算术均值 +0.332% / 中位 +6.25% / 胜率 64.8% / 平均持仓 42.7 日
 #   ⇒ 影响**远大于** R7-7 按「咬合率 2.2%」给的估计（本策略平均持仓本来就长，
-#     60 日上限咬得很紧）。取证脚本：`artifacts/r7_7_probe.py` / `.json`。
+#     60 日上限咬得很紧）。取证产物：`artifacts/r7_7_probe.json`（脚本已清理，JSON 保留）。
 #   ⚠️ 连带后果：README §2.7 那张 2026-09-30 的表**在当前代码上已不可复现**
 #     （该表 A 行写 −0.38% / 胜率 37.8% / 均持 9.5 日），需重跑全网格后重述（见 README §21.4）。
 MAX_HOLD = MAX_HOLD_DAYS
@@ -352,42 +352,38 @@ def evaluate(cands: list[dict], hist: dict, cfg: dict) -> dict:
 
 
 def default_cfgs() -> list[dict]:
-    """★ 基准 = 线上当前口径；其余为对照。t1/t2 单位是 ATR 倍数。
+    """网格配置。★「A 线上当前」必须**同源读 levels.py**，不得写死。
 
-    分组意图：
-      A/B       = 线上现状（结构止损 ≈ 1×ATR，tp1=1.8ATR）
-      C~G       = **只动止损宽度**，隔离「止损该设多宽」
-      H/I       = 两段式止盈在宽止损下的表现
-      [对照]    = 同一批成交样本换进场价 / 全样本市价进场，用于度量限价挂单的逆向选择
+    2026-10-18 修：此前这里把 A 基准硬编码成「两段 1.8/3.5 + 结构止损 + 最长60日」，
+    而 quant/screen/levels.py 早已改成「单段 6.0×ATR + 6×ATR 止损 + 最长120日」。
+    ⇒ 那个自称「线上当前口径」的基准连续两个版本都不是线上口径，
+    正是审计陷阱 136（回测口径 != 线上口径）的典型形态，且没有任何断言看管。
+
+    现在全部从 levels 的常量读，改线上即自动改基准；自检里有同源锁。
     """
-    base = {"tp_mode": "tp1", "t1": 1.8, "t2": 3.5,
-            "stop_mode": "struct", "stop_atr": 2.4, "max_hold": MAX_HOLD}
+    from quant.screen.levels import (EXIT_MODE, MAX_HOLD_DAYS, STOP_ATR_MULT,
+                                     TP_MULTS)
+
+    t1, t2 = TP_MULTS["normal"]
+    live = {
+        "tp_mode": "tp1" if EXIT_MODE == "tp1_full" else "tp12",
+        "t1": t1, "t2": t2,
+        "stop_mode": "atr", "stop_atr": STOP_ATR_MULT,
+        "max_hold": MAX_HOLD_DAYS,
+    }
+    base = dict(live)
     out = [
-        dict(base, label="A 线上当前(两段1.8/3.5, 结构止损)", tp_mode="tp12"),
-        dict(base, label="B 全仓止盈@1.8 + 结构止损(≈1ATR)"),
-        dict(base, label="C 全仓止盈@1.8 + 止损1.5ATR", stop_mode="atr", stop_atr=1.5),
-        dict(base, label="D 全仓止盈@1.8 + 止损2.4ATR", stop_mode="atr", stop_atr=2.4),
-        dict(base, label="E 全仓止盈@1.8 + 止损3.0ATR", stop_mode="atr", stop_atr=3.0),
-        dict(base, label="F 全仓止盈@1.8 + 止损4.0ATR", stop_mode="atr", stop_atr=4.0),
-        dict(base, label="G 全仓止盈@1.8 + 无止损", stop_mode="none"),
-        dict(base, label="H 两段1.8/3.5 + 止损3.0ATR", tp_mode="tp12",
-             stop_mode="atr", stop_atr=3.0),
-        dict(base, label="I 两段1.8/3.5 + 无止损", tp_mode="tp12", stop_mode="none"),
-        # ---- 控制实验：同一批成交样本，只改进场价 ----
-        # ---- 有界暴露：宽止损 + 时间上限 ----
-        dict(base, label="J 止盈@1.8 + 止损4ATR + 最长20日", stop_mode="atr",
-             stop_atr=4.0, max_hold=20),
-        dict(base, label="K 止盈@1.8 + 无止损 + 最长20日", stop_mode="none", max_hold=20),
-        dict(base, label="L 止盈@1.8 + 无止损 + 最长40日", stop_mode="none", max_hold=40),
-        dict(base, label="M 止盈@2.5 + 止损4ATR + 最长20日", t1=2.5, stop_mode="atr",
-             stop_atr=4.0, max_hold=20),
-        dict(base, label="N 两段1.8/3.5 + 止损4ATR + 最长40日", tp_mode="tp12",
-             stop_mode="atr", stop_atr=4.0, max_hold=40),
-        # ---- 控制实验：同一批成交样本，只改进场价 ----
-        dict(base, label="[对照] 同批样本·成交日开盘价进场", stop_mode="none",
-             entry_mode="open_on_fill"),
-        dict(base, label="[对照] 全样本·T+1开盘市价进场", stop_mode="none",
-             entry_mode="market"),
+        dict(base, label="A 线上当前(同源 levels.py)"),
+        dict(base, label="B 线上几何·无止损", stop_mode="none"),
+        dict(base, label="C 线上几何·止损 3.0ATR", stop_atr=3.0),
+        dict(base, label="D 线上几何·止损 4.0ATR", stop_atr=4.0),
+        dict(base, label="E 线上几何·两段止盈", tp_mode="tp12"),
+        dict(base, label="F 旧口径(1.8/结构止损/60日)", t1=1.8, t2=3.5,
+             stop_mode="struct", max_hold=60, tp_mode="tp12"),
+        dict(base, label="G 线上几何·最长60日", max_hold=60),
+        dict(base, label="H 线上几何·最长20日", max_hold=20),
+        dict(base, label="[对照] 同批样本·成交日开盘价进场", entry_mode="open_on_fill"),
+        dict(base, label="[对照] 全样本·T+1开盘市价进场", entry_mode="market"),
     ]
     return out
 

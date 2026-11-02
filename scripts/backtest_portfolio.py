@@ -186,9 +186,88 @@ SOURCE_CN = {
 
 
 # ============================================================ 数据加载
-def load_themes_cached(pro, max_themes: int = 40) -> dict[str, set]:
-    """板块 → 主板非ST成分股集合（磁盘缓存，避免每次回测重打 40 次接口）。"""
-    f = CACHE_DIR / f"portfolio_themes_{max_themes}.pkl"
+def load_industries(pro) -> dict[str, set]:
+    """★ 去前视版 universe：用**行业**替代题材成分股。
+
+    为什么需要（2026-10-22）：`ths_member` 只有当前快照（字段仅 ts_code/con_code/con_name，
+    无 in_date/out_date）⇒ 回测 2024 年用的是 2026 年的题材成分股 = **前视偏差**。
+    行业归属（`stock_basic.industry`）相对稳定、且是"当前分类"而非"未来事件"，前视大幅降低。
+    行业名 → 该行业主板非 ST 股票集合，结构与 `load_themes_cached` 一致，可直接替换。
+    """
+    import collections
+    db = pro.stock_basic(exchange="", list_status="L", fields="ts_code,name,industry")
+    buckets = collections.defaultdict(set)
+    for r in db.to_dict("records"):
+        c, ind = r.get("ts_code"), r.get("industry")
+        if not c or not ind:
+            continue
+        if c.split(".")[0][:3] not in MAIN_BOARD_PREFIX:
+            continue
+        buckets[ind].add(c)
+    out = {k: v for k, v in buckets.items() if len(v) >= 10}
+    print(f"[pf] 行业版 universe：{len(out)} 个行业 / {sum(len(v) for v in out.values())} 只股票",
+          file=sys.stderr)
+    return out
+
+
+def load_ths_full(pro=None, pattern: str = "ths_full_*.pkl") -> dict[str, set]:
+    """★ 同花顺全量标签（1579 个：概念/行业/地域/主题），由 `harvest_ths_labels.py` 生成。
+
+    与 `load_themes_cached` 的区别：后者只取 40 个题材；本函数用**全部有区分度的标签**。
+    用户洞察：一只股票天然属于多个标签（1 行业 + 1 地域 + N 概念），舆情粒度不确定，
+    故 universe 应为多粒度标签并集。⚠ 含前视（`ths_member` 只有当前快照）。
+    """
+    import glob
+    fs = sorted(glob.glob(str(CACHE_DIR / pattern)))
+    if not fs:
+        raise FileNotFoundError("缺少 ths_full_*.pkl，先跑 scripts/harvest_ths_labels.py")
+    if len(fs) > 1:
+        fs.sort(key=lambda p: int(p.rsplit("_", 1)[-1].split(".")[0]))
+    with open(fs[-1], "rb") as f:
+        d = pickle.load(f)
+    print(f"[pf] 同花顺全量标签：{len(d)} 个 / {sum(len(v) for v in d.values())} 条成分记录"
+          f"（{fs[-1].split(chr(92))[-1]}）", file=sys.stderr)
+    return d
+
+
+def load_multidim(pro) -> dict[str, set]:
+    """★ 多粒度 universe：行业 + 地域（都取自 stock_basic，静态、前视小）。
+
+    用户洞察（2026-10-22）：舆情命中的粒度不确定 —— 合肥出政策利好的是"合肥的企业"（地域），
+    不是某个行业。只用 industry 会漏掉地域型、概念型的催化。
+    可得性：`industry`/`area` 是静态字段可回测；`concept` 只有近 3 天快照、
+    `ths_member` 只有当前 ⇒ **概念与题材无法做 PIT，只能靠行业+地域近似**。
+    命名加前缀避免跨维度重名（如"安徽"既是地域也可能撞行业名）。
+    """
+    import collections
+    db = pro.stock_basic(exchange="", list_status="L", fields="ts_code,name,industry,area")
+    buckets = collections.defaultdict(set)
+    for r in db.to_dict("records"):
+        c = r.get("ts_code")
+        if not c or c.split(".")[0][:3] not in MAIN_BOARD_PREFIX:
+            continue
+        if r.get("industry"):
+            buckets[f"IND:{r['industry']}"].add(c)
+        if r.get("area"):
+            buckets[f"AREA:{r['area']}"].add(c)
+    out = {k: v for k, v in buckets.items() if len(v) >= 10}
+    print(f"[pf] 多粒度 universe：{len(out)} 个分组（行业 {sum(1 for k in out if k.startswith('IND:'))} / "
+          f"地域 {sum(1 for k in out if k.startswith('AREA:'))}）/ "
+          f"{sum(len(v) for v in out.values())} 条股票记录", file=sys.stderr)
+    return out
+
+
+def load_themes_cached(pro, max_themes: int = 40,
+                       segs: tuple[str, ...] | None = None,
+                       min_m: int = 20, max_m: int = 200,
+                       tag: str = "") -> dict[str, set]:
+    """板块 → 主板非ST成分股集合（磁盘缓存，避免每次回测重打 40 次接口）。
+
+    `segs` / `min_m` / `max_m` / `tag`：2026-10-22 新增，用于 A/B 验证题材粒度。
+    `tag` 非空时缓存文件名加后缀（`portfolio_themes_40_<tag>.pkl`），避免覆盖主口径缓存。
+    """
+    _suf = f"_{tag}" if tag else ""
+    f = CACHE_DIR / f"portfolio_themes_{max_themes}{_suf}.pkl"
     if f.exists():
         try:
             with f.open("rb") as fh:
@@ -201,7 +280,8 @@ def load_themes_cached(pro, max_themes: int = 40) -> dict[str, set]:
             # ★ P1-2：缓存损坏不再静默（否则会莫名其妙重打 40 次接口）。
             print(f"[pf] 板块缓存损坏（按未命中处理）{f.name}: "
                   f"{type(e).__name__}: {str(e)[:80]}", file=sys.stderr)
-    themes = TX.pick_themes(pro, max_themes=max_themes)
+    themes = TX.pick_themes(pro, min_members=min_m, max_members=max_m,
+                            max_themes=max_themes, segs=segs)
     mcache: dict[str, set] = {}
     out: dict[str, set] = {}
     for code, name, _n in themes:

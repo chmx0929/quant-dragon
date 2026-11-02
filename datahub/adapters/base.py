@@ -21,6 +21,7 @@ class ChannelStatus:
     checked_at: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
 
     def to_dict(self) -> dict:
+        """转成纯 dict（`asdict` 深拷贝），用于 JSON 落盘与报告渲染。"""
         return asdict(self)
 
 
@@ -41,6 +42,7 @@ class Record:
     extra: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
+        """转成纯 dict（`asdict` 深拷贝）—— 落盘/去重/统计都吃这个结构。"""
         return asdict(self)
 
 
@@ -57,6 +59,11 @@ class BaseAdapter:
 
     # ---------------- 体检 ----------------
     def probe(self) -> list[ChannelStatus]:
+        """体检本通道，每个「通道 × 能力」返回一条 `ChannelStatus`（子类必须实现）。
+
+        ★ 判「可用」不能只看返回 ok：必须带**样例条数**（sample_count > 0）。
+          MCP 侧存在「授权正常、ok:true，但业务返回 200103/空表」的情况（README 纪律 7）。
+        """
         raise NotImplementedError
 
     # ---------------- 能力接口（有则实现） ----------------

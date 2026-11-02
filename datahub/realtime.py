@@ -108,6 +108,7 @@ MOMENT_CN = {
 
 
 def _to_f(x, d: float = 0.0) -> float:
+    """宽松转 float：腾讯字段是字符串，空串/`--`/缺失一律落到默认值 `d`（不抛异常）。"""
     try:
         return float(x)
     except (TypeError, ValueError):
@@ -246,6 +247,7 @@ class _State:
     """一次运行的实时快照 + 派生数据（进程级单例）。"""
 
     def __init__(self) -> None:
+        """初始化空状态；`enable()` 会填 names/prev_boards 并抓第一轮快照。"""
         self.enabled = False
         self.today = ""
         self.prev_day = ""
@@ -265,9 +267,15 @@ class _State:
 
     # ---- 快照读写
     def fresh(self) -> bool:
+        """快照是否仍在 TTL 内（60s）—— 命中就不再打腾讯接口，一次运行只抓一轮。"""
         return bool(self.quotes) and (time.time() - self.fetched_at) < TTL
 
     def ensure(self) -> None:
+        """确保有新鲜快照；过期则按**确定性顺序**重抓，并把失败数/行情时间记进状态。
+
+        ★ 代码按 `sorted()` 排序而不是按 dict 顺序：请求分批边界必须可复现，
+          否则两次运行的「哪些票落在同一批」会变，失败票集合也随之抖动。
+        """
         if self.fresh():
             return
         codes = sorted(self.names)                 # 确定性顺序（唯一 tiebreak）
@@ -285,10 +293,19 @@ class _State:
               f"耗时 {time.time() - t0:.1f}s，行情时间 {qts or '—'}", file=sys.stderr)
 
     def name_of(self, code: str) -> str:
+        """股票名称：优先 `stock_basic` 的表（含 ST 前缀），其次快照里的名称字段。
+
+        ★ ST 判定依赖这个名称，取不到就会把 ST 票当普通票 ⇒ 涨停口径偏松。
+        """
         q = self.quotes.get(code) or {}
         return self.names.get(code) or str(q.get("name") or "")
 
     def members_of(self, ths_code: str) -> list[str]:
+        """某同花顺指数的成分股（按指数缓存；取数失败记空列表并打 stderr）。
+
+        ★ 失败缓存同样写进 `self.members`：宁可本轮该指数没有合成 bar，
+          也不要每次调用都重试一遍拖慢整轮。
+        """
         if ths_code not in self.members:
             try:
                 df = self._base.ths_member(ts_code=ths_code)
@@ -301,6 +318,7 @@ class _State:
 
     # ---- 合成
     def bars(self) -> list[dict]:
+        """全市场当日合成 bar 列表（按 ts_code 升序，确定性输出）。"""
         self.ensure()
         return [build_bar(c, q, self.today, self.name_of(c))
                 for c, q in sorted(self.quotes.items())]
@@ -367,6 +385,11 @@ class _State:
                 "pct_change": round(mean, 4), "vol": vol, "amount": vol}
 
     def info(self) -> dict:
+        """叠加层状态快照（`info()` 对外暴露的内容）。
+
+        `intercepted` 记录**本轮实际被合成数据顶替**的次数 —— 收盘后它应当为 0，
+        否则说明官方数据还没发布、报告用的是合成值。
+        """
         return {
             "enabled": self.enabled, "reason": self.reason,
             "trade_date": self.today, "prev_date": self.prev_day,
@@ -385,9 +408,11 @@ class _Overlay:
     """安装到 `rate_limit` 的覆盖层：为每个 base 缓存一个代理。"""
 
     def __init__(self, st: _State) -> None:
+        """只持有状态引用；代理对象按 base 缓存（见 `attach`）。"""
         self.st = st
 
     def attach(self, base):
+        """给 `rate_limit` 的裸 pro 套上实时代理；base 变了才重建（幂等）。"""
         if self.st._proxy is None or self.st._base is not base:
             self.st._base = base
             self.st._proxy = _RealtimePro(base, self.st)
@@ -403,14 +428,20 @@ class _RealtimePro:
     _PATCHED = ("daily", "daily_basic", "limit_list_d", "ths_daily")
 
     def __init__(self, base, st: _State) -> None:
+        """`base` = 已限流的裸 pro（保证限流/缓存照常），`st` = 本轮快照状态。"""
         self._base = base
         self._st = st
 
     def __getattr__(self, name: str):
+        """未拦截的方法（`trade_cal` / `stock_basic` / `ths_member` …）原样透传。"""
         return getattr(self._base, name)
 
     # ---- daily
     def daily(self, *args, **kwargs):
+        """官方 `daily` 无当日数据时，用快照合成全市场当日 bar 顶替。
+
+        ★ 只在 `trade_date == 今日` 且官方**返回空**时动手 ⇒ 收盘后官方一发布即退场。
+        """
         df = self._base.daily(*args, **kwargs)
         td = str(kwargs.get("trade_date") or "")
         if td and td == self._st.today and (df is None or not len(df)):
@@ -420,6 +451,11 @@ class _RealtimePro:
 
     # ---- daily_basic
     def daily_basic(self, *args, **kwargs):
+        """同 `daily`：仅当官方当日为空时，用快照合成估值/换手/市值行。
+
+        ★ `circ_mv` / `total_mv` 换算成**万元**（腾讯给的是亿元 ×1e4），
+          与 tushare `daily_basic` 口径一致；换手率、量比直接用快照值。
+        """
         df = self._base.daily_basic(*args, **kwargs)
         td = str(kwargs.get("trade_date") or "")
         if td and td == self._st.today and (df is None or not len(df)):
@@ -429,6 +465,12 @@ class _RealtimePro:
 
     # ---- limit_list_d
     def limit_list_d(self, *args, **kwargs):
+        """官方当日涨停名单为空时，用快照推算 U/Z/D（口径见模块 docstring）。
+
+        ★ `limit_type` 会被遵守（`U` 只返回封板、`Z` 炸板、`D` 跌停），
+          否则调用方按 `limit_type` 过滤的语义会静默改变。
+        ★ 连板高度 = 上一交易日官方 `limit_times` + 1；拿不到上一日就按首板（1）计。
+        """
         df = self._base.limit_list_d(*args, **kwargs)
         td = str(kwargs.get("trade_date") or "")
         if td and td == self._st.today and (df is None or not len(df)):
@@ -446,6 +488,14 @@ class _RealtimePro:
 
     # ---- ths_daily
     def ths_daily(self, *args, **kwargs):
+        """官方板块指数没有当日行时，用**成分股实时涨跌等权**合成当日 bar 追加到尾部。
+
+        ★ 只处理 `ts_code` 与 `end_date` 都给了、且 `end_date >= 今日` 的调用；
+          官方已有当日行则原样返回（不追加、不改写）。
+        ★ 合成 bar 的 `close = 上一交易日收盘 × (1 + 成分股等权涨幅)`，
+          `pct_change` 就是等权涨幅 —— 这是**退化口径**，不是指数编制口径，
+          只用于「题材今天在发酵/退潮」的方向判断。
+        """
         df = self._base.ths_daily(*args, **kwargs)
         end = str(kwargs.get("end_date") or "")
         code = str(kwargs.get("ts_code") or "")
@@ -483,6 +533,7 @@ def _base_pro():
 
 
 def today_str(now: datetime | None = None) -> str:
+    """上海时区的「今天」YYYYMMDD（时区可注入，便于测试固定时钟）。"""
     cur = now or datetime.now(SHANGHAI)
     if cur.tzinfo is None:
         cur = cur.replace(tzinfo=SHANGHAI)
@@ -490,6 +541,11 @@ def today_str(now: datetime | None = None) -> str:
 
 
 def is_trading_day(pro, date: str) -> bool:
+    """该日是否交易日（`trade_cal.is_open == 1`）。
+
+    ★ 取不到日历时返回 **False**（fail-closed）：宁可当非交易日不启用叠加层，
+      也不要拿实时快照去顶一个本该没有行情的日子（周末/节假日）。
+    """
     try:
         cal = pro.trade_cal(exchange="SSE", start_date=date, end_date=date)
         return bool(len(cal) and int(cal.iloc[0]["is_open"]) == 1)
@@ -498,6 +554,17 @@ def is_trading_day(pro, date: str) -> bool:
 
 
 def prev_trading_day(pro, date: str, lookback: int = 40) -> str:
+    """`date` 之前**最近一个**交易日（严格早于 `date`）；取不到返回空串。
+
+    ★ 用于取「上一交易日官方涨停名单」推连板高度。返回空 ⇒ 调用方须按首板计，
+      不能让连板高度变成 0 或负数。
+
+    ⚠️ **语义是「严格早于」**：`date` 本身若是交易日，返回的是再往前一个。
+      因此**不能**用它回答「最近一个已经收盘的交易日是谁」——那要用
+      `latest_completed_trading_day()`（见下）。2026-10-24（周六）实测踩坑：
+      `prev_trading_day(pro, "20261024")` 给 20261022（周四），而正确答案是
+      20261023（周五）。
+    """
     d0 = datetime.strptime(date, "%Y%m%d")
     start = (d0 - timedelta(days=lookback)).strftime("%Y%m%d")
     try:
@@ -507,6 +574,27 @@ def prev_trading_day(pro, date: str, lookback: int = 40) -> str:
     except Exception:  # noqa: BLE001
         return ""
     return opens[-2] if len(opens) >= 2 else (opens[-1] if opens else "")
+
+
+def latest_completed_trading_day(pro, date: str, lookback: int = 40) -> str:
+    """`date` **当天或之前**最近的交易日（含当天）；取不到返回空串。
+
+    与 `prev_trading_day()` 的唯一区别：本函数**包含** `date` 自身。
+
+    ★ 两者的分工必须分清，混用会退错一天（2026-10-24 周六 00:05 实盘实测）：
+      - `date` 是交易日（如周二盘前）→ 想知道「昨天」⇒ 用 `prev_trading_day`（T-1）；
+      - `date` **不是**交易日（周末/节假日）→ 想知道「最近一个已收盘的交易日」
+        ⇒ 必须用本函数。此时 `prev_trading_day` 会跳过周五、直接给周四。
+    """
+    d0 = datetime.strptime(date, "%Y%m%d")
+    start = (d0 - timedelta(days=lookback)).strftime("%Y%m%d")
+    try:
+        cal = pro.trade_cal(exchange="SSE", start_date=start, end_date=date)
+        opens = sorted(str(x) for x in cal[cal["is_open"] == 1]["cal_date"]
+                       if str(x) <= date)
+    except Exception:  # noqa: BLE001
+        return ""
+    return opens[-1] if opens else ""
 
 
 def enable(codes: list[str] | None = None, *, now: datetime | None = None,
@@ -590,18 +678,30 @@ def disable() -> None:
 
 
 def is_active() -> bool:
+    """叠加层是否真的在生效（已启用 **且** 已拿到快照）。
+
+    ★ 必须同时判 `quotes`：`enabled=True` 但快照为空时，下游会拿到空 DataFrame，
+      看起来像「今天全市场没数据」而不是「叠加层没抓成功」。
+    """
     return bool(_STATE is not None and _STATE.enabled and _STATE.quotes)
 
 
 def today() -> str:
+    """叠加层目标交易日 YYYYMMDD；未启用返回空串（调用方据此判「不是当日」）。"""
     return _STATE.today if _STATE else ""
 
 
 def state() -> _State | None:
+    """当前状态单例（未启用为 None）。供自检/报告读取 `info()`/`bars()`。"""
     return _STATE
 
 
 def info() -> dict:
+    """叠加层状态摘要；未启用时返回 `{"enabled": False, "reason": "未启用"}`。
+
+    ★ 形状与启用时**不同**（缺 trade_date/n_quotes 等键）⇒ 调用方必须用
+      `.get()` 取值，不能直接下标。
+    """
     return _STATE.info() if _STATE else {"enabled": False, "reason": "未启用"}
 
 

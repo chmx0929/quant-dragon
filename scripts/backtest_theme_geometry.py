@@ -50,7 +50,10 @@ import scripts.backtest_orderflow as OF        # noqa: E402
 import scripts.backtest_plan_portfolio as PP   # noqa: E402
 from config.settings import MAIN_BOARD_PREFIX, resolve_trade_date  # noqa: E402
 
-#: 定稿几何（纪律 17：参数化默认值即定稿值；本脚本只读，不改几何）
+#: ★ 2026-11-02 审计：这是**历史研究口径 6×ATR**，不是线上口径
+#:   （线上 `quant/screen/levels.STOP_ATR_MULT = 12.0`，属灾难刹车）。
+#:   本脚本产出的历史报告全部按 6.0 计算，**不可与线上/计划书的止损宽度直接比较**。
+#:   未改数值是有意的：改值会静默改写已发布研究的历史数字，须另开一次带 A/B 对照的复跑。
 TP_MULT, STOP_MULT, PER_THEME, MAX_POS, MIN_LIMIT = 6.0, 6.0, 1, 20, 3
 
 #: 与池 A / 池 C 一致的成分过滤：主板成分 >= 10 只才进池

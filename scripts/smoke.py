@@ -179,6 +179,7 @@ def run(date: str) -> None:
     chk("★不可买题材的候选全部被丢弃（无泄漏）",
         nb_codes <= dd_codes, f"泄漏 {sorted(nb_codes - dd_codes)[:5]}")
     chk("订单票不重复", len({r["ts_code"] for r in rows}) == len(rows), f"{len(rows)} 条")
+    # ★ 2026-10-26 撤销「多题材优先」，排序回到纯止损距离（README §25.10）。
     chk("★订单按 (risk_pct, ts_code) 确定性升序",
         rows == sorted(rows, key=lambda x: (x.get("risk_pct"), x.get("ts_code"))), "")
     chk("★清单规模与并发上限对齐（见下方 budget 断言）",
@@ -274,6 +275,19 @@ def main() -> int:
             print("[smoke] reports/ 下没有 theme_pick_*.json", file=sys.stderr)
             return 1
         date = cands[-1]
+        # ★ 2026-10-26（盘中实测）：`pick` 的 `as_of` 在盘中 = **今天**，
+        #   而 `build_playbook` 用的是「最近已完成交易日」（今天还没收盘，计划书
+        #   必须基于完整收盘数据）⇒ `playbook_<今天>.json` **本来就不存在**。
+        #   这不是缺陷，是盘中必然的产物日期错配；若照旧取最大日期，会误报
+        #   「存在 playbook_<今天> 失败」并把整轮断言在 2 项内中断。
+        #   ⇒ 退到「theme_pick 与 playbook 都齐全的最近日期」再校验。
+        _paired = [s for s in cands
+                   if (REPORT_DIR / f"playbook_{s}.json").exists()]
+        if _paired and date not in _paired:
+            print(f"[smoke] 注意：{date} 无配套 playbook"
+                  f"（盘中 pick 用今天、计划书基于最近已完成交易日）"
+                  f"⇒ 本次校验改用配对齐全的 {_paired[-1]}")
+            date = _paired[-1]
     print(f"[smoke] 端到端冒烟：{date}\n")
 
     run(date)

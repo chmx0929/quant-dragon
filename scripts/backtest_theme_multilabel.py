@@ -53,7 +53,10 @@ import scripts.backtest_theme_source as TS     # noqa: E402
 from config.settings import resolve_trade_date  # noqa: E402
 from quant.backtest import cache as BC         # noqa: E402
 
-#: 定稿几何（纪律 17：参数化默认值即定稿值；此处只读，不改）
+#: ★ 2026-11-02 审计：这是**历史研究口径 6×ATR**，不是线上口径
+#:   （线上 `quant/screen/levels.STOP_ATR_MULT = 12.0`，属灾难刹车）。
+#:   本脚本产出的历史报告全部按 6.0 计算，**不可与线上/计划书的止损宽度直接比较**。
+#:   未改数值是有意的：改值会静默改写已发布研究的历史数字，须另开一次带 A/B 对照的复跑。
 TP_MULT, STOP_MULT, PER_THEME, MAX_POS, MIN_LIMIT = 6.0, 6.0, 1, 20, 3
 
 POOL_LABELS = ("S_single", "M_multi")

@@ -71,6 +71,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -80,14 +81,17 @@ sys.path.insert(0, str(ROOT))
 from config.settings import LIMIT_UP_DIR, NEWS_DIR, REPORT_DIR, DATA_DIR  # noqa: E402
 from datahub import realtime  # noqa: E402
 from engine.theme_pick import (  # noqa: E402
-    _canon, expand_ladder_themes, run as pick_run,
+    _canon, expand_ladder_themes, run as pick_run, split_theme_names,
 )
 
 LIVE_DIR = DATA_DIR / "live"
 SHANGHAI = timezone(timedelta(hours=8))
 
 #: 允许的题材数上限（消息题材 + 梯队题材合并后）
-MAX_THEMES = 12
+#  ★ 2026-11-02 审计 B1：原名 MAX_THEMES 与 datahub/llm_classify.py 的同名常量语义不同
+#    （那边是"每条舆情保留几个题材"=3，这边是"一轮选股最多几个题材"=12），
+#    同名不同义会让「改了不生效」的排查指向错误的文件。
+MAX_THEMES_PER_PICK = 12
 
 CAVEATS = [
     "本产物是**风险预算**，不是收益预测：买区/止损/止盈均由技术位 + ATR 算出，"
@@ -120,7 +124,13 @@ def resolve_context(now: datetime | None = None, pro=None) -> dict:
     prev = realtime.prev_trading_day(pro, today)
 
     if not trading:
-        return {"as_of": prev, "regime": "non_trading", "trading_day": False,
+        # ★ 非交易日（周末 / 节假日）：as_of = **含今天在内的**最近交易日。
+        #   不能用上面的 `prev`：`prev_trading_day()` 语义是「严格早于今天」，
+        #   在非交易日的今天上取 [-2] 会**多退一天** —— 2026-10-24（周六 00:05）
+        #   实测：`prev` 给 20261022（周四），正确答案是 20261023（周五），
+        #   于是整条链路用隔天数据出结论、产物文件名也跟着错位。
+        completed = realtime.latest_completed_trading_day(pro, today) or prev
+        return {"as_of": completed, "regime": "non_trading", "trading_day": False,
                 "moment": moment, "today": today, "overlay": False}
     if moment in realtime.OVERLAY_MOMENTS:
         return {"as_of": today, "regime": moment, "trading_day": True,
@@ -131,6 +141,70 @@ def resolve_context(now: datetime | None = None, pro=None) -> dict:
     # preopen
     return {"as_of": prev, "regime": moment, "trading_day": True,
             "moment": moment, "today": today, "overlay": False}
+
+
+# ★★ 2026-10-21：题材指数日线的「新鲜度探针」。
+#   为什么需要它（用户当天实测踩到）：`market_moment` 是**纯钟点判据**，16:30 后即判 `closed`、
+#   走官方口径；但 `ths_daily`（题材指数）通常 **19~20 点**才更新，`limit_list_d` 更晚。
+#   于是收盘后（如 17:04）直接跑 CLI，题材阶段**全部判不出** ⇒ 整条链路 fail-closed ⇒
+#   静默给出「0 推荐」，而用户会误读成「今天没好票」。
+#   实测证据（20261021 17:04）：`daily` 5568 条已更新、`ths_daily` 最新仅 20261020、
+#   `limit_list_d` 当日 0 条 ⇒ 必须显式提示，而不是沉默。
+# ★ 探针代码必须**实测有效**：885001.TI 在本账户下取不到数据（2026-10-21 实测），
+#   所以改成「多候选依次尝试，取第一个能取到的」。用宽基/大概念指数，避免冷门指数当天无数据。
+#
+# ⚠⚠ **已知缺陷：单探针会误报「全部未更新」**（2026-10-21 20:28 实测，务必按此读结论）
+#   `ths_daily` 是**按指数分批更新**的，同一时刻可能只有一部分指数到当日。实测当晚：
+#     已更新 → 885572 水利 / 886085 AI眼镜 / 881121 半导体 / 881157 证券 / 881153 房地产 / 885431 新能源车
+#     未更新 → 885517 机器人概念 / 886108 AI应用 / 885543 家用电器
+#   而本函数取「第一个能取到的探针」就停 ⇒ 恰好撞上未更新的 885517
+#   ⇒ 输出「题材指数日线未更新、本次结果大概率为 0 推荐」，**但实际跑出 5 只推荐**。
+#   ⇒ 因此本函数的告警只能读作「**可能有题材被剔**」，**不能**读作「今天没好票」。
+#   ⇒ 判「能否开跑」必须以**实际推荐数**为准；若要做硬闸门，须按题材实际用到的指数逐个判
+#     （或改成多探针取最新值的**最大值**），不要把本函数的 ok 当全局可用性。
+INDEX_PROBES = ("885517.TI", "881121.TI", "885431.TI")
+
+
+def check_index_freshness(as_of: str, pro=None) -> dict:
+    """检查 `as_of` 当日的题材指数日线是否已更新。
+
+    返回 `{"ok": bool, "latest": str|None, "as_of": str, "probe": str, "note": str}`。
+    ⚠️ **探针本身失败时按 `ok=True` 处理**（宁可漏报，不可把数据源抖动误判成「未更新」
+    而误导用户放弃当次运行）。
+    """
+    day = re.sub(r"\D", "", str(as_of))[:8]
+    out = {"ok": True, "latest": None, "as_of": day,
+           "probe": None, "note": ""}
+    if len(day) != 8:
+        out["note"] = f"日期格式异常（{as_of}），跳过新鲜度检查"
+        return out
+    try:
+        import datahub.rate_limit as _rl
+        _pro = pro if pro is not None else _rl.get_pro()
+        start = (datetime.strptime(day, "%Y%m%d")
+                 - timedelta(days=10)).strftime("%Y%m%d")
+        latest, probe = None, None
+        for _code in INDEX_PROBES:
+            try:
+                df = _pro.ths_daily(ts_code=_code, start_date=start, end_date=day)
+            except Exception:  # noqa: BLE001
+                continue
+            if df is not None and len(df):
+                latest, probe = max(str(x) for x in df["trade_date"]), _code
+                break
+        out["probe"] = probe
+        if latest is None:
+            out.update(ok=True, note="所有探针均无数据（按通过处理）")
+            return out
+        out["latest"] = latest
+        out["ok"] = (latest == day)
+        if not out["ok"]:
+            out["note"] = (f"题材指数日线未更新（最新 {latest} < {day}）"
+                           f"⇒ 阶段判定会 fail-closed")
+        return out
+    except Exception as e:  # noqa: BLE001
+        out["note"] = f"新鲜度探针失败（按通过处理）: {type(e).__name__}"
+        return out
 
 
 def latest_ladder_date(as_of: str) -> str:
@@ -157,6 +231,7 @@ def latest_news_date(as_of: str) -> str:
 
 
 def _days_between(a: str, b: str) -> int:
+    """两个 8 位日期相隔的天数；任一不可解析返回 **-1**（不是 0，0 会被当成「同一天」）."""
     try:
         return (datetime.strptime(b, "%Y%m%d") - datetime.strptime(a, "%Y%m%d")).days
     except ValueError:
@@ -179,8 +254,9 @@ def has_news(date: str) -> bool:
 
 
 def ensure_today_news(as_of: str, *, now: datetime | None = None,
-                      fetch: bool = True) -> dict:
-    """确保 `as_of` **当日**的舆情文件存在。只在 `as_of == 今天` 时才可能动手。
+                      fetch: bool = True, refresh: bool = False,
+                      min_interval_min: int = 10) -> dict:
+    """确保 `as_of` **当日**的舆情文件存在；`refresh=True` 时**当日已存在也做增量刷新**。
 
     ★ 为什么需要它（2026-10-14 实测暴露的真问题）：
       `resolve_themes()` 的注释假设「当日舆情是有的」，但**每日 09:00 的定时任务跑的是
@@ -189,24 +265,59 @@ def ensure_today_news(as_of: str, *, now: datetime | None = None,
       而用户看到的字眼是「最新舆情」。⇒ 这里显式补齐，并把「补抓 / 仍缺失」的事实
       **一路带到产物（`news_fetch`）与推送正文**，不再静默。
 
+    ★★ 2026-10-17 新增 `refresh`（R8 会诊 P0-Track2 落地）：
+      原实现只要当日文件存在就 `mode="already"` 直接返回 ⇒ **盘中重跑永不刷新**，
+      同一天 10:48/11:04/14:32 三轮跑的是**第一次抓到的同一份舆情**（2026-10-16 实测：
+      三轮 `news_matched_rows` 全是 0，靠人工跑 pipeline 才拿到 2650 行）。
+      现在允许**增量刷新**：走 `quant.news.pipeline` 的 `frozen_append_lines`
+      （**同日追加去重、跨日拒绝**）⇒ 只增加新 `dedup_key`，**不改写任何历史行**。
+
+    ⚠️ **隔离边界（R8 硬约束）**：刷新只改变「进 `resolve_themes()` 的新闻输入」，
+      **不触碰任何几何参数**（ATR 倍数 / 买区上下沿 / 风险预算 / 止损止盈全在 `levels.py`，此处不引用）。
+      因此「刷新导致清单变化」只可能来自题材池变化，不可能来自价位口径变化。
+
     ⚠️ **不碰历史**：`as_of != today` ⇒ 直接返回、绝不抓取（历史回跑必须可复现）。
-    ⚠️ 只补「当日」；**不改写任何已存在的舆情文件**（增量合并与冻结由 pipeline 负责）。
+    ⚠️ 间隔保护：同一份文件在 `min_interval_min` 分钟内刚刷新过 ⇒ 不重复联网（限流代价）。
     """
     today = realtime.today_str(now)
     out = {"date": str(as_of), "today": today, "needed": False, "fetched": False,
-           "ok": True, "mode": "skip", "detail": ""}
+           "ok": True, "mode": "skip", "detail": "",
+           "before": -1, "after": -1, "appended": -1, "refreshed_at": None}
     if str(as_of) != today:
         out["detail"] = f"非当日（as_of={as_of} ≠ today={today}）⇒ 不抓取"
         return out
-    if has_news(str(as_of)):
-        out.update(mode="already", detail="当日舆情已就位")
-        return out
 
-    out["needed"] = True
-    if not fetch:
-        out.update(mode="disabled", ok=False,
-                   detail="当日舆情缺失，但已禁用自动补抓（--no-fetch-news）")
-        return out
+    # ★ 2026-10-21 修：`cur` 只在「当日文件已存在」分支赋值，
+    #   当日缺失时会走到后面 `if cur is not None` 抛 UnboundLocalError。
+    #   盘前调用原本因 `as_of != today` 提前 return 才没暴露。
+    cur: Path | None = None
+
+    # ★ 存在性判据**必须**走 `has_news()`（它是 selftest 的 mock 注入点；
+    #   改用 `_news_file()` 会让测试绕开 mock 直接联网抓取 —— 2026-10-17 实测踩坑）。
+    if has_news(str(as_of)):
+        cur = _news_file(str(as_of))
+        out["before"] = out["after"] = _count_lines(cur)
+        if not refresh:
+            out.update(mode="already", detail="当日舆情已就位")
+            return out
+        if not fetch:
+            out.update(mode="already", detail="当日舆情已就位（已禁用刷新）")
+            return out
+        try:
+            age_min = (time.time() - cur.stat().st_mtime) / 60.0
+        except OSError:
+            age_min = None
+        if age_min is not None and age_min < min_interval_min:
+            out.update(mode="already",
+                       detail=f"当日舆情 {age_min:.0f} 分钟前刚刷新（< {min_interval_min} 分钟，"
+                              f"不重复联网）")
+            return out
+    else:
+        out["needed"] = True
+        if not fetch:
+            out.update(mode="disabled", ok=False,
+                       detail="当日舆情缺失，但已禁用自动补抓（--no-fetch-news）")
+            return out
 
     cmd = [sys.executable, "-m", "quant.news.pipeline",
            "--mode", "live", "--date", str(as_of)]
@@ -217,8 +328,18 @@ def ensure_today_news(as_of: str, *, now: datetime | None = None,
         out.update(mode="error", ok=False,
                    detail=f"补抓异常 {type(e).__name__}: {str(e)[:80]}")
         return out
-    if has_news(str(as_of)):
-        out.update(mode="fetched", fetched=True, ok=True, detail="当日舆情已自动补抓")
+    after = _news_file(str(as_of))
+    out["after"] = _count_lines(after)
+    if after is not None:
+        if out["before"] >= 0 and out["after"] >= 0:
+            out["appended"] = out["after"] - out["before"]
+        stamp = datetime.now(SHANGHAI).isoformat(timespec="seconds")
+        if cur is not None:
+            out.update(mode="refreshed", fetched=True, ok=True, refreshed_at=stamp,
+                       detail=f"当日舆情已增量刷新（{out['before']} → {out['after']} 行）")
+        else:
+            out.update(mode="fetched", fetched=True, ok=True, refreshed_at=stamp,
+                       detail="当日舆情已自动补抓")
     else:
         out.update(mode="failed", fetched=False, ok=False,
                    detail=f"补抓未产出文件（退出码 {r.returncode}）"
@@ -226,10 +347,34 @@ def ensure_today_news(as_of: str, *, now: datetime | None = None,
     return out
 
 
+def _news_file(date: str) -> Path | None:
+    """某日舆情文件（先 ISO 后 8 位）；不存在返回 None。"""
+    for p in news_paths(date):
+        if p.exists():
+            return p
+    return None
+
+
+def _count_lines(p: Path | None) -> int:
+    """文件行数。取不到返回 **-1**（不用 0 冒充 —— 「缺失 vs 取 0」必须可分）。"""
+    if p is None:
+        return -1
+    try:
+        with p.open("rb") as fh:
+            return sum(1 for _ in fh)
+    except Exception:  # noqa: BLE001
+        return -1
+
+
 # ---------------------------------------------------------------- 题材发现
 
 
 def read_ladders(date: str) -> list[dict]:
+    """读 `data/limit_up/ladder_<date>.json` 的 `ladders` 段；文件缺失/损坏返回 `[]`。
+
+    ★ 盘中当日梯队文件还没生成 ⇒ 返回空是**正常**，调用方须自行回退到实时推算
+      （见 `_ladder_overview`），不能把空当成「今天没有涨停」。
+    """
     p = LIMIT_UP_DIR / f"ladder_{date}.json"
     if not p.exists():
         return []
@@ -240,7 +385,9 @@ def read_ladders(date: str) -> list[dict]:
 
 
 def resolve_themes(as_of: str, *, ladder_top: int = 5, news_top: int = 5,
-                   verify_news: bool = True) -> tuple[list[str], dict]:
+                   verify_news: bool = True,
+                   llm_judge: bool = False,
+                   extra_news_date: str | None = None) -> tuple[list[str], dict]:
     """解析本次要处理的题材清单（**消息优先，梯队补充**），并标注来源与确认路径。
 
     与 `engine.theme_pick.resolve_themes` 的差别只有一个：两个来源各自允许
@@ -252,6 +399,17 @@ def resolve_themes(as_of: str, *, ladder_top: int = 5, news_top: int = 5,
 
     ld_date = latest_ladder_date(as_of)
     nw_date = latest_news_date(as_of)
+    # ★★ 2026-10-21（用户要求「每次执行都拉最新舆情」）：
+    #   盘前跑的 `as_of` 是**前一交易日**（今天还没收盘），但舆情可以有**今天早上**的。
+    #   原先只读 `latest_news_date(as_of)` ⇒ 今早的政策消息**永远用不上**，
+    #   而自动化偏偏已经把今日舆情抓下来了（落盘 `news_<today>.jsonl`）—— 抓了白抓。
+    #   现在把「as_of 那天的」与「今日增量」**合并**（count/strong 相加、samples 拼接），
+    #   而不是替换：今早的消息往往只有几条，直接替换会把题材池砍掉。
+    #   ⚠️ 仍然**不碰任何价位几何** —— 只改"处理哪些题材"，不改买区/止损/止盈。
+    _dates: list[str] = []
+    for _d in (nw_date, extra_news_date):
+        if _d and str(_d) not in _dates:
+            _dates.append(str(_d))
 
     ld_themes = [_canon(t) for t in
                  expand_ladder_themes(read_ladders(ld_date), top=ladder_top,
@@ -259,14 +417,116 @@ def resolve_themes(as_of: str, *, ladder_top: int = 5, news_top: int = 5,
     _seen: set[str] = set()
     ld_themes = [t for t in ld_themes if not (t in _seen or _seen.add(t))]
 
+    # ★ 2026-10-19（用户指示「标注来源和逻辑」）：记录每个题材**首次出现的梯队组序**，
+    #   供推送「题材来源与逻辑」表做可审计标注。**纯展示用，不参与任何判定**。
+    _grp: dict[str, tuple[int, str]] = {}
+    for _gi, _g in enumerate(read_ladders(ld_date) if ld_date else []):
+        for _nm in split_theme_names(_g.get("theme") or ""):
+            _nm = _canon(_nm)
+            if _nm and _nm not in _grp:
+                _grp[_nm] = (_gi, str(_g.get("theme") or ""))
+
     nm: dict = {}
-    if nw_date:
+    # ★ LLM 缓存（跨日合并，同一新闻只调一次 LLM，省 token）
+    _llm_cache: dict = {}
+    for _d in _dates:
         try:
-            nm = build_news_map(nw_date, verify=verify_news)
+            _one = build_news_map(_d, verify=verify_news, llm_judge=llm_judge,
+                                  llm_cache=_llm_cache)
         except Exception as e:  # noqa: BLE001
-            print(f"[pick] ⚠ 舆情映射失败（{type(e).__name__}: {str(e)[:60]}）"
-                  f"—— 本次仅用涨停梯队题材", file=sys.stderr)
-            nm = {}
+            print(f"[pick] ⚠ 舆情映射失败（{_d}: {type(e).__name__}: {str(e)[:60]}）"
+                  f"—— 跳过该日", file=sys.stderr)
+            continue
+        if not nm:
+            nm = _one
+            continue
+        # 合并：同题材计数相加、强信号相加、取最大分、样本拼接
+        _th = nm.setdefault("themes", {})
+        for _t, _v in (_one.get("themes") or {}).items():
+            if _t not in _th:
+                _th[_t] = dict(_v)
+                continue
+            _g = _th[_t]
+            _g["count"] = int(_g.get("count") or 0) + int(_v.get("count") or 0)
+            _g["strong"] = int(_g.get("strong") or 0) + int(_v.get("strong") or 0)
+            _g["max_score"] = max(float(_g.get("max_score") or 0),
+                                  float(_v.get("max_score") or 0))
+            _smp = list(_g.get("samples") or []) + list(_v.get("samples") or [])
+            _g["samples"] = _smp[:8]
+        nm["news_file_rows"] = int(nm.get("news_file_rows") or 0) + int(
+            _one.get("news_file_rows") or 0)
+        nm["matched_rows"] = int(nm.get("matched_rows") or 0) + int(
+            _one.get("matched_rows") or 0)
+        nm["all_themes"] = sorted(nm.get("themes", {}).keys())
+        nm["strong_themes"] = [t for t, d in nm["themes"].items()
+                               if int(d.get("strong") or 0) > 0]
+        nm.setdefault("unresolved", []).extend(_one.get("unresolved") or [])
+        # ★ 方案 C：LLM 兜底发现（跨日合并，只展示、未回测）
+        nm.setdefault("llm_discovered", []).extend(_one.get("llm_discovered") or [])
+        # ★ 交叉验证（跨日合并，只提示）
+        nm.setdefault("llm_crosscheck", []).extend(_one.get("llm_crosscheck") or [])
+    if _dates:
+        nm.setdefault("dates_merged", _dates)
+
+    # ★★ 2026-11-02（方案 B，用户定稿）：**LLM 分类直接进题材池**，替代关键词判定。
+    #   用户原话：「LLM 参与选股替代用关键词吧，相比于能不能回测，我更在意分的对不对，
+    #   分错了误导。」实测关键词当天 4 条分歧错 3 条（燃气轮机→保险、半导体→元宇宙、
+    #   小米汽车→保险），LLM 全部判对。
+    #
+    #   落地三约束：
+    #     1. 置信度 ≥0.50 进池、≥0.70 记 strong
+    #     2. **题材名必须能映射到同花顺指数**（概念 N + 行业 I），映射不上直接丢弃并记 diag
+    #        —— 否则「有题材、零成分股」（实测 燃气轮机/具身智能 在 395 个概念指数里都不存在）
+    #     3. 环境变量 `LLM_CLASSIFY=0` 可关闭（排查时用）
+    #
+    #   失败/超时 ⇒ 只用关键词结果（不打断主流程）。
+    if str(__import__("os").environ.get("LLM_CLASSIFY", "1")) != "0" and _dates:
+        try:
+            from datahub import llm_classify as _LC
+            _added: dict[str, dict] = {}
+            _diags: list[dict] = []
+            for _d in _dates:
+                _th, _dg = _LC.enrich_news(_d)
+                _diags.append(_dg)
+                for _k, _v in (_th or {}).items():
+                    _c = _added.setdefault(_k, {"count": 0, "strong": 0,
+                                                "samples": [], "source": "llm"})
+                    _c["count"] += int(_v.get("count") or 0)
+                    _c["strong"] += int(_v.get("strong") or 0)
+                    for _sm in (_v.get("samples") or [])[:3]:
+                        if _sm not in _c["samples"] and len(_c["samples"]) < 3:
+                            _c["samples"].append(_sm)
+            _th_all = nm.setdefault("themes", {})
+            for _k, _v in _added.items():
+                # 关键词已有该题材 ⇒ 累加（LLM 补强）；否则新建。
+                # ★ 必须补齐下游要求的全部字段（max_score/labels/tools/by_label/ths_code/
+                #   ths_verified），否则 `news_lookup[t]["max_score"]` 直接 KeyError（实测 11-02）。
+                _cur = _th_all.setdefault(_k, {
+                    "count": 0, "strong": 0, "samples": [],
+                    "max_score": 0, "labels": [], "tools": [], "by_label": {},
+                    "ths_code": "", "ths_verified": False,
+                })
+                _cur.setdefault("max_score", _v["strong"] or _v["count"])
+                _cur.setdefault("labels", [])
+                _cur.setdefault("tools", [])
+                _cur.setdefault("by_label", {})
+                _cur.setdefault("ths_code", "")
+                _cur.setdefault("ths_verified", False)
+                _cur["count"] = int(_cur.get("count") or 0) + _v["count"]
+                _cur["strong"] = int(_cur.get("strong") or 0) + _v["strong"]
+                _cur["source"] = ("llm+kw" if _cur.get("samples") else "llm")
+                for _sm in _v["samples"]:
+                    if len(_cur.setdefault("samples", [])) < 8 and _sm not in _cur["samples"]:
+                        _cur["samples"].append(_sm)
+            nm["all_themes"] = sorted(_th_all.keys())
+            nm["strong_themes"] = [t for t, d in _th_all.items()
+                                   if int(d.get("strong") or 0) > 0]
+            nm["llm_classify"] = {"added": len(_added), "diag": _diags}
+        except Exception as _e:  # noqa: BLE001
+            nm["llm_classify"] = {"error": type(_e).__name__}
+            import sys as _sys
+            print("[pick] ⚠ LLM 分类失败（%s）⇒ 回落纯关键词" % type(_e).__name__,
+                  file=_sys.stderr)
     news_lookup = {_canon(k): v for k, v in (nm.get("themes") or {}).items()}
     news_themes: list[str] = []
     for t in (_canon(x) for x in news_lookup):
@@ -302,6 +562,12 @@ def resolve_themes(as_of: str, *, ladder_top: int = 5, news_top: int = 5,
         if t not in ordered:
             ordered.append(t)
 
+    # 统一补「梯队组序」（消息题材若同时出现在梯队里也标注——双来源可追溯）
+    for _t in meta:
+        _g0 = _grp.get(_t) or (None, "")
+        meta[_t]["ladder_group"] = _g0[0]
+        meta[_t]["ladder_group_label"] = _g0[1]
+
     diag = {
         "source": "both",
         "ladder_date": ld_date,
@@ -316,8 +582,15 @@ def resolve_themes(as_of: str, *, ladder_top: int = 5, news_top: int = 5,
         "news_rows": nm.get("news_file_rows", 0),
         "news_policy_positive": nm.get("policy_positive", 0),
         "news_matched_rows": nm.get("matched_rows", 0),
+        # ★ 2026-10-21：本次题材发现实际用了哪几天的舆情（盘前恒为 [基准日, 今日]）
+        "news_dates_merged": list(nm.get("dates_merged") or []),
+        # ★ 方案 C（2026-10-23）：LLM 兜底发现（只展示、未回测、不进选股闸门）
+        "llm_discovered": nm.get("llm_discovered") or [],
+        # ★ 交叉验证（2026-10-23）：关键词已分类消息的 LLM 复核（一致/分歧，只提示）
+        "llm_crosscheck": nm.get("llm_crosscheck") or [],
+        "llm_judge": bool(llm_judge),
     }
-    return ordered[:MAX_THEMES], {"by_theme": meta, **diag}
+    return ordered[:MAX_THEMES_PER_PICK], {"by_theme": meta, **diag}
 
 
 # ---------------------------------------------------------------- 挂单池与仓位
@@ -337,6 +610,149 @@ def _live_overview() -> dict:
             "source": "realtime_overlay"}
 
 
+def live_theme_ladder() -> dict:
+    """盘中**近似**题材梯队：实时涨停名单 + 静态成分反向匹配。
+
+    ★ 定位（2026-10-23）：只作盘中「早看到今天哪些题材在动」的**参考**，**不参与选股闸门**。
+      题材归属集合 = 40 回测核心池（离线）+ THS_VERIFIED **128** 个消息映射题材（联网 ths_member）。
+      ★ 2026-10-26 校正：注释原写「26 个」，实际 THS_VERIFIED 已有 128 个（DOMAIN_MAP 升级后
+        未同步）—— 过时注释会让人误判覆盖范围（本次即被问「是不是只支持 5 个题材」）。
+      ★ 输出题材数 = **当天有涨停股的题材数**，不是归属池大小：涨停股本就不多
+        （今日 32 只），自然只落在少数几个题材里。
+      ★ 去重（2026-10-23 用户洞察）：一股多题材 ≠ 所有标签都被激活。按题材粗涨停家数降序
+        贪心认领，每只涨停股只归到「当前最强、且它属于」的一个题材（行情激活的那个标签）。
+      局限（必须如实标注）：
+        · 板块强度代理 = 粗涨停家数，成分宽的题材（如国企改革 1468 只）会偏「吸票」。
+        · 仍可能漏掉两套池子之外的题材（如「汽车零部件」）。
+        · 收盘后以官方 ladder（limit_list_d + kpl_list 结算）为准。
+    返回 {"ok", "total", "themes":[{theme,limit_count,max_boards,dragon}],
+          "unmatched", "source"}；未启用实时层时 ok=False。
+    """
+    st = realtime.state()
+    if not st:
+        return {"ok": False}
+    rows = [r for r in st.limit_rows() if r["limit"] == "U"]
+    if not rows:
+        return {"ok": True, "total": 0, "themes": [], "unmatched": 0,
+                "source": "realtime_approx"}
+    # 40 题材池（离线缓存）→ code → themes 反向索引 + theme → members 正向（供中军）
+    import pickle
+    pool_path = DATA_DIR / "backtest" / "cache" / "portfolio_themes_40.pkl"
+    code2themes: dict[str, list[str]] = {}
+    theme2members: dict[str, set[str]] = {}
+    try:
+        with pool_path.open("rb") as fh:
+            pool = pickle.load(fh)
+        for theme, codes in pool.items():
+            _t = str(theme)
+            theme2members[_t] = set(str(c) for c in codes)
+            for c in codes:
+                code2themes.setdefault(str(c), []).append(_t)
+    except Exception:  # noqa: BLE001
+        return {"ok": False}
+
+    # ★ 扩充（2026-10-23，数量 2026-10-26 校正为 128）：追加 THS_VERIFIED 消息映射题材（军工/机器人/商业航天等
+    #   40 池没有的），用 realtime 按需拉 ths_member（联网，盘中约 +8s）。失败只降级
+    #   （保留 40 池结果）、不中断。
+    try:
+        from quant.news.theme_map import THS_VERIFIED
+        for name, info in THS_VERIFIED.items():
+            _code = info.get("ts_code")
+            if not _code:
+                continue
+            _mem = [str(c) for c in st.members_of(_code)]
+            theme2members[str(name)] = set(_mem)
+            for c in _mem:
+                code2themes.setdefault(c, []).append(str(name))
+    except Exception as e:  # noqa: BLE001
+        print(f"[pick] ⚠ 盘中题材扩充失败（{type(e).__name__}: {str(e)[:60]}），"
+              f"仅用 40 池归属", file=sys.stderr)
+
+    # 去重（同一 code 同一题材只留一次，保序）
+    for _c in code2themes:
+        _seen: list[str] = []
+        for _t in code2themes[_c]:
+            if _t not in _seen:
+                _seen.append(_t)
+        code2themes[_c] = _seen
+
+    # ★ 粗统计：每题材的静态归属涨停股（允许重复，仅用于「板块强度」排序）
+    raw: dict[str, list[dict]] = {}
+    unmatched = 0
+    for r in rows:
+        code = str(r["ts_code"])
+        ths = code2themes.get(code) or []
+        if not ths:
+            unmatched += 1
+            continue
+        for t in ths:
+            raw.setdefault(t, []).append(r)
+
+    # ★ 贪心去重（2026-10-23 用户洞察）：
+    #   一股多题材 ≠ 所有标签都被本次行情激活。按「题材粗涨停家数」降序（梯队强度代理），
+    #   最强的题材优先「认领」它的涨停股 ⇒ 每只涨停股只归到「当前最强、且它属于」的那
+    #   一个题材。★ 只统计**涨停股**（不涨停的跟风「垃圾股」天然被排除），不碰板块整体涨幅。
+    assigned: set[str] = set()
+    agg: dict[str, dict] = {}
+    for theme in sorted(raw, key=lambda t: (-len(raw[t]), t)):
+        for r in raw[theme]:
+            code = str(r["ts_code"])
+            if code in assigned:
+                continue
+            assigned.add(code)
+            d = agg.setdefault(theme, {"count": 0, "boards": [],
+                                       "dragon": "", "dragon_lt": -1})
+            d["count"] += 1
+            lt = int(r.get("limit_times") or 1)
+            d["boards"].append(lt)
+            if lt > d["dragon_lt"]:
+                d["dragon_lt"] = lt
+                d["dragon"] = r.get("name") or code
+    themes = []
+    for t, d in agg.items():
+        bs = sorted(d["boards"], reverse=True)
+        mx = bs[0] if bs else 0
+        second = bs[1] if len(bs) > 1 else 0
+        n_first = sum(1 for b in bs if b == 1)
+        themes.append({"theme": t, "limit_count": d["count"], "max_boards": mx,
+                       "second_boards": second, "first_board_count": n_first,
+                       "dragon": d["dragon"]})
+    themes.sort(key=lambda x: (-x["limit_count"], -x["max_boards"], x["theme"]))
+
+    # ★ 中军（2026-10-23）：对每个激活题材，从成分股里筛「流通市值大+成交额大」的压舱石。
+    #   中军 = 不涨停的权重票（机构/大资金承接），与「龙头」（游资连板）互补。
+    #   复用 zhongjun.py 口径（score_zhongjun + zhongjun_verdict），排除不涨停的跟风垃圾股。
+    try:
+        from quant.limit_up.zhongjun import find_zhongjun, zhongjun_verdict
+        _limit_codes = {str(r["ts_code"]) for r in rows}
+        for t in themes:
+            _mems = theme2members.get(t["theme"]) or set()
+            _tm = []
+            for _c in _mems:
+                _q = st.quotes.get(_c)
+                if not _q:
+                    continue
+                try:
+                    _fv = float(_q.get("circ_mv_yi") or 0) * 1e8   # 亿 → 元
+                    _amt = float(_q.get("amount_wan") or 0) * 1e4  # 万元 → 元
+                    _pct = float(_q.get("pct_chg") or 0)
+                    _tor = float(_q.get("turnover") or 0)
+                except (TypeError, ValueError):
+                    continue
+                _tm.append({"ts_code": _c, "name": st.name_of(_c),
+                            "float_mv": _fv, "amount": _amt,
+                            "pct_chg": _pct, "turnover_rate": _tor})
+            _cands = find_zhongjun(_tm, _limit_codes, top_n=2)
+            _ver = zhongjun_verdict(_cands)
+            t["zhongjun"] = {"state": _ver["state"], "top": _ver.get("top")}
+    except Exception as e:  # noqa: BLE001
+        print(f"[pick] ⚠ 盘中中军识别失败（{type(e).__name__}: {str(e)[:60]}），跳过",
+              file=sys.stderr)
+
+    return {"ok": True, "total": len(rows), "themes": themes,
+            "unmatched": unmatched, "source": "realtime_approx"}
+
+
 def ladder_stats_for(as_of: str) -> dict:
     """当日 / 前一交易日的涨停梯队概览。
 
@@ -345,6 +761,7 @@ def ladder_stats_for(as_of: str) -> dict:
       否则环境闸门会因 `today={}` 而失去两条判据（静默偏向激进档）。
     """
     def _ov(p: Path) -> dict:
+        """读梯队文件的 `overview` 段；读不到返回 `{}`（调用方会回退到实时推算）。"""
         try:
             return json.loads(p.read_text(encoding="utf-8")).get("overview") or {}
         except Exception:  # noqa: BLE001
@@ -373,7 +790,8 @@ def build_action(pick: dict, *, capital: float = 0.0, per_theme: int = 1) -> dic
       不算股数金额。要股数就传 `--capital 100000`。
     """
     from scripts.build_playbook import (build_orders, compute_budget, env_gate,
-                                        _index_env, _next_trade_gap)
+                                        _index_env, _next_trade_gap,
+                                        DEFAULT_PLAN_PER_THEME)
     res = pick.get("result") or {}
     if not res:
         return {"skipped": "no_result"}
@@ -397,12 +815,46 @@ def build_action(pick: dict, *, capital: float = 0.0, per_theme: int = 1) -> dic
 # ---------------------------------------------------------------- 主流程
 
 
+def needs_today_news(explicit_as_of, as_of, today) -> bool:
+    """实盘盘前跑：是否要**额外**把「今天」的舆情并进题材发现（纯函数，便于断言）。
+
+    为什么需要它（2026-10-24 再次确认的用户口径：「就是要重算，用最新舆情和行情」）
+
+    盘前 09:00 的 `as_of` 必然是**上一交易日**（今天还没收盘，物理约束）。若只读
+    `latest_news_date(as_of)`，今早的政策消息**永远用不上**；而自动化偏偏已经把今日
+    舆情抓下来了（`news_<today>.jsonl`）——抓了白抓。
+
+    ★ 与 `ensure_today_news()` 里「`as_of != today` ⇒ 不抓」**不矛盾**，两者管的事不同：
+      - 前者：`as_of` **那一天**的文件要不要补抓 / 刷新（历史文件，跨日不碰）；
+      - 本函数：要不要**额外读今天的新文件**并与 `as_of` 的合并（只增不减）。
+    ★ 只有**显式传 `as_of`**（= 历史回跑）才两者都不做 —— 保证历史复现不被新数据污染。
+    """
+    return explicit_as_of is None and str(today) != str(as_of)
+
+
 def run(as_of: str | None = None, *, now: datetime | None = None,
         overlay: bool = True, ladder_top: int = 5, news_top: int = 5,
         top: int = 3, with_intraday: bool = False,
-        capital: float = 0.0, per_theme: int = 1, pro=None,
-        fetch_news: bool = True) -> dict:
-    """跑一次完整选股。返回一份自包含的结果字典（含 `regime` 与 `result`）。"""
+        capital: float = 0.0, per_theme: int | None = None, pro=None,
+        fetch_news: bool = True, refresh_news: bool = True,
+        strict_universe: bool = True,
+        llm_judge: bool = True) -> dict:
+    """跑一次完整选股。返回一份自包含的结果字典（含 `regime` 与 `result`）。
+
+    ★★ 2026-10-21（用户要求「每次执行都拉最新舆情和行情」）：
+      - **行情**：盘前 `as_of` 必然是前一交易日（今天没收盘，物理约束）；
+        但盘中/盘后 `as_of = today`，且盘中走实时合成 bar ⇒ 已是「能拿到的最新」。
+      - **舆情**：盘前 **额外抓「今日」舆情并合并进题材发现**（此前只读 as_of 那天，
+        今早的政策消息用不上，而自动化又已经把今日舆情抓下来了 ⇒ 抓了白抓）。
+      - **可复现性**：只有「不给 `as_of`」才视为实盘跑；显式传 `as_of` 一律按历史回跑处理
+        （不抓今日、不合并）⇒ 历史复现不受影响。
+    """
+    _explicit_as_of = as_of          # ★ 保存：区分「实盘跑」与「历史回跑」
+    # ★ 每题材只数：None ⇒ 取 build_playbook 的常量，**线上只认一个真源**。
+    #   此前本处与 build_playbook 各写一个默认值（1 / 2），改一个不生效。
+    if per_theme is None:
+        from scripts.build_playbook import DEFAULT_PLAN_PER_THEME as _DPT
+        per_theme = _DPT
     ctx = resolve_context(now, pro=pro)
     if as_of:
         ctx = {**ctx, "as_of": str(as_of), "as_of_source": "用户指定",
@@ -420,13 +872,44 @@ def run(as_of: str | None = None, *, now: datetime | None = None,
     # ★ 顺序铁律：**必须先补齐当日舆情，再解析题材**。
     #   `resolve_themes()` 内部按 `latest_news_date(as_of)` 取文件，当日缺失会**静默回退上一期**
     #   （2026-10-14 实测踩坑：盘中推荐用着昨天的舆情，字面却写「最新舆情」）。
-    news_fetch = ensure_today_news(as_of, now=now, fetch=fetch_news)
+    news_fetch = ensure_today_news(as_of, now=now, fetch=fetch_news,
+                                   refresh=refresh_news)
+    # ★★ 盘前实盘跑：`as_of` 是前一交易日，但舆情可以拉到「今天」。
+    #   判据用「用户没显式传 as_of」——显式传参一律按历史回跑，绝不抓今日（保证可复现）。
+    _today = ctx.get("today") or as_of
+    extra_news_date: str | None = None
+    news_today: dict = {}
+    if needs_today_news(_explicit_as_of, as_of, _today):
+        news_today = ensure_today_news(_today, now=now, fetch=fetch_news,
+                                       refresh=refresh_news)
+        if news_today.get("ok") and has_news(str(_today)):
+            extra_news_date = str(_today)
+            print(f"[pick] ✓ 舆情合并：{as_of}（基准日）+ {extra_news_date}"
+                  f"（今日增量）⇒ 题材发现用两天的消息", file=sys.stderr)
+        elif news_today.get("needed") and not news_today.get("ok"):
+            print(f"[pick] ⚠ 今日舆情未取到（{news_today.get('detail')}）"
+                  f"⇒ 题材发现仅用 {as_of} 的舆情", file=sys.stderr)
     if news_fetch["mode"] == "fetched":
         print(f"[pick] ✓ 当日舆情缺失 ⇒ 已自动补抓 {news_fetch['date']}"
               f"（未改动任何历史舆情文件）", file=sys.stderr)
+    elif news_fetch["mode"] == "refreshed":
+        print(f"[pick] ✓ 当日舆情已增量刷新 {news_fetch['before']} → {news_fetch['after']} 行"
+              f"（追加去重，跨日拒绝；仅影响题材池，不动任何价位几何）", file=sys.stderr)
     elif news_fetch["needed"] and not news_fetch["ok"]:
         print(f"[pick] ⚠ {news_fetch['detail']}", file=sys.stderr)
-    themes, meta = resolve_themes(as_of, ladder_top=ladder_top, news_top=news_top)
+    # ★★ 数据新鲜度前置检查：指数日线没更新时**显式提示**，不出「0 推荐」的哑谜。
+    data_fresh = check_index_freshness(as_of, pro=pro)
+    if not data_fresh["ok"]:
+        print(f"[pick] ⚠ {as_of} {data_fresh.get('note')}"
+              f"（探针 {data_fresh.get('probe')}，最新 {data_fresh.get('latest')}）",
+              file=sys.stderr)
+        print(f"[pick] ⚠ 本次结果大概率为 0 推荐，**这不是策略结论**；"
+              f"请 19:30 后重跑（ths_daily 约 19~20 点更新、limit_list_d 更晚）",
+              file=sys.stderr)
+
+    themes, meta = resolve_themes(as_of, ladder_top=ladder_top, news_top=news_top,
+                                  llm_judge=llm_judge,
+                                  extra_news_date=extra_news_date)
     print(f"[pick] 基准日 {as_of}（{ctx.get('as_of_source', '?')}）· 时点 "
           f"{realtime.MOMENT_CN.get(ctx['regime'], ctx['regime'])}· 数据模式 "
           f"{'实时叠加' if overlay_ok else '官方'} · 题材 {len(themes)} 个",
@@ -439,6 +922,35 @@ def run(as_of: str | None = None, *, now: datetime | None = None,
     else:
         print("[pick] ⚠ 无可处理题材（梯队与舆情都没给出题材）—— 仍出报告，"
               "但推荐为空", file=sys.stderr)
+
+    # ★★ 2026-10-17（R9 全会共识项）：**回测覆盖率标记**（fail-closed 不变量）。
+    #   回测 `scripts/backtest_plan_portfolio.py:215/234` 对涨停股**硬拒**
+    #   （`if c in lim: continue` / `lv.is_limit_up ⇒ continue`），
+    #   而线上 `quant/screen/levels.py:371-381` 对涨停股走「次日溢价（打板）」分支
+    #   （买区 = last*1.01 ~ min(last*1.04, last+1ATR)，**下沿高于现价**）。
+    #   ⇒ **线上近一半可下单条目走的是回测从未采样的分支**（2026-10-13~16 实测 39/87 = 44.8%）。
+    #   这里只**标注、不改任何推荐**（不改策略逻辑、不调参，符合 R8 边界）；
+    #   要只保留「回测覆盖」口径时，加 `--strict-backtest-universe`。
+    cov = mark_unbacked(result.get("buy_recommendations") or [])
+    if strict_universe and cov["n_unbacked"]:
+        keep, moved = [], []
+        for it in result.get("buy_recommendations") or []:
+            (moved if it.get("unbacked_route") else keep).append(it)
+        for it in moved:
+            it["watch_reason"] = "回测未覆盖（次日溢价/打板分支，涨停股不进回测 plan）"
+        result["buy_recommendations"] = keep
+        result["watch_only"] = list(result.get("watch_only") or []) + moved
+        cov = {**cov, "strict": True, "moved_to_watch": len(moved)}
+        print(f"[pick] ⚠ --strict-backtest-universe：{len(moved)} 条「次日溢价」分支已移入观望"
+              f"（该分支回测从未采样）", file=sys.stderr)
+    result["backtest_coverage"] = cov
+
+    # ★ 隔夜外盘信号（2026-10-23）：读昨夜外盘，落盘供报告展示（只提示、不改买区/选股）
+    try:
+        from quant.news.overnight_global import overnight_signal
+        overnight = overnight_signal()
+    except Exception as e:  # noqa: BLE001
+        overnight = {"ok": False, "error": f"{type(e).__name__}: {str(e)[:60]}"}
 
     out = {
         "kind": "unified_pick", "schema": 1,
@@ -455,7 +967,19 @@ def run(as_of: str | None = None, *, now: datetime | None = None,
             "realtime": realtime.info() if overlay_ok else {"enabled": False},
         },
         "news_fetch": news_fetch,
-        "theme_meta": {k: v for k, v in meta.items() if k != "by_theme"},
+        # ★ 数据新鲜度（指数日线是否已更新）；False 时「0 推荐」不代表「没好票」
+        "data_freshness": data_fresh,
+        # ★ 盘前跑时「今日舆情」的抓取结果与合并事实（历史回跑恒为空）
+        "news_fetch_today": news_today,
+        "news_dates_used": list((meta or {}).get("news_dates_merged") or []),
+        # ★ 2026-10-19：**保留 by_theme**（每题材来源/证据，供推送「题材来源与逻辑」表
+        #   与 HTML 题材层视图读取）。此前误剔，导致 `_fmt_theme_rows` 的 by_theme 分支恒为空。
+        "theme_meta": meta,
+        # ★ 盘中近似题材梯队（2026-10-23）：overlay 时实时算一次并落盘，供推送/报告读取
+        #   （daily_panorama 不回显 engine.pick 的 stdout，故必须落盘进 JSON 才能透传）。
+        "live_theme_ladder": live_theme_ladder() if overlay_ok else None,
+        # ★ 隔夜外盘信号（2026-10-23）：落盘供报告展示
+        "overnight": overnight,
         "themes": themes,
         "result": result,
         "caveats": CAVEATS,
@@ -500,6 +1024,11 @@ def _fmt_theme_rows(pick: dict) -> list[dict]:
 
 
 def brief(pick: dict) -> str:
+    """终端人读摘要（选股推荐的多行文本版），**只用于终端/stderr 诊断**。
+
+    ★ 交付与推送一律用 `md_tables()` / `render()`：`brief` 的排版会随终端宽度变形，
+      且列序没有锁死。
+    """
     res = pick.get("result") or {}
     rg = pick["regime"]
     L = ["", "=" * 76,
@@ -515,7 +1044,7 @@ def brief(pick: dict) -> str:
     tm = pick.get("theme_meta") or {}
     if tm:
         L.append(f"· 题材来源：梯队 {tm.get('ladder_date') or '—'}"
-                 f"（落后 {tm.get('ladder_stale_days')} 天） ∪ 舆情 "
+                 f"（落后 {tm.get('ladder_stale_days')} 天·自然日） ∪ 舆情 "
                  f"{tm.get('news_date') or '—'}（落后 {tm.get('news_stale_days')} 天）"
                  f"；舆情命中 {tm.get('news_matched_rows', 0)} 行 / "
                  f"政策正面 {tm.get('news_policy_positive', 0)} 条")
@@ -617,6 +1146,43 @@ def _pct(x) -> str:
         return "—"
 
 
+def _is_unbacked(it: dict) -> bool:
+    """该条是否走「次日溢价（打板）」分支 ⇒ **回测从未采样**。
+
+    机器可判代理：`buy_low > last_close`（买区下沿高于现价 ⇒ 只能次日溢价追）。
+    与 `quant/screen/levels.py:371-381` 的涨停分支几何一致，**不依赖 route 字符串**
+    （回测产物里根本没有 route 字段，按 route 匹配会 fail-open）。
+    """
+    try:
+        return float(it["buy_low"]) > float(it["last_close"]) * 1.0005
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def mark_unbacked(items: list[dict]) -> dict:
+    """给每条推荐打 `unbacked_route` 标记，并返回覆盖率归因块。
+
+    ★ 为什么需要（R9 全会共识项）：回测 `backtest_plan_portfolio.py:215/234` 对涨停股硬拒，
+      而线上 `levels.py:371` 对涨停股走「次日溢价」分支 ⇒ 该分支**期望收益无任何回测依据**。
+      2026-10-13~16 实测：可下单条目 **39/87 = 44.8%** 属于该分支（route 全为「强势股(含涨停身位)」）。
+    ★ 只标注、不筛选（不改策略逻辑、不调参）。
+    """
+    from collections import Counter
+    n = 0
+    routes = Counter()
+    for it in items:
+        ub = _is_unbacked(it)
+        it["unbacked_route"] = ub
+        if ub:
+            n += 1
+            routes[str(it.get("route") or "—")] += 1
+    return {"n_total": len(items), "n_unbacked": n,
+            "pct_unbacked": round(n / len(items) * 100, 1) if items else 0.0,
+            "unbacked_routes": dict(routes),
+            "note": "「次日溢价（打板）」分支在回测中被硬拒（涨停股不进 plan）"
+                    "⇒ 其期望收益无回测依据；该计数必须与本文件同步落盘以便逐位对账"}
+
+
 def _zone_state(px, lo, hi) -> str:
     """现价相对买区 [lo, hi] 的展示状态（推送表格「在买区?」列）。
 
@@ -649,6 +1215,7 @@ def _md(cells: list) -> str:
 
 
 def _md_table(cols: tuple, rows: list[list]) -> list[str]:
+    """拼一张 Markdown 表（表头 + 分隔行 + 数据行），逐行都过 `_md()` 转义。"""
     out = [_md(list(cols)), _md(["---"] * len(cols))]
     out += [_md(r) for r in rows]
     return out
@@ -675,8 +1242,30 @@ def md_tables(pick: dict) -> str:
     L.append(f"**统一选股推荐** 基准日 {pick['as_of']} · 时点 {rg['moment_cn']} · "
              f"数据模式 {mode}")
     L.append(f"题材来源：梯队 {tm.get('ladder_date') or '—'}"
-             f"（落后 {tm.get('ladder_stale_days')} 天） ∪ 舆情 "
+             f"（落后 {tm.get('ladder_stale_days')} 天·自然日） ∪ 舆情 "
              f"{tm.get('news_date') or '—'}（落后 {tm.get('news_stale_days')} 天）")
+    # ★ 盘中近似题材梯队（2026-10-23）：实时涨停名单 + 40池+26题材静态成分反向匹配，
+    #   贪心去重（每只涨停股只归最强题材）+ 龙头/梯队/中军。只作盘中参考、**不参与选股**。
+    if overlay:
+        _ll = pick.get("live_theme_ladder") or {}
+        if _ll.get("ok") and _ll.get("themes"):
+            _ths = "、".join(
+                f"{t['theme']}({t['limit_count']}家/最高{t['max_boards']}板"
+                f"{'/' + t['dragon'] if t.get('dragon') else ''})"
+                for t in _ll["themes"][:8])
+            _tail = f"；未匹配 {_ll.get('unmatched')} 只" if _ll.get("unmatched") else ""
+            L.append(f"盘中近似题材梯队（静态归属·仅参考、不参与选股）：{_ths}{_tail}")
+    # ★ 2026-10-17（R8 P0-Track2）：当日舆情**增量刷新**必须显式可见 ——
+    #   否则用户无法区分「这次跑的是最新舆情」还是「今天第一次抓到的那份」。
+    _nfr = pick.get("news_fetch") or {}
+    if _nfr.get("mode") == "refreshed":
+        _ap = _nfr.get("appended")
+        L.append(f"舆情刷新：**{_nfr.get('before')} → {_nfr.get('after')} 行**"
+                 f"（增量 {('+' + str(_ap)) if isinstance(_ap, int) and _ap >= 0 else '—'} 条，"
+                 f"同日追加去重 · 跨日拒绝）")
+    elif _nfr.get("mode") == "already" and _nfr.get("before", -1) >= 0:
+        L.append(f"舆情刷新：当日文件已就位（{_nfr.get('before')} 行），本次未重新抓取"
+                 f"（{_nfr.get('detail') or '间隔保护'}）")
     # ★ 舆情落后于基准日 ⇒ **必须显眼告警**：「最新舆情」不是自动来的 ——
     #   engine.pick 只读已落盘文件，当日没抓过就会用上一期（2026-10-14 实测踩坑）。
     _nsd = tm.get("news_stale_days")
@@ -691,7 +1280,28 @@ def md_tables(pick: dict) -> str:
                  f"`python -m quant.news.pipeline --mode live --date {pick['as_of']}`。")
     L.append("")
 
-    L.append(f"**一、可下单推荐（{len(buy)} 只）** —— 题材阶段 ✔ + 风险预算 ✔")
+    # ★ 2026-10-17（芒格终稿）：**推荐数与可挂单数必须分开显示**。
+    #   挂单层 `build_playbook.py:352-367` 默认 `include_strong=False`，强势股整条 drop
+    #   ⇒ 把两者混在一个「可下单」标题里，就是让用户以为系统会下它不会下的单。
+    _cov = res.get("backtest_coverage") or {}
+    _moved = int(_cov.get("moved_to_watch") or 0)
+    _n_gate = sum(1 for it in buy if str(it.get("route", "")).startswith("低吸"))
+    if _moved:
+        # strict 模式（默认）：表里只剩回测覆盖过的条目，移走的那批必须显式交代，
+        # 否则用户只会看到「推荐变少了」，不知道少的是什么、为什么少。
+        L.append(f"**一、可下单推荐（{len(buy)} 只）** —— 题材阶段 ✔ + 风险预算 ✔ "
+                 f"+ **回测覆盖 ✔**")
+        L.append("")
+        L.append(f"> ⓘ 另有 **{_moved} 条**「次日溢价（打板）」候选**未列入上表**，已移入观望 ——"
+                 f" 该分支买区整条在收盘价之上、只能由向上跳空成交，而回测对涨停股**双重硬拒**"
+                 f"（`backtest_plan_portfolio.py:215-216` 与 `:234`）⇒ **期望收益无任何依据**。"
+                 f"要一并显示它们：加 `--no-strict-backtest-universe`。")
+        L.append("")
+    elif _n_gate == len(buy):
+        L.append(f"**一、可下单推荐（{len(buy)} 只）** —— 题材阶段 ✔ + 风险预算 ✔")
+    else:
+        L.append(f"**一、推荐 {len(buy)} 只（其中可挂单 {_n_gate} 只）** —— "
+                 f"题材阶段 ✔ + 风险预算 ✔")
     L.append("")
     if buy:
         rows = []
@@ -705,7 +1315,11 @@ def md_tables(pick: dict) -> str:
                 f"{_f2(it['buy_low'])}~{_f2(it['buy_high'])}",
                 _f2(it["stop_loss"]), _f2(it["take_profit_1"]),
                 _pct(m.get("risk_pct")),
-                "低吸" if str(it.get("route", "")).startswith("低吸") else "强势股",
+                # ★ 2026-10-17（芒格终稿）：路径列必须区分「挂单层会不会下」——
+                #   `build_playbook.py:352-367` 默认 `include_strong=False`，强势股整条 drop
+                #   ⇒ 标「可下单」但挂单层永不执行的条目，必须显式写「非挂单」。
+                ("低吸" if str(it.get("route", "")).startswith("低吸")
+                 else ("强势股·非挂单" if it.get("unbacked_route") else "强势股")),
                 _zone_state(it["last_close"], it["buy_low"], it["buy_high"]),
             ])
         L += _md_table(MD_COLS, rows)
@@ -741,8 +1355,59 @@ def md_tables(pick: dict) -> str:
                      "故不进挂单池（见上表可下单清单）。")
         L.append("")
 
+    # ★ 2026-10-19（用户指示「方案1：标注来源和逻辑」）：题材来源与判定依据（**纯展示**，
+    #   不改任何口径；数据全部来自本轮已生成的 theme_meta / result，不额外联网）。
+    #   消息题材 → 舆情条数/标签/关键词/样本标题；梯队题材 → 梯队组序与原始组标签。
+    _ths = pick.get("themes") or []
+    _by = tm.get("by_theme") or {}
+    if _ths:
+        rows = []
+        for th in _ths:
+            b = (res.get("themes") or {}).get(th) or {}
+            e = _by.get(th) or {}
+            m = b.get("metrics") or {}
+            src = b.get("theme_source") or e.get("source") or "—"
+            route = b.get("confirm_route") or e.get("route") or ""
+            ev = ""
+            if "消息" in src:
+                _n = e.get("news_count", 0)
+                _ns = e.get("news_strong", 0)
+                _lb = "、".join((e.get("news_labels") or [])[:3]) or "—"
+                _tl = "、".join((e.get("news_tools") or [])[:3]) or "—"
+                _smp = ((e.get("samples") or [""])[0] or "")[:26]
+                ev = f"舆情 {_n} 条（强 {_ns}）· {_lb} · {_tl}"
+                if _smp:
+                    ev += f" ·「{_smp}…」"
+            _gi = e.get("ladder_group")
+            _gl = e.get("ladder_group_label") or ""
+            if _gi is not None:
+                ev = (ev + "；" if ev else "") + f"梯队第 {_gi} 组「{_gl}」展开"
+            idx = b.get("ths_code") or e.get("ths_code") or "—"
+            basis = (f"指数 {idx} · 涨停 {m.get('limit_count', 0)} 家 / 最高 "
+                     f"{m.get('max_boards', 0)} 板 / 前日 {m.get('prev_limit_count', 0)} 家")
+            if src == route or not route:
+                src_txt = src
+            elif route.startswith(src):
+                src_txt = route
+            else:
+                src_txt = f"{src}·{route}"
+            rows.append([th, b.get("stage_cn") or "—", src_txt, ev or "—", basis])
+        L.append(f"**三、题材来源与逻辑（{len(rows)} 个）**")
+        L.append("")
+        L += _md_table(("题材", "阶段", "来源", "证据", "判定依据"), rows)
+        L.append("")
+
     un = res.get("unresolved_themes") or []
-    L.append(f"**未通过**：题材阶段不符或不满足风险预算 {len(watch)} 条（明细见报告）；"
+    # ★ strict 模式下 watch 里混入了「回测未覆盖」的条目 —— 不能再统称「题材阶段不符」，
+    #   否则用户会把「我们没有它的证据」误读成「它的题材阶段不合格」。两者性质完全不同。
+    _n_unb_watch = sum(1 for it in watch
+                       if str(it.get("watch_reason") or "").startswith("回测未覆盖"))
+    _pass_desc = (f"**未通过**：题材阶段不符或不满足风险预算 "
+                  f"{len(watch) - _n_unb_watch} 条（明细见报告）")
+    if _n_unb_watch:
+        _pass_desc += (f"；另 **{_n_unb_watch} 条**因「回测未覆盖（次日溢价）」移入观望"
+                       f" —— 它们不是不合格，是**我们没有它的证据**")
+    L.append(_pass_desc + "；"
              + (f"题材名未绑定 A 股同花顺指数 {len(un)} 个："
                 f"{'、'.join(u['theme'] for u in un)}。" if un else "题材名全部绑定成功。"))
     if watch:
@@ -765,6 +1430,30 @@ def md_tables(pick: dict) -> str:
         L += _md_table(("题材", "阶段", "标的", "原因"), rows)
         if len(watch) > 20:
             L.append(f"… 其余 {len(watch) - 20} 条见报告。")
+    # ★ 方案 C（2026-10-23）：LLM 兜底发现的题材（只提示、未回测、不参与选股）
+    _llm = (pick.get("theme_meta") or {}).get("llm_discovered") or []
+    if _llm:
+        L.append("")
+        L.append("**★ LLM 兜底发现（未回测，仅提示，不参与选股）**")
+        for _x in _llm[:6]:
+            _sugs = "、".join(
+                f"{s.get('theme')}({int(round((s.get('conf') or 0) * 100))}%)"
+                for s in (_x.get("suggested") or []))
+            L.append(f"- `{_x.get('title') or '—'}` → {_sugs}")
+        if len(_llm) > 6:
+            L.append(f"… 其余 {len(_llm) - 6} 条见报告。")
+    # ★ 交叉验证（2026-10-23）：关键词已分类消息的 LLM 复核，只提示「分歧」的
+    _cc = (pick.get("theme_meta") or {}).get("llm_crosscheck") or []
+    _diff = [x for x in _cc if not x.get("agree")]
+    if _diff:
+        L.append("")
+        L.append("**⚠ 关键词与 LLM 判断分歧（仅提示，不改变关键词分类）**")
+        for _x in _diff[:6]:
+            _kw = "、".join(_x.get("keyword_themes") or [])
+            _ll = "、".join(s.get("theme") for s in (_x.get("llm_suggested") or []))
+            L.append(f"- `{_x.get('title') or '—'}` 关键词归「{_kw}」，LLM 认为「{_ll}」")
+        if len(_diff) > 6:
+            L.append(f"… 其余 {len(_diff) - 6} 条见报告。")
     L.append("")
     L.append(f"**已知局限**：{'；'.join(CAVEATS[:2])}")
     L.append("")
@@ -809,12 +1498,84 @@ code{background:#1d252e;padding:1px 5px;border-radius:4px;font-size:12px}
 
 
 def _esc(x) -> str:
+    """HTML 转义；None 显示为 `—`。★ 所有插入 HTML 的外部文本都必须过这里。"""
     return (str(x if x is not None else "—")
             .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             .replace('"', "&quot;"))
 
 
+def _aux_panel(pick: dict, overlay: bool) -> str:
+    """盘中全景面板：外盘信号 + 盘中近似题材梯队（龙头/梯队/中军）+ LLM 兜底/交叉验证。"""
+    parts = []
+
+    # 1. 隔夜外盘信号
+    ov = pick.get("overnight") or {}
+    if ov.get("ok") and ov.get("note"):
+        parts.append(
+            '<h2>盘中全景 · 隔夜外盘信号</h2>'
+            '<div class="note"><b>🌐</b> ' + _esc(ov["note"]) + '</div>')
+
+    # 2. 盘中近似题材梯队（含龙头/中军）
+    ll = pick.get("live_theme_ladder") or {}
+    if overlay and ll.get("ok") and ll.get("themes"):
+        rows = []
+        for t in ll["themes"][:12]:
+            zj = t.get("zhongjun") or {}
+            if zj.get("state") and zj.get("state") != "无中军":
+                top = zj.get("top") or {}
+                pct = top.get("pct_chg")
+                pct_txt = f" {pct:+.1f}%" if isinstance(pct, (int, float)) else ""
+                zj_txt = _esc(zj["state"]) + " " + _esc(top.get("name") or "—") + pct_txt
+            else:
+                zj_txt = '<span class="mut">无中军</span>'
+            rows.append(
+                f'<tr><td>{_esc(t["theme"])}</td><td>{t["limit_count"]}</td>'
+                f'<td>{t["max_boards"]} 板</td><td>{_esc(t.get("dragon") or "—")}</td>'
+                f'<td>{zj_txt}</td></tr>')
+        parts.append(
+            '<h2>盘中全景 · 盘中近似题材梯队（实时涨停拼合，仅参考）</h2>'
+            '<table><thead><tr><th>题材</th><th>涨停家数</th><th>最高板</th>'
+            '<th>龙头</th><th>中军</th></tr></thead><tbody>'
+            + "".join(rows) + '</tbody></table>'
+            '<div class="mut" style="font-size:12px;margin-top:4px">'
+            '静态成分贪心去重（每涨停股只归最强题材 = 行情激活的标签）；收盘后以官方 ladder 为准。</div>')
+
+    # 3. LLM 兜底发现
+    llm = (pick.get("theme_meta") or {}).get("llm_discovered") or []
+    if llm:
+        items = []
+        for x in llm[:6]:
+            sugg = "、".join(
+                f'{_esc(s.get("theme"))}({int(round((s.get("conf") or 0) * 100))}%)'
+                for s in (x.get("suggested") or []))
+            items.append('<li>' + _esc(x.get("title") or "—") + ' → ' + sugg + '</li>')
+        parts.append('<h2>盘中全景 · LLM 兜底发现（未回测，仅提示）</h2><ul>'
+                     + "".join(items) + '</ul>')
+
+    # 4. LLM 交叉验证分歧
+    cc = (pick.get("theme_meta") or {}).get("llm_crosscheck") or []
+    diff = [x for x in cc if not x.get("agree")]
+    if diff:
+        items = []
+        for x in diff[:6]:
+            kw = "、".join(x.get("keyword_themes") or [])
+            llm_nm = "、".join(s.get("theme") for s in (x.get("llm_suggested") or []))
+            items.append('<li>' + _esc(x.get("title") or "—") + '：关键词「'
+                         + _esc(kw) + '」 vs LLM「' + _esc(llm_nm) + '」</li>')
+        parts.append('<h2>盘中全景 · 关键词与 LLM 判断分歧（仅提示，不改变分类）</h2><ul>'
+                     + "".join(items) + '</ul>')
+
+    return "".join(parts) if parts else ""
+
+
 def render(pick: dict) -> str:
+    """渲染自包含 HTML 交付件（`reports/pick-latest.html` 的正文）。
+
+    结构：顶部决策卡 → 数据口径与新鲜度告警 → 题材表 → 可下单清单 → 挂单池与仓位
+    → 盘中全景（外盘/梯队/LLM 分歧）→ 免责声明。
+    ★ **零外部依赖**（CSS 全内联）：报告要能离线双击打开；除 Chart 类库外不引外链。
+    ★ 数据新鲜度不达标时在**顶部**告警，而不是只在终端 —— 用户通常只看报告。
+    """
     res = pick.get("result") or {}
     rg = pick["regime"]
     rt = rg.get("realtime") or {}
@@ -823,6 +1584,22 @@ def render(pick: dict) -> str:
     watch = res.get("watch_only") or []
     tm = pick.get("theme_meta") or {}
     overlay = rg["data_mode"] == "realtime_overlay"
+    # ★ 2026-10-21：数据未更新时在报告顶部显式告警（用户不一定看终端）
+    _fr = pick.get("data_freshness") or {}
+    fresh_bar = ""
+    if _fr and _fr.get("ok") is False:
+        _note = _esc(str(_fr.get("note") or ""))
+        _probe = _esc(str(_fr.get("probe") or "-"))
+        _latest = _esc(str(_fr.get("latest") or "-"))
+        fresh_bar = (
+            '<div style="background:#fff7e6;border:1px solid #ffd591;'
+            'border-left:5px solid #fa8c16;padding:12px 16px;border-radius:8px;'
+            'margin:0 0 18px;color:#874d00;font-size:14px;line-height:1.7">'
+            '<b>⚠️ 数据未更新，本次结果不可用于决策</b><br>'
+            + _note + '（探针 ' + _probe + '，最新 ' + _latest + '）。<br>'
+            '本次「0 推荐」<b>不是策略结论</b>，而是题材阶段判定缺少输入。'
+            '请 <b>19:30 之后</b>重跑（题材指数日线约 19~20 点更新，涨停名单更晚）。'
+            '</div>')
 
     cards = "".join(
         f'<div class="card"><div class="k">{_esc(k)}</div>'
@@ -841,6 +1618,7 @@ def render(pick: dict) -> str:
         ])
 
     def _trow(r: dict) -> str:
+        """题材表的一行（10 列固定列序，`未绑定指数` 用徽标而不是空白说明）。"""
         cls = "ok" if r["buy_allowed"] else "mut"
         return (f'<tr><td>{_esc(r["theme"])}'
                 f'{" <span class=\"pill bad\">未绑定指数</span>" if r["binding_failed"] else ""}'
@@ -856,22 +1634,38 @@ def render(pick: dict) -> str:
     tbody = "".join(_trow(r) for r in trows) or \
         '<tr><td colspan="10" class="mut">本次无题材</td></tr>'
 
-    def _brow(it: dict) -> str:
+    def _bcard(it: dict) -> str:
+        """一只可下单标的的卡片：标的 / 买区·止损·止盈 / 入选原因 / 确认路径 / 买入触发。"""
+        # ★ 卡片式：每只候选完整展示「标的/价位/入选原因/买入触发」（2026-10-23）
         m = it.get("metrics") or {}
-        return (f'<tr><td>{_esc(it["name"])}<br><span class="mut">{_esc(it["ts_code"])}</span></td>'
-                f'<td>{_esc(it["theme"])}</td><td>{_esc(it["theme_stage"])}</td>'
-                f'<td>{_esc(it["last_close"])}</td>'
-                f'<td class="ok">{_esc(it["buy_low"])} ~ {_esc(it["buy_high"])}</td>'
-                f'<td class="bad">{_esc(it["stop_loss"])}</td>'
-                f'<td class="ok">{_esc(it["take_profit_1"])}</td>'
-                f'<td>{_esc(m.get("risk_pct"))}%</td><td>{_esc(m.get("reward_pct"))}%</td>'
-                f'<td>{_esc(it["route"])}</td></tr>')
+        reason = _esc(it.get("candidate_reason") or "—")
+        route_note = ""
+        cr = it.get("confirm_route") or ""
+        if cr:
+            route_note = _esc(cr) + ("·强信号" if it.get("news_strong") else "")
+        trig = _esc((it.get("entry_trigger") or "").replace("；", "； "))
+        return (
+            '<div class="card" style="margin:8px 0">'
+            f'<div style="font-size:15px"><b>{_esc(it["name"])}</b> '
+            f'<span class="mut">{_esc(it["ts_code"])}</span> · <b>{_esc(it["theme"])}</b>'
+            f' · {_esc(it["theme_stage"])} · 现价 {_esc(it["last_close"])}</div>'
+            f'<div style="margin:6px 0">'
+            f'<span class="ok">买区 <b>{_esc(it["buy_low"])} ~ {_esc(it["buy_high"])}</b></span> · '
+            f'<span class="bad">止损 {_esc(it["stop_loss"])}</span> · '
+            f'<span class="ok">止盈 {_esc(it["take_profit_1"])}</span> · '
+            f'路径 {_esc(it["route"])} · 风险 {_esc(m.get("risk_pct"))}% / 止盈距离 '
+            f'{_esc(m.get("reward_pct"))}%</div>'
+            f'<div class="d" style="line-height:1.65"><b>入选原因</b>：{reason}'
+            f'{"；确认路径 " + route_note if route_note else ""}</div>'
+            f'<div class="d" style="line-height:1.65"><b>买入触发</b>：{trig}</div>'
+            '</div>')
 
-    bbody = "".join(_brow(it) for it in buy) or \
-        ('<tr><td colspan="10" class="mut">无 —— 题材阶段或风险预算不满足。'
-         '这本身是有效结论（不硬凑推荐）。</td></tr>')
+    bbody = "".join(_bcard(it) for it in buy) or \
+        ('<div class="mut">无 —— 题材阶段或风险预算不满足。'
+         '这本身是有效结论（不硬凑推荐）。</div>')
 
     def _wrow(it: dict) -> str:
+        """观望表的一行（题材 / 阶段 / 名称 / 原因）；最多展示 60 条。"""
         return (f'<tr><td>{_esc(it.get("theme"))}</td>'
                 f'<td>{_esc(it.get("theme_stage") or "—")}</td>'
                 f'<td>{_esc(it.get("name") or "—")}</td>'
@@ -902,15 +1696,42 @@ def render(pick: dict) -> str:
             for c in g.get("checks") or [])
 
         def _orow(r: dict) -> str:
+            """挂单池的一行（10 列）：标的 / 题材·阶段 / 量能 / 买区 / 挂单价 / 止损 / 止盈 /
+            止损距离 / 目标权重 / 来源·舆情。
+
+            ★ 2026-10-26 用户要求「展示完整信息」：题材阶段、建议买入区间、舆情来源
+              都要能直接看到，而不是只有题材名和价位。
+            """
+            _v = r.get("vol_ratio")
+            _vtxt = f"{float(_v):.2f}x" if isinstance(_v, (int, float)) else "—"
+            _nh = int(r.get("theme_hits") or 1)
+            # ★ 多题材命中：把**具体是哪几个题材**列出来（2026-10-26 用户要求），
+            #   只打 ×N 标记信息不够 —— 得知道另一条主线是什么，才能判断是否真共振。
+            _tall = [str(x) for x in (r.get("themes_all") or [])]
+            _others = [x for x in _tall if x != str(r.get("theme"))]
+            _badge = (f' <span class="ok">×{_nh} 题材</span>' if _nh >= 2 else '')
+            _extra = (f'<div class="ok" style="font-size:11px">同时属：'
+                      f'{_esc("、".join(_others))}</div>' if _others else '')
+            _stage = _esc(r.get("stage_cn") or "—")
+            _src = str(r.get("theme_source") or "")
+            _nc, _ns = int(r.get("news_count") or 0), int(r.get("news_strong") or 0)
+            if "消息" in _src:
+                _src_txt = f'{_esc(_src)}<br>{_nc} 条/强 {_ns}'
+            else:
+                _src_txt = _esc(_src or "—")
+            _zone = f'{_esc(r.get("buy_low"))}~{_esc(r.get("buy_high"))}'
             return (f'<tr><td>{_esc(r["name"])}<br>'
                     f'<span class="mut">{_esc(r["ts_code"])}</span></td>'
-                    f'<td>{_esc(r["theme"])}</td>'
+                    f'<td>{_esc(r["theme"])}{_badge}'
+                    f'<div class="mut" style="font-size:11px">{_stage}</div>{_extra}</td>'
+                    f'<td class="mut">{_vtxt}</td>'
+                    f'<td>{_zone}</td>'
                     f'<td class="ok">{_esc(r["buy_high"])}</td>'
                     f'<td class="bad">{_esc(r["stop_loss"])}</td>'
                     f'<td class="ok">{_esc(r["take_profit_1"])}</td>'
                     f'<td>{_esc(r["risk_pct"])}%</td>'
                     f'<td>{_esc(r["w_target_pct"])}%</td>'
-                    f'<td>{_esc(r["shares"]) if r.get("shares") else "—"}</td></tr>')
+                    f'<td class="mut" style="font-size:11px">{_src_txt}</td></tr>')
 
         orows = "".join(_orow(r) for r in ao["rows"]) or \
             ('<tr><td colspan="8" class="mut">空 —— 低吸路径本日无候选。'
@@ -927,13 +1748,40 @@ def render(pick: dict) -> str:
 <div class="note">环境档位 <b>{_esc(tier_cn)}</b>，最多并发 <b>{_esc(g.get("max_pos"))}</b> 笔、
 总仓位上限 <b>{_esc(g.get("cap_pct"))}%</b>；每题材挂 <b>{_esc(act.get("per_theme"))}</b> 只、
 候选宇宙 = <b>低吸路径</b>（与回测 <code>build_plans</code> 的 <code>ok</code> 池对齐）。
+<b>组内排序 = 量能优先（当日额/前 5 日均额，越大越先）、量能相同再看组内位次</b>
+（位次由 selector 低波动+贴近均线给出）；<b>全池排序 = 止损距离升序</b>
+（＝同样的 1% 账户风险能放下更大仓位，是<b>资金效率</b>排序，不是收益预测）。
 环境档位判据：<ul>{checks}</ul>
 当日梯队总览来源：<code>{_esc(act.get("ladder_today_source") or "—")}</code>
 （上一期 <code>{_esc(act.get("ladder_prev_date") or "—")}</code>）。
 {_esc(cap_note)}</div>
-<table><thead><tr><th>标的</th><th>题材</th><th>挂单价</th><th>止损</th><th>止盈</th>
-<th>止损距离</th><th>目标权重</th><th>股数</th></tr></thead>
+<table><thead><tr><th>标的</th><th>题材 · 阶段</th><th>量能</th><th>买区</th>
+<th>挂单价</th><th>止损</th><th>止盈</th><th>止损距离</th><th>目标权重</th>
+<th>来源 · 舆情</th></tr></thead>
 <tbody>{orows}</tbody></table>"""
+        # ★ 同题材落选说明（2026-10-25，用户实测疑问驱动）
+        #   "ABCD 4/4 的广联达为什么不在挂单池？" —— 根因是「每题材 1 只 + selector 组内位次」
+        #   （selector = 低波动 vol20 + 贴近均线 bias20，**纯量价、不看基本面**），
+        #   与硬条件 ABCD 完全无关。原先只给结果不给原因，读起来像遗漏 ⇒ 显式列出。
+        _dgrp = [d for d in (ao.get("dropped") or [])
+                 if "同题材" in str(d.get("drop_reason") or "")]
+        if _dgrp:
+            _drows = "".join(
+                f'<tr><td>{_esc(d.get("name"))}<br>'
+                f'<span class="mut">{_esc(d.get("ts_code"))}</span></td>'
+                f'<td>{_esc(d.get("theme"))}</td>'
+                f'<td>{_esc(d.get("last_close"))}</td>'
+                f'<td class="mut">{_esc(d.get("drop_reason"))}</td></tr>'
+                for d in _dgrp[:12])
+            ahtml += (
+                f'<h3 style="margin-top:24px">同题材落选说明（{len(_dgrp)} 只）</h3>'
+                f'<div class="note">挂单池按「每题材 1 只」取 <b>selector 组内位次第 1</b>'
+                f'（selector = 低波动 <code>vol20</code> + 贴近均线 <code>bias20</code>，'
+                f'<b>纯量价、不看基本面</b>）。同题材的其它票<b>即使价位更优、'
+                f'ABCD 硬条件更好，也不会进池</b> —— 这是与回测对齐的定稿口径，'
+                f'不是遗漏。它们仍在「一、可下单清单」中，可自行判断。</div>'
+                f'<table><thead><tr><th>标的</th><th>题材</th><th>现价</th>'
+                f'<th>落选原因</th></tr></thead><tbody>{_drows}</tbody></table>')
     elif act.get("error"):
         ahtml = (f'<h2>四、挂单池与仓位</h2><div class="note">计算失败：'
                  f'{_esc(act["error"])}（推荐清单不受影响）</div>')
@@ -953,12 +1801,16 @@ def render(pick: dict) -> str:
     tsf = rt.get("intercepted") or {}
     inter = ("、".join(f"{k}×{v}" for k, v in sorted(tsf.items())) or "无")
 
+    # ★ 盘中全景面板（2026-10-23）：外盘 + 盘中近似题材梯队 + LLM 兜底/交叉验证
+    aux_html = _aux_panel(pick, overlay)
+
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>统一选股推荐 · {_esc(pick['as_of'])}</title>
 <style>{CSS}</style></head>
 <body><div class="wrap">
+{fresh_bar}
 <h1>统一选股推荐（每次运行 = 最新舆情 + 最新数据）</h1>
 <div class="sub">基准日 <b>{_esc(pick['as_of'])}</b> ·
 生成于 {_esc(pick.get('generated_at'))} ·
@@ -968,16 +1820,14 @@ def render(pick: dict) -> str:
 <div class="grid">{cards}</div>
 {src_note}
 <div class="note">题材发现 = 涨停梯队（<code>{_esc(tm.get('ladder_date') or '—')}</code>，
-落后 {_esc(tm.get('ladder_stale_days'))} 天） ∪ 最新舆情
+落后 {_esc(tm.get('ladder_stale_days'))} 天·自然日） ∪ 最新舆情
 （<code>{_esc(tm.get('news_date') or '—')}</code>，落后 {_esc(tm.get('news_stale_days'))} 天；
 读入 {_esc(tm.get('news_rows'))} 行，政策正面 {_esc(tm.get('news_policy_positive'))} 条，
 命中题材 {_esc(tm.get('news_matched_rows'))} 行）。<b>消息定方向，量价定个股</b>——
 个股层不掺任何消息打分。叠加层本次拦截调用：{_esc(inter)}。</div>
 
 <h2>一、可下单推荐（题材阶段 ✔ + 风险预算 ✔）</h2>
-<table><thead><tr><th>标的</th><th>题材</th><th>阶段</th><th>现价</th>
-<th>买区</th><th>止损</th><th>止盈</th><th>止损距离</th><th>止盈距离</th>
-<th>路径</th></tr></thead><tbody>{bbody}</tbody></table>
+{bbody}
 <div class="note">清单顺序 = <b>止损距离升序</b>（同样 1% 账户风险能放下更大仓位），
 <b>不是</b>收益预测。「止损距离」即买入价到止损位的比例；越小代表同样风险预算能放的仓位越大。
 盈亏比（rr）仅作展示 —— 挂单口径回测实测胜率随 rr 单调下降，故不作筛选键。</div>
@@ -993,6 +1843,8 @@ def render(pick: dict) -> str:
 <tbody>{wbody}</tbody></table>
 
 {ahtml}
+
+{aux_html}
 
 <h2>五、已知局限</h2>
 <ul>{stnotes}</ul>
@@ -1028,12 +1880,26 @@ def _write(pick: dict, print_only: bool = False) -> dict:
                              encoding="utf-8")
     try:
         from datahub.freeze import REFUSED_STATUSES, frozen_write_json
+        # ★★ 2026-10-30（用户明确口径）：**跨日不得改写已交付的推荐**。
+        #   用户按当日名单真实下单，事后重算会把他当时的决策依据改掉，复盘即失真。
+        #   ⇒ 只有 `as_of == 今天`（同日重算）才 force；`as_of < 今天`（盘前跑 T-1）走冻结保护。
+        #   ⚠ 与 2026-10-24「重算优先」的关系：那条针对的是**同一天内**多次重算（数据在变），
+        #     不适用于跨日覆写历史档。
+        _as_of_s = str(pick.get("as_of") or "")
+        _today_s = datetime.now().strftime("%Y%m%d")
+        _allow_force = (_as_of_s >= _today_s)
         _st, _det = frozen_write_json(paths["theme_pick_json"],
                                       pick.get("result") or {},
                                       label="theme_pick", artifact_date=pick["as_of"],
-                                      force=True, indent=2)
+                                      force=_allow_force, indent=2)
         if _st in REFUSED_STATUSES:
-            print(f"[pick] ⚠ theme_pick_{pick['as_of']}.json 写入状态 {_st}",
+            print(f"[pick] ⛔ theme_pick_{pick['as_of']}.json 已存在且为历史日（as_of<Today）"
+                  f"⇒ 保留原档不覆写（用户 2026-10-30 口径：按当时实际推荐，不重算）",
+                  file=sys.stderr)
+        elif str(_st) in ("overwritten", "forced") and _as_of_s >= _today_s:
+            # 同日重算（as_of == 今天）：数据仍在变，允许覆写并说明（用户 2026-10-24 口径）。
+            print(f"[pick] ↻ 同日重算：as_of={pick['as_of']}，"
+                  f"已覆写 theme_pick_{pick['as_of']}.json；历史原文见 data/live/pick_*.json",
                   file=sys.stderr)
     except Exception as e:  # noqa: BLE001
         print(f"[pick] ⚠ 口径产物 theme_pick 写入失败（{type(e).__name__}: "
@@ -1042,6 +1908,12 @@ def _write(pick: dict, print_only: bool = False) -> dict:
 
 
 def main() -> int:
+    """CLI：统一选股入口（线上唯一出口）。
+
+    时点自动判定：非交易日/盘前 → 最近完成交易日 + 官方数据；
+    09:15–16:30 → 今日 + 实时合成 bar；16:30 后 → 今日 + 官方数据。
+    ★ stdout 只输出推送正文（表格本体），诊断信息全部走 stderr。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=None,
@@ -1055,19 +1927,40 @@ def main() -> int:
     ap.add_argument("--capital", type=float, default=0.0,
                     help="账户本金（元）。★ 默认 0 = **不考虑本金**：只给价位与目标权重，"
                          "不输出股数金额。传 100000 则给出股数与金额。")
-    ap.add_argument("--per-theme", type=int, default=1,
-                    help="每题材进挂单池几只（回测定稿口径 = 1）")
+    ap.add_argument("--per-theme", type=int, default=None,
+                    help="每题材进挂单池几只。★ 不传则用 build_playbook 的 "
+                         "DEFAULT_PLAN_PER_THEME（2026-10-26 起 = 2），"
+                         "**保证线上与 build_playbook 同源** —— 两处各自写默认值是"
+                         "「口径漂移」的经典来源（本处曾写死 1，把常量改成 2 也不生效）。")
     ap.add_argument("--no-fetch-news", action="store_true",
                     help="关闭「当日舆情缺失时自动补抓」。默认**开启** —— 定时任务 09:00 跑的是"
                          "基准日（= 昨天），当天的舆情从未被抓过，不补抓会让盘中推荐用上一期舆情"
                          "（2026-10-14 实测踩坑）。")
+    ap.add_argument("--no-refresh-news", action="store_true",
+                    help="关闭「当日舆情已存在时的**增量刷新**」。默认**开启** —— 原实现只要当日"
+                         "文件存在就直接返回（mode=already），盘中重跑永不刷新 ⇒ 同一天多轮跑的是"
+                         "第一次抓到的同一份舆情（2026-10-16 实测：三轮 news_matched_rows 全 0）。"
+                         "刷新走 pipeline 的「同日追加去重、跨日拒绝」，只增加新 dedup_key。")
+    ap.add_argument("--no-strict-backtest-universe", action="store_true",
+                    help="关闭「只推荐回测覆盖过的分支」。默认**开启** —— 挂单层 "
+                         "`build_playbook.py` 的 `include_strong=False` 本来就把「强势股(含涨停身位)」"
+                         "整条剔除，若展示层仍把它标成「可下单」，就是在推荐系统不会下、"
+                         "也从未被回测采样的单。开启后这些条目**移入观望**（不丢失，看得到）。")
+    ap.add_argument("--no-llm-judge", action="store_true",
+                    help="★ 关闭 LLM 兜底（默认**开启**）。关键词匹配不到的政策消息，默认用 LLM "
+                         "判断利好哪个概念板块；结果只作发现/展示层（未回测、不进选股闸门），"
+                         "落 `theme_meta.llm_discovered`。需配置 LLM_API_KEY（或 ~/.llm_api_key），"
+                         "未配置则自动降级跳过。")
     args = ap.parse_args()
 
     pick = run(as_of=args.date, overlay=not args.no_overlay,
                ladder_top=args.ladder_top, news_top=args.news_top,
                top=args.top, with_intraday=False,
                capital=args.capital, per_theme=args.per_theme,
-               fetch_news=not args.no_fetch_news)
+               fetch_news=not args.no_fetch_news,
+               refresh_news=not args.no_refresh_news,
+               strict_universe=not args.no_strict_backtest_universe,
+               llm_judge=not args.no_llm_judge)
     print(brief(pick), file=sys.stderr)
     # ★ 推送表格走 **stdout**（与诊断信息分离）⇒ 定时任务可「原样粘贴」。
     #   ★ 铁律：**stdout 必须只有表格本体**，任何诊断行/路径行/空行都不得混入

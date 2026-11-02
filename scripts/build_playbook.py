@@ -70,6 +70,11 @@ def md_bold(html: str) -> str:
 RISK_PER_TRADE_PCT = 1.0
 
 # 环境分档 → (最多并发持仓数, 总仓位上限)
+# ★ 2026-11-02 审计：这张表**线上生效、但从未被回测**——
+#   `backtest_plan_portfolio.py` 里 ENV_POLICY 命中 0 次（回测只有固定的 max_pos）。
+#   即"随大盘档位改持仓数（20/14/10）"这条规则没有任何回测背书。
+#   保留它（人工风险偏好有产品意义），但凡引用档位必须标注「未回测」。
+TIER_POLICY_BACKTESTED = False      # ← 有回测结论前不得改成 True
 ENV_POLICY: dict[str, tuple[int, float]] = {
     "attack": (20, 100.0),   # 进攻：均线多头 + 无长假缺口
     "neutral": (14, 70.0),   # 中性
@@ -85,6 +90,7 @@ ENV_STALE_MAX_DAYS = 15
 
 # ============================================================ 取数
 def _load_json(p: Path, default=None):
+    """读 JSON；不存在/损坏返回 `default`（计划书要能在缺上游文件时给出可解释的结论）。"""
     try:
         return json.loads(p.read_text(encoding="utf-8"))
     except Exception:  # noqa: BLE001
@@ -179,6 +185,7 @@ def env_gate(env: dict, ladder: dict, gap: int | None) -> dict:
     checks: list[dict] = []
 
     def add(name: str, hit: bool, detail: str):
+        """登记一条判据：`name` 判据名 / `hit` 是否命中 / `detail` 实测值（要能复核）。"""
         checks.append({"name": name, "hit": hit, "detail": detail})
 
     # ★ P0-4 fail-closed：指数环境缺失或过旧时，**不得**因为 `bool(env)` 为假
@@ -239,6 +246,14 @@ def env_gate(env: dict, ladder: dict, gap: int | None) -> dict:
 #: 对齐 `scripts/backtest_plan_portfolio.py::build_plans(...)` 的 `per_theme=1`
 #: （定稿档 `tp6/stop6·120日 | 池1 | 仓10` → 全期 +146.74%）。
 #: ★ 这是「每题材挂 1 只」的抽样，**不是**「按分数取前 1 只」——见 build_orders。
+#: 每个题材进挂单池的候选数（**回测最优 = 1**）。
+#: ★ 2026-10-26 曾改为 2，随后同窗口回测（20240102~20261023，678 日，`small` 取票）
+#:   给出**明确负增量** ⇒ 改回 1：
+#:     池 1：收益 +102.26% / CAGR +28.85% / 回撤 **23.50%** / 177 笔 / 胜率 71.2% / 单笔 +10.215%
+#:     池 2：收益  +87.52% / CAGR +25.39% / 回撤 **30.16%** / 173 笔 / 胜率 67.6% / 单笔  +9.703%
+#:   ⇒ 收益 −14.74pp、回撤 +6.66pp、胜率 −3.6pp，**全面更差**。
+#:   `small`/`chips` 是确定性 selector，无抽样实现分布 ⇒ 这不是噪声。
+#:   要试多只请显式 `--per-theme 2`，代价如上。
 DEFAULT_PLAN_PER_THEME = 1
 
 #: 回测的候选宇宙 = 「低吸」路径（涨跌幅 −1%~+7% 的非涨停股 ∧ 过 7 条硬门槛）。
@@ -266,6 +281,11 @@ def _route_state(p: dict) -> str:
 
 
 def _is_low_absorb(p: dict) -> bool:
+    """该候选是否来自**低吸路径**（`route` 以 `LOW_ABSORB_ROUTE_PREFIX` 开头）。
+
+    ★ 只有低吸路径在回测宇宙内；强势股（含涨停身位）路径**不进挂单池** ——
+      这条区分决定了「能不能真下单」，不是展示分类。
+    """
     return _route_state(p) == "low"
 
 
@@ -313,9 +333,29 @@ def build_orders(pick: dict, env_info: dict, capital: float,
     themes_summary: list[dict] = []
     seen: set[str] = set()
     sel_by_theme: dict[str, list[str]] = {}
+    # ★ 2026-10-20：取票方式的**实际**记录（不得写死 "stable_sample"）。
+    #   走 sel_rank 分支时上游已按 selector 选过，这里再抽样会失效；
+    #   两种情形都要如实写进产物，否则报告会谎报口径。
+    sel_mode_used = "stable_sample"
     pool_by_theme: dict[str, int] = {}
     cand_by_theme: dict[str, int] = {}
     n_unknown_route = 0
+    # ★★ 2026-10-26 用户口径：「一股被两个题材同时选出 = 双重认可 ⇒ 排序应更靠前」。
+    #   先统计每只票在**几个题材的可下单池**里 —— 只算 `buy_allowed` 且 `feasible`
+    #   的题材，避免把「一个不可买题材提了一嘴」也算成认可。
+    #   ★ 用它当**排序第一优先级**（先占并发名额），其后才按止损距离。
+    #   实测 20261023：海南瑞泽(002596) 同时被「水利」「旅游概念」选中，
+    #   原排序按止损距离 65.3% 排最后 → 被并发上限截断丢弃；改后它排第一。
+    _hits: dict[str, set[str]] = {}
+    for _th0, _blk0 in (pick.get("themes") or {}).items():
+        if not _blk0.get("buy_allowed"):
+            continue
+        for _p0 in _blk0.get("picks") or []:
+            if not _p0.get("feasible"):
+                continue
+            if not include_strong and _route_state(_p0) != "low":
+                continue
+            _hits.setdefault(_p0["ts_code"], set()).add(_th0)
     for th, blk in pick.get("themes", {}).items():
         all_picks = blk.get("picks", []) or []
         themes_summary.append({
@@ -377,14 +417,61 @@ def build_orders(pick: dict, env_info: dict, capital: float,
                 continue
             pool.append(p)
         pool_by_theme[th] = len(pool)
+        # ★ 2026-10-21：**先判口径、再决定要不要截取**。
+        #   此前「池 ≤ per_theme」时整个分支不进入 ⇒ `sel_mode_used` 停在默认值
+        #   `"stable_sample"`，产物把「无需选择」标成了「抽样」—— 属**谎报口径**
+        #   （实测 20261020：每题材只有 1 只候选，sel_rank=0 明明有值，selection 却写 stable_sample）。
+        def _vol_ratio(p: dict) -> float:
+            """该候选的**量能**：当日成交额 / 前 5 日均额（低吸闸门要求 ≥1.2x）。
+
+            取值优先级：`vol_ratio` → `cand_metrics.vol_ratio` → `metrics.vol_ratio`
+            （末者是旧产物的兜底；`metrics` 通常被价位指标占用，一般取不到）。
+            全部缺失返回 `-1.0`（不是 0）——0 会让「没数据」与「量能极低」混为一谈。
+            """
+            for src in (p.get("vol_ratio"),
+                        (p.get("cand_metrics") or {}).get("vol_ratio"),
+                        (p.get("metrics") or {}).get("vol_ratio")):
+                try:
+                    f = float(src)
+                except (TypeError, ValueError):
+                    continue
+                if f == f:
+                    return f
+            return -1.0
+
+        if pool and all(isinstance(p.get("sel_rank"), int) for p in pool):
+            # ★★ 2026-10-26 用户口径：组内排序 = **量能优先、组内位置次之**
+            #   量能 = `metrics.vol_ratio`（当日额 / 前 5 日均额，越大越"有资金"）
+            #   位置 = `sel_rank`（selector 组内位次，0 最优；低波动 + 贴近均线）
+            #   ⇒ 同题材里先挑「明显放量」的，量能相同再看谁更贴均线。
+            #   ★ 缺 vol_ratio 时**降级为纯位次**，不臆造量能（旧产物无该字段）。
+            _has_vol = any(_vol_ratio(p) >= 0 for p in pool)
+            if _has_vol:
+                sel_mode_used = "vol_pos"
+                pool.sort(key=lambda p: (-_vol_ratio(p), p["sel_rank"], p["ts_code"]))
+            else:
+                sel_mode_used = "selector_rank"
+                pool.sort(key=lambda p: (p["sel_rank"], p["ts_code"]))
         if per_theme and per_theme > 0 and len(pool) > per_theme:
-            keep = sorted(stable_sample(sorted({p["ts_code"] for p in pool}), per_theme))
-            keep_set = set(keep)
+            # ★ 2026-10-20：上游 `find_low_absorb` 已按 selector 给出**组内位次**
+            #   （`sel_rank`，0 = 最优）时，直接按位次取前 per_theme 只。
+            #   ⚠ 这里**不能再调 stable_sample** —— 那会把「前 3 名」再打乱成 1 只，
+            #     等于在上游白选一次。旧产物无 `sel_rank` ⇒ 自动回退旧口径。
+            if all(isinstance(p.get("sel_rank"), int) for p in pool):
+                keep_set = {p["ts_code"] for p in pool[:per_theme]}
+                keep_desc = "、".join(p["ts_code"] for p in pool[:per_theme])
+                note = "按 selector 组内位次"
+            else:
+                keep = sorted(stable_sample(sorted({p["ts_code"] for p in pool}),
+                                            per_theme))
+                keep_set = set(keep)
+                keep_desc = "、".join(keep)
+                note = "确定性抽样"
             for p in pool:
                 if p["ts_code"] not in keep_set:
                     dropped.append({**p, "drop_reason":
-                                    f"同题材已确定性抽样选出 {'、'.join(keep)}，本只未入选"
-                                    f"（挂单池 {per_theme} 只/题材，对齐回测定稿；抽样非打分）"})
+                                    f"同题材已{note}选出 {keep_desc}，本只未入选"
+                                    f"（挂单池 {per_theme} 只/题材，对齐回测定稿）"})
             pool = [p for p in pool if p["ts_code"] in keep_set]
         sel_by_theme[th] = [p["ts_code"] for p in pool]
 
@@ -413,6 +500,17 @@ def build_orders(pick: dict, env_info: dict, capital: float,
             rows.append({**p, "theme": th, "stage_cn": blk["stage_cn"],
                          "risk_pct": risk_pct,
                          "reward_pct": float(m.get("reward_pct") or 0),
+                         # ★ 多题材命中：几个题材同时认可这只票（≥2 = 双重认可）
+                         "theme_hits": len(_hits.get(p["ts_code"], {th})),
+                         "themes_all": sorted(_hits.get(p["ts_code"], {th})),
+                         # ★ 2026-10-26：把「题材来源/舆情强度」带到挂单池行里，
+                         #   否则报告只能显示题材名，读者看不出它是「涨停梯队」来的
+                         #   还是「消息驱动」来的、有几条政策消息支撑。
+                         "theme_source": blk.get("theme_source") or "",
+                         "confirm_route": blk.get("confirm_route") or "",
+                         "news_count": int(blk.get("news_count") or 0),
+                         "news_strong": int(blk.get("news_strong") or 0),
+                         "news_labels": list(blk.get("news_labels") or []),
                          "w_pct": round(real_w, 2),
                          "w_target_pct": round(w_pct, 2),
                          "shares": shares, "amount": round(real_amt, 0),
@@ -425,16 +523,28 @@ def build_orders(pick: dict, env_info: dict, capital: float,
         t["n_pool"] = pool_by_theme.get(t["theme"], 0)
         t["n_selected"] = len(sel_by_theme.get(t["theme"], []))
         t["selected_codes"] = sel_by_theme.get(t["theme"], [])
-    # 排序：止损距离升序（＝同样 1% 账户风险能放下更大的仓位），同值按代码升序。
-    # ★ 这是资金效率的排序，不是收益预测；不要读成"排名越前越会涨"。
+    # 排序：**止损距离升序**（＝同样 1% 账户风险能放下更大的仓位），同值按代码升序。
+    # ★ 这是**资金效率**的排序，不是收益预测 —— 不要读成"排名越前越会涨"。
+    # ★★ 2026-10-26 撤销「多题材优先」：统计证据（README §25.10，646 信号日 / 4 万样本）
+    #   显示「恰好 2 个题材」的 5 日均值 −0.05%，比单题材 +0.11% 还低，
+    #   t=−1.45 不显著；只有 ≥3 个在 5 日显著（t=+3.48）但 10/20 日衰减。
+    #   ⇒ 不足以作为排序第一优先级，回到纯止损距离。
+    #   `theme_hits` 仍保留在产物里**仅供展示**（报告打 ×N 标记），不参与排序。
     rows.sort(key=lambda x: (x["risk_pct"], x["ts_code"]))
+    # ★★ 2026-10-26 修：「一股多题材」下，同一只票可能**经题材 A 入选、又在题材 B 落选**
+    #   ⇒ `dropped` 与 `rows` 出现交集，违反 smoke 的「被丢弃的票不得同时出现在订单里」。
+    #   per_theme 由 1 改 2 后入选面变宽，这个交集才首次暴露出来（此前 1 只/题材很少撞上）。
+    #   语义上它**没有**被丢弃（已经在池里），故从 dropped 中剔除；理由无需保留，
+    #   因为入选那条记录已经说明它进池了。
+    _kept = {r["ts_code"] for r in rows}
+    dropped = [d for d in dropped if d.get("ts_code") not in _kept]
     return {"rows": rows, "dropped": dropped, "themes": themes_summary,
             # ★ P0-1 口径元信息（可审计：报告正文与落盘 JSON 共用同一份说法）
             "sampling": {
                 "per_theme": per_theme,
                 "include_strong": include_strong,
                 "pool_route": "全部路径" if include_strong else "低吸(未涨停放量)",
-                "selection": "stable_sample",
+                "selection": sel_mode_used,
                 "score_used_for_selection": False,
                 "n_rows": len(rows),
                 "n_themes_with_pool": sum(1 for v in pool_by_theme.values() if v),
@@ -537,7 +647,8 @@ def compute_budget(gate: dict, orders: dict, capital: float) -> dict:
     keep, drop = rows[:keep_n], rows[keep_n:]
 
     def _sum_w(rs: list[dict]) -> float:
-        # ★ 必须用 w_target_pct（目标权重，与本金无关）——
+        """目标权重合计（%）。★ 用 `w_target_pct` 而不是 `w_pct`。"""
+        # 必须用 w_target_pct（目标权重，与本金无关）——
         #   w_pct 在 --capital 0 时恒为 0，拿它求和必然得出「未触顶」的错误结论。
         return round(sum(float(r.get("w_target_pct") or 0) for r in rs), 2)
 
@@ -621,6 +732,11 @@ def _freshness_check(date: str, pick: dict) -> dict:
 
 
 def _fmt_gate(g: dict) -> str:
+    """环境闸门区块：逐条判据（命中/未命中 + 实测值）+ 档位结论（最多并发/仓位上限）。
+
+    ★ 判定规则必须写在页面上：任一「防守」命中即防守 → 否则看「高潮/缩量」定中性
+      → 全部未命中才进攻。不写规则，读者无法判断这个档位是怎么来的。
+    """
     rows = []
     for c in g["checks"]:
         pill = ('<span class="pill p-bad">命中</span>' if c["hit"]
@@ -638,6 +754,14 @@ def _fmt_gate(g: dict) -> str:
 
 
 def _fmt_orders(o: dict, capital: float, budget: dict | None = None) -> str:
+    """下单清单表（11 列）：标的/题材/现价/买区/止损/止盈/距离/下单量/止损亏损。
+
+    ★ 本金口径分三支，绝不能混：
+      `--capital 0`（默认，不考虑本金）→ 只给目标权重 + 1 手所需本金；
+      `shares<=0`（1 手即超仓）→ 明确写「1 手即超仓」并给出所需本金；
+      否则 → 股数 + 金额 + 权重。
+      把「不考虑本金」显示成「0 股 ¥0」会被读成「放不下」。
+    """
     b = budget or {}
     cap_considered = bool(capital and capital > 0)
     drop_codes = set(b.get("drop_codes") or [])
@@ -670,7 +794,15 @@ def _fmt_orders(o: dict, capital: float, budget: dict | None = None) -> str:
         rows.append(
             f'<tr><td class="num">{i}</td>'
             f'<td><b>{r["name"]}</b><div class="mono" style="color:#6e7681">{r["ts_code"]}</div></td>'
-            f'<td>{r["theme"]}<div style="color:#6e7681;font-size:11px">{r["stage_cn"]}</div></td>'
+            f'<td>{r["theme"]}'
+            + (f'　<span class="pill p-ok">×{r["theme_hits"]} 题材</span>'
+               if int(r.get("theme_hits") or 1) >= 2 else '')
+            + f'<div style="color:#6e7681;font-size:11px">{r["stage_cn"]}</div>'
+            + (f'<div style="color:#3fb950;font-size:11px">同时属：'
+               + '、'.join(x for x in (r.get("themes_all") or [])
+                           if str(x) != str(r["theme"])) + '</div>'
+               if int(r.get("theme_hits") or 1) >= 2 else '')
+            + '</td>'
             f'<td class="num">{r["last_close"]}</td>'
             f'<td class="num">{zone}</td>'
             f'<td class="num hl-green">{r["stop_loss"]}</td>'
@@ -686,6 +818,11 @@ def _fmt_orders(o: dict, capital: float, budget: dict | None = None) -> str:
 
 
 def _fmt_themes(o: dict) -> str:
+    """题材表：阶段/可买/来源（涨停梯队 vs 消息）与确认路径。
+
+    ★ 「消息」来源的题材要多显示 `news_count / news_strong / news_labels` ——
+      它说明的是「政策力度够但当日无涨停确认」，与梯队来源性质不同。
+    """
     rows = []
     for t in o.get("themes", []):
         pill = ('<span class="pill p-ok">可买</span>' if t["buy_allowed"]
@@ -822,6 +959,7 @@ def _fmt_news_evidence(o: dict) -> str:
 
 
 def _fmt_dropped(o: dict) -> str:
+    """被过滤候选表（标的/题材/**过滤原因**）。空则明说「本次没有」而不是留白。"""
     rows = []
     for r in o["dropped"]:
         rows.append(
@@ -836,6 +974,11 @@ def _fmt_dropped(o: dict) -> str:
 
 
 def render(d: dict) -> str:
+    """渲染计划书 HTML（自包含、零外链），第七节的结论数字**全部现算**。
+
+    ★ 现算的来源是 `_sweep_stats()`；取不到就显示「—」，**绝不回退到硬编码数字** ——
+      旧版曾把过期结论写死在模板里，看起来像当期数据。
+    """
     g, o, capital = d["gate"], d["orders"], d["capital"]
     b = d.get("budget") or compute_budget(g, o, capital)
     # ★ 2026-10-01（P1-3）：第七节的结论数字**全部现算**（见 _sweep_stats）。
@@ -1152,6 +1295,7 @@ def _sweep_stats() -> dict | None:
     mdd_lo, mdd_hi = ((mdds_s[0], mdds_s[-1]) if mdds_s else (0.0, 0.0))
 
     def _p(v, sign=True):
+        """百分比格式化：None → `—`；`sign=True` 带正负号（用于超额/收益差）。"""
         return "—" if v is None else (f"{v:+.2f}%" if sign else f"{v:.2f}%")
 
     txt = {
@@ -1243,6 +1387,11 @@ def _fmt_sweep() -> str:
 
 
 def main() -> int:
+    """CLI：交易计划书（环境闸门 → 总仓位上限 → 逐只股数），交付 `reports/playbook-<date>`。
+
+    ★ 与 `engine.pick` 是**同口径的执行渲染**，不是第二套推荐；
+      `--capital 0`（默认）= 不考虑本金。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     # ★ 默认值不再是硬编码日期。不传 --date 时自动取「最近已完成交易日」，
@@ -1347,6 +1496,20 @@ def main() -> int:
         print(f"[playbook] ✗ 未更新 playbook_{date}.json（{st}）—— 已保留旧计划书。"
               f"若确认要改写（例如修了 bug 要重出计划），显式加 --force-refreeze。",
               file=sys.stderr)
+        # ★ 改写被拒 ⇒ **磁盘上的 JSON 才是权威版本**，HTML 必须按它渲染。
+        #   否则会出现「JSON 停在 20:53、HTML 变成凌晨新数据」的不同源状态
+        #   （2026-10-24 00:11 实测：跨日重跑时 json 被 refused，HTML 却被覆盖）。
+        #   同一份交付件的两个形态给出不同数字，比"没更新"更危险。
+        try:
+            _disk = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(_disk, dict) and _disk.get("orders") and _disk.get("gate"):
+                out = _disk
+        except (OSError, ValueError) as e:  # noqa: BLE001
+            # ★ 返回 0：拒绝改写是**保护机制正常生效**，不是执行失败；
+            #   此时宁可不渲染 HTML，也不能让 HTML 与 JSON 不同源。
+            print(f"[playbook] ⚠ 无法读回磁盘旧计划书（{type(e).__name__}）—— "
+                  f"跳过 HTML 渲染，保留上一版（避免与 JSON 不同源）", file=sys.stderr)
+            return 0
 
     html = render(out)
     # 硬断言：占位符没解析干净、或章节数不对，说明模板被改坏了。

@@ -18,7 +18,7 @@
 | caihui      | ✅ 舆情+情感  | ❌         | 企业级情感标签，语义检索        |
 | alphapai    | ✅ 研报+纪要  | ⚠️         | 投研 RAG，召回质量高            |
 | dzh         | ✅ 个股新闻   | ✅ K线      | 大智慧，个股维度                |
-| pandadata   | ❌ 无新闻     | ✅ 概念/龙虎| 题材/资金/龙虎榜主力             |
+| pandadata   | ❌ 无新闻     | ❌ 无权限   | 219 方法可列但 `200103`（授权≠数据权限）  |
 | efunds      | ⚠️ 产业链     | ❌         | 易方达，行业温度                |
 """
 from .adapters.base import ChannelStatus, Record

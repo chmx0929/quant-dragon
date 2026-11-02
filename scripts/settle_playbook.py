@@ -67,6 +67,11 @@ LOCKED_FIELDS = ("ts_code", "fill_date", "fill_px", "exit_date", "exit_px",
 
 
 def _shares(fill: float, notional: float = SETTLE_NOTIONAL) -> int:
+    """结算用整手股数：名义本金扣买入费用后能买的 100 股整数倍。
+
+    ★ 用**固定名义本金**（10 万）而不是用户真实本金 —— 结算只报收益率（%），
+      金额规模不影响统计，固定本金才能让历史各日可比。
+    """
     return max(0, math.floor(notional / (fill * (1 + BUY_FEE)) / 100) * 100)
 
 
@@ -172,6 +177,11 @@ def settle_row(row: dict, days_after: list[str], pro) -> dict:
 
 
 def settle_one_date(date: str, pro, end: str | None = None) -> dict | None:
+    """结算某一天计划书的全部订单；计划书不存在或没有订单时返回 None（不是空 dict）。
+
+    ★ 结果经 `frozen_write_jsonl_locked` 按 `playbook_date` 分片锁定 ⇒
+      已平仓事实不可被重跑改写（见 `LOCKED_FIELDS`）。
+    """
     pj = REPORT_DIR / f"playbook_{date}.json"
     if not pj.exists():
         return None
@@ -257,6 +267,11 @@ def _write(rec: dict, force: bool = False) -> tuple[str, dict]:
 
 
 def main() -> int:
+    """CLI：结算历史计划书（`--all` 全部 / `--date` 单日；`--end` 行情截止日）。
+
+    ★ `--force-refreeze` 是**危险操作**：会改写已平仓的历史事实 ——
+      而实盘盈亏是本项目唯一的不可重跑证据。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     import argparse
     ap = argparse.ArgumentParser(description="结算历史 playbook（建议 vs 真实行情）")
@@ -271,6 +286,11 @@ def main() -> int:
     # ★ 只认文件名形如 `playbook_<8位数字>.json` 的产物 —— 防止伴随文件
     #   （指纹 sidecar / 备份件）被当成计划书（派生物污染下游）。
     def _pb_date(p) -> str | None:
+        """从文件名抽交易日：只接受 `playbook_<8位数字>.json`，其余一律 None。
+
+        ★ 这是「派生物污染下游」的防线：指纹 sidecar / `.bak` 也会被
+          `playbook_*.json` 通配命中，若不放行前先校验，会把它们当计划书去结算。
+        """
         s = p.stem.replace("playbook_", "")
         return s if (len(s) == 8 and s.isdigit()) else None
 

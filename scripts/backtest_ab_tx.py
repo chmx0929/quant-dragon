@@ -217,7 +217,17 @@ def load_limits(pro, days: list[str]) -> dict:
 
 
 def pick_themes(pro, min_members: int = 20, max_members: int = 200,
-                max_themes: int = 40) -> list[tuple[str, str, int]]:
+                max_themes: int = 40,
+                segs: tuple[str, ...] | None = None
+                ) -> list[tuple[str, str, int]]:
+    """选题材池。
+
+    `segs`：限定**段位**（ts_code 前 3 位）。默认 `("885","886","881","884")` = 大颗粒概念/行业，
+            这是 2026-09 定稿口径（成分中位 ~175 只）。
+    ★ 2026-10-22：新增该参数，用于 A/B 验证「题材粒度」假设——
+      传 `("865","875")` 可得到**细分概念**（成分中位 9~13 只），才是龙头战队的梯队载体。
+      ⚠️ 改这个不改变任何判定逻辑，只改变"从哪些题材里找票"。
+    """
     try:
         df = pro.ths_index()
     except Exception:  # noqa: BLE001
@@ -226,10 +236,14 @@ def pick_themes(pro, min_members: int = 20, max_members: int = 200,
         return []
     if "type" in df.columns:
         df = df[df["type"].astype(str) == "N"]
-    concept = df[df["ts_code"].astype(str).str[:3].isin(["885", "886", "881", "884"])]
+    _segs = tuple(segs) if segs else ("885", "886", "881", "884")
+    concept = df[df["ts_code"].astype(str).str[:3].isin(_segs)]
     out = []
     for _, r in concept.iterrows():
-        n = int(r.get("count") or 0)
+        # ★ 2026-10-22：`count` 在 865/875 段位存在 NaN ⇒ `int(nan)` 抛 ValueError。
+        #   原代码 `int(r.get("count") or 0)` 挡不住 NaN（NaN 是 truthy），A 池因 count 齐全未暴露。
+        _c = r.get("count")
+        n = int(_c) if (_c is not None and _c == _c) else 0
         if min_members <= n <= max_members:
             out.append((str(r["ts_code"]), str(r["name"]), n))
     out.sort(key=lambda x: -x[2])
