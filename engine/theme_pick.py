@@ -372,6 +372,7 @@ def summarize_unresolved(theme_index: dict[str, dict]) -> list[dict]:
 
 def run(date: str, themes: list[str], top_candidates: int = 3,
         theme_meta: dict | None = None, strong_relax: bool = False,
+        no_limit_confirm: bool = False,
         with_intraday: bool = True) -> dict:
     """`with_intraday=False` 时跳过「分时执行方案」（每只可执行标的一次 `stk_mins`
     调用）—— 统一入口 `engine.pick` 用它，因为盘中分时口径与回测不同源、
@@ -438,7 +439,7 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
         #      **没有正增量**（Δ 4 正 2 负、无单调性、A/B 都跑输上证）。
         #      放行路径改为**显式 opt-in**（`--strong-relax`），并保持「未经验证」标注。
         has_limit = int((st.metrics or {}).get("limit_count", 0) or 0) > 0
-        strong_news = route == "消息-强信号" and strong_relax
+        strong_news = (route == "消息-强信号" and strong_relax) or no_limit_confirm
         # 默认提示（仅在下面 if/elif 链都不命中时保留）
         gate_note = (f"⚠ 该题材为政策强信号，但放行路径默认关闭（fail-closed）—— "
                      f"需涨停确认（当日 {st.metrics.get('limit_count',0)} 家）。"
@@ -656,6 +657,14 @@ def main() -> int:
     ap.add_argument("--theme-source", default="both", choices=["both", "news", "ladder"],
                     help="题材来源：both=ladder∪消息（默认）/ news=只要政策消息 / ladder=只要涨停梯队")
     ap.add_argument("--news-top", type=int, default=5, help="消息题材最多取几个（默认 5）")
+    ap.add_argument("--no-limit-confirm", action="store_true",
+                    help="★【全放开】取消「题材必须有涨停」这一确认闸门（用户 2026-11-02 请求）。"
+                         "**未经验证的激进路径，默认关闭**。与 --strong-relax 的区别："
+                         "后者只放行「消息-强信号」，本开关对**所有**题材生效（含梯队题材、弱信号）。"
+                         "证据现状：样本外 A/B（2026-10-01，241 交易日）显示放宽 min_limit "
+                         "**没有正增量**（6 配置 4 正 2 负、无单调性）；且 2026-11-02 的"
+                         "「开盘价买 + 4%% 止盈 + 无止损」回测本身已跑输线上口径 31.7pp ⇒ "
+                         "两个放宽叠加前请先各自留一组对照。")
     ap.add_argument("--strong-relax", action="store_true",
                     help="★ 启用「政策强信号放行」（不等涨停）—— **未经验证的激进路径**，"
                          "默认关闭。样本外 A/B 回测（2026-10-01，241 交易日）显示消息驱动"
@@ -701,7 +710,8 @@ def main() -> int:
             return 2
 
     r = run(date, themes, top_candidates=args.top, theme_meta=theme_meta,
-            strong_relax=args.strong_relax)
+            strong_relax=args.strong_relax,
+            no_limit_confirm=args.no_limit_confirm)
     txt = brief(r)
     print(txt, file=sys.stderr)
 

@@ -901,14 +901,24 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
             # ★ 挂单价（限价单价格）。默认 = 买区上沿 `buy_high`（= 线上口径，逐位一致）。
             #   `order_px="entry_mid"` / `"buy_low"` 用来测「把限价挂低一点」的取舍：
             #   成交价更低（单笔利润更高）但成交率下降。见 optimize_buy_zone.py 的 W 族。
-            opx = od["buy_high"]
-            if cfg.get("order_px") == "entry_mid":
-                opx = od.get("entry_mid") or od["buy_high"]
-            elif cfg.get("order_px") == "buy_low":
-                opx = od.get("buy_low") or od["buy_high"]
-            if row["low"] > opx:
-                still_p.append(od)                 # 未触及挂单价
-                continue
+            # ★★ 2026-11-02（用户口径）：`entry_at_open` ⇒ **不看买区**，
+            #   次日开盘价无条件成交（一字涨停仍然买不进）。
+            #   背景：用户实际执行是"盘前拿名单、开盘价直接买"，从不挂回踩限价单；
+            #   若仍按"low 必须触及 buy_high"判成交，回测会系统性低估成交笔数。
+            if cfg.get("entry_at_open"):
+                if not (row["open"] > 0):
+                    still_p.append(od)
+                    continue
+                opx = row["open"]
+            else:
+                opx = od["buy_high"]
+                if cfg.get("order_px") == "entry_mid":
+                    opx = od.get("entry_mid") or od["buy_high"]
+                elif cfg.get("order_px") == "buy_low":
+                    opx = od.get("buy_low") or od["buy_high"]
+                if row["low"] > opx:
+                    still_p.append(od)                 # 未触及挂单价
+                    continue
             # ★ P2-H（2026-10-01）：**价格穿透买区**。
             #   两个用途，必须分开记：
             #     `fill_penetrated` = 实际发生的穿透成交笔数（**总是统计**，不改变成交）
@@ -978,6 +988,15 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
                 tm_ = (od["tp"] - od.get("entry_mid", 0.0)) / od["atr"]
                 st_px = round(fill - sm_ * od["atr"], 2) if sm_ > 0 else od["stop"]
                 tp_px = round(fill + tm_ * od["atr"], 2) if tm_ > 0 else od["tp"]
+            # ★★ 2026-11-02（用户口径）：固定百分比止盈 / 不设止损。
+            #   `tp_fill_pct` 以**实际成交价**为基准（不是计划里的 entry_ref），
+            #   与「开盘价买入后挂 +4%」的真实操作一致。
+            #   `no_stop` 把止损置 0（falsy）⇒ 出场只剩固定止盈与 max_hold 兜底，
+            #   用来量化"不设止损"到底会付出多少回撤代价。
+            if cfg.get("tp_fill_pct"):
+                tp_px = round(fill * (1.0 + float(cfg["tp_fill_pct"])), 2)
+            if cfg.get("no_stop"):
+                st_px = 0.0
             # ★ 2026-10-28：N 回马枪命中 ⇒ 用**更短**的持有期（该形态最优为 20 日）
             _hold = cfg["max_hold"]
             if cfg.get("shape_hold"):
@@ -1185,6 +1204,9 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
               max_theme_streak: int | None = None,
               record_detail: bool = False,
               cut_loser_days: int | None = None,
+              entry_mode: str = "zone",
+              tp_fill_pct: float | None = None,
+              no_stop: bool = False,
               universe: str = "theme") -> dict:
     """对每个离场几何各跑一次组合模拟。数据只加载一次，plan 按几何缓存。
 
@@ -1258,6 +1280,13 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
                               boost_a=boost_a, boost_d=boost_d, shape_hold=shape_hold,
                               n_add=n_add, record_detail=record_detail,
                               cut_loser_days=cut_loser_days):
+            # ★ 2026-11-02 用户口径注入（默认全部关闭 ⇒ 既有结果逐位不变）
+            if entry_mode == "open":
+                cfg["entry_at_open"] = True
+            if tp_fill_pct:
+                cfg["tp_fill_pct"] = float(tp_fill_pct)
+            if no_stop:
+                cfg["no_stop"] = True
             r = simulate(cfg, days, mkt, hist, plan, regime)
             r["label"] = cfg["label"]
             r["seed"] = si
@@ -1393,7 +1422,7 @@ def main() -> int:
     ap.add_argument("--tag", default="", help="产物文件名的后缀（用于区分口径）")
     ap.add_argument("--min-theme-hhi", type=float, default=None,
                     help="题材结构性排除闸门：成分股行业集中度 HHI 低于此值则该题材不开仓。"
-                         "实测 HHI<0.10 均值 −0.01%/胜率 42.2%（中档 0.10~0.25 为 +1.24%/45.9%）")
+                         "实测 HHI<0.10 均值 −0.01%%/胜率 42.2%%（中档 0.10~0.25 为 +1.24%%/45.9%%）")
     ap.add_argument("--min-limit", type=int, default=3,
                     help="题材启动门槛：当日该题材涨停家数下限（默认 3，2026-09 定稿。"
                          "★ 2026-10-22 由用户要求做扫描检验，此前从未被单独验证过）")
@@ -1403,6 +1432,15 @@ def main() -> int:
     ap.add_argument("--tp-pct", type=float, default=None,
                     help="固定百分比止盈（如 0.30 = +30%%），替代 N×ATR。"
                          "用于把「ATR 归一化」与「止盈幅度」两个效应分离")
+    # ★ 2026-11-02 用户口径三件套（默认全部关闭 ⇒ 既有结果逐位不变）
+    ap.add_argument("--entry", choices=("zone", "open"), default="zone",
+                    help="入场口径：zone=回踩买区上沿挂单（线上口径，默认）；"
+                         "open=次日**开盘价**无条件成交（用户实际执行方式，不看买区）")
+    ap.add_argument("--tp-fill-pct", type=float, default=None,
+                    help="按**实际成交价**的固定百分比止盈（如 0.04 = +4%%），"
+                         "优先级高于 ATR 倍数与 --tp-pct")
+    ap.add_argument("--no-stop", action="store_true",
+                    help="不设止损：只靠固定止盈 + max_hold 兜底（用于量化'不止损'的代价）")
     ap.add_argument("--top-themes", type=int, default=0,
                     help="每日只取热度最高的 N 个活跃标签（0=不限制）")
     ap.add_argument("--cut-loser-days", type=int, default=None,
@@ -1500,7 +1538,9 @@ def main() -> int:
                       shape_hold=a.shape_hold, n_add=a.n_add,
                       max_theme_streak=a.max_theme_streak,
                       record_detail=a.record_detail,
-                      cut_loser_days=a.cut_loser_days)
+                      cut_loser_days=a.cut_loser_days,
+                      entry_mode=a.entry, tp_fill_pct=a.tp_fill_pct,
+                      no_stop=a.no_stop)
         p = Path(a.out) if a.out else RESULT_DIR / (
             f"plangeom_{a.start}_{a.end}" +
             (f"_pt{a.plan_per_theme}" if a.plan_per_theme else "") +
