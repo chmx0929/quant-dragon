@@ -908,6 +908,27 @@ def _fund_pass(code: str, day: str, pe_gate: float) -> tuple[bool, str]:
     return True, ""
 
 
+#: 健康度定仓分档（2026-11-03）：按**策略自身**过去 252 日的收益决定仓位上限。
+#   ★ 与已证伪的 ENV_POLICY（按**大盘**档位降仓）不是一回事：
+#     那个看市场状态，这个看"我最近做得怎么样"（净值反馈）。
+#   分档依据：OOS 年化 4.86%、IS 40.96% —— 收益本身剧烈漂移，按近期表现下注是合理反应。
+HEALTH_TIERS = ((15.0, 20), (10.0, 12), (0.0, 6), (float("-inf"), 0))
+
+
+def _health_cap(eq: list[float], k: int, win: int = 252) -> int:
+    """第 k 天允许的最大持仓数（只用到 k-1 及之前的净值，无前视）。"""
+    if k <= win or len(eq) < k:
+        return HEALTH_TIERS[0][1]
+    e0, e1 = eq[k - win], eq[k - 1]
+    if not e0 or e0 <= 0:
+        return HEALTH_TIERS[0][1]
+    ann = (e1 / e0 - 1.0) * 100.0
+    for thr, cap in HEALTH_TIERS:
+        if ann >= thr:
+            return cap
+    return HEALTH_TIERS[-1][1]
+
+
 def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
              plan: dict[int, list[dict]], regime: dict[str, str]) -> dict:
     # ★ 2026-10-11（跳空研究）：`record_detail=True` 时在 trades/positions 里附带成交细节
@@ -926,6 +947,7 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
     parts: list[float] = []
     n_fills = 0
     n_adds = 0
+    n_health_trim = 0          # 健康度定仓生效的天数（仅 --health-scale 时累加）
 
     for k, d in enumerate(days):
         q = mkt.get(d, {})
@@ -936,6 +958,12 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
             _tier, _mp, _cap = _tiers[k]
         else:
             _tier, _mp, _cap = None, cfg["max_pos"], 100.0
+        # ★ 2026-11-03 健康度定仓（--health-scale）：再叠一层"按自己近期表现"的上限
+        if cfg.get("health_scale"):
+            _hc = _health_cap(equity_curve, k)
+            if _hc < _mp:
+                _mp = _hc
+                n_health_trim += 1
 
         # ---------- 0) 形态加仓（N 回马枪出现在**持仓期间**）----------
         #   ★ 2026-10-28：这是「形态引入主系统」唯一没试过的位置：不改选票、不改初始仓位，
@@ -1281,6 +1309,7 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
                     if n_fills else 0.0),
         },
         "equity_curve": [round(x, 2) for x in equity_curve],
+        "health_trim_days": n_health_trim,
         "dates": list(days),
     }
     # ★ 2026-11-03 策略健康监控：**月度权益采样**（约 23 个点）。
@@ -1427,6 +1456,7 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
               tier_only_defend: bool = False,
               fund_gate: bool = False,
               pe_gate: float = 50.0,
+              health_scale: bool = False,
               universe: str = "theme") -> dict:
     """对每个离场几何各跑一次组合模拟。数据只加载一次，plan 按几何缓存。
 
@@ -1528,6 +1558,8 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
             if fund_gate:
                 cfg["fund_gate"] = True
                 cfg["pe_gate"] = float(pe_gate)
+            if health_scale:
+                cfg["health_scale"] = True
             r = simulate(cfg, days, mkt, hist, plan, regime)
             r["label"] = cfg["label"]
             r["seed"] = si
@@ -1682,6 +1714,10 @@ def main() -> int:
                          "优先级高于 ATR 倍数与 --tp-pct")
     ap.add_argument("--no-stop", action="store_true",
                     help="不设止损：只靠固定止盈 + max_hold 兜底（用于量化'不止损'的代价）")
+    ap.add_argument("--health-scale", action="store_true",
+                    help="★ 健康度定仓：按策略**自身**过去 252 日收益决定持仓上限"
+                         "（≥15%%→20 / 10~15%%→12 / 0~10%%→6 / <0→暂停开新仓）。"
+                         "与 --tier-policy（按大盘档位）不同，这是净值反馈。默认关闭。")
     ap.add_argument("--fund-gate", action="store_true",
                     help="★ 基本面门闸：成交前判四条件（PE 三年分位 + ROE/净利/现金流）。"
                          "需先跑 scripts/build_fund_panel.py 构建面板。默认关闭。")
@@ -1796,7 +1832,8 @@ def main() -> int:
                       entry_mode=a.entry, tp_fill_pct=a.tp_fill_pct,
                       no_stop=a.no_stop, tier_policy=a.tier_policy,
                       tier_only_defend=a.tier_only_defend,
-                      fund_gate=a.fund_gate, pe_gate=a.pe_gate)
+                      fund_gate=a.fund_gate, pe_gate=a.pe_gate,
+                      health_scale=a.health_scale)
         p = Path(a.out) if a.out else RESULT_DIR / (
             f"plangeom_{a.start}_{a.end}" +
             (f"_pt{a.plan_per_theme}" if a.plan_per_theme else "") +
