@@ -323,9 +323,14 @@ def _with_overlay(result: dict[str, list[dict]], end: str) -> dict[str, list[dic
     if not realtime.is_active() or str(end) != realtime.today():
         return result
     n = 0
+    miss = 0
     for c in list(result):
         bar = realtime.today_bar(c)
         if not bar:
+            # ★ 2026-11-02 审计 B4：快照缺票原先是静默 continue，
+            #   于是同一张推荐表里一部分票是 T 日盘中价、另一部分是 T-1 收盘价，
+            #   而报告逐行没有任何区别标记。保留降级，但计数 + 留痕。
+            miss += 1
             continue
         rows = result[c]
         if rows and str(rows[-1].get("trade_date")) >= str(bar["trade_date"]):
@@ -335,6 +340,12 @@ def _with_overlay(result: dict[str, list[dict]], end: str) -> dict[str, list[dic
     if n:
         print(f"[history] 已叠加当日实时合成 bar：{n} 只（{realtime.today()}，"
               f"仅内存、不落盘）", file=sys.stderr)
+    if miss:
+        from datahub.degrade import note
+        note("daily_history.overlay", "快照缺票，该票价位基于 T-1（同表混口径）",
+             missing=miss, overlaid=n, date=str(end))
+        print(f"[history] ⚠ 快照缺 {miss} 只 ⇒ 这些票的价位基于 T-1，"
+              f"与同表其它票不同源", file=sys.stderr)
     return result
 
 

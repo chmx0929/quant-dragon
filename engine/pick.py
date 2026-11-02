@@ -764,7 +764,13 @@ def ladder_stats_for(as_of: str) -> dict:
         """读梯队文件的 `overview` 段；读不到返回 `{}`（调用方会回退到实时推算）。"""
         try:
             return json.loads(p.read_text(encoding="utf-8")).get("overview") or {}
-        except Exception:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
+            # ★ 2026-11-02 审计 B4：这里返回 {} 会让环境闸门失去两条判据，
+            #   而判据缺失的方向是"静默偏向激进档"（仓位从 10 笔变 20 笔）。
+            #   保留降级行为（不阻断），但必须留痕。
+            from datahub.degrade import note
+            note("pick._ov", "梯队 overview 读取失败，环境闸门少两条判据",
+                 path=str(p), error=type(e).__name__)
             return {}
 
     today, src = {}, ""

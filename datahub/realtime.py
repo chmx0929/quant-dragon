@@ -741,7 +741,13 @@ def _probe() -> int:
         print(f"[probe] 合成 bar {len(bars)} 条 / 推算涨停 {len(ups)} 只")
         print(f"[probe] info = {info()}")
         disable()
-    return 0 if ok or not is_trading_day(base, today) else 0
+    # ★ 2026-11-02 审计 B4：原来两个分支都 `return 0` ⇒ 自检**永远不可能失败**，
+    #   于是"实时层整体失效（配额耗尽/接口变更）"这个故障没有任何自动化能发现，
+    #   而它会静默让全部盘中推荐退回 T-1 价位。
+    #   现在：0=正常；2=非交易日（合法跳过）；1=交易日但叠加层没起来（真故障）。
+    if ok:
+        return 0
+    return 2 if not is_trading_day(base, today) else 1
 
 
 if __name__ == "__main__":
