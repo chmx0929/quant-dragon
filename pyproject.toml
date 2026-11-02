@@ -1,0 +1,49 @@
+# -*- coding: utf-8 -*-
+# quant-dragon 打包声明（2026-11-02 审计 B3）
+#
+# 为什么要有这个文件
+# ------------------
+# 在此之前的实际情况是：项目**不可安装**，只能 `cd` 到仓库根再跑脚本。
+# 于是 106 处 `sys.path.insert(0, ROOT)` 成了唯一可用的 import 机制 ——
+# 连 `quant/`、`datahub/` 这两个"库"层自己都在改 sys.path。
+# 后果不是"不优雅"，而是：换个目录跑、被别的项目 import、上 CI，全都会断。
+#
+# 另外，环境里曾有一条指向 `E:\quant-codex`（已删除）的 editable 安装
+# （ashare-quant-lab 0.1.0），`import quant` 是否生效取决于 CWD 是否恰好是仓库根
+# —— 这类"靠当前目录碰巧正确"的状态最难排查，已随本文件一并清除。
+#
+# 用法
+# ----
+#     E:/anaconda3/python.exe -m pip install -e .
+#
+# ★ 装完之后**不要急着删**那 106 处 sys.path.insert：它们是幂等无害的，
+#   强制清理会波及 100+ 文件、违背最小改动原则。新代码一律直接 import 包名。
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quant-dragon"
+version = "0.1.0"
+description = "A 股主板题材轮动 + 龙头选股 + 买卖点 + 分时执行的研究系统"
+requires-python = ">=3.10"
+dependencies = [
+    # 版本必须锁定：回测结论对 pandas / numpy 版本敏感（rolling/pct_change 的
+    # NaN 边界在 2.x 与 1.x 之间变过；numpy 的 float 累加顺序也会变）。
+    # 升级前请先看 requirements.txt 的说明并预存基线。
+    "pandas==2.3.3",
+    "numpy==2.3.5",
+    "tushare==1.4.29",
+]
+
+[tool.setuptools.packages.find]
+# 只装"可 import 的包"。artifacts/ 与 .archive/ 不在其中：
+#   artifacts/ 是取证区（含 3 个以 subprocess 执行、按文件名调用的脚本），
+#   它不是包，也不该被 import。
+include = ["config*", "datahub*", "engine*", "quant*", "scripts*", "tests*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# 单元测试刻意保持"秒级、离线"：selftest/smoke 承担重量级回归，
+# 这里只放纯函数与行为断言（如 config/fees.py 的费率铁律）。
+addopts = "-q"
