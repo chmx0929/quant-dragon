@@ -2,66 +2,181 @@
 # -*- coding: utf-8 -*-
 """策略失效监控（P1-1，README 长期遗留项）。
 
-背景：分年回测收益逐年衰减（+67.76% → +37.48% → +7.54%），
-但没有「实盘表现偏离基线就告警」的机制。本脚本补上这一层。
+★ 2026-11-03 重写的原因
+----------------------
+原实现只看实盘台账（`pick_ledger.jsonl`），要求**已退出 ≥ 20 笔**才判。
+但台账实测只有 **3 笔已平仓**（成交率 2.7%、平均 0.3 笔/天），
+⇒ 门槛永远到不了 ⇒ 永远输出"样本不足，暂不判"、永远 exit 0。
+**监控装了等于没装**——这是"名义上有、实际不触发"的典型。
 
-数据源：`data/live/pick_ledger.jsonl`（实盘台账，信号→成交→退出→收益）。
-判据（与回测基线同源）：
-  - 回测胜率 ≈ 71.2%、单笔均 ≈ +10.2%（tp6/stop12/120 + small 取票）
-  - 若**已退出 ≥ 20 笔** 且（胜率 < 50% 或 单笔均 < +2%）⇒ 告警
-  - 样本不足 20 笔 ⇒ 只打印现状，不判（避免小样本误报）
+现在改双通道：
+  A. **模型通道（主）**：读最近一次回测产物的月度权益，算「滚动 12 个月年化」。
+     依据：分年衰减 +67.76% → +37.48% → +7.54%；2026-11-03 样本外切分
+     IS 年化 40.96% → OOS 4.86% ⇒ 必须有一个**不等实盘样本**就能判的指标。
+  B. **实盘通道（辅）**：沿用原台账判据（≥20 笔才判），样本够了才说话。
 
-退出码：0=健康/样本不足，4=触发告警（便于心跳/定时任务捕捉）。
+阈值
+----
+`ROLL_ALERT = 15.0`（滚动 12 个月年化 %）。低于此值告警。
+取 15% 的理由：无风险利率 ~2%、A股长期年化 ~7~8%，留一倍多安全垫；
+定稿基线全窗口年化 27.89%，若滚动值掉到 15% 以下，说明**当前环境已显著弱于定稿期**。
+
+退出码：0=健康/数据不足，4=告警（便于心跳与定时任务捕捉）。
+用法：
+    python scripts/strategy_health.py            # 读 LAST_RUN.json 指向的回测
+    python scripts/strategy_health.py --from data/backtest/xxx.json
 """
+from __future__ import annotations
+
+import argparse
 import json
 import statistics
 import sys
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LEDGER = ROOT / "data" / "live" / "pick_ledger.jsonl"
+LAST_RUN = ROOT / "data" / "backtest" / "LAST_RUN.json"
 
-# 基线（回测定稿：tp6/stop12/120 + small，README §26.1 / plangeom）
+# 定稿基线（回测 tp6/stop12/120 + small，全窗口 20240102-20261027）
 BASELINE_WIN = 71.2
 BASELINE_AVG = 10.2
-MIN_CLOSED = 20          # 少于该笔数不做统计判定
-ALERT_WIN = 50.0         # 胜率低于此告警
-ALERT_AVG = 2.0          # 单笔均收益低于此告警
+BASELINE_CAGR = 27.89
+
+# 模型通道
+ROLL_MONTHS = 12
+ROLL_ALERT = 15.0            # 滚动 12 个月年化低于此值 ⇒ 告警
+
+# 实盘通道
+MIN_CLOSED = 20
+ALERT_WIN = 50.0
+ALERT_AVG = 2.0
 
 
-def main() -> int:
+def rolling_ann(monthly: list[list], months: int = ROLL_MONTHS) -> list[tuple[str, float]]:
+    """按月度权益算滚动年化：[(末月日期, 年化%), ...]。
+
+    monthly: [[YYYYMMDD, equity], ...]（升序）
+    ★ 纯函数，便于单测：不做 I/O、不依赖全局状态。
+    年化 = (末值/首值)^(12/间隔月数) - 1，用实际月数而非固定 12，避免首尾不齐失真。
+    """
+    out: list[tuple[str, float]] = []
+    if len(monthly) <= months:
+        return out
+    for i in range(months, len(monthly)):
+        v0 = monthly[i - months][1]
+        v1 = monthly[i][1]
+        if not v0 or v0 <= 0 or v1 <= 0:
+            continue
+        yrs = months / 12.0
+        try:
+            ann = ((v1 / v0) ** (1.0 / yrs) - 1.0) * 100.0
+        except (OverflowError, ZeroDivisionError):
+            continue
+        out.append((str(monthly[i][0]), round(ann, 2)))
+    return out
+
+
+def _load_backtest(path: Path | None) -> tuple[dict | None, str]:
+    """返回 (result_dict, 来源说明)。"""
+    src = ""
+    if path is None:
+        if not LAST_RUN.exists():
+            return None, "无 LAST_RUN.json（还没跑过 --sweep 回测）"
+        try:
+            rec = json.loads(LAST_RUN.read_text(encoding="utf-8"))
+        except (ValueError, OSError) as e:
+            return None, f"LAST_RUN.json 不可读（{type(e).__name__}）"
+        path = Path(rec.get("path") or "")
+        src = f"LAST_RUN 登记于 {rec.get('at')}"
+    if not path.exists():
+        return None, f"回测产物不存在：{path}"
+    try:
+        d = json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as e:
+        return None, f"回测产物不可读（{type(e).__name__}）：{path}"
+    res = (d.get("results") or [{}])[0]
+    return res, src or str(path)
+
+
+def model_channel(path: Path | None) -> tuple[bool | None, str]:
+    """模型通道。返回 (是否告警, 说明)；None = 数据不足无法判定。"""
+    res, src = _load_backtest(path)
+    if res is None:
+        return None, f"模型通道跳过：{src}"
+    monthly = res.get("equity_monthly") or []
+    if len(monthly) <= ROLL_MONTHS:
+        return None, (f"模型通道跳过：月度权益仅 {len(monthly)} 点，"
+                      f"不足 {ROLL_MONTHS + 1} 点无法算滚动年化（回测窗口太短？）")
+    ser = rolling_ann(monthly)
+    if not ser:
+        return None, "模型通道跳过：滚动序列为空"
+    last_d, last_v = ser[-1]
+    med = statistics.median(v for _, v in ser)
+    lo = min(v for _, v in ser)
+    flag = last_v < ROLL_ALERT
+    msg = (f"滚动 {ROLL_MONTHS} 个月年化 {last_v:+.2f}%（截至 {last_d}，"
+           f"阈值 {ROLL_ALERT:.0f}%）"
+           f"｜序列中位 {med:+.2f}% / 最低 {lo:+.2f}%｜基线全窗口 {BASELINE_CAGR:+.2f}%"
+           + ("  ⚠ **低于阈值，疑似失效**" if flag else "  ✓ 正常")
+           + (f"（{src}）" if src else ""))
+    return flag, msg
+
+
+def live_channel() -> tuple[bool | None, str]:
+    """实盘通道（原逻辑）。返回 (是否告警, 说明)；None = 样本不足。"""
     if not LEDGER.exists():
-        print(f"[health] 无台账 {LEDGER}，跳过失效监控", file=sys.stderr)
-        return 0
-
-    rows = [json.loads(l) for l in LEDGER.read_text(encoding="utf-8").splitlines()
-            if l.strip()]
+        return None, f"实盘通道跳过：无台账 {LEDGER}"
+    rows = []
+    for line in LEDGER.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line:
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                continue
     closed = [r for r in rows if r.get("exit_px") is not None and r.get("ret") is not None]
-    open_ = [r for r in rows if r.get("fill_px") is not None and r.get("exit_px") is None]
-    not_filled = [r for r in rows if r.get("fill_px") is None]
-
-    print(f"[health] 台账 {len(rows)} 笔：已退出 {len(closed)} / 持仓 {len(open_)} / "
-          f"未成交 {len(not_filled)}", file=sys.stderr)
-
     if len(closed) < MIN_CLOSED:
-        print(f"[health] 已退出 {len(closed)} 笔 < {MIN_CLOSED}，样本不足，暂不判（防小样本误报）",
-              file=sys.stderr)
-        if closed:
-            rets = [r["ret"] for r in closed]
-            print(f"[health] 目前：均值 {statistics.fmean(rets):+.2f}% / "
-                  f"胜率 {sum(1 for x in rets if x > 0) / len(rets) * 100:.1f}%",
-                  file=sys.stderr)
-        return 0
-
+        return None, (f"实盘通道跳过：已退出 {len(closed)} 笔 < {MIN_CLOSED}"
+                      f"（防小样本误报；这也是原实现永远不触发的原因）")
     rets = [r["ret"] for r in closed]
     win = sum(1 for x in rets if x > 0) / len(rets) * 100
     avg = statistics.fmean(rets)
     flag = win < ALERT_WIN or avg < ALERT_AVG
-    print(f"[health] 已退出 {len(closed)} 笔：胜率 {win:.1f}%（基线 {BASELINE_WIN}%）、"
-          f"单笔均 {avg:+.2f}%（基线 {BASELINE_AVG:+.1f}%）"
-          + ("  ⚠ **偏离基线，疑似失效**" if flag else "  ✓ 正常"),
-          file=sys.stderr)
-    return 4 if flag else 0
+    return flag, (f"实盘 {len(closed)} 笔：胜率 {win:.1f}%（基线 {BASELINE_WIN}%）/"
+                  f"单笔均 {avg:+.2f}%（基线 {BASELINE_AVG:+.1f}%）"
+                  + ("  ⚠ **偏离基线**" if flag else "  ✓ 正常"))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="策略失效监控（模型 + 实盘双通道）")
+    ap.add_argument("--from", dest="src", default=None,
+                    help="指定回测产物 JSON（默认读 data/backtest/LAST_RUN.json 的登记）")
+    ap.add_argument("--quiet", action="store_true", help="只输出一行结论（供管线嵌入）")
+    a = ap.parse_args()
+
+    flags: list[bool] = []
+    msgs: list[str] = []
+    for fn, label in ((lambda: model_channel(Path(a.src) if a.src else None), "模型"),
+                      (live_channel, "实盘")):
+        try:
+            flag, msg = fn()
+        except Exception as e:  # noqa: BLE001
+            print(f"[health] {label}通道异常（{type(e).__name__}）：{e}", file=sys.stderr)
+            continue
+        msgs.append(f"[health][{label}] {msg}")
+        if flag is not None:
+            flags.append(flag)
+
+    lines = msgs if not a.quiet else [m for m in msgs if "⚠" in m or "✓" in m]
+    for m in lines:
+        print(m, file=sys.stderr)
+    alert = any(flags)
+    if a.quiet:
+        # 管线嵌入用：只打一行，便于被 pick 报告捕获
+        print("策略健康：" + ("⚠ 告警" if alert else "✓ 正常"))
+    return 4 if alert else 0
 
 
 if __name__ == "__main__":

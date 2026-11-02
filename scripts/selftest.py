@@ -5152,6 +5152,37 @@ def _connector_probe_truth_checks() -> None:
         bool(cai) and all(not s.ok for s in cai), [(s.capability, s.ok) for s in cai])
 
 
+def _strategy_health_checks() -> None:
+    """策略失效监控必须**真能判**，而不是永远"样本不足"（2026-11-03）。
+
+    事故：原 `strategy_health.py` 只看实盘台账，门槛 `已退出 ≥ 20 笔`；
+    而台账实测只有 **3 笔已平仓**（成交率 2.7%、0.3 笔/天）⇒ 门槛永远到不了
+    ⇒ 永远输出"样本不足，暂不判"、永远 exit 0。**监控装了等于没装**。
+    现在改为双通道（模型通道读回测月度权益算滚动 12 个月年化），这里锁三件事：
+      ① 滚动年化的数学正确（已知答案的合成序列）
+      ② 数据不足时必须返回空，而不是编一个数
+      ③ 告警阈值落在合理区间（防止有人把它调成永远不触发）
+    """
+    from scripts.strategy_health import ROLL_ALERT, rolling_ann
+
+    # ① 12 个月翻倍 ⇒ 年化 +100%；持平 ⇒ 0%
+    up = [[f"2024{m:02d}01", 100.0 * (2.0 ** (m / 12.0))] for m in range(1, 14)]
+    ser = rolling_ann(up, 12)
+    chk("策略健康·滚动年化：12 个月翻倍应 ≈ +100%",
+        bool(ser) and abs(ser[-1][1] - 100.0) < 1.0, ser[-1] if ser else None)
+    flat = [[f"2024{m:02d}01", 100.0] for m in range(1, 14)]
+    serf = rolling_ann(flat, 12)
+    chk("策略健康·滚动年化：持平应 = 0%",
+        bool(serf) and abs(serf[-1][1]) < 0.01, serf[-1] if serf else None)
+
+    # ② 点数不足必须返回空（不能拿 3 个点算"年化"）
+    chk("策略健康·数据不足不得给结论", rolling_ann([[f"2024{m:02d}01", 100.0] for m in range(1, 6)], 12) == [])
+
+    # ③ 阈值必须真的能触发：定稿基线年化 27.89%，阈值应低于它且高于无风险利率
+    chk("策略健康·告警阈值落在 (2%, 27.89%) 之间",
+        2.0 < ROLL_ALERT < 27.89, ROLL_ALERT)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     # ★ R7-8（专家报告 Round 7）：此前**任何**参数（含 `--help`）都被静默忽略，
@@ -5183,7 +5214,7 @@ def main() -> int:
                _label_audit_checks, _theme_multilabel_checks,
                _nowcast_checks, _realtime_checks, _pick_checks,
                _short_horizon_checks, _exec_path_checks,
-               _connector_probe_truth_checks):
+               _connector_probe_truth_checks, _strategy_health_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

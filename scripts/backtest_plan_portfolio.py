@@ -1193,6 +1193,16 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
         "equity_curve": [round(x, 2) for x in equity_curve],
         "dates": list(days),
     }
+    # ★ 2026-11-03 策略健康监控：**月度权益采样**（约 23 个点）。
+    #   目的：让 `strategy_health.py` 能算「滚动 12 个月年化」而不必保留全曲线
+    #   （slim 产物会删 equity_curve），也不必靠 mtime 猜"最新回测"。
+    _eq_month: list[list] = []
+    for _k, _d in enumerate(days):
+        _nxt = days[_k + 1] if _k + 1 < len(days) else None
+        if _nxt is None or str(_d)[:6] != str(_nxt)[:6]:
+            if _k < len(equity_curve):
+                _eq_month.append([str(_d), round(equity_curve[_k], 2)])
+    res["equity_monthly"] = _eq_month
     if rd:                       # 仅在显式要求时附带逐笔明细（默认不返回，行为不变）
         res["trades"] = trades
     return res
@@ -1729,6 +1739,16 @@ def main() -> int:
                       f"{d['ret_min']:>9.2f}{d['ret_max']:>9.2f}")
             slim["seed_distribution"] = dist
         p.write_text(json.dumps(slim, ensure_ascii=False, indent=2), encoding="utf-8")
+        # ★ 2026-11-03：登记"最近一次回测产物"，供 strategy_health 读取。
+        #   不用 mtime 猜最新（纪律 14），也不按文件名排序（跨午夜会失真）。
+        try:
+            (RESULT_DIR / "LAST_RUN.json").write_text(
+                json.dumps({"path": str(p),
+                            "at": datetime.now().isoformat(timespec="seconds")},
+                           ensure_ascii=False, indent=2), encoding="utf-8")
+        except OSError as e:
+            print(f"[geom] ⚠ LAST_RUN 登记失败（{type(e).__name__}）："
+                  f"策略健康监控将读不到这次回测", file=sys.stderr)
         print(f"\n[geom] → {p}", file=sys.stderr)
         return 0
 

@@ -636,6 +636,20 @@ def main():
     print_conclusion(ctx, analysis)
     log(f"\n[✓] 完成：reports/panorama-{ctx['as_of']}.html")
 
+    # ---------- ⑤½ 策略健康（模型通道，只提示不阻断）----------
+    #   ★ 2026-11-03：分年衰减 +67.76%→+37.48%→+7.54%，样本外年化仅 4.86%；
+    #     而原 strategy_health 只靠实盘台账（3 笔已平仓 < 门槛 20）⇒ 永远"样本不足"，
+    #     等于没有告警。这里改读回测月度权益算「滚动 12 个月年化」，不依赖实盘样本。
+    try:
+        from scripts.strategy_health import model_channel
+        _flag, _msg = model_channel(None)
+        if _flag is not None:
+            print(f"\n**策略健康**：{_msg}")
+        else:
+            log(f"[health] {_msg}")
+    except Exception as e:  # noqa: BLE001
+        log(f"⚠ 策略健康检查跳过（{type(e).__name__}: {e}）")
+
     # ---------- ⑥ 实盘台账结算（仅收盘后）----------
     #  盘中跑没有意义（当日 bar 未定、T+1 判断不了），故只在 closed 时段执行。
     #  软依赖：失败只告警，不影响已产出的报告。
