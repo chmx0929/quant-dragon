@@ -179,6 +179,48 @@ def resolve_context(now: datetime | None = None, pro=None) -> dict:
 INDEX_PROBES = ("885517.TI", "881121.TI", "885431.TI")
 
 
+def check_theme_freshness(codes: list[str], as_of: str, pro=None) -> tuple[int, str]:
+    """按**本次实际用到的题材指数**判断新鲜度，返回 (滞后个数, 见到的最大日期)。
+
+    ★ 2026-11-03 实测坑：`check_index_freshness` 只探固定的 `INDEX_PROBES`，
+      而 `ths_daily` 是**按指数分批更新**的 —— 探针那天更新了、本次题材用的指数还没更新，
+      就会「探针 ok + 题材全部未匹配 ⇒ 0 推荐」且**不报警**（当晚 20:07 实测：
+      返回 0 只、页面写"官方数据已可用"，用户会误以为是策略结论）。
+    """
+    day = re.sub(r"\D", "", str(as_of))[:8]
+    if len(day) != 8 or not codes:
+        return 0, ""
+    try:
+        import datahub.rate_limit as _rl
+        _pro = pro if pro is not None else _rl.get_pro()
+    except Exception:  # noqa: BLE001
+        return 0, ""
+    stale, latest = 0, ""
+    for _c in codes:
+        try:
+            df = _pro.ths_daily(ts_code=_c, start_date=day, end_date=day)
+        except Exception as _e:  # noqa: BLE001
+            # 探针失败不静默：按「未更新」计，同时留痕（区分"数据没到"与"接口报错"）
+            from datahub.degrade import note as _note
+            _note("pick.theme_freshness", "题材指数探针失败（按未更新计）",
+                  ts_code=_c, error=type(_e).__name__)
+            stale += 1
+            continue
+        if df is not None and len(df):
+            continue
+        stale += 1
+        if not latest:
+            try:
+                _b = _pro.ths_daily(ts_code=_c, start_date="20260101", end_date=day)
+                if _b is not None and len(_b):
+                    latest = str(_b["trade_date"].max())
+            except Exception as _e2:  # noqa: BLE001
+                from datahub.degrade import note as _note2
+                _note2("pick.theme_freshness", "取最新交易日失败（日期留空）",
+                       ts_code=_c, error=type(_e2).__name__)
+    return stale, latest
+
+
 def check_index_freshness(as_of: str, pro=None) -> dict:
     """检查 `as_of` 当日的题材指数日线是否已更新。
 
@@ -964,6 +1006,33 @@ def run(as_of: str | None = None, *, now: datetime | None = None,
           f"{realtime.MOMENT_CN.get(ctx['regime'], ctx['regime'])}· 数据模式 "
           f"{'实时叠加' if overlay_ok else '官方'} · 题材 {len(themes)} 个",
           file=sys.stderr)
+
+    # ★★ 2026-11-03：官方口径下再按**本次实际用到的题材指数**判一次新鲜度。
+    #   `ths_daily` 按指数分批更新，固定探针 ok ≠ 本次题材指数就绪；不判这一层会出现
+    #   「0 推荐 + 页面显示官方数据已可用」的假绿灯（当晚 20:07 实测）。
+    if themes and not overlay_ok:
+        try:
+            _bt = (meta or {}).get("by_theme") or {}
+            _codes = [str((v or {}).get("ths_code") or "") for v in _bt.values()]
+            _codes = [c for c in _codes if c]
+            if _codes:
+                _stale, _latest = check_theme_freshness(_codes, as_of, pro)
+                data_fresh["themes_stale"] = _stale
+                data_fresh["themes_total"] = len(_codes)
+                if _stale >= len(_codes):
+                    data_fresh["ok"] = False
+                    data_fresh["note"] = (
+                        f"题材指数未更新：{len(_codes)} 个全部落后于 {as_of}"
+                        f"（最新 {_latest or '—'}）⇒ **0 推荐是数据未就绪，不是策略结论**")
+                    print(f"[pick] ⚠ {data_fresh['note']}；建议 21:00 后重跑",
+                          file=sys.stderr)
+                elif _stale:
+                    print(f"[pick] ⚠ {_stale}/{len(_codes)} 个题材指数未更新到 {as_of}"
+                          f"（最新 {_latest or '—'}）⇒ 这些题材大概率 0 候选",
+                          file=sys.stderr)
+        except Exception as _e:  # noqa: BLE001
+            from datahub.degrade import note as _note
+            _note("pick.theme_freshness", "题材指数新鲜度检查失败", error=type(_e).__name__)
 
     result: dict = {}
     if themes:
