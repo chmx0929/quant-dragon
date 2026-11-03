@@ -530,8 +530,11 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
                  "**今日无可下单标的（0 只）——不买。**", "", "---", ""]
     lines = _head + [SHAPE_HEADER, divider_for(SHAPE_HEADER)] + rows
     lines.append("")
-    lines.append("四条件通过数：现价在买区内 **%d 只**｜ROE>0 且净利>0 **%d 只**｜经营现金流>0 **%d 只**"
-                 "｜PE 三年分位<50 **%d 只**｜四条同时成立 **%d 只**（共 %d 只）。"
+    lines.append("**入选依据**：量价筛选（未涨停 / 放量 / 涨幅区间 / 流通盘 / 成交额 / 距 MA20）"
+                 "＋**风险预算**（止损 ≤75%、止盈 ≥10%）。")
+    lines.append("")
+    lines.append("**四条件（参考列，不参与入选）**：现价在买区内 **%d 只**｜ROE>0 且净利>0 **%d 只**"
+                 "｜经营现金流>0 **%d 只**｜PE 三年分位<50 **%d 只**｜四条同时成立 **%d 只**（共 %d 只）。"
                  % (stat["a"], stat["b"], stat["c"], stat["d"], stat["all"], stat["n"]))
     return "\n".join(lines)
 
