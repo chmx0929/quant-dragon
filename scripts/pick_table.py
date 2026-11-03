@@ -67,6 +67,7 @@ ORDER_HEADER = HEADER.replace("| 权重 |",
 #     U  放量→缩量→再放量 60日 +1.73pp(t+6.9)  短期不显著
 #   无效未列：P1 价跌量缩（短期 −0.3pp）、P7 缩量涨停（60日 −8.4pp）、P8 放量涨停（−2.8pp）。
 _DETAIL: list[dict] = []          # ★ 2026-10-30：每只候选的完整明细（供 dump_daily 落档）
+_TOPS: list[dict] = []            # ★ 2026-11-03：当日首选 0–3 只（只在可下单名单内选）
 
 SHAPE_HEADER = HEADER.replace("| 权重 |", "| N回马枪 | P6天量 | U量价 | 权重 |")
 _SHAPE_LIMIT = 9.5
@@ -285,6 +286,32 @@ def _zone_cell(close: float, low: float, high: float) -> str:
     return "❌ 低于下沿 %.2f%%" % ((close / low - 1) * 100)
 
 
+def select_tops(cands: list, act_codes: set, n: int = 3) -> list[dict]:
+    """从候选里选「每日首选」：**只保留可下单的**，排序后最多取 n 只。
+
+    ★ 2026-11-03（用户口径：每日 0–3 只、开盘价买入）。
+      抽成纯函数是为了可单测 —— 旧实现内联在 build_rows 里，只能靠"跑一遍真实产物"
+      间接验证，而产物随时间变化（盘中 0 只、analysis 被覆盖），断言容易假绿。
+
+    cands 元素约定：(hit, nshape, price, code, name, buy_high)
+    """
+    act = {str(c) for c in (act_codes or ())}
+    pool = [c for c in cands if str(c[3]) in act]
+
+    def _gap(c) -> float:
+        try:
+            return abs(float(c[2]) - float(c[5])) / float(c[5]) if c[5] else 9.0
+        except (TypeError, ValueError, ZeroDivisionError):
+            return 9.0
+
+    out: list[dict] = []
+    for h, ns, px, code, nm, bp in sorted(
+            pool, key=lambda x: (-x[0], -x[1], _gap(x), x[3]))[:max(0, int(n))]:
+        out.append({"hit": h, "nshape": ns, "price": px, "code": code,
+                    "name": nm, "buy_price": bp})
+    return out
+
+
 def build_rows(pick: dict, analysis: dict, ladder: dict,
                *, only_orders: bool = False,
                with_price: bool = False) -> tuple[list[str], dict]:
@@ -432,19 +459,16 @@ def build_rows(pick: dict, analysis: dict, ladder: dict,
             (((pick.get("action") or {}).get("orders") or {}).get("rows") or []))}
         _pairs.sort(key=lambda t: _seq.get(t[0], 10 ** 9))
     rows = [x[1] for x in _pairs]
-    # ★ 今日首选：四条件数 desc → 形态数 desc → 代码（稳定 tiebreak）
-    best = None
-    if _cands:
-        def _gap(c):
-            try:
-                return abs(float(c[2]) - float(c[5])) / float(c[5]) if c[5] else 9.0
-            except (TypeError, ValueError, ZeroDivisionError):
-                return 9.0
-        # 四条件数 desc → 形态数 desc → 离买区上沿最近 → 代码（稳定 tiebreak）
-        _sorted = sorted(_cands, key=lambda x: (-x[0], -x[1], _gap(x), x[3]))
-        h, ns, px, code, nm, bp = _sorted[0]
-        best = {"hit": h, "nshape": ns, "price": px, "code": code,
-                "name": nm, "buy_price": bp}
+    # ★ 今日首选：**只从「可下单名单」里选**（2026-11-03 用户口径：每日 0–3 只）
+    #   ⚠️ 旧实现从**全部候选**里选，曾把「不在可下单名单」的票顶成首选
+    #      （实证：10-30 首选峨眉山A 3/4、当天可下单只有巨轮智能 0/4；
+    #        11-02 首选国茂股份，同样不在当日 7 只可下单之内）。
+    #   用户按「首选」真实下单 ⇒ 首选必须同时是「可下单」。一只都没有就是 0 只。
+    _act_codes = {str(r.get("ts_code")) for r in
+                  (((pick.get("result") or {}).get("buy_recommendations")) or [])}
+    tops = select_tops(_cands, _act_codes, 3)
+    _TOPS[:] = tops
+    best = tops[0] if tops else None
     best_detail = None
     if best:
         for _d in _DETAIL:
@@ -485,23 +509,25 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
                          + ["", "> 挂单池按「止损距离升序」排列（＝同样 1% 账户风险能放下更大仓位，"
                             "是资金效率排序，不是收益预测）；挂单价 = 买区上沿。"])
     rows, stat, best, best_detail = build_rows(pick, analysis, ladder)
-    # ★★ 2026-10-29（用户定稿操作口径）：今日首选置顶
-    #   排序 = 四条件通过数 desc → 形态命中数 desc → 代码（稳定 tiebreak）
-    #   操作：**次日开盘价买入**（不看买区）→ 挂 +3% 止盈（T+1 生效）
+    # ★★ 2026-11-03（用户口径变更）：**每日首选 0–3 只**，全部**按次日开盘价买入**。
+    #   与旧版的差别：① 数量从 1 只放宽到最多 3 只（实测样本外：1 只 −6.61%、
+    #   2 只 +7.52%、3 只 +9.19%、不限 +15.91% ⇒ 只买 1 只才是收益杀手）；
+    #   ② 只在「可下单名单」内选（旧版会把不可下单的票顶成首选）。
     _head: list[str] = []
-    if best:
-        _head = [
-            "## ★ 今日首选（四条件 + 量价形态最多）",
-            "",
-            f"**{best['name']}（{best['code']}）** ｜ 四条件 **{best['hit']}/4** ｜ "
-            f"形态 **{best['nshape']} 个**",
-            "",
-            f"- 现价 **{best['price']}**｜买区上沿 {best['buy_price']}（仅参考，**不据此撤单**）",
-            "- 操作：**次日开盘价买入** → 挂 **+3% 止盈**（T+1 生效，当天买入不可卖）",
-            "",
-            "---",
-            "",
-        ]
+    if _TOPS:
+        _head = [f"## ★ 今日首选（{len(_TOPS)} 只 · 开盘价买入）", ""]
+        for _i, _t in enumerate(_TOPS, 1):
+            _head += [
+                f"**{_i}. {_t['name']}（{_t['code']}）** ｜ 四条件 **{_t['hit']}/4** ｜ "
+                f"形态 **{_t['nshape']} 个**",
+                f"- 现价 **{_t['price']}**｜买区上沿 {_t['buy_price']}（仅参考，**不据此撤单**）",
+                "",
+            ]
+        _head += ["- 操作：**次日开盘价买入**（不看买区）→ 挂 **+3% 止盈**（T+1 生效，当天买入不可卖）",
+                  "", "---", ""]
+    else:
+        _head = ["## ★ 今日首选", "",
+                 "**今日无可下单标的（0 只）——不买。**", "", "---", ""]
     lines = _head + [SHAPE_HEADER, divider_for(SHAPE_HEADER)] + rows
     lines.append("")
     lines.append("四条件通过数：现价在买区内 **%d 只**｜ROE>0 且净利>0 **%d 只**｜经营现金流>0 **%d 只**"
@@ -613,6 +639,10 @@ def dump_daily(pick_path: str, analysis_path: str | None = None,
         "checks_coverage": round((sum(1 for c in cands if c.get("checks_available")) / len(cands)), 3) if cands else 0.0,
         "best_reliable": bool(best is not None),
         "best": best,
+        # ★ 2026-11-03（用户口径）：每日首选 0–3 只，与 best 同源（都只取可下单名单）。
+        #   落档是为了事后能回答"当时推了哪几只"——旧版只有单只 best，
+        #   且 best 可能来自全候选（见 build_rows 注释）。
+        "tops": list(_TOPS),
         "candidates": cands,
     }
     # ★ 文件名用「运行日」而非 signal_date：盘前跑（T 日 09:00）的 signal_date 是 T-1，

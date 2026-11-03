@@ -5088,6 +5088,27 @@ def _exec_path_checks() -> None:
     chk("pick·_write 的 params 只引用函数参数/模块级/局部/内置名（防 NameError 被吞）",
         _pdict is not None and not _loose, _loose)
 
+    # 4¾) ★ 2026-11-03（用户口径）：**每日首选 0–3 只，且必须在可下单名单内**。
+    #   事故：旧版从「全候选」里选首选 —— 10-30 推出峨眉山A（3/4，当天可下单只有巨轮智能 0/4）、
+    #   11-02 推出国茂股份（也不在当日 7 只可下单内）。用户按首选真实下单，
+    #   等于买了一只系统判定"不该买"的票。规则已抽成纯函数 `pick_table.select_tops`，此处单测。
+    from scripts.pick_table import select_tops as _sel_tops
+    _cd = [(4, 1, 10.0, "600000.SH", "A", 10.5),
+           (4, 0, 12.0, "600001.SH", "B", 11.0),
+           (3, 2, 9.0, "600002.SH", "C", 9.2),
+           (2, 0, 8.0, "600003.SH", "D", 8.1)]
+    _act = {"600000.SH", "600001.SH", "600002.SH"}      # 故意不含 600003
+    _tp = _sel_tops(_cd, _act, 3)
+    chk("★首选只从可下单名单里选（不可下单的必须排除）",
+        all(t["code"] in _act for t in _tp)
+        and "600003.SH" not in {t["code"] for t in _tp},
+        [t["code"] for t in _tp])
+    chk("★首选最多 3 只（用户口径：每日 0–3）", len(_tp) == 3, len(_tp))
+    chk("★首选排序：四条件优先、其次形态数",
+        [t["code"] for t in _tp][:2] == ["600000.SH", "600001.SH"],
+        [t["code"] for t in _tp])
+    chk("★可下单为空 ⇒ 首选 0 只（不硬推不可下单的票）", _sel_tops(_cd, set(), 3) == [])
+
     # 5) ★ D4：超跌台账**两处**写入都必须是复合主键（走 AST，grep 不可靠）
     tree = ast.parse((pathlib.Path(ROOT) / "scripts" / "oversold_bounce.py")
                      .read_text(encoding="utf-8"))
