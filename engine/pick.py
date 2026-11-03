@@ -576,6 +576,35 @@ def resolve_themes(as_of: str, *, ladder_top: int = 5, news_top: int = 5,
         if t not in ordered:
             ordered.append(t)
 
+    # ★ 2026-11-03（用户口径）：**盘中把「实时涨停题材」并入题材池**。
+    #   盘中没有 `ladder_<today>.json`（官方当日涨停名单未发布）⇒ 梯队侧回退到最近一期
+    #   （实测 `ladder_stale_days=1`）。若某题材**当日才首次涨停**、舆情也没覆盖，
+    #   就会整块漏出题材池。`live_theme_ladder()` 用「实时涨停名单 + 静态成分反查」
+    #   算出当日有涨停的题材，原先只作参考、不进选股闸门。
+    #   此处**仅在实时层活跃（盘中）时**并入，优先级排在官方梯队之后（不改变既有顺序），
+    #   并在 `theme_source` 里单列 `live_ladder_themes`，便于事后归因。
+    _live_th: list[str] = []
+    if realtime.is_active():
+        try:
+            for _it in (live_theme_ladder().get("themes") or []):
+                _t0 = _canon((_it or {}).get("theme") or "")
+                if _t0 and _t0 not in _live_th:
+                    _live_th.append(_t0)
+        except Exception as _e:  # noqa: BLE001
+            from datahub.degrade import note as _note
+            _note("pick.resolve_themes", "实时涨停题材并入失败，退回「官方梯队+舆情」",
+                  error=type(_e).__name__)
+    for t in _live_th:
+        if t in meta:
+            meta[t]["live_ladder"] = True
+            continue
+        meta[t] = {"source": "实时涨停", "route": "实时涨停",
+                   "news_count": 0, "news_strong": 0,
+                   "ths_code": pinned_ts_code(t), "ths_verified": False,
+                   "live_ladder": True}
+        if t not in ordered:
+            ordered.append(t)
+
     # 统一补「梯队组序」（消息题材若同时出现在梯队里也标注——双来源可追溯）
     for _t in meta:
         _g0 = _grp.get(_t) or (None, "")
@@ -589,6 +618,7 @@ def resolve_themes(as_of: str, *, ladder_top: int = 5, news_top: int = 5,
         "ladder_stale_days": _days_between(ld_date, as_of) if ld_date else -1,
         "news_stale_days": _days_between(nw_date, as_of) if nw_date else -1,
         "ladder_themes": ld_themes,
+        "live_ladder_themes": _live_th,
         "news_themes": news_themes,
         "news_strong_themes": sorted(strong_themes),
         "news_unresolved": nm.get("unresolved") or [],
