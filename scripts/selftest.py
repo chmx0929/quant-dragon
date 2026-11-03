@@ -369,9 +369,9 @@ def _low_absorb_parity_checks() -> None:
         ("涨幅区间", r"pct\s*<\s*(-?[\d.]+)\s+or\s+pct\s*>\s*([\d.]+)",
          (TX.LA_MAX_ABS_PCT_LO, TX.LA_MAX_ABS_PCT_HI)),
         ("流通盘门槛", r"circ_yi\s*<\s*([\d.]+)", (TX.LA_MIN_CIRC_YI,)),
-        ("成交额门槛", r"amt_yi\s*<\s*([\d.]+)", (TX.LA_MIN_AMT_YI,)),
+        ("成交额门槛", r"amt_(?:yi|eff)\s*<\s*([\d.]+)", (TX.LA_MIN_AMT_YI,)),
         ("放量倍数", r"vol_ratio\s*<\s*([\d.]+)", (TX.LA_VOL_RATIO,)),
-        ("换手区间", r"(\d+)\s*<=\s*tor\s*<=\s*(\d+)", (TX.LA_TOR_LO, TX.LA_TOR_HI)),
+        ("换手区间", r"(\d+)\s*<=\s*tor(?:_eff)?\s*<=\s*(\d+)", (TX.LA_TOR_LO, TX.LA_TOR_HI)),
         ("MA20 距离", r"dist_ma20\s*<\s*(-?[\d.]+)", (TX.LA_DIST_MA20,)),
         ("最少历史长度", r"len\(closes\)\s*<\s*(\d+)", (float(TX.LA_MIN_HIST),)),
     ]

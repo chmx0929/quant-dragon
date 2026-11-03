@@ -79,6 +79,28 @@ def _pro():
     return get_pro()
 
 
+def _elapsed_ratio(now: datetime | None = None) -> float:
+    """已交易时长占全天的比例（0~1）。A股 4 小时：9:30-11:30 + 13:00-15:00。
+
+    ★ 2026-11-03：盘中用「部分日成交额」直接比「前 5 日全天均额」会系统性低估
+      （实测分众传媒 10:42：0.43x vs 折算后 1.29x，阈值 1.2 ⇒ 被误判"未放量"），
+      导致**盘中低吸池被打空、全部落到强势股路径 ⇒ 可下单恒为 0**。
+      折算后盘中与收盘同一量纲，策略行为一致，只是数据更新。
+    """
+    t = now or datetime.now()
+    cur = t.hour * 60 + t.minute
+    am, pm = 9 * 60 + 30, 13 * 60
+    if cur <= am:
+        return 0.0
+    if cur <= 11 * 60 + 30:
+        return (cur - am) / 240
+    if cur < pm:
+        return 0.5
+    if cur <= 15 * 60:
+        return 0.5 + (cur - pm) / 240
+    return 1.0
+
+
 def find_low_absorb(theme: str, date: str, top_n: int = 5,
                     ths_code: str | None = None) -> dict:
     """题材内低吸候选。
@@ -103,12 +125,21 @@ def find_low_absorb(theme: str, date: str, top_n: int = 5,
     start60 = (datetime.strptime(date, "%Y%m%d") - timedelta(days=130)).strftime("%Y%m%d")
     hist_map = load_history(pro, [str(c) for c in m["ts_code"]], start60, date)
     out, blocked = [], []
+    # ★ 2026-11-03（盘中口径归一）：`date == 今天` 即盘中（当日 bar 未完成）。
+    #   成交额 / 换手率 / 量比都是**日累计量**，盘中只累积了一部分；
+    #   直接拿去比"全天阈值"必然被低估（实测 10:42 分众量比 0.43x vs 折算 1.29x）。
+    #   折算成全天口径后，盘中与盘前/收盘是**同一套策略**，差别只在数据新鲜度。
+    _is_intraday = str(date) == datetime.now().strftime("%Y%m%d")
+    _r = _elapsed_ratio() if _is_intraday else 1.0
+    _scale = (1.0 / max(_r, 0.12)) if _is_intraday else 1.0   # 开盘前 30 分钟才折算，避免除暴
     for _, row in m.iterrows():
         code = str(row["ts_code"])
         pct = float(row.get("pct_chg") or 0)
         amt_yi = float(row.get("amount") or 0) / 1e5
+        amt_eff = amt_yi * _scale          # 全天口径（盘中折算）
         circ_yi = float(row.get("circ_mv") or 0) / 1e4
         tor = float(row.get("turnover_rate") or 0)
+        tor_eff = tor * _scale             # 全天口径（盘中折算）
 
         # 条件 2：未涨停
         if code in limit_codes:
@@ -121,8 +152,9 @@ def find_low_absorb(theme: str, date: str, top_n: int = 5,
         if circ_yi < 30:
             blocked.append({"code": code, "why": f"流通盘{circ_yi:.0f}亿偏小"})
             continue
-        if amt_yi < 2:
-            blocked.append({"code": code, "why": f"成交{amt_yi:.1f}亿过低"})
+        if amt_eff < 2:
+            blocked.append({"code": code, "why": f"折算成交{amt_eff:.1f}亿过低"
+                                                  f"（原始{amt_yi:.1f}亿×{_scale:.1f}）"})
             continue
 
         # 放量与均线（批量取数层，已按 trade_date 升序）
@@ -132,16 +164,22 @@ def find_low_absorb(theme: str, date: str, top_n: int = 5,
         if len(closes) < 21:
             continue
         amt5_prev = sum(amts[-6:-1]) / 5 if len(amts) >= 6 else 0
-        vol_ratio = amt_yi / (amt5_prev / 1e5) if amt5_prev else 0
+        vol_ratio = amt_eff / (amt5_prev / 1e5) if amt5_prev else 0
         # 条件 3
         if vol_ratio < 1.2:
             blocked.append({"code": code, "why": f"未放量({vol_ratio:.2f}x)"})
             continue
         # 条件 4
-        if not (2 <= tor <= 15):
-            blocked.append({"code": code, "why": f"换手{tor:.1f}%不健康"})
+        if not (2 <= tor_eff <= 15):
+            blocked.append({"code": code, "why": f"折算换手{tor_eff:.1f}%不健康（原始{tor:.1f}%）"})
             continue
-        ma20 = sum(closes[-20:]) / 20
+        # ★ 2026-11-03：MA20 只取**已完成 bar**。盘中当日 bar 未完成，若把它算进均线，
+        #   均线会被现价自己拉过去 ⇒ "距 MA20" 系统性偏乐观。此处剔除当日 bar，
+        #   现价仍用实时（closes[-1] 在盘中即实时合成价），与盘前同一口径。
+        _closes_ma = closes[:-1] if _is_intraday else closes
+        if len(_closes_ma) < 20:
+            continue
+        ma20 = sum(_closes_ma[-20:]) / 20
         last = closes[-1]
         dist_ma20 = (last / ma20 - 1) * 100
         # 条件 5
