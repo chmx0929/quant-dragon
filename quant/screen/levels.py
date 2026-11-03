@@ -53,6 +53,13 @@ LEVEL_DIR.mkdir(parents=True, exist_ok=True)
 
 @dataclass
 class PricePlan:
+    """单票的买卖点方案（`levels` 模块的交付结构）。
+
+    字段顺序即语义分组：行情基准 → 支撑/压力 → 最终建议 → 触发条件 → 判定。
+    ★ `feasible` 的口径是**风险收益比是否达标**，不是「值不值得买」；
+      `rr_ratio` 也只是展示值，真正的下单闸门在 `engine.pick` 的风险预算里。
+    """
+
     ts_code: str
     name: str = ""
     theme: str = ""
@@ -82,10 +89,12 @@ class PricePlan:
     metrics: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
+        """浅拷贝成 dict（`supports`/`resistances` 等列表仍是同一引用）。"""
         return self.__dict__.copy()
 
 
 def _pro():
+    """取带限流的 pro（延迟导入，避免模块 import 时就联网）。"""
     from datahub.rate_limit import get_pro
     return get_pro()
 
@@ -251,9 +260,22 @@ class Levels:
 #   同一几何从 +87.2% 掉到 +16.59%，名次从全场第一掉到中下游；整体名次翻转。
 #   全部 16 个观测（11 几何 × 2 池大小）中位 +27.5%，跑赢上证(+29.31%)的只有 8/16。
 #   ⇒ **不存在"最优几何"。** 上面那组数字是挂单池大小的产物，不是策略优势。
-#     保留 6.0/6.0/120 只是因为它是当前定稿值、且线上已在用，不是因为它在样本内最好。
+#
+# ★★ 2026-10-18 四次复核：**止损宽度**这一维是稳健的（两种池大小下排名一致）
+#   组合层 100 万 / 20 仓 / 真实费率，同一批信号、同一几何，只改止损：
+#
+#   | 池 | 止损 6×ATR（旧） | 12×ATR（新） | 无止损 |
+#   |---|---|---|---|
+#   | 1 只/题材 | +34.96% / 回撤 25.06% | +68.77% / 19.95% | +100.84% / 19.90% |
+#   | 3 只/题材（线上 --top 3） | +29.43% / **32.51%** | **+59.28% / 22.85%** | +61.79% / 21.74% |
+#
+#   ⇒ 6×ATR 在两个池下都**同时最亏且回撤最大**：它在日内噪声里被扫掉 43/196 笔，
+#     那 43 笔是"把浮亏锁死"，无止损时它们变成继续持有、多数回到正值。
+#   ⇒ 12×ATR ≈ −45% 不是止损、是**熔断**（线上只触发 7 次），
+#     持平无止损的回撤保护、只少赚 2.5pp ⇒ **采纳 12×ATR**。
+#   注：这里比的是「止损宽度」这**一维**，不是"找最优几何"——上一段那条否定依然成立。
 TP_MULTS = {"limit_up": (2.5, 6.0), "strong": (6.0, 9.0), "normal": (6.0, 9.0)}
-STOP_ATR_MULT = 6.0       # 低吸路径的执行止损：entry_mid − 6×ATR（灾难止损）
+STOP_ATR_MULT = 12.0      # 低吸路径执行止损：entry_mid − 12×ATR（灾难刹车，勿再调窄）
 MAX_HOLD_DAYS = 120       # 兜底最长持有（交易日）；触及止盈/止损优先
 STRONG_PCT = 5.0          # 涨幅 >= 该值视为强势股
 LIMIT_UP_PCT = 9.8        # 涨停判定
@@ -303,7 +325,9 @@ EXIT_MODE = "tp1_full"
 #   新闸门只做**风险预算**判断（不是收益预测）：方案结构完整 + 止损距离可承受。
 #   ★ 2026-09-30 二次标定后几何变宽（止损 6×ATR ≈ 20~25%，止盈 6×ATR ≈ 20~25%），
 #     故风险预算上限同步放宽；这个数字是**单笔最大回撤预算**，不是收益预测。
-MAX_RISK_PCT = 30.0       # 止损距买区中值的上限
+#   ★ 12×ATR 的止损距离 ≈ 45%（ATR≈3.7%），故上限放宽到 75%：
+#     此时它不再是"风险预算"，而是**灾难刹车是否落在合理范围**的健全性检查。
+MAX_RISK_PCT = 75.0       # 止损距买区中值的上限（灾难刹车口径，非风险预算）
 MIN_REWARD_PCT = 10.0     # 止盈距离下限（须显著覆盖 0.4% 往返成本）
 
 
@@ -311,7 +335,8 @@ def compute_levels(rows: list[dict],
                    tp_mults: dict | None = None,
                    stop_atr_mult: float | None = None,
                    exit_mode: str | None = None,
-                   zone: dict | None = None) -> Levels | None:
+                   zone: dict | None = None,
+                   tp_pct: float | None = None) -> Levels | None:
     """纯函数：由日线序列算出 **买区 / 止损 / 双止盈 / 盈亏比**。
 
     ★ 线上 plan() 与回测 scripts/backtest_orderflow.py、backtest_plan_portfolio.py
@@ -322,6 +347,10 @@ def compute_levels(rows: list[dict],
     tp_mults : 可选覆盖 TP_MULTS（回测扫参用），键为 limit_up / strong / normal。
     stop_atr_mult : 可选覆盖 STOP_ATR_MULT。**<= 0 表示不设止损**（回测对照用）。
     exit_mode : 可选覆盖 EXIT_MODE（回测扫参用）。
+    tp_pct : ★ 2026-10-20 新增。**按固定百分比止盈**（如 0.22 = +22%），
+        替代「N×ATR」。用于把「ATR 归一化」与「固定百分比」两个效应分离 ——
+        若某因子在 ATR 口径下失效、在固定百分比口径下恢复，则失效原因是**几何**而非因子。
+        `None`（默认）= 原 ATR 口径，逐位不变。
     zone : ★ 可选覆盖**买区几何**（回测扫参用）。可含键：
         zone_low_atr / zone_high_atr / zone_floor_pct / zone_cap_pct /
         anchor_fallback_atr / anchor_near_atr / **zone_ref**。
@@ -420,6 +449,16 @@ def compute_levels(rows: list[dict],
         # 执行止损：宽 ATR 止损。★ 涨停股分支不适用（未参与标定），保持其结构止损
         # sm <= 0 表示「不设止损」（仅回测对照用，线上不会传这个值）
         lv.stop_loss = round(lv.entry_ref - sm * a, 2) if sm > 0 else 0.0
+        # ★ 2026-11-03（盘中实测 bug）：止损价必须 > 0。
+        #   12×ATR 是"灾难刹车"，对高波动股会算出**负价格**：
+        #   盘中实测 粤传媒 −0.55、新华文轩 −4.65、欢瑞世纪 −0.72（atr_pct 8~10%）。
+        #   负价不可能成交，且会让 risk_pct 凭空变成 100%+、把所有票挡在闸门外。
+        #   ⇒ 下限截断并留痕，让"ATR 过大"这件事在报告里看得见，而不是伪装成"风险率超标"。
+        if sm > 0 and lv.stop_loss <= 0:
+            lv.notes.append(
+                f"⚠ 12×ATR 止损位为 {lv.stop_loss}（≤0，ATR 过大）⇒ 按 0.01 截断；"
+                f"该股风险预算必然超限，属「波动太大不适合低吸」而非「风险率算错」")
+            lv.stop_loss = 0.01
     if lv.is_limit_up:
         lv.t1_mult, lv.t2_mult = mm["limit_up"]
     elif lv.last_pct >= STRONG_PCT:
@@ -430,10 +469,19 @@ def compute_levels(rows: list[dict],
     atr_t1 = lv.entry_ref + lv.t1_mult * a
     atr_t2 = lv.entry_ref + lv.t2_mult * a
     near_res = [r for r in lv.resistances if r["price"] > lv.entry_ref * 1.03]
-    lv.take_profit_1 = round(atr_t1, 2)
-    lv.take_profit_2 = (round(max(atr_t2, near_res[min(1, len(near_res) - 1)]["price"]), 2)
-                        if near_res else round(atr_t2, 2))
-    if xm == "tp1_full":
+    if tp_pct is not None and tp_pct > 0:
+        # ★ 固定百分比止盈（分离实验用）：与 ATR 无关，所有票同一目标涨幅。
+        lv.take_profit_1 = round(lv.entry_ref * (1 + tp_pct), 2)
+        lv.take_profit_2 = round(lv.entry_ref * (1 + tp_pct * 1.5), 2)
+        lv.notes.append(f"止盈按**固定百分比**：{lv.take_profit_1}"
+                        f"（+{tp_pct * 100:.0f}%）")
+    else:
+        lv.take_profit_1 = round(atr_t1, 2)
+        lv.take_profit_2 = (round(max(atr_t2, near_res[min(1, len(near_res) - 1)]["price"]), 2)
+                            if near_res else round(atr_t2, 2))
+    if tp_pct is not None and tp_pct > 0:
+        pass          # 上面已写 notes
+    elif xm == "tp1_full":
         lv.notes.append(
             f"止盈按 ATR：{lv.take_profit_1}（{lv.t1_mult}×ATR）**一次性清仓**；"
             f"第二目标 {lv.take_profit_2}（{lv.t2_mult}×ATR）仅作参考")
@@ -483,7 +531,9 @@ def plan(ts_code: str, date: str, theme: str = "", name: str = "") -> PricePlan:
             f"① 回踩 {p.buy_low}~{p.buy_high} 区间且分时不破（缩量止跌）→ 买入；"
             f"② 或放量（>5日均量1.3倍）突破 "
             f"{p.resistances[0]['price'] if p.resistances else round(lv.last * 1.03, 2)} "
-            f"并站稳 → 突破买入（仓位减半）"
+            f"并站稳 → 突破买入（仓位减半）；"
+            f"③ 【弃单】若开盘价已跌破买区下沿 {p.buy_low} → 当日放弃："
+            f"跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价"
         )
     else:
         day_low = float(rows[-1]["low"])
@@ -533,6 +583,10 @@ def plan(ts_code: str, date: str, theme: str = "", name: str = "") -> PricePlan:
 
 
 def main() -> int:
+    """CLI：给指定代码算买卖点，落 `data/levels/levels_<date>.json`（冻结写入）。
+
+    `--codes` 必填（逗号分隔）；日期不传取最近已完成交易日。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     import argparse
     ap = argparse.ArgumentParser()
