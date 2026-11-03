@@ -1118,7 +1118,17 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
 
         # ---------- 2) 挂单成交 ----------
         still_p: list[dict] = []
+        # ★ 2026-11-03 `--max-new-per-day N`：**每天最多新开 N 个仓**。
+        #   用途：模拟"每天只买首选 1 只"的集中口径，与现状（每只题材各 1 只、可同日多笔）
+        #   做对照。注意回测里所有挂单都是可成交的（不存在线上"不可下单"的概念），
+        #   所以这里测的是**集中度**，不是"推送首选 vs 档案首选"的差别 —— 后者在回测里
+        #   无法区分（两套首选的差异来自四条件/可下单过滤，回测没有这一层）。
+        _cap_new = int(cfg.get("max_new_per_day") or 0)
+        _new_today = 0
         for od in pending:
+            if _cap_new and _new_today >= _cap_new:
+                still_p.append(od)                 # 今日额度用完，挂单顺延
+                continue
             if k > od["expire_idx"]:
                 rej["order_expired"] += 1
                 continue
@@ -1231,6 +1241,7 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
             cash -= cost
             held.add(od["code"])
             n_fills += 1
+            _new_today += 1
             if day_amt_yuan > 0:
                 parts.append(shares * fill / day_amt_yuan)
             # ★ `anchor_to_fill`：止盈/止损**随实际成交价重锚**（= 成交后再挂止盈止损，
@@ -1480,6 +1491,7 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
               health_scale: bool = False,
               health_win: int = 252,
               health_tiers: str | None = None,
+              max_new_per_day: int = 0,
               universe: str = "theme") -> dict:
     """对每个离场几何各跑一次组合模拟。数据只加载一次，plan 按几何缓存。
 
@@ -1586,6 +1598,8 @@ def run_sweep(start="20240101", end=None, min_limit=3, max_themes=40,
                 cfg["health_win"] = int(health_win)
                 if health_tiers:
                     cfg["health_tiers"] = _parse_tiers(health_tiers)
+            if max_new_per_day:
+                cfg["max_new_per_day"] = int(max_new_per_day)
             r = simulate(cfg, days, mkt, hist, plan, regime)
             r["label"] = cfg["label"]
             r["seed"] = si
@@ -1748,6 +1762,9 @@ def main() -> int:
                     help="★ 把本次产物登记为**策略健康监控的基准**（data/backtest/LAST_RUN.json）。"
                          "只有全窗口、定稿几何的跑动才该加这个开关 —— "
                          "IS/OOS 子窗口或扫参变体加它会让监控读到局部窗口，口径失真。")
+    ap.add_argument("--max-new-per-day", type=int, default=0,
+                    help="每个交易日最多新开 N 个仓（默认 0 = 不限）。"
+                         "N=1 即「每天只买首选 1 只」的集中口径，用于与分散口径对照。")
     ap.add_argument("--health-win", type=int, default=252,
                     help="健康度定仓的回看交易日数（默认 252 ≈ 1 年）")
     ap.add_argument("--health-tiers", default=None,
@@ -1869,7 +1886,8 @@ def main() -> int:
                       tier_only_defend=a.tier_only_defend,
                       fund_gate=a.fund_gate, pe_gate=a.pe_gate,
                       health_scale=a.health_scale, health_win=a.health_win,
-                      health_tiers=a.health_tiers)
+                      health_tiers=a.health_tiers,
+                      max_new_per_day=a.max_new_per_day)
         p = Path(a.out) if a.out else RESULT_DIR / (
             f"plangeom_{a.start}_{a.end}" +
             (f"_pt{a.plan_per_theme}" if a.plan_per_theme else "") +
