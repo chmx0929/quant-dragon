@@ -528,7 +528,21 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
     else:
         _head = ["## ★ 今日首选", "",
                  "**今日无可下单标的（0 只）——不买。**", "", "---", ""]
-    lines = _head + [SHAPE_HEADER, divider_for(SHAPE_HEADER)] + rows
+    # ★ 2026-11-04（方案 B）：盘前重算版存在时，报告顶部必须说明「以哪一版为准」，
+    #   否则读者会拿首版（昨晚）与本次推送（今早）对不上而怀疑系统。
+    _pp_note: list[str] = []
+    _pp = pick.get("theme_pick_preopen") or {}
+    if _pp.get("authoritative"):
+        import os as _os2
+        _pp_name = _os2.path.basename(str(_pp.get("path") or ""))
+        _fv_name = _os2.path.basename(str(_pp.get("first_version") or ""))
+        _pp_note = [
+            f"> ⚠ **本次为盘前重算版**（含今日早间舆情）：口径产物另存 `{_pp_name}`，"
+            f"**执行以本版为准**；同信号日首版 `{_fv_name}` 按「跨日不覆写」保留，"
+            f"两份不一致属正常（消息更新后重算）。",
+            "",
+        ]
+    lines = _pp_note + _head + [SHAPE_HEADER, divider_for(SHAPE_HEADER)] + rows
     lines.append("")
     lines.append("**入选依据**：量价筛选（未涨停 / 放量 / 涨幅区间 / 流通盘 / 成交额 / 距 MA20）"
                  "＋**风险预算**（止损 ≤75%、止盈 ≥10%）。")

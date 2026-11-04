@@ -1926,6 +1926,17 @@ def render(pick: dict) -> str:
     tsf = rt.get("intercepted") or {}
     inter = ("、".join(f"{k}×{v}" for k, v in sorted(tsf.items())) or "无")
 
+    # ★ 2026-11-04（方案 B）：盘前重算版提示必须进 HTML（推送里已有，HTML 不能缺席，
+    #   否则同一交付件两形态给出的"以哪版为准"不一致）。
+    _ppm = pick.get("theme_pick_preopen") or {}
+    if _ppm.get("authoritative"):
+        _ppn = (str(_ppm.get("path") or "").replace("\\", "/").rsplit("/", 1) or [""])[-1]
+        _fvn = (str(_ppm.get("first_version") or "").replace("\\", "/").rsplit("/", 1) or [""])[-1]
+        src_note += (f'<div class="note"><b>⚠ 本次为盘前重算版</b>（含今日早间舆情）：'
+                     f'口径产物另存 <code>{_esc(_ppn)}</code>，<b>执行以本版为准</b>；'
+                     f'同信号日首版 <code>{_esc(_fvn)}</code> 按「跨日不覆写」保留。'
+                     f'两份名单不一致属正常（消息更新后重算）。</div>')
+
     # ★ 盘中全景面板（2026-10-23）：外盘 + 盘中近似题材梯队 + LLM 兜底/交叉验证
     aux_html = _aux_panel(pick, overlay)
 
@@ -1993,6 +2004,39 @@ def _write(pick: dict, print_only: bool = False,
       表现是"报告正常、口径产物悄悄不更新"，端到端实跑才发现。
     """
     stamp = datetime.now(SHANGHAI).strftime("%H%M")
+    # ★★ 2026-11-04（方案 B，用户口径）：**盘前重算另存 `_preopen` 版**，并先打标记。
+    #   背景：盘前 `as_of = T-1`，而 `theme_pick_<T-1>.json` 已在 T-1 晚间生成 ⇒
+    #   跨日冻结必然拒绝覆写，「今早推送的名单」进不了口径产物。
+    #   实测 11-04：昨晚 20:15 出 4 只，今早 08:23 合并 11-04 早间舆情（新闻 4468→6152）后
+    #   题材池换掉 4 个、名单变 6 只且零重叠，而冻结档仍是昨晚 4 只 ⇒ 两形态不同源。
+    #   做法：首版（不可变）+ 盘前版（同日可覆盖、标注 authoritative）+ 报告顶部提示。
+    _as_of_s = str(pick.get("as_of") or "")
+    _today_s = datetime.now(SHANGHAI).strftime("%Y%m%d")
+    _is_preopen = str(moment or "").startswith("preopen")
+    _preopen_path = None
+    if _is_preopen and _as_of_s and _as_of_s < _today_s:
+        _preopen_path = REPORT_DIR / f"theme_pick_{_as_of_s}_preopen.json"
+        pick["theme_pick_preopen"] = {
+            "path": str(_preopen_path), "authoritative": True,
+            "first_version": str(REPORT_DIR / f"theme_pick_{_as_of_s}.json"),
+            "note": "盘前重算版（含今日早间舆情）⇒ 执行以本版为准；同信号日首版保留不覆写"}
+        try:
+            from datahub.freeze import frozen_write_json as _fwj
+            _fwj(_preopen_path, pick.get("result") or {}, label="theme_pick_preopen",
+                 artifact_date=_as_of_s, force=True, indent=2,
+                 extra={"params": {"per_theme": per_theme,
+                                   "strict_universe": bool(strict_universe),
+                                   "moment": moment, "overlay": bool(overlay)},
+                        "authoritative": "preopen",
+                        "supersedes_first_version": f"theme_pick_{_as_of_s}.json"})
+            print(f"[pick] ↻ 盘前重算另存：{_preopen_path.name}"
+                  f"（首版 theme_pick_{_as_of_s}.json 保留不覆写）⇒ 执行以 _preopen 版为准",
+                  file=sys.stderr)
+        except Exception as e:  # noqa: BLE001
+            print(f"[pick] ⚠ 盘前版另存失败（{type(e).__name__}: {str(e)[:60]}）"
+                  f"—— 推送可用，但口径产物仍为首版", file=sys.stderr)
+            pick.pop("theme_pick_preopen", None)
+
     html = render(pick)
     paths = {
         "html": REPORT_DIR / f"pick-{pick['as_of']}.html",
@@ -2010,6 +2054,7 @@ def _write(pick: dict, print_only: bool = False,
     #   用户 2026-10-13 已明确取消「已封存件不许改写」的门禁；留档靠时间戳 JSON。
     paths["html"].write_text(html, encoding="utf-8")
     paths["html_latest"].write_text(html, encoding="utf-8")
+
     paths["json"].write_text(json.dumps(pick, ensure_ascii=False, indent=2),
                              encoding="utf-8")
     # ★ 2026-11-03：**当日首次推送**留一份不可变凭证（`pick_intent_<as_of>.json`）。
