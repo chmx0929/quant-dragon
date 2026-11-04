@@ -2186,6 +2186,8 @@ def _audit_round3_checks() -> None:
         "scripts/backtest_feasible_gate.py": "20240101",
         "scripts/backtest_orderflow.py": "20240101",
         "scripts/backtest_plan_portfolio.py": "20240101",
+        # 周频（周四收盘买入 / 时间止盈）专项回测：研究窗口起点，--end 已动态解析
+        "scripts/backtest_thursday_tp8.py": "20240102",
         "scripts/backtest_portfolio.py": "20240101",
         # 「鹊桥相会」实证的研究窗口起点（固定研究参数；--end 已改为动态解析）
         "scripts/backtest_queqiao.py": "20240102",
