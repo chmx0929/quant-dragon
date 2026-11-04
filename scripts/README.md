@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **94** 个脚本 —— A 线上活跃 **17** / B 工具活跃 **66** / C 疑似孤儿 **11**。
+**统计**：共 **94** 个脚本 —— A 线上活跃 **18** / B 工具活跃 **66** / C 疑似孤儿 **10**。
 
 ## 已知局限（必须如实写）
 
@@ -58,13 +58,14 @@
 
 ---
 
-## A 档 · 线上活跃（17 个）
+## A 档 · 线上活跃（18 个）
 
 每日流水线明列 / 执行记录提及 / 选股链路代码引用 —— **删了线上会坏**
 
 | 脚本 | 一句话用途 | 引用来源 | 落盘 | 自检 |
 |:--|:--|:--|:--|:--|
 | `__init__.py` | scripts —— 可直接执行的入口脚本集合。 | <b>强制</b>：包标记：`import scripts.<x>` 依赖它，**不可删**<br><sub>scripts/build_expert_advice_r7_report.py、scripts/gen_scripts_index.py</sub> | — |  |
+| `auto_optimize.py` | 自迭代策略优化器 —— 自动跑批量配置、多窗口评估、台账记录、排行榜。 | auto<br><sub>26801bec</sub> | — |  |
 | `backtest_ab_tx.py` | 可交易性约束回测：把「理论收益」压成「实盘可执行收益」。 | live、code、doc<br><sub>quant/backtest/short_horizon.py</sub> | data/backtest | ✓ |
 | `backtest_plan_portfolio.py` | 组合层「照着下单」回测 —— 唯一一个把**真实下单规则**和**资金约束**放在一起的模拟。 | live、code、doc<br><sub>engine/pick.py、quant/screen/domain.py</sub> | data/backtest | ✓ |
 | `build_playbook.py` | 交易计划书生成器 —— 把「研究结论」变成「照着下单的清单」。 | <b>强制</b>：每日流水线：每日计划书（自动化记录：交付 `reports/playbook-<date>.html`）<br><sub>e4f5a7e4、engine/pick.py</sub> | data/backtest、data/limit_up、data/member_snapshots、data/news | ✓ |
@@ -155,7 +156,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（11 个）
+## C 档 · 疑似孤儿（10 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -163,7 +164,6 @@
 |:--|:--|:--|:--|:--|
 | `alpha_rank.py` | 次日 top1 选股 v2：Alpha101 风格特征集（~45 个）+ LightGBM **LambdaRank**。 | —<br><sub>—</sub> | — |  |
 | `audit_fundamental_filter.py` | 四条件对回测交易的**事后归因**（2026-11-03，含 PE 三年分位）。 | —<br><sub>—</sub> | — |  |
-| `auto_optimize.py` | 自迭代策略优化器 —— 自动跑批量配置、多窗口评估、台账记录、排行榜。 | —<br><sub>—</sub> | — |  |
 | `dl_nextday.py` | 次日选股模型（滚动训练 + 每日 top1 + 次日回填）—— 支撑「每 24 小时一版最优」。 | —<br><sub>—</sub> | — |  |
 | `factor_pair_scan.py` | 双因子交互扫描：在**可成交域内**检验「融资余额 × 筹码」等组合是否有条件效应。 | —<br><sub>—</sub> | — |  |
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |

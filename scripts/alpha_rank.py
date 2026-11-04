@@ -42,6 +42,7 @@ TRAIN_WIN, RETRAIN, COST = 250, 20, 0.0020
 # ★ 2026-11-04：波动惩罚 λ 网格。排序分数 = rank(模型分) − λ·rank(std20)，
 #   目的是压波动、改善**几何**收益（v3 算术 +0.685%/天 但年化波动 122%，复利被拖累）。
 LAMS = (0.0, 0.3, 0.5, 1.0)
+OOS_FROM = ""
 
 FEATS = ["ret1", "ret2", "ret3", "ret5", "ret10", "ret20", "ret60",
          "std10", "std20", "std60", "amp5", "amp20", "hl20",
@@ -53,6 +54,10 @@ FEATS = ["ret1", "ret2", "ret3", "ret5", "ret10", "ret20", "ret60",
          # ★ 2026-11-04 v3：非量价信息（资金流 / 龙虎榜 / 大宗交易）
          "mf_lg", "mf_elg", "mf_sm", "mf_lg5", "mf_elg5", "mf_sm5",
          "lhb_net", "lhb_cnt20", "bt_prem"]
+# ★ 2026-11-04 实测：加市场状态特征（涨停家数/上涨占比/成交额变化/全市场波动）后，
+#   2026 真样本外 N=1 均值从 +0.392% 恶化到 -0.438%（累计 -20.2% → -84.2%）。
+#   ⇒ 默认**不进特征集**；需要时用 --mkt-feats 打开做对照。
+MKT_FEATS = ["mkt_limit_cnt", "mkt_up_ratio", "mkt_amt_chg", "mkt_std20"]
 
 
 def _fv(flow, d, c, key):
@@ -93,9 +98,21 @@ def build():
             flow = {}
     days = sorted(mkt)
     dom = Domain.load(days)
-    mkt_ret = {d: float(np.median([float(b.get("pct_chg") or 0)
-                                   for b in (mkt.get(d) or {}).values()] or [0.0]))
-               for d in days}
+    _pcts = {d: [float(b.get("pct_chg") or 0) for b in (mkt.get(d) or {}).values()]
+             for d in days}
+    mkt_ret = {d: float(np.median(v)) if v else 0.0 for d, v in _pcts.items()}
+    # 市场状态：涨停家数 / 上涨占比 / 成交额变化 / 全市场波动
+    mkt_state = {}
+    _amts = []
+    for i, d in enumerate(days):
+        v = _pcts.get(d) or []
+        lim_cnt = float(sum(1 for x in v if x >= 9.5))
+        up_ratio = float(sum(1 for x in v if x > 0) / len(v)) if v else 0.5
+        tot_amt = sum(float(b.get("amount") or 0) for b in (mkt.get(d) or {}).values())
+        _amts.append(tot_amt)
+        amt_chg = (tot_amt / float(np.mean(_amts[-21:-1])) - 1) if i >= 21 and np.mean(_amts[-21:-1]) > 0 else np.nan
+        mkt_state[d] = (lim_cnt, up_ratio, amt_chg,
+                        float(np.std(v)) if len(v) > 10 else np.nan)
     ser: dict[str, list] = {}
     for i, d in enumerate(days):
         for c, b in (mkt.get(d) or {}).items():
@@ -204,6 +221,8 @@ def build():
                 "lhb_net": _fv(flow, d, c, "lhb"),
                 "lhb_cnt20": _fcnt(flow, days, int(idx[k]), c, "lhb", 20),
                 "bt_prem": _fv(flow, d, c, "bt"),
+                "mkt_limit_cnt": _ms[0] if (_ms := mkt_state.get(d, (np.nan,) * 4)) else np.nan,
+                "mkt_up_ratio": _ms[1], "mkt_amt_chg": _ms[2], "mkt_std20": _ms[3],
             }
             panel.setdefault(d, []).append((c, f, y))
     return panel, days
@@ -305,8 +324,23 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--backtest", action="store_true")
     ap.add_argument("--predict", action="store_true")
+    ap.add_argument("--retrain", type=int, default=None, help="重训间隔（交易日），默认 RETRAIN=20")
+    ap.add_argument("--train-win", type=int, default=None, help="训练窗口，默认 250")
+    ap.add_argument("--mkt-feats", action="store_true",
+                    help="启用市场状态特征（默认关：实测 2026 反而更差）")
+    ap.add_argument("--oos-from", default=None, help="只统计该日期之后的表现（真样本外），如 20260101")
     a = ap.parse_args()
     OUTDIR.mkdir(parents=True, exist_ok=True)
+    global RETRAIN, TRAIN_WIN, OOS_FROM
+    if a.retrain:
+        RETRAIN = int(a.retrain)
+    if a.train_win:
+        TRAIN_WIN = int(a.train_win)
+    OOS_FROM = a.oos_from or ""
+    if getattr(a, "mkt_feats", False):
+        FEATS.extend(MKT_FEATS)
+        print(f"⚠ 已启用市场状态特征（+{len(MKT_FEATS)}），实测 2026 会变差，仅供对照")
+    print(f"配置：重训间隔 {RETRAIN} 日 / 训练窗口 {TRAIN_WIN} 日 / OOS 起 {OOS_FROM or '全段'}")
     panel, days = build()
     print(f"面板 {len(panel)} 天 / {len(FEATS)} 特征 / 日均 "
           f"{sum(len(v) for v in panel.values())//max(len(panel),1)} 只")
@@ -317,7 +351,7 @@ def main() -> int:
             "\n".join(json.dumps(r, ensure_ascii=False) for r in base), encoding="utf-8")
         for lam in LAMS:
             print(f"\n===== 波动惩罚 λ={lam} =====")
-            rs = allrecs[lam]
+            rs = [x for x in allrecs[lam] if (not OOS_FROM or x["date"] >= OOS_FROM)]
             h = len(rs) // 2
             summarize(rs[:h], "前半")
             summarize(rs[h:], "后半")
