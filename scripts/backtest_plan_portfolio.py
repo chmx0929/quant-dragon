@@ -153,7 +153,12 @@ def _plan_cache_path(tp_mult: float | None, stop_mult: float | None,
       因缓存名不含题材来源，**命中了纯量价的旧 plan**，结果与不加消息**逐位一致**
       （+114.87%），差点把「消息不生效」当成「消息无效」的结论。同源教训：纪律 10。
     """
-    if tp_mult is None and stop_mult is None and not theme_sig and not zone_sig:
+    # ★ 2026-11-04：需同时满足「无 selector / 无 margin_sig / 无 fund_sig」才回落到公共缓存。
+    #   原条件漏了这三项 ⇒ 改了 selector 或候选池开关仍命中 plan_orders_s2.pkl，
+    #   输出逐位相同、被误读成"该开关无效"（本次实测踩到两次）。
+    if (tp_mult is None and stop_mult is None and not theme_sig
+            and not zone_sig and not margin_sig and not fund_sig
+            and (not sel_sig or sel_sig == SEL.SELECTOR_RANDOM)):
         return PLAN_CACHE
     ts = f"_{theme_sig}" if theme_sig else ""
     zs = f"_{zone_sig}" if zone_sig else ""
@@ -197,6 +202,9 @@ _NPASS_CACHE: dict = {}
 #   ⇒ 假设「加杠杆的票抛压未出清」成立，本开关用于**排除加杠杆档**。
 _MARGIN: dict = {}
 _MARGIN_LB = 20
+# ★ 2026-11-04：剔除「近 3 日有涨停」的候选（默认关；--no-recent-limit3 开启）。
+#   证据见 build_plans 内的注释：真实域 20 日 OOS −0.37pp，剔除后 +0.152pp。
+_NO_RECENT_LIMIT3 = False
 
 
 def _load_margin() -> dict:
@@ -350,6 +358,9 @@ def _pools_path(days: list[str], min_limit: int, th_members: dict,
         "min_theme_hhi": min_theme_hhi,
         "top_themes": top_themes,
         "max_theme_streak": max_theme_streak,
+        # ★ 2026-11-04：剔除「近3日有涨停」同样改变**候选池**本身 ⇒ 必须进池指纹，
+        #   否则命中旧池会得到逐位相同的结果（本次两处缓存都踩到：pool + plan）。
+        "no_recent_limit3": bool(_NO_RECENT_LIMIT3),
     }, ensure_ascii=False, sort_keys=True)
     sig = hashlib.md5(raw.encode("utf-8")).hexdigest()[:12]
     return CACHE_DIR / f"pools_{len(days)}_{min_limit}_{sig}.pkl"
@@ -467,6 +478,14 @@ def build_pools(days: list[str], mkt: dict, lims: dict, th_members: dict,
                                (row.get("amount") or 0) / 1e5, row["turnover_rate"],
                                h["amt"], h["c"], p):
                     continue
+                # ★ 2026-11-04（真实域扫描结论）：剔除「近 3 日有涨停」的候选。
+                #   域级实测（主板∩非ST∩题材成分，286,065 样本）：该群体 20 日相对同域
+                #   −0.37pp（OOS t=−3.8），剔除后域均值 20 日 OOS +0.152pp。
+                #   5 日口径只有 +0.028pp ⇒ 只在长持有期有意义，故做成开关而非默认。
+                if _NO_RECENT_LIMIT3 and p >= 3:
+                    _pc3 = h.get("pc")
+                    if _pc3 is not None and any(float(x) >= 9.5 for x in _pc3[p - 3:p]):
+                        continue
                 # ★ 两种 hist 结构的键不同：`PF.build_hist` 用 "close"，
                 #   `OF.build_hist_ohlc`（本脚本走的这个）用 "c"。取到哪个用哪个。
                 _cl = h.get("c") or h.get("close") or []
@@ -551,6 +570,10 @@ def build_plans(days: list[str], mkt: dict, lims: dict, th_members: dict,
         margin_sig += "_ushape"
     if shape_and:
         margin_sig += "_uand"
+    if _NO_RECENT_LIMIT3:
+        # ★ 2026-11-04：该开关改变「plan 里有哪几只」⇒ 必须进缓存名，
+        #   否则命中旧 plan 会输出逐位相同的结果（本次实测踩到：204 笔完全一致）。
+        margin_sig += "_nrl3"
     cache_path = _plan_cache_path(tp_mult, stop_mult, per_theme, theme_sig,
                                   zone_sig, selector_mode, len(days),
                                   tp_pct=tp_pct, fund_sig=fund_sig,
@@ -598,6 +621,8 @@ def build_plans(days: list[str], mkt: dict, lims: dict, th_members: dict,
         sig["shape_boost"] = True
     if shape_and:
         sig["shape_and"] = True
+    if _NO_RECENT_LIMIT3:
+        sig["no_recent_limit3"] = True
 
     if use_cache and cache_path.exists():
         try:
@@ -1796,6 +1821,8 @@ def main() -> int:
                     help="持仓期间出现 N 回马枪 ⇒ 加一笔等额仓（每票只加一次）。不改选票。")
     ap.add_argument("--shape-hold", type=int, default=None,
                     help="N回马枪命中的票改用该持有期（如 20）。其余票仍用 max_hold。不改选票。")
+    ap.add_argument("--no-recent-limit3", action="store_true",
+                    help="剔除「近3日有涨停」的候选（真实域实测 20日 OOS -0.37pp，剔除后 +0.152pp）")
     ap.add_argument("--shape-and", action="store_true",
                     help="交集：要求命中「放量→缩量→再放量」才选（硬 AND，交易数会大减）。")
     ap.add_argument("--shape-boost", action="store_true",
@@ -1828,6 +1855,8 @@ def main() -> int:
                          "2026-10-20 实测：定稿几何下 20 个实现为 +4.9%%~+54.4%%、"
                          "中位 +30.4%%，而固定实现 stable_sample 给 +87.0%%（4σ 离群）")
     a = ap.parse_args()
+    global _NO_RECENT_LIMIT3
+    _NO_RECENT_LIMIT3 = bool(a.no_recent_limit3)
     # ★ 流动性闸门：按需加载日度量能比；缺失则闸门失效（不阻断）
     global _AMT_RATIO
     if a.min_amt_ratio:
