@@ -25,6 +25,10 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from quant.screen.domain import Domain   # noqa: E402
+
 MKT = ROOT / "data" / "backtest" / "cache" / "marketx_20240102_20261027.pkl"
 SPLIT = "20250701"          # IS: < SPLIT；OOS: >= SPLIT
 
@@ -64,6 +68,8 @@ def main() -> int:
         if v > 0:
             a[3] += 1
 
+    dom = Domain.load(days)
+    print(f"[domain] 题材成分 {len(dom.members)} 只 · ST 采样 {len(dom.st)} 个月")
     scanned = 0
     for c, rows in series.items():
         if len(rows) < 30:
@@ -103,8 +109,11 @@ def main() -> int:
 
         # 从 k=60 开始：pos60 需要完整 60 根 bar，避免负索引取到空切片
         for k in range(60, n - 21):
+            d0 = days[int(idx[k])]
             if not (amt[k] / 1e5 >= 2 and circ[k] / 1e4 >= 30
                     and -1 <= pct[k] <= 7 and pct[k] < 9.5):
+                continue
+            if not dom.in_domain(c, d0):      # ★ 真实域：主板 ∩ 非ST ∩ 题材成分
                 continue
             v = fwd[5][k]
             if not np.isfinite(v):

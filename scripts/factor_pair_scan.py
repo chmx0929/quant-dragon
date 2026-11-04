@@ -30,6 +30,9 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from quant.screen.domain import Domain   # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 MKT = ROOT / "data" / "backtest" / "cache" / "marketx_20240102_20261027.pkl"
 CHIPS = ROOT / "data" / "backtest" / "cache" / "alt_chips_20240102_20261009.pkl"
@@ -61,6 +64,8 @@ def main() -> int:
     di = {d: i for i, d in enumerate(days)}
 
     # ---------- 1) 采样：只收域内 + 四因子齐全 ----------
+    dom = Domain.load(days)
+    print(f"[domain] 题材成分 {len(dom.members)} 只 · ST 采样 {len(dom.st)} 个月")
     recs = []   # (date, m20, mratio, c85, conc, ret5)
     for i in range(21, len(days) - HOLD - 1):
         d, d20 = days[i], days[i - 20]
@@ -74,6 +79,8 @@ def main() -> int:
             except (TypeError, ValueError):
                 continue
             if not (amt >= 2 and circ >= 30 and -1 <= pct <= 7 and pct < 9.5):
+                continue
+            if not dom.in_domain(c, d):      # ★ 真实域：主板 ∩ 非ST ∩ 题材成分
                 continue
             r_t, r_20 = m_t.get(c), m_20.get(c)
             if not r_t or not r_20:
