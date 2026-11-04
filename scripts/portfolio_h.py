@@ -34,6 +34,8 @@ def main() -> int:
     ap.add_argument("--file", default=str(ROOT / "data" / "optimize" / "alpha_rank.jsonl"))
     ap.add_argument("--h", type=int, default=20)
     ap.add_argument("--cost", type=float, default=0.0020)
+    ap.add_argument("--from", dest="dfrom", default=None, help="统计起点（YYYYMMDD）")
+    ap.add_argument("--to", dest="dto", default=None, help="统计终点（YYYYMMDD）")
     a = ap.parse_args()
 
     recs = [json.loads(l) for l in Path(a.file).read_text(encoding="utf-8").splitlines() if l.strip()]
@@ -81,6 +83,10 @@ def main() -> int:
                 n_active += 1
         daily.append((days[j], tot, n_active))
 
+    if a.dfrom:
+        daily = [d for d in daily if d[0] >= a.dfrom]
+    if a.dto:
+        daily = [d for d in daily if d[0] <= a.dto]
     arr = np.array([d[1] for d in daily])
     # 成本：每个开仓日扣 1/H × cost
     cost_days: dict[str, int] = {}

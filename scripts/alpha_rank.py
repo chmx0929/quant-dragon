@@ -43,6 +43,7 @@ TRAIN_WIN, RETRAIN, COST = 250, 20, 0.0020
 #   目的是压波动、改善**几何**收益（v3 算术 +0.685%/天 但年化波动 122%，复利被拖累）。
 LAMS = (0.0, 0.3, 0.5, 1.0)
 OOS_FROM = ""
+SEED = 0        # 固定随机种子（配合 n_jobs=1 保证可复现）
 HORIZON = 1     # 持有交易日数：买 open[T+1] → 卖 open[T+1+HORIZON]
 
 FEATS = ["ret1", "ret2", "ret3", "ret5", "ret10", "ret20", "ret60",
@@ -252,10 +253,14 @@ def train_rank(groups_rows):
         gs.append(len(y))
     if not Xs:
         return None
+    # ★ 2026-11-05 去不确定性：LightGBM 多线程的直方图归约顺序会影响分裂点，
+    #   导致同一配置两次运行结果差一倍（实测 +53.5% vs +28.5%）。
+    #   固定 n_jobs=1 + deterministic + force_row_wise 后应逐位可复现。
     m = lgb.LGBMRanker(objective="lambdarank", n_estimators=200, learning_rate=0.05,
                        num_leaves=15, min_child_samples=100, subsample=0.8,
-                       colsample_bytree=0.8, random_state=0, verbose=-1,
-                       label_gain=[0, 1, 3, 7, 15])
+                       colsample_bytree=0.8, random_state=SEED, verbose=-1,
+                       label_gain=[0, 1, 3, 7, 15],
+                       n_jobs=1, deterministic=True, force_row_wise=True)
     m.fit(np.vstack(Xs), np.concatenate(ys), group=gs)
     return m
 
@@ -331,14 +336,16 @@ def main() -> int:
     ap.add_argument("--train-win", type=int, default=None, help="训练窗口，默认 250")
     ap.add_argument("--horizon", type=int, default=1,
                     help="持有交易日数（买 T+1 开盘 → 卖 T+1+H 开盘）；默认 1")
+    ap.add_argument("--seed", type=int, default=0, help="随机种子（默认 0；用于测运行间方差）")
     ap.add_argument("--mkt-feats", action="store_true",
                     help="启用市场状态特征（默认关：实测 2026 反而更差）")
     ap.add_argument("--oos-from", default=None, help="只统计该日期之后的表现（真样本外），如 20260101")
     a = ap.parse_args()
     OUTDIR.mkdir(parents=True, exist_ok=True)
     global RETRAIN, TRAIN_WIN, OOS_FROM
-    global HORIZON
+    global HORIZON, SEED
     HORIZON = int(a.horizon or 1)
+    SEED = int(a.seed)
     if a.retrain:
         RETRAIN = int(a.retrain)
     if a.train_win:
