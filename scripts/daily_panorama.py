@@ -241,6 +241,51 @@ def in_zone(zone, close):
     return float(lo) <= float(close) <= float(hi)
 
 
+_TOPS_BEGIN = "<!-- TOPS:BEGIN -->"
+_TOPS_END = "<!-- TOPS:END -->"
+
+
+def _inject_tops_html(tops: list, ctx: dict) -> None:
+    """把「今日首选 0–3 只」注入 HTML 报告（reports/pick-latest.html）。
+
+    ★ 2026-11-04（用户反馈「首选的 3 只展示时表格渲染出问题」）：HTML 报告此前**根本没有**
+      首选区块（只有推送 MD 有）⇒ 同一交付件两形态不同源。此处复用同一次
+      `pick_table.render()` 算出的 `_TOPS`，保证报告与推送的首选完全一致。
+    幂等：用 `<!-- TOPS:BEGIN/END -->` 包裹，重复运行先删旧块再插入。
+    """
+    import re as _re
+    hp = os.path.join(ROOT, "reports", "pick-latest.html")
+    if not os.path.exists(hp):
+        return
+    try:
+        with open(hp, encoding="utf-8") as f:
+            h = f.read()
+    except OSError:
+        return
+    h = _re.sub(_TOPS_BEGIN + r".*?" + _TOPS_END, "", h, flags=_re.S)
+    if tops:
+        rows = "".join(
+            f'<tr><td><b>{i}. {t["name"]}</b><br><span class="mut">{t["code"]}</span></td>'
+            f'<td>{t["hit"]}/4</td><td>{t["nshape"]}</td>'
+            f'<td>{t["price"]}</td><td>{t["buy_price"]}</td></tr>'
+            for i, t in enumerate(tops, 1))
+        block = (
+            f'{_TOPS_BEGIN}<h2>★ 今日首选（{len(tops)} 只 · 开盘价买入）</h2>'
+            f'<div class="note">从「可下单」中按 <b>四条件命中 → 形态数 → 距买区上沿</b> 排序取前 3；'
+            f'四条件仅作参考、不参与入选。买区上沿为官方 T-1 口径，仅供判断是否追高。</div>'
+            f'<table><thead><tr><th>首选</th><th>四条件</th><th>形态数</th><th>现价</th>'
+            f'<th>买区上沿</th></tr></thead><tbody>{rows}</tbody></table>{_TOPS_END}')
+    else:
+        block = (f'{_TOPS_BEGIN}<h2>★ 今日首选</h2>'
+                 f'<div class="note bad"><b>今日无可下单标的（0 只）—— 不买。</b></div>{_TOPS_END}')
+    i = h.find("<h2>一、可下单推荐")
+    if i < 0:
+        return
+    h = h[:i] + block + "\n" + h[i:]
+    with open(hp, "w", encoding="utf-8") as f:
+        f.write(h)
+
+
 def print_conclusion(ctx, analysis):
     """把结论打到 stdout（定时任务原样粘贴这一部分）。"""
     as_of = ctx["as_of"]
@@ -330,6 +375,12 @@ def print_conclusion(ctx, analysis):
                 log(f"✓ 每日档案已落：{os.path.basename(_fp)}")
         except Exception as _e2:  # noqa: BLE001
             log(f"⚠ 每日档案落盘失败（{type(_e2).__name__}: {str(_e2)[:80]}）")
+        # ★ 2026-11-04：把同一份 `_TOPS` 注入 HTML，保证报告与推送首选一致。
+        try:
+            from scripts import pick_table as _PT2
+            _inject_tops_html(list(getattr(_PT2, "_TOPS", []) or []), ctx)
+        except Exception as _e3:  # noqa: BLE001
+            log(f"⚠ 首选区块注入 HTML 失败（{type(_e3).__name__}: {str(_e3)[:60]}）")
         # ★ 2026-10-26 用户要求：**挂单池也用同一张完整表**（题材同时属/来源/舆情/梯队/
         #   阶段/现价/买区/四条硬条件），额外加「挂单价（=买区上沿）」，并按挂单池自身
         #   顺序（止损距离升序）排列。历史上这里是几行简写文字，信息量与推荐表不对等。
