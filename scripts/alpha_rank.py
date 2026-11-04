@@ -36,6 +36,7 @@ from quant.screen.domain import Domain   # noqa: E402
 MKT = ROOT / "data" / "backtest" / "cache" / "marketx_20240102_20261027.pkl"
 CHIPS = ROOT / "data" / "backtest" / "cache" / "alt_chips_20240102_20261009.pkl"
 MARGIN = ROOT / "data" / "margin" / "margin.pkl"
+FLOW_GLOB = "flow_*.pkl"     # 资金流/龙虎榜/大宗（scripts/fetch_alt_flow.py 产出）
 OUTDIR = ROOT / "data" / "optimize"
 TRAIN_WIN, RETRAIN, COST = 250, 20, 0.0020
 
@@ -45,13 +46,48 @@ FEATS = ["ret1", "ret2", "ret3", "ret5", "ret10", "ret20", "ret60",
          "pos20", "pos60", "dma5", "dma10", "dma20", "dma60",
          "upsh", "dnsh", "body", "gap", "max20_d", "min20_d", "nh20",
          "up_days", "limit5", "limit20", "streak",
-         "c85", "c15", "conc", "m20", "mratio", "mkt_ret", "rel_ret1"]
+         "c85", "c15", "conc", "m20", "mratio", "mkt_ret", "rel_ret1",
+         # ★ 2026-11-04 v3：非量价信息（资金流 / 龙虎榜 / 大宗交易）
+         "mf_lg", "mf_elg", "mf_sm", "mf_lg5", "mf_elg5", "mf_sm5",
+         "lhb_net", "lhb_cnt20", "bt_prem"]
+
+
+def _fv(flow, d, c, key):
+    v = (flow.get(d) or {}).get(c) or {}
+    x = v.get(key)
+    return float(x) if isinstance(x, (int, float)) else np.nan
+
+
+def _fsum(flow, days, k, c, key, n):
+    vals = []
+    for j in range(max(0, k - n + 1), k + 1):
+        v = (flow.get(days[j]) or {}).get(c) or {}
+        x = v.get(key)
+        if isinstance(x, (int, float)):
+            vals.append(float(x))
+    return float(np.sum(vals)) if vals else np.nan
+
+
+def _fcnt(flow, days, k, c, key, n):
+    n_hit = 0
+    for j in range(max(0, k - n + 1), k + 1):
+        v = (flow.get(days[j]) or {}).get(c) or {}
+        if key in v:
+            n_hit += 1
+    return float(n_hit)
 
 
 def build():
     mkt = pickle.load(open(MKT, "rb"))
     chips = pickle.load(open(CHIPS, "rb"))["rows"]
     margin = pickle.load(open(MARGIN, "rb"))
+    flow: dict = {}
+    _fs = sorted((ROOT / "data" / "alt").glob(FLOW_GLOB)) if (ROOT / "data" / "alt").exists() else []
+    if _fs:
+        try:
+            flow = pickle.loads(_fs[-1].read_bytes())
+        except Exception:  # noqa: BLE001
+            flow = {}
     days = sorted(mkt)
     dom = Domain.load(days)
     mkt_ret = {d: float(np.median([float(b.get("pct_chg") or 0)
@@ -155,6 +191,16 @@ def build():
                 "mratio": (float(mt) / (circ[k] * 1e4)) if (mt and circ[k]) else np.nan,
                 "mkt_ret": mkt_ret.get(d, 0.0),
                 "rel_ret1": pct[k] / 100 - mkt_ret.get(d, 0.0) / 100,
+                # ---- 资金流/龙虎榜/大宗（缺失则 NaN，不填 0：0 是"净额为零"，与"没有数据"不同）----
+                "mf_lg": _fv(flow, d, c, "lg"),
+                "mf_elg": _fv(flow, d, c, "elg"),
+                "mf_sm": _fv(flow, d, c, "sm"),
+                "mf_lg5": _fsum(flow, days, int(idx[k]), c, "lg", 5),
+                "mf_elg5": _fsum(flow, days, int(idx[k]), c, "elg", 5),
+                "mf_sm5": _fsum(flow, days, int(idx[k]), c, "sm", 5),
+                "lhb_net": _fv(flow, d, c, "lhb"),
+                "lhb_cnt20": _fcnt(flow, days, int(idx[k]), c, "lhb", 20),
+                "bt_prem": _fv(flow, d, c, "bt"),
             }
             panel.setdefault(d, []).append((c, f, y))
     return panel, days
@@ -203,24 +249,38 @@ def backtest(panel, days):
             continue
         Xt, yt = mat(test)
         s = model.predict(Xt)
-        o = int(np.argmax(s))
+        od = np.argsort(-s)
+        top10 = [float(yt[j]) for j in od[:10]]
+        o = int(od[0])
         recs.append({"date": d, "code": test[o][0], "score": float(s[o]),
-                     "y_exec": float(yt[o]), "n": len(test)})
+                     "y_exec": float(yt[o]), "top10": top10, "n": len(test)})
     return recs
 
 
 def summarize(recs, tag):
+    """按不同持仓数 N 汇总：算术均值 vs 复利（波动拖累一目了然）。"""
     if not recs:
         print(f"{tag}: 无")
         return
-    y = np.array([r["y_exec"] for r in recs])
-    eq = 1.0
-    for x in y:
-        eq *= (1 + x - COST)
-    ann = (eq ** (252 / len(y)) - 1) * 100
-    print(f"{tag}: {len(y)}天 均 {y.mean()*100:+.3f}% 中位 {np.median(y)*100:+.3f}% "
-          f"胜率 {(y>0).mean()*100:.1f}% 最好 {y.max()*100:+.1f}% 最差 {y.min()*100:+.1f}% "
-          f"累计 {(eq-1)*100:+.1f}% 年化 {ann:+.1f}%")
+    print(f"{tag}（{len(recs)} 天）")
+    for N in (1, 3, 5, 10):
+        vals = []
+        for r in recs:
+            t = r.get("top10") or []
+            if len(t) < N:
+                continue
+            vals.append(sum(t[:N]) / N)
+        if not vals:
+            continue
+        y = np.array(vals)
+        eq = 1.0
+        for x in y:
+            eq *= (1 + x - COST)
+        ann = (eq ** (252 / len(y)) - 1) * 100
+        vol = y.std() * np.sqrt(252) * 100
+        print(f"  N={N:<3d} 均 {y.mean()*100:+.3f}% 中位 {np.median(y)*100:+.3f}% "
+              f"胜率 {(y>0).mean()*100:4.1f}% 年化波动 {vol:5.1f}% "
+              f"累计 {(eq-1)*100:+8.1f}% 年化 {ann:+7.1f}%")
 
 
 def main() -> int:
