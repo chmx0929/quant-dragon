@@ -64,6 +64,7 @@ SELECTOR_CALM = "calm"
 SELECTOR_VOLATILE = "volatile"     # 反向对照：高波动优先（**仅用于诊断，未进生产**）
 SELECTOR_PRUNE = "prune"           # 剔除最热尾部 + 保留随机（**仅用于诊断**）
 SELECTOR_CHIPS = "chips"           # 筹码结构：上方套牢少 + 现价在成本区下沿
+SELECTOR_CONC_TRIM = "conc_trim"   # 筹码集中度**过滤**：先剔除最分散的 X%，再按 small 抽样
 SELECTOR_SMALL = "small"           # 成交额/流通盘偏小（挂单口径下 Δret −4.3pp）
 SELECTOR_HIGHPOS = "highpos"       # 60 日位置偏高（事件标签下 Δret +0.95pp）
 SELECTOR_SMALL_POS = "small_pos"   # small + 60日位置偏高（两个正交因子）
@@ -238,6 +239,41 @@ def salted_random(cands: list[dict], k: int, salt: str) -> list[str]:
     return items[:k]
 
 
+def conc_trim_select(cands: list[dict], k: int, trim: float = 0.10) -> list[str]:
+    """先**剔除筹码最分散的 `trim` 比例**，再对剩余做 small 抽样（确定性）。
+
+    ★ 2026-11-05 实测背景：把筹码当**主选股器**（`chips`）是负增量
+      （全窗口 +45.50% vs small +81.89%，样本外 −10.81% vs +15.91%）。
+      但集中度（`cost85_dev − cost15_dev`，越大越分散）在**全窗口**上胜率单调：
+      79.1% → 73.1% → 62.7%（n=201）；**样本外单调性消失**（71.4/78.6/71.4，n=84）。
+      ⇒ 折中方案：只当**极端值剔除**（不参与排序、不顶掉量价主信号），
+        看能否在"笔数只损失 5~10%"的前提下改善胜率。
+    """
+    if k <= 0 or not cands:
+        return []
+    from quant.screen.sampling import stable_sample
+    uniq = {c["code"]: c for c in cands}
+    items = [uniq[c] for c in sorted(uniq)]
+    ok = [c for c in items
+          if isinstance(c.get("cost85_dev"), (int, float))
+          and isinstance(c.get("cost15_dev"), (int, float))
+          and c["cost85_dev"] == c["cost85_dev"]
+          and c["cost15_dev"] == c["cost15_dev"]]
+    if not ok:
+        return stable_sample([c["code"] for c in items], k)
+    # 集中度：越大越分散
+    ranked = sorted(ok, key=lambda c: (c["cost85_dev"] - c["cost15_dev"], c["code"]))
+    cut = int(len(ranked) * min(max(trim, 0.0), 0.5))
+    keep = ranked[:len(ranked) - cut] if cut else ranked
+    # 未有筹码数据的票无法判断，保留（避免因缺数据误杀）
+    ok_codes = {c["code"] for c in ok}
+    pool = [c for c in items
+            if c["code"] in {x["code"] for x in keep} or c["code"] not in ok_codes]
+    # ★ 关键：剔除后仍走**原 small 逻辑**（成交额/流通盘由小到大），
+    #   不能换成 stable_sample —— 那等于把选择器整个换掉（实测会把 +81.89% 打到 +7%）。
+    return small_select(pool, k)
+
+
 def chips_select(cands: list[dict], k: int) -> list[str]:
     """按**筹码结构**取前 `k` 只（Tushare `cyq_perf`，2026-10-20 首次接入）。
 
@@ -358,6 +394,14 @@ def select(cands: list[dict], k: int, mode: str = SELECTOR_CALM) -> list[str]:
         return volatile_select(cands, k)
     if mode == SELECTOR_PRUNE:
         return prune_select(cands, k)
+    if str(mode).startswith("conc_trim"):
+        # 支持 "conc_trim"（默认 10%）与 "conc_trim:0.05"
+        _r = str(mode).split(":", 1)[1] if ":" in str(mode) else "0.10"
+        try:
+            _trim = float(_r)
+        except ValueError:
+            _trim = 0.10
+        return conc_trim_select(cands, k, _trim)
     if mode == SELECTOR_CHIPS:
         return chips_select(cands, k)
     if mode == SELECTOR_SMALL:
