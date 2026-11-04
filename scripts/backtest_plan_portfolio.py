@@ -205,6 +205,16 @@ _MARGIN_LB = 20
 # ★ 2026-11-04：剔除「近 3 日有涨停」的候选（默认关；--no-recent-limit3 开启）。
 #   证据见 build_plans 内的注释：真实域 20 日 OOS −0.37pp，剔除后 +0.152pp。
 _NO_RECENT_LIMIT3 = False
+# ★ 2026-11-04：**波动分档**（在现有策略上优化，不新增策略）。
+#   依据：推荐名单内 vol20 是唯一双向一致的排序特征（IC vs MFE5：IS +0.176 / OOS +0.149）；
+#   高波动档「5 日内触及 +8%」概率 OOS 30.9% vs 低波动 21.2%（相对 +46%）。
+#   但同一批票的 5 日末收益在 OOS 反向（低波动 +0.45% vs 高波动 −0.46%）
+#   ⇒ 高波动必须配「触及即卖 + 短持有」，不能配 120 天长持。
+#   故：vol20 ≥ _VOL_TH（年化）的票，用 _VOL_HOLD 天与 _VOL_TP_PCT 固定止盈；
+#       其余维持原几何。默认全关（0/0），开启才生效。
+_VOL_HOLD = 0          # 高波动档最长持有（交易日）；0=关闭
+_VOL_TP_PCT = 0.0      # 高波动档固定止盈（如 0.08）；0=沿用 ATR 几何
+_VOL_TH = 0.45         # 判定阈值（年化波动，取研究里 OOS 三分位边界 0.45）
 
 
 def _load_margin() -> dict:
@@ -1296,6 +1306,23 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
                 if (_hh and 0 <= _p < len(_hh["idx"]) and _hh["idx"][_p] == k
                         and _is_n_shape(_hh, _p)):
                     _hold = int(cfg["shape_hold"])
+            # ★ 2026-11-04（波动分档）：vol20 ≥ 阈值的票 ⇒ 短持有 + 固定止盈。
+            #   与「统一缩短 max_hold」不同（那个已证伪：30日 −56pp / 60日 −22pp），
+            #   这里只对**高波动子集**缩短，低波动仍走 120 日长持。
+            if cfg.get("vol_hold"):
+                _hv = hist.get(od["code"])
+                _hp = bisect.bisect_left(_hv["idx"], k) if _hv else -1
+                if _hv and 0 <= _hp < len(_hv["idx"]) and _hv["idx"][_hp] == k:
+                    _cl = _hv["c"][max(0, _hp - 20):_hp + 1]
+                    _lr = [math.log(_cl[i] / _cl[i - 1])
+                           for i in range(1, len(_cl)) if _cl[i - 1] > 0]
+                    if len(_lr) >= 20:
+                        _mu = sum(_lr) / len(_lr)
+                        _sd = (sum((x - _mu) ** 2 for x in _lr) / len(_lr)) ** 0.5
+                        if _sd * math.sqrt(252.0) >= float(cfg.get("vol_th") or 0.45):
+                            _hold = int(cfg["vol_hold"])
+                            if cfg.get("vol_tp_pct"):
+                                tp_px = round(fill * (1.0 + float(cfg["vol_tp_pct"])), 2)
             _pos = {"code": od["code"], "theme": od["theme"],
                     "shares": shares, "cost": cost, "entry_px": fill,
                     "entry_idx": k, "stop": st_px, "tp": tp_px,
@@ -1475,11 +1502,15 @@ def sweep_cfgs(tp: float, stop: float | None, max_hold: int,
         lbl += f"·N回马枪持{shape_hold}d"
     if n_add:
         lbl += "·N加仓"
+    if _VOL_HOLD:
+        lbl += f"·高波动持{_VOL_HOLD}d/tp{_VOL_TP_PCT:g}"
     return [{"source": "B2", "max_pos": max_pos, "per_theme": per_theme,
              "allowed_regimes": tuple(regimes), "max_hold": max_hold,
              "init_cash": INIT_CASH, "trail_atr": trail_atr,
              "margin_boost": margin_boost, "boost_a": boost_a, "boost_d": boost_d,
              "shape_hold": shape_hold, "n_add": n_add,
+             "vol_hold": (_VOL_HOLD or None), "vol_tp_pct": (_VOL_TP_PCT or None),
+             "vol_th": _VOL_TH,
              "record_detail": record_detail,
              "cut_loser_days": cut_loser_days, "label": lbl}]
 
@@ -1821,6 +1852,12 @@ def main() -> int:
                     help="持仓期间出现 N 回马枪 ⇒ 加一笔等额仓（每票只加一次）。不改选票。")
     ap.add_argument("--shape-hold", type=int, default=None,
                     help="N回马枪命中的票改用该持有期（如 20）。其余票仍用 max_hold。不改选票。")
+    ap.add_argument("--vol-hold", type=int, default=0,
+                    help="高波动档最长持有（日）；配合 --vol-tp-pct 使用，0=关闭")
+    ap.add_argument("--vol-tp-pct", type=float, default=0.0,
+                    help="高波动档固定止盈（如 0.08）；0=沿用 ATR 几何")
+    ap.add_argument("--vol-th", type=float, default=0.45,
+                    help="高波动判定阈值（年化波动，默认 0.45=研究里 OOS 三分位边界）")
     ap.add_argument("--no-recent-limit3", action="store_true",
                     help="剔除「近3日有涨停」的候选（真实域实测 20日 OOS -0.37pp，剔除后 +0.152pp）")
     ap.add_argument("--shape-and", action="store_true",
@@ -1857,6 +1894,10 @@ def main() -> int:
     a = ap.parse_args()
     global _NO_RECENT_LIMIT3
     _NO_RECENT_LIMIT3 = bool(a.no_recent_limit3)
+    global _VOL_HOLD, _VOL_TP_PCT, _VOL_TH
+    _VOL_HOLD = int(a.vol_hold or 0)
+    _VOL_TP_PCT = float(a.vol_tp_pct or 0.0)
+    _VOL_TH = float(a.vol_th or 0.45)
     # ★ 流动性闸门：按需加载日度量能比；缺失则闸门失效（不阻断）
     global _AMT_RATIO
     if a.min_amt_ratio:
