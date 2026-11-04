@@ -548,6 +548,9 @@ def main():
     ap.add_argument("--date", default=None, help="基准日 YYYYMMDD（默认交给 engine.pick 自动判定）")
     ap.add_argument("--skip-pick", action="store_true", help="复用最近一次选股产物，不重跑")
     ap.add_argument("--max", type=int, default=0, help="最多研究前 N 只（0=全部）")
+    ap.add_argument("--zone-realtime", action="store_true",
+                    help="买区/止损改按**实时数据**重算（默认 official=T-1 冻结）。"
+                         "⚠️ 开启后买区会随现价漂移、止损也会移动")
     args = ap.parse_args()
     _hb_begin()
 
@@ -665,6 +668,13 @@ def main():
         _hb("fetch", "skip", "本轮无可下单推荐，跳过取数")
 
     # ---------- ③ 分析 ----------
+    # ★ 2026-11-04（用户口径）：--zone-realtime ⇒ 买区/止损也按实时数据重算。
+    #   `engine.pick` 内部的买区本来就是实时算的（orders），只有报告展示走 official_zone(T-1)，
+    #   开启后两者统一；代价是买区跟随现价、止损随行情移动。
+    os.environ["ZONE_SOURCE"] = "realtime" if args.zone_realtime else "official"
+    if args.zone_realtime:
+        log("⚠ 本次买区/止损按**实时数据**重算（ZONE_SOURCE=realtime）："
+            "买区会随现价漂移、止损会移动；与回测口径（T-1 冻结）不同")
     ok, _o, _e = run_step("指标计算", [PY, os.path.join(ROOT, "artifacts", "panorama_analyze.py")])
     if not ok:
         log("✗ 指标计算失败，终止")
