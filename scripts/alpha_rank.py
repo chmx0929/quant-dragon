@@ -1,0 +1,261 @@
+# -*- coding: utf-8 -*-
+"""次日 top1 选股 v2：Alpha101 风格特征集（~45 个）+ LightGBM **LambdaRank**。
+
+相对 v1 的两处根本改动
+  ① 特征：从 21 个扩到 45 个，覆盖反转/动量/波动/流动性/位置/形态/筹码/融资/市场强度，
+     参考 WorldQuant Alpha101 与 Qlib Alpha158 的常见构造（均为纯量价可得）。
+  ② 模型：从「回归 + 二分类」改为 **LambdaRank 排序学习**。
+     理由：我们的目标是"每天把最好的那只排到第一"，这是排序问题而非回归问题；
+     回归会把大量中等样本的噪声混进来，排序目标只看组内相对次序。
+     组 = 每个交易日，相关性标签 = 当日 y_exec 的分位桶（0~4）。
+
+标签
+  y_exec = open[T+2]/open[T+1] − 1（可实现：T+1 买、T+2 卖）
+  相关性桶：按当日截面分位切成 0/1/2/3/4 五档
+
+用法
+  python scripts/alpha_rank.py --backtest
+  python scripts/alpha_rank.py --predict
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import pickle
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from quant.screen.domain import Domain   # noqa: E402
+
+MKT = ROOT / "data" / "backtest" / "cache" / "marketx_20240102_20261027.pkl"
+CHIPS = ROOT / "data" / "backtest" / "cache" / "alt_chips_20240102_20261009.pkl"
+MARGIN = ROOT / "data" / "margin" / "margin.pkl"
+OUTDIR = ROOT / "data" / "optimize"
+TRAIN_WIN, RETRAIN, COST = 250, 20, 0.0020
+
+FEATS = ["ret1", "ret2", "ret3", "ret5", "ret10", "ret20", "ret60",
+         "std10", "std20", "std60", "amp5", "amp20", "hl20",
+         "vr", "vr20", "tor", "tor_chg", "ln_amt20", "circ",
+         "pos20", "pos60", "dma5", "dma10", "dma20", "dma60",
+         "upsh", "dnsh", "body", "gap", "max20_d", "min20_d", "nh20",
+         "up_days", "limit5", "limit20", "streak",
+         "c85", "c15", "conc", "m20", "mratio", "mkt_ret", "rel_ret1"]
+
+
+def build():
+    mkt = pickle.load(open(MKT, "rb"))
+    chips = pickle.load(open(CHIPS, "rb"))["rows"]
+    margin = pickle.load(open(MARGIN, "rb"))
+    days = sorted(mkt)
+    dom = Domain.load(days)
+    mkt_ret = {d: float(np.median([float(b.get("pct_chg") or 0)
+                                   for b in (mkt.get(d) or {}).values()] or [0.0]))
+               for d in days}
+    ser: dict[str, list] = {}
+    for i, d in enumerate(days):
+        for c, b in (mkt.get(d) or {}).items():
+            ser.setdefault(c, []).append((i, b))
+
+    panel: dict[str, list] = {}
+    for c, rs in ser.items():
+        if len(rs) < 70:
+            continue
+        idx = np.array([r[0] for r in rs])
+        o = np.array([float(r[1].get("open") or 0) for r in rs])
+        h = np.array([float(r[1].get("high") or 0) for r in rs])
+        lo = np.array([float(r[1].get("low") or 0) for r in rs])
+        cl = np.array([float(r[1].get("close") or 0) for r in rs])
+        amt = np.array([float(r[1].get("amount") or 0) for r in rs])
+        pct = np.array([float(r[1].get("pct_chg") or 0) for r in rs])
+        circ = np.array([float(r[1].get("circ_mv") or 0) for r in rs])
+        tor = np.array([float(r[1].get("turnover_rate") or 0) for r in rs])
+        n = len(rs)
+        lr = np.diff(np.log(np.maximum(cl, 1e-9)))
+        for k in range(61, n - 2):
+            d = days[int(idx[k])]
+            if not dom.in_domain(c, d):
+                continue
+            if not (amt[k] / 1e5 >= 2 and circ[k] / 1e4 >= 30):
+                continue
+            if idx[k + 1] != idx[k] + 1 or idx[k + 2] != idx[k] + 2:
+                continue
+            b1 = (mkt.get(days[int(idx[k]) + 1]) or {}).get(c)
+            b2 = (mkt.get(days[int(idx[k]) + 2]) or {}).get(c)
+            if not b1 or not b2 or not b1.get("open") or not b2.get("open"):
+                continue
+            y = float(b2["open"]) / float(b1["open"]) - 1
+            C, L, H = cl[k], lo[k], h[k]
+            ma = lambda w: cl[max(0, k - w + 1):k + 1].mean()
+            sd = lambda w: float(lr[max(0, k - w + 1):k].std()) if k >= w else np.nan
+            s5 = lr[max(0, k - 4):k].std()
+            amt5 = amt[max(0, k - 4):k + 1].mean()
+            amt20 = amt[max(0, k - 19):k + 1].mean()
+            hi20 = float(h[max(0, k - 19):k + 1].max())
+            lo20 = float(lo[max(0, k - 19):k + 1].min())
+            hi60 = float(h[max(0, k - 59):k + 1].max())
+            lo60 = float(lo[max(0, k - 59):k + 1].min())
+            ch = (chips.get(d) or {}).get(c)
+            mt = (margin.get(d) or {}).get(c)
+            m20 = (margin.get(days[max(0, int(idx[k]) - 20)]) or {}).get(c)
+            lim = [1 if pct[j] >= 9.5 else 0 for j in range(max(0, k - 19), k + 1)]
+            streak = 0
+            for j in range(k, max(0, k - 10), -1):
+                if pct[j] >= 9.5:
+                    streak += 1
+                else:
+                    break
+            up = 0
+            for j in range(k, max(0, k - 9), -1):
+                if cl[j] >= cl[j - 1]:
+                    up += 1
+                else:
+                    break
+            body = (C - o[k]) / C if C else np.nan
+            f = {
+                "ret1": pct[k] / 100, "ret2": (C / cl[k - 2] - 1) if cl[k - 2] else np.nan,
+                "ret3": (C / cl[k - 3] - 1) if cl[k - 3] else np.nan,
+                "ret5": (C / cl[k - 5] - 1) if cl[k - 5] else np.nan,
+                "ret10": (C / cl[k - 10] - 1) if cl[k - 10] else np.nan,
+                "ret20": (C / cl[k - 20] - 1) if cl[k - 20] else np.nan,
+                "ret60": (C / cl[k - 60] - 1) if cl[k - 60] else np.nan,
+                "std10": sd(10) * np.sqrt(252), "std20": sd(20) * np.sqrt(252),
+                "std60": sd(60) * np.sqrt(252),
+                "amp5": float(((h[k - 4:k + 1] - lo[k - 4:k + 1]) / np.maximum(cl[k - 4:k + 1], 1e-9)).mean()),
+                "amp20": float(((h[k - 19:k + 1] - lo[k - 19:k + 1]) / np.maximum(cl[k - 19:k + 1], 1e-9)).mean()),
+                "hl20": (hi20 - lo20) / C if C else np.nan,
+                "vr": (amt[k] / amt5) if amt5 > 0 else np.nan,
+                "vr20": (amt[k] / amt20) if amt20 > 0 else np.nan,
+                "tor": tor[k],
+                "tor_chg": (tor[k] / tor[max(0, k - 4):k + 1].mean() - 1) if tor[max(0, k - 5):k].mean() > 0 else np.nan,
+                "ln_amt20": np.log(amt20 + 1), "circ": circ[k] / 1e4,
+                "pos20": ((C - lo20) / (hi20 - lo20)) if hi20 > lo20 else np.nan,
+                "pos60": ((C - lo60) / (hi60 - lo60)) if hi60 > lo60 else np.nan,
+                "dma5": (C / ma(5) - 1) * 100 if ma(5) else np.nan,
+                "dma10": (C / ma(10) - 1) * 100 if ma(10) else np.nan,
+                "dma20": (C / ma(20) - 1) * 100 if ma(20) else np.nan,
+                "dma60": (C / ma(60) - 1) * 100 if ma(60) else np.nan,
+                "upsh": (H - max(o[k], C)) / C if C else np.nan,
+                "dnsh": (min(o[k], C) - L) / C if C else np.nan,
+                "body": body, "gap": (o[k] / cl[k - 1] - 1) if cl[k - 1] else np.nan,
+                "max20_d": (hi20 / C - 1) if C else np.nan,
+                "min20_d": (C / lo20 - 1) if lo20 else np.nan,
+                "nh20": 1.0 if C >= hi20 else 0.0,
+                "up_days": up, "limit5": sum(lim[-5:]), "limit20": sum(lim),
+                "streak": streak,
+                "c85": float(ch[1]) if ch else np.nan,
+                "c15": float(ch[0]) if ch else np.nan,
+                "conc": (float(ch[1]) - float(ch[0])) if ch else np.nan,
+                "m20": (float(mt) / float(m20) - 1) if (mt and m20) else np.nan,
+                "mratio": (float(mt) / (circ[k] * 1e4)) if (mt and circ[k]) else np.nan,
+                "mkt_ret": mkt_ret.get(d, 0.0),
+                "rel_ret1": pct[k] / 100 - mkt_ret.get(d, 0.0) / 100,
+            }
+            panel.setdefault(d, []).append((c, f, y))
+    return panel, days
+
+
+def mat(rows):
+    X = np.array([[r[1].get(k, np.nan) if r[1].get(k, np.nan) == r[1].get(k, np.nan) else np.nan
+                   for k in FEATS] for r in rows], dtype=np.float64)
+    y = np.array([r[2] for r in rows])
+    return X, y
+
+
+def train_rank(groups_rows):
+    """groups_rows: list of (X, y) 每组=一个交易日。返回训练好的 model。"""
+    import lightgbm as lgb
+    Xs, ys, gs = [], [], []
+    for X, y in groups_rows:
+        if len(y) < 20:
+            continue
+        q = np.quantile(y, [0.2, 0.4, 0.6, 0.8])
+        lab = np.digitize(y, q)          # 0..4
+        Xs.append(X)
+        ys.append(lab)
+        gs.append(len(y))
+    if not Xs:
+        return None
+    m = lgb.LGBMRanker(objective="lambdarank", n_estimators=200, learning_rate=0.05,
+                       num_leaves=15, min_child_samples=100, subsample=0.8,
+                       colsample_bytree=0.8, random_state=0, verbose=-1,
+                       label_gain=[0, 1, 3, 7, 15])
+    m.fit(np.vstack(Xs), np.concatenate(ys), group=gs)
+    return m
+
+
+def backtest(panel, days):
+    dates = sorted(panel)
+    recs, model, last = [], None, -999
+    for i, d in enumerate(dates):
+        if i < TRAIN_WIN:
+            continue
+        if model is None or i - last >= RETRAIN:
+            model = train_rank([mat(panel[dd]) for dd in dates[i - TRAIN_WIN:i]])
+            last = i
+        test = panel[d]
+        if model is None or len(test) < 50:
+            continue
+        Xt, yt = mat(test)
+        s = model.predict(Xt)
+        o = int(np.argmax(s))
+        recs.append({"date": d, "code": test[o][0], "score": float(s[o]),
+                     "y_exec": float(yt[o]), "n": len(test)})
+    return recs
+
+
+def summarize(recs, tag):
+    if not recs:
+        print(f"{tag}: 无")
+        return
+    y = np.array([r["y_exec"] for r in recs])
+    eq = 1.0
+    for x in y:
+        eq *= (1 + x - COST)
+    ann = (eq ** (252 / len(y)) - 1) * 100
+    print(f"{tag}: {len(y)}天 均 {y.mean()*100:+.3f}% 中位 {np.median(y)*100:+.3f}% "
+          f"胜率 {(y>0).mean()*100:.1f}% 最好 {y.max()*100:+.1f}% 最差 {y.min()*100:+.1f}% "
+          f"累计 {(eq-1)*100:+.1f}% 年化 {ann:+.1f}%")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--backtest", action="store_true")
+    ap.add_argument("--predict", action="store_true")
+    a = ap.parse_args()
+    OUTDIR.mkdir(parents=True, exist_ok=True)
+    panel, days = build()
+    print(f"面板 {len(panel)} 天 / {len(FEATS)} 特征 / 日均 "
+          f"{sum(len(v) for v in panel.values())//max(len(panel),1)} 只")
+    if a.backtest or not a.predict:
+        recs = backtest(panel, days)
+        (OUTDIR / "alpha_rank.jsonl").write_text(
+            "\n".join(json.dumps(r, ensure_ascii=False) for r in recs), encoding="utf-8")
+        h = len(recs) // 2
+        summarize(recs[:h], "前半")
+        summarize(recs[h:], "后半")
+        summarize(recs, "全段")
+    if a.predict:
+        dates = sorted(panel)
+        m = train_rank([mat(panel[dd]) for dd in dates[-TRAIN_WIN:]])
+        Xt, yt = mat(panel[dates[-1]])
+        s = m.predict(Xt)
+        o = np.argsort(-s)[:5]
+        out = {"trained_at": datetime.now().isoformat(timespec="seconds"),
+               "signal_date": dates[-1], "n_feats": len(FEATS),
+               "top5": [{"code": panel[dates[-1]][j][0], "score": float(s[j])} for j in o]}
+        (OUTDIR / "alpha_rank_latest.json").write_text(
+            json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"\n最新一版（{dates[-1]}）top5：")
+        for i, t in enumerate(out["top5"], 1):
+            print(f"  {i}. {t['code']}  score={t['score']:.4f}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
