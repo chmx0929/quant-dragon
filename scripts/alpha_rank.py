@@ -43,6 +43,7 @@ TRAIN_WIN, RETRAIN, COST = 250, 20, 0.0020
 #   目的是压波动、改善**几何**收益（v3 算术 +0.685%/天 但年化波动 122%，复利被拖累）。
 LAMS = (0.0, 0.3, 0.5, 1.0)
 OOS_FROM = ""
+HORIZON = 1     # 持有交易日数：买 open[T+1] → 卖 open[T+1+HORIZON]
 
 FEATS = ["ret1", "ret2", "ret3", "ret5", "ret10", "ret20", "ret60",
          "std10", "std20", "std60", "amp5", "amp20", "hl20",
@@ -133,16 +134,18 @@ def build():
         tor = np.array([float(r[1].get("turnover_rate") or 0) for r in rs])
         n = len(rs)
         lr = np.diff(np.log(np.maximum(cl, 1e-9)))
-        for k in range(61, n - 2):
+        for k in range(61, n - 1 - HORIZON):
             d = days[int(idx[k])]
             if not dom.in_domain(c, d):
                 continue
             if not (amt[k] / 1e5 >= 2 and circ[k] / 1e4 >= 30):
                 continue
-            if idx[k + 1] != idx[k] + 1 or idx[k + 2] != idx[k] + 2:
+            _k1 = int(idx[k]) + 1
+            _k2 = _k1 + HORIZON
+            if _k2 >= len(days) or idx[k + 1] != idx[k] + 1:
                 continue
-            b1 = (mkt.get(days[int(idx[k]) + 1]) or {}).get(c)
-            b2 = (mkt.get(days[int(idx[k]) + 2]) or {}).get(c)
+            b1 = (mkt.get(days[_k1]) or {}).get(c)
+            b2 = (mkt.get(days[_k2]) or {}).get(c)
             if not b1 or not b2 or not b1.get("open") or not b2.get("open"):
                 continue
             y = float(b2["open"]) / float(b1["open"]) - 1
@@ -326,12 +329,16 @@ def main() -> int:
     ap.add_argument("--predict", action="store_true")
     ap.add_argument("--retrain", type=int, default=None, help="重训间隔（交易日），默认 RETRAIN=20")
     ap.add_argument("--train-win", type=int, default=None, help="训练窗口，默认 250")
+    ap.add_argument("--horizon", type=int, default=1,
+                    help="持有交易日数（买 T+1 开盘 → 卖 T+1+H 开盘）；默认 1")
     ap.add_argument("--mkt-feats", action="store_true",
                     help="启用市场状态特征（默认关：实测 2026 反而更差）")
     ap.add_argument("--oos-from", default=None, help="只统计该日期之后的表现（真样本外），如 20260101")
     a = ap.parse_args()
     OUTDIR.mkdir(parents=True, exist_ok=True)
     global RETRAIN, TRAIN_WIN, OOS_FROM
+    global HORIZON
+    HORIZON = int(a.horizon or 1)
     if a.retrain:
         RETRAIN = int(a.retrain)
     if a.train_win:
@@ -340,7 +347,7 @@ def main() -> int:
     if getattr(a, "mkt_feats", False):
         FEATS.extend(MKT_FEATS)
         print(f"⚠ 已启用市场状态特征（+{len(MKT_FEATS)}），实测 2026 会变差，仅供对照")
-    print(f"配置：重训间隔 {RETRAIN} 日 / 训练窗口 {TRAIN_WIN} 日 / OOS 起 {OOS_FROM or '全段'}")
+    print(f"配置：持有 {HORIZON} 日 / 重训 {RETRAIN} 日 / 窗口 {TRAIN_WIN} 日 / OOS 起 {OOS_FROM or '全段'}")
     panel, days = build()
     print(f"面板 {len(panel)} 天 / {len(FEATS)} 特征 / 日均 "
           f"{sum(len(v) for v in panel.values())//max(len(panel),1)} 只")
