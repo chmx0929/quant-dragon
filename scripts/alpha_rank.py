@@ -39,6 +39,9 @@ MARGIN = ROOT / "data" / "margin" / "margin.pkl"
 FLOW_GLOB = "flow_*.pkl"     # 资金流/龙虎榜/大宗（scripts/fetch_alt_flow.py 产出）
 OUTDIR = ROOT / "data" / "optimize"
 TRAIN_WIN, RETRAIN, COST = 250, 20, 0.0020
+# ★ 2026-11-04：波动惩罚 λ 网格。排序分数 = rank(模型分) − λ·rank(std20)，
+#   目的是压波动、改善**几何**收益（v3 算术 +0.685%/天 但年化波动 122%，复利被拖累）。
+LAMS = (0.0, 0.3, 0.5, 1.0)
 
 FEATS = ["ret1", "ret2", "ret3", "ret5", "ret10", "ret20", "ret60",
          "std10", "std20", "std60", "amp5", "amp20", "hl20",
@@ -235,9 +238,21 @@ def train_rank(groups_rows):
     return m
 
 
+def _rk(v):
+    """截面秩（0~1），NaN 视为中性 0.5。"""
+    m = np.isfinite(v)
+    out = np.full(len(v), 0.5)
+    if m.sum() > 1:
+        out[m] = np.argsort(np.argsort(v[m])) / (m.sum() - 1)
+    return out
+
+
 def backtest(panel, days):
+    """一次训练，同时评估多个波动惩罚 λ（避免重复训练）。"""
     dates = sorted(panel)
-    recs, model, last = [], None, -999
+    recs = {lam: [] for lam in LAMS}
+    model, last = None, -999
+    vi = FEATS.index("std20")
     for i, d in enumerate(dates):
         if i < TRAIN_WIN:
             continue
@@ -249,11 +264,14 @@ def backtest(panel, days):
             continue
         Xt, yt = mat(test)
         s = model.predict(Xt)
-        od = np.argsort(-s)
-        top10 = [float(yt[j]) for j in od[:10]]
-        o = int(od[0])
-        recs.append({"date": d, "code": test[o][0], "score": float(s[o]),
-                     "y_exec": float(yt[o]), "top10": top10, "n": len(test)})
+        rs = _rk(s)
+        rv = _rk(Xt[:, vi])
+        for lam in LAMS:
+            sc = rs - lam * rv
+            od = np.argsort(-sc)
+            top10 = [float(yt[j]) for j in od[:10]]
+            recs[lam].append({"date": d, "code": test[int(od[0])][0],
+                              "y_exec": float(yt[int(od[0])]), "top10": top10})
     return recs
 
 
@@ -293,13 +311,17 @@ def main() -> int:
     print(f"面板 {len(panel)} 天 / {len(FEATS)} 特征 / 日均 "
           f"{sum(len(v) for v in panel.values())//max(len(panel),1)} 只")
     if a.backtest or not a.predict:
-        recs = backtest(panel, days)
+        allrecs = backtest(panel, days)
+        base = allrecs[LAMS[0]]
         (OUTDIR / "alpha_rank.jsonl").write_text(
-            "\n".join(json.dumps(r, ensure_ascii=False) for r in recs), encoding="utf-8")
-        h = len(recs) // 2
-        summarize(recs[:h], "前半")
-        summarize(recs[h:], "后半")
-        summarize(recs, "全段")
+            "\n".join(json.dumps(r, ensure_ascii=False) for r in base), encoding="utf-8")
+        for lam in LAMS:
+            print(f"\n===== 波动惩罚 λ={lam} =====")
+            rs = allrecs[lam]
+            h = len(rs) // 2
+            summarize(rs[:h], "前半")
+            summarize(rs[h:], "后半")
+            summarize(rs, "全段")
     if a.predict:
         dates = sorted(panel)
         m = train_rank([mat(panel[dd]) for dd in dates[-TRAIN_WIN:]])
