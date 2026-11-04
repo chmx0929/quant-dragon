@@ -47,6 +47,7 @@ MKT = ROOT / "data" / "backtest" / "cache" / "marketx_20240102_20261027.pkl"
 CHIPS = ROOT / "data" / "backtest" / "cache" / "alt_chips_20240102_20261009.pkl"
 MARGIN = ROOT / "data" / "margin" / "margin.pkl"
 OUTDIR = ROOT / "data" / "optimize"
+_LABEL = "exec1"
 TRAIN_WIN = 250      # 训练窗口（交易日）
 RETRAIN = 20         # 重训间隔（交易日）
 COST = 0.0020
@@ -103,8 +104,12 @@ def build_panel():
             if not b1 or not b2 or not b1.get("open") or not b2.get("open") or not b1.get("close"):
                 continue
             o1, o2, c1 = float(b1["open"]), float(b2["open"]), float(b1["close"])
-            y_exec = o2 / o1 - 1
-            y_day = c1 / o1 - 1
+            y_exec = o2 / o1 - 1          # 隔日：T+1开盘 → T+2开盘
+            y_day = c1 / o1 - 1           # 当日：T+1开盘 → T+1收盘
+            # ★ 2026-11-04（用户口径）：两日收益 = T+1开盘买入 → T+2**收盘**卖出
+            #   比 y_exec 多含 T+2 的日内段（多一个交易日敞口，但少一次隔夜跳空的影响占比）
+            c2 = float(b2.get("close") or 0)
+            y_2d = (c2 / o1 - 1) if c2 else np.nan
             ch = (chips.get(d) or {}).get(c)
             mt = (margin.get(d) or {}).get(c)
             m20 = (margin.get(days[max(0, int(idx[k]) - 20)]) or {}).get(c)
@@ -141,14 +146,17 @@ def build_panel():
                 "mratio": (float(mt) / (circ[k] * 1e4)) if (mt and circ[k]) else np.nan,
                 "mkt_ret": mkt_ret.get(d, 0.0),
             }
-            panel.setdefault(d, []).append((c, f, y_exec, y_day))
+            panel.setdefault(d, []).append((c, f, y_exec, y_day, y_2d))
     return panel, days
+
+
+LABEL_IDX = {"exec1": 2, "day": 3, "two": 4}   # panel 元组的标签下标
 
 
 def to_matrix(rows):
     X = np.array([[r[1][k] if r[1][k] == r[1][k] else np.nan for k in FEATS] for r in rows],
                  dtype=np.float64)
-    y = np.array([r[2] for r in rows])
+    y = np.array([r[LABEL_IDX[_LABEL]] for r in rows])
     return X, y
 
 
@@ -194,9 +202,11 @@ def run_backtest(panel, days):
             continue
         order = np.argsort(-score)
         top1 = test[order[0]]
+        bot1 = test[order[-1]]
         recs.append({"date": d, "code": top1[0], "score": float(score[order[0]]),
                      "p_big": float(p[order[0]]), "pred": float(pre[order[0]]),
-                     "y_exec": top1[2], "y_day": top1[3],
+                     "y_exec": top1[2], "y_day": top1[3], "y_2d": top1[4],
+                     "bot_exec": bot1[2], "bot_2d": bot1[4], "bot_code": bot1[0],
                      "universe": len(test)})
     return recs
 
@@ -205,7 +215,8 @@ def summarize(recs, tag):
     if not recs:
         print(f"{tag}: 无结果")
         return
-    ye = np.array([r["y_exec"] for r in recs])
+    _key = {"exec1": "y_exec", "day": "y_day", "two": "y_2d"}[_LABEL]
+    ye = np.array([r[_key] for r in recs])
     yd = np.array([r["y_day"] for r in recs])
     big = (ye >= 0.05).mean() * 100
     limit = (yd >= 0.095).mean() * 100
@@ -213,6 +224,11 @@ def summarize(recs, tag):
     for x in ye:
         eq *= (1 + x - COST)
     ann = (eq ** (252 / len(ye)) - 1) * 100 if len(ye) else 0
+    _bk = "bot_exec" if _LABEL != "two" else "bot_2d"
+    _bv = np.array([r[_bk] for r in recs if r.get(_bk) == r.get(_bk)])
+    if len(_bv):
+        print(f"      [对照] 模型最差的一只 均 {_bv.mean()*100:+.3f}% 胜率 {( _bv>0).mean()*100:.1f}% "
+              f"⇒ 反向差值的反向 = {(ye.mean()-_bv.mean())*100:+.3f}pp")
     print(f"{tag}: {len(recs)}天  次日可实现收益 均 {ye.mean()*100:+.3f}% 中位 {np.median(ye)*100:+.3f}% "
           f"胜率 {(ye>0).mean()*100:.1f}%")
     print(f"      当日 open→close 均 {yd.mean()*100:+.3f}%  涨停命中 {(yd>=0.095).mean()*100:.1f}%  "
@@ -225,7 +241,11 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--backtest", action="store_true")
     ap.add_argument("--predict", action="store_true")
+    ap.add_argument("--label", default="exec1", choices=["exec1", "day", "two"],
+                    help="训练标签：exec1=隔日开盘→开盘(默认) / day=当日开盘→收盘 / two=两日开盘→收盘")
     a = ap.parse_args()
+    global _LABEL
+    _LABEL = a.label
     OUTDIR.mkdir(parents=True, exist_ok=True)
     panel, days = build_panel()
     print(f"面板：{len(panel)} 个交易日 · 平均每日 {sum(len(v) for v in panel.values())//max(len(panel),1)} 只")
