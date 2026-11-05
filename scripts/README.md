@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **104** 个脚本 —— A 线上活跃 **18** / B 工具活跃 **70** / C 疑似孤儿 **16**。
+**统计**：共 **105** 个脚本 —— A 线上活跃 **18** / B 工具活跃 **71** / C 疑似孤儿 **16**。
 
 ## 已知局限（必须如实写）
 
@@ -83,7 +83,7 @@
 | `smoke.py` | 端到端冒烟测试（P1-F，2026-10-01）—— 补上「单元级自检」抓不到的跨模块缺陷。 | <b>强制</b>：每日流水线：端到端冒烟（自动化记录：`smoke 33/33`）<br><sub>e4f5a7e4</sub> | — | ✓ |
 | `snapshot_members.py` | 成分股快照（P0-A 治本路径）—— 为未来的 point-in-time 回测攒历史。 | <b>强制</b>：每日流水线：每日成分快照（P0-A 前视偏差的治本路径）<br><sub>scripts/build_audit_round2_report.py、scripts/daily_panorama.py</sub> | — | ✓ |
 
-## B 档 · 工具活跃（70 个）
+## B 档 · 工具活跃（71 个）
 
 被脚本互引 / README·FINDINGS 收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -143,7 +143,8 @@
 | `cont_rate.py` | 次日续板率探针（**只读**）—— R9 全会唯一「有统计功效」的外生状态变量。 | doc<br><sub>—</sub> | — |  |
 | `dynamic_position.py` | 组合层动态仓位回测（P2-6）—— 把「固定仓位上限」改为「随市场状态动态调整」。 | code、doc<br><sub>scripts/selftest.py</sub> | data/backtest、data/news/backfill/ | ✓ |
 | `harvest_ths_labels.py` | 拉取同花顺全量标签成分（1579 个有区分度的指数），供回测 universe 使用。 | code<br><sub>scripts/backtest_portfolio.py</sub> | — |  |
-| `hot_themes.py` | 概念指数强度扫描 —— 补上「题材池漏掉普涨型赛道」的盲区。 | code<br><sub>scripts/daily_panorama.py</sub> | — |  |
+| `hot_picks.py` | 补充观察池：从「未进题材池的强势概念」里筛出**符合低吸条件**的票。 | code<br><sub>scripts/daily_panorama.py</sub> | — |  |
+| `hot_themes.py` | 概念指数强度扫描 —— 补上「题材池漏掉普涨型赛道」的盲区。 | code<br><sub>scripts/daily_panorama.py、scripts/hot_picks.py</sub> | — |  |
 | `live_today.py` | 盘中实盘操作建议：用实时快照评估「昨天选出的候选池」今天该怎么做。 | code、doc<br><sub>scripts/build_audit_report.py、scripts/build_expert_advice_r5_report.py</sub> | data/live | ✓ |
 | `measure_label_horizon_snr.py` | 标签期限信噪比剖面（只读研究工具，不参与选股链路）。 | code<br><sub>scripts/build_horizon_study_report.py、scripts/selftest.py</sub> | — | ✓ |
 | `member_audit.py` | 成分股口径审计（P0-A / P0-B，2026-10-01）—— 把「前视偏差」从标注变成量级。 | code、doc<br><sub>scripts/gen_scripts_index.py、scripts/overfit_test.py</sub> | — | ✓ |

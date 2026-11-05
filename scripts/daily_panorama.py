@@ -335,6 +335,66 @@ def _hot_concepts(ctx: dict, top: int = 12) -> list[dict]:
     return rows
 
 
+def _hot_picks(ctx: dict, top: int = 6, per: int = 3) -> list[dict]:
+    """在「未进题材池的强势概念」里筛出符合低吸条件的票（补充观察池）。
+
+    ★ 2026-11-05：`hot_themes` 只能告诉你"漏了哪些赛道"，用户真正要的是
+      "这些强势方向里有没有能低吸的票"。本函数复用 quant/screen 的口径
+      （成交额≥2亿、流通≥30亿、非ST主板、未涨停、涨幅 −2%~+7%、站上MA20）。
+      **只做观察，不进选股主流程** —— 这些票没经过题材阶段与风险预算闸门。
+    """
+    try:
+        from scripts import hot_picks as HP
+        hot = _hot_concepts(ctx, top)
+        if not hot:
+            return []
+        return HP.compute([h for h in hot if not h.get("in_pool")], per)
+    except Exception as _e:  # noqa: BLE001
+        log(f"⚠ 补充观察池计算失败（{type(_e).__name__}: {str(_e)[:60]}）")
+        return []
+
+
+def _inject_hotpicks_html(ctx: dict, top: int = 6, per: int = 3) -> None:
+    import re as _re3
+    groups = _hot_picks(ctx, top, per)
+    if not groups:
+        return
+    hp = os.path.join(ROOT, "reports", "pick-latest.html")
+    if not os.path.exists(hp):
+        return
+    try:
+        with open(hp, encoding="utf-8") as f:
+            h = f.read()
+    except OSError:
+        return
+    h = _re3.sub(r"<!-- HPICK:BEGIN -->.*?<!-- HPICK:END -->", "", h, flags=_re3.S)
+    blocks = []
+    for g in groups:
+        rows = "".join(
+            f'<tr><td><b>{r["name"]}</b><br><span class="mut">{r["code"]}</span></td>'
+            f'<td class="num">{r["pct"]:+.2f}%</td><td class="num">{r["px"]:.2f}</td>'
+            f'<td class="num">{r["ma20"]:.2f}</td>'
+            f'<td class="mut">{("、".join(x for x in r["concepts"] if x != g["concept"])[:18]) or "—"}</td></tr>'
+            for r in g["picks"])
+        blocks.append(
+            f'<h3 style="margin:16px 0 6px;font-size:14px">{g["concept"]}'
+            f'<span class="mut" style="font-weight:400;font-size:12px">'
+            f' · 概念均涨 {g["avg"]:+.2f}% · 涨停 {g["limit"]} 只</span></h3>'
+            f'<table><thead><tr><th>标的</th><th>今日</th><th>现价</th><th>MA20</th>'
+            f'<th>同时属</th></tr></thead><tbody>{rows}</tbody></table>')
+    block = ('<!-- HPICK:BEGIN --><h2>★ 补充观察池 · 强势概念里的低吸候选</h2>'
+             '<div class="note"><b>⚠ 仅观察，不是买入建议</b>：这些票所在概念'
+             '<b>未进系统题材池</b>（涨停分散在子标签），因此<b>没经过题材阶段与风险预算闸门</b>。'
+             '筛选口径与主流程一致：成交额≥2亿、流通≥30亿、非ST主板、未涨停、'
+             '涨幅 −2%~+7%、站上 MA20。</div>' + "".join(blocks) + '<!-- HPICK:END -->')
+    i = h.find("<h2>三、观望")
+    if i < 0:
+        return
+    h = h[:i] + block + "\n" + h[i:]
+    with open(hp, "w", encoding="utf-8") as f:
+        f.write(h)
+
+
 def _inject_hot_html(ctx: dict, top: int = 12) -> None:
     import re as _re2
     rows = _hot_concepts(ctx, top)
@@ -685,6 +745,11 @@ def print_conclusion(ctx, analysis):
             _inject_hot_html(ctx)
         except Exception as _e5:  # noqa: BLE001
             log(f"⚠ 强势概念区块注入失败（{type(_e5).__name__}: {str(_e5)[:60]}）")
+        # ★ 2026-11-05：补充观察池（强势概念里的低吸候选，只观察不进选股）
+        try:
+            _inject_hotpicks_html(ctx)
+        except Exception as _e6:  # noqa: BLE001
+            log(f"⚠ 补充观察池注入失败（{type(_e6).__name__}: {str(_e6)[:60]}）")
         # ★ 2026-10-26 用户要求：**挂单池也用同一张完整表**（题材同时属/来源/舆情/梯队/
         #   阶段/现价/买区/四条硬条件），额外加「挂单价（=买区上沿）」，并按挂单池自身
         #   顺序（止损距离升序）排列。历史上这里是几行简写文字，信息量与推荐表不对等。
@@ -716,6 +781,16 @@ def print_conclusion(ctx, analysis):
                 + ("" if h["in_pool"] else "　⚠ 未进池")
                 for h in _hot)
             out.append("")
+            # ★ 补充观察池（只观察，不进选股）
+            _hp = _hot_picks(ctx, 4, 2)
+            if _hp:
+                out.append("**补充观察池（强势概念里的低吸候选 · 仅观察）**")
+                out.append("")
+                for _g in _hp:
+                    for _r in _g["picks"]:
+                        out.append(f"- {_r['name']}（{_r['code']}）｜{_g['concept']} "
+                                   f"｜今日 {_r['pct']:+.2f}%｜现价 {_r['px']:.2f}｜MA20 {_r['ma20']:.2f}")
+                out.append("")
     except Exception as _e:  # noqa: BLE001
         log(f"⚠ 梯队摘要生成失败（{type(_e).__name__}: {str(_e)[:60]}）")
     # ★ 2026-11-03：缺数据 vs 不达标要分开说。回测归因显示「财务数据缺失」那批
