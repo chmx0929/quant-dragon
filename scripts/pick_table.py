@@ -691,12 +691,30 @@ def dump_daily(pick_path: str, analysis_path: str | None = None,
                       % (payload["n_cands"], _od.get("n_cands") or 0), file=sys.stderr)
                 return fp
             if _od.get("best") is not None:
-                payload["best"] = _od["best"]
-                payload["best_locked"] = True
-                payload["best_locked_from"] = _od.get("generated_at")
-                print("[pick_table] 🔒 首选已锁定为 %s（%s），本次不改"
-                      % ((_od["best"] or {}).get("name"), _od.get("generated_at")),
-                      file=sys.stderr)
+                _lb = _od["best"]
+                _codes = {str(c.get("ts_code")) for c in cands}
+                if str((_lb or {}).get("ts_code")) in _codes:
+                    payload["best"] = _lb
+                    payload["best_locked"] = True
+                    payload["best_locked_from"] = _od.get("generated_at")
+                    print("[pick_table] 🔒 首选已锁定为 %s（%s），本次不改"
+                          % ((_lb or {}).get("name"), _od.get("generated_at")),
+                          file=sys.stderr)
+                else:
+                    # ★★ 2026-11-05 修 bug（用户实测：1030~1105 连续 5 天「首选」不在「可下单」清单里）：
+                    #   原逻辑无条件保留首次 best，但**可下单清单每轮都会变**（盘中舆情/阶段漂移），
+                    #   于是锁定的 best 与当日清单脱钩 —— 推荐了一只当天已不可买的票。
+                    #   ⇒ 锁定只在「该票仍在当前可下单清单内」时生效；否则按当前清单重选并留痕。
+                    payload["best"] = best
+                    payload["best_relocked"] = True
+                    payload["best_prev"] = {
+                        "ts_code": (_lb or {}).get("ts_code"),
+                        "name": (_lb or {}).get("name"),
+                        "locked_from": _od.get("generated_at"),
+                    }
+                    print("[pick_table] ⚠ 锁定的首选 %s 已不在当前可下单清单 ⇒ 按当前清单重选为 %s"
+                          % ((_lb or {}).get("name"), (best or {}).get("name")),
+                          file=sys.stderr)
         except Exception as _e:  # noqa: BLE001
             print("[pick_table] ⚠ 旧档不可读（%s）⇒ 直接覆盖" % type(_e).__name__, file=sys.stderr)
 

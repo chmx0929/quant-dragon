@@ -142,7 +142,20 @@ def latest_pick_json(as_of=None):
     if as_of:
         same = [c for c in cands if c[0] == str(as_of)]
         if same:
-            same.sort(key=lambda c: c[1])
+            if len(same) > 1:
+                # ★★ 2026-11-05 修 bug（用户实测：今天 08:05 跑完，档案记录的却是昨天的文件）：
+                #   同一天多轮运行时，文件名里的时分**不代表新旧**——
+                #   盘前 0822 的产物会被前一日盘中 1359 的产物盖住（1359 > 0822）。
+                #   ⇒ 按产物内部的 `generated_at`（显式事实）排序，取不到再退回文件名。
+                def _gen_at(p):
+                    try:
+                        with open(p, encoding="utf-8") as f:
+                            return str(json.load(f).get("generated_at") or "")
+                    except (OSError, ValueError):
+                        return ""
+                same.sort(key=lambda c: (_gen_at(c[2]) or f"{c[0]}{c[1]}"))
+            else:
+                same.sort(key=lambda c: c[1])
             return same[-1][2]
     cands.sort(key=lambda c: (c[0], c[1]))
     return cands[-1][2]
