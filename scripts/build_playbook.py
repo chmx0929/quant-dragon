@@ -751,14 +751,35 @@ def _freshness_check(date: str, pick: dict) -> dict:
     detail: dict = {}
 
     # 1) 涨停梯队：内部基础日 + 涨停家数是否为 0
-    lad = _load_json(LADDER_DIR / f"ladder_{date}.json", {}) or {}
+    # ★★ 2026-11-05（P0-1 的连带修复）：当日梯队在「日线已发布但 limit_list_d 尚未发布」
+    #   的窗口（约 17:00–19:30）必然缺失。此时**回退最近一期并明确标注滞后**，
+    #   而不是 fail-closed —— 否则每晚这段窗口都出不了计划书。
+    #   与报告层 `_ladder_src()` 的口径一致。仅当**完全没有任何梯队**时才报错。
+    _lad_fp = LADDER_DIR / f"ladder_{date}.json"
+    _lad_lag = 0
+    if not _lad_fp.exists():
+        _cand = sorted(LADDER_DIR.glob("ladder_*.json"))
+        _cand = [x for x in _cand if not x.name.endswith(".fingerprint")]
+        if _cand:
+            _lad_fp = _cand[-1]
+            try:
+                from datetime import datetime as _dtp
+                _d0 = _lad_fp.stem.replace("ladder_", "")
+                _lad_lag = (_dtp.strptime(date, "%Y%m%d") - _dtp.strptime(_d0, "%Y%m%d")).days
+            except ValueError:
+                _lad_lag = 0
+    lad = _load_json(_lad_fp, {}) or {}
     ov = lad.get("overview", {}) or {}
     base = str(lad.get("base_date") or "")
     n_lu = ov.get("total_limit_up", 0)
     detail["ladder"] = {"base_date": base, "total_limit_up": n_lu,
-                        "max_boards": ov.get("max_boards", 0)}
+                        "max_boards": ov.get("max_boards", 0),
+                        "file": _lad_fp.name, "lag_days": max(_lad_lag, 0)}
     if not lad:
-        problems.append(f"ladder_{date}.json 不存在 → 环境闸门的涨停判据不可用")
+        problems.append(f"ladder_{date}.json 不存在且无任何历史梯队 → 环境闸门的涨停判据不可用")
+    elif _lad_lag > 0:
+        print(f"[playbook] ⚠ 当日梯队未发布（limit_list_d 滞后）⇒ 回退 {_lad_fp.name}"
+              f"（落后 {_lad_lag} 天）", file=sys.stderr)
     else:
         if base and base != date:
             problems.append(f"ladder 内部基础日 {base} ≠ 目标 {date}")

@@ -5325,8 +5325,9 @@ def _exec_path_checks() -> None:
     #   + 硬编码买区），结论段打出「首选 瑞芯微 200.00」——数字全是 10-22 09:57 的盘中快照。
     #   同一交付件里「可下单 0 只」与「首选某只」并存 = 比不更新更危险的假信息。
     _dp = (Path(ROOT) / "scripts" / "daily_panorama.py").read_text(encoding="utf-8")
-    _pa = (Path(ROOT) / "artifacts" / "panorama_analyze.py").read_text(encoding="utf-8")
-    _pr = (Path(ROOT) / "artifacts" / "panorama_report.py").read_text(encoding="utf-8")
+    # ★ 2026-11-05 P1-1：三个生产脚本已从 artifacts/ 迁到 scripts/panorama/
+    _pa = (Path(ROOT) / "scripts" / "panorama" / "panorama_analyze.py").read_text(encoding="utf-8")
+    _pr = (Path(ROOT) / "scripts" / "panorama" / "panorama_report.py").read_text(encoding="utf-8")
     chk("结论层：选股 0 只必须丢弃 analysis（防陈旧标的冒充本次结论）",
         'if not (ctx.get("picks") or []):' in _dp and "analysis = []" in _dp)
     chk("panorama_analyze：内置快照仅限完全没有 context.json 时启用",

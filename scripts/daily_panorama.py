@@ -14,7 +14,7 @@
 设计约束（沿用项目纪律）
 ----------------------
 · 基准日一律取 pick 产物里的 `as_of`，**不取 today** —— 盘前跑时 as_of 是上一交易日。
-· 各脚本通过 `artifacts/panorama/context.json` 传参，不改它们的默认行为（单独跑仍可用）。
+· 各脚本通过 `data/panorama/context.json` 传参，不改它们的默认行为（单独跑仍可用）。
 · 任何一只取数失败不中断整体，报告里标注失败接口。
 · stdout 只放结论，诊断信息走 stderr（便于定时任务原样粘贴）。
 
@@ -37,7 +37,7 @@ from datetime import datetime
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)  # 允许 `from scripts import daily_guard`
 PY = sys.executable
-PAN = os.path.join(ROOT, "artifacts", "panorama")
+PAN = os.path.join(ROOT, "data", "panorama")      # ★ 代码在 scripts/panorama，数据在 data/panorama
 CTX = os.path.join(PAN, "context.json")
 
 
@@ -1236,7 +1236,7 @@ def main():
     # ---------- ② 取数 ----------
     if ctx["picks"]:
         codes = [p["ts_code"] for p in ctx["picks"]]
-        ok, _o, _e = run_step("Tushare 取数", [PY, os.path.join(ROOT, "artifacts", "panorama_fetch.py")] + codes)
+        ok, _o, _e = run_step("Tushare 取数", [PY, os.path.join(ROOT, "scripts", "panorama", "panorama_fetch.py")] + codes)
         if not ok:
             log("⚠ 取数阶段有异常，继续用已有数据尝试出报告")
             _degrade("Tushare 取数部分失败：个股指标可能缺失（四条件会显示「—」）")
@@ -1254,7 +1254,7 @@ def main():
     if args.zone_realtime:
         log("⚠ 本次买区/止损按**实时数据**重算（ZONE_SOURCE=realtime）："
             "买区会随现价漂移、止损会移动；与回测口径（T-1 冻结）不同")
-    ok, _o, _e = run_step("指标计算", [PY, os.path.join(ROOT, "artifacts", "panorama_analyze.py")])
+    ok, _o, _e = run_step("指标计算", [PY, os.path.join(ROOT, "scripts", "panorama", "panorama_analyze.py")])
     if not ok:
         log("✗ 指标计算失败，终止")
         _hb("analyze", "fail", "panorama_analyze 退出码非 0")
@@ -1262,7 +1262,7 @@ def main():
     _hb("analyze", "ok", "")
 
     # ---------- ④ 报告 ----------
-    ok, _o, _e = run_step("生成报告", [PY, os.path.join(ROOT, "artifacts", "panorama_report.py")])
+    ok, _o, _e = run_step("生成报告", [PY, os.path.join(ROOT, "scripts", "panorama", "panorama_report.py")])
     if not ok:
         log("✗ 报告生成失败，终止")
         _hb("report", "fail", "panorama_report 退出码非 0")
