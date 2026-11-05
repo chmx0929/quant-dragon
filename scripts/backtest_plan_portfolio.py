@@ -190,7 +190,7 @@ _AMT_RATIO: dict[str, float] | None = None
 _THEME_HHI: dict | None = None
 
 # ★★ 2026-10-26 方案 A：「硬条件通过数」PIT 快照 {date: {code: 0..3}}，
-#   由 `artifacts/build_fund_snap.py` 生成。缺失 ⇒ `fund_priority=True` 时**直接报警**，
+#   由 `scripts/build_fund_snap.py` 生成。缺失 ⇒ `fund_priority=True` 时**直接报警**，
 #   不能静默退化成纯量能（那会把「没数据」当成「基本面无效」）。
 _NPASS_CACHE: dict = {}
 
@@ -246,7 +246,7 @@ def _load_margin() -> dict:
     p = ROOT / "data" / "margin" / "margin.pkl"
     if not p.exists():
         raise FileNotFoundError(
-            f"缺 {p.name}：`--margin-filter` 需要两融数据。先跑 `artifacts/fetch_margin.py`。")
+            f"缺 {p.name}：`--margin-filter` 需要两融数据。先跑 `scripts/fetch_margin.py`。")
     _MARGIN = pickle.loads(p.read_bytes())
     return _MARGIN
 
@@ -335,7 +335,7 @@ def _load_npass() -> dict:
     if not p.exists():
         raise FileNotFoundError(
             f"缺 {p.name}：`fund_priority=True` 需要 PIT 硬条件快照。"
-            f"先跑 `artifacts/build_fund_snap.py`。"
+            f"先跑 `scripts/build_fund_snap.py`。"
             f"（**不允许静默退化为纯量能** —— 那会把「没数据」误判成「基本面无效」）")
     _NPASS_CACHE = pickle.loads(p.read_bytes())
     return _NPASS_CACHE
@@ -1930,7 +1930,7 @@ def main() -> int:
                          "当时中点最优；本参数用于在**当前几何**下复验。")
     ap.add_argument("--fund-priority", action="store_true",
                     help="方案A：同题材内「硬条件通过数」优先占坑（同层再用 selector）。"
-                         "需 data/fund/npass.pkl（先跑 artifacts/build_fund_snap.py）")
+                         "需 data/fund/npass.pkl（先跑 scripts/build_fund_snap.py）")
     ap.add_argument("--universe",
                     choices=["theme", "industry", "multidim", "ths_full",
                              "ths_narrow", "ths_fine"], default="theme",

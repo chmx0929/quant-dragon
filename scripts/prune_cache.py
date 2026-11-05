@@ -83,8 +83,8 @@ _ARTIFACT_KEEP_NAMES = frozenset({
     "panorama_fetch.py", "panorama_analyze.py", "panorama_report.py", "panorama_brief.py",
     "make_1min_report.py", "make_30min_report.py", "make_ledger_report.py",
     "make_live_verify_report.py",
-    "fetch_etf.py", "fetch_fundamentals.py", "fetch_margin.py",
-    "build_fund_snap.py", "build_intraday_features.py", "backfill_limit_detail.py",
+    "fetch_etf.py", "fetch_fundamentals.py",
+    # ★ 2026-11-05 P1-1：以下 4 个已迁到 scripts/（入版本库），此处仅保留历史保护项以防旧副本
 })
 
 #: `--artifacts` 模式的候选后缀 / 命名。
