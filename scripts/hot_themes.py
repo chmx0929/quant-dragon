@@ -48,16 +48,44 @@ def _quotes(codes: list[str]) -> dict[str, float]:
     return out
 
 
-def scan(top: int = 15) -> list[dict]:
+def _main_board(code: str) -> bool:
+    """沪深主板（600/601/603/605/000/001/002/003）。
+    ★ 2026-11-05 修 bug：原实现把**港股(1919)/北交所(358)/创业板(1412)/科创板(619)** 一并计入
+      概念均涨 ⇒ ①与选股域（沪深主板非 ST）不一致；②涨停阈值 9.5% 对 20cm 板块不成立，
+      会漏判涨停。改为只统计主板，口径与 quant/screen 对齐。
+    """
+    n = str(code).split(".")[0]
+    return n.startswith(("600", "601", "603", "605", "000", "001", "002", "003"))
+
+
+def main_codes() -> list[str]:
+    """全部概念的沪深主板成分（去重）。供上层一次取行情、多处复用。"""
+    pack = pickle.loads(MAP.read_bytes())
+    return sorted({s for lst in pack["members"].values() for s in lst if _main_board(s)})
+
+
+def scan(top: int = 15, quotes: dict | None = None) -> list[dict]:
     if not MAP.exists():
         raise SystemExit(f"缺 {MAP}，先跑 scripts/build_concept_map.py")
     pack = pickle.loads(MAP.read_bytes())
     concepts, members = pack["concepts"], pack["members"]
-    all_codes = sorted({s for lst in members.values() for s in lst})
-    pct = _quotes(all_codes)
+    all_codes = sorted({s for lst in members.values() for s in lst if _main_board(s)})
+    if quotes is None:
+        pct = _quotes(all_codes)
+    else:
+        # ★ 2026-11-05：外部传的是**原始行情 dict**（{code:{price,pre_close,name}}），
+        #   由本函数统一换算成涨跌%，避免调用方各转一套（曾把 float 当 dict 用 ⇒ AttributeError）。
+        pct = {}
+        for _c, _v in quotes.items():
+            try:
+                _px, _pc = float(_v.get("price") or 0), float(_v.get("pre_close") or 0)
+            except (AttributeError, TypeError, ValueError):
+                continue
+            if _px > 0 and _pc > 0:
+                pct[_c] = (_px / _pc - 1) * 100
     res = []
     for code, lst in members.items():
-        vals = [pct[s] for s in lst if s in pct]
+        vals = [pct[s] for s in lst if s in pct and _main_board(s)]
         if len(vals) < MIN_MEMBERS:
             continue
         res.append({

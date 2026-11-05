@@ -42,7 +42,7 @@ def main_board(code: str) -> bool:
     return c.startswith(("600", "601", "603", "605", "000", "001", "002", "003"))
 
 
-def compute(hot: list[dict], per: int = 3) -> list[dict]:
+def compute(hot: list[dict], per: int = 3, quotes: dict | None = None) -> list[dict]:
     """给定强势概念列表，筛出符合低吸条件的票（每概念最多 per 只，跨概念去重）。
 
     hot: [{"code": 概念指数代码, "name": 概念名, "avg": 均涨, "limit": 涨停数, ...}]
@@ -81,7 +81,8 @@ def compute(hot: list[dict], per: int = 3) -> list[dict]:
             if c in cand2concept:
                 hist.setdefault(c, []).append(float(r["close"]))
 
-    q, _ = fetch_quotes(cands)
+    # ★ 复用外部传入的行情（daily_panorama 已为 hot_themes 取过同一批），避免 5000 只重复请求
+    q = quotes if quotes is not None else fetch_quotes(cands)[0]
     rows = []
     for c in cands:
         v = q.get(c) or {}

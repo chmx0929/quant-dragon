@@ -256,6 +256,7 @@ def in_zone(zone, close):
 
 _TOPS_BEGIN = "<!-- TOPS:BEGIN -->"
 _TOPS_END = "<!-- TOPS:END -->"
+_HOT_QUOTES = None     # 今日强势概念的共用行情缓存（主板成分）
 _LADDER_BEGIN = "<!-- LADDER:BEGIN -->"
 _LADDER_END = "<!-- LADDER:END -->"
 
@@ -313,7 +314,12 @@ def _hot_concepts(ctx: dict, top: int = 12) -> list[dict]:
     """
     try:
         from scripts import hot_themes as HT
-        rows = HT.scan(top)
+        # ★ 2026-11-05 性能：为 hot_themes 与 hot_picks 共用同一批行情（原先各取一次 5000 只）
+        global _HOT_QUOTES
+        if _HOT_QUOTES is None:
+            from datahub.realtime import fetch_quotes as _fq
+            _HOT_QUOTES = _fq(HT.main_codes())[0]      # 原始行情 dict，两个模块共用
+        rows = HT.scan(top, quotes=_HOT_QUOTES)
     except Exception as _e:  # noqa: BLE001
         log(f"⚠ 强势概念扫描失败（{type(_e).__name__}: {str(_e)[:60]}）")
         return []
@@ -348,7 +354,7 @@ def _hot_picks(ctx: dict, top: int = 6, per: int = 3) -> list[dict]:
         hot = _hot_concepts(ctx, top)
         if not hot:
             return []
-        return HP.compute([h for h in hot if not h.get("in_pool")], per)
+        return HP.compute([h for h in hot if not h.get("in_pool")], per, quotes=_HOT_QUOTES)
     except Exception as _e:  # noqa: BLE001
         log(f"⚠ 补充观察池计算失败（{type(_e).__name__}: {str(_e)[:60]}）")
         return []
