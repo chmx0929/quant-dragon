@@ -138,7 +138,7 @@ DAILY_PIPELINE: dict[str, str] = {
     "check_data.py": "P1-1 已接入**每日自动化第二步**（上游内容合理性闸门）",
     "check_freshness.py": "出报告前的数据新鲜度门（纪律 13）",
     "daily_guard.py": "每日心跳 + 失败告警；另有**独立看门狗**自动化",
-    "daily_panorama.py": ("**09:00 自动化唯一入口**：engine.pick 选股 → Tushare 27 接口取数 → "
+    "daily_panorama.py": ("**自动化唯一入口**（2026-11-05 起 08:05）：engine.pick 选股 → Tushare 27 接口取数 → "
                           "四硬条件结论 → 交付 `reports/panorama-<date>.html`"),
     "settle_playbook.py": "实盘结算闭环（每日推进 pending→closed）",
     "snapshot_members.py": "每日成分快照（P0-A 前视偏差的治本路径）",

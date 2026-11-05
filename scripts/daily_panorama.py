@@ -1114,7 +1114,8 @@ def should_skip_ladder(moment: str, explicit_date, as_of: str = "",
 
 
 def main():
-    """09:00 自动化**唯一入口**：一次跑完六步并输出最终买入结论。
+    """**自动化唯一入口**（2026-11-05 起 08:05 触发；08:25 另有补跑守护）：
+    一次跑完六步并输出最终买入结论。
 
     ⓪ 涨停梯队 + 成分快照 → ① `engine.pick` 选股 → ①½ 计划书 `build_playbook`
     → ② Tushare 27 接口取数 → ③ 指标分析 → ④ 渲染 `reports/panorama-<date>.html`

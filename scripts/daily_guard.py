@@ -110,7 +110,7 @@ WATCHDOG = LIVE_DIR / "watchdog.json"
 #   ★ 2026-10-13：`theme_pick` → `pick`。选股/推荐出口统一到 `engine.pick`
 #     （它内部就是 theme_pick 引擎，并额外产出 `theme_pick_<date>.json` 口径产物
 #     与统一报告），故不再单独登记 `theme_pick` 一步。
-#   ★ 2026-10-22：主流水线一体化改造 —— 09:00 自动化由「编排层逐句调六步」
+#   ★ 2026-10-22：主流水线一体化改造 —— 09:00 自动化由「编排层逐句调六步」（该时间已于 2026-11-05 改为 08:05）
 #     改为**单一入口 `scripts/daily_panorama.py`**（选股→取数→指标→报告→结论）。
 #     旧的 `limit_up/playbook/settle/snapshot/smoke` 六步不再由自动化逐句调用，
 #     而 `daily_panorama.py` 内部**不登记心跳** ⇒ 心跳与主流水线脱节（曾致看门狗
