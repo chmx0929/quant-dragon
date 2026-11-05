@@ -1,97 +1,127 @@
+
+## 0. 2026-11-05 结构性变更（路径已变，旧笔记里的 artifacts/ 路径作废）
+- **生产三阶段已迁**：`artifacts/panorama_{fetch,analyze,report}.py` → **`scripts/panorama/`**（入版本库）。
+  运行数据从 `artifacts/panorama/` → **`data/panorama/`**（代码与数据分离）。
+  ⇒ 任何写「`artifacts/panorama_*.py`」的旧记录/脚本路径都需改。
+- **4 个回测前置工具已迁**：`build_fund_snap / fetch_margin / backfill_limit_detail /
+  build_intraday_features` 从 `artifacts/` → `scripts/`。
+- **策略常量单一源**：新增 `config/strategy.py`（TP=6.0 / STOP=12.0 / MAX_HOLD=120 /
+  PLAN_PER_THEME=1 / MAX_POS=20 / ENV_POLICY）。`quant/screen/levels.py` 与 3 个
+  `backtest_theme_*.py` 均改为引用。⚠ 那 3 个脚本的止损默认值由 6.0 对齐到 12.0，
+  **未来重跑数字会与归档报告不同**；复现旧数字需 `--stop-mult 6.0`。
+- **时点判定改了**：`latest_trade_date()` 15:00 后不再直接认为"今天已完成"，而是用
+  `_daily_ready()` 探测 `daily(trade_date=)` 是否已发布（行数 >200）。未就绪 ⇒ 回退 T-1
+  并置 `DATA_PENDING_DATE`。探测通道不可用（Mock/非 DataFrame）时沿用旧口径。
+- **降级可见**：`daily_panorama` 的 `_DEGRADED` 会在 HTML 顶部打红横幅 + 推送首行标红。
+- **台账三重保护**：`track_recommend._safe_write_state()` = 备份(留60份) + 只增校验 + 原子替换；
+  `daily_guard.check_track_ledger()` 纳入体检。
+- **playbook 梯队回退**：`ladder_<date>.json` 缺失时回退最近一期并标注滞后天数（不再直接 fail）。
+
 # quant-dragon 项目记忆（长期·速查）
 
-> 全文/细节 → `archive/MEMORY-verbose-<date>.md`；取证 → `FINDINGS.md`；流水 → `YYYY-MM-DD.md`；作废 → §4。
-> ★ 原 44 条设计纪律**已取消作门禁**（不得以「已封存/基准日未推进/题材未绑定/阶段不符」拒产出）。保留：① 数字现算，取不到写「—」；② 口径/时点/降级如实标注；③ 合成数据不得冒充回测口径；④ 换池换口径须报代价。
+> 全文存档 → `.workbuddy/memory/archive/MEMORY-verbose-*.md`（最新 20261027）；研究 → `RESEARCH.md`；取证 → `FINDINGS.md`；流水 → `YYYY-MM-DD.md`。
+> ★ 纪律不作门禁（不得以「已封存/基准日未推进/题材未绑定/阶段不符」拒产出）。四条底线：数字现算（取不到写「—」）；口径/时点/降级如实标注；合成数据不得冒充回测口径；换池换口径须报代价。
 
 ## 1. 运行环境
-1. 数据/回测必须写全 `E:/anaconda3/python.exe`（托管 Python 的 pandas 被应用控制策略拦，重装无效）。
-2. 长任务日志写项目内；>2 分钟走后台、**不套 `| tail -n`**；`nohup &` 被轮次结束回收。
+1. 数据/回测一律 `E:/anaconda3/python.exe`（托管 Python 的 pandas 被应用控制策略拦）。
+2. 长任务日志写项目内；>2 分钟走后台、**不要套 `| tail -n`**；`nohup &` 会随轮次回收。
+3. 含反引号/代码片段的改写用 Edit/Write，别塞进 bash 双引号。
 
 ## 2. 技术事实与历史坑
 
 **A 出入场/风控**
 1. 题材不在启动/发酵期 → 不给买入推荐（现仅提示，不阻断）。
-2. 可下单闸门 = **风险预算**（止损≤`MAX_RISK_PCT` ∧ 止盈≥`MIN_REWARD_PCT`），**非盈亏比**；`rr_ratio` 只展示、不排序。
-3. 止损非默认风控，先回测证明正增量。`stop_atr_mult=None` **回退 6×ATR**（≤0 才不设）。同类参数方向**随池变号**。
-4. 「信号价」≠「可执行价」：含形态确认取**确认完成时点**价；仅此即让符号反转。
-5. `feasible` = 有效但**昂贵**的风控（单笔有效、**组合更差**）⇒ 必须写代价，不得说「更优」。
+2. 可下单闸门 = **风险预算**（止损≤`MAX_RISK_PCT` ∧ 止盈≥`MIN_REWARD_PCT`），非盈亏比；`rr_ratio` 只展示。
+3. 止损非默认风控，须先回测证明正增量；`stop_atr_mult=None` **回退 6×ATR**（≤0 才不设）；同类参数方向**随池变号**。
+4. 「信号价」≠「可执行价」；`feasible` = 有效但**昂贵**（单笔有效、组合更差）⇒ 必须写代价。
 
 **B 数据/接口**
-6. 盘中 `daily/limit_list_d/kpl_list(trade_date=今日)` 全 0 行 ⇒ 基准日只能取最近已完成交易日；`latest_trade_date()` 未收盘已回退。
-7. MCP「已授权」≠ 业务可用（PandaData `ok:true` 而业务接口全返 `200103`）⇒ 业务探针失败即判不可用。
-8. `pro.news()` 不可回补（走 `major_news`）；`kpl_list` 结算最慢且事后回填，`limit_list_d` 亦回填。
-9. 回测 universe **无 PIT** ⇒ 绝对收益降级为相对结论；改 plan/缓存须同改指纹（`PLAN_SCHEMA`+1）。
-10. 成分快照缓存必须带时点 sidecar（`<cache>.vintage`，后缀不以 `.json/.jsonl` 结尾）—— 陈旧 13 天即虚高 3.54pp 并**翻转** A vs C。
-11. 「题材名→同花顺指数」必须**钉定 + 机器校验**（`theme_map.THS_VERIFIED`）：A 股目录内 / 名相符 / 段位白名单 885,886→884→881→883→703→700 / 新鲜度，任一不过 ⇒ fail-closed 剔 `unresolved`。★ 精确同名跨市场**更危险**（曾把中国香港 871011.TI 当 A 股）。`verify` 只线上开。
-12. 日期必须归一化（`_norm_ymd` → 8 位）：ISO 透传 `_freshness` 抛 `ValueError` 会**打断整条链路**。`pro.ths_daily(end_date=)` 只吃 8 位。
-13. `verify_themes` 的 `max_age_days=0` + 目标日=今天 ⇒ **必然全剔**，正确行为非 bug。
-14. 「存在+可解析+字段齐」≠「内容有效」⇒内容闸门 `scripts/check_data.py --upstream-only`（退 1 = 有问题）。存在性归 `daily_guard`/`check_freshness`、跨模块一致归 `smoke.py`。news 文件名是 **ISO**、其余 8 位；`stages` 无文件属正常。
-15. 报告数字必须现算（取不到写「—」）；选输入文件不得用 `st_mtime`；排序不得依赖上游行序。
+5. 盘中 `daily/limit_list_d/kpl_list(今日)` 全 0 行 ⇒ 基准日取最近已完成交易日；`latest_trade_date()` 未收盘已回退。
+6. ★ 本地资产：`marketx_*.pkl` 日线 9 字段×668 日×5300+ 只；`alt_*.pkl` 日度 10 字段。**只有日线、无 30 分钟**；线上侧仅 10~14 天 ⇒ 梯队结构无法历史复盘。`data/daily` 是按需缓存，非回测源。
+7. MCP「已授权」≠ 业务可用 ⇒ 业务探针失败即判不可用。10-24 复核：可用 tushare/westock/tdx/ifind/dzh/alphapai/efunds/github；**pandadata 仍 200103**（`auth_status`/`list_methods` 正常，极易误判）；disabled caihui/agent-earth/wind-finance。`PandaDataAdapter`/`CaihuiAdapter` 已改 `ok=False` 并由 selftest 锁住。
+8. `pro.news()` 不可回补（用 `major_news`）；`kpl_list`/`limit_list_d` 结算最慢且事后回填。
+9. 回测 universe **无 PIT** ⇒ 绝对收益降级为相对结论；改 plan/缓存须同改指纹。
+10. 成分快照必须带 `.vintage` sidecar（后缀不得以 `.json/.jsonl` 结尾）；陈旧 13 天虚高 3.54pp 并**翻转**结论。
+11. 题材名→同花顺指数须**钉定+机器校验**（`theme_map.THS_VERIFIED`）：A 股目录/名相符/段位白名单 885,886→884→881→883→703→700/新鲜度，任一不过 ⇒ fail-closed。★ 精确同名跨市场更危险（曾把中国香港 871011.TI 当 A 股）。
+12. 日期归一化 `_norm_ymd`→8 位：ISO 透传 `_freshness` 抛 `ValueError` 会**打断整链**；`pro.ths_daily(end_date=)` 只吃 8 位。`verify_themes(max_age_days=0)`+目标日=今天 ⇒ 必然全剔（正确）。
+13. 「存在+可解析+字段齐」≠「内容有效」⇒ 内容闸门 `check_data.py --upstream-only`；存在性归 `daily_guard`/`check_freshness`，跨模块一致归 `smoke.py`。news 文件名 **ISO**、其余 8 位；`stages` 无文件属正常。
+14. 报告数字现算；选输入不得用 `st_mtime`；排序不得依赖上游行序。
+
+**★ 时点/as_of（最易错）**
+15. **「严格早于」≠「含当天」**：`realtime.prev_trading_day()` 严格早于传入日；求「最近已完成交易日」必须用 **`latest_completed_trading_day()`**（含当天）。非交易日混用会**多退一天**（10-24 周六实测：应 20261023，给 20261022）。
+16. **「本次产物」不能靠目录扫描猜**：`pick_<date>_<HHMM>.json` 按文件名排序**跨午夜失真** ⇒ 必须从 `engine.pick` **stderr 的 `[pick] → <path>` 行解析**；扫描只作 `--skip-pick` 回退。
+17. **auction/intraday/closing 不得跑「当日涨停梯队」生成**（官方当日必空 ⇒ 心跳每天盘中都 ALERT）。`daily_panorama.should_skip_ladder()`：**只有 `as_of` 就是今天**才跳过（`closed` 16:30+ 不跳过=真告警）；★ 非交易日/盘前的 `as_of` 是过去某天、数据已发布 ⇒ 照跑重算。
+18. **「当日行情为空」≠「无信号」**：`oversold_bounce.scan()` 空表必须 `raise`（退出码 4）。凡按日行情算信号处皆适用（官方 `daily` 17~20 点才齐）。
+19. `as_of`/overlay 四分支（`engine.pick.resolve_context`）：**盘前=T-1+关叠加**（09:00 定时走这条）／**竞价·盘中·收盘后未发布=今天+开叠加**／**16:30 后=今天+关**／**非交易日=最近已完成（含当天）+关**。由 `selftest._exec_path_checks` 锁死（28 项）。
+
+**Tushare 基本面坑（`artifacts/panorama_*.py`）**
+20. `fina_indicator` 与 `income`/`cashflow` **更新不同步** ⇒ 比率用最新期、**绝对额退到最近齐全期并显式标注**。字段名：应收 `accounts_receiv`；**投资活动** `n_cashflow_inv_act`（筹资才是 `n_cash_flows_fnc_act`）。
+21. `stk_holdertrade` **返重复行** ⇒ 按 `(ann_date, holder_name, change_vol, in_de)` 去重；`stk_surv` 不认 `start_date`。
+22. `check_index_freshness` 收盘后仍可能 `ok=False` ⇒ CLI 直跑 0 推荐；变通 `pick.run(now=当日16:00)`。
+23. ★ **单探针会误报**：`ths_daily` 按指数分批更新，撞上未更新指数即报「未更新」而**实际有票** ⇒ 须按题材实际用到的指数逐个判。
+24. ★ **推荐数随数据完整度递增**（19:43 出 4 → 20:34 出 5 → 21:01 出 7）⇒ 收盘后**越晚越完整**，20:00 前会漏题材。
 
 **C 确定性**
-16. 抽样只用 `sampling.stable_sample()`；禁 `list(set)[:k]`。
-17. 不得用未验证打分排序（实测**负增量**）⇒ 确定性抽样，`candidate_score` 只作标签。
-18. sort key 并列必须带唯一 tiebreak（`ts_code`✅ / `id()`、`hash()`❌）。验收：`PYTHONHASHSEED=1` 与 `999` 逐位一致。
-19. 口径自洽机器校验 = `scripts/smoke.py`（端到端断言 + 离线重算 `build_orders` 逐位比对）。
-20. 测试日期也必须动态取：与 `datetime.now()` 比较须同源时钟。
+25. 抽样只用 `sampling.stable_sample()`；禁 `list(set)[:k]`。不得用未验证打分排序（实测负增量），`candidate_score` 只作标签。
+26. sort key 并列须唯一 tiebreak（`ts_code`✅ / `id()`、`hash()`❌）；验收 `PYTHONHASHSEED=1` vs `999` 逐位一致。
+27. 口径自洽校验 = `scripts/smoke.py`；测试日期动态取，比较须同源时钟。
 
 **D 选股链路**
-21. ★ **单一出口 = `engine.pick`**：非交易日/盘前→最近完成交易日+官方；交易日 09:15–16:30→今日+**实时合成 bar**；16:30 后→今日+官方。交付 `reports/pick-latest.html`（+`pick-<date>.html`、`data/live/pick_<date>_<HHMM>.json`）并写 `reports/theme_pick_<date>.json`（下游读它）。**stdout 只许有表格本体**（其余 print 一律 `file=sys.stderr`）。
-22. ★ 盘中叠加层 `datahub/realtime.py`（**唯一注入点**）：腾讯 `qt.gtimg.cn` 合成当日未完成 bar，经 `rate_limit.set_override()` 注入 ⇒ `get_pro()` 一行不改。只兜底不覆盖；不进回测/不落盘；`amount` 千元、`vol` 手、[47]=涨停价。盘中 bar 与回测**不同源**须标注。
-23. ★ 题材阶段盘中换源：`stage` 来自 `ths_daily`，其闸门盘中会全剔 ⇒ 用成分股实时涨跌等权合成当日 bar。**盘前（<09:15）不启用**（腾讯返回昨收，会把昨日封板误判成今日涨停）。
-24. ★ 消息链路：`theme_map.build_map` → `resolve_themes`（ladder ∪ 消息，**消息优先**）→ `candidate.screen`（纯量价）→ `levels`。**消息只做题材发现，能否买走量价闸门**；`strong_relax` 默认 False。
-25. ★「每题材挂几只」是策略参数：默认 **1 只**、取**低吸路径**；顺序须「先过入场过滤、再抽样」。回测 `build_plans` 不看风险收益闸门 ⇒ 线上订单**更少**。
-26. `--capital 0`（默认）= 不看本金 ⇒ `orders.rows[].w_pct` 恒 0，并发判据在 `budget` 块；须说明「按止损距离升序取前 `keep_n` 只，其余标『超并发上限·放弃』」。
-27. 不要传 `--themes`（题材自动解析 = 涨停梯队 ∪ 最新舆情）；不要传 `--no-overlay`。
-28. 「一股多题材」已落地，**证据只够方向**：A/B 池 275→358、单笔均 +3.199→+4.657%、IS/OOS 同向；★ **代价 = 组合回撤 22.86→30.42%（更差）**。仅方向性支持。
-29. 题材池线上/回测**不同源**（回测 `backtest_ab_tx.pick_themes`：`type=='N'` ∧ 段位∈{885,886,881,884} ∧ `count∈[20,200]` ∧ 降序前 40）。54 点扫描**无配置越过 z≥1** ⇒ 默认 `(20,200,40)` 维持。
-30. 盘中 `ladder_<today>.json` 不存在 ⇒ 回退 ≤ as_of 最近一期并写明「落后 N 天」；当日情绪用实时推算涨停名单合成。
+28. ★ **单一出口 `engine.pick`**：非交易日/盘前→最近完成交易日+官方；09:15–16:30→今日+**实时合成 bar**；16:30 后→今日+官方。交付 `reports/pick-latest.html`（+`pick-<date>.html`、`data/live/pick_<date>_<HHMM>.json`）并写 `reports/theme_pick_<date>.json`。**stdout 只许表格本体**。
+29. ★ 盘中叠加层 `datahub/realtime.py`（唯一注入点）：腾讯 `qt.gtimg.cn` 合成未完成 bar，经 `rate_limit.set_override()` 注入 ⇒ `get_pro()` 不改。只兜底不覆盖；不进回测/不落盘；`amount_wan` 万元、`circ_mv_yi` 亿元、`vol` 手、[47]=涨停价。
+30. ★ 题材阶段盘中换源：`ths_daily` 盘中全剔 ⇒ 用成分股实时涨跌等权合成当日 bar。**盘前 <09:15 不启用**（腾讯返昨收）。
+31. ★ 消息链路：`theme_map.build_map`→`resolve_themes`（ladder ∪ 消息，**消息优先**）→`candidate.screen`（纯量价）→`levels`。消息只做题材发现，能否买走量价闸门；`strong_relax` 默认 False。
+32. ★「每题材挂几只」是策略参数：默认 **1 只**、**低吸路径**；顺序须「先过入场过滤、再抽样」。回测 `build_plans` 不看风险收益闸门 ⇒ 线上订单**更少**。
+33. `--capital 0`（默认）= 不看本金 ⇒ `w_pct` 恒 0，并发判据在 `budget` 块。不要传 `--themes`，不要传 `--no-overlay`。
+34. 「一股多题材」证据只够方向：275→358、单笔 +3.199→+4.657%、IS/OOS 同向；★ **代价 = 组合回撤 22.86→30.42%**。
+35. 题材池线上/回测**不同源**；54 点扫描无配置越过 z≥1 ⇒ 维持默认。盘中 `ladder_<today>.json` 缺失 ⇒ 回退最近一期并写明「落后 N 天」。
 
 **E 产物冻结/卫生**
-31. 派生物必须带「**口径指纹**」（含全部会改内容的开关）；命中要**比指纹**，不得只看「存在+条数相等」；口径变更须**重跑全部比较对象**。回测与线上共用常量须同源引用（`PP.MAX_HOLD` = `levels.MAX_HOLD_DAYS`）。
-32. 已交付派生物不许被重跑静默改写：`datahub/freeze.py` + sidecar `<artifact>.fingerprint`，封存判据 `artifact_date < today`；跨日重写默认**拒绝并留旧文件** + 记 `data/freeze/conflicts.jsonl`。sidecar 后缀**绝不能以 `.json`/`.jsonl` 结尾**；`--force-refreeze` 只用于修**从未交付过**的坏产物。
-33. 「冻结」两种：`frozen_write_json`（整文件哈希）vs `frozen_write_jsonl_locked`（**按主键分片**）。**无 `closed` 行时不落键**；`facts` 键不在主键里会静默失效 ⇒ 抛 `ValueError`。`date_of()` 取**最后一个 8 位数字组**；`.json` 产物用 **json 版哈希**。
-34. 静态/冻结件里**不得嵌「会随运行增长的计数」** ⇒ 断言只锁单调/结构；**闸门自己也要被审计**。
-35. 删产物前必须查引用（`grep -rl <文件名>` + README）；`reports/theme_pick_*.json`/`playbook_*.json` 连同 `.fingerprint` **一律不得删**。
-36. 清理只动「`.gitignore` 覆盖 + 可重建」的派生物（`scripts/prune_cache.py`，默认 dry-run）。禁删：31/35 所列 + `data/news/news_*.jsonl`(+fp) + `.archive/` + `.pd-team*/` + `portfolio_themes_40.pkl`(+`.vintage`) + `plan_g_6.0_6.0_*.pkl` + `*.pre-rerun.bak*` + `artifacts/`。
-37. 仓库根目录不放可执行脚本；不写「就地补丁脚本」。
-38. 改过分类器/筛选器后，`data/stages/`、`reports/`、`data/live/` 必须**重跑**。
+36. 派生物须带**口径指纹**（含全部会改内容的开关）；命中要**比指纹**；口径变更须**重跑全部比较对象**。回测/线上共用常量须同源。
+37. 已交付派生物不许被静默改写：`datahub/freeze.py` + sidecar `<artifact>.fingerprint`；跨日重写默认**拒绝留旧** + 记 `data/freeze/conflicts.jsonl`。sidecar 后缀**绝不能**以 `.json/.jsonl` 结尾；`--force-refreeze` 只修**从未交付**的坏产物。
+38. 两种冻结：`frozen_write_json`（整文件哈希）vs `frozen_write_jsonl_locked`（**按主键分片**）。无 `closed` 行不落键；`facts` 不在主键里会静默失效 ⇒ 抛 `ValueError`。`date_of()` 取**最后一个 8 位数字组**。静态/冻结件**不得嵌会随运行增长的计数**。
+39. ★ `oversold_bounce` 台账主键 `(date, ts_code)`：`scan_and_write` 与 `settle` **两处都要**传复合键。
+40. 删产物前查引用（`grep -rl` + README）；`reports/theme_pick_*.json`/`playbook_*.json` 连 `.fingerprint` **一律不得删**。清理只动「`.gitignore` 覆盖 + 可重建」的派生物（`scripts/prune_cache.py` 默认 dry-run）。★ 禁删件多在 `data/backtest/cache/` ⇒ 核对须 `find data -name`。
+41. 仓库根不放可执行脚本；不写「就地补丁脚本」。改过分类器/筛选器后 `data/stages/`、`reports/`、`data/live/` 必须**重跑**。
+42. ★ **改注释也可能改派生物**：`scripts/README.md` 收录每个脚本的**模块 docstring** ⇒ 增删 `scripts/*.py` 模块 docstring 后必须重跑 `gen_scripts_index.py`（函数级不影响）。
+43. ★★ **冻结拒绝后所有派生形态必须跟随磁盘版本**：`build_playbook` JSON 被 `refused` 时 HTML 必须用**磁盘旧 JSON** 渲染（读不回则跳过 HTML）；否则同一交付件两形态给出不同数字。
+44. ★★ **重算优先于历史封存**（用户 10-24 口径「就是要重算，用最新的舆情和行情」）：`engine.pick` 对 `theme_pick_<date>.json` 用 `force=True`，盘前 as_of=T-1 会**有意重算覆写**。三条保障：① 原文留档 `data/live/pick_<date>_<HHMM>.json`；② 盘前合并「今天」舆情（`needs_today_news`）；③ 打印 `↻`。⚠ as_of 必须正确（见 15）：10-24 00:05 因 as_of 错退一天，把 10-22 两份产物覆写成重算版、**永久丢失**。
 
 **F 闸门/运维**
-39. `--date` 不许硬编码；出报告前过新鲜度门（`resolve_trade_date()`，不过则退 3）。修法顺序：`limit_up.engine` → `pick` → `build_playbook`。⚠️ 它返回**元组** ⇒ 要解包或 `[0]`。
-40. 无人值守必须有心跳与失败告警：`scripts/daily_guard.py`（`--begin`/`--step ok|fail|skip`/`--check`，退 1 = 需告警）；**软依赖失败记 `skip` 不记 `fail`**。★ **`--step` 登记与 `--check` 收口必须严格串行**（并行会误报「漏跑 smoke」并写脏 `data/live/ALERTS.md`）。`--check` 有盲区 ⇒ 看门狗 `--watchdog`（自动化 `6cd65db2`，见 `.workbuddy/memory/watchdog_log.md`）。Agent Mail 邮箱**未开通** ⇒ 回复即告警通道。
-41. 闸门三必查：输入范围（`SKIP_DIRS` 漏 `artifacts/` ⇒ 假红）、可证伪（要真去试）、封条有无读取方。「缺失 vs 取 0」一律 **`is None`**，不得 `x or 默认值`（★ `env_gate` 涨停环比曾用 `.get(x,0)` ⇒ 写出「63 → 0 家」假事实；2026-10-15 改为如实交代，**判档语义刻意不动**）。
-42. 环境/基准判据缺数据必须 fail-closed（`env_missing` + `ENV_STALE_MAX_DAYS=15`）。`gate.checks` 条目数变化即判据集变了。
-43. 交易日历窗口起点不得硬编码年份（跨年**静默返回固定旧日期**）；窗口须随 `--date` 移动并断言 `<today` 且 `>=today-15d`。**豁免必须写成清单**。
-44. 机械生成物必须接入必跑闸门；改完代码必须重跑 `scripts/gen_scripts_index.py`（`--check` 已并入 `daily_guard` 判据 E）。生成物头部别放「生成日」。
-45. 运维：区分来源、断言限范围、降级留痕。① 测试噪音不得进生产告警通道（`freeze.py` 按是否在仓库内路由 + 记 `origin`）。② `selftest` 写法禁令**只锁代码**（断言前 `_stripped()`）。③ 兜底不得只 `pass`。④ 闸门**接得进哪里**比有没有更关键。
-46. `grep` 断言行不可靠（行尾截断造**假发现**）⇒「有没有某参数」一律走 **AST**；报告须记录被推翻的怀疑。
-47. 报告复用共享 CSS 类名写错 = 静默无样式（`selftest._report_css_checks()`）；判据提取须同时命中 `.cls{` 与 f-string 转义后的 `.cls{{`。
-48. 用 OOS 检验「持有期」时 OOS 窗口须 ≥ 持有期。协议 A（单次留出）只由 `--is-days` 决定 ⇒ 跨产物必然相同，不得做列横向比较。
-49. 「优化」必须交代代价，不能只报最好一头；偏离「参数化默认值」须先回测证明正增量（几何 `6.0/6.0/120` 仍是定稿值）。
-50. 巡检常见误报（勿重复排查）：① 0 字节 = 包 `__init__.py`；② `data/live/ALERTS.md` 由 `daily_guard` 按需生成；③ README 写「待办」的脚本 = 计划非死链；④「import 不存在的 `config`/`engine`」是误报（PEP 420 命名空间包）；⑤ 裸 `except:` 命中全在注释/HTML。★ 遗留：`scripts/` 卫生告警**无闸门看管**；README **P1-1 策略失效监控**仍无（分年 +67.76%→+37.48%→+7.54%）。
-51. **跳空两面性 + 买入端符号随池反转**：① 买入端穿透在**定稿池**（`per_theme=1`）占成交 32% 且为正收益主力，**全成交池**（9999）占比低却为负 ⇒ **报穿透率必须连着池报**。② 卖出端跳空是**稳定净正贡献**，不要规避。工具：`simulate` 的 `cfg["record_detail"]`（默认 False）。
-52. 「还原日内路径」**零收益**：同日双向触发需当日振幅 ≥ 12×ATR，定稿几何 **0 例** ⇒ 不要引入分钟线。★ 真正敏感点是**跳空**（约 16.7% 离场由跳空决定）。
-53. 执行假设须显式检验（`scripts/backtest_exec_reality.py` V0~V4）；口径成立时表述为「**收益来源被定位**」；回测结论都要过**可交易性约束**（理想口径只作上界）。
-54. **策略冻结期已于 2026-10-13 取消**：允许改选股规则/池只数/题材阈值/仓位档；取消冻结 ≠ 取消取证（见 49）。进度由 `daily_guard --check` 每日输出（`FREEZE_LIFTED=True`）。
-55. ★ **「当日舆情」必须显式补抓**：09:00 定时任务的**基准日 = 昨天** ⇒ 今天舆情文件从未生成过；`engine.pick` **只读已落盘文件** ⇒ 盘中会**静默回退上一期舆情**。必须调 `engine.pick.ensure_today_news()`，**顺序铁律：在 `resolve_themes()` 之前**（AST 断言锁死）。`as_of != today` ⇒ `mode="skip"` **绝不抓取**；缺失+禁用 ⇒ `needed=True/ok=False` **不谎报**；`news_stale_days>0` 必须**显眼告警**。**舆情文件名是 ISO**。
-56. ★ **`market_moment()` 是纯钟点判据、与数据可用性脱钩**（`realtime.py:171-185`）：`<09:15 preopen / <09:30 auction / <15:00 intraday / <16:30 closing / else closed`。**16:30 后判 `closed` ⇒ 认定官方数据已发布，但 `ths_daily` 当晚才更新** ⇒ 16:30~更新前题材绑定全 fail-closed、**CLI 直跑必然 0 推荐**。变通（不改机制）：`pick.run(now=datetime(...,16,0,tzinfo=realtime.SHANGHAI))`。**待用户拍板**。
-57. ★ **`pick.run()` ≠ `pick.main()`**：**落盘在 `main()` 的 `_write()`**，`run()` 不落盘 ⇒ 直接调 `run()` 必须自己补 `pick._write(res)`（曾因此把 `reports/pick-latest.html` 覆盖成空清单）。
-58. ★ **当日舆情刷新安全**：`quant/news/pipeline.py` 走 `frozen_append_lines` = **追加去重**（只追加新 `dedup_key`；**同日允许、跨日拒绝**）⇒ 可随时刷新当日舆情、不改历史输入。
-59. ★ **阶段闸门无任何回测证据**（R8）：生产侧**阻断式 fail-closed**（`engine/theme_pick.py:398/437`），回测侧只用 `len(lim & mem) < min_limit`（`backtest_plan_portfolio.py:211`）、**从未调用 stage 分类器** ⇒ 被剔除样本从未被计量。
-60. ★ **消息链路「只加不减」**：唯一消费者是 `theme_map._is_policy_positive`（positive→加题材）；**negative 零消费者** ⇒ 消息从未用作否决/降级；`strong/weak` 分层在 fail-closed 下**行为等价**（只影响排序）。⇒「消息无增量」可能是**用法**问题。
-61. ★ **`ORDER_TTL=3` 是三处各自定义的模块常量**（`backtest_plan_portfolio.py:67`、`backtest_orderflow.py:66` 等），**未进网格扫参维度**。
-62. ★ **专家团 R8 终裁（2026-10-15）**：**一把尺先行、并发封顶 2**。P0 = ① **合并尺**（B(a) 分年拆 beta/alpha 与 B(c) 三基准逐窗合并为一次性只读、`stage=shadow/verifiable=false`、timebox 2 周、**否决式 go/no-go**）② 盘中舆情刷新 + 根因 C1（**仅展示层**，绝不喂 levels/买单）。P1 = 阶段闸门 OOS（仅离线）、影子台账（须先**工程级隔离**）。**不做**：仓位口径、买区几何、任何调参/扩敞口。影子机制 = `SHADOW_*` + `advisory_only=true` + 下单入口断言 + CI 闸门 + **必须绑定读取方**。默认 **无证据 ≡ no-go**。详见 `reports/expert-advice-round8-20261015.html` 与当日日志 §八。
+45. `--date` 不硬编码；出报告前过新鲜度门（`resolve_trade_date()`，⚠ 返回**元组**）。修法顺序 `limit_up.engine`→`pick`→`build_playbook`。
+46. `daily_guard.py`（`--begin`/`--step`/`--check`）；软依赖失败记 `skip`。★ **登记与 `--check` 必须严格串行**（并行会误报漏跑并写脏 `ALERTS.md`）。
+47. ★★★ 心跳已内联进 `daily_panorama`（`_hb_begin/_hb/_hb_check`，`REQUIRED_STEPS=("pick","fetch","analyze","report")`）；看门狗已删。`daily_guard.py` 本体保留（`sample_progress()` 被 import）。
+48. 闸门三必查：输入范围（`SKIP_DIRS` 漏 `artifacts/` ⇒ 假红）、可证伪、封条有无读取方。「缺失 vs 取 0」一律 **`is None`**。环境/基准判据缺数据 fail-closed（`ENV_STALE_MAX_DAYS=15`）；日历窗口起点不得硬编码年份。
+49. 机械生成物须接入闸门；改代码/写完 `reports/` 后都要重跑 `gen_scripts_index.py --check` 与 `selftest`。
+50. 运维：区分来源、断言限范围、降级留痕（`freeze.py` 记 `origin`）；兜底不得只 `pass`。「有无某参数」走 **AST**（grep 断言行不可靠）；CSS 判据须同时命中 `.cls{` 与 `.cls{{`。
+51. OOS 检验「持有期」时 OOS 窗口须 ≥ 持有期；协议 A 只由 `--is-days` 决定 ⇒ 跨产物相同，不得横向比较。
+52. 「优化」必须交代代价；偏离默认值须先回测证明正增量（几何 `6.0/12.0/120` 是定稿值）。**策略冻结期已于 2026-10-13 取消**（≠取消取证）。
+53. 巡检常见误报：① 0 字节=`__init__.py` ② `ALERTS.md` 按需生成 ③ README「待办」=计划非死链 ④ 裸 import 的 `config`/`engine` 是 PEP 420 命名空间包 ⑤ 裸 `except:` 全在注释/HTML。★ 遗留：README **P1-1 策略失效监控**仍无（分年 +67.76%→+37.48%→+7.54%）。
+54. ★★★ **输入为空时禁止回退到「内置样例」**（10-27 事故）：`panorama_analyze` 在 picks=0 时回退硬编码 7 只旧名单+旧买区，报告模板又写死「收盘后·官方口径」「4 只中 1 只亏损」⇒ 结论段与「可下单 0 只」**自相矛盾**（打出「首选 瑞芯微」，数字全是 10-22 快照）。凡兜底一律 fail-closed 到空；口径文案读 `context.json.moment`（字段是 `ladder_stale_days` 不是 `ladder_lag_days`），禁止硬编码。**判据：结论与选股矛盾 ⇒ 先查分析层回退，别怀疑选股**。已由 selftest 4 条锁住。
+
+**G/H 实证结论** —— 全文见 `RESEARCH.md`：
+- 30 分钟/1 分钟粒度对买入价/选股已证伪，**不要再试**；「收盘价站住买区」= 日线 `close` 等价。报穿透率必须**连着池报**；卖出端跳空是稳定净正贡献。
+- PIT 成分拿不到（`ths_member` 只有当前）；前视偏差上界题材层 ≈ +31pp。四硬条件是**排除法**，结论须叠加质量描述。
+- ★★ **单次回测数字不可信**：随机 selector 20 盐化 +4.9%~+54.4%、σ 13.8pp ⇒ 比较必须 `--seeds 20` 起步，<1σ 写「不可分辨」。确定性 selector（`small`/`chips`）无实现分布。
+- ★★★ **标签/几何口径决定一切**：正确标签 = `y = 1[挂单成交] × 反弹至止盈`；「ATR 压小止盈」已证伪 ⇒ 凡「因子无效」先怀疑标签。
+- ★★ **线上口径**：`STOP_ATR_MULT=12.0`（灾难刹车，`MAX_RISK_PCT=75`）、`SELECT_MODE=SELECTOR_SMALL`。胜率须带段：`small` IS 74.0% / OOS 58.7%（OOS 组合 −1.89%）/ 全窗口 70.9%（含前视）。
+- ★★「配置生效了」≠「链路接通了」⇒ 切 selector 须断言源码含全部特征键。
+**I 2026-10-23 新增（全文见 README §23 / 流水 2026-10-23.md）**
+- 题材映射 DOMAIN_MAP 10→**130 领域/128 题材**，四判据机器校验、触发词零重复；未命中独指数的别名归父（HBM→存储、碳化硅→第三代、覆铜板→PCB）。
+- **全面利好**：`_is_policy_positive` 增「行业景气」通道（研报上调+涨价/中标/订单/预增/量产…），**必须命中题材词**才放行、只作弱驱动，须在「预期过滤」之前判。
+- LLM 兜底+交叉验证、外盘隔夜信号（纳指跌>2%→低开 91%；A50 已拉到却没参与判定）、盘中 `live_theme_ladder()` 贪心去重 —— 均只提示不改买区。★ 用户方法论：一股多题材≠所有标签激活，看「行情激活的那个标签」，用涨停梯队（排除垃圾股）而非板块整体涨幅。
 
 ## 3. 交付约定
-- ★★ **默认交付件 = `reports/pick-latest.html`**（`engine.pick` 产出：可下单清单 + 挂单池/仓位 + 已知局限 + 免责 footer）。`playbook-<date>.html` 是同一口径的执行渲染，**不是第二套推荐**。
-- ★★ **推送口径**：推送正文 = **`engine.pick` stdout 原样粘贴**（列名/列序由 `MD_COLS`/`MD_ORDER_COLS` 锁死；★ 2026-10-16 起**可下单表为 10 列**：`#/标的/题材·阶段/现价/买区/止损/止盈/止损距离/路径/在买区?`，2 位小数、标的「名称 (代码)」；免责 `DISCLAIMER` 内嵌表格末尾；格式断言在 `selftest._pick_checks()`）。补充说明一律放表格之后。
-- 其它报告：自包含 HTML → `reports/<name>-<YYYYMMDD>.html`，必须带「已知局限」+「不构成投资建议」footer；复用 `build_portfolio_report.CSS/_svg`。
-- 实盘台账（`build_sample_ledger.py` → `build_sample_report.py`）：**只读聚合**；未取价时穿透数记 `None` 而非 0。
-- 计划书带「交付件溯源」块；**重写次数 > 0 且用户已按早先那版下过单 ⇒ 以早先那版为准**。
-- 用「`generated_at` 早于今天」判「基准日未推进」**会被旁路** ⇒ 用「基准日是否推进」本身；★「基准日 ≈ 昨日」是假设（长假后不成立）⇒ 必须**现算 `_gap_info()`**。
-- 出报告前 `check_freshness.py`；交付前 `present_files`；改模块后 `selftest.py` + `smoke.py --date <date>` + `gen_scripts_index.py --check`。
-- ★ **定时任务**：主流水线 `e4f5a7e4`（每交易日 09:00，必跑 `limit_up/pick/playbook/settle/snapshot/smoke`）；看门狗 `6cd65db2`（11:00，只读）。
-
-## 4. 已作废 / 已被取代
-- `scripts/nowcast_intraday.py`（盘中梯队预览）与 `scripts/live_today.py` → `build_live_report.py`：**已被 `engine.pick` 实时叠加层取代，不再作为推荐出口**。细节见 `FINDINGS.md §H`。
+- ★★ **自动化唯一入口 = `scripts/daily_panorama.py`**（梯队+快照→选股→计划书→取数→分析→报告→结论，约 40~90s；**不要手工抄 PICK 字典**，基准日取 pick 的 `as_of`）。
+- ★ **盘中同一套流程**：`apply_intraday()` 用腾讯快照合成 bar；**PE/PB/PS 按价格比例推算**、**市值/换手/量比用快照实时值**；报告必打「⚠ 本次为盘中口径」。盘中 MA20 含未完成 bar 会漂移。
+- ★★ **个股推荐唯一展示形式（2026-10-26 定稿）= `scripts/pick_table.py` 的「个股推荐总表」**，不得拆多张表。13 列固定顺序：标的／题材(同时属)／来源·确认路径／舆情推导(条/强·标签)／梯队信息／阶段／现价／买区／四条判据（**列名写含义、不用 ABCD**）／权重（+表尾「四条件通过数」）。已内联进 `daily_panorama.print_conclusion`（渲染失败只降级）。
+  坑：① `by_theme` 里**同时含梯队题材**（news_count=0）⇒ 判来源必须看 `source` 前缀；② `buy_recommendations.theme` 跨题材时是合并串，主题材须以 `orders.theme` 为准，否则「同时属」标反。
+- ★★ 默认交付件 = `reports/pick-latest.html`；`playbook-<date>.html` 是同口径渲染，**不是第二套推荐**。推送口径 = `engine.pick` stdout 原样（`MD_COLS` 锁列）。
+- ⚠ `latest_pick_json()` 按**文件名字典序**取最后一个 ⇒ 可能读**上一轮** JSON（判据：比对 `buy_recommendations` + `orders.rows`）。
+- 其它报告：自包含 HTML → `reports/<name>-<YYYYMMDD>.html`，须带「已知局限」+「不构成投资建议」footer。实盘台账只读聚合；计划书带「交付件溯源」块。
+- 出报告前 `check_freshness.py`；交付前 `present_files`；改模块后 `selftest.py`+`smoke.py`+`gen_scripts_index.py --check`。
+- ★★ 定时任务实况（2026-11-05 核对，**勿再凭记忆回答**）：
+  · `8c7c5b5e` **主系统盘前选股：每工作日 08:05** 触发（跑 `daily_panorama.py`），抖动后约 08:20~08:25 出结果
+  · `7466e09a` 盘前补跑守护：08:25 检查，未出结果则补跑
+  · **其余定时任务已于 2026-11-05 全部删除**（v4 16:30、自迭代 22:30）——只保留主系统与守护两条
+  ⚠ 曾有旧记录写「主流水线 e4f5a7e4 · 每交易日 09:00」，**该条已过时**，09:00 是错的。

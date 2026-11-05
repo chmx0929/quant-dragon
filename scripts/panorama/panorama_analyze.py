@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """个股全景分析：把原始表算成可读指标（口径全部显式标注）。
 
-输入：`artifacts/panorama/<code>.json`（由 panorama_fetch.py 产出）
-输出：`artifacts/panorama/analysis.json`
+输入：`data/panorama/<code>.json`（由 panorama_fetch.py 产出）
+输出：`data/panorama/analysis.json`
 
 几个不能省的约束：
   · **基准日**取 `context.json` 的 `as_of`（盘前跑时它是上一交易日，≠ today），

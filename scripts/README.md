@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **110** 个脚本 —— A 线上活跃 **18** / B 工具活跃 **73** / C 疑似孤儿 **19**。
+**统计**：共 **110** 个脚本 —— A 线上活跃 **19** / B 工具活跃 **73** / C 疑似孤儿 **18**。
 
 ## 已知局限（必须如实写）
 
@@ -58,7 +58,7 @@
 
 ---
 
-## A 档 · 线上活跃（18 个）
+## A 档 · 线上活跃（19 个）
 
 每日流水线明列 / 执行记录提及 / 选股链路代码引用 —— **删了线上会坏**
 
@@ -82,6 +82,7 @@
 | `settle_playbook.py` | 实盘结算闭环（P1-D，2026-10-01）—— 把「建议」变成「可检验的记录」。 | <b>强制</b>：每日流水线：实盘结算闭环（每日推进 pending→closed）<br><sub>scripts/build_expert_advice_r5_report.py、scripts/build_sample_report.py</sub> | — | ✓ |
 | `smoke.py` | 端到端冒烟测试（P1-F，2026-10-01）—— 补上「单元级自检」抓不到的跨模块缺陷。 | <b>强制</b>：每日流水线：端到端冒烟（自动化记录：`smoke 33/33`）<br><sub>e4f5a7e4</sub> | — | ✓ |
 | `snapshot_members.py` | 成分股快照（P0-A 治本路径）—— 为未来的 point-in-time 回测攒历史。 | <b>强制</b>：每日流水线：每日成分快照（P0-A 前视偏差的治本路径）<br><sub>scripts/build_audit_round2_report.py、scripts/daily_panorama.py</sub> | — | ✓ |
+| `track_recommend.py` | 每日推荐跟踪台账：当日开盘买入 → 按系统规则（止盈/止损/120日）结算。 | auto<br><sub>d4a63508</sub> | — |  |
 
 ## B 档 · 工具活跃（73 个）
 
@@ -163,7 +164,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（19 个）
+## C 档 · 疑似孤儿（18 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -186,5 +187,4 @@
 | `rank_mfe_study.py` | 在**现有策略的推荐名单内**做排序研究：哪些特征能识别「推荐后 1–5 天就会拉升」的票。 | —<br><sub>—</sub> | — |  |
 | `shape_scan_domain.py` | 在**可成交域内**系统扫描 K 线/量价形态，IS/OOS 双窗口筛选。 | —<br><sub>—</sub> | — |  |
 | `test_gap_fillrate.py` | 测「外盘大涨日 → 低吸单成交率」。 | —<br><sub>—</sub> | — |  |
-| `track_recommend.py` | 每日推荐跟踪台账：当日开盘买入 → 按系统规则（止盈/止损/120日）结算。 | —<br><sub>—</sub> | — |  |
 | `vol20_pullup_study.py` | 波动率分组：推荐后 1–5 天内「拉升」概率。 | —<br><sub>—</sub> | — |  |

@@ -16,7 +16,7 @@ Tushare 的日频四源（`daily` / `daily_basic` / `moneyflow` / `cyq_perf`）*
   · 资金流 / 筹码 / 龙虎榜 → 无盘中口径，保持最近可得日，由 analyze/report 标注落后天数
 
 传入方式：定时任务通过 `panorama/context.json` 传 `as_of` + 选股清单；
-直接跑时可 `python artifacts/panorama_fetch.py 600558.SH 603893.SH` 指定标的。
+直接跑时可 `python scripts/panorama/panorama_fetch.py 600558.SH 603893.SH` 指定标的。
 """
 import json
 import os

@@ -690,7 +690,7 @@ def compute_budget(gate: dict, orders: dict, capital: float) -> dict:
 def _refresh_daily_if_stale(codes: list[str], date: str) -> int:
     """日线缓存终点 < date 的票，从 tushare **现取并补写** data/daily/<code>.json。
 
-    ★ 2026-11-05 修 bug：`data/daily/` 与 `artifacts/panorama/` 是**两套缓存**——
+    ★ 2026-11-05 修 bug：`data/daily/` 与 `data/panorama/`（原 artifacts/panorama/）是**两套缓存**——
       panorama_fetch 写后者，playbook 读前者。选股链路只在"该票被筛中"时才更新前者，
       于是同一批票隔日复用时缓存停在 T-2，playbook 的新鲜度闸门直接 fail-closed
       （实测 12 只里 9 只停在 20261103，而 tushare 已有 20261104）。

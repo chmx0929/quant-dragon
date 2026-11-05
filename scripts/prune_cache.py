@@ -39,9 +39,10 @@
 - **永不删**（按模式保护）：`*.before-*`、`*.bak*`、`*.pre-*` —— 这些是
   「改动前的那一版」，可能被报告引用（纪律 26）。
 - **永不删**（按引用保护）：文件名出现在项目**代码 / 文档 / 报告**里的，一律保留。
-- ★ **永不进入的目录**：`artifacts/panorama/` —— 它是**线上取数区**，
-  `panorama_fetch/analyze/report.py` 与其下的 `context.json`、`_market.json`、
-  `analysis.json` 是 09:00 流水线的**输入**，不是临时物。
+- ★ **永不进入的目录**：`artifacts/panorama/` —— 历史上是**线上取数区**。
+  ★ 2026-11-05 起：三个 `panorama_*.py` 已迁 `scripts/panorama/`（入版本库），
+    运行数据迁 `data/panorama/`（不再是 artifacts 的子目录）。此处保留 skip 仅作防御，
+    防止旧副本或误建的同名目录被清理。
 - ★ **永不删的名字**：`_ARTIFACT_KEEP_NAMES` 里已交付报告/持久化数据的**生成器**。
 - 同样**默认 dry-run**，必须显式 `--yes` 才真删。
 

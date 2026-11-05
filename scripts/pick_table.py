@@ -10,7 +10,7 @@
 数据源（只读，不联网、不重算任何价位）：
   1. `data/live/pick_<as_of>_<HHMM>.json` —— engine.pick 产物（题材/来源/挂单池/阶段）
      ⚠ 自动挑选时按 `generated_at` 取最新，**不按文件名字典序**（跨午夜会失真）
-  2. `artifacts/panorama/analysis.json` —— Tushare 个股研究产物（行情/估值/财务）
+  2. `data/panorama/analysis.json` —— Tushare 个股研究产物（行情/估值/财务）
   3. `data/limit_up/ladder_<date>.json` —— 涨停梯队快照（组内涨停数/最高板/状态/龙头/评分）
 
 用法：
@@ -531,6 +531,7 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
                          + ["", "> 挂单池按「止损距离升序」排列（＝同样 1% 账户风险能放下更大仓位，"
                             "是资金效率排序，不是收益预测）；挂单价 = 买区上沿。"])
     rows, stat, best, best_detail = build_rows(pick, analysis, ladder)
+    # ⊘ **已废止（2026-11-05 取消首选展示）** —— 保留此段仅为记录 11-03 的口径演变。
     # ★★ 2026-11-03（用户口径变更）：**每日首选 0–3 只**，全部**按次日开盘价买入**。
     #   与旧版的差别：① 数量从 1 只放宽到最多 3 只（实测样本外：1 只 −6.61%、
     #   2 只 +7.52%、3 只 +9.19%、不限 +15.91% ⇒ 只买 1 只才是收益杀手）；
@@ -691,6 +692,8 @@ def dump_daily(pick_path: str, analysis_path: str | None = None,
         "best_reliable": bool(best is not None),
         "best": best,
         # ★ 2026-11-03（用户口径）：每日首选 0–3 只，与 best 同源（都只取可下单名单）。
+        # ⊘ 2026-11-05 起**不再展示**：首选样本外最差（+3.62% / Calmar 0.17），
+        #   展示层已改为「挂单池（每题材 1 只）」。此字段仅作**事后审计存档**保留。
         #   落档是为了事后能回答"当时推了哪几只"——旧版只有单只 best，
         #   且 best 可能来自全候选（见 build_rows 注释）。
         "tops": list(_TOPS),
@@ -782,7 +785,7 @@ def _sorted_best() -> dict | None:
 def main() -> int:
     ap = argparse.ArgumentParser(description="个股推荐总表（唯一展示口径）")
     ap.add_argument("--pick", default="", help="pick 产物 JSON；缺省按 generated_at 取最新")
-    ap.add_argument("--analysis", default="artifacts/panorama/analysis.json")
+    ap.add_argument("--analysis", default="data/panorama/analysis.json")
     ap.add_argument("--ladder", default=None, help="梯队快照；缺省按 as_of 自动找")
     ap.add_argument("--out", default="", help="落盘路径（默认只打 stdout）")
     a = ap.parse_args()

@@ -117,6 +117,8 @@
 > 与既有 U 名单 Jaccard = **1.000**）—— 此前被丢弃的 `limit_times`/`up_stat`/`first_time`/`open_times` 都在了。
 >
 > **2026-10-21：09:00 定时任务改为「选股 + Tushare 个股研究」一体化流程。**
+> （⏭ 该任务已于 **2026-11-05 改为 08:05**，并新增 08:25 补跑守护；下文「09:00」字样属历史记录，
+> 实际执行时间以 [`docs/STATUS.md`](docs/STATUS.md) 为准。）
 > 入口从「只跑 `engine.pick`」换成 **`scripts/daily_panorama.py`**：选股 → 读产物里的
 > `result.buy_recommendations`（**不手工抄价位**）→ 每只跑 Tushare 27 个接口 →
 > 四硬条件筛选 → 交付 `reports/panorama-<date>.html`。**盘前 / 盘中 / 收盘后同一套代码**，
@@ -1508,7 +1510,8 @@ ladder 输出「**房地产开发**」（命中 `861292.TI`，仅 10 只成分�
 #### 常用命令
 
 ```bash
-# ★★★ 09:00 定时任务的唯一入口（2026-10-21 起）：选股 + Tushare 个股研究 + 最终买入结论
+# ★★★ 定时任务的唯一入口（2026-10-21 起；2026-11-05 起触发时间为 **08:05**）：
+#     选股 + Tushare 个股研究 + 最终买入结论
 #    一次执行完成：engine.pick 选股 → 读 result.buy_recommendations（不手工抄）
 #    → 每只跑 Tushare 27 个接口 → 四硬条件筛选 → 交付 reports/panorama-<日期>.html
 #    约 40~60s；结论打到 stdout（「**YYYYMMDD 选股 + 个股研究结论**」），诊断走 stderr
@@ -1569,6 +1572,9 @@ E:/anaconda3/python.exe scripts/build_news_backtest_report.py
 
 ```
 config/          全局配置（token、路径、主板前缀等）
+  strategy.py    ★ 策略常量单一源（2026-11-05）：TP/STOP_ATR_MULT、MAX_HOLD_DAYS、
+                 PLAN_PER_THEME、MAX_POS、ENV_POLICY —— 回测/线上/报告**都必须从这里取**，
+                 不许各自写死（此前 3 个回测脚本写死 6.0，与线上 12.0 静默漂移）
 datahub/         数据接入层
   rate_limit.py  ★ tushare 限流/重试/缓存（按接口设限、实时接口不缓存）
   daily_history.py ★ 日线统一取数（多票合并 + 按日兜底 + 磁盘缓存），禁止逐票循环调用
@@ -1600,7 +1606,8 @@ engine/          编排层（pick / theme_pick / daily_run）
                    + 复用既有引擎出推荐/挂单池/仓位，产出唯一交付件 reports/pick-latest.html
   theme_pick.py    底层引擎（题材解析 → 阶段 → 候选 → 价位）；pick 内部调用它，不再单独作为交付出口
 scripts/         可直接执行的入口脚本
-  daily_panorama.py       ★★★ **09:00 自动化唯一入口**（2026-10-21）：engine.pick 选股 →
+  daily_panorama.py       ★★★ **08:05 自动化唯一入口**（2026-10-21；2026-11-05 由 09:00 改为 08:05，
+                          08:25 另有补跑守护）：engine.pick 选股 →
                           读 `result.buy_recommendations` → Tushare 27 接口取数 → 四硬条件筛选 →
                           交付 `reports/panorama-<date>.html`（约 41s；盘前/盘中/收盘后同一套代码）
   low_absorb.py           ★ 低吸候选器（七条硬门槛），线上与回测共用
@@ -1611,6 +1618,10 @@ scripts/         可直接执行的入口脚本
   news_discovery_metrics.py ★ 消息「题材发现能力」指标（**信息类，不参与排序**；离线复用涨停/板块缓存 + 回补消息，含阈值敏感性表）
   backfill_news.py        ★ 历史消息回补（major_news 分页 → data/news/backfill/；`--reclassify` 就地重标 category）
   build_playbook.py       ★ 交易计划书（环境闸门 → 总仓位上限 → 逐只股数）
+  panorama/               ★ 生产链路的后三步（2026-11-05 从 artifacts/ 迁入，代码与数据分离）
+    panorama_fetch.py       取数：27 个 tushare 接口 + 盘中兜底（数据落 data/panorama/）
+    panorama_analyze.py     指标：四条件 + 形态（读 data/panorama/，写 analysis.json）
+    panorama_report.py      报告：生成 reports/panorama-<date>.html
   check_freshness.py      ★ 数据新鲜度体检（只读：逐类列出数据终点 / 生成顺序 / 问题清单）
   prune_cache.py          ★ 回测缓存体检 + 清理（**默认 dry-run**；每个窗口族保留最新最宽的一份；
                           `--artifacts` 治取证区，**`.py` 默认不动**、须显式 `--include-py`，见 §28.2）
@@ -3247,7 +3258,7 @@ N 涨停回马枪 +16.35pp（池内命中 0.00%）、P6 天量无天价 +1.71pp�
 ## 27. 日常操作流程（2026-10-29 用户定稿）
 
 ### 27.1 每日动作
-1. **09:00 定时任务**产出名单（`data/live/pick_<date>_09xx.json`）
+1. **08:05 定时任务**产出名单（`data/live/pick_<date>_08xx.json`；2026-11-05 前为 09:00）
 2. 看报告开头的 **★ 今日首选**（= 四条件通过数最多 → 形态命中最多 → 离买区最近）
 3. **次日开盘价买入**（不看买区、不挂限价、不等回踩）
 4. **挂 +3% 止盈**（T+1 生效，买入当天不可卖）
@@ -3264,8 +3275,8 @@ N 涨停回马枪 +16.35pp（池内命中 0.00%）、P6 天量无天价 +1.71pp�
 ### 27.3 已知口径与风险
 | 项 | 说明 |
 |:--|:--|
-| **09:00 档 ≠ 收盘定稿** | 09:00 用 T-1 数据；收盘定稿（19~21点）用 T 日数据。两者买区不同 |
-| **09:00 档不保证每天有** | 实测 10-29 最早 09:59（开盘后），10-26 为 08:20 |
+| **08:05 档 ≠ 收盘定稿** | 08:05 用 T-1 数据；收盘定稿（19~21点）用 T 日数据。两者买区不同 |
+| **08:05 档不保证每天有** | 定时任务有抖动，实测 08:20~08:25 出结果；08:25 另有补跑守护 |
 | **开盘价买入的代价** | 放弃"回踩买区"的价格优势；若高开过多，3% 止盈成功率下降 |
 | **3% 止盈的实测** | 全窗口 `--tp-pct 0.03`：收益 +72.31%（基线 +102.47%），**胜率 94.3%**、均持 13.2 天、回撤 19.86% |
 | **样本极小** | 实盘口径仅 8 笔，**不具备统计意义**，勿据此调参 |
