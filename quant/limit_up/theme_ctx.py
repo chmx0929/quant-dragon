@@ -34,6 +34,13 @@ _FALLBACKS: dict[str, int] = {}
 
 @dataclass
 class ThemeContext:
+    """一个题材在某交易日的上下文快照（三条选股路径共用的唯一入口）。
+
+    内容 = 成分股 ∩ 主板 ∩ 非 ST（`m`）+ 当日行情 + 涨停映射（`limit_map`）+ 名称/行业表。
+    ★ `error` 是**机器码**（`""` / `no_index` / `no_members`），`error_detail` 才是人话原因；
+      既有判据只认机器码，新增说明不得塞进 `error`（那会让下游 filter 失效）。
+    """
+
     theme: str
     date: str
     error: str = ""                      # "" | "no_index" | "no_members"
@@ -50,16 +57,20 @@ class ThemeContext:
 
     @property
     def limit_codes(self) -> set[str]:
+        """当日该题材内**涨停**的代码集合（`limit_map` 的键）。"""
         return set(self.limit_map)
 
     @property
     def names(self) -> dict[str, str]:
+        """代码 → 名称（从 `nmeta` 投影；只读用途）。"""
         return {c: v[0] for c, v in self.nmeta.items()}
 
     def name_of(self, code: str) -> str:
+        """代码 → 名称；查不到时**回落成代码本身**（不返回空串，避免报告出现空名）。"""
         return self.nmeta.get(code, (code, ""))[0]
 
     def industry_of(self, code: str) -> str:
+        """代码 → 行业；查不到返回空串（行业缺失是常态，不该报错）。"""
         return self.nmeta.get(code, (code, ""))[1]
 
 
@@ -75,6 +86,11 @@ def build(pro, theme: str, date: str, ths_code: str | None = None) -> ThemeConte
 
 
 def _build(pro, theme: str, date: str, ths_code: str | None) -> ThemeContext:
+    """真正构建上下文：解析唯一可用指数 → 取成分 → 并当日行情与涨停映射。
+
+    失败（无指数 / 无成分）走 `error` + `error_detail` 双字段，**不抛异常** ——
+    单个题材作废不该中断整轮选股，但必须留下可解释的原因。
+    """
     ctx = ThemeContext(theme=theme, date=date)
 
     if ths_code:

@@ -48,6 +48,12 @@ _FALLBACKS: dict[str, int] = {}
 
 @dataclass
 class TimingResult:
+    """单条均线规则的前瞻收益检验结果（信号组 vs 全样本基准）。
+
+    `excess` 与 `t_stat` 才是结论本体：只看 `avg_fwd_ret` 会把「牛市里所有规则都赚」
+    误读成「规则有效」。`rets` 是原始收益序列，**不序列化**（体积大且可重算）。
+    """
+
     ma: int
     signals: int = 0
     avg_fwd_ret: float = 0.0        # 信号组平均前瞻收益 %
@@ -60,6 +66,7 @@ class TimingResult:
     rets: list[float] = field(default_factory=list)
 
     def to_dict(self) -> dict:
+        """转 dict 并**剔除 `rets`**：原始收益序列不进产物，避免报告体积随样本膨胀。"""
         d = self.__dict__.copy()
         d.pop("rets", None)
         return d
@@ -165,6 +172,11 @@ def evaluate(pro, codes: list[str], start: str, end: str,
 
 
 def main() -> int:
+    """CLI：均线择时研究（`--fwd` 前瞻天数 / `--limit` 抽样只数 / `--out` 落盘）。
+
+    ★ 逐票拉日线，必须走限流器；`--start` 是**研究窗口**（可固定），
+      `--end` 才是「当前时点」（不传取最近已完成交易日）。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     # ★ 必须走限流器：ma_timing 会对数百只票逐票拉日线，裸 pro_api 必触发 500次/分钟 限流
     from datahub.rate_limit import get_pro

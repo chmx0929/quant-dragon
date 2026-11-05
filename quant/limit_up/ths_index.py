@@ -93,6 +93,10 @@ def find_ths_index_legacy(pro, keyword: str) -> list[tuple[str, str, int]]:
         return []
 
     def _seg_rank(code: str) -> int:
+        """段位优先级：0 = A 股主流指数段（885/886/881/884），2 = 明显非 A 股段，1 = 其它。
+
+        ★ 这是**排序权重**不是过滤条件；真正的跨市场风险由 `catalog` 的 A 股目录校验挡。
+        """
         p = code[:3]
         if p in ("885", "886", "881", "884"):
             return 0
@@ -101,6 +105,12 @@ def find_ths_index_legacy(pro, keyword: str) -> list[tuple[str, str, int]]:
         return 1
 
     def _rank(r):
+        """候选排序键：名称完全同名 → 段位新 → 不过宽（成分 ≤250）→ 名称最短 → 成分最多。
+
+        ★ 顺序即优先级，改任一位置都会改变「同名多指数时选中哪一个」，
+          进而改变整个题材的成分池 —— 必须配 `tests` 或 selftest 断言。
+        ★ 末尾用 `-cnt` 作确定性 tiebreak（同名同段时成分多的更可能是主指数）。
+        """
         name = str(r["name"])
         code = str(r["ts_code"])
         cnt = float(r["count"])
@@ -116,6 +126,11 @@ def find_ths_index_legacy(pro, keyword: str) -> list[tuple[str, str, int]]:
 
 
 def members_of(pro, ths_code: str) -> list[str]:
+    """指数成分股代码列表；接口失败只打 stderr 并返回 `[]`（不抛异常）。
+
+    ★ 返回 `[]` 与「该指数真的没有成分」在返回值上无法区分 —— 需要区分时看 stderr
+      或改用 `quant.ths_concept` 的带原因版本。
+    """
     try:
         df = pro.ths_member(ts_code=ths_code)
         return [str(c) for c in df["con_code"]] if len(df) else []

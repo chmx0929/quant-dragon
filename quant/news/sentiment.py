@@ -148,6 +148,7 @@ _EMOJI_TRIM = re.compile(r"\s+")
 
 
 def _count(text: str, words: tuple[str, ...]) -> int:
+    """统计词表里有多少个词出现在 `text` 中（**去重计数**，同一词多次出现只算一次）。"""
     return sum(1 for w in words if w in text)
 
 
@@ -191,6 +192,7 @@ def score(text: str) -> tuple[float, str]:
 
 
 def classify(text: str) -> str:
+    """只要方向标签（positive/negative/neutral），丢弃得分。"""
     return score(text)[1]
 
 

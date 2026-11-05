@@ -55,6 +55,12 @@ INTRADAY_DIR.mkdir(parents=True, exist_ok=True)
 
 @dataclass
 class IntradayPlan:
+    """分时买点方案（日线买区 + 分时量能特征的交叉验证结果）。
+
+    ★ 分时粒度对**买入价/选股**已被证伪（README §G），本模块的定位是
+      「日线买区的执行时点参考」——不要拿它去改选股结论。
+    """
+
     ts_code: str
     name: str = ""
     date: str = ""                 # 分析用的历史交易日（用于校准）
@@ -80,10 +86,12 @@ class IntradayPlan:
     metrics: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
+        """浅拷贝成 dict（`time_slots`/`signals` 等列表仍是同一引用）。"""
         return self.__dict__.copy()
 
 
 def _pro():
+    """取带限流的 pro（延迟导入）——`stk_mins` 有独立限额，必须走限流器。"""
     from datahub.rate_limit import get_pro
     return get_pro()
 
@@ -113,6 +121,11 @@ def fetch_mins(pro, code: str, day: str, freq: str = "5min") -> list[dict]:
 
 
 def _vwap(bars: list[dict]) -> float:
+    """成交量加权均价 = Σ成交额 / Σ成交量；无成交量返回 0。
+
+    ★ 依赖行情源里 `amount` 与 `vol` **同单位体系**（分钟线同为手/千元），
+      单位不一致时这里不会报错，只会算出一个合理但错误的均价。
+    """
     tv = sum(b["vol"] for b in bars)
     ta = sum(b["amount"] for b in bars)
     return ta / tv if tv else 0.0
@@ -301,6 +314,10 @@ def calibrate(ts_code: str, day: str, freq: str = "5min",
 
 
 def main() -> int:
+    """CLI：算分时方案（`--codes` 必填）；`--calibrate` 改为事后校准模式。
+
+    `--low/--high/--stop` 可传入日线买区，用于把分时信号对到具体价位。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     import argparse
     ap = argparse.ArgumentParser()

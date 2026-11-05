@@ -31,6 +31,14 @@ _FRESH_CACHE: dict[tuple[str, str], tuple[str, int]] = {}
 
 @dataclass
 class ResolveResult:
+    """「题材名 → 唯一可用指数」的解析结果（含四项独立判据与全量候选审计）。
+
+    ★ 四项判据 `exact / in_market / seg_ok / fresh` 必须**分开看**：
+      「名字命中」不等于「可用」——过去正是把「存在且同名」当成「可用」，
+      才出现了用海外指数或停更指数判断 A 股板块的错误。
+      `rejected` 保留每一条被剔候选及原因，结论才可复核。
+    """
+
     keyword: str
     date: str
     ok: bool = False
@@ -59,12 +67,14 @@ class ResolveResult:
     catalog_size: int = 0
 
     def to_dict(self) -> dict:
+        """转 dict；`candidates`/`rejected` 逐条**深拷贝**，避免与调用方共享引用。"""
         d = self.__dict__.copy()
         d["candidates"] = [dict(c) for c in self.candidates]
         d["rejected"] = [dict(c) for c in self.rejected]
         return d
 
     def one_line(self) -> str:
+        """一行摘要（推送/日志用）：失败给原因，成功给指数 + 判据徽标。"""
         if not self.ok:
             return f"{self.keyword}: ✗ {self.reason}"
         flags = []
@@ -120,6 +130,7 @@ def _freshness(pro, ts_code: str, date: str, days: int = 20) -> tuple[str, int]:
 
 
 def clear_cache() -> None:
+    """清空新鲜度缓存（换交易日/切盘中口径后必须清，否则会沿用「指数未更新」的旧判定）。"""
     _FRESH_CACHE.clear()
 
 

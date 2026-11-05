@@ -108,6 +108,7 @@ def dump_failures() -> dict:
 
 
 def prune_reset() -> None:
+    """清零写盘失败统计（**仅供测试**；线上调用会抹掉巡检要看的信号）。"""
     _DUMP_FAILS.update({"count": 0, "samples": []})
 
 

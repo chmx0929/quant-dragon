@@ -28,29 +28,42 @@ class Evidence:
     note: str = ""
 
     def to_dict(self) -> dict:
+        """浅拷贝成 dict（供 `Gate.report()` 序列化证据清单）。"""
         return self.__dict__.copy()
 
 
 @dataclass
 class GateResult:
+    """闸门判定结果：`passed=False` 时调用方**不得**出具结论（fail-closed）。
+
+    `errors` 阻断产出，`warnings` 不阻断但必须随结论披露。
+    """
+
     passed: bool
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     evidence_count: int = 0
 
     def to_dict(self) -> dict:
+        """浅拷贝成 dict（errors/warnings 列表仍为同一引用）。"""
         return self.__dict__.copy()
 
 
 class Gate:
-    """证据闸门。"""
+    """证据闸门：登记证据 → 声明缺口 → `check()` 判定能否出结论。"""
 
     def __init__(self):
+        """初始化空闸门（无证据、无缺口 ⇒ `check()` 会因证据不足而阻断）。"""
         self.evidence: list[Evidence] = []
         self.gaps: list[str] = []
 
     # ---------------- 登记 ----------------
     def add(self, source: str, method: str, row_count: int, note: str = "") -> str:
+        """登记一条证据，返回 `evidence_id`（`E001` 递增，供结论引用回指）。
+
+        ★ `row_count` 要填**本次真实返回行数**：0 行本身不是错误，但必须配 `note`
+          说明原因（无权限/当日未发布/确实为空），否则 `check()` 只给 warning。
+        """
         eid = f"E{len(self.evidence) + 1:03d}"
         self.evidence.append(Evidence(eid, source, method, row_count, note=note))
         return eid
@@ -62,6 +75,12 @@ class Gate:
     # ---------------- 校验 ----------------
     def check(self, base_date: str, base_date_verified_by: str,
               require_evidence: int = 1) -> GateResult:
+        """四条判据：基准日经 trade_cal、证据条数达标、零行须有说明、缺口须披露。
+
+        只有前两条产生 **errors**（阻断）；后两条只产生 warnings（照发但要标注）。
+        ★ 第 1 条是硬约束：`get_last_trade_date` 之类的接口在盘中会返回**未收盘**的
+          日期，用它当基准日会让「当日数据不存在」被误判成「数据缺失」。
+        """
         errors: list[str] = []
         warnings: list[str] = []
 
@@ -92,6 +111,7 @@ class Gate:
         )
 
     def report(self, base_date: str, base_date_verified_by: str = "trade_cal") -> dict:
+        """生成可落盘的闸门报告（判定 + 全量证据 + 缺口），`final_allowed` 即放行标志。"""
         r = self.check(base_date, base_date_verified_by)
         return {
             "base_date": base_date,

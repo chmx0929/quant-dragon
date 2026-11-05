@@ -36,6 +36,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 #: 允许参与题材匹配的官方 type
+# ★ 2026-10-23 显式澄清（避免再误解「行业/地域已参与选股」）：
+#   · `N`(概念 885/886/883) = **唯一真正进入选股 universe 的分类维度**（40 题材池）
+#   · `I`(行业 881/884/700) = 允许匹配，但**只作中军旁证，未参与选股**
+#   · `TH`(主题 703/700)    = 段位白名单里有、优先级 rank 4，但**未进回测题材池**
+#   · `S`(特色 883/864/991) = 允许匹配，优先级低
+#   · `BB`(板块/地域 882) / `R` / `ST` = **不允许**参与题材匹配（见下）
 ALLOWED_TYPES: frozenset[str] = frozenset({"N", "I", "S", "TH"})
 
 #: 段位优先序（数字越小越优先）。未列出的段位排最后。
@@ -50,6 +56,14 @@ SEG_PRIORITY: dict[str, int] = {
     "882": 6,
     "864": 6,
     "991": 6,
+    # ★ 2026-10-22 补登记（实测 ths_index 共 2517 条，以下四段合计 813 个此前落兜底）：
+    #   865/875 = 细分概念（成分中位 9 / 13 只），**排在 885/886 之后**——
+    #   目的是让它们有明确段位而非落到 SEG_PRIORITY_DEFAULT，同时**不改变现有绑定优先级**
+    #   （如把 865 排在 885 之前会静默改写所有同名题材的绑定结果，需回测验证后才可动）。
+    "865": 7,
+    "875": 7,
+    "861": 8,   # GICS 式行业（与申万 881/884 不同源）
+    "871": 8,   # 另一套 GICS 式（含港），与 861 存在同名不同码
 }
 SEG_PRIORITY_DEFAULT = 9
 
@@ -67,6 +81,11 @@ A_SHARE_SUFFIX = "(A股)"
 
 @dataclass
 class IndexRow:
+    """同花顺指数目录里的一行（`ths_index` 的规范化结果）。
+
+    只承载**分类事实**（交易所/type/段位），不做新鲜度判断 —— 那是 `resolve` 的职责。
+    """
+
     ts_code: str
     name: str
     count: int
@@ -77,10 +96,12 @@ class IndexRow:
 
     @property
     def seg_priority(self) -> int:
+        """段位优先级（数值越小越优先）；未登记段位取默认值（排在已知段之后）。"""
         return SEG_PRIORITY.get(self.seg, SEG_PRIORITY_DEFAULT)
 
     @property
     def type_note(self) -> str:
+        """`type` 的人话说明（N=概念 / I=行业 / …）；未登记则原样返回机器码。"""
         return TYPE_NOTE.get(self.type, self.type)
 
     @property
@@ -89,6 +110,10 @@ class IndexRow:
         return A_SHARE_SUFFIX in self.name
 
     def to_dict(self) -> dict:
+        """转 dict，并把两个派生属性（`seg_priority` / `type_note`）一并摊平。
+
+        ★ 摊平是为了让报告直接展示优先级与类型说明，不必再 import 常量表。
+        """
         return {
             "ts_code": self.ts_code, "name": self.name, "count": self.count,
             "exchange": self.exchange, "type": self.type, "seg": self.seg,
@@ -99,11 +124,21 @@ class IndexRow:
 
 @dataclass
 class Catalog:
+    """某一市场（默认 A 股）的指数目录快照。
+
+    ★ `market="A"` 是**硬过滤**的结果，不是标签：目录里混进港股/美股指数
+      （精确同名最危险，曾把 871011.TI 当成 A 股题材）会让后续全部判断失真。
+    """
+
     rows: list[IndexRow] = field(default_factory=list)
     market: str = "A"
     source_rows: int = 0
 
     def find(self, keyword: str, *, substring: bool = True) -> list[IndexRow]:
+        """按名称查指数：`substring=True` 时包含即命中，否则要求**完全同名**。
+
+        返回顺序即目录顺序（已按 段位 → 名称 → 代码 确定性排序）。
+        """
         kw = str(keyword or "").strip()
         if not kw:
             return []
@@ -114,6 +149,7 @@ class Catalog:
         return out
 
     def by_code(self, ts_code: str) -> IndexRow | None:
+        """按指数代码查行；查不到返回 None（不要用异常表达「没有」）。"""
         for r in self.rows:
             if r.ts_code == ts_code:
                 return r
@@ -172,4 +208,5 @@ def load_catalog(pro, *, market: str = "A") -> Catalog:
 
 
 def clear_cache() -> None:
+    """清空目录缓存（切换市场/换 token 后必须调用，否则还会用旧目录判 A 股归属）。"""
     _CACHE.clear()

@@ -68,6 +68,12 @@ STAGE_META: dict[str, tuple[str, bool, float]] = {
 
 @dataclass
 class StageResult:
+    """题材阶段判定结果（启动 / 发酵 / 高潮 / 分歧 / 退潮 / unknown）。
+
+    ★ `buy_allowed` 是**提示性**结论：题材不在启动/发酵期时不建议买入，
+      但它不是硬闸门 —— 真正的可下单判据在 `engine.pick` 的风险预算里。
+    """
+
     theme: str
     date: str
     stage: str = "unknown"
@@ -80,12 +86,14 @@ class StageResult:
     history: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
+        """转 dict；`history` **只留最近 10 条**（全量序列会让产物随运行次数膨胀）。"""
         d = self.__dict__.copy()
         d["history"] = self.history[-10:]
         return d
 
 
 def _pro():
+    """取带限流的 pro（延迟导入）。"""
     from datahub.rate_limit import get_pro
     return get_pro()
 
@@ -344,6 +352,10 @@ def classify(theme: str, date: str, lookback_days: int = 30,
 
 
 def main() -> int:
+    """CLI：给指定题材判阶段（`--themes` 必填），stdout 打 JSON。
+
+    ★ 指数**停更**会 fail-closed 剔除，此时输出里如实写明原因，而不是给个 unknown 了事。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     import argparse
     ap = argparse.ArgumentParser()

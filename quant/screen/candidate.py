@@ -57,6 +57,12 @@ from quant.limit_up.theme_ctx import build as build_ctx  # noqa: E402
 
 @dataclass
 class Candidate:
+    """题材内的一个候选标的（筛选阶段的输出单元）。
+
+    `score` 只是**排序标签**，不经检验的打分不可当作选股依据（README 纪律 16）；
+    `metrics` 保留计算明细，供报告与排障复算，不参与排序。
+    """
+
     ts_code: str
     name: str
     theme: str
@@ -66,15 +72,22 @@ class Candidate:
     metrics: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
+        """浅拷贝成 dict（`metrics`/`tags` 仍是同一对象引用，调用方别原地改）。"""
         return self.__dict__.copy()
 
 
 def _pro():
+    """取带限流的 pro（延迟导入，避免模块 import 时就联网/读 token）。"""
     from datahub.rate_limit import get_pro
     return get_pro()
 
 
 def ma_at(closes: list[float], window: int) -> float | None:
+    """序列末尾 `window` 根的简单均线；根数不足返回 **None**（不许用 0 冒充）。
+
+    ★ 返回 None 而不是 0：0 会让「均线未成形」被当成「价格远高于均线」，
+      下游的均线过滤会静默放行。
+    """
     if len(closes) < window:
         return None
     return sum(closes[-window:]) / window
@@ -140,6 +153,21 @@ def _relevance_filter(pro, theme: str, ths_name: str, members: set[str],
         return None
     # 若过滤过狠（剩不到 5 只），说明守卫表不适用，放弃过滤
     return out if len(out) >= 5 else None
+
+
+def _select(cands: list, top_n: int) -> list:
+    """取票 = 确定性抽样（与低吸路径同源），不再按 score 取 Top-N。
+
+    依据：组合层实测「按打分取 Top-N」是负增量（Top5 -0.98pp / Top10 -0.98pp /
+    Top20 -0.73pp，3 源 x 3 个 N 全为负且越集中越差）。低吸路径已于 2026-09-30
+    改为 stable_sample，强势股路径此前漏改。
+    """
+    from quant.screen.sampling import stable_sample
+    if len(cands) <= top_n:
+        return sorted(cands, key=lambda c: c.ts_code)
+    picked = set(stable_sample([c.ts_code for c in cands], top_n))
+    return sorted((c for c in cands if c.ts_code in picked),
+                  key=lambda c: c.ts_code)
 
 
 def screen(theme: str, date: str, top_n: int = 5,
@@ -260,7 +288,7 @@ def screen(theme: str, date: str, top_n: int = 5,
         "theme": theme,
         "matched_index": {"code": ctx.ths_code, "name": ths_name, "members": len(members)},
         "date": date,
-        "candidates": [c.to_dict() for c in cands[:top_n]],
+        "candidates": [c.to_dict() for c in _select(cands, top_n)],
         "blocked_count": len(blocked),
         "blocked_sample": blocked[:5],
         "total_scanned": len(m),
@@ -269,6 +297,10 @@ def screen(theme: str, date: str, top_n: int = 5,
 
 
 def main() -> int:
+    """CLI：按题材筛候选并落 `reports/candidates_<date>.json`（冻结写入）。
+
+    `--themes` 必填；日期不传取最近已完成交易日（`resolve_trade_date` 返回**元组**）。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=None,

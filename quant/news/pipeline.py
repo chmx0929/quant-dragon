@@ -135,6 +135,14 @@ def _norm_day(value: str | None) -> str:
 def run(date: str | None = None, dry_run: bool = False,
         channels: tuple[str, ...] = ("tushare",),
         force_refreeze: bool = False) -> dict:
+    """抓取 → 归一化 → 去重 → 按天追加落盘 `data/news/news_<ISO日期>.jsonl`。
+
+    ★ 文件名用 **ISO**（`2026-09-30`）而不是 8 位 —— 与本项目其它产物命名不同，
+      这是历史约定（`freeze.date_of()` 两种都认）。
+    ★ 已封存（跨日）的文件**拒绝追加**，除非 `force_refreeze` —— 往历史文件补行
+      等于改写历史输入，会让当日的题材映射与计划书随之变化。
+    ★ `dry_run` 只抓不写；`channels` 限定数据源（默认仅 tushare）。
+    """
     day = _norm_day(date) or datetime.now().strftime("%Y-%m-%d")
     raw_items = fetch_live(date=date, channels=channels)
 
@@ -205,6 +213,7 @@ def run(date: str | None = None, dry_run: bool = False,
 
 
 def main() -> int:
+    """CLI：跑一轮消息采集（`--date` 默认今天 / `--dry-run` 不落盘 / `--channels` 选源）。"""
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", default="live", choices=["live"])

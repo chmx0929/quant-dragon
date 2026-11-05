@@ -19,6 +19,12 @@ from scripts.backtest_ab_tx import la_check
 
 @dataclass(frozen=True)
 class ShortConfig:
+    """1–3 日持有回测的冻结参数（frozen ⇒ 窗口内不可能被就地改写）。
+
+    `hold_days` 只允许 1/2/3：更长的持有期已由组合层回测覆盖，
+    且「持有 N 日」与「挂单几何」是两套口径，混用会让结论不可比。
+    """
+
     hold_days: int = 2
     capital: float = 1_000_000.0
     max_positions: int = 10
@@ -27,6 +33,7 @@ class ShortConfig:
     extra_slippage_bps: float = 0.0
 
     def __post_init__(self):
+        """参数校验（构造即报错，不允许非法几何静默跑完再给出结论）。"""
         if self.hold_days not in (1, 2, 3):
             raise ValueError("hold_days 只允许 1/2/3；1 表示入场后下一交易日退出")
         if (not math.isfinite(self.capital) or self.capital <= 0 or
@@ -37,6 +44,11 @@ class ShortConfig:
 
 
 def valid_bar(row: dict | None) -> bool:
+    """一行日线是否可用于计算：OHLC/pre_close 均为**有限正数**且 OHLC 关系自洽。
+
+    ★ 不能用 `row['close'] > 0` 这类单一判据：复权/接口异常会出现 high<low、
+      或 NaN 通过比较（NaN 的所有比较都是 False ⇒ `c>0` 恰好挡住，但 `min/max` 不挡）。
+    """
     if not row:
         return False
     try:
@@ -55,6 +67,10 @@ def limit_price(pre_close: float, up: bool) -> float:
 
 
 def valid_open(row: dict | None) -> bool:
+    """开盘价是否可用于撮合（只校验 `open`/`pre_close` 为正且有限）。
+
+    与 `valid_bar` 的区别：撮合只看开盘，允许当日其它字段缺失（停牌半日等）。
+    """
     return bool(row) and all(isinstance(row.get(k), (int, float)) and
                             math.isfinite(row[k]) and row[k] > 0
                             for k in ("open", "pre_close"))
@@ -111,11 +127,21 @@ def build_signals(days: list[str], market: dict, limits: dict,
 
 
 def _cost(notional: float, code: str, cfg: ShortConfig, buy: bool) -> float:
+    """单边交易成本（含税费 + 额外滑点）：买入加、卖出减。
+
+    `extra_slippage_bps` 以**万分之**为单位加成 —— 这是情景假设，不是成交事实，
+    报告里必须与「默认 0 滑点」的口径并列写清。
+    """
     extra = notional * cfg.extra_slippage_bps / 10000
     return fees.buy_cash(notional, code) + extra if buy else fees.sell_cash(notional, code) - extra
 
 
 def affordable_shares(budget: float, price: float, code: str, cfg: ShortConfig) -> int:
+    """给定预算能买的**整手**股数（已扣买入成本；买不起 1 手返回 0）。
+
+    ★ 必须「含成本」反解：先按不含费算手数，再逐手回退直到总成本 ≤ 预算，
+      否则回测会给出实盘下不出来的仓位。
+    """
     shares = max(0, math.floor(budget / price / 100) * 100)
     while shares and _cost(shares * price, code, cfg, True) > budget:
         shares -= 100
@@ -123,6 +149,11 @@ def affordable_shares(budget: float, price: float, code: str, cfg: ShortConfig) 
 
 
 def summarize(equity: list[float], capital: float, trades: list[dict]) -> dict:
+    """汇总资金曲线与逐笔结果：总收益 / 最大回撤 / 笔数 / 胜率 / 均笔收益 / 均持有天数。
+
+    ★ 无成交时 `win_pct` / `mean_*` 返回 **None** 而非 0 —— 0 会被下游当成「胜率 0%」
+      参与排序，None 才能被正确识别为「这一组没做单」。
+    """
     peak, dd = capital, 0.0
     for value in equity:
         peak = max(peak, value)

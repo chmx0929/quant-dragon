@@ -50,6 +50,7 @@ class ConceptRegistry:
 
     # ---------- 内部 ----------
     def _cat(self, pro) -> Catalog:
+        """惰性加载（并缓存）指数目录 —— 一次构建内多处查询共用同一份。"""
         if self.catalog is None:
             self.catalog = load_catalog(pro, market=self.market)
         return self.catalog
@@ -102,6 +103,10 @@ class ConceptRegistry:
         return out
 
     def concepts_of(self, code: str) -> set[str]:
+        """某只票所属的全部概念代码（一票多标签；未收录返回空集）。
+
+        ★ 空集有两种含义：该票没有标签，或索引还没 load 到它 —— 调用方须自行区分。
+        """
         return set(self.reverse.get(code, set()))
 
     def overlap(self, code_a: str, code_b: str) -> set[str]:
@@ -109,6 +114,11 @@ class ConceptRegistry:
         return self.concepts_of(code_a) & self.concepts_of(code_b)
 
     def stats(self) -> dict:
+        """索引体检：股票数 / 概念数 / 平均标签数 + 标签分布（多标签密度的证据）。
+
+        ★ 这些数字是「一股多题材」策略的现实约束：平均标签数越高，
+          「只按一个题材选股」越容易撞票，去重逻辑就越关键。
+        """
         counts = Counter(len(v) for v in self.reverse.values())
         n = len(self.reverse)
         if not n:

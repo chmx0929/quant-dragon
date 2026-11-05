@@ -32,6 +32,7 @@ from quant.limit_up.zhongjun import find_zhongjun, zhongjun_verdict  # noqa: E40
 
 
 def _pro():
+    """取带限流的 pro（延迟导入）。"""
     from datahub.rate_limit import get_pro
     return get_pro()
 
@@ -74,6 +75,10 @@ def scan(theme_keyword: str, date: str, top_n: int = 3,
 
 
 def main() -> int:
+    """CLI：扫某题材的中军（`--theme` 必填，`--ths-code` 可直接钉定指数）。
+
+    输出 JSON：候选清单 + 结论 `verdict`（纯展示，不参与选股闸门）。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--theme", required=True, help="题材关键词，如 房地产")

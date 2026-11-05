@@ -33,12 +33,22 @@ from quant.limit_up.ladder import build_ladders, market_overview  # noqa: E402
 
 
 def resolve_base_date(ts: TushareAdapter, today: str | None = None) -> str:
+    """基准日 = 数据里**真实存在**的最近已完成交易日（委托适配器用 trade_cal 确认）。
+
+    ★ 必须带 `today` 注入点：盘前/周末跑时要回退到上一交易日，而单测需要固定时钟。
+    """
     today = today or datetime.now().strftime("%Y%m%d")
     return ts.resolve_base_date(today)
 
 
 def run(date: str | None = None, save: bool = True,
         force_refreeze: bool = False) -> dict:
+    """跑一天：涨停梯队 + 题材标签 + ST 剔除 → 主板池 → 梯队结构 → 冻结落盘。
+
+    返回 `{"base_date", "overview", "ladders", ...}`；`save=True` 且跨日改写被拒时，
+    `"_file"` 指向**旧文件**且结果里带拒写状态（见 `REFUSED_STATUSES`），
+    调用方不要把它当成「本次已写入」。
+    """
     ts = TushareAdapter()
     base = date or resolve_base_date(ts)
     print(f"[engine] 基准日 = {base}", file=sys.stderr)
@@ -103,6 +113,10 @@ def run(date: str | None = None, save: bool = True,
 
 
 def main() -> int:
+    """CLI：跑一天梯队并把**摘要**打到 stdout（JSON，供推送原样粘贴）。
+
+    `--no-save` 只算不落盘；`--force-refreeze` 才允许改写已封存的历史日。
+    """
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=None, help="YYYYMMDD，默认最近完成交易日")

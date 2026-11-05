@@ -31,6 +31,12 @@ from config.settings import ZHONGJUN_AMOUNT_MIN, ZHONGJUN_FLOAT_MV_MIN
 
 @dataclass
 class ZhongJunCandidate:
+    """中军候选（题材内**大市值 + 大成交**的机构型标的）。
+
+    中军的用途是判断「题材有没有大资金承接」，不是买入标的本身 ——
+    `score` 是排序标签，`reason` 才是给人看的依据。
+    """
+
     ts_code: str
     name: str
     float_mv_yi: float          # 流通市值（亿）
@@ -42,6 +48,7 @@ class ZhongJunCandidate:
     reason: str = ""
 
     def to_dict(self) -> dict:
+        """浅拷贝成 dict（金额字段已是**亿元**，不要再换算）。"""
         return self.__dict__.copy()
 
 

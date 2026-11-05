@@ -68,6 +68,11 @@ class LadderRow:
     is_zhongjun: bool = False       # 是否认定中军
 
     def to_dict(self) -> dict:
+        """转 dict 并补两个**派生量**：`amount_yi` / `float_mv_yi`（单位亿元，供展示）。
+
+        ★ 原始 `amount` / `float_mv` 仍是元，两者都保留 —— 报告用亿元列，
+          计算用元，换算不要在调用方各写一遍。
+        """
         d = self.__dict__.copy()
         d["amount_yi"] = round(self.amount / 1e8, 2)
         d["float_mv_yi"] = round(self.float_mv / 1e8, 2)
@@ -82,10 +87,12 @@ class ThemeLadder:
 
     @property
     def limit_count(self) -> int:
+        """该题材当日涨停家数（= 梯队行数）。"""
         return len(self.rows)
 
     @property
     def max_boards(self) -> int:
+        """该题材的最高连板数（空梯队返回 0 —— 「没有」不是「1 板」）。"""
         return max((r.boards for r in self.rows), default=0)
 
     @property
@@ -103,6 +110,7 @@ class ThemeLadder:
 
     @property
     def zhongjun(self) -> list[LadderRow]:
+        """该题材里被认定为中军的涨停股（流通市值 + 成交额双门槛）。"""
         return [r for r in self.rows if r.is_zhongjun]
 
     def tier_map(self) -> dict[int, list[str]]:
