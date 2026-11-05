@@ -456,7 +456,7 @@ def _inject_ladder_html(ctx: dict) -> None:
 
 
 
-def _inject_tops_html(tops: list, ctx: dict) -> None:
+def _inject_orders_html(ctx: dict) -> None:
     """把「今日首选 0–3 只」注入 HTML 报告（reports/pick-latest.html）。
 
     ★ 2026-11-04（用户反馈「首选的 3 只展示时表格渲染出问题」）：HTML 报告此前**根本没有**
@@ -474,20 +474,32 @@ def _inject_tops_html(tops: list, ctx: dict) -> None:
     except OSError:
         return
     h = _re.sub(_TOPS_BEGIN + r".*?" + _TOPS_END, "", h, flags=_re.S)
-    if tops:
+    pj = ctx.get("pick_json")
+    ords = []
+    if pj:
+        try:
+            with open(os.path.join(ROOT, str(pj)), encoding="utf-8") as f:
+                _d = json.load(f)
+            ords = (((_d.get("action") or {}).get("orders") or {}).get("rows") or [])
+        except (OSError, ValueError):
+            ords = []
+    if ords:
         rows = "".join(
-            f'<tr><td><b>{i}. {t["name"]}</b><br><span class="mut">{t["code"]}</span></td>'
-            f'<td>{t["hit"]}/4</td><td>{t["nshape"]}</td>'
-            f'<td>{t["price"]}</td><td>{t["buy_price"]}</td></tr>'
-            for i, t in enumerate(tops, 1))
+            f'<tr><td><b>{i}. {o.get("name")}</b><br><span class="mut">{o.get("ts_code")}</span></td>'
+            f'<td>{o.get("theme") or "—"}</td>'
+            f'<td>{o.get("buy_low")}~{o.get("buy_high")}</td>'
+            f'<td>{o.get("stop_loss")}</td><td>{o.get("take_profit_1")}</td>'
+            f'<td class="num">{float(o.get("risk_pct") or 0):.0f}%</td></tr>'
+            for i, o in enumerate(ords, 1))
         block = (
-            f'{_TOPS_BEGIN}<h2>★ 今日首选（{len(tops)} 只 · 开盘价买入）</h2>'
-            f'<div class="note">从「可下单」中按 <b>四条件命中 → 形态数 → 距买区上沿</b> 排序取前 3；'
-            f'四条件仅作参考、不参与入选。买区上沿为官方 T-1 口径，仅供判断是否追高。</div>'
-            f'<table><thead><tr><th>首选</th><th>四条件</th><th>形态数</th><th>现价</th>'
-            f'<th>买区上沿</th></tr></thead><tbody>{rows}</tbody></table>{_TOPS_END}')
+            f'{_TOPS_BEGIN}<h2>★ 今日推荐（{len(ords)} 只 · 每题材 1 只 · 开盘价买入）</h2>'
+            f'<div class="note"><b>这是回测口径</b>：每题材只买 1 只 —— 全窗口 +81.89%、'
+            f'样本外 +15.91%、回撤 25.08%。同一题材买 3 只（见「可下单」清单）实测全窗口 +44.19%、'
+            f'样本外 +5.23% ⇒ <b>不要全买</b>。止盈/止损按表内数值执行。</div>'
+            f'<table><thead><tr><th>推荐</th><th>题材</th><th>买区</th><th>止损</th>'
+            f'<th>止盈</th><th>止损距离</th></tr></thead><tbody>{rows}</tbody></table>{_TOPS_END}')
     else:
-        block = (f'{_TOPS_BEGIN}<h2>★ 今日首选</h2>'
+        block = (f'{_TOPS_BEGIN}<h2>★ 今日推荐</h2>'
                  f'<div class="note bad"><b>今日无可下单标的（0 只）—— 不买。</b></div>{_TOPS_END}')
     i = h.find("<h2>一、可下单推荐")
     if i < 0:
@@ -589,9 +601,9 @@ def print_conclusion(ctx, analysis):
         # ★ 2026-11-04：把同一份 `_TOPS` 注入 HTML，保证报告与推送首选一致。
         try:
             from scripts import pick_table as _PT2
-            _inject_tops_html(list(getattr(_PT2, "_TOPS", []) or []), ctx)
+            _inject_orders_html(ctx)
         except Exception as _e3:  # noqa: BLE001
-            log(f"⚠ 首选区块注入 HTML 失败（{type(_e3).__name__}: {str(_e3)[:60]}）")
+            log(f"⚠ 推荐区块注入 HTML 失败（{type(_e3).__name__}: {str(_e3)[:60]}）")
         # ★ 2026-11-05（用户要求）：可买题材的涨停梯队构成（几板/每板有谁/封板时间/中军）
         try:
             _inject_ladder_html(ctx)
