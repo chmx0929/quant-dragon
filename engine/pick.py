@@ -787,10 +787,18 @@ def live_theme_ladder() -> dict:
                 continue
             assigned.add(code)
             d = agg.setdefault(theme, {"count": 0, "boards": [],
-                                       "dragon": "", "dragon_lt": -1})
+                                       "dragon": "", "dragon_lt": -1, "stocks": []})
             d["count"] += 1
             lt = int(r.get("limit_times") or 1)
             d["boards"].append(lt)
+            # ★ 2026-11-05（用户要求「梯队数据盘中用实时行情构建」）：
+            #   原实现只留 count/dragon/boards，逐票明细被丢弃 ⇒ 报告只能显示"落后 1 天"的
+            #   T-1 梯队。这里把票留下来，供 daily_panorama 合成盘中梯队表。
+            d["stocks"].append({
+                "ts_code": code, "name": r.get("name") or code, "boards": lt,
+                "pct_chg": r.get("pct_chg"), "amount_yi": round(float(r.get("amount") or 0) / 1e5, 2),
+                "float_mv_yi": round(float(r.get("float_mv") or 0) / 1e4, 1),
+            })
             if lt > d["dragon_lt"]:
                 d["dragon_lt"] = lt
                 d["dragon"] = r.get("name") or code
@@ -802,7 +810,10 @@ def live_theme_ladder() -> dict:
         n_first = sum(1 for b in bs if b == 1)
         themes.append({"theme": t, "limit_count": d["count"], "max_boards": mx,
                        "second_boards": second, "first_board_count": n_first,
-                       "dragon": d["dragon"]})
+                       "dragon": d["dragon"],
+                       "rows": sorted(d.get("stocks") or [],
+                                      key=lambda z: (-int(z.get("boards") or 1),
+                                                     str(z.get("name") or "")))})
     themes.sort(key=lambda x: (-x["limit_count"], -x["max_boards"], x["theme"]))
 
     # ★ 中军（2026-10-23）：对每个激活题材，从成分股里筛「流通市值大+成交额大」的压舱石。

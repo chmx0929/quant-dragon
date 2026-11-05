@@ -261,11 +261,68 @@ _LADDER_BEGIN = "<!-- LADDER:BEGIN -->"
 _LADDER_END = "<!-- LADDER:END -->"
 
 
+def _live_ladder_payload(ctx: dict):
+    """用**盘中实时涨停**合成梯队 payload（与 ladder_*.json 同构，供两个渲染函数直接消费）。
+
+    ★ 2026-11-05（用户要求「梯队数据盘中时使用盘中实时行情构建」）：
+      官方 ladder_<date>.json 要收盘后才有，盘中原本只能显示"落后 1 天"的 T-1 梯队。
+      engine.pick.live_theme_ladder() 已经用实时涨停名单算出了题材与逐票板数，
+      本函数把它转成与官方梯队同构的结构，并标注 source=intraday。
+
+    与官方梯队的差异（必须如实标注，不要假装等价）：
+      · 无「首封时间 / 开板次数」（实时接口没有这两个字段）⇒ 显示 "—"
+      · 板数由 realtime.prev_boards 递推（前一日连板 +1），可能与官方结算略有出入
+      · state/desc 用简化规则推断（不是官方口径）
+    """
+    live = ctx.get("live_theme_ladder") or {}
+    if not live.get("ok") or not (live.get("themes") or []):
+        return None
+    lads = []
+    for t in live["themes"]:
+        rows = t.get("rows") or []
+        if not rows:
+            continue
+        tiers: dict[str, list] = {}
+        for r in rows:
+            tiers.setdefault(str(int(r.get("boards") or 1)), []).append(r.get("name"))
+        mx = int(t.get("max_boards") or 1)
+        cnt = int(t.get("limit_count") or len(rows))
+        if mx <= 1:
+            state, desc = "无高度", "全是首板，尚无龙头确立"
+        elif cnt == 1:
+            state, desc = "龙头独苗", f"{mx}板独走，梯队断层"
+        elif t.get("second_boards") == 0:
+            state, desc = "断层", f"{mx}板领涨，次高为首板"
+        else:
+            state, desc = "有梯队", f"{mx}板领涨，{t.get('second_boards')}只次高"
+        lads.append({
+            "theme": t["theme"], "limit_count": cnt, "max_boards": mx,
+            "second_boards": t.get("second_boards"), "first_board_count": t.get("first_board_count"),
+            "state": state, "desc": desc, "score": float(cnt) * 1.0,
+            "dragon": t.get("dragon"), "dragon_code": "",
+            "zhongjun": [], "tiers": tiers,
+            "rows": [{"ts_code": r.get("ts_code"), "name": r.get("name"),
+                      "boards": r.get("boards"), "amount_yi": r.get("amount_yi"),
+                      "float_mv_yi": r.get("float_mv_yi"),
+                      "first_time": "—", "open_times": 0, "is_zhongjun": False,
+                      "reason": t["theme"]} for r in rows],
+        })
+    lads.sort(key=lambda x: (-int(x.get("max_boards") or 0), -int(x.get("limit_count") or 0)))
+    return {"base_date": str(ctx.get("as_of") or ""), "source": "intraday",
+            "overview": {"total_limit_up": live.get("total")}, "ladders": lads}
+
+
 def _ladder_src(ctx: dict):
-    """解析梯队文件：优先 as_of 当日；不存在（盘中/收盘前尚未生成）则回退**最近一期**并返回滞后天数。
-    返回 (as_of, path, payload或None, lag_days)。滞后必须在报告里写明，不能假装是当日梯队。
+    """解析梯队：**盘中优先用实时合成**，否则读 ladder 文件（缺失则回退最近一期并报滞后天数）。
+
+    返回 (as_of, path, payload或None, lag_days)。
+    ★ 2026-11-05：盘中分支返回 lag=0 且 payload.source="intraday"，
+      渲染时据此标注"盘中实时"，不再显示"落后 N 天"。
     """
     import json as _json
+    _lp_live = _live_ladder_payload(ctx)
+    if _lp_live is not None:
+        return str(ctx.get("as_of") or ""), "<intraday>", _lp_live, 0
     as_of = str(ctx.get("as_of") or "")
     lp = os.path.join(ROOT, "data", "limit_up", f"ladder_{as_of}.json")
     lag = 0
@@ -452,7 +509,13 @@ def _ladder_md(ctx: dict) -> list[str]:
             if p and p not in want:
                 want.append(p)
     by = {x["theme"]: x for x in (lad.get("ladders") or [])}
-    _tag = f"⚠ 梯队数据落后 {lag} 天（{os.path.basename(lp).replace('ladder_','').replace('.json','')}）" if lag else ""
+    _is_live = str((lad or {}).get("source") or "") == "intraday"
+    if _is_live:
+        _tag = "⚡ 盘中实时合成（首封时间/开板次数须收盘后才有，暂显示 —）"
+    elif lag:
+        _tag = f"⚠ 梯队数据落后 {lag} 天（{os.path.basename(lp).replace('ladder_','').replace('.json','')}）"
+    else:
+        _tag = ""
     lines = ["**可买题材 · 涨停梯队**（首封越早越强，开板越多越弱）" + (f"　{_tag}" if _tag else ""), ""]
     n = 0
     for th in want:
@@ -566,8 +629,14 @@ def _inject_ladder_html(ctx: dict) -> None:
         return
     block = f"{_LADDER_BEGIN}"
     if blocks:
-        _lt = (f"　<span class=\"bad\">⚠ 梯队数据落后 {lag} 天"
-               f"（{os.path.basename(lp).replace('ladder_', '').replace('.json', '')}）</span>") if lag else ""
+        _is_live2 = str((lad or {}).get("source") or "") == "intraday"
+        if _is_live2:
+            _lt = '　<span class="mut">⚡ 盘中实时合成（首封时间/开板次数须收盘后才有）</span>'
+        elif lag:
+            _lt = (f"　<span class=\"bad\">⚠ 梯队数据落后 {lag} 天"
+                   f"（{os.path.basename(lp).replace('ladder_', '').replace('.json', '')}）</span>")
+        else:
+            _lt = ""
         block += (f"<h2>★ 可买题材 · 涨停梯队构成（{as_of}）{_lt}</h2>"
                   f"<div class=\"note\">按板数降序；「首封时间」越早越强，「开板次数」越多越弱。</div>"
                   + "".join(blocks))
