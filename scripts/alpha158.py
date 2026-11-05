@@ -195,6 +195,31 @@ def main() -> int:
             flow = {}
     days = sorted(mkt)
     dom = Domain.load(days)
+    # ★ 2026-11-05：财报事件（业绩预告/快报）—— 与量价正交的信息源
+    ev: dict = {}
+    _evf = sorted((ROOT / "data" / "alt").glob("events_*.pkl"))
+    if _evf:
+        try:
+            ev = pickle.loads(_evf[-1].read_bytes())
+        except Exception:  # noqa: BLE001
+            ev = {}
+    _di = {d: i for i, d in enumerate(days)}
+    fc_idx: dict[str, list] = {}
+    ex_idx: dict[str, list] = {}
+    for _d, _m in ev.items():
+        _i = _di.get(_d)
+        if _i is None:
+            continue
+        for _c, _v in _m.items():
+            if "fc_type" in _v:
+                fc_idx.setdefault(_c, []).append((_i, _v.get("fc_type", 0.0), _v.get("fc_pct", np.nan)))
+            if "ex_yoy" in _v:
+                ex_idx.setdefault(_c, []).append((_i, _v.get("ex_yoy", np.nan)))
+    for _c in fc_idx:
+        fc_idx[_c].sort()
+    for _c in ex_idx:
+        ex_idx[_c].sort()
+    import bisect
     ser: dict[str, list] = {}
     for i, d in enumerate(days):
         for c, b in (mkt.get(d) or {}).items():
@@ -229,6 +254,22 @@ def main() -> int:
             b2 = (mkt.get(days[k2]) or {}).get(c)
             if not b1 or not b2 or not b1.get("open") or not b2.get("open"):
                 continue
+            # 事件特征：距最近一次预告/快报的交易日数（越近信号越强）
+            _fc = fc_idx.get(c) or []
+            _ex = ex_idx.get(c) or []
+            _j = bisect.bisect_right([x[0] for x in _fc], int(idx[k])) - 1
+            if _j >= 0 and int(idx[k]) - _fc[_j][0] <= 120:
+                _fc_days = float(int(idx[k]) - _fc[_j][0])
+                _fc_type = float(_fc[_j][1])
+                _fc_pct = float(_fc[_j][2]) if _fc[_j][2] == _fc[_j][2] else np.nan
+            else:
+                _fc_days, _fc_type, _fc_pct = np.nan, 0.0, np.nan
+            _j2 = bisect.bisect_right([x[0] for x in _ex], int(idx[k])) - 1
+            if _j2 >= 0 and int(idx[k]) - _ex[_j2][0] <= 120:
+                _ex_days = float(int(idx[k]) - _ex[_j2][0])
+                _ex_yoy = float(_ex[_j2][1]) if _ex[_j2][1] == _ex[_j2][1] else np.nan
+            else:
+                _ex_days, _ex_yoy = np.nan, np.nan
             extra = [
                 float((((flow.get(d) or {}).get(c) or {}).get("lg")) or np.nan),
                 float((((flow.get(d) or {}).get(c) or {}).get("sm")) or np.nan),
@@ -236,12 +277,14 @@ def main() -> int:
                 float((chips.get(d) or {}).get(c)[1]) if (chips.get(d) or {}).get(c) else np.nan,
                 float((chips.get(d) or {}).get(c)[1] - (chips.get(d) or {}).get(c)[0]) if (chips.get(d) or {}).get(c) else np.nan,
                 float(((margin.get(d) or {}).get(c)) or np.nan),
+                _fc_days, _fc_type, _fc_pct, _ex_days, _ex_yoy,
             ]
             rows_X.append(np.concatenate([M[k], np.array(extra, dtype=np.float32)]))
             rows_y.append(float(b2["open"]) / float(b1["open"]) - 1)
             rows_d.append(int(idx[k]))
             rows_c.append(c)
-    names = names + ["mf_lg", "mf_sm", "is_lhb", "c85", "conc", "rzye"]
+    names = names + ["mf_lg", "mf_sm", "is_lhb", "c85", "conc", "rzye",
+                     "fc_days", "fc_type", "fc_pct", "ex_days", "ex_yoy"]
     X = np.vstack(rows_X).astype(np.float32)
     print(f"Alpha158：{X.shape[0]:,} 样本 × {X.shape[1]} 因子")
     OUT.parent.mkdir(parents=True, exist_ok=True)
