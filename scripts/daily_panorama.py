@@ -260,17 +260,53 @@ _LADDER_BEGIN = "<!-- LADDER:BEGIN -->"
 _LADDER_END = "<!-- LADDER:END -->"
 
 
-def _ladder_md(ctx: dict) -> list[str]:
-    """推送用的梯队精简版：每个可买题材一行（板数构成 + 首封时间 + 开板次数）。"""
+def _ladder_src(ctx: dict):
+    """解析梯队文件：优先 as_of 当日；不存在（盘中/收盘前尚未生成）则回退**最近一期**并返回滞后天数。
+    返回 (as_of, path, payload或None, lag_days)。滞后必须在报告里写明，不能假装是当日梯队。
+    """
     import json as _json
     as_of = str(ctx.get("as_of") or "")
     lp = os.path.join(ROOT, "data", "limit_up", f"ladder_{as_of}.json")
+    lag = 0
     if not os.path.exists(lp):
-        return []
+        cand = sorted(glob.glob(os.path.join(ROOT, "data", "limit_up", "ladder_*.json")))
+        cand = [c for c in cand if not c.endswith(".fingerprint")]
+        if not cand:
+            return as_of, lp, None, 0
+        lp = cand[-1]                     # 文件名含日期，字典序即时间序
+        try:
+            _d = os.path.basename(lp).replace("ladder_", "").replace(".json", "")
+            from datetime import datetime as _dt
+            lag = len(_cal_days(_d, as_of)) if _d < as_of else 0
+        except Exception:  # noqa: BLE001
+            lag = 0
     try:
         with open(lp, encoding="utf-8") as f:
-            lad = _json.load(f)
+            return as_of, lp, _json.load(f), max(lag, 0)
     except (OSError, ValueError):
+        return as_of, lp, None, 0
+
+
+def _cal_days(a: str, b: str) -> list[str]:
+    """粗略列出 (a, b] 之间的自然日（仅用于滞后天数提示，不做交易日精确计算）。"""
+    from datetime import datetime as _dt, timedelta as _td
+    try:
+        d0 = _dt.strptime(a, "%Y%m%d")
+        d1 = _dt.strptime(b, "%Y%m%d")
+    except ValueError:
+        return [a]
+    out = []
+    while d0 < d1:
+        d0 += _td(days=1)
+        out.append(d0.strftime("%Y%m%d"))
+    return out
+
+
+def _ladder_md(ctx: dict) -> list[str]:
+    """推送用的梯队精简版：每个可买题材一行（板数构成 + 首封时间 + 开板次数）。"""
+    import json as _json
+    as_of, lp, lad, lag = _ladder_src(ctx)
+    if lad is None:
         return []
     want = []
     for b in (ctx.get("picks") or []):
@@ -279,7 +315,8 @@ def _ladder_md(ctx: dict) -> list[str]:
             if p and p not in want:
                 want.append(p)
     by = {x["theme"]: x for x in (lad.get("ladders") or [])}
-    lines = ["**可买题材 · 涨停梯队**（首封越早越强，开板越多越弱）", ""]
+    _tag = f"⚠ 梯队数据落后 {lag} 天（{os.path.basename(lp).replace('ladder_','').replace('.json','')}）" if lag else ""
+    lines = ["**可买题材 · 涨停梯队**（首封越早越强，开板越多越弱）" + (f"　{_tag}" if _tag else ""), ""]
     n = 0
     for th in want:
         x = by.get(th) or next((v for k, v in by.items() if th in k or k in th), None)
@@ -308,14 +345,8 @@ def _inject_ladder_html(ctx: dict) -> None:
     hp = os.path.join(ROOT, "reports", "pick-latest.html")
     if not os.path.exists(hp):
         return
-    as_of = str(ctx.get("as_of") or "")
-    lp = os.path.join(ROOT, "data", "limit_up", f"ladder_{as_of}.json")
-    if not os.path.exists(lp):
-        return
-    try:
-        with open(lp, encoding="utf-8") as f:
-            lad = _json.load(f)
-    except (OSError, ValueError):
+    as_of, lp, lad, lag = _ladder_src(ctx)
+    if lad is None:
         return
     # 可买题材（来自本次选股的推荐）
     want = []
@@ -398,11 +429,13 @@ def _inject_ladder_html(ctx: dict) -> None:
         return
     block = f"{_LADDER_BEGIN}"
     if blocks:
-        block += (f"<h2>★ 可买题材 · 涨停梯队构成（{as_of}）</h2>"
+        _lt = (f"　<span class=\"bad\">⚠ 梯队数据落后 {lag} 天"
+               f"（{os.path.basename(lp).replace('ladder_', '').replace('.json', '')}）</span>") if lag else ""
+        block += (f"<h2>★ 可买题材 · 涨停梯队构成（{as_of}）{_lt}</h2>"
                   f"<div class=\"note\">按板数降序；「首封时间」越早越强，「开板次数」越多越弱。</div>"
                   + "".join(blocks))
     if extra:
-        block += (f"<h2>★ 当日最强梯队 · 全部题材 Top 8（{as_of}）</h2>"
+        block += (f"<h2>★ 当日最强梯队 · 全部题材 Top 8（{as_of}）{_lt}</h2>"
                   f"<div class=\"note\">按「最高板 → 涨停家数 → 梯队评分」排序；"
                   f"含**当天不可买**的题材，仅用于看梯队结构与市场高度。</div>"
                   + "".join(extra))
