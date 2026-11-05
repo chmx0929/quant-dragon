@@ -212,6 +212,27 @@ _NO_RECENT_LIMIT3 = False
 #   ⇒ 高波动必须配「触及即卖 + 短持有」，不能配 120 天长持。
 #   故：vol20 ≥ _VOL_TH（年化）的票，用 _VOL_HOLD 天与 _VOL_TP_PCT 固定止盈；
 #       其余维持原几何。默认全关（0/0），开启才生效。
+# ★ 2026-11-05：LLM 因子挖掘结论的**反向利用** —— `lhb_recent`（近期上龙虎榜）
+#   在 20 日尺度 OOS 价差 -0.93%（越高越差）⇒ 反向用法 = 剔除近期上榜过的候选。
+#   取值 = 回看天数（0=关闭）；由 --lhb-exclude N 设置。
+_LHB_EXCLUDE = 0
+_FLOW: dict = {}
+
+
+def _load_flow() -> dict:
+    """加载资金流/龙虎榜/大宗缓存（scripts/fetch_alt_flow.py 产出）。缺失则空字典。"""
+    global _FLOW
+    if _FLOW:
+        return _FLOW
+    fs = sorted((ROOT / "data" / "alt").glob("flow_*.pkl"))
+    if fs:
+        try:
+            _FLOW = pickle.loads(fs[-1].read_bytes())
+        except Exception as _e:  # noqa: BLE001
+            print(f"[plan] ⚠ 资金流缓存读取失败（{type(_e).__name__}），龙虎榜过滤不生效",
+                  file=sys.stderr)
+            _FLOW = {}
+    return _FLOW
 _VOL_HOLD = 0          # 高波动档最长持有（交易日）；0=关闭
 _VOL_TP_PCT = 0.0      # 高波动档固定止盈（如 0.08）；0=沿用 ATR 几何
 _VOL_TH = 0.45         # 判定阈值（年化波动，取研究里 OOS 三分位边界 0.45）
@@ -371,6 +392,7 @@ def _pools_path(days: list[str], min_limit: int, th_members: dict,
         # ★ 2026-11-04：剔除「近3日有涨停」同样改变**候选池**本身 ⇒ 必须进池指纹，
         #   否则命中旧池会得到逐位相同的结果（本次两处缓存都踩到：pool + plan）。
         "no_recent_limit3": bool(_NO_RECENT_LIMIT3),
+        "lhb_exclude": int(_LHB_EXCLUDE),
     }, ensure_ascii=False, sort_keys=True)
     sig = hashlib.md5(raw.encode("utf-8")).hexdigest()[:12]
     return CACHE_DIR / f"pools_{len(days)}_{min_limit}_{sig}.pkl"
@@ -410,6 +432,8 @@ def build_pools(days: list[str], mkt: dict, lims: dict, th_members: dict,
                   f"{type(e).__name__}: {str(e)[:80]}", file=sys.stderr)
 
     chips = _load_chips()
+    if _LHB_EXCLUDE:
+        _load_flow()      # ★ 龙虎榜过滤需要资金流缓存；缺失时 _FLOW 为空、过滤自动不生效
     if chips:
         print(f"[plan] 筹码数据 {len(chips)} 天（用于 chips 取票）", file=sys.stderr)
     pools: dict[int, dict[str, list[dict]]] = {}
@@ -503,6 +527,19 @@ def build_pools(days: list[str], mkt: dict, lims: dict, th_members: dict,
                 # ★ 2026-10-20：接入 Tushare `cyq_perf` 的两个筹码维度
                 #   （上方 85% 成本位 / 下方 15% 成本位相对现价的偏离）。
                 cch = (chips.get(d) or {}).get(c) if chips else None
+                # ★ 反向利用 LLM 因子：剔除近 N 日上过龙虎榜的候选
+                if _LHB_EXCLUDE:
+                    _hit = False
+                    for _b in range(_LHB_EXCLUDE):
+                        _j = i - _b
+                        if _j < 0:
+                            break
+                        _v = ((_FLOW.get(days[_j]) or {}).get(c) or {})
+                        if "lhb" in _v:
+                            _hit = True
+                            break
+                    if _hit:
+                        continue
                 # ★ 2026-10-20（事件标签研究）：`lnamt20` / `lncirc` 在**挂单口径**下
                 #   给出全项目最大的单因子价差（低桶 +3.28% vs 高桶 −1.00%，Δ −4.28pp）。
                 #   同一个因子在 `fwd_ret` 口径下只有 −0.30pp —— 标签换了才看得见。
@@ -1298,6 +1335,17 @@ def simulate(cfg: dict, days: list[str], mkt: dict, hist: dict,
                 tp_px = round(fill * (1.0 + float(cfg["tp_fill_pct"])), 2)
             if cfg.get("no_stop"):
                 st_px = 0.0
+            # ★ 2026-11-04（研究加速）：**运行时 ATR 几何** —— 用开仓价 + k×ATR 现场算止盈/止损，
+            #   而不是用 plan 里烘焙好的 tp/stop。这样**同一份 plan 可服务多个几何**，
+            #   几何扫参不必每次重建 plan（原来一个几何 40s，现在一次加载后可跑数十个）。
+            #   ⚠️ 与 plan 几何**不完全等价**：plan 的 tp 还受技术位/涨幅分档约束，
+            #   故换算结果只能用于**相对比较**，绝对值以 plan 几何为准。
+            if cfg.get("rt_tp_atr") and od.get("atr"):
+                tp_px = round(fill + float(cfg["rt_tp_atr"]) * float(od["atr"]), 2)
+            if cfg.get("rt_stop_atr") and od.get("atr"):
+                st_px = round(max(fill - float(cfg["rt_stop_atr"]) * float(od["atr"]), 0.01), 2)
+            elif cfg.get("rt_no_stop"):
+                st_px = 0.0
             # ★ 2026-10-28：N 回马枪命中 ⇒ 用**更短**的持有期（该形态最优为 20 日）
             _hold = cfg["max_hold"]
             if cfg.get("shape_hold"):
@@ -1858,6 +1906,8 @@ def main() -> int:
                     help="高波动档固定止盈（如 0.08）；0=沿用 ATR 几何")
     ap.add_argument("--vol-th", type=float, default=0.45,
                     help="高波动判定阈值（年化波动，默认 0.45=研究里 OOS 三分位边界）")
+    ap.add_argument("--lhb-exclude", type=int, default=0,
+                    help="剔除近 N 日上过龙虎榜的候选（0=关闭）。LLM 因子 lhb_recent 的反向用法")
     ap.add_argument("--no-recent-limit3", action="store_true",
                     help="剔除「近3日有涨停」的候选（真实域实测 20日 OOS -0.37pp，剔除后 +0.152pp）")
     ap.add_argument("--shape-and", action="store_true",
@@ -1894,6 +1944,8 @@ def main() -> int:
     a = ap.parse_args()
     global _NO_RECENT_LIMIT3
     _NO_RECENT_LIMIT3 = bool(a.no_recent_limit3)
+    global _LHB_EXCLUDE
+    _LHB_EXCLUDE = int(a.lhb_exclude or 0)
     global _VOL_HOLD, _VOL_TP_PCT, _VOL_TH
     _VOL_HOLD = int(a.vol_hold or 0)
     _VOL_TP_PCT = float(a.vol_tp_pct or 0.0)
