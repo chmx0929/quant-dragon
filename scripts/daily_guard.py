@@ -475,6 +475,39 @@ def _write_alerts(problems: list[str], info: dict) -> None:
     ALERTS.write_text("\n".join(lines), encoding="utf-8")
 
 
+def check_track_ledger(max_lag_days: int = 5) -> list[str]:
+    """台账体检：① 文件存在且可解析；② 最后结算日不落后最近交易日太多。
+
+    ★ 2026-11-05 新增（审计 P0-3）：`data/live/track_state.json` 是不可重建的实盘事实，
+      此前既不在冻结体系、也不进每日体检 —— 坏了没人知道。
+    """
+    import json as _json
+    from datetime import datetime as _dt, timedelta as _td
+    probs: list[str] = []
+    fp = ROOT / "data" / "live" / "track_state.json"
+    if not fp.exists():
+        return ["台账 track_state.json 不存在（18:30 跟踪任务可能从未跑过）"]
+    try:
+        d = _json.loads(fp.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return [f"台账不可解析（{type(e).__name__}）：{fp.name}"]
+    closed = d.get("closed") or []
+    pos = d.get("positions") or []
+    if closed:
+        last = max(str(c.get("exit_date") or "") for c in closed)
+        if len(last) == 8 and last.isdigit():
+            try:
+                lag = (_dt.now() - _dt.strptime(last, "%Y%m%d")).days
+                if lag > max_lag_days:
+                    probs.append(f"台账最后结算日 {last}，已落后 {lag} 天"
+                                 f"（阈值 {max_lag_days}；检查 18:30 任务）")
+            except ValueError:
+                probs.append(f"台账最后结算日 {last} 不是合法日期（YYYYMMDD），无法判断滞后")
+    if not closed and not pos:
+        probs.append("台账为空（既无持仓也无结算记录）")
+    return probs
+
+
 def main() -> int:
     """CLI：心跳登记与告警判定（`--begin` / `--step...--status` / `--check` / `--watchdog`）。
 

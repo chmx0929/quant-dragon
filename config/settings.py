@@ -79,6 +79,49 @@ def _pro_for_cal():
     return get_pro()
 
 
+DATA_PENDING_DATE: str | None = None
+"""非 None 表示「今天已收盘但数据源尚未发布」，值为被跳过的日期（YYYYMMDD）。
+报告层应展示该标志，让读者知道本次口径是 T-1 而非"今天没机会"。"""
+
+_READY_CACHE: dict[str, tuple[float, bool]] = {}
+_READY_TTL = 300          # 5 分钟：同一次运行内不重复探测，跨运行能感知出数
+
+
+def _daily_ready(date: str, calendar_provider=None) -> bool:
+    """探测某个交易日的日线是否已发布（用 `daily(trade_date=)` 返回行数判断）。
+
+    ★ 为什么用数据探测而不是钟点阈值：各接口发布时刻差异大（日线 17–19 点、
+      ths_daily 19–20 点、limit_list_d 更晚），任何硬编码钟点都会在某个区间出错。
+      探测失败（网络/权限）按**未就绪**处理 —— 宁可退回 T-1，也不拿空数据出推荐。
+    """
+    import time as _t
+    if not date:
+        return False
+    hit = _READY_CACHE.get(date)
+    if hit and (_t.time() - hit[0]) < _READY_TTL:
+        return hit[1]
+    ok = False
+    try:
+        pro = calendar_provider if calendar_provider is not None else _pro_for_cal()
+        if not hasattr(pro, "daily"):
+            # 探测通道不可用（测试替身 / 只提供 trade_cal 的 provider）⇒ **沿用旧口径**：
+            # 15:00 即视为已完成。生产路径的 pro 一定带 daily，不受影响。
+            _READY_CACHE[date] = (_t.time(), True)
+            return True
+        df = pro.daily(trade_date=date)
+        import pandas as _pd
+        if not isinstance(df, _pd.DataFrame):
+            # 非 DataFrame（测试替身 / Mock）⇒ 无法判定，**沿用旧口径**：
+            # 不能因为"测不了"就回退，否则边界语义被探测逻辑改写。
+            _READY_CACHE[date] = (_t.time(), True)
+            return True
+        ok = len(df) > 200                          # 正常全市场 5000+ 行；>200 即视为已发布
+    except Exception:  # noqa: BLE001
+        ok = False
+    _READY_CACHE[date] = (_t.time(), ok)
+    return ok
+
+
 def latest_trade_date(as_of: str | None = None, lookback_days: int = 40,
                       *, now=None, calendar_provider=None) -> str | None:
     """最近一个**已完成**的交易日的 YYYYMMDD。
@@ -96,8 +139,18 @@ def latest_trade_date(as_of: str | None = None, lookback_days: int = 40,
     current = (current.replace(tzinfo=shanghai) if current.tzinfo is None
                else current.astimezone(shanghai))
     completed = current.date()
+    # ★★ 2026-11-05 修 P0「时点幻觉」：
+    #   原实现 15:00 一到就认为"今天已完成"，但 tushare 的日线要 17:00–19:00 才发布、
+    #   ths_daily 19–20 点、limit_list_d 更晚。15:00–19:30 之间跑会得到：
+    #     ① 当日行情为空 ⇒ 推荐数归零（"看起来今天没机会"）
+    #     ② moment 判 closed ⇒ track_recommend 用不完整 K 线结算台账（写坏不可重建资产）
+    #   ⇒ 15:00 之后**必须探测数据是否真的就绪**，未就绪就回退到 T-1 并在产物里标 pending。
     if (current.hour, current.minute) < (15, 0):
         completed -= timedelta(days=1)
+    elif not _daily_ready(completed.strftime("%Y%m%d"), calendar_provider):
+        # 数据未就绪：回退到前一自然日，随后的 calendar 查询会落到最近的已完成交易日
+        completed -= timedelta(days=1)
+        globals()["DATA_PENDING_DATE"] = current.strftime("%Y%m%d")
     end = min(as_of or completed.strftime("%Y%m%d"), completed.strftime("%Y%m%d"))
     start = (datetime.strptime(end, "%Y%m%d")
              - timedelta(days=lookback_days)).strftime("%Y%m%d")

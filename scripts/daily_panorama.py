@@ -257,6 +257,16 @@ def in_zone(zone, close):
 _TOPS_BEGIN = "<!-- TOPS:BEGIN -->"
 _TOPS_END = "<!-- TOPS:END -->"
 _HOT_QUOTES = None     # 今日强势概念的共用行情缓存（主板成分）
+# ★★ 2026-11-05 修 P0-2：关键步骤失败的登记表。
+#   原实现失败只 log 一行就继续出报告 ⇒「空推荐」与「数据坏了但跑完了」在产物上无法区分。
+#   现在：① 每个降级点 _degrade()；② 报告顶部红色横幅；③ 推送首行同样标红。
+_DEGRADED: list[str] = []
+
+
+def _degrade(msg: str) -> None:
+    """登记一次降级（幂等：同一句只记一次）。"""
+    if msg and msg not in _DEGRADED:
+        _DEGRADED.append(msg)
 _LADDER_BEGIN = "<!-- LADDER:BEGIN -->"
 _LADDER_END = "<!-- LADDER:END -->"
 
@@ -454,6 +464,39 @@ def _inject_hotpicks_html(ctx: dict, top: int = 6, per: int = 3) -> None:
     if i < 0:
         return
     h = h[:i] + block + "\n" + h[i:]
+    with open(hp, "w", encoding="utf-8") as f:
+        f.write(h)
+
+
+def _inject_degraded_html() -> None:
+    """把降级横幅插到 HTML 首个 h2 之前，让"这次数据有问题"一眼可见。"""
+    import re as _re4
+    if not _DEGRADED:
+        return
+    hp = os.path.join(ROOT, "reports", "pick-latest.html")
+    if not os.path.exists(hp):
+        return
+    try:
+        with open(hp, encoding="utf-8") as f:
+            h = f.read()
+    except OSError:
+        return
+    h = _re4.sub(r"<!-- DEGRADED:BEGIN -->.*?<!-- DEGRADED:END -->", "", h, flags=_re4.S)
+    items = "".join(f"<li>{x}</li>" for x in _DEGRADED)
+    banner = (f'<!-- DEGRADED:BEGIN -->'
+              f'<div style="background:#fef2f2;border:2px solid #dc2626;border-radius:8px;'
+              f'padding:14px 18px;margin:0 0 18px">'
+              f'<div style="font-weight:700;color:#b91c1c;font-size:15px;margin-bottom:6px">'
+              f'⚠ 本次运行有 {len(_DEGRADED)} 处降级 —— 结论可能不完整</div>'
+              f'<ul style="margin:0;padding-left:20px;color:#7f1d1d;font-size:13px">{items}</ul>'
+              f'<div style="color:#7f1d1d;font-size:12px;margin-top:6px">'
+              f'请核对数据后重跑，不要用本报告直接下单。</div></div>'
+              f'<!-- DEGRADED:END -->')
+    m = _re4.search(r"<h2", h)
+    if m:
+        h = h[:m.start()] + banner + "\n" + h[m.start():]
+    else:
+        h = h.replace("<body>", "<body>" + banner, 1)
     with open(hp, "w", encoding="utf-8") as f:
         f.write(h)
 
@@ -825,6 +868,11 @@ def print_conclusion(ctx, analysis):
             _inject_hotpicks_html(ctx)
         except Exception as _e6:  # noqa: BLE001
             log(f"⚠ 补充观察池注入失败（{type(_e6).__name__}: {str(_e6)[:60]}）")
+        # ★ 2026-11-05 P0-2：降级横幅（放最后，才能汇总全部降级点）
+        try:
+            _inject_degraded_html()
+        except Exception as _e7:  # noqa: BLE001
+            log(f"⚠ 降级横幅注入失败（{type(_e7).__name__}）")
         # ★ 2026-10-26 用户要求：**挂单池也用同一张完整表**（题材同时属/来源/舆情/梯队/
         #   阶段/现价/买区/四条硬条件），额外加「挂单价（=买区上沿）」，并按挂单池自身
         #   顺序（止损距离升序）排列。历史上这里是几行简写文字，信息量与推荐表不对等。
@@ -838,6 +886,10 @@ def print_conclusion(ctx, analysis):
         log(f"⚠ 推荐总表渲染失败（{type(e).__name__}: {str(e)[:80]}）")
         out.append(f"> ⚠ 推荐总表渲染失败（{type(e).__name__}），请查 stderr 日志")
     out.append("")
+    if _DEGRADED:
+        out.insert(0, f"> 🔴 **本次运行有 {len(_DEGRADED)} 处降级**：" + "；".join(_DEGRADED)
+                   + "。结论可能不完整，请核对后重跑。")
+        out.insert(1, "")
     # ★ 2026-11-05（用户要求）：推送里也展示「可买题材的涨停梯队构成」。
     #   原推送只有"涨停家数/最高板"两个数字，看不出梯队长什么样（几板、谁先封、开板几次）。
     try:
@@ -1118,6 +1170,7 @@ def main():
             _hb("ladder", "ok" if _ok else "fail", (_e.strip() or "")[-80:])
             if not _ok:
                 log("⚠ 涨停梯队生成失败（选股将回退最近一期梯队）")
+                _degrade("涨停梯队生成失败：回退最近一期，梯队可能滞后")
 
         _ok2, _o2, _e2 = run_step("成分快照", [PY, os.path.join(ROOT, "scripts", "snapshot_members.py")])
         _hb("snapshot", "ok" if _ok2 else "fail", "")
@@ -1186,6 +1239,7 @@ def main():
         ok, _o, _e = run_step("Tushare 取数", [PY, os.path.join(ROOT, "artifacts", "panorama_fetch.py")] + codes)
         if not ok:
             log("⚠ 取数阶段有异常，继续用已有数据尝试出报告")
+            _degrade("Tushare 取数部分失败：个股指标可能缺失（四条件会显示「—」）")
             _hb("fetch", "fail", "panorama_fetch 退出码非 0（部分接口失败）")
         else:
             _hb("fetch", "ok", f"{len(codes)} 只")

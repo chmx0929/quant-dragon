@@ -1307,6 +1307,27 @@ def _freshness_checks() -> None:
     import scripts.build_playbook as PB
 
     # ---- ① 统一日期解析 ----
+    # ★★ 2026-11-05 P0：15:00 后不能光看钟点，必须探测日线是否真发布
+    #   （原实现 15:00 即认为"今天已完成"，而 tushare 日线 17:00–19:00 才出
+    #    ⇒ 下午跑出 0 推荐 / track_recommend 用不完整 K 线结算台账）
+    import unittest.mock as _mk0
+    from datetime import datetime as _dt0, timedelta as _td0, timezone as _tz0
+    tz8 = _tz0(_td0(hours=8))
+    chk("settings 暴露 _daily_ready 数据就绪探针", hasattr(S, "_daily_ready"))
+    chk("settings 暴露 DATA_PENDING_DATE 标志", hasattr(S, "DATA_PENDING_DATE"))
+    with _mk0.patch.object(S, "_daily_ready", return_value=False):
+        S.DATA_PENDING_DATE = None
+        _d = S.latest_trade_date(now=_dt0(2026, 11, 5, 17, 0, tzinfo=tz8))
+        chk("日线未发布·17:00 回退到前一交易日", _d == "20261104", f"got {_d}")
+        chk("日线未发布·登记 DATA_PENDING_DATE", S.DATA_PENDING_DATE == "20261105",
+            f"got {S.DATA_PENDING_DATE}")
+    with _mk0.patch.object(S, "_daily_ready", return_value=True):
+        S.DATA_PENDING_DATE = None
+        _d2 = S.latest_trade_date(now=_dt0(2026, 11, 5, 17, 0, tzinfo=tz8))
+        chk("日线已发布·17:00 用当日", _d2 == "20261105", f"got {_d2}")
+        chk("日线已发布·不设 pending", S.DATA_PENDING_DATE is None,
+            f"got {S.DATA_PENDING_DATE}")
+    S.DATA_PENDING_DATE = None
     chk("settings 暴露 latest_trade_date", hasattr(S, "latest_trade_date"))
     chk("settings 暴露 resolve_trade_date", hasattr(S, "resolve_trade_date"))
     d, src = S.resolve_trade_date("20240101")

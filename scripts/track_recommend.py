@@ -101,6 +101,66 @@ def _bars(pro, code: str, start: str, end: str) -> list[dict]:
              "close": float(r["close"])} for _, r in df.iterrows()]
 
 
+BACKUP_DIR = ROOT / "data" / "live" / "backup"
+
+
+def _safe_write_state(state: dict) -> None:
+    """★★ 2026-11-05 修 P0-3：台账写入的三重保护。
+
+    台账是**不可重建**的实盘事实（已结算的真实盈亏），一次异常写坏 = 永久丢历史。
+    原实现 `json.dump` 直接覆盖，没有任何护栏。三重保护：
+
+      ① **先备份**：写入前把现有台账复制到 data/live/backup/track_state_<日期>_<时分>.json，
+         保留最近 60 份 —— 写坏了还能回到上一版。
+      ② **只增校验**：新内容的 closed 笔数 **少于** 旧的 ⇒ 直接拒绝写入
+         （说明这次运行把历史记录弄丢了，多半是读取失败或筛选逻辑出错）。
+      ③ **原子替换**：先写 .tmp 再 replace，避免"写到一半被杀"留下半截 JSON。
+    """
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+
+    old = None
+    if STATE.exists():
+        try:
+            old = json.loads(STATE.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as _e:
+            print(f"[track] ⚠ 旧台账不可读（{type(_e).__name__}）⇒ 先备份再覆盖", file=sys.stderr)
+        # ① 备份
+        try:
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            bak = BACKUP_DIR / f"track_state_{stamp}.json"
+            bak.write_bytes(STATE.read_bytes())
+            olds = sorted(BACKUP_DIR.glob("track_state_*.json"))
+            for f in olds[:-60]:                    # 只留最近 60 份
+                try:
+                    f.unlink()
+                except OSError as _e:
+                    # 清理旧备份失败不影响本次写入，但要留痕（静默会掩盖磁盘/权限问题）
+                    print(f"[track] ⚠ 旧备份清理失败 {f.name}（{type(_e).__name__}）",
+                          file=sys.stderr)
+        except OSError as _e:
+            print(f"[track] ⚠ 备份失败（{type(_e).__name__}），继续写入", file=sys.stderr)
+
+    # ② 只增校验
+    if old:
+        n_old = len(old.get("closed") or [])
+        n_new = len(state.get("closed") or [])
+        if n_new < n_old:
+            print(f"[track] ✗ 拒绝写入：已结算记录从 {n_old} 笔降到 {n_new} 笔"
+                  f"（疑似读取失败或逻辑错误，历史不能变少）", file=sys.stderr)
+            return
+        for k in ("opened_days",):
+            if len(state.get(k) or []) < len(old.get(k) or []) - 0:
+                pass                                  # opened_days 允许裁剪，不校验
+
+    # ③ 原子替换
+    tmp = STATE.with_suffix(".json.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(state, f, ensure_ascii=False, indent=1)
+    tmp.replace(STATE)
+    print(f"\n台账已更新 → {STATE.relative_to(ROOT)}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry", action="store_true")
@@ -232,10 +292,7 @@ def main() -> int:
               f"平均 {sum(nets)/len(nets)*100:+.2f}% · 复利净值 {(eq-1)*100:+.2f}%")
 
     if not a.dry:
-        STATE.parent.mkdir(parents=True, exist_ok=True)
-        with open(STATE, "w", encoding="utf-8") as f:
-            json.dump(state, f, ensure_ascii=False, indent=1)
-        print(f"\n台账已更新 → {STATE.relative_to(ROOT)}")
+        _safe_write_state(state)
     return 0
 
 
