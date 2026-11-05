@@ -11,10 +11,11 @@
 
 ```
 scripts/daily_panorama.py
-  ├─ engine.pick            选股（唯一出口）
-  ├─ build_playbook         挂单池（每题材 1 只）
-  ├─ panorama_analyze       四条件指标
-  └─ panorama_report        报告
+  ├─ engine.pick                    选股（唯一出口）
+  ├─ build_playbook                 挂单池（每题材 1 只）
+  ├─ scripts/panorama/fetch         取数（27 个 tushare 接口）
+  ├─ scripts/panorama/analyze       四条件指标
+  └─ scripts/panorama/report        报告（→ reports/panorama-<date>.html）
 产物：
   reports/pick-latest.html          主交付件
   data/live/pick_<as_of>_<HHMM>.json 当日选股原文
