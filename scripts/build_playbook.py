@@ -687,6 +687,58 @@ def compute_budget(gate: dict, orders: dict, capital: float) -> dict:
 
 
 # ============================================================ 数据新鲜度门
+def _refresh_daily_if_stale(codes: list[str], date: str) -> int:
+    """日线缓存终点 < date 的票，从 tushare **现取并补写** data/daily/<code>.json。
+
+    ★ 2026-11-05 修 bug：`data/daily/` 与 `artifacts/panorama/` 是**两套缓存**——
+      panorama_fetch 写后者，playbook 读前者。选股链路只在"该票被筛中"时才更新前者，
+      于是同一批票隔日复用时缓存停在 T-2，playbook 的新鲜度闸门直接 fail-closed
+      （实测 12 只里 9 只停在 20261103，而 tushare 已有 20261104）。
+      本函数只补**缺的那几天**，不改历史行；文件未冻结（无 .fingerprint），可安全重写。
+    返回补写的票数。
+    """
+    n_fixed = 0
+    try:
+        from config.settings import tushare_token
+        import tushare as _ts
+        pro = _ts.pro_api(tushare_token())
+    except Exception as _e:  # noqa: BLE001
+        print(f"[playbook] ⚠ 补数据时无法初始化 tushare（{type(_e).__name__}）", file=sys.stderr)
+        return 0
+    for c in codes:
+        f = DAILY_DIR / f"{c.replace('.', '_')}.json"
+        rows = _load_json(f, []) if f.exists() else []
+        rows = rows if isinstance(rows, list) else (rows.get("rows") or [])
+        last = str(rows[-1].get("trade_date", "")) if rows else ""
+        if last and last >= date:
+            continue
+        try:
+            start = last or "20240101"
+            df = pro.daily(ts_code=c, start_date=start, end_date=date)
+        except Exception:  # noqa: BLE001
+            continue
+        if df is None or not len(df):
+            continue
+        new = df.sort_values("trade_date").to_dict("records")
+        # 去掉与末行重复的那一天，再追加
+        new = [r for r in new if str(r.get("trade_date")) > last]
+        if not new:
+            continue
+        # 统一字段为字符串日期 + float 数值（与既有缓存同构）
+        for r in new:
+            r["trade_date"] = str(r["trade_date"])
+        try:
+            DAILY_DIR.mkdir(parents=True, exist_ok=True)
+            with open(f, "w", encoding="utf-8") as fh:
+                json.dump(rows + new, fh, ensure_ascii=False, default=str)
+            n_fixed += 1
+        except OSError as _e:
+            print(f"[playbook] ⚠ 补写 {c} 失败（{type(_e).__name__}）", file=sys.stderr)
+    if n_fixed:
+        print(f"[playbook] ↻ 已补 {n_fixed} 只票的日线至 {date}", file=sys.stderr)
+    return n_fixed
+
+
 def _freshness_check(date: str, pick: dict) -> dict:
     """核对三类派生物的数据终点是否 ≥ 目标交易日。
 
@@ -1440,6 +1492,12 @@ def main() -> int:
     #   都不会自动刷新。若其中之一的数据终点 < 目标交易日，报告会**照常生成**
     #   但数字是旧的 —— 这正是审计陷阱 130/139 家族。
     #   所以这里强制体检；不通过就不出报告（--allow-stale 才可强行覆盖）。
+    # ★ 2026-11-05：先补日线（缓存落后时现取），再做新鲜度体检 —— 否则同一批票
+    #   隔日复用必然 fail-closed（实测 12 只里 9 只停在 T-2）。
+    _codes_all = sorted({str(p2["ts_code"])
+                         for b in (pick.get("themes", {}) or {}).values()
+                         for p2 in (b.get("picks", []) or []) if p2.get("ts_code")})
+    _refresh_daily_if_stale(_codes_all, date)
     fresh = _freshness_check(date, pick)
     if fresh["problems"] and not args.allow_stale:
         print(f"[playbook] ✗ 数据新鲜度检查未通过（{len(fresh['problems'])} 个问题）：",

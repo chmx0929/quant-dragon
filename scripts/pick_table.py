@@ -295,6 +295,19 @@ def _zone_cell(close: float, low: float, high: float) -> str:
     return "❌ 低于下沿 %.2f%%" % ((close / low - 1) * 100)
 
 
+def _practical_stop(buy_high, pct: float = 0.08) -> str:
+    """「实用止损」：按买区上沿 −pct 计算，供人工执行。
+
+    ★ 2026-11-05（用户反馈）：系统止损用 12×ATR（灾难刹车），实测推荐票的止损距离
+      −43%~−65%（如首开股份 买 2.56 / 止损 0.90 = −64.8%），对人工交易等于**没有止损**。
+      回测口径（12×ATR）不改，但展示层额外给一个可执行的止损位，并标明两者区别。
+    """
+    try:
+        return "%.2f" % (float(buy_high) * (1 - pct))
+    except (TypeError, ValueError):
+        return "—"
+
+
 def select_tops(cands: list, act_codes: set, n: int = 3) -> list[dict]:
     """从候选里选「每日首选」：**只保留可下单的**，排序后最多取 n 只。
 
@@ -538,7 +551,9 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
             _head += [
                 f"**{_i}. {_o.get('name')}（{_o.get('ts_code')}）** ｜ 题材 **{_o.get('theme')}** ｜ "
                 f"风险 {float(_o.get('risk_pct') or 0):.0f}%",
-                f"- 买区 {_o.get('buy_low')}~{_o.get('buy_high')}｜止损 {_o.get('stop_loss')}｜"
+                f"- 买区 {_o.get('buy_low')}~{_o.get('buy_high')}｜"
+                f"**实用止损 {_practical_stop(_o.get('buy_high'))}**（−8%，你可以按这个执行）｜"
+                f"系统灾难止损 {_o.get('stop_loss')}｜"
                 f"止盈 {_o.get('take_profit_1')}（仅参考，**不据此撤单**）",
                 "",
             ]
