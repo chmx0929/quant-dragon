@@ -302,6 +302,77 @@ def _cal_days(a: str, b: str) -> list[str]:
     return out
 
 
+def _hot_concepts(ctx: dict, top: int = 12) -> list[dict]:
+    """今日强势概念（指数维度）：按成分股实时等权涨幅排序，并标注是否已进题材池。
+
+    ★ 2026-11-05（用户反馈"题材是不是不全"）：题材池靠「涨停股标签聚合 + 同标签≥3 只」，
+      同花顺子标签过细（半导体设备/存储芯片/BC电池/HJT电池…），大涨道的涨停被拆散后
+      每个都不达标 ⇒ 整条赛道被漏。实测 11-05：光伏电池链（BC +6.72%、HJT +6.27%、
+      TOPCON +5.60%）与芯片（943 只、涨停 25 只）均未进池，而板块明显最强。
+      本函数用**指数维度**补这个盲区：不依赖涨停聚合，只看成分股普涨程度。
+    """
+    try:
+        from scripts import hot_themes as HT
+        rows = HT.scan(top)
+    except Exception as _e:  # noqa: BLE001
+        log(f"⚠ 强势概念扫描失败（{type(_e).__name__}: {str(_e)[:60]}）")
+        return []
+    # 用**完整题材池**（pick 产物的 result.themes），不是挂单池的 5 个题材
+    pool: set[str] = set()
+    pj = ctx.get("pick_json")
+    if pj:
+        try:
+            with open(os.path.join(ROOT, str(pj)), encoding="utf-8") as f:
+                pool = set(((json.load(f).get("result") or {}).get("themes") or {}).keys())
+        except (OSError, ValueError):
+            pool = set()
+    if not pool:
+        pool = {str(b.get("theme") or "") for b in (ctx.get("picks") or [])}
+    for r in rows:
+        nm = r["name"]
+        # 只认「完整包含」：曾用 nm[:2] in t 做前缀匹配，把「智能音箱」误判为在「人工智能」池内
+        r["in_pool"] = any((nm in t or t in nm) for t in pool if t)
+    return rows
+
+
+def _inject_hot_html(ctx: dict, top: int = 12) -> None:
+    import re as _re2
+    rows = _hot_concepts(ctx, top)
+    if not rows:
+        return
+    hp = os.path.join(ROOT, "reports", "pick-latest.html")
+    if not os.path.exists(hp):
+        return
+    try:
+        with open(hp, encoding="utf-8") as f:
+            h = f.read()
+    except OSError:
+        return
+    h = _re2.sub(r"<!-- HOT:BEGIN -->.*?<!-- HOT:END -->", "", h, flags=_re2.S)
+    body = "".join(
+        f'<tr><td><b>{r["name"]}</b><br><span class="mut">{r["code"]}</span></td>'
+        f'<td class="num">{r["avg"]:+.2f}%</td><td class="num">{r["n"]}</td>'
+        f'<td class="num">{r["limit"]}</td><td class="num">{r["up5"]}</td>'
+        f'<td class="num">{r["up"] / r["n"] * 100:.0f}%</td>'
+        f'<td>{"✅ 已在池" if r["in_pool"] else "<b class=\"bad\">⚠ 未进池</b>"}</td></tr>'
+        for r in rows)
+    miss = [r for r in rows if not r["in_pool"]]
+    block = (
+        f'<!-- HOT:BEGIN --><h2>★ 今日强势概念（指数维度 · 补题材池盲区）</h2>'
+        f'<div class="note">按<b>成分股等权实时涨幅</b>排序（成分 ≥{__import__("scripts.hot_themes", fromlist=["x"]).MIN_MEMBERS} 只）。'
+        f'题材池靠"涨停股标签聚合 + 同标签≥3 只"，子标签过细时整条赛道会被漏 —— '
+        f'本表用指数维度补这个盲区。<b>{len(miss)} / {len(rows)} 个强势概念未进池</b>。</div>'
+        f'<table><thead><tr><th>概念</th><th>均涨</th><th>成分</th><th>涨停</th>'
+        f'<th>涨&gt;5%</th><th>上涨占比</th><th>题材池</th></tr></thead>'
+        f'<tbody>{body}</tbody></table><!-- HOT:END -->')
+    i = h.find("<h2>三、观望")
+    if i < 0:
+        return
+    h = h[:i] + block + "\n" + h[i:]
+    with open(hp, "w", encoding="utf-8") as f:
+        f.write(h)
+
+
 def _ladder_md(ctx: dict) -> list[str]:
     """推送用的梯队精简版：每个可买题材一行（板数构成 + 首封时间 + 开板次数）。"""
     import json as _json
@@ -609,6 +680,11 @@ def print_conclusion(ctx, analysis):
             _inject_ladder_html(ctx)
         except Exception as _e4:  # noqa: BLE001
             log(f"⚠ 梯队区块注入 HTML 失败（{type(_e4).__name__}: {str(_e4)[:60]}）")
+        # ★ 2026-11-05：强势概念（指数维度）—— 补「题材池漏掉普涨型赛道」的盲区
+        try:
+            _inject_hot_html(ctx)
+        except Exception as _e5:  # noqa: BLE001
+            log(f"⚠ 强势概念区块注入失败（{type(_e5).__name__}: {str(_e5)[:60]}）")
         # ★ 2026-10-26 用户要求：**挂单池也用同一张完整表**（题材同时属/来源/舆情/梯队/
         #   阶段/现价/买区/四条硬条件），额外加「挂单价（=买区上沿）」，并按挂单池自身
         #   顺序（止损距离升序）排列。历史上这里是几行简写文字，信息量与推荐表不对等。
@@ -628,6 +704,17 @@ def print_conclusion(ctx, analysis):
         _md = _ladder_md(ctx)
         if _md:
             out.extend(_md)
+            out.append("")
+        # ★ 2026-11-05：强势概念（指数维度）—— 让用户看到"题材池漏了什么"
+        _hot = _hot_concepts(ctx, 8)
+        if _hot:
+            _miss = [h for h in _hot if not h["in_pool"]]
+            out.append(f"**今日强势概念（指数维度）**：Top8 中 **{len(_miss)}/{len(_hot)} 未进题材池**")
+            out.append("")
+            out.extend(
+                f"- {h['name']} {h['avg']:+.2f}%（{h['n']}只 · 涨停{h['limit']} · 涨>5% {h['up5']}）"
+                + ("" if h["in_pool"] else "　⚠ 未进池")
+                for h in _hot)
             out.append("")
     except Exception as _e:  # noqa: BLE001
         log(f"⚠ 梯队摘要生成失败（{type(_e).__name__}: {str(_e)[:60]}）")
