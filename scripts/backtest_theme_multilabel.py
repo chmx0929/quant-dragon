@@ -57,7 +57,17 @@ from quant.backtest import cache as BC         # noqa: E402
 #:   （线上 `quant/screen/levels.STOP_ATR_MULT = 12.0`，属灾难刹车）。
 #:   本脚本产出的历史报告全部按 6.0 计算，**不可与线上/计划书的止损宽度直接比较**。
 #:   未改数值是有意的：改值会静默改写已发布研究的历史数字，须另开一次带 A/B 对照的复跑。
-TP_MULT, STOP_MULT, PER_THEME, MAX_POS, MIN_LIMIT = 6.0, 6.0, 1, 20, 3
+# ★ 2026-11-05 P1-2：原为 `6.0, 6.0, 1, 20, 3`（写死），与线上 STOP=12.0 漂移。
+#   现统一从 config/strategy.py 取；**注意**：本脚本的历史报告是按 STOP=6.0 生成的，
+#   如需复现旧数字，传 --stop-mult 6.0。
+try:
+    from config.strategy import (TP_ATR_MULT as TP_MULT, STOP_ATR_MULT as STOP_MULT,
+                                 PLAN_PER_THEME as PER_THEME, MAX_POS as _MAX_POS,
+                                 MIN_LIMIT_UP as MIN_LIMIT)
+except ImportError:
+    TP_MULT, STOP_MULT, PER_THEME, MAX_POS, MIN_LIMIT = 6.0, 6.0, 1, 20, 3
+else:
+    MAX_POS = _MAX_POS
 
 POOL_LABELS = ("S_single", "M_multi")
 

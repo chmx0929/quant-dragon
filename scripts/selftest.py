@@ -5325,6 +5325,23 @@ def _exec_path_checks() -> None:
     #   + 硬编码买区），结论段打出「首选 瑞芯微 200.00」——数字全是 10-22 09:57 的盘中快照。
     #   同一交付件里「可下单 0 只」与「首选某只」并存 = 比不更新更危险的假信息。
     _dp = (Path(ROOT) / "scripts" / "daily_panorama.py").read_text(encoding="utf-8")
+    # ★★ 2026-11-05 P1-2：策略常量必须单一源（config/strategy.py）
+    #   历史教训：levels.py 是 12.0，3 个回测脚本写死 6.0 ⇒ 报告口径与线上差一倍且无人报警。
+    import config.strategy as _ST
+    from quant.screen.levels import STOP_ATR_MULT as _lv_stop
+    chk("策略常量·levels 与 strategy 的 STOP_ATR_MULT 一致",
+        abs(float(_lv_stop) - float(_ST.STOP_ATR_MULT)) < 1e-9,
+        f"levels={_lv_stop} strategy={_ST.STOP_ATR_MULT}")
+    _hard = []
+    for _f in ("scripts/backtest_theme_geometry.py", "scripts/backtest_theme_multilabel.py",
+               "scripts/backtest_theme_source.py"):
+        _t = (Path(ROOT) / _f).read_text(encoding="utf-8")
+        # 只允许出现在 except ImportError 兜底分支里
+        if "= 6.0, 6.0, 1, 20, 3" in _t and "from config.strategy import" not in _t:
+            _hard.append(_f)
+    chk("策略常量·3 个回测脚本已改为引用单一源（无裸写死）", not _hard, str(_hard))
+    chk("策略常量·strategy 暴露 ENV_POLICY", hasattr(_ST, "ENV_POLICY"))
+
     # ★ 2026-11-05 P1-1：三个生产脚本已从 artifacts/ 迁到 scripts/panorama/
     _pa = (Path(ROOT) / "scripts" / "panorama" / "panorama_analyze.py").read_text(encoding="utf-8")
     _pr = (Path(ROOT) / "scripts" / "panorama" / "panorama_report.py").read_text(encoding="utf-8")

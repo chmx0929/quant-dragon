@@ -1,0 +1,42 @@
+# -*- coding: utf-8 -*-
+"""策略参数单一源 —— 回测 / 线上 / 报告都必须从这里取，不许各自写死。
+
+为什么需要（2026-11-05 审计 P1-2）
+  同一批几何参数散落多处，已经漂移：
+    · 线上 `quant/screen/levels.py` 的 `STOP_ATR_MULT = 12.0`
+    · 但 `backtest_theme_geometry.py` / `_multilabel.py` / `_source.py` 三处
+      仍写死 `TP_MULT, STOP_MULT = 6.0, 6.0`
+  ⇒ 那 3 份回测报告描述的止损宽度是线上的**一半**，数字自洽、无人报警。
+  改一处忘另一处就会让回测与线上分叉，且分叉是静默的。
+
+★ 重要说明：把 STOP 从 6.0 对齐到 12.0 会**改变**上述脚本未来重跑的结果。
+  已归档的那几份报告是按 6.0 生成的，读它们时要记得这一点。
+  如需复现旧数字，显式传 `--stop-mult 6.0`（各脚本均支持覆盖）。
+
+改动纪律
+  新增/调整参数只改这里；改完必须重跑 selftest（其中有"A股策略常量单一源"断言）。
+"""
+from __future__ import annotations
+
+# ---- 交易几何（ATR 倍数）----
+TP_ATR_MULT = 6.0        # 止盈：入场 − / + 6×ATR（低吸路径）
+STOP_ATR_MULT = 12.0     # 止损：灾难刹车（**勿再调窄**，回测证明更窄更差）
+MAX_HOLD_DAYS = 120      # 兜底最长持有（交易日）
+
+# ---- 组合与并发 ----
+PLAN_PER_THEME = 1       # 每题材挂单数（定稿 = 1；每题材 3 只实测 -37.7pp）
+MAX_POS = 20             # 最大并发持仓
+MIN_LIMIT_UP = 3         # 题材进池的最小涨停家数
+
+# ---- 环境档位策略（原住 scripts/build_playbook.py::ENV_POLICY）----
+# tier -> (最多新开笔数, 总仓位上限%)
+ENV_POLICY = {
+    "attack": (20, 100.0),
+    "balance": (14, 70.0),
+    "defend": (10, 50.0),
+}
+
+__all__ = [
+    "TP_ATR_MULT", "STOP_ATR_MULT", "MAX_HOLD_DAYS",
+    "PLAN_PER_THEME", "MAX_POS", "MIN_LIMIT_UP", "ENV_POLICY",
+]

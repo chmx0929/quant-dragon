@@ -275,8 +275,13 @@ class Levels:
 #     持平无止损的回撤保护、只少赚 2.5pp ⇒ **采纳 12×ATR**。
 #   注：这里比的是「止损宽度」这**一维**，不是"找最优几何"——上一段那条否定依然成立。
 TP_MULTS = {"limit_up": (2.5, 6.0), "strong": (6.0, 9.0), "normal": (6.0, 9.0)}
-STOP_ATR_MULT = 12.0      # 低吸路径执行止损：entry_mid − 12×ATR（灾难刹车，勿再调窄）
-MAX_HOLD_DAYS = 120       # 兜底最长持有（交易日）；触及止盈/止损优先
+# ★ 2026-11-05 P1-2：几何参数统一从 config/strategy.py 取，禁止就地写死
+#   （此前 3 个回测脚本写死 6.0，与这里的 12.0 已漂移，导致回测报告口径与线上不符）
+try:
+    from config.strategy import (TP_ATR_MULT, STOP_ATR_MULT, MAX_HOLD_DAYS)  # noqa: F401
+except ImportError:                                  # 独立运行时的兜底
+    STOP_ATR_MULT = 12.0      # 低吸路径执行止损：entry_mid − 12×ATR（灾难刹车，勿再调窄）
+    MAX_HOLD_DAYS = 120
 STRONG_PCT = 5.0          # 涨幅 >= 该值视为强势股
 LIMIT_UP_PCT = 9.8        # 涨停判定
 
