@@ -243,6 +243,171 @@ def in_zone(zone, close):
 
 _TOPS_BEGIN = "<!-- TOPS:BEGIN -->"
 _TOPS_END = "<!-- TOPS:END -->"
+_LADDER_BEGIN = "<!-- LADDER:BEGIN -->"
+_LADDER_END = "<!-- LADDER:END -->"
+
+
+def _ladder_md(ctx: dict) -> list[str]:
+    """推送用的梯队精简版：每个可买题材一行（板数构成 + 首封时间 + 开板次数）。"""
+    import json as _json
+    as_of = str(ctx.get("as_of") or "")
+    lp = os.path.join(ROOT, "data", "limit_up", f"ladder_{as_of}.json")
+    if not os.path.exists(lp):
+        return []
+    try:
+        with open(lp, encoding="utf-8") as f:
+            lad = _json.load(f)
+    except (OSError, ValueError):
+        return []
+    want = []
+    for b in (ctx.get("picks") or []):
+        for part in str(b.get("theme") or "").split("、"):
+            p = part.strip()
+            if p and p not in want:
+                want.append(p)
+    by = {x["theme"]: x for x in (lad.get("ladders") or [])}
+    lines = ["**可买题材 · 涨停梯队**（首封越早越强，开板越多越弱）", ""]
+    n = 0
+    for th in want:
+        x = by.get(th) or next((v for k, v in by.items() if th in k or k in th), None)
+        if not x:
+            lines.append(f"- **{th}**：当日无涨停（梯队为空）")
+            n += 1
+            continue
+        parts = []
+        for r in sorted((x.get("rows") or []),
+                        key=lambda z: (-int(z.get("boards") or 1), str(z.get("first_time") or ""))):
+            parts.append(f"{int(r.get('boards') or 1)}板 {r.get('name')}"
+                         f"（{str(r.get('first_time') or '—')[:5]}·开板{int(r.get('open_times') or 0)}）")
+        lines.append(f"- **{x['theme']}**（涨停 {x.get('limit_count')} · 最高 {x.get('max_boards')} 板 · "
+                     f"{x.get('state')} · 龙头 {x.get('dragon') or '—'}）："
+                     + "；".join(parts or ["—"]))
+        n += 1
+    return lines if n else []
+
+
+def _inject_ladder_html(ctx: dict) -> None:
+    """把**可买题材的涨停梯队构成**注入 HTML 报告。
+    幂等：用 LADDER:BEGIN/END 包裹，重复运行先删旧块。
+    """
+    import json as _json
+    import re as _re
+    hp = os.path.join(ROOT, "reports", "pick-latest.html")
+    if not os.path.exists(hp):
+        return
+    as_of = str(ctx.get("as_of") or "")
+    lp = os.path.join(ROOT, "data", "limit_up", f"ladder_{as_of}.json")
+    if not os.path.exists(lp):
+        return
+    try:
+        with open(lp, encoding="utf-8") as f:
+            lad = _json.load(f)
+    except (OSError, ValueError):
+        return
+    # 可买题材（来自本次选股的推荐）
+    want = []
+    for b in (ctx.get("picks") or []):
+        t = str(b.get("theme") or "")
+        for part in _re.split(r"[、,，]", t):
+            p = part.strip()
+            if p and p not in want:
+                want.append(p)
+    tiers_by_theme = {x["theme"]: x for x in (lad.get("ladders") or [])}
+    blocks = []
+    for th in want:
+        x = tiers_by_theme.get(th)
+        if not x:
+            # 允许子串匹配（题材名常见"物理AI、机器人"这类并列）
+            cand = [v for k, v in tiers_by_theme.items() if th in k or k in th]
+            x = cand[0] if cand else None
+        if not x:
+            continue
+        rows = x.get("rows") or []
+        body = "".join(
+            f"<tr><td class=\"num\">{int(r.get('boards') or 1)}</td>"
+            f"<td><b>{r.get('name')}</b><br><span class=\"mut\">{r.get('ts_code')}</span></td>"
+            f"<td class=\"num\">{float(r.get('amount_yi') or 0):.1f}亿</td>"
+            f"<td class=\"num\">{float(r.get('float_mv_yi') or 0):.0f}亿</td>"
+            f"<td>{r.get('first_time') or '—'}</td>"
+            f"<td class=\"num\">{int(r.get('open_times') or 0)}</td>"
+            f"<td>{'中军' if r.get('is_zhongjun') else ''}</td>"
+            f"<td class=\"mut\">{r.get('reason') or ''}</td></tr>"
+            for r in sorted(rows, key=lambda z: (-int(z.get('boards') or 1),
+                                                 str(z.get('first_time') or "")))
+        )
+        tier_txt = " / ".join(f"{k}板{len(v)}只" for k, v in
+                              sorted((x.get("tiers") or {}).items(), key=lambda kv: -int(kv[0])))
+        blocks.append(
+            f"<h3 style=\"margin:18px 0 6px;font-size:15px\">{x['theme']}"
+            f"<span class=\"mut\" style=\"font-weight:400;font-size:13px\">"
+            f" · 涨停 {x.get('limit_count')} 只 · 最高 {x.get('max_boards')} 板 · "
+            f"{x.get('state')} · 龙头 {x.get('dragon') or '—'}</span></h3>"
+            f"<div class=\"note\">{x.get('desc') or ''}"
+            f"　梯队：{tier_txt or '—'}</div>"
+            f"<table><thead><tr><th>板</th><th>股票</th><th>成交额</th><th>流通市值</th>"
+            f"<th>首封时间</th><th>开板</th><th>中军</th><th>涨停原因</th></tr></thead>"
+            f"<tbody>{body}</tbody></table>")
+    if not blocks:
+        pass
+    # ② 当日**最强梯队**（全部题材，按最高板→涨停家数→评分排序），最多 8 个，
+    #    用于展示"有涨停梯队的题材长什么样"，即使它们当天不可买。
+    shown = {b.split("<h3", 1)[1].split("\">", 1)[1].split("<", 1)[0] for b in blocks} if blocks else set()
+    extra = []
+    for x in sorted((lad.get("ladders") or []),
+                    key=lambda z: (-int(z.get("max_boards") or 0),
+                                   -int(z.get("limit_count") or 0),
+                                   -float(z.get("score") or 0)))[:8]:
+        if x.get("theme") in shown:
+            continue
+        rows = x.get("rows") or []
+        body = "".join(
+            f"<tr><td class=\"num\">{int(r.get('boards') or 1)}</td>"
+            f"<td><b>{r.get('name')}</b><br><span class=\"mut\">{r.get('ts_code')}</span></td>"
+            f"<td class=\"num\">{float(r.get('amount_yi') or 0):.1f}亿</td>"
+            f"<td>{r.get('first_time') or '—'}</td>"
+            f"<td class=\"num\">{int(r.get('open_times') or 0)}</td>"
+            f"<td class=\"mut\">{r.get('reason') or ''}</td></tr>"
+            for r in sorted(rows, key=lambda z: (-int(z.get('boards') or 1),
+                                                 str(z.get('first_time') or "")))
+        )
+        tier_txt = " / ".join(f"{k}板{len(v)}只" for k, v in
+                              sorted((x.get("tiers") or {}).items(), key=lambda kv: -int(kv[0])))
+        extra.append(
+            f"<h3 style=\"margin:16px 0 6px;font-size:14px\">{x['theme']}"
+            f"<span class=\"mut\" style=\"font-weight:400;font-size:12px\">"
+            f" · 涨停 {x.get('limit_count')} 只 · 最高 {x.get('max_boards')} 板 · "
+            f"{x.get('state')} · 龙头 {x.get('dragon') or '—'}</span></h3>"
+            f"<div class=\"note\">{x.get('desc') or ''}　梯队：{tier_txt or '—'}</div>"
+            f"<table><thead><tr><th>板</th><th>股票</th><th>成交额</th>"
+            f"<th>首封时间</th><th>开板</th><th>涨停原因</th></tr></thead>"
+            f"<tbody>{body}</tbody></table>")
+    if not blocks and not extra:
+        return
+    block = f"{_LADDER_BEGIN}"
+    if blocks:
+        block += (f"<h2>★ 可买题材 · 涨停梯队构成（{as_of}）</h2>"
+                  f"<div class=\"note\">按板数降序；「首封时间」越早越强，「开板次数」越多越弱。</div>"
+                  + "".join(blocks))
+    if extra:
+        block += (f"<h2>★ 当日最强梯队 · 全部题材 Top 8（{as_of}）</h2>"
+                  f"<div class=\"note\">按「最高板 → 涨停家数 → 梯队评分」排序；"
+                  f"含**当天不可买**的题材，仅用于看梯队结构与市场高度。</div>"
+                  + "".join(extra))
+    block += f"{_LADDER_END}"
+    try:
+        with open(hp, encoding="utf-8") as f:
+            h = f.read()
+    except OSError:
+        return
+    h = _re.sub(_LADDER_BEGIN + r".*?" + _LADDER_END, "", h, flags=_re.S)
+    anchor = "<h2>三、观望"
+    i = h.find(anchor)
+    if i < 0:
+        return
+    h = h[:i] + block + "\n" + h[i:]
+    with open(hp, "w", encoding="utf-8") as f:
+        f.write(h)
+
 
 
 def _inject_tops_html(tops: list, ctx: dict) -> None:
@@ -381,6 +546,11 @@ def print_conclusion(ctx, analysis):
             _inject_tops_html(list(getattr(_PT2, "_TOPS", []) or []), ctx)
         except Exception as _e3:  # noqa: BLE001
             log(f"⚠ 首选区块注入 HTML 失败（{type(_e3).__name__}: {str(_e3)[:60]}）")
+        # ★ 2026-11-05（用户要求）：可买题材的涨停梯队构成（几板/每板有谁/封板时间/中军）
+        try:
+            _inject_ladder_html(ctx)
+        except Exception as _e4:  # noqa: BLE001
+            log(f"⚠ 梯队区块注入 HTML 失败（{type(_e4).__name__}: {str(_e4)[:60]}）")
         # ★ 2026-10-26 用户要求：**挂单池也用同一张完整表**（题材同时属/来源/舆情/梯队/
         #   阶段/现价/买区/四条硬条件），额外加「挂单价（=买区上沿）」，并按挂单池自身
         #   顺序（止损距离升序）排列。历史上这里是几行简写文字，信息量与推荐表不对等。
@@ -394,6 +564,15 @@ def print_conclusion(ctx, analysis):
         log(f"⚠ 推荐总表渲染失败（{type(e).__name__}: {str(e)[:80]}）")
         out.append(f"> ⚠ 推荐总表渲染失败（{type(e).__name__}），请查 stderr 日志")
     out.append("")
+    # ★ 2026-11-05（用户要求）：推送里也展示「可买题材的涨停梯队构成」。
+    #   原推送只有"涨停家数/最高板"两个数字，看不出梯队长什么样（几板、谁先封、开板几次）。
+    try:
+        _md = _ladder_md(ctx)
+        if _md:
+            out.extend(_md)
+            out.append("")
+    except Exception as _e:  # noqa: BLE001
+        log(f"⚠ 梯队摘要生成失败（{type(_e).__name__}: {str(_e)[:60]}）")
     # ★ 2026-11-03：缺数据 vs 不达标要分开说。回测归因显示「财务数据缺失」那批
     #   胜率仅 45.5%、单笔 +1.0%（全样本最差）——说明这是取数缺口，不是选股结论。
     if miss_only:
