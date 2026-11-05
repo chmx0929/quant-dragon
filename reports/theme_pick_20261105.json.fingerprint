@@ -1,0 +1,21 @@
+{
+  "label": "theme_pick",
+  "artifact": "theme_pick_20261105.json",
+  "sha1": "5b9bacd31b1b6fee98b3664ae4e6886c55f91eb7",
+  "bytes": 153529,
+  "written_at": "2026-11-05T14:32:22",
+  "first_written_at": "2026-11-05T09:41:17",
+  "restatements": 6,
+  "extra": {
+    "params": {
+      "stop_atr_mult": 12.0,
+      "max_risk_pct": 75.0,
+      "min_reward_pct": 10.0,
+      "per_theme": 1,
+      "max_themes_per_pick": 12,
+      "strict_universe": true,
+      "moment": "intraday",
+      "overlay": true
+    }
+  }
+}

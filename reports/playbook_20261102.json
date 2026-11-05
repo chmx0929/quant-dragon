@@ -3,8 +3,8 @@
   "capital": 0.0,
   "gate": {
     "tier": "defend",
-    "max_pos": 10,
-    "cap_pct": 50.0,
+    "max_pos": 20,
+    "cap_pct": 100.0,
     "checks": [
       {
         "name": "指数环境缺失/过旧",
@@ -32,6 +32,7 @@
         "detail": "最高 6 板"
       }
     ],
+    "tier_applied": false,
     "env_missing": false,
     "env": {
       "date": "20261102",
@@ -4260,8 +4261,8 @@
   "budget": {
     "per_pos_cap_pct": 5.0,
     "n_candidates": 4,
-    "max_pos": 10,
-    "cap_pct": 50.0,
+    "max_pos": 20,
+    "cap_pct": 100.0,
     "over_max_pos": false,
     "keep_n": 4,
     "drop_n": 0,
@@ -4277,11 +4278,11 @@
     "over_cap_pct": false,
     "capital_considered": false
   },
-  "input_fingerprint": "e52c48a0bdaeaf41838b7883e26bb98432a033e7",
+  "input_fingerprint": "48257767b98f908a7cae75446472de6cd6dd0285",
   "input_sources": {
     "ladder": "1bacd1cbcf55",
     "theme_pick": "6a346cb1fcd2",
-    "news": "cc4a587374c7",
+    "news": "f6ec309aee2f",
     "member_snapshot": "4de2e355e12a"
   },
   "input_knobs": {
@@ -4295,6 +4296,6 @@
     "risk_per_trade_pct": 1.0
   },
   "delivered_at": "2026-11-02T21:40:29",
-  "restatements": 0,
-  "generated_at": "2026-11-02T21:40:29"
+  "restatements": 1,
+  "generated_at": "2026-11-02T23:41:47"
 }

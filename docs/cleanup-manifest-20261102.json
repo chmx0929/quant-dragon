@@ -1,0 +1,110 @@
+{
+ "generated_at": "2026-11-02 21:53:25",
+ "groups": [
+  {
+   "group": "A. __pycache__ /*.pyc 字节码",
+   "count": 76,
+   "bytes": 1665960,
+   "sample": [
+    "scripts/__pycache__/check_data.cpython-313.pyc",
+    "scripts/__pycache__/check_freshness.cpython-313.pyc",
+    "scripts/__pycache__/cont_rate.cpython-313.pyc",
+    "scripts/__pycache__/daily_guard.cpython-313.pyc",
+    "scripts/__pycache__/daily_panorama.cpython-313.pyc",
+    "scripts/__pycache__/dynamic_position.cpython-313.pyc",
+    "scripts/__pycache__/gen_scripts_index.cpython-313.pyc",
+    "scripts/__pycache__/harvest_ths_labels.cpython-313.pyc"
+   ]
+  },
+  {
+   "group": "B. artifacts 一次性探针脚本",
+   "count": 82,
+   "bytes": 401351,
+   "sample": [
+    "artifacts/ab_stage_ths.py",
+    "artifacts/audit_online_live.py",
+    "artifacts/audit_online_params.py",
+    "artifacts/backtest_oversold_bounce.py",
+    "artifacts/buyzone_30min_study.py",
+    "artifacts/check_panorama_table.py",
+    "artifacts/data_inventory.py",
+    "artifacts/fetch_alt_data.py"
+   ]
+  },
+  {
+   "group": "C. artifacts 运行日志 / stderr 转储",
+   "count": 16,
+   "bytes": 421711,
+   "sample": [
+    "artifacts/run_20261102_2139.err",
+    "artifacts/automation/gate_20261029_index.log",
+    "artifacts/automation/gate_20261029_selftest.log",
+    "artifacts/automation/gate_20261029_selftest2.log",
+    "artifacts/automation/gate_20261029_smoke.log",
+    "artifacts/automation/gate_index.log",
+    "artifacts/automation/gate_selftest.log",
+    "artifacts/automation/gate_selftest2.log"
+   ]
+  },
+  {
+   "group": "D. artifacts 校验截图",
+   "count": 13,
+   "bytes": 1756662,
+   "sample": [
+    "artifacts/d22.png",
+    "artifacts/inv.png",
+    "artifacts/inv2.png",
+    "artifacts/inv2a.png",
+    "artifacts/inv3.png",
+    "artifacts/inv3a.png",
+    "artifacts/inv4.png",
+    "artifacts/lg.png"
+   ]
+  },
+  {
+   "group": "E. logs/ 超 7 天运行日志",
+   "count": 73,
+   "bytes": 1529116,
+   "sample": [
+    "logs/ab_fine.log",
+    "logs/ab_fine2.log",
+    "logs/ab_fine3.log",
+    "logs/bt_industry.log",
+    "logs/bt_industry2.log",
+    "logs/bt_md10.log",
+    "logs/bt_md2.log",
+    "logs/bt_multidim.log"
+   ]
+  },
+  {
+   "group": "F. data/daily 超 7 天未使用的按需缓存",
+   "count": 750,
+   "bytes": 18973179,
+   "sample": [
+    "data/daily/000006_SZ.json",
+    "data/daily/000009_SZ.json",
+    "data/daily/000011_SZ.json",
+    "data/daily/000012_SZ.json",
+    "data/daily/000014_SZ.json",
+    "data/daily/000026_SZ.json",
+    "data/daily/000029_SZ.json",
+    "data/daily/000030_SZ.json"
+   ]
+  },
+  {
+   "group": "G. data/news/backfill 历史回补消息（可重跑 backfill_news.py 重建）",
+   "count": 617,
+   "bytes": 427048188,
+   "sample": [
+    "news_2024-03-19.jsonl",
+    "news_2024-03-20.jsonl",
+    "news_2024-03-21.jsonl",
+    "news_2024-03-22.jsonl",
+    "news_2024-03-25.jsonl",
+    "news_2024-03-26.jsonl",
+    "news_2024-03-27.jsonl",
+    "news_2024-03-28.jsonl"
+   ]
+  }
+ ]
+}
