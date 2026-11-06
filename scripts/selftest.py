@@ -5345,6 +5345,15 @@ def _exec_path_checks() -> None:
     # ★ 2026-11-05 P1-1：三个生产脚本已从 artifacts/ 迁到 scripts/panorama/
     _pa = (Path(ROOT) / "scripts" / "panorama" / "panorama_analyze.py").read_text(encoding="utf-8")
     _pr = (Path(ROOT) / "scripts" / "panorama" / "panorama_report.py").read_text(encoding="utf-8")
+    # ★★ 2026-11-06：panorama 报告的「最终结论」必须与挂单池同源
+    #   历史 bug：报告用四条件自选一只当「最终结论：首选 X」，与 pick-latest 的
+    #   「今日推荐（挂单池）」打架 ⇒ 用户反复问「首选怎么不在推荐里」。
+    chk("panorama_report 有 _orders_block（挂单池主结论）",
+        "def _orders_block(" in _pr)
+    chk("panorama_report 四条件结论已降级为附注",
+        "附：四条件全过的标的（仅供研究，不是买入推荐）" in _pr)
+    chk("panorama_report 有排除原因说明 _exclusion_reason",
+        "def _exclusion_reason(" in _pr)
     chk("结论层：选股 0 只必须丢弃 analysis（防陈旧标的冒充本次结论）",
         'if not (ctx.get("picks") or []):' in _dp and "analysis = []" in _dp)
     chk("panorama_analyze：内置快照仅限完全没有 context.json 时启用",

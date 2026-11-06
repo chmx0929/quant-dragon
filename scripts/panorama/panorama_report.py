@@ -655,7 +655,95 @@ def decide(stocks):
     return (passed[0][0] if passed else None), "".join(rows), len(passed)
 
 
+def _orders_block():
+    """读挂单池（action.orders.rows）→ 渲染报告主结论。读不到则返回空串。
+
+    ★ 2026-11-06（用户反馈「又是首选不在推荐里」）：报告原先用四条件自选一只当「最终结论」，
+      与 pick-latest 的「今日推荐（挂单池）」是两套逻辑，必然打架。
+      这里统一以**挂单池**为准，四条件降级为附注。
+    """
+    try:
+        with open(os.path.join(DIR, "context.json"), encoding="utf-8") as fh:
+            ctx = json.load(fh) or {}
+        pj = str(ctx.get("pick_json") or "")
+        if not pj:
+            return ""
+        path = pj if os.path.isabs(pj) else os.path.join(ROOT, pj)
+        with open(path, encoding="utf-8") as fh:
+            d = json.load(fh) or {}
+        rows = (((d.get("action") or {}).get("orders") or {}).get("rows") or [])
+    except (OSError, ValueError):
+        return ""
+    if not rows:
+        return ""
+    trs = "".join(
+        f'<tr><td><b>{i}. {r.get("name")}</b><br><span class="mut">{r.get("ts_code")}</span></td>'
+        f'<td>{r.get("theme") or "—"}</td>'
+        f'<td class="num">{n(r.get("buy_low"))} ~ {n(r.get("buy_high"))}</td>'
+        f'<td class="num">{n(r.get("stop_loss"))}</td>'
+        f'<td class="num">{n(r.get("take_profit_1"))}</td></tr>'
+        for i, r in enumerate(rows, 1))
+    return f"""
+<div class="stock" style="border-color:#2f6b4f;background:linear-gradient(180deg,#0f2a20 0%,#141a20 100%)">
+<h3 style="color:#fff">今日推荐（挂单池 {len(rows)} 只 · 每题材 1 只 · 开盘价买入）</h3>
+<div class="note ok" style="margin-top:10px">
+<b>这是回测验证过的口径</b>（每题材 1 只：全窗口 +81.89%、样本外 +15.91%、回撤 25.08%）。
+下一节「可下单」清单<b>未按题材去重</b>（同题材最多 3 只，实测全窗口 +44.19%、样本外 +5.23%）
+⇒ <b>不要全买</b>。
+</div>
+<table><thead><tr><th>推荐</th><th>题材</th><th>买区</th><th>系统止损</th><th>止盈</th></tr></thead>
+<tbody>{trs}</tbody></table>
+</div>
+"""
+
+
 def sec_decision(best, table, n_pass, stocks):
+    _ob = _orders_block()
+    _body = _sec_decision_body(best, table, n_pass, stocks)
+    if _ob:
+        # ★ 有挂单池 ⇒ 以挂单池为主结论，四条件结论降级为附注
+        _body = _body.replace("最终结论：首选 ", "附：四条件全过的标的（仅供研究，不是买入推荐）—— ")
+        # ★ 2026-11-06：用户反复问「四条件全过的为什么没买」——
+        #   最常见原因是**同题材已有别的票被选中**（每题材只买 1 只）。
+        #   把原因直接写出来，避免再被当成 bug。
+        _why = _exclusion_reason(best)
+        if _why:
+            _body = (_body.replace('<div class="note ok" style="margin-top:10px">',
+                                   f'<div class="note" style="margin-top:10px"><b>为什么没进「今日推荐」</b>：{_why}<br>'
+                                   '<span class="mut">以下是它的四条件明细，仅供研究参考。</span></div>'
+                                   '<div class="note ok" style="margin-top:10px">', 1))
+        return _ob + _body
+    return _body
+
+
+def _exclusion_reason(best) -> str:
+    """说明「四条件全过但没进挂单池」的原因（同题材已选 / 未过 feasible / 为空）。"""
+    try:
+        with open(os.path.join(DIR, "context.json"), encoding="utf-8") as fh:
+            ctx = json.load(fh) or {}
+        pj = str(ctx.get("pick_json") or "")
+        path = pj if os.path.isabs(pj) else os.path.join(ROOT, pj)
+        with open(path, encoding="utf-8") as fh:
+            d = json.load(fh) or {}
+        rows = (((d.get("action") or {}).get("orders") or {}).get("rows") or [])
+    except (OSError, ValueError, TypeError):
+        return ""
+    if not rows or not isinstance(best, dict):
+        return ""
+    code = str(best.get("ts_code") or "")
+    if any(str(r.get("ts_code")) == code for r in rows):
+        return ""
+    th = str((best.get("pick") or {}).get("theme") or "")
+    same = [r for r in rows if str(r.get("theme")) == th]
+    if same:
+        return (f"同题材「{th}」已选中 <b>{same[0].get('name')}</b>；"
+                f"系统**每题材只买 1 只**（多买同题材实测全窗口 −37.7pp）。")
+    if th:
+        return f"该题材未进入挂单池（可能被可行域/风险预算过滤）。"
+    return ""
+
+
+def _sec_decision_body(best, table, n_pass, stocks):
     if best is None:
         # ★ 2026-11-03（口径统一，方案 B）：四条件是**参考列**，不是入选闸门。
         #   旧文案「没有标的同时满足四项硬条件 ⇒ 不建议下单」与名单自相矛盾
