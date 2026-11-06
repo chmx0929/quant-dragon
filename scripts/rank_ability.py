@@ -101,6 +101,25 @@ def main() -> int:
         st = float(o.get("stop") or 0)
         return (bh - st) / bh if bh > 0 else 9.9
 
+    # ---- 组合键：先做**当日池内横截面分位**标准化（0~1，越小越好），再加权 ----
+    #   为什么必须横截面标准化：距 MA20 是绝对百分数，不同日子全池的分布不同，
+    #   直接相加会让"波动大的日子"主导排序。
+    def _pctrank(vals: list[float]) -> list[float]:
+        n = len(vals)
+        order = sorted(range(n), key=lambda i: vals[i])
+        r = [0.0] * n
+        for pos, i in enumerate(order):
+            r[i] = pos / (n - 1) if n > 1 else 0.5
+        return r
+
+    def _combo(rows: list[dict], feats: list[str]) -> list[dict]:
+        """按多个特征的分位均值排序（分位越小越靠前）。feats 里每项为 (取值函数)。"""
+        cols = [[fn(r) for r in rows] for fn in feats]
+        rks = [_pctrank(c) for c in cols]
+        for i, r in enumerate(rows):
+            r["_combo"] = sum(rk[i] for rk in rks) / len(rks)
+        return sorted(rows, key=lambda r: r["_combo"])
+
     KEYS_SORT = {
         "stop_dist":   lambda o: _stop_dist(o),        # 系统定稿：止损距离升序
         "pct_asc":     lambda o: float(o.get("f_pct") or 0),        # 当日涨幅最低优先（更极端低吸）
@@ -117,7 +136,24 @@ def main() -> int:
 
     _EQ: list[float] = []
     results: dict[str, dict] = {}
-    _all = list(KEYS_SORT) + ["rand"]
+    # ---- 组合键定义：每个 = 若干特征的分位均值 ----
+    COMBO = {
+        # 贴均线 + 成交额大（两个都有独立正 IC，方向不同）
+        "c_ma20_amt": [lambda r: abs(float(r.get("f_ma20") or 0)),
+                       lambda r: -float(r.get("f_amt") or 0)],
+        # 贴均线 + 放量（放量在开盘口径下第 1 名最好之一）
+        "c_ma20_vol": [lambda r: abs(float(r.get("f_ma20") or 0)),
+                       lambda r: -float(r.get("f_vr") or 0)],
+        # 贴均线 + 当日涨幅温和（既非追涨也非杀跌）
+        "c_ma20_pct": [lambda r: abs(float(r.get("f_ma20") or 0)),
+                       lambda r: abs(float(r.get("f_pct") or 0))],
+        # 三合一
+        "c_all3": [lambda r: abs(float(r.get("f_ma20") or 0)),
+                   lambda r: -float(r.get("f_amt") or 0),
+                   lambda r: -float(r.get("f_vr") or 0)],
+    }
+
+    _all = list(KEYS_SORT) + list(COMBO) + ["rand"]
     for name in _all:
         results[name] = {"ics": [], "by_rank": {}}
 
@@ -174,8 +210,13 @@ def main() -> int:
             continue
         _EQ.append(statistics.fmean(r["fwd"] for r in rows))
 
-        for name, fn in list(KEYS_SORT.items()) + [("rand", None)]:
-            ordered = sorted(rows, key=(fn if fn else (lambda o: rng.random())))
+        for name in _all:
+            if name in KEYS_SORT:
+                ordered = sorted(rows, key=KEYS_SORT[name])
+            elif name in COMBO:
+                ordered = _combo(list(rows), COMBO[name])
+            else:
+                ordered = sorted(rows, key=lambda o: rng.random())
             fwds = [r["fwd"] for r in ordered]
             rks = list(range(1, len(ordered) + 1))
             ic = _spearman(rks, fwds)
@@ -184,6 +225,11 @@ def main() -> int:
             for rk, f in zip(rks, fwds):
                 b = min(rk, 4)                     # 名次 4 及以上并为一组
                 results[name]["by_rank"].setdefault(b, []).append(f)
+            # ★ topN：当日前 N 只等权买入的收益
+            for N in (1, 2, 3):
+                if len(fwds) >= N:
+                    results[name].setdefault("topN", {}).setdefault(N, []).append(
+                        statistics.fmean(fwds[:N]))
 
     print(f"\n{'排序键':12s}{'日度IC均值':>10s}{'IC<0 占比':>10s}{'样本日':>7s}")
     print("-" * 42)
@@ -203,6 +249,18 @@ def main() -> int:
         _se = _sd / (len(_EQ) ** 0.5) if len(_EQ) > 1 else 0.0
         _wr = sum(1 for x in _EQ if x > 0) / len(_EQ) * 100
         print(f"\n池内等权（全部买）    {_m:>+8.2f}%  SE {_se:.2f}  胜率 {_wr:.1f}%  n={len(_EQ)}")
+
+    print(f"\n{'排序键（按开盘价买前N只）':22s}{'买1只':>10s}{'买2只':>10s}{'买3只':>10s}")
+    print("-" * 54)
+    for name in _all:
+        tn = (results[name].get("topN") or {})
+        if not tn:
+            continue
+        cells = []
+        for N in (1, 2, 3):
+            v = tn.get(N) or []
+            cells.append(f"{statistics.fmean(v)*100:>+9.2f}%" if v else f"{'—':>10s}")
+        print(f"{name:22s}" + "".join(cells))
 
     print(f"\n{'排序键':12s}" + "".join(f"{'第'+str(i)+'名':>12s}" for i in (1, 2, 3, 4)) + f"{'1-4差值':>10s}")
     print("-" * 68)
