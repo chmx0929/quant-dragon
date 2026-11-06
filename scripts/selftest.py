@@ -5351,6 +5351,15 @@ def _exec_path_checks() -> None:
     chk("pick.py stdout 已改「可下单候选」", "可下单候选 {len(buy)} 只" in _pk)
     chk("全仓无「可下单推荐」残留（HTML 模板+stdout）", "可下单推荐（" not in _pk)
 
+    # ★★ 2026-11-06：推荐块注入**不得依赖固定标题字面量**
+    #   回归：把「一、可下单推荐」改名成「一、可下单候选」后，注入代码 find() 返回 -1
+    #   就静默 return ⇒ 报告里「今日推荐」整块消失，只剩警告里那句"看顶部今日推荐"。
+    _dp = (Path(ROOT) / "scripts" / "daily_panorama.py").read_text(encoding="utf-8")
+    chk("推荐块注入用前缀正则定位（非固定标题）",
+        're.search(r"<h2>\\s*一、可下单"' in _dp)
+    chk("推荐块注入无静默 return（找不到也要贴到 body）",
+        'i = _m.start() if _m else h.find("<body>")' in _dp)
+
     # ★ 2026-11-05 P1-1：三个生产脚本已从 artifacts/ 迁到 scripts/panorama/
     _pa = (Path(ROOT) / "scripts" / "panorama" / "panorama_analyze.py").read_text(encoding="utf-8")
     _pr = (Path(ROOT) / "scripts" / "panorama" / "panorama_report.py").read_text(encoding="utf-8")

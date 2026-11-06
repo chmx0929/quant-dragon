@@ -750,9 +750,14 @@ def _inject_orders_html(ctx: dict) -> None:
     else:
         block = (f'{_TOPS_BEGIN}<h2>★ 今日推荐</h2>'
                  f'<div class="note bad"><b>今日无可下单标的（0 只）—— 不买。</b></div>{_TOPS_END}')
-    i = h.find("<h2>一、可下单推荐")
+    # ★★ 2026-11-06 修回归：原先按固定标题 `<h2>一、可下单推荐` 定位，
+    #   而当天该标题已改为「一、可下单候选」⇒ find 返回 -1 ⇒ **静默 return**，
+    #   报告里「今日推荐」整块消失（只剩警告里那句"看顶部今日推荐"在自说自话）。
+    #   现改为按前缀正则定位，并保留两级兜底：第一个 <h2>；再不行就贴到 body 后。
+    _m = _re.search(r"<h2>\s*一、可下单", h) or _re.search(r"<h2>", h)
+    i = _m.start() if _m else h.find("<body>")
     if i < 0:
-        return
+        i = 0
     h = h[:i] + block + "\n" + h[i:]
     with open(hp, "w", encoding="utf-8") as f:
         f.write(h)
