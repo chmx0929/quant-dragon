@@ -877,11 +877,11 @@ def print_conclusion(ctx, analysis):
             log(f"⚠ 降级横幅注入失败（{type(_e7).__name__}）")
         # ★ 2026-10-26 用户要求：**挂单池也用同一张完整表**（题材同时属/来源/舆情/梯队/
         #   阶段/现价/买区/四条硬条件），额外加「挂单价（=买区上沿）」，并按挂单池自身
-        #   顺序（止损距离升序）排列。历史上这里是几行简写文字，信息量与推荐表不对等。
+        #   顺序（2026-11-06 起 = 距 MA20 升序；旧为止损距离升序）排列。
         _n_ord = int(ctx.get("n_orders") or 0)
         if _n_ord:
             out.append("")
-            out.append(f"**挂单池（可执行清单 · {_n_ord} 只 · 按止损距离升序）**")
+            out.append(f"**挂单池（可执行清单 · {_n_ord} 只 · 按距 MA20 升序）**")
             out.append("")
             out.append(_render_pick_table(_pk_path, _an_path, None, mode="orders"))
     except Exception as e:  # noqa: BLE001

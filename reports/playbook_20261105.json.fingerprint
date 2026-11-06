@@ -1,0 +1,16 @@
+{
+  "label": "playbook",
+  "artifact": "playbook_20261105.json",
+  "sha1": "587f8f196c0dcace042b1827d33182e34563027b",
+  "bytes": 146988,
+  "written_at": "2026-11-06T10:22:04",
+  "first_written_at": "2026-11-05T17:37:25",
+  "restatements": 1,
+  "extra": {
+    "params": {
+      "risk_per_trade_pct": 1.0,
+      "plan_per_theme": 1,
+      "tier_policy_backtested": false
+    }
+  }
+}

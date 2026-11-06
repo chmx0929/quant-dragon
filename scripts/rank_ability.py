@@ -68,10 +68,13 @@ def _spearman(xs: list[float], ys: list[float]) -> float | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--start", default="20240102")
+    ap.add_argument("--start", default=None, help="默认取本地行情缓存首日")
     ap.add_argument("--end", default=None)
     a = ap.parse_args()
     end, _ = B.resolve_trade_date(a.end)
+    if not a.start:
+        _c = sorted(B.CACHE_DIR.glob("marketx_*.pkl"))
+        a.start = _c[-1].stem.split("_")[1] if _c else "20240102"
     pro = B.TX._pro()
     cal = pro.trade_cal(exchange="SSE", start_date=a.start, end_date=end)
     days = sorted(str(d) for d in cal[cal["is_open"] == 1]["cal_date"])

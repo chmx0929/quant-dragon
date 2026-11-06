@@ -28,6 +28,16 @@ PLAN_PER_THEME = 1       # 每题材挂单数（定稿 = 1；每题材 3 只实�
 MAX_POS = 20             # 最大并发持仓
 MIN_LIMIT_UP = 3         # 题材进池的最小涨停家数
 
+# ---- 挂单池排序口径 ----
+# ★★ 2026-11-06 变更：由 "stop_dist"（止损距离升序）改为 "ma20_dist"（距 MA20 升序）。
+#   依据 scripts/rank_ability.py（585 天全窗口 + 273 天样本外，12 个排序键对比）：
+#     · 现行 stop_dist 样本外第 1 名 **-0.92%**，是 12 个键里最差的（低于随机 +0.82%）
+#     · ma20_dist 全窗口 +2.54% / 样本外 +1.68%，vs 现行 +2.60pp（1.7σ）
+#     · 注意：1.7σ **未达显著**（项目纪律 <2σ 视为不可分辨）⇒ 属方向性修正，
+#       不要据此认为"排第一的就会涨"。
+#   可选值：ma20_dist | stop_dist | amt_desc | pct_desc
+POOL_SORT = "ma20_dist"
+
 # ---- 环境档位策略（原住 scripts/build_playbook.py::ENV_POLICY）----
 # tier -> (最多新开笔数, 总仓位上限%)
 ENV_POLICY = {
@@ -38,5 +48,5 @@ ENV_POLICY = {
 
 __all__ = [
     "TP_ATR_MULT", "STOP_ATR_MULT", "MAX_HOLD_DAYS",
-    "PLAN_PER_THEME", "MAX_POS", "MIN_LIMIT_UP", "ENV_POLICY",
+    "PLAN_PER_THEME", "MAX_POS", "MIN_LIMIT_UP", "ENV_POLICY", "POOL_SORT",
 ]

@@ -528,7 +528,7 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
         rows, _st, _best, _bd = build_rows(pick, analysis, ladder,
                                            only_orders=True, with_price=True)
         return "\n".join([ORDER_HEADER, divider_for(ORDER_HEADER)] + rows
-                         + ["", "> 挂单池按「止损距离升序」排列（＝同样 1% 账户风险能放下更大仓位，"
+                         + ["", "> 挂单池按「距 MA20 升序」排列（2026-11-06 起；旧为止损距离升序，"
                             "是资金效率排序，不是收益预测）；挂单价 = 买区上沿。"])
     rows, stat, best, best_detail = build_rows(pick, analysis, ladder)
     # ⊘ **已废止（2026-11-05 取消首选展示）** —— 保留此段仅为记录 11-03 的口径演变。

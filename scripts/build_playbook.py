@@ -305,6 +305,29 @@ def _is_low_absorb(p: dict) -> bool:
 
 
 # ============================================================ 执行清单
+def _pool_sort_key(x: dict):
+    """挂单池排序键 —— 口径由 `config.strategy.POOL_SORT` 决定。
+
+    ★★ 2026-11-06 变更（原为 `(risk_pct, ts_code)`）：
+      实测「止损距离升序」在样本外排名第 1 的票 **-0.92%**，是 12 个候选键里最差的
+      （低于随机排序 +0.82%）。改为「距 MA20 升序」：全窗口 +2.54% / 样本外 +1.68%。
+      ⚠ 改善仅 1.7σ（项目纪律 <2σ 视为不可分辨），属**方向性修正**，
+        不要读成"排第一的就会涨"。
+    """
+    try:
+        from config.strategy import POOL_SORT as _MODE
+    except ImportError:
+        _MODE = "stop_dist"
+    cm = x.get("cand_metrics") or {}
+    if _MODE == "ma20_dist":
+        return (abs(float(cm.get("dist_ma20_pct") or 99.0)), str(x.get("ts_code")))
+    if _MODE == "amt_desc":
+        return (-float(cm.get("amount_yi") or 0), str(x.get("ts_code")))
+    if _MODE == "pct_desc":
+        return (-float(cm.get("pct_chg") or 0), str(x.get("ts_code")))
+    return (float(x.get("risk_pct") or 0), str(x.get("ts_code")))     # stop_dist（旧口径）
+
+
 def build_orders(pick: dict, env_info: dict, capital: float,
                  per_theme: int = DEFAULT_PLAN_PER_THEME,
                  include_strong: bool = False) -> dict:
@@ -538,14 +561,15 @@ def build_orders(pick: dict, env_info: dict, capital: float,
         t["n_pool"] = pool_by_theme.get(t["theme"], 0)
         t["n_selected"] = len(sel_by_theme.get(t["theme"], []))
         t["selected_codes"] = sel_by_theme.get(t["theme"], [])
-    # 排序：**止损距离升序**（＝同样 1% 账户风险能放下更大的仓位），同值按代码升序。
+    # 排序：**按 config.strategy.POOL_SORT 决定**，2026-11-06 起 = 距 MA20 升序
+    #   （旧口径为「止损距离升序」，实测样本外第 1 名 −0.92%、12 个键里最差，故弃用）。
     # ★ 这是**资金效率**的排序，不是收益预测 —— 不要读成"排名越前越会涨"。
     # ★★ 2026-10-26 撤销「多题材优先」：统计证据（README §25.10，646 信号日 / 4 万样本）
     #   显示「恰好 2 个题材」的 5 日均值 −0.05%，比单题材 +0.11% 还低，
     #   t=−1.45 不显著；只有 ≥3 个在 5 日显著（t=+3.48）但 10/20 日衰减。
     #   ⇒ 不足以作为排序第一优先级，回到纯止损距离。
     #   `theme_hits` 仍保留在产物里**仅供展示**（报告打 ×N 标记），不参与排序。
-    rows.sort(key=lambda x: (x["risk_pct"], x["ts_code"]))
+    rows.sort(key=_pool_sort_key)
     # ★★ 2026-10-26 修：「一股多题材」下，同一只票可能**经题材 A 入选、又在题材 B 落选**
     #   ⇒ `dropped` 与 `rows` 出现交集，违反 smoke 的「被丢弃的票不得同时出现在订单里」。
     #   per_theme 由 1 改 2 后入选面变宽，这个交集才首次暴露出来（此前 1 只/题材很少撞上）。
@@ -1091,7 +1115,7 @@ def render(d: dict) -> str:
 
     if over_pos:
         budget_note = (f'<br>★ 并发上限 <b>{b["max_pos"]}</b> 笔，清单 <b>{b["n_candidates"]}</b> 只'
-                       f'→ 超 <b>{b["drop_n"]}</b> 只。按止损距离升序'
+                       f'→ 超 <b>{b["drop_n"]}</b> 只。按距 MA20 升序'
                        f'（＝同样 1% 账户风险能放下更大仓位）取前 <b>{b["keep_n"]}</b> 只，'
                        f'其余在表中标「超并发上限·放弃」。')
     else:
