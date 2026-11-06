@@ -5342,6 +5342,15 @@ def _exec_path_checks() -> None:
     chk("策略常量·3 个回测脚本已改为引用单一源（无裸写死）", not _hard, str(_hard))
     chk("策略常量·strategy 暴露 ENV_POLICY", hasattr(_ST, "ENV_POLICY"))
 
+    # ★★ 2026-11-06：可下单清单必须被**处处**标为「候选池，不是买入清单」
+    #   历史 bug：11-05 只改了推送 MD 一处，HTML 模板与 pick.py stdout 漏改，
+    #   定时任务照样把 12 只可下单当"推荐"展示 ⇒ 用户以为代码没同步。
+    _pk = (Path(ROOT) / "engine" / "pick.py").read_text(encoding="utf-8")
+    chk("HTML 可下单区块已降级为「候选池」", "可下单候选（⚠ 候选池" in _pk)
+    chk("HTML 可下单区块有折叠 (<details>)", "<details><summary" in _pk)
+    chk("pick.py stdout 已改「可下单候选」", "可下单候选 {len(buy)} 只" in _pk)
+    chk("全仓无「可下单推荐」残留（HTML 模板+stdout）", "可下单推荐（" not in _pk)
+
     # ★ 2026-11-05 P1-1：三个生产脚本已从 artifacts/ 迁到 scripts/panorama/
     _pa = (Path(ROOT) / "scripts" / "panorama" / "panorama_analyze.py").read_text(encoding="utf-8")
     _pr = (Path(ROOT) / "scripts" / "panorama" / "panorama_report.py").read_text(encoding="utf-8")

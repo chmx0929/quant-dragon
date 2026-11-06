@@ -1197,7 +1197,8 @@ def brief(pick: dict) -> str:
 
     buy = res.get("buy_recommendations") or []
     L.append(f"\n{'—' * 76}")
-    L.append(f"★ 可下单推荐 {len(buy)} 只：")
+    # ★ 2026-11-06：降级为「候选」—— 实测每题材 3 只（本清单）远差于每题材 1 只（挂单池）
+    L.append(f"★ 可下单候选 {len(buy)} 只（⚠ 候选池，不是买入清单；执行看「挂单池」）：")
     if not buy:
         L.append("  （无）—— 这本身是有效结论：题材阶段或风险预算不满足。")
     for it in buy:
@@ -1425,8 +1426,8 @@ def md_tables(pick: dict) -> str:
     if _moved:
         # strict 模式（默认）：表里只剩回测覆盖过的条目，移走的那批必须显式交代，
         # 否则用户只会看到「推荐变少了」，不知道少的是什么、为什么少。
-        L.append(f"**一、可下单推荐（{len(buy)} 只）** —— 题材阶段 ✔ + 风险预算 ✔ "
-                 f"+ **回测覆盖 ✔**")
+        L.append(f"**一、可下单候选（{len(buy)} 只 · ⚠ 候选池，不是买入清单）** —— 题材阶段 ✔ "
+                 f"+ 风险预算 ✔ + **回测覆盖 ✔**")
         L.append("")
         L.append(f"> ⓘ 另有 **{_moved} 条**「次日溢价（打板）」候选**未列入上表**，已移入观望 ——"
                  f" 该分支买区整条在收盘价之上、只能由向上跳空成交，而回测对涨停股**双重硬拒**"
@@ -1434,7 +1435,7 @@ def md_tables(pick: dict) -> str:
                  f"要一并显示它们：加 `--no-strict-backtest-universe`。")
         L.append("")
     elif _n_gate == len(buy):
-        L.append(f"**一、可下单推荐（{len(buy)} 只）** —— 题材阶段 ✔ + 风险预算 ✔")
+        L.append(f"**一、可下单候选（{len(buy)} 只 · ⚠ 候选池，不是买入清单）** —— 题材阶段 ✔ + 风险预算 ✔")
     else:
         L.append(f"**一、推荐 {len(buy)} 只（其中可挂单 {_n_gate} 只）** —— "
                  f"题材阶段 ✔ + 风险预算 ✔")
@@ -1973,8 +1974,17 @@ def render(pick: dict) -> str:
 命中题材 {_esc(tm.get('news_matched_rows'))} 行）。<b>消息定方向，量价定个股</b>——
 个股层不掺任何消息打分。叠加层本次拦截调用：{_esc(inter)}。</div>
 
-<h2>一、可下单推荐（题材阶段 ✔ + 风险预算 ✔）</h2>
+<h2>一、可下单候选（⚠ 候选池，<b>不是买入清单</b>）</h2>
+<div class="note bad" style="border-left:3px solid #dc2626">
+<b>⚠ 这一节不是买入建议。</b>回测实测：每题材 1 只（挂单池）全窗口 +81.89% / 样本外 +15.91%，
+而「每题材 3 只」（本清单口径）全窗口只有 +44.19% / 样本外 +5.23%（<b>−37.7pp</b>）。
+同题材多买等于同一波行情押 3 倍。<b>执行请只看顶部「今日推荐」。</b>
+<br>本清单保留的原因：它是挂单池的来源，用于核对「为什么选了这只、没选那只」。
+</div>
+<details><summary style="cursor:pointer;color:#8ab4f8;font-size:13px">
+展开候选清单（{len(buy)} 只 · 仅供核对，不建议照单全买）</summary>
 {bbody}
+</details>
 <div class="note">清单顺序 = <b>止损距离升序</b>（同样 1% 账户风险能放下更大仓位），
 <b>不是</b>收益预测。「止损距离」即买入价到止损位的比例；越小代表同样风险预算能放的仓位越大。
 盈亏比（rr）仅作展示 —— 挂单口径回测实测胜率随 rr 单调下降，故不作筛选键。</div>
