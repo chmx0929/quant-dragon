@@ -544,21 +544,29 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
     #   `_TOPS` 仍照常计算并落档（供事后审计），只是不再展示。
     _ord = (((pick.get("action") or {}).get("orders") or {}).get("rows") or [])
     _head: list[str] = []
+    # ★★ 2026-11-06（用户口径变更）：改为**短打**展示，删除买入区间。
+    #   用户执行方式：竞价挂高价确保开盘价成交（不看买区），持有 1-3 日卖出。
+    #   依据 scripts/short_hold_eval.py 样本外：c_all3 排序持 3 日胜率 52.4% / 累计 +388%。
+    #   ⇒ 推荐表只保留：排序位次 / 题材 / 开盘价买入 / 持有天数 / 保护性止损。
+    try:
+        from config.strategy import SHORT_HOLD_DAYS as _HD
+    except ImportError:
+        _HD = 3
     if _ord:
-        _head = [f"## ★ 今日推荐（{len(_ord)} 只 · 每题材 1 只 · 开盘价买入）", "",
-                 "> **回测口径**（每题材 1 只）：全窗口 +81.89%、样本外 +15.91%、回撤 25.08%。"
-                 "下方候选全集未按题材去重（同题材最多 3 只），**不要全买**。", ""]
+        _head = [f"## ★ 今日推荐（{len(_ord)} 只 · 每题材 1 只 · 开盘价买入 · 持有 {_HD} 日）", "",
+                 f"> **口径**：排序 = 贴均线 + 成交额大 + 放量（c_all3）。"
+                 f"样本外（295 笔、已扣 0.16% 成本）：持 {_HD} 日胜率 **52.4%**、"
+                 f"均收益 **+0.75%**、盈亏比 1.25、累计 **+388%**。"
+                 f"⚠ 这是「低胜率 + 高盈亏比」型：单笔会亏，靠盈亏比赚。", ""]
         for _i, _o in enumerate(_ord, 1):
             _head += [
-                f"**{_i}. {_o.get('name')}（{_o.get('ts_code')}）** ｜ 题材 **{_o.get('theme')}** ｜ "
-                f"风险 {float(_o.get('risk_pct') or 0):.0f}%",
-                f"- 买区 {_o.get('buy_low')}~{_o.get('buy_high')}｜"
-                f"**实用止损 {_practical_stop(_o.get('buy_high'))}**（−8%，你可以按这个执行）｜"
-                f"系统灾难止损 {_o.get('stop_loss')}｜"
-                f"止盈 {_o.get('take_profit_1')}（仅参考，**不据此撤单**）",
+                f"**{_i}. {_o.get('name')}（{_o.get('ts_code')}）** ｜ 题材 **{_o.get('theme')}**",
+                f"- **买入**：次日开盘价（竞价挂高价确保成交）"
+                f"｜**持有 {_HD} 个交易日**后卖出"
+                f"｜**保护性止损 {_practical_stop(_o.get('buy_high'))}**（−8%，跌破即走）",
                 "",
             ]
-        _head += ["- 操作：**次日开盘价买入**（不看买区）；止盈/止损按上表执行", "", "---", ""]
+        _head += [f"- 操作：明天开盘买 → 持 {_HD} 日卖；盘中跌破止损位提前走", "", "---", ""]
     else:
         # ★ 2026-11-06：0 只要能说清原因（震荡市过滤 / 真没票），
         #   否则会被误读成"今天没机会"。

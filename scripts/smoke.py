@@ -182,18 +182,10 @@ def run(date: str) -> None:
     # ★ 2026-10-26 撤销「多题材优先」，排序回到纯止损距离（README §25.10）。
     # ★★ 2026-11-06 再变更：止损距离升序实测样本外第 1 名 −0.92%（12 键里最差）
     #   ⇒ 改为「距 MA20 升序」，由 config.strategy.POOL_SORT 决定。
-    from config.strategy import POOL_SORT as _PST
-    def _ordkey(x):
-        cm = x.get("cand_metrics") or {}
-        if _PST == "ma20_dist":
-            return (abs(float(cm.get("dist_ma20_pct") or 99.0)), str(x.get("ts_code")))
-        if _PST == "amt_desc":
-            return (-float(cm.get("amount_yi") or 0), str(x.get("ts_code")))
-        if _PST == "pct_desc":
-            return (-float(cm.get("pct_chg") or 0), str(x.get("ts_code")))
-        return (float(x.get("risk_pct") or 0), str(x.get("ts_code")))
-    chk(f"★订单按 POOL_SORT={_PST} 确定性升序",
-        rows == sorted(rows, key=_ordkey), "")
+    from config.strategy import POOL_SORT as _PST_S
+    from scripts.build_playbook import _pool_sort as _PS_S
+    chk(f"★订单按 POOL_SORT={_PST_S} 确定性排序（_pool_sort 复现）",
+        [r["ts_code"] for r in rows] == [r["ts_code"] for r in _PS_S(list(rows))], "")
     chk("★清单规模与并发上限对齐（见下方 budget 断言）",
         len(rows) <= int(gate.get("max_pos") or 10 ** 9)
         or bool((pb.get("budget") or {}).get("over_max_pos")),

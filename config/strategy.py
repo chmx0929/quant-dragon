@@ -35,8 +35,22 @@ MIN_LIMIT_UP = 3         # 题材进池的最小涨停家数
 #     · ma20_dist 全窗口 +2.54% / 样本外 +1.68%，vs 现行 +2.60pp（1.7σ）
 #     · 注意：1.7σ **未达显著**（项目纪律 <2σ 视为不可分辨）⇒ 属方向性修正，
 #       不要据此认为"排第一的就会涨"。
-#   可选值：ma20_dist | stop_dist | amt_desc | pct_desc
-POOL_SORT = "ma20_dist"
+#   可选值：c_all3 | ma20_dist | stop_dist | amt_desc | pct_desc
+#
+# ★★ 2026-11-06 二次变更（用户目标改为「短打」）：默认键改为 c_all3
+#   目标 = 开盘价买入（竞价挂高价保证成交）、持有 1-3 日、追求胜率与累计收益。
+#   依据 scripts/short_hold_eval.py（样本外 295 笔，已扣双边成本 0.16%）：
+#     · c_all3 第1只 持3日：胜率 52.4%、均 +0.75%、盈亏比 1.25、累计 +388%
+#     · ma20_dist 第1只 持3日：胜率 46.8%、均 -0.08%、累计 -55%（样本外全亏）
+#     · 池内等权 持3日：胜率 53.1% 但盈亏比 0.83 ⇒ 累计 -33%（高胜率≠赚钱）
+#   四格（2 窗口 × 持 2/3 日）方向一致，是当前最稳信号。
+POOL_SORT = "c_all3"
+
+# ---- 短打持有期（2026-11-06）----
+# 用户执行方式：竞价挂高价确保开盘价成交，持有到第 2-3 日卖出。
+# 持 2 日 累计 +360%（胜率 50.0%）、持 3 日 +388%（胜率 52.4%）。
+# ⚠ 回撤 -48%~-62%（逐日满仓复利口径），实盘必须配合仓位管理。
+SHORT_HOLD_DAYS = 3
 
 # ---- 震荡市不买（2026-11-06 新增）----
 # 依据 scripts/regime_test.py（开盘价买入口径，T 日收盘可知、T+1 开盘买，无前视）：
@@ -59,5 +73,5 @@ ENV_POLICY = {
 
 __all__ = [
     "TP_ATR_MULT", "STOP_ATR_MULT", "MAX_HOLD_DAYS",
-    "PLAN_PER_THEME", "MAX_POS", "MIN_LIMIT_UP", "ENV_POLICY", "POOL_SORT", "RANGE_SKIP_BUY",
+    "PLAN_PER_THEME", "MAX_POS", "MIN_LIMIT_UP", "ENV_POLICY", "POOL_SORT", "RANGE_SKIP_BUY", "SHORT_HOLD_DAYS",
 ]

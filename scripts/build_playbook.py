@@ -305,6 +305,42 @@ def _is_low_absorb(p: dict) -> bool:
 
 
 # ============================================================ 执行清单
+def _pctrank(vals: list[float]) -> list[float]:
+    """横截面分位（0~1，越小越靠前）。"""
+    n = len(vals)
+    order = sorted(range(n), key=lambda i: vals[i])
+    r = [0.0] * n
+    for pos, i in enumerate(order):
+        r[i] = pos / (n - 1) if n > 1 else 0.5
+    return r
+
+
+def _pool_sort(rows: list[dict]) -> list[dict]:
+    """挂单池排序（列表级）—— c_all3 需要跨票横截面分位，逐行 key 做不到。
+
+    ★★ 2026-11-06：用户目标改为「短打」（竞价挂高价、开盘价必成交、持有 1-3 日）。
+      依据 scripts/short_hold_eval.py 样本外：c_all3 持 3 日胜率 52.4% / 累计 +388%，
+      而旧键 ma20_dist 样本外全亏（累计 -55%）。故默认改为 c_all3。
+    """
+    try:
+        from config.strategy import POOL_SORT as _MODE
+    except ImportError:
+        _MODE = "stop_dist"
+    if not rows:
+        return rows
+    if _MODE == "c_all3":
+        def _cm(r):
+            return r.get("cand_metrics") or {}
+        f1 = [abs(float(_cm(r).get("dist_ma20_pct") or 99.0)) for r in rows]
+        f2 = [-float(_cm(r).get("amount_yi") or 0) for r in rows]
+        f3 = [-float(_cm(r).get("vol_ratio") or 0) for r in rows]
+        rk = [_pctrank(f1), _pctrank(f2), _pctrank(f3)]
+        score = [sum(x[i] for x in rk) / 3 for i in range(len(rows))]
+        return [rows[i] for i in sorted(range(len(rows)),
+                                        key=lambda i: (score[i], str(rows[i].get("ts_code"))))]
+    return sorted(rows, key=_pool_sort_key)
+
+
 def _pool_sort_key(x: dict):
     """挂单池排序键 —— 口径由 `config.strategy.POOL_SORT` 决定。
 
@@ -569,7 +605,7 @@ def build_orders(pick: dict, env_info: dict, capital: float,
     #   t=−1.45 不显著；只有 ≥3 个在 5 日显著（t=+3.48）但 10/20 日衰减。
     #   ⇒ 不足以作为排序第一优先级，回到纯止损距离。
     #   `theme_hits` 仍保留在产物里**仅供展示**（报告打 ×N 标记），不参与排序。
-    rows.sort(key=_pool_sort_key)
+    rows = _pool_sort(rows)
     # ★★ 2026-10-26 修：「一股多题材」下，同一只票可能**经题材 A 入选、又在题材 B 落选**
     #   ⇒ `dropped` 与 `rows` 出现交集，违反 smoke 的「被丢弃的票不得同时出现在订单里」。
     #   per_theme 由 1 改 2 后入选面变宽，这个交集才首次暴露出来（此前 1 只/题材很少撞上）。

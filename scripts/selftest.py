@@ -1263,18 +1263,10 @@ def _playbook_checks() -> None:
     # ★★ 2026-11-06：排序键已由「止损距离升序」改为「距 MA20 升序」（config.strategy.POOL_SORT）
     #   断言必须跟随口径，否则"排序确定性"测的是已废弃的键。
     from config.strategy import POOL_SORT as _PST
-    def _sk(r):
-        cm = r.get("cand_metrics") or {}
-        if _PST == "ma20_dist":
-            return abs(float(cm.get("dist_ma20_pct") or 99.0))
-        if _PST == "amt_desc":
-            return -float(cm.get("amount_yi") or 0)
-        if _PST == "pct_desc":
-            return -float(cm.get("pct_chg") or 0)
-        return float(r.get("risk_pct") or 0)
-    chk(f"清单排序确定性（POOL_SORT={_PST}）",
-        all(_sk(o["rows"][i]) <= _sk(o["rows"][i + 1])
-            for i in range(len(o["rows"]) - 1)))
+    from scripts.build_playbook import _pool_sort as _PS
+    chk(f"清单排序确定性（POOL_SORT={_PST}，用 _pool_sort 复现）",
+        [r["ts_code"] for r in o["rows"]] == [r["ts_code"] for r in _PS(list(o["rows"]))],
+        f"{_PST}")
 
     # ---- ⑤ ★ 放行诊断不得把「被正确拦下」误报成「被放行」 ----
     # 实测 20260930 的银行：强信号路由 + 当日 0 涨停 ⇒ 被 fail-closed 拦下
