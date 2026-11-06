@@ -5367,6 +5367,10 @@ def _exec_path_checks() -> None:
         "_head = [f\"> 🌐 {_ov['note']}\", \"\"] + _head" in _ptb)
     _og = (Path(ROOT) / "quant" / "news" / "overnight_global.py").read_text(encoding="utf-8")
     chk("外盘 note 只列下跌指数（不再把上涨的恒生混入）", "_fell = [" in _og)
+    # 外盘只允许在 pick_table 一处输出（print_conclusion 曾也 append ⇒ 推送里出现两次）
+    _dp2 = (Path(ROOT) / "scripts" / "daily_panorama.py").read_text(encoding="utf-8")
+    chk("外盘不在 print_conclusion 主路径重复输出",
+        "_ov2 = _osig()" in _dp2 or "overnight_signal" not in _dp2.split("def print_conclusion")[1][:3000])
 
     # ★ 2026-11-05 P1-1：三个生产脚本已从 artifacts/ 迁到 scripts/panorama/
     _pa = (Path(ROOT) / "scripts" / "panorama" / "panorama_analyze.py").read_text(encoding="utf-8")

@@ -823,14 +823,11 @@ def print_conclusion(ctx, analysis):
         _nd = src.get("news_dates_merged") or ([src["news_date"]] if src.get("news_date") else [])
         _nd_txt = "+".join(str(x) for x in _nd) if _nd else "—"
         out.append(f"题材来源：梯队 {src.get('ladder_date')} ∪ 舆情 {_nd_txt}。")
-    # ★ 隔夜外盘信号（2026-10-23，验证后接入）：只提示、不改变买区/选股
-    try:
-        from quant.news.overnight_global import overnight_signal
-        _ov = overnight_signal()
-        if _ov.get("alert") and _ov.get("note"):
-            out.append(f"> 🌐 {_ov['note']}")
-    except Exception as e:  # noqa: BLE001
-        log(f"[overnight] 外盘信号获取失败（{type(e).__name__}: {str(e)[:60]}），跳过")
+    # ★★ 2026-11-06：外盘信号的输出**只在 pick_table 一处**。
+    #   原先这里也 append 一次，而 pick_table.render 的结果紧接着又被 append
+    #   ⇒ 推送里同一条外盘出现两次（实测 11-06 09:17 的日志）。
+    #   展示唯一来源 = 下方 _render_pick_table（它已读 pick["overnight"]）。
+    #   仅当渲染失败时，才在这里补一行兜底。
     out.append("")
     # ★★ 2026-10-26 定稿（用户口径）：唯一展示形式 = `scripts/pick_table.py` 的「个股推荐总表」。
     #   把 **舆情推导 + 梯队信息 + 四条硬条件** 压进同一张表，且列名直接写判据含义
@@ -890,6 +887,14 @@ def print_conclusion(ctx, analysis):
     except Exception as e:  # noqa: BLE001
         log(f"⚠ 推荐总表渲染失败（{type(e).__name__}: {str(e)[:80]}）")
         out.append(f"> ⚠ 推荐总表渲染失败（{type(e).__name__}），请查 stderr 日志")
+        # 兜底：渲染失败时至少把外盘提示补上（正常路径由 pick_table 输出，不重复）
+        try:
+            from quant.news.overnight_global import overnight_signal as _osig
+            _ov2 = _osig()
+            if _ov2.get("alert") and _ov2.get("note"):
+                out.append(f"> 🌐 {_ov2['note']}")
+        except Exception as _e2:  # noqa: BLE001
+            log(f"[overnight] 兜底取外盘失败（{type(_e2).__name__}），推送将不含外盘提示")
     out.append("")
     if _DEGRADED:
         out.insert(0, f"> 🔴 **本次运行有 {len(_DEGRADED)} 处降级**：" + "；".join(_DEGRADED)
