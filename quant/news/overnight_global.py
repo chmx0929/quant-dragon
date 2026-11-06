@@ -71,19 +71,32 @@ def overnight_signal(pro=None) -> dict:
                  or (hs is not None and hs < -2.0))
     big_rise = (ix is not None and ix > 2.0)
 
+    # ★★ 2026-11-06 修表述 bug：原模板把「纳指、标普、恒生」三个名字写死，无论涨跌都照列。
+    #   实测 11-06：纳指 −5.52%、标普 −4.36%，但**恒生 +3.67%** 也跟着出现在"大跌"句里，
+    #   读起来像港股也暴跌。改为**只列真正下跌的指数**，上涨的单独标注背离。
+    def _pct(v):
+        return ("%.2f%%" % v) if v is not None else "—"
+
+    _fell = [(n, v) for n, v in (("纳指", ix), ("标普", sp), ("道指", dj), ("A50", a50))
+             if v is not None and v < 0]
+    _rose = [(n, v) for n, v in (("纳指", ix), ("标普", sp), ("道指", dj), ("A50", a50))
+             if v is not None and v > 0]
+    _fell_txt = "、".join(f"{n} {_pct(v)}" for n, v in _fell) or "—"
+    _rose_txt = "、".join(f"{n} {_pct(v)}" for n, v in _rose)
+
     note = ""
     if big_drop:
-        note = ("昨夜外盘大跌：纳指 %.2f%%、标普 %s、恒生 %s（%s）。历史统计：纳指隔夜跌超 2%% 的 "
+        _hs_txt = ""
+        if hs is not None:
+            _hs_txt = (f"（港股 11-05 **当日** {_pct(hs)}，与美股隔夜跌势背离；"
+                       f"恒生不是隔夜口径，勿混为一谈）")
+        note = ("昨夜外盘大跌：%s（%s）%s。历史统计：纳指隔夜跌超 2%% 的 "
                 "46 个交易日，A股次日低开概率 91%%、平均低开 -0.65%% ⇒ 今日大概率低开，"
                 "低吸单可能更好成交，但情绪偏弱、注意系统性风险。"
-                % (ix, ("%.2f%%" % sp) if sp is not None else "—",
-                   ("%.2f%%" % hs) if hs is not None else "—", date))
+                % (_fell_txt, date, _hs_txt))
     elif mild_drop:
-        note = ("昨夜外盘偏弱：纳指 %s、标普 %s、恒生 %s（%s）。今日可能低开，"
-                "低吸单或更易成交。" % (
-                    ("%.2f%%" % ix) if ix is not None else "—",
-                    ("%.2f%%" % sp) if sp is not None else "—",
-                    ("%.2f%%" % hs) if hs is not None else "—", date))
+        note = ("昨夜外盘偏弱：%s（%s）。今日可能低开，低吸单或更易成交。"
+                % (_fell_txt, date))
     elif big_rise:
         note = ("昨夜外盘大涨：纳指 %.2f%%（%s）。历史统计：纳指隔夜涨超 2%% 的 47 个交易日，"
                 "A股次日高开概率 72%% ⇒ 今日可能高开，低吸单或更难成交。" % (ix, date))

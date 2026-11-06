@@ -562,6 +562,15 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
     else:
         _head = ["## ★ 今日推荐", "",
                  "**今日无可下单标的（0 只）——不买。**", "", "---", ""]
+    # ★★ 2026-11-06（用户反馈「隔夜美股大跌怎么没在推送里」）：
+    #   外盘信号原先只写进 stdout 结论和 HTML，**推送总表（本函数）完全没有** ——
+    #   而用户收到的正是这一份 ⇒ 等于没推。
+    #   ⚠ 必须放在 if/else 之后：上面两个分支是 `_head = [...]`（赋值，不是追加），
+    #     写在前面会被整段覆盖掉（本 bug 当天犯了两次）。
+    _ov = pick.get("overnight") or {}
+    if _ov.get("alert") and _ov.get("note"):
+        _head = [f"> 🌐 {_ov['note']}", ""] + _head
+
     # ★ 2026-11-04（方案 B）：盘前重算版存在时，报告顶部必须说明「以哪一版为准」，
     #   否则读者会拿首版（昨晚）与本次推送（今早）对不上而怀疑系统。
     _pp_note: list[str] = []

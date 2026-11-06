@@ -5360,6 +5360,14 @@ def _exec_path_checks() -> None:
     chk("推荐块注入无静默 return（找不到也要贴到 body）",
         'i = _m.start() if _m else h.find("<body>")' in _dp)
 
+    # ★★ 2026-11-06：隔夜外盘信号必须出现在**推送总表**（pick_table），不能只在 stdout/HTML
+    _ptb = (Path(ROOT) / "scripts" / "pick_table.py").read_text(encoding="utf-8")
+    chk("pick_table 推送含隔夜外盘信号", "_ov = pick.get(\"overnight\")" in _ptb)
+    chk("隔夜外盘在 _head 构建之后前置（防被赋值覆盖）",
+        "_head = [f\"> 🌐 {_ov['note']}\", \"\"] + _head" in _ptb)
+    _og = (Path(ROOT) / "quant" / "news" / "overnight_global.py").read_text(encoding="utf-8")
+    chk("外盘 note 只列下跌指数（不再把上涨的恒生混入）", "_fell = [" in _og)
+
     # ★ 2026-11-05 P1-1：三个生产脚本已从 artifacts/ 迁到 scripts/panorama/
     _pa = (Path(ROOT) / "scripts" / "panorama" / "panorama_analyze.py").read_text(encoding="utf-8")
     _pr = (Path(ROOT) / "scripts" / "panorama" / "panorama_report.py").read_text(encoding="utf-8")
