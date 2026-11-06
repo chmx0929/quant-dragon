@@ -1,18 +1,23 @@
 # -*- coding: utf-8 -*-
-"""每日推荐跟踪台账：当日开盘买入 → 按系统规则（止盈/止损/120日）结算。
+"""每日推荐跟踪台账：跟踪**顶部今日推荐**（action.orders.rows）。
+
+2026-11-07 起，新建持仓按短打口径：开盘买入、−8% 保护止损、第 3 日退出、真实费率。
+历史持仓保留其入场时的旧规则（120 日、原止盈止损），不被新口径追溯改写。
+
+旧版曾跟踪 result.buy_recommendations（候选全集）并统一 120 日结算，导致
+「研究的是挂单池、考核的是另一套股票」；现已纠正。
 
 为什么要它（2026-11-05 用户要求 + 当天发现的 bug）
   此前只跟踪"首选"一只，而首选曾与「可下单清单」脱钩（5/5 不一致），
   导致用单只首选的收益去评价系统 —— 既不公平也不可执行。
   本tracker 跟踪**整份可下单清单**（等权），按系统真实规则结算，形成可审计的实盘台账。
 
-规则（与回测同源）
-  · 入场：推荐执行日（T）的**开盘价**，清单内等权
-  · 止盈：推荐自带的 take_profit_1（缺失则用 entry×(1+6×atr_pct)）
-  · 止损：推荐自带的 stop_loss（缺失则用 entry×(1−12×atr_pct)）
-  · 到期：持有 120 个交易日按收盘平仓
-  · 判定顺序：先判断当日是否触及止盈/止损（用 high/low），再判断到期
-  · 成本：双边 0.20%（买入时一次性扣）
+新仓规则（2026-11-07 起）
+  · 入场：执行日开盘价；开盘涨停不假设能买到
+  · 止损：入场价 −8%，跳空低开按实际开盘价，不幻想止损价成交
+  · 到期：第 3 个交易日收盘退出，不设固定止盈（避免切断右尾）
+  · 成本：整手 + config.fees（最低佣金、印花税、过户费、滑点）
+  · 参考单笔名义金额 10 万元；真实账户收益会随仓位变化
 
 状态
   data/live/track_state.json   —— 持仓 + 已平仓 + 累计统计（每日就地更新）
@@ -36,9 +41,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from config import fees
+from config.strategy import SHORT_HOLD_DAYS
+from quant.backtest.short_horizon import limit_price, valid_open
+
 STATE = ROOT / "data" / "live" / "track_state.json"
-COST = 0.0020
-MAX_HOLD = 120
+COST = 0.0020                         # 仅用于**历史仓位**的旧结算口径
+LEGACY_MAX_HOLD = 120                 # 旧仓默认规则；新仓读 SHORT_HOLD_DAYS
+TRACK_NOTIONAL = 100_000.0            # 新仓费用核算的参考单笔金额
 PICK_RE = re.compile(r"pick_(\d{8})_(\d{4})\.json$")
 
 
@@ -82,7 +92,7 @@ def _realtime_bars(codes: list[str]) -> dict[str, dict]:
         if op > 0 and px > 0:
             out[c] = {"date": datetime.now().strftime("%Y%m%d"), "open": op,
                       "high": float(v.get("high") or px), "low": float(v.get("low") or px),
-                      "close": px}
+                      "close": px, "pre_close": float(v.get("pre_close") or 0)}
     return out
 
 
@@ -98,7 +108,8 @@ def _bars(pro, code: str, start: str, end: str) -> list[dict]:
     df = df.sort_values("trade_date")
     return [{"date": str(r["trade_date"]), "open": float(r["open"]),
              "high": float(r["high"]), "low": float(r["low"]),
-             "close": float(r["close"])} for _, r in df.iterrows()]
+             "close": float(r["close"]),
+             "pre_close": float(r.get("pre_close") or 0)} for _, r in df.iterrows()]
 
 
 BACKUP_DIR = ROOT / "data" / "live" / "backup"
@@ -188,7 +199,8 @@ def main() -> int:
     mp = morning_pick(today)
     if mp and today not in state["opened_days"]:
         g, p, j = mp
-        recs = (j.get("result") or {}).get("buy_recommendations") or []
+        # 只跟踪顶部「今日推荐」，不能拿候选全集冒充执行清单。
+        recs = (((j.get("action") or {}).get("orders") or {}).get("rows") or [])
         bars_cache = {}
         for r in recs:
             code = r.get("ts_code")
@@ -196,26 +208,33 @@ def main() -> int:
                 continue
             bars = bars_cache.get(code) or _bars(pro, code, today, today)
             if not bars:
-                # 当日日线未发布（盘中/收盘前）⇒ 用实时快照的 open
-                bars_cache.setdefault("_rt", _realtime_bars([r.get("ts_code") for r in recs]))
+                bars_cache.setdefault("_rt", _realtime_bars([x.get("ts_code") for x in recs]))
                 rt = bars_cache.get("_rt") or {}
                 if code in rt:
                     bars = [rt[code]]
             bars_cache[code] = bars
             if not bars:
                 continue
-            entry = bars[0]["open"]
-            atr_pct = r.get("atr_pct")
-            tp = r.get("take_profit_1")
-            sl = r.get("stop_loss")
-            if tp is None and atr_pct:
-                tp = round(entry * (1 + 6 * float(atr_pct)), 2)
-            if sl is None and atr_pct:
-                sl = round(entry * (1 - 12 * float(atr_pct)), 2)
+            entry_bar = bars[0]
+            if not valid_open(entry_bar):
+                print(f"[track] {code} 开盘价无效，跳过建仓", file=sys.stderr)
+                continue
+            if entry_bar["open"] >= limit_price(entry_bar["pre_close"], True) - 1e-8:
+                print(f"[track] {r.get('name')} 开盘涨停，不假设竞价必成交，跳过", file=sys.stderr)
+                continue
+            entry = entry_bar["open"]
+            shares = int(TRACK_NOTIONAL / entry / 100) * 100
+            if shares <= 0:
+                print(f"[track] {r.get('name')} 按参考金额买不起 1 手，跳过", file=sys.stderr)
+                continue
+            tp = None                                   # 短打不设固定止盈，避免切断右尾
+            sl = round(entry * 0.92, 2)                 # −8% 保护止损
             state["positions"].append({
                 "day": today, "code": code, "name": r.get("name"),
                 "theme": r.get("theme"), "entry_date": today, "entry": entry,
-                "tp": tp, "sl": sl, "pick_file": os.path.basename(p),
+                "tp": tp, "sl": sl, "hold_days": SHORT_HOLD_DAYS,
+                "shares": shares, "cost": fees.buy_cash(shares * entry, code),
+                "rule": "short3_stop8", "pick_file": os.path.basename(p),
             })
             added.append((r.get("name"), entry, tp, sl))
         state["opened_days"].append(today)
@@ -240,9 +259,11 @@ def main() -> int:
                 exit_px, exit_reason, exit_date = pos["tp"], "止盈", b["date"]
                 break
             if pos.get("sl") and b["low"] <= pos["sl"]:
-                exit_px, exit_reason, exit_date = pos["sl"], "止损", b["date"]
+                # 跳空跌破止损只能按开盘成交，不能假设仍在止损价卖出
+                exit_px = min(float(b["open"]), float(pos["sl"]))
+                exit_reason, exit_date = "止损", b["date"]
                 break
-            if held >= MAX_HOLD:
+            if held >= int(pos.get("hold_days") or LEGACY_MAX_HOLD):
                 exit_px, exit_reason, exit_date = b["close"], "到期", b["date"]
                 break
         if exit_px is None:
@@ -253,8 +274,13 @@ def main() -> int:
             still.append(pos)
         else:
             gross = exit_px / pos["entry"] - 1
+            if pos.get("rule") == "short3_stop8" and pos.get("shares"):
+                proceeds = fees.sell_cash(pos["shares"] * exit_px, pos["code"])
+                net = proceeds / pos["cost"] - 1
+            else:
+                net = gross - COST                  # 历史仓位沿用旧口径，不追溯改账
             rec = {**pos, "exit": exit_px, "exit_reason": exit_reason,
-                   "exit_date": exit_date, "gross": gross, "net": gross - COST,
+                   "exit_date": exit_date, "gross": gross, "net": net,
                    "held": held}
             state["closed"].append(rec)
             closed_now.append(rec)

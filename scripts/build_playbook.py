@@ -319,8 +319,9 @@ def _pool_sort(rows: list[dict]) -> list[dict]:
     """挂单池排序（列表级）—— c_all3 需要跨票横截面分位，逐行 key 做不到。
 
     ★★ 2026-11-06：用户目标改为「短打」（竞价挂高价、开盘价必成交、持有 1-3 日）。
-      依据 scripts/short_hold_eval.py 样本外：c_all3 持 3 日胜率 52.4% / 累计 +388%，
-      而旧键 ma20_dist 样本外全亏（累计 -55%）。故默认改为 c_all3。
+      依据 quant.backtest.short_horizon.simulate（真实费率、整手、容量）：
+      c_all3 持 3 日全窗 +32.7% / 样本外 +27.7%，旧键 ma20_dist 样本外为负。
+      旧研究中的「+388%」因重叠仓位复利与成本口径错误，已作废。
     """
     try:
         from config.strategy import POOL_SORT as _MODE

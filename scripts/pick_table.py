@@ -546,7 +546,8 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
     _head: list[str] = []
     # ★★ 2026-11-06（用户口径变更）：改为**短打**展示，删除买入区间。
     #   用户执行方式：竞价挂高价确保开盘价成交（不看买区），持有 1-3 日卖出。
-    #   依据 scripts/short_hold_eval.py 样本外：c_all3 排序持 3 日胜率 52.4% / 累计 +388%。
+    #   依据 quant.backtest.short_horizon.simulate（真实费率/整手/容量）：
+    #   c_all3 持 3 日全窗 +32.7%、样本外 +27.7%；排除 range 后 +61.5% / +50.2%。
     #   ⇒ 推荐表只保留：排序位次 / 题材 / 开盘价买入 / 持有天数 / 保护性止损。
     try:
         from config.strategy import SHORT_HOLD_DAYS as _HD
@@ -555,9 +556,9 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
     if _ord:
         _head = [f"## ★ 今日推荐（{len(_ord)} 只 · 每题材 1 只 · 开盘价买入 · 持有 {_HD} 日）", "",
                  f"> **口径**：排序 = 贴均线 + 成交额大 + 放量（c_all3）。"
-                 f"样本外（295 笔、已扣 0.16% 成本）：持 {_HD} 日胜率 **52.4%**、"
-                 f"均收益 **+0.75%**、盈亏比 1.25、累计 **+388%**。"
-                 f"⚠ 这是「低胜率 + 高盈亏比」型：单笔会亏，靠盈亏比赚。", ""]
+                 f"真实撮合（整手/最低佣金/税费/滑点/容量）：持 {_HD} 日全窗 **+32.7%**、"
+                 f"样本外 **+27.7%**（胜率 48.7%、均笔 +0.43%）；排除震荡市后 +61.5% / +50.2%。"
+                 f"⚠ 约一半交易会亏，且 2024 年整体为负，不是每天必涨。", ""]
         for _i, _o in enumerate(_ord, 1):
             _head += [
                 f"**{_i}. {_o.get('name')}（{_o.get('ts_code')}）** ｜ 题材 **{_o.get('theme')}**",
