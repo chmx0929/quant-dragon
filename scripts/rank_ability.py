@@ -39,7 +39,7 @@ sys.path.insert(0, str(ROOT))
 
 import scripts.backtest_plan_portfolio as B   # noqa: E402
 
-HORIZON = 20      # 未来 20 个交易日
+HORIZON = 20          # 默认；可用 --horizon 覆盖      # 未来 20 个交易日
 
 
 def _spearman(xs: list[float], ys: list[float]) -> float | None:
@@ -70,6 +70,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default=None, help="默认取本地行情缓存首日")
     ap.add_argument("--end", default=None)
+    ap.add_argument("--horizon", type=int, default=HORIZON,
+                    help="持有交易日数（20=中长；1/2/3=短打，对应用户新目标）")
     ap.add_argument("--entry", choices=("open", "buy_high"), default="open",
                     help="买入口径：open=次日开盘价买入（用户实际执行方式，必然成交）；"
                          "buy_high=挂买区上沿限价（原测试口径，可能不成交）")
@@ -170,7 +172,7 @@ def main() -> int:
         #   不是"买到之后赚多少"的口径。两者对排序能力评估完全不同。
         #   entry=open  ⇒ 买入价 = days[k+1] 的开盘价，卖出 = days[k+1+H] 收盘
         _ek = k + 1
-        _xk = _ek + HORIZON
+        _xk = _ek + a.horizon
         if _xk >= len(days):
             continue
         rows = []
