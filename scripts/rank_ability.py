@@ -70,11 +70,15 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default=None, help="默认取本地行情缓存首日")
     ap.add_argument("--end", default=None)
+    ap.add_argument("--entry", choices=("open", "buy_high"), default="open",
+                    help="买入口径：open=次日开盘价买入（用户实际执行方式，必然成交）；"
+                         "buy_high=挂买区上沿限价（原测试口径，可能不成交）")
     a = ap.parse_args()
     end, _ = B.resolve_trade_date(a.end)
     if not a.start:
-        _c = sorted(B.CACHE_DIR.glob("marketx_*.pkl"))
-        a.start = _c[-1].stem.split("_")[1] if _c else "20240102"
+        # 取**起点最早**的缓存（窗口缓存的文件名排序会挑到 20250701，导致区间缩水一半）
+        _c = sorted(B.CACHE_DIR.glob("marketx_*.pkl"), key=lambda f: f.stem.split("_")[1])
+        a.start = _c[0].stem.split("_")[1] if _c else "20240102"
     pro = B.TX._pro()
     cal = pro.trade_cal(exchange="SSE", start_date=a.start, end_date=end)
     days = sorted(str(d) for d in cal[cal["is_open"] == 1]["cal_date"])
@@ -111,6 +115,7 @@ def main() -> int:
         "atr_low":     lambda o: float(o.get("f_atr") or 9.9),      # 低波动优先
     }
 
+    _EQ: list[float] = []
     results: dict[str, dict] = {}
     _all = list(KEYS_SORT) + ["rand"]
     for name in _all:
@@ -123,16 +128,31 @@ def main() -> int:
         j = k + HORIZON
         if not d or j >= len(days):
             continue
-        # 每只票的未来收益（用买区上沿买入 → T+20 收盘）
+        # 每只票的未来收益
+        # ★★ 2026-11-06 口径修正（用户指出）：实际执行是**次日开盘价买入、必然成交**，
+        #   原实现用「买区上沿限价成交价」算收益 —— 那是"能不能买到"的口径，
+        #   不是"买到之后赚多少"的口径。两者对排序能力评估完全不同。
+        #   entry=open  ⇒ 买入价 = days[k+1] 的开盘价，卖出 = days[k+1+H] 收盘
+        _ek = k + 1
+        _xk = _ek + HORIZON
+        if _xk >= len(days):
+            continue
         rows = []
         for od in orders:
             bar = (mkt.get(d) or {}).get(od["code"])
             bh = float(od.get("buy_high") or 0)
             if not bar or bh <= 0:
                 continue
-            b2 = (mkt.get(days[j]) or {}).get(od["code"])
+            b2 = (mkt.get(days[_xk]) or {}).get(od["code"])
+            b1 = (mkt.get(days[_ek]) or {}).get(od["code"])
             if not b2 or not b2.get("close"):
                 continue
+            if a.entry == "open":
+                entry = float((b1 or {}).get("open") or 0)
+                if entry <= 0:
+                    continue
+            else:
+                entry = bh
             hh = hist.get(od["code"])
             f: dict = {}
             if hh:
@@ -149,9 +169,10 @@ def main() -> int:
                     f["f_pct"] = float(pcv[pp] or 0)
                     f["f_amt"] = float(am[pp] or 0)
                     f["f_atr"] = float(od.get("atr") or 0) / float(od.get("entry_mid") or 1) * 100
-            rows.append({**od, "fwd": float(b2["close"]) / bh - 1, **f})
+            rows.append({**od, "fwd": float(b2["close"]) / entry - 1, **f})
         if len(rows) < 3:
             continue
+        _EQ.append(statistics.fmean(r["fwd"] for r in rows))
 
         for name, fn in list(KEYS_SORT.items()) + [("rand", None)]:
             ordered = sorted(rows, key=(fn if fn else (lambda o: rng.random())))
@@ -173,6 +194,15 @@ def main() -> int:
         mean_ic = statistics.fmean(ics)
         neg = sum(1 for x in ics if x < 0) / len(ics) * 100
         print(f"{name:12s}{mean_ic:>+10.3f}{neg:>9.1f}%{len(ics):>7d}")
+
+    # ★ 2026-11-06（用户口径）：既然按开盘价必成交，核心问题变成
+    #   「单押第 1 名 vs 等权买全部」—— 加一行池内等权做对照
+    if _EQ:
+        _m = statistics.fmean(_EQ) * 100
+        _sd = statistics.pstdev(_EQ) * 100 if len(_EQ) > 1 else 0.0
+        _se = _sd / (len(_EQ) ** 0.5) if len(_EQ) > 1 else 0.0
+        _wr = sum(1 for x in _EQ if x > 0) / len(_EQ) * 100
+        print(f"\n池内等权（全部买）    {_m:>+8.2f}%  SE {_se:.2f}  胜率 {_wr:.1f}%  n={len(_EQ)}")
 
     print(f"\n{'排序键':12s}" + "".join(f"{'第'+str(i)+'名':>12s}" for i in (1, 2, 3, 4)) + f"{'1-4差值':>10s}")
     print("-" * 68)
