@@ -38,6 +38,17 @@ MIN_LIMIT_UP = 3         # 题材进池的最小涨停家数
 #   可选值：ma20_dist | stop_dist | amt_desc | pct_desc
 POOL_SORT = "ma20_dist"
 
+# ---- 震荡市不买（2026-11-06 新增）----
+# 依据 scripts/regime_test.py（开盘价买入口径，T 日收盘可知、T+1 开盘买，无前视）：
+#   按上证 vs MA20 + MA20 方向分三档，排序第 1 只的 20 日收益：
+#     · down（空头排列）：全窗 +5.02% / 样本外 +4.09%（胜率 59.5%）
+#     · up（多头排列）  ：全窗 +1.09% / 样本外 +0.52%
+#     · range（震荡）   ：全窗 -1.54% / 样本外 -1.78%   ← 两窗口都亏
+#   反事实：排除 range 后，全窗 +1.50%→+2.48%、样本外 +0.87%→+1.82%（两窗口一致 +1pp）
+# ⚠ 单窗口显著性不足（down vs 全部 1.85σ、排除 range 0.69σ），主要依据是**两窗口复制**。
+#   开关只影响「买不买」，不改仓位与选股逻辑，可随时回退。
+RANGE_SKIP_BUY = True
+
 # ---- 环境档位策略（原住 scripts/build_playbook.py::ENV_POLICY）----
 # tier -> (最多新开笔数, 总仓位上限%)
 ENV_POLICY = {
@@ -48,5 +59,5 @@ ENV_POLICY = {
 
 __all__ = [
     "TP_ATR_MULT", "STOP_ATR_MULT", "MAX_HOLD_DAYS",
-    "PLAN_PER_THEME", "MAX_POS", "MIN_LIMIT_UP", "ENV_POLICY", "POOL_SORT",
+    "PLAN_PER_THEME", "MAX_POS", "MIN_LIMIT_UP", "ENV_POLICY", "POOL_SORT", "RANGE_SKIP_BUY",
 ]

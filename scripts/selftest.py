@@ -5384,6 +5384,18 @@ def _exec_path_checks() -> None:
     chk("外盘不在 print_conclusion 主路径重复输出",
         "_ov2 = _osig()" in _dp2 or "overnight_signal" not in _dp2.split("def print_conclusion")[1][:3000])
 
+    # ★★ 2026-11-06：震荡市不买（RANGE_SKIP_BUY）
+    #   依据 scripts/regime_test.py：range 档两窗口均亏（-1.54% / -1.78%），
+    #   down 档 +5.02%/+4.09%、up 档 +1.09%/+0.52%；排除 range 两窗口一致 +1pp。
+    import config.strategy as _ST2
+    chk("strategy 暴露 RANGE_SKIP_BUY 开关", hasattr(_ST2, "RANGE_SKIP_BUY"))
+    _bp2 = (Path(ROOT) / "scripts" / "build_playbook.py").read_text(encoding="utf-8")
+    chk("build_orders 有震荡市过滤分支", 'if _RSB and _rg == "range":' in _bp2)
+    chk("build_orders 返回 skip_reason（0 只能解释原因）",
+        '"skip_reason": _skip' in _bp2)
+    _pt3 = (Path(ROOT) / "scripts" / "pick_table.py").read_text(encoding="utf-8")
+    chk("pick_table 推送展示 skip_reason", "skip_reason" in _pt3 and "今日不买（0 只）" in _pt3)
+
     # ★ 2026-11-05 P1-1：三个生产脚本已从 artifacts/ 迁到 scripts/panorama/
     _pa = (Path(ROOT) / "scripts" / "panorama" / "panorama_analyze.py").read_text(encoding="utf-8")
     _pr = (Path(ROOT) / "scripts" / "panorama" / "panorama_report.py").read_text(encoding="utf-8")

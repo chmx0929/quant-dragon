@@ -748,8 +748,19 @@ def _inject_orders_html(ctx: dict) -> None:
             f'<table><thead><tr><th>推荐</th><th>题材</th><th>买区</th><th>止损</th>'
             f'<th>止盈</th><th>止损距离</th></tr></thead><tbody>{rows}</tbody></table>{_TOPS_END}')
     else:
+        # ★ 2026-11-06：0 只要显示具体原因（如"震荡市不买"），避免误读成"今天没机会"
+        _sk2 = ""
+        if pj:
+            try:
+                with open(os.path.join(ROOT, str(pj)), encoding="utf-8") as _f:
+                    _d2 = json.load(_f)
+                _sk2 = str((((_d2.get("action") or {}).get("orders") or {})
+                            .get("skip_reason")) or "")
+            except (OSError, ValueError):
+                _sk2 = ""
+        _why2 = _sk2 or "题材阶段或风险预算不满足（非环境过滤）"
         block = (f'{_TOPS_BEGIN}<h2>★ 今日推荐</h2>'
-                 f'<div class="note bad"><b>今日无可下单标的（0 只）—— 不买。</b></div>{_TOPS_END}')
+                 f'<div class="note bad"><b>今日不买（0 只）。</b><br>{_why2}</div>{_TOPS_END}')
     # ★★ 2026-11-06 修回归：原先按固定标题 `<h2>一、可下单推荐` 定位，
     #   而当天该标题已改为「一、可下单候选」⇒ find 返回 -1 ⇒ **静默 return**，
     #   报告里「今日推荐」整块消失（只剩警告里那句"看顶部今日推荐"在自说自话）。

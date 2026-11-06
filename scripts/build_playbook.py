@@ -577,7 +577,26 @@ def build_orders(pick: dict, env_info: dict, capital: float,
     #   因为入选那条记录已经说明它进池了。
     _kept = {r["ts_code"] for r in rows}
     dropped = [d for d in dropped if d.get("ts_code") not in _kept]
+
+    # ★★ 2026-11-06（用户口径）：震荡市不买。
+    #   实测（scripts/regime_test.py，开盘价买入）：range 档两窗口都亏（-1.54% / -1.78%），
+    #   而 down 档 +5.02%/+4.09%、up 档 +1.09%/+0.52%。
+    #   这里只**清空下单清单**，不改 env_gate 档位与仓位 —— 报告要能说明「为什么 0 只」，
+    #   否则会被误读成"今天没机会"。
+    _rg = str((env_info or {}).get("regime") or "")
+    _skip = ""
+    try:
+        from config.strategy import RANGE_SKIP_BUY as _RSB
+    except ImportError:
+        _RSB = False
+    if _RSB and _rg == "range":
+        _skip = (f"震荡市不买：上证未形成趋势（收盘与 MA20 关系及 MA20 方向均不满足"
+                 f"上行/下行）⇒ 历史两窗口 range 档均亏损（全窗 -1.54% / 样本外 -1.78%）。"
+                 f"本清单已清空，等趋势明确后再买。")
+        rows = []
+
     return {"rows": rows, "dropped": dropped, "themes": themes_summary,
+            "regime": _rg, "skip_reason": _skip,
             # ★ P0-1 口径元信息（可审计：报告正文与落盘 JSON 共用同一份说法）
             "sampling": {
                 "per_theme": per_theme,
