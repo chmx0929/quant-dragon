@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **134** 个脚本 —— A 线上活跃 **21** / B 工具活跃 **80** / C 疑似孤儿 **33**。
+**统计**：共 **134** 个脚本 —— A 线上活跃 **21** / B 工具活跃 **82** / C 疑似孤儿 **31**。
 
 ## 已知局限（必须如实写）
 
@@ -86,7 +86,7 @@
 | `snapshot_members.py` | 成分股快照（P0-A 治本路径）—— 为未来的 point-in-time 回测攒历史。 | <b>强制</b>：每日流水线：每日成分快照（P0-A 前视偏差的治本路径）<br><sub>scripts/build_audit_round2_report.py、scripts/daily_panorama.py</sub> | — | ✓ |
 | `track_recommend.py` | 每日推荐跟踪台账：跟踪**顶部今日推荐**（action.orders.rows）。 | auto、code<br><sub>d4a63508</sub> | — |  |
 
-## B 档 · 工具活跃（80 个）
+## B 档 · 工具活跃（82 个）
 
 被脚本互引 / README·FINDINGS 收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -148,7 +148,9 @@
 | `cont_rate.py` | 次日续板率探针（**只读**）—— R9 全会唯一「有统计功效」的外生状态变量。 | doc<br><sub>—</sub> | — |  |
 | `dynamic_position.py` | 组合层动态仓位回测（P2-6）—— 把「固定仓位上限」改为「随市场状态动态调整」。 | code、doc<br><sub>scripts/selftest.py</sub> | data/backtest、data/news/backfill/ | ✓ |
 | `excess_model.py` | 每日 1 只 · T+3 相对上证超额：规则 c_all3 vs Ridge vs LightGBM，滚动样本外。 | code<br><sub>scripts/backtest_report.py、scripts/capacity_study.py</sub> | — | ✓ |
+| `fetch_fina_ext.py` | 拉取财务质量与业绩预告因子（按公告日 PIT），供 PIT 池模型使用。 | code<br><sub>scripts/institutional_model.py</sub> | — |  |
 | `fetch_margin.py` | 拉取融资融券明细（按日批量），供「去杠杆/爆仓风险」因子验证。 | code、doc<br><sub>scripts/backtest_plan_portfolio.py</sub> | — |  |
+| `fetch_stk_factor.py` | 拉取 Tushare `stk_factor_pro` 技术因子（按日全市场，只保留候选股）。 | code<br><sub>scripts/institutional_model.py</sub> | — |  |
 | `harvest_ths_labels.py` | 拉取同花顺全量标签成分（1579 个有区分度的指数），供回测 universe 使用。 | code<br><sub>scripts/backtest_portfolio.py</sub> | — |  |
 | `hot_picks.py` | 补充观察池：从「未进题材池的强势概念」里筛出**符合低吸条件**的票。 | code<br><sub>scripts/daily_panorama.py</sub> | — |  |
 | `hot_themes.py` | 概念指数强度扫描 —— 补上「题材池漏掉普涨型赛道」的盲区。 | code<br><sub>scripts/daily_panorama.py、scripts/hot_picks.py</sub> | — |  |
@@ -173,7 +175,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（33 个）
+## C 档 · 疑似孤儿（31 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -195,8 +197,6 @@
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |
 | `fetch_alt_flow.py` | 拉取非量价数据：个股资金流(moneyflow) / 龙虎榜(top_list) / 大宗交易(block_trade)。 | —<br><sub>—</sub> | — |  |
 | `fetch_events.py` | 拉取财报事件：业绩预告(forecast) / 业绩快报(express)。 | —<br><sub>—</sub> | — |  |
-| `fetch_fina_ext.py` | 拉取财务质量与业绩预告因子（按公告日 PIT），供 PIT 池模型使用。 | —<br><sub>—</sub> | — |  |
-| `fetch_stk_factor.py` | 拉取 Tushare `stk_factor_pro` 技术因子（按日全市场，只保留候选股）。 | —<br><sub>—</sub> | — |  |
 | `holding_period.py` | 持有期扫描：同一批 Ridge Top1 信号，只改退出时间。 | —<br><sub>—</sub> | — |  |
 | `llm_factor_miner.py` | LLM 驱动的因子挖掘：由模型（LLM）提出公式，程序严格检验。 | —<br><sub>—</sub> | — |  |
 | `llm_pick_compare.py` | 三方同口径对比：c_all3 / 直接 LLM / 上证指数（T+1 开盘买、T+3 开盘卖）。 | —<br><sub>—</sub> | — |  |

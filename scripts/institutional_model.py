@@ -41,7 +41,7 @@ warnings.filterwarnings("ignore", message="X does not have valid feature names")
 CACHE = B.CACHE_DIR
 META_CACHE = CACHE / "pit_stock_meta.pkl"
 ALT_CACHE = CACHE / "alt_20240102_20261009.pkl"
-FLOW_CACHE = ROOT / "data" / "alt" / "flow_20240102-20261027.pkl"
+FLOW_CACHE = ROOT / "data" / "alt" / "flow_20220104-20261106.pkl"
 EVENTS_CACHE = ROOT / "data" / "alt" / "events_20240102-20261027.pkl"
 FIN_CACHE = CACHE / "fin_panel.pkl"
 TECH_CACHE = CACHE / "stk_factor_panel.pkl"
@@ -62,17 +62,18 @@ FEATURES_INST_EXTRA = [
     "roe", "ocf_to_np", "fin_age", "fc_pct", "event_age",
     "rel5", "ind_rel", "breadth", "lu_ratio",
 ]
-SF_COLS = ["macd_bfq", "macd_dif_bfq", "macd_dea_bfq", "kdj_k_bfq", "kdj_d_bfq",
-           "rsi_bfq_6", "rsi_bfq_12", "cci_bfq", "dmi_adx_bfq", "psy_bfq",
-           "vr_bfq", "bias1_bfq", "atr_bfq"]
-FINA_COLS = ["grossprofit_margin", "netprofit_margin", "debt_to_assets", "current_ratio",
-             "assets_turn", "roe", "roe_yoy", "netprofit_yoy", "or_yoy",
-             "q_roe", "q_npta", "ocfps"]
-FIN_FEATURES = ["fin_" + c for c in FINA_COLS] + ["fc_mid", "fc_age"]
+from scripts.fetch_stk_factor import FIELDS as _SF_FIELDS
+from scripts.fetch_fina_ext import FIN_COLS
+SF_COLS = list(_SF_FIELDS[1:])
+# 财务列由 scripts/fetch_fina_ext.py 定义（40 列），此处直接复用
+FIN_FEATURES = ["fin_" + c for c in FIN_COLS] + ["fc_mid", "fc_age"]
+EXTRA_V3 = ["mom5", "mom10", "mom20", "vol20", "rsi14", "amt_ratio", "close_pos",
+            "lg10", "elg10", "sm10", "mf_vol", "hl_range", "upper_shadow"]
 TECH_FEATURES = ["sf_" + c for c in SF_COLS]
 FEATURES = FEATURES_BASE + FEATURES_INST_EXTRA          # 45 维（不含技术指标）
 FEATURES_TECH = FEATURES + TECH_FEATURES                # 58 维（+13 技术指标）
-FEATURES_FIN = FEATURES + FIN_FEATURES                  # 59 维（+12 财务 + 2 预告）
+FEATURES_FIN = FEATURES + FIN_FEATURES                  # 财务/预告
+FEATURES_ALL = FEATURES_FIN + TECH_FEATURES + EXTRA_V3  # 158 维总集
 
 
 def _num(v, default=float("nan")):
@@ -189,9 +190,13 @@ def _features_one(code, day, row, hist, ctx):
     r["mf_net_ratio"] = _num(amap.get("mf_net")) / max(amount_yuan, 1.0)
     r["mf_lg_ratio"] = _num(amap.get("mf_lg")) / max(amount_yuan, 1.0)
     r["hot_rank"] = _num(amap.get("hot_rank"))
-    f5 = ctx["flow5"].get(code)
+    f5 = ctx["flow_stats"].get(code)
     for j, key in enumerate(("lg", "elg", "sm")):
         r[key + "5"] = _num(f5[j]) if f5 else float("nan")
+    r["lg10"] = _num(f5[3]) if f5 else float("nan")
+    r["elg10"] = _num(f5[4]) if f5 else float("nan")
+    r["sm10"] = _num(f5[5]) if f5 else float("nan")
+    r["mf_vol"] = _num(f5[6]) if f5 else float("nan")
     r["lg_acc"] = (r["lg"] - r["lg5"]) if f5 else float("nan")
     r["has_lhb"] = float(bool(fv.get("lhb")))
     r["has_bt"] = float(bool(fv.get("bt")))
@@ -214,12 +219,27 @@ def _features_one(code, day, row, hist, ctx):
         ctx["meta"]["stocks"].get(code, {}).get("industry", "未知"), r["pct"])
     r["breadth"] = ctx["breadth"]
     r["lu_ratio"] = ctx["lu_ratio"]
+    r["mom5"] = (closes[-1] / closes[-6] - 1) * 100
+    r["mom10"] = (closes[-1] / closes[-11] - 1) * 100 if len(closes) >= 11 else float("nan")
+    r["mom20"] = (closes[-1] / closes[-21] - 1) * 100 if len(closes) >= 21 else float("nan")
+    rets20 = [closes[j] / closes[j - 1] - 1 for j in range(len(closes) - 20, len(closes))]
+    r["vol20"] = statistics.stdev(rets20) * 100 if len(rets20) > 1 else float("nan")
+    gains = sum(max(closes[j] - closes[j - 1], 0) for j in range(len(closes) - 14, len(closes)))
+    losses = sum(max(closes[j - 1] - closes[j], 0) for j in range(len(closes) - 14, len(closes)))
+    r["rsi14"] = 100 * gains / (gains + losses) if (gains + losses) else 50.0
+    r["amt_ratio"] = a5 / a20 if a20 else float("nan")
+    r["close_pos"] = close_pos
+    r["hl_range"] = (hi - lo) / last * 100 if last else float("nan")
+    r["upper_shadow"] = (hi - float(row["close"])) / last * 100 if last else float("nan")
+    fs = ctx["flow_stats"].get(code)
+    for i, k in enumerate(("lg10", "elg10", "sm10", "mf_vol")):
+        r[k] = float(fs[3 + i]) if fs else float("nan")
     srow = ctx.get("tech_row")
     ci = ctx["tech_code"].get(code) if srow is not None else None
     for k, c in enumerate(SF_COLS):
         r["sf_" + c] = _num(srow[ci][k]) if (srow is not None and ci is not None) else float("nan")
     fr = ctx["fina_row"].get(code)
-    for i, c in enumerate(FINA_COLS):
+    for i, c in enumerate(FIN_COLS):
         v = fr[i + 1] if fr else None
         r["fin_" + c] = _num(v) if v is not None else float("nan")
     fv = ctx["fc_row"].get(code)
@@ -241,7 +261,7 @@ def _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst):
     alt_rows, alt_cols = alt["rows"], alt["cols"]
     events, fin = aux["events"], aux["fin"]
     fin_dates = {c: [str(x[0]) for x in v] for c, v in fin.items()}
-    flow_hist = defaultdict(lambda: deque(maxlen=5))
+    flow_hist = defaultdict(lambda: deque(maxlen=10))
     event_recent = {}
     tech = aux.get("tech") or {}
     tech_dates = {str(d): i for i, d in enumerate(tech.get("dates") or [])}
@@ -302,8 +322,18 @@ def _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst):
             j = bisect.bisect_right(ds, day) - 1
             if j >= 0:
                 fin_row[code] = fin[code][j]
-        flow5 = {c: [statistics.fmean(x[i] for x in v) for i in range(3)]
-                 for c, v in flow_hist.items() if len(v) >= 3}
+        flow_stats = {}
+        for c, v in flow_hist.items():
+            if len(v) < 5:
+                continue
+            lg5, elg5, sm5 = (statistics.fmean(x[i] for x in list(v)[-5:]) for i in range(3))
+            if len(v) >= 10:
+                lg10, elg10, sm10 = (statistics.fmean(x[i] for x in v) for i in range(3))
+            else:
+                lg10 = elg10 = sm10 = float("nan")
+            vals = [x[0] for x in v]
+            mf_vol = statistics.stdev(vals) if len(vals) > 1 else float("nan")
+            flow_stats[c] = (lg5, elg5, sm5, lg10, elg10, sm10, mf_vol)
         fina_row, fc_row = {}, {}
         for code in q:
             ds = fina_dates.get(code)
@@ -317,7 +347,7 @@ def _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst):
                 if j2 >= 0:
                     fc_row[code] = fc_rows[code][j2]
         ctx = {"inst": inst, "alt_day": alt_rows.get(day) or {}, "alt_cols": alt_cols,
-               "flow_day": flow.get(day) or {}, "flow5": flow5,
+               "flow_day": flow.get(day) or {}, "flow_stats": flow_stats,
                "fin_row": fin_row,
                "event_recent": {c: v for c, v in event_recent.items() if k - v[0] <= 20},
                "idx_pct": float(idx_t.get("pct_chg") or 0), "idx5": idx5,
@@ -447,7 +477,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default=None)
     ap.add_argument("--end", default=None)
-    ap.add_argument("--feature-set", choices=("base", "inst", "inst_tech", "inst_fin"), default="inst")
+    ap.add_argument("--feature-set", choices=("base", "inst", "inst_tech", "inst_fin", "all"), default="inst")
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
     ap.add_argument("--train-stride", type=int, default=3,
@@ -457,7 +487,8 @@ def main() -> int:
     stride = max(1, a.train_stride)
     features = (FEATURES_BASE if a.feature_set == "base"
                 else FEATURES_TECH if a.feature_set == "inst_tech"
-                else FEATURES_FIN if a.feature_set == "inst_fin" else FEATURES)
+                else FEATURES_FIN if a.feature_set == "inst_fin"
+                else FEATURES_ALL if a.feature_set == "all" else FEATURES)
     inst = a.feature_set != "base"
     end, _ = B.resolve_trade_date(a.end)
     if not a.start:

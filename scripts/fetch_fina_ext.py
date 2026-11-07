@@ -30,9 +30,47 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 CACHE = ROOT / "data" / "backtest" / "cache"
 
-FIN_COLS = ["grossprofit_margin", "netprofit_margin", "debt_to_assets", "current_ratio",
-            "assets_turn", "roe", "roe_yoy", "netprofit_yoy", "or_yoy",
-            "q_roe", "q_npta", "ocfps"]
+FIN_COLS = [
+    "grossprofit_margin",
+    "netprofit_margin",
+    "debt_to_assets",
+    "current_ratio",
+    "quick_ratio",
+    "cash_ratio",
+    "assets_turn",
+    "ar_turn",
+    "ca_turn",
+    "fa_turn",
+    "roe",
+    "roe_waa",
+    "roe_dt",
+    "roe_yoy",
+    "roa",
+    "roa_yearly",
+    "npta",
+    "roic",
+    "netprofit_yoy",
+    "dt_netprofit_yoy",
+    "or_yoy",
+    "tr_yoy",
+    "q_sales_yoy",
+    "q_op_qoq",
+    "q_roe",
+    "q_npta",
+    "q_ocf_to_sales",
+    "eps",
+    "dt_eps",
+    "bps",
+    "ocfps",
+    "retainedps",
+    "profit_dedt",
+    "op_income",
+    "ebit",
+    "ebitda",
+    "netdebt",
+    "equity_yoy",
+    "assets_yoy",
+    "cfps_yoy"]
 
 
 def _periods(start="20230331", end="20260930") -> list[str]:
