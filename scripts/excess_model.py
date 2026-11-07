@@ -41,6 +41,26 @@ FEATURES_EXT = FEATURES_PROD + [
     "pe_ttm", "lg", "elg", "sm", "lg5", "elg5",
     "roe", "ocf_to_np", "ind_rel", "breadth", "lu_ratio",
 ]
+
+# 二次扩展：量价形态 + 估值分位 + 行业动量 + 资金流持续性。
+FEATURES_V2 = FEATURES_EXT + [
+    "mom5", "mom10", "mom20", "vol20", "skew20", "rsi14",
+    "boll_pos", "new_high20", "amt_ratio", "pe_pct", "ind_mom5", "lg_days",
+]
+
+# 精选集：只保留三折 IC 稳定为正、且 2026 未失效的增量因子（见 factor_ic.py）。
+FEATURES_SEL = FEATURES_PROD + ["lg_days", "lg", "roe", "ind_mom5"]
+
+# 因子分组（消融用）：基础 13 维是 base，其余按来源分组。
+FACTOR_GROUPS = {
+    "base": FEATURES_PROD,
+    "value": ["pe_ttm", "pe_pct"],
+    "flow": ["lg", "elg", "sm", "lg5", "elg5", "lg_days"],
+    "fin": ["roe", "ocf_to_np"],
+    "ind": ["ind_rel", "breadth", "lu_ratio", "ind_mom5"],
+    "price": ["mom5", "mom10", "mom20", "vol20", "skew20", "rsi14",
+              "boll_pos", "new_high20", "amt_ratio"],
+}
 FEATURES = FEATURES_FULL
 
 
@@ -109,7 +129,7 @@ def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None, aux=
         if not orders:
             continue
         breadth = lu_ratio = float("nan")
-        ind_med = {}
+        ind_med, ind_mom5 = {}, {}
         if aux:
             q = mkt.get(day) or {}
             by_ind = defaultdict(list)
@@ -124,6 +144,15 @@ def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None, aux=
             breadth = ups / tot if tot else float("nan")
             lu_ratio = len(lims.get(day) or ()) / max(tot, 1)
             ind_med = {a: statistics.median(v) for a, v in by_ind.items() if v}
+            # 行业 5 日动量（中位数）：用 T 与 T-5 收盘
+            q5 = mkt.get(days[k - 5]) if k >= 5 else {}
+            by_ind5 = defaultdict(list)
+            for c, row in q.items():
+                b5 = (q5 or {}).get(c)
+                if b5 and row.get("close") and b5.get("close"):
+                    by_ind5[aux["ind"].get(c) or "未知"].append(
+                        float(row["close"]) / float(b5["close"]) - 1)
+            ind_mom5 = {a: statistics.median(v) for a, v in by_ind5.items() if v}
             pe_col = aux["pe_date"].get(day)
             pe_row = aux["pe"]["mat"][pe_col] if pe_col is not None else None
         today = {o["theme"] for o in orders}
@@ -228,6 +257,42 @@ def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None, aux=
                     "ind_rel": (pct_v - med) if med is not None else float("nan"),
                     "breadth": breadth, "lu_ratio": lu_ratio,
                 })
+                # ── 二次扩展：量价形态 / PE 分位 / 行业动量 / 资金流持续性 ──
+                if p >= 20:
+                    r["mom5"] = (cl[p] / cl[p - 5] - 1) * 100
+                    r["mom10"] = (cl[p] / cl[p - 10] - 1) * 100
+                    r["mom20"] = (cl[p] / cl[p - 20] - 1) * 100
+                    rets20 = [cl[j] / cl[j - 1] - 1 for j in range(p - 19, p + 1)]
+                    sd20 = statistics.stdev(rets20) if len(rets20) > 1 else 0.0
+                    m20 = statistics.fmean(rets20)
+                    r["vol20"] = sd20 * 100
+                    r["skew20"] = (sum(((x - m20) / sd20) ** 3 for x in rets20) / len(rets20)
+                                   if sd20 else float("nan"))
+                    g14 = sum(max(cl[j] - cl[j - 1], 0) for j in range(p - 13, p + 1))
+                    l14 = sum(max(cl[j - 1] - cl[j], 0) for j in range(p - 13, p + 1))
+                    r["rsi14"] = (100 * g14 / (g14 + l14)) if (g14 + l14) else 50.0
+                    sd_px = statistics.stdev(cl[p - 19:p + 1])
+                    r["boll_pos"] = ((cl[p] - (ma20 - 2 * sd_px)) / (4 * sd_px)
+                                     if sd_px else 0.5)
+                    r["new_high20"] = 1.0 if cl[p] >= max(cl[p - 19:p + 1]) else 0.0
+                    r["amt_ratio"] = a5 / a20 if a20 else 1.0
+                pe_pct = float("nan")
+                ci2 = aux["pe_code"].get(od["code"])
+                if pe_row is not None and ci2 is not None:
+                    col = aux["pe"]["mat"][:pe_col + 1, ci2]
+                    vals = [float(x) for x in col if x == x][-250:]
+                    if vals:
+                        pe_pct = sum(1 for x in vals if x <= pe_val) / len(vals)
+                r["pe_pct"] = pe_pct
+                lg_days = 0
+                for j in range(k, max(k - 6, -1), -1):
+                    v = _num((aux["flow"].get(days[j]) or {}).get(od["code"], {}).get("lg"))
+                    if v == v and v > 0:
+                        lg_days += 1
+                    else:
+                        break
+                r["lg_days"] = float(lg_days)
+                r["ind_mom5"] = ind_mom5.get(ind_key, float("nan"))
             r["excess"] = r["stock_ret"] - idx_ret
             rows.append(r)
         if rows:
@@ -282,7 +347,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default=None)
     ap.add_argument("--end", default=None)
-    ap.add_argument("--feature-set", choices=("full", "prod", "ext"), default="full")
+    ap.add_argument("--feature-set", choices=("full", "prod", "ext", "v2", "sel"), default="full")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+purge_days，折边界必须剔除这些样本；0=旧口径（仅用于量化泄漏代价）")
@@ -292,8 +357,10 @@ def main() -> int:
                     help="用全部已知标签训练最终 Ridge 并保存 joblib（供生产评分）")
     a = ap.parse_args()
     features = (FEATURES_FULL if a.feature_set == "full"
-                else (FEATURES_EXT if a.feature_set == "ext" else FEATURES_PROD))
-    ext = a.feature_set == "ext"
+                else FEATURES_V2 if a.feature_set == "v2"
+                else FEATURES_SEL if a.feature_set == "sel"
+                else FEATURES_EXT if a.feature_set == "ext" else FEATURES_PROD)
+    ext = a.feature_set in ("ext", "v2", "sel")
     feat_val = _num if ext else _safe
     aux = load_ext_aux() if ext else None
     end, _ = B.resolve_trade_date(a.end)
