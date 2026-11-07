@@ -45,6 +45,8 @@ FLOW_CACHE = ROOT / "data" / "alt" / "flow_20240102-20261027.pkl"
 EVENTS_CACHE = ROOT / "data" / "alt" / "events_20240102-20261027.pkl"
 FIN_CACHE = CACHE / "fin_panel.pkl"
 TECH_CACHE = CACHE / "stk_factor_panel.pkl"
+FINA_CACHE = CACHE / "fina_ext_panel.pkl"
+FC_CACHE = CACHE / "forecast_panel.pkl"
 
 # 基础特征：与生产 Ridge 的 13 个 prod 特征同源（量价/环境/c3_rank），
 # 再叠加本项目已有的估值、筹码与资金流字段。
@@ -63,9 +65,14 @@ FEATURES_INST_EXTRA = [
 SF_COLS = ["macd_bfq", "macd_dif_bfq", "macd_dea_bfq", "kdj_k_bfq", "kdj_d_bfq",
            "rsi_bfq_6", "rsi_bfq_12", "cci_bfq", "dmi_adx_bfq", "psy_bfq",
            "vr_bfq", "bias1_bfq", "atr_bfq"]
+FINA_COLS = ["grossprofit_margin", "netprofit_margin", "debt_to_assets", "current_ratio",
+             "assets_turn", "roe", "roe_yoy", "netprofit_yoy", "or_yoy",
+             "q_roe", "q_npta", "ocfps"]
+FIN_FEATURES = ["fin_" + c for c in FINA_COLS] + ["fc_mid", "fc_age"]
 TECH_FEATURES = ["sf_" + c for c in SF_COLS]
 FEATURES = FEATURES_BASE + FEATURES_INST_EXTRA          # 45 维（不含技术指标）
 FEATURES_TECH = FEATURES + TECH_FEATURES                # 58 维（+13 技术指标）
+FEATURES_FIN = FEATURES + FIN_FEATURES                  # 59 维（+12 财务 + 2 预告）
 
 
 def _num(v, default=float("nan")):
@@ -126,6 +133,8 @@ def _load_aux():
         "events": try_load(EVENTS_CACHE, {}),
         "fin": try_load(FIN_CACHE, {}),
         "tech": try_load(TECH_CACHE, {}),
+        "fina": try_load(FINA_CACHE, {}),
+        "fc": try_load(FC_CACHE, {}),
     }
 
 
@@ -209,6 +218,17 @@ def _features_one(code, day, row, hist, ctx):
     ci = ctx["tech_code"].get(code) if srow is not None else None
     for k, c in enumerate(SF_COLS):
         r["sf_" + c] = _num(srow[ci][k]) if (srow is not None and ci is not None) else float("nan")
+    fr = ctx["fina_row"].get(code)
+    for i, c in enumerate(FINA_COLS):
+        v = fr[i + 1] if fr else None
+        r["fin_" + c] = _num(v) if v is not None else float("nan")
+    fv = ctx["fc_row"].get(code)
+    r["fc_mid"] = _num(fv[2]) if fv else float("nan")
+    if fv:
+        r["fc_age"] = float((datetime.strptime(day, "%Y%m%d")
+                             - datetime.strptime(str(fv[0]), "%Y%m%d")).days)
+    else:
+        r["fc_age"] = float("nan")
     return r
 
 
@@ -226,6 +246,10 @@ def _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst):
     tech = aux.get("tech") or {}
     tech_dates = {str(d): i for i, d in enumerate(tech.get("dates") or [])}
     tech_codes = {str(c): i for i, c in enumerate(tech.get("codes") or [])}
+    fina_rows = (aux.get("fina") or {}).get("rows") or {}
+    fc_rows = (aux.get("fc") or {}).get("rows") or {}
+    fina_dates = {c: [str(x[0]) for x in v] for c, v in fina_rows.items()}
+    fc_dates = {c: [str(x[0]) for x in v] for c, v in fc_rows.items()}
     for k, day in enumerate(days):
         q = mkt.get(day) or {}
         # 先更新所有股票的 TR 链（含不满足候选的股票，避免后来上市断链）
@@ -280,6 +304,18 @@ def _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst):
                 fin_row[code] = fin[code][j]
         flow5 = {c: [statistics.fmean(x[i] for x in v) for i in range(3)]
                  for c, v in flow_hist.items() if len(v) >= 3}
+        fina_row, fc_row = {}, {}
+        for code in q:
+            ds = fina_dates.get(code)
+            if ds:
+                j = bisect.bisect_right(ds, day) - 1
+                if j >= 0:
+                    fina_row[code] = fina_rows[code][j]
+            ds2 = fc_dates.get(code)
+            if ds2:
+                j2 = bisect.bisect_right(ds2, day) - 1
+                if j2 >= 0:
+                    fc_row[code] = fc_rows[code][j2]
         ctx = {"inst": inst, "alt_day": alt_rows.get(day) or {}, "alt_cols": alt_cols,
                "flow_day": flow.get(day) or {}, "flow5": flow5,
                "fin_row": fin_row,
@@ -289,7 +325,7 @@ def _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst):
                "lu_ratio": lu_ratio, "meta": meta, "k": k,
                "tech_row": (tech["mat"][tech_dates[day]]
                             if (tech and day in tech_dates) else None),
-               "tech_code": tech_codes}
+               "tech_code": tech_codes, "fina_row": fina_row, "fc_row": fc_row}
         rows = []
         for code, row in q.items():
             info = meta["stocks"].get(code)
@@ -411,14 +447,15 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default=None)
     ap.add_argument("--end", default=None)
-    ap.add_argument("--feature-set", choices=("base", "inst", "inst_tech"), default="inst")
+    ap.add_argument("--feature-set", choices=("base", "inst", "inst_tech", "inst_fin"), default="inst")
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
     ap.add_argument("--save-model", default=None)
     a = ap.parse_args()
     features = (FEATURES_BASE if a.feature_set == "base"
-                else FEATURES_TECH if a.feature_set == "inst_tech" else FEATURES)
-    inst = a.feature_set in ("inst", "inst_tech")
+                else FEATURES_TECH if a.feature_set == "inst_tech"
+                else FEATURES_FIN if a.feature_set == "inst_fin" else FEATURES)
+    inst = a.feature_set != "base"
     end, _ = B.resolve_trade_date(a.end)
     if not a.start:
         caches = sorted(CACHE.glob("marketx_*.pkl"), key=lambda f: f.stem.split("_")[1])
@@ -440,6 +477,7 @@ def main() -> int:
 
     import numpy as np
     from lightgbm import LGBMRegressor
+    from sklearn.ensemble import HistGradientBoostingRegressor
     from sklearn.impute import SimpleImputer
     from sklearn.linear_model import Ridge
     from sklearn.pipeline import make_pipeline
@@ -448,8 +486,8 @@ def main() -> int:
     folds = [("2025H1", "20241231", "20250101", "20250630"),
              ("2025H2", "20250630", "20250701", "20251231"),
              ("2026", "20251231", "20260101", "20261231")]
-    names = ("c_all3", "ridge", "lgbm")
-    scores = {n: {} for n in ("ridge", "lgbm")}
+    names = ("c_all3", "ridge", "lgbm", "hgb", "ens")
+    scores = {n: {} for n in ("ridge", "lgbm", "hgb", "ens")}
     keys = {n: [] for n in names}
     ic = {}
     pdays = max(0, a.purge_days)
@@ -472,12 +510,23 @@ def main() -> int:
             "lgbm": LGBMRegressor(n_estimators=100, learning_rate=0.03, num_leaves=15,
                                   min_child_samples=100, reg_lambda=10.0, random_state=7,
                                   n_jobs=2, verbosity=-1),
+            "hgb": HistGradientBoostingRegressor(max_iter=120, learning_rate=0.04,
+                                                 max_leaf_nodes=15, min_samples_leaf=100,
+                                                 l2_regularization=10.0, random_state=7),
         }
         for name, model in models.items():
             model.fit(Xtr if name == "ridge" else Xall, y)
             for k in test:
                 X = np.asarray([[r[f] for f in features] for r in rows[k]], dtype=float)
                 scores[name][k] = model.predict(X[:, usable] if name == "ridge" else X)
+        # 三模型横截面 rank 等权融合
+        for k in test:
+            rs = []
+            for m in ("ridge", "lgbm", "hgb"):
+                a = np.asarray(scores[m][k], dtype=float)
+                order = np.argsort(np.argsort(a))
+                rs.append(order / (len(a) - 1) if len(a) > 1 else np.full(len(a), 0.5))
+            scores["ens"][k] = np.mean(rs, axis=0)
         for name in names:
             keys[name].extend(test)
         for name in ("ridge", "lgbm"):
