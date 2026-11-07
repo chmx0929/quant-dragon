@@ -480,6 +480,10 @@ def main() -> int:
     ap.add_argument("--feature-set", choices=("base", "inst", "inst_tech", "inst_fin", "all"), default="inst")
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
+    ap.add_argument("--window-years", type=int, default=0,
+                    help="滚动训练窗口年数；0=expanding（现状），2=只用最近 2 年")
+    ap.add_argument("--half-life", type=float, default=0,
+                    help="样本时间衰减半衰期（交易日）；0=不加权，240≈1 年")
     ap.add_argument("--train-stride", type=int, default=3,
                     help="训练信号日抽样步长；默认 3（每 3 天取 1 天），去掉 T+3 标签重叠")
     ap.add_argument("--save-model", default=None)
@@ -525,10 +529,17 @@ def main() -> int:
     keys = {n: [] for n in names}
     ic = {}
     pdays = max(0, a.purge_days)
+    def _minus_years(ds: str, n: int) -> str:
+        from datetime import datetime as _dt
+        d = _dt.strptime(ds, "%Y%m%d")
+        return d.replace(year=d.year - n).strftime("%Y%m%d")
+
     for fname, tr_end, te_start, te_end in folds:
         # purge：训练信号的 T+3 必须严格早于测试首日，否则标签已用到测试期价格。
+        ws = _minus_years(te_start, a.window_years) if a.window_years > 0 else None
         train = [k for k in rows if days[k] <= tr_end
                  and (pdays == 0 or days[min(k + pdays, len(days) - 1)] < te_start)
+                 and (ws is None or days[k] >= ws)
                  and (stride <= 1 or k % stride == 0)]
         test = [k for k in rows if te_start <= days[k] <= te_end]
         if len(train) < 50 or not test:
@@ -549,8 +560,18 @@ def main() -> int:
                                                  max_leaf_nodes=15, min_samples_leaf=100,
                                                  l2_regularization=10.0, random_state=7),
         }
+        # 时间衰减：越接近训练期末尾权重越高（机构常用，regime 变化时更明显）
+        if a.half_life > 0:
+            k_tr_max = max(train)
+            w = np.asarray([0.5 ** ((k_tr_max - k) / a.half_life)
+                            for k in train for _ in rows[k]], dtype=float)
+        else:
+            w = None
         for name, model in models.items():
-            model.fit(Xtr if name == "ridge" else Xall, y)
+            if name == "ridge":
+                model.fit(Xtr, y, ridge__sample_weight=w)
+            else:
+                model.fit(Xall, y, sample_weight=w)
             for k in test:
                 X = np.asarray([[r[f] for f in features] for r in rows[k]], dtype=float)
                 scores[name][k] = model.predict(X[:, usable] if name == "ridge" else X)
