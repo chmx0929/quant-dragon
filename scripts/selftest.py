@@ -5523,6 +5523,42 @@ def _pit_history_checks() -> None:
         "X" not in members_on(d, "20221231")["A"])
 
 
+def _quant_system_checks() -> None:
+    """每日选股推送系统：配置一致性、推荐数解析、产物同源、渠道 fail-closed。"""
+    from scripts.quant_system import load_config, strategy_parity, parse_recommend_count
+    cfg = load_config()
+    chk("推送系统·运营配置含 strategy/schedule/notify 三段",
+        all(k in cfg for k in ("strategy", "schedule", "notify")))
+    bad = [p for p in strategy_parity(cfg) if not p["match"]]
+    chk("推送系统·运营配置与策略常量一致（不允许两套口径）", not bad, bad)
+    chk("推送系统·解析有推荐数量",
+        parse_recommend_count("## ★ 今日推荐（1 只 · 开盘价买入）") == 1)
+    chk("推送系统·解析今日不买为 0",
+        parse_recommend_count("**今日不买（0 只）。**") == 0)
+    src = (ROOT / "scripts" / "quant_system.py").read_text(encoding="utf-8")
+    chk("推送系统·产物取数与主流程同源（pick_* + data/panorama）",
+        "latest_pick_json" in src and 'Path(PAN) / "analysis.json"' in src)
+    chk("推送系统·不得退回不含 action.orders 的 theme_pick 作为推荐来源",
+        'ROOT / "reports" / f"theme_pick_{date}.json"' not in src)
+
+    from quant.notify import send_report
+    import copy
+    c2 = copy.deepcopy(cfg)
+    c2["notify"]["output_dir"] = "artifacts/_selftest_push"
+    c2["notify"]["channels"] = ["file", "wecom", "serverchan", "smtp"]
+    out = send_report("selftest", "正文", c2, "20990101")
+    by = {r["channel"]: r["status"] for r in out["channels"]}
+    chk("推送系统·本地文件渠道始终可用", by.get("file") == "sent")
+    chk("推送系统·未配置外部渠道必须 skipped 而非 sent",
+        by.get("wecom") == "skipped_not_configured"
+        and by.get("serverchan") == "skipped_not_configured"
+        and by.get("smtp") == "skipped_not_configured", by)
+    chk("推送系统·外部未配置时整体状态为 local_only", out["overall"] == "local_only")
+    chk("推送系统·留痕文件存在",
+        (ROOT / "artifacts" / "_selftest_push" / "daily_20990101.md").exists()
+        and (ROOT / "artifacts" / "_selftest_push" / "daily_20990101.json").exists())
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     # ★ R7-8（专家报告 Round 7）：此前**任何**参数（含 `--help`）都被静默忽略，
@@ -5555,7 +5591,8 @@ def main() -> int:
                _nowcast_checks, _realtime_checks, _pick_checks,
                _short_horizon_checks, _exec_path_checks,
                _connector_probe_truth_checks, _strategy_health_checks,
-               _institutional_pipeline_checks, _pit_history_checks):
+               _institutional_pipeline_checks, _pit_history_checks,
+               _quant_system_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **121** 个脚本 —— A 线上活跃 **19** / B 工具活跃 **78** / C 疑似孤儿 **24**。
+**统计**：共 **122** 个脚本 —— A 线上活跃 **20** / B 工具活跃 **78** / C 疑似孤儿 **24**。
 
 ## 已知局限（必须如实写）
 
@@ -58,7 +58,7 @@
 
 ---
 
-## A 档 · 线上活跃（19 个）
+## A 档 · 线上活跃（20 个）
 
 每日流水线明列 / 执行记录提及 / 选股链路代码引用 —— **删了线上会坏**
 
@@ -78,11 +78,12 @@
 | `merge_news.py` | 消息面归一化 / 去重 / 追加落盘工具。 | live、code<br><sub>quant/news/pipeline.py</sub> | — |  |
 | `pick_table.py` | 个股推荐总表（唯一展示口径）——把「舆情推导 + 梯队信息 + 四条硬条件」压进同一张 Markdown 表。 | auto、code、doc<br><sub>8c7c5b5e、e4f5a7e4</sub> | data/live/ | ✓ |
 | `preopen_guard.py` | 盘前自愈检查（2026-11-03，对冲客户端调度抖动）。 | auto<br><sub>7466e09a</sub> | — |  |
+| `quant_system.py` | quant-dragon 每日选股与推送系统 · 统一运行入口。 | live、code<br><sub>quant/notify.py</sub> | — | ✓ |
 | `selftest.py` | 回归自检 —— 全项目单元级 + 行为级断言，不联网。 | auto、live、code、doc<br><sub>e4f5a7e4、datahub/freeze.py</sub> | data/backtest、data/levels、data/live、data/news/backfill/ | ✓ |
 | `settle_playbook.py` | 实盘结算闭环（P1-D，2026-10-01）—— 把「建议」变成「可检验的记录」。 | <b>强制</b>：每日流水线：实盘结算闭环（每日推进 pending→closed）<br><sub>scripts/build_expert_advice_r5_report.py、scripts/build_sample_report.py</sub> | — | ✓ |
 | `smoke.py` | 端到端冒烟测试（P1-F，2026-10-01）—— 补上「单元级自检」抓不到的跨模块缺陷。 | <b>强制</b>：每日流水线：端到端冒烟（自动化记录：`smoke 33/33`）<br><sub>e4f5a7e4</sub> | — | ✓ |
 | `snapshot_members.py` | 成分股快照（P0-A 治本路径）—— 为未来的 point-in-time 回测攒历史。 | <b>强制</b>：每日流水线：每日成分快照（P0-A 前视偏差的治本路径）<br><sub>scripts/build_audit_round2_report.py、scripts/daily_panorama.py</sub> | — | ✓ |
-| `track_recommend.py` | 每日推荐跟踪台账：跟踪**顶部今日推荐**（action.orders.rows）。 | auto<br><sub>d4a63508</sub> | — |  |
+| `track_recommend.py` | 每日推荐跟踪台账：跟踪**顶部今日推荐**（action.orders.rows）。 | auto、code<br><sub>d4a63508</sub> | — |  |
 
 ## B 档 · 工具活跃（78 个）
 
@@ -144,7 +145,7 @@
 | `build_walkforward_report.py` | 滚动窗口样本外检验报告。 | doc<br><sub>—</sub> | data/backtest |  |
 | `cont_rate.py` | 次日续板率探针（**只读**）—— R9 全会唯一「有统计功效」的外生状态变量。 | doc<br><sub>—</sub> | — |  |
 | `dynamic_position.py` | 组合层动态仓位回测（P2-6）—— 把「固定仓位上限」改为「随市场状态动态调整」。 | code、doc<br><sub>scripts/selftest.py</sub> | data/backtest、data/news/backfill/ | ✓ |
-| `excess_model.py` | 每日 1 只 · T+3 相对上证超额：规则 c_all3 vs Ridge vs LightGBM，滚动样本外。 | code<br><sub>scripts/daily_panorama.py、scripts/selftest.py</sub> | — | ✓ |
+| `excess_model.py` | 每日 1 只 · T+3 相对上证超额：规则 c_all3 vs Ridge vs LightGBM，滚动样本外。 | code<br><sub>scripts/daily_panorama.py、scripts/quant_system.py</sub> | — | ✓ |
 | `fetch_margin.py` | 拉取融资融券明细（按日批量），供「去杠杆/爆仓风险」因子验证。 | code、doc<br><sub>scripts/backtest_plan_portfolio.py</sub> | — |  |
 | `harvest_ths_labels.py` | 拉取同花顺全量标签成分（1579 个有区分度的指数），供回测 universe 使用。 | code<br><sub>scripts/backtest_portfolio.py</sub> | — |  |
 | `hot_picks.py` | 补充观察池：从「未进题材池的强势概念」里筛出**符合低吸条件**的票。 | code<br><sub>scripts/daily_panorama.py</sub> | — |  |

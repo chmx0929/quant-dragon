@@ -1,0 +1,64 @@
+# quant-dragon 每日选股与推送系统 · 运营配置
+# 说明：本文件只管理「运行与推送」。选股规则的策略常量仍以 config/strategy.py 为唯一源，
+#       系统启动时会把本文件 strategy 段与 strategy.py 对照，不一致会告警并 fail-closed，
+#       避免同一参数出现两套口径。
+
+[system]
+name = "quant-dragon 每日选股推送"
+timezone = "Asia/Shanghai"
+python = "E:/anaconda3/python.exe"   # 数据/回测必须使用 Anaconda（托管 Python 的 pandas 被策略拦截）
+
+[universe]
+# 股票范围：主板 + 非 ST + 上市满 60 交易日 + 当日未涨停；题材池由涨停梯队与新闻链路生成。
+main_board_only = true
+exclude_st = true
+exclude_limit_up = true
+min_list_days = 60
+themes_top_n = 40
+# 如需改为全市场 PIT 研究池，使用 scripts/institutional_model.py（研究链路，非生产推送）。
+notes = "生产股票范围由 config/strategy.py 与题材链路决定；本段为运行期声明与一致性校验"
+
+[strategy]
+# 与 config/strategy.py 的常量一一对应；不一致时系统会提示并拒绝按本文件静默改策略。
+ranking = "ridge_excess"        # POOL_SORT：Ridge 预测 T+3 相对上证超额
+daily_top_n = 1                 # DAILY_TOP_N：每日只推荐第 1 名
+hold_days = 3                   # SHORT_HOLD_DAYS：T+1 开盘买入，T+3 开盘退出
+skip_range_regime = true        # RANGE_SKIP_BUY：震荡市不推荐
+stop_loss_pct = 0.08            # 保护性止损（台账跟踪口径）
+entry = "next_open"
+exit = "t_plus_3_open"
+take_profit = "none"            # 固定止盈实测不优于到期退出，故不设
+
+[schedule]
+# 每个交易日自动运行；trading_days_only=true 时非交易日由引擎自动回退到最近交易日。
+run_time = "08:05"              # 盘前主任务
+guard_time = "08:25"            # 补跑守护
+trading_days_only = true
+# 推送时间默认紧随 run 完成；如需收盘后复盘推送，可再注册 16:40 任务调用 quant_system.py push。
+
+[notify]
+# 接收渠道，可同时配置多个：file / console / wecom / serverchan / smtp
+channels = ["file", "console"]
+output_dir = "reports/push"
+brief = true                    # 只推送「今日推荐 + 依据 + 风险」，不附候选全集长表
+max_chars = 6000                # 超过则截断并附完整文件路径
+send_on_empty = true            # 0 只推荐也推送「今日不买」，避免静默漏报
+send_on_failure = true          # 主流程失败时推送失败告警，不静默
+
+[notify.wecom]
+# 企业微信群机器人 webhook，形如 https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxxx
+# 留空则该渠道状态为 skipped_not_configured，不会假装推送成功。
+webhook = ""
+
+[notify.serverchan]
+# Server 酱 Turbo 版 SendKey；留空则跳过。
+sendkey = ""
+
+[notify.smtp]
+host = ""
+port = 465
+ssl = true
+username = ""
+password = ""                   # 建议使用授权码而非登录密码；不要提交到 git
+from = ""
+to = []

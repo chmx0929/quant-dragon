@@ -9,6 +9,12 @@
 
 ## 一、生产链路（唯一入口）
 
+> ★ **运营入口（2026-11-07 新增）**：`scripts/quant_system.py` 把主流程、配置、推送、定时与留痕串成一套
+> 可实际运行的系统。命令：`doctor` / `run` / `push` / `backtest` / `config` / `schedule`。
+> 配置文件 `config/quant_system.toml`，推送渠道 file/console/企业微信/Server酱/SMTP，
+> 推送产物 `reports/push/daily_<date>.md|.json`，运行留痕 `logs/quant_system.jsonl`。
+> 使用手册见 [`docs/QUANT_SYSTEM.md`](QUANT_SYSTEM.md)。策略常量仍以 `config/strategy.py` 为唯一源。
+
 ```
 scripts/daily_panorama.py
   ├─ excess_model                  每日训练 Ridge 超额模型（只用已有完整标签的历史）
