@@ -95,4 +95,32 @@
 108. ★ **产物**：`reports/excess-ridge-daily-one-20261107.html`；模型文件 `data/models/excess_ridge_prod.joblib`
    可由训练命令重建，无需纳入 git。
 
+## G6 机构化 PIT 基线与口径复核（2026-11-07，覆盖 G5 的 +100.1%）
+
+109. ★★★ **G5 的 +100.1% / MDD 22.7% 已作废**：它同时含「折边界未 purge」「raw open 相除标签
+   （除权假收益）」「生产 lncirc 用亿元而训练用万元（约 −17.7σ 漂移）」。
+   干净口径（pre_close 桥接总收益 + purge 3 日 + c3_rank/lncirc train-serve 同源）：
+   Ridge+noRange 2025H1 +16.8%、2025H2 +77.9%、2026 +5.2%，**合计 +124.2% / MDD 21.5%**；
+   c_all3+noRange +40.7% / MDD 26.3%。同标签下不做 purge 为 +145.0% ⇒ **泄漏虚增 20.8pp**。
+110. ★★★ **新增单一口径源 `quant/backtest/total_return.py`**：`open_to_open_tr` 用 pre_close
+   桥接 T+1 open→T+3 open；无公司行动退化为 raw 比值。`excess_model.py` 与
+   `institutional_model.py` 共用，训练和撮合口径从此一致。
+111. ★★★ **机构化全市场 PIT 基线（`scripts/institutional_model.py`，独立研究、不改生产）**：
+   665 信号日 / 92,631 候选；`stock_basic(L/D/P)` + `namechange` 重建上市/退市/历史 ST +
+   111 个行业；base 24 维、inst 45 维（筹码、资金流 5 日持续性、财务 PIT、财报事件、
+   行业中性相对强弱、breadth）；缺失用 NaN + 训练折中位数填补；逐日 IC 监控。
+   费用后 +noRange：base Ridge +3.3%、base LGBM +25.6%；inst Ridge +8.9%、
+   **inst LGBM +45.7% / MDD 36.3%**。增量特征有效，但 2026 年转负、IC 从 0.08 衰减到 0.03。
+112. ★★★ **换池代价与决策**：当前题材池 +124.2% 与 PIT 全市场 +45.7% 不是同池对比。
+   前者的高收益高度依赖「每题材 1 只」的精选池，且该池成分是 2026-09-30 快照（**含前视**）。
+   按机构口径去掉前视后收益大幅缩水 ⇒ **不替换生产**，保留题材池 + Ridge，
+   但用干净标签重训模型并修正 `quant/excess_ridge.py`（旧模型备份
+   `data/models/excess_ridge_prod_legacy_rawlabel_20261107.joblib`）。
+113. ★ **下一步**：补 PIT 题材/行业成分（申万 `index_member(in_date/out_date)` 或继续积累
+   每日 THS 快照）才能做真正同池的替换实验；IC 衰减接成漂移告警；补齐低覆盖特征
+   （hot_rank 约 5%、fc_pct 约 7%、ocf_to_np 约 80%）。
+114. ★ **回归**：selftest 新增 6 条断言（复权标签 / purge / train-serve 同源），1144/1144；
+   smoke 32/32；生产评分端到端验证「3 候选正常打分、缺 amount20_yi 整日回退」。
+   报告 `reports/institutional-pit-20261107.html`。
+
 

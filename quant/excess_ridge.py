@@ -35,13 +35,22 @@ def _pct_rank(vals: list[float]) -> list[float]:
     return out
 
 
-def _c3_rank(rows: list[dict]) -> dict[str, float]:
-    """c_all3 分位作为模型特征；同分按代码，与生产规则排序一致。"""
+def _c3_rank(rows: list[dict]) -> dict[str, float] | None:
+    """c_all3 分位作为模型特征；同分按代码，与生产规则排序一致。
+
+    ★ 训练端 `c3_rank` 用的是 **20 日均额**（`excess_model.py` 的 `lnamt`），
+      这里曾误用当日 `amount_yi`，造成 train/serve 漂移（2026-11-07 审计）。
+      成交额整体缩放不改变秩，但「当日额」与「20 日均额」的秩不同，必须同源。
+    """
     def cm(r):
         return r.get("cand_metrics") or {}
+    for r in rows:
+        if cm(r).get("amount20_yi") is None:
+            print("[ridge] 缺 amount20_yi（c3_rank 同源校验），整日回退 c_all3", file=sys.stderr)
+            return None
     fs = [
         [abs(float(cm(r).get("dist_ma20_pct") or 99.0)) for r in rows],
-        [-float(cm(r).get("amount_yi") or 0) for r in rows],
+        [-float(cm(r)["amount20_yi"]) for r in rows],
         [-float(cm(r).get("vol_ratio") or 0) for r in rows],
     ]
     rks = [_pct_rank(f) for f in fs]
@@ -61,6 +70,8 @@ def sort_rows(rows: list[dict], pick: dict, env_info: dict) -> list[dict] | None
         bundle = _load()
         model, features = bundle["model"], bundle["features"]
         ranks = _c3_rank(rows)
+        if ranks is None:
+            return None
         env = env_info or {}
         idx_pct = float(env.get("pct_chg") or 0)
         regime = str(env.get("regime") or "")
@@ -74,6 +85,10 @@ def sort_rows(rows: list[dict], pick: dict, env_info: dict) -> list[dict] | None
                 print(f"[ridge] {code} 缺 amount20_yi，整日回退 c_all3", file=sys.stderr)
                 return None
             dist = float(cm.get("dist_ma20_pct") or 0)
+            circ_yi = cm.get("circ_mv_yi")
+            if circ_yi is None:
+                print(f"[ridge] {code} 缺 circ_mv_yi，整日回退 c_all3", file=sys.stderr)
+                return None
             theme_blk = themes.get(r.get("theme")) or {}
             heat = float(((theme_blk.get("metrics") or {}).get("limit_count")) or 0)
             vals = {
@@ -82,7 +97,8 @@ def sort_rows(rows: list[dict], pick: dict, env_info: dict) -> list[dict] | None
                 "vr": float(cm.get("vol_ratio") or 0),
                 "pct": float(cm.get("pct_chg") or 0), "heat": heat,
                 "turnover": float(cm.get("turnover") or 0),
-                "lncirc": math.log(max(float(cm.get("circ_mv_yi") or 0), 1.0)),
+                # 训练用 ln(circ_mv)，circ_mv 单位是万元；生产字段是亿元，必须 ×1e4。
+                "lncirc": math.log(max(float(circ_yi) * 1e4, 1.0)),
                 "atr_pct": float(r.get("atr_pct") or 0),
                 "idx_pct": idx_pct,
                 "regime_up": float(regime == "up"), "regime_down": float(regime == "down"),
@@ -109,6 +125,7 @@ def model_meta() -> dict:
         return {}
     try:
         b = _load()
-        return {"trained_through": b.get("trained_through"), "n_samples": b.get("n_samples")}
+        return {"trained_through": b.get("trained_through"), "n_samples": b.get("n_samples"),
+                "label": b.get("label"), "feature_spec": b.get("feature_spec")}
     except Exception:
         return {}

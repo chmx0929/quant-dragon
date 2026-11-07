@@ -5472,6 +5472,36 @@ def _strategy_health_checks() -> None:
             for i in range(len(HEALTH_TIERS) - 1)), HEALTH_TIERS)
 
 
+def _institutional_pipeline_checks() -> None:
+    """机构化数据链路：复权标签 + purge + train/serve 同源，三条各锁一次回归。"""
+    from quant.backtest.total_return import open_to_open_tr
+    days = ["d0", "d1", "d2", "d3", "d4"]
+    code = "000001.SZ"
+    closes = [10.0, 10.5, 11.0, 11.5, 12.0]
+    opens = [10.1, 10.6, 11.1, 11.6, 12.1]
+    mkt = {d: {} for d in days}
+    for i, d in enumerate(days):
+        mkt[d][code] = {"pre_close": closes[i - 1] if i else 9.5,
+                        "open": opens[i], "close": closes[i]}
+    raw = opens[3] / opens[1] - 1
+    chk("复权标签·无公司行动退化为 raw open 比",
+        abs(open_to_open_tr(mkt, days, code, 0, 3) - raw) < 1e-12)
+    mkt["d2"][code]["pre_close"] = 9.0
+    bridged = open_to_open_tr(mkt, days, code, 0, 3)
+    chk("复权标签·除权日不得把价格缺口算成亏损", bridged is not None and bridged > raw,
+        f"bridged={bridged} raw={raw}")
+    ridge_src = (ROOT / "quant" / "excess_ridge.py").read_text(encoding="utf-8")
+    chk("Ridge train/serve·c3_rank 用 20 日均额而非当日额",
+        '-float(cm(r)["amount20_yi"])' in ridge_src)
+    chk("Ridge train/serve·lncirc 与训练同为万元口径", "circ_yi) * 1e4" in ridge_src)
+    ex_src = (ROOT / "scripts" / "excess_model.py").read_text(encoding="utf-8")
+    inst_src = (ROOT / "scripts" / "institutional_model.py").read_text(encoding="utf-8")
+    chk("研究链路·两套训练都用统一复权标签",
+        "open_to_open_tr" in ex_src and "open_to_open_tr" in inst_src)
+    chk("研究链路·两套滚动折都做 purge",
+        "pdays == 0 or days[" in ex_src and "pdays == 0 or days[" in inst_src)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     # ★ R7-8（专家报告 Round 7）：此前**任何**参数（含 `--help`）都被静默忽略，
@@ -5503,7 +5533,8 @@ def main() -> int:
                _label_audit_checks, _theme_multilabel_checks,
                _nowcast_checks, _realtime_checks, _pick_checks,
                _short_horizon_checks, _exec_path_checks,
-               _connector_probe_truth_checks, _strategy_health_checks):
+               _connector_probe_truth_checks, _strategy_health_checks,
+               _institutional_pipeline_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

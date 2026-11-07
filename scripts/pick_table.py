@@ -547,7 +547,9 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
     # ★★ 2026-11-06（用户口径变更）：改为**短打**展示，删除买入区间。
     #   用户执行方式：竞价挂高价确保开盘价成交（不看买区），持有 1-3 日卖出。
     #   2026-11-07 起优先 Ridge 预测 T+3 相对上证超额，失败时回退 c_all3。
-    #   Ridge+noRange 滚动样本外 +100.1% / MDD 22.7%，三折段均为正。
+    #   ★ 2026-11-07 复核：旧「+100.1% / MDD 22.7%」为未 purge + raw open 标签口径，已作废。
+    #   干净口径（复权标签 + purge + train/serve 同源）：+124.2% / MDD 21.5%。
+    #   注意：该题材池仍使用当前成分快照，含前视，不代表实盘可得收益。
     #   ⇒ 推荐表只保留：排序位次 / 题材 / 开盘价买入 / 持有天数 / 保护性止损。
     try:
         from config.strategy import SHORT_HOLD_DAYS as _HD
@@ -557,8 +559,8 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
         _rank = str((((pick.get("action") or {}).get("orders") or {}).get("ranking_actual")) or "c_all3")
         if _rank == "ridge_excess":
             _basis = ("排序 = Ridge 预测 T+3 相对上证超额；排除震荡市。"
-                      "滚动样本外：2025H1 +15.9%、2025H2 +58.9%、2026 +5.9%，"
-                      "合计 +100.1% / 最大回撤 22.7%。")
+                      "干净口径滚动样本外：2025H1 +16.8%、2025H2 +77.9%、2026 +5.2%，"
+                      "合计 +124.2% / 最大回撤 21.5%（题材池含成分快照前视，非实盘收益）。")
         else:
             _basis = ("排序 = 贴均线 + 成交额大 + 放量（c_all3，模型降级）。"
                       "持 3 日全窗 +32.7%、样本外 +27.7%；排除震荡市后 +61.5% / +50.2%。")

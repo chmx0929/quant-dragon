@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """每日 1 只 · T+3 相对上证超额：规则 c_all3 vs Ridge vs LightGBM，滚动样本外。
 
-标签 = 个股 T+1 开盘至 T+3 开盘收益 − 上证同期收益。
-特征只来自 T 日及以前；训练/测试按时间顺序，禁止未来数据。
+标签 = 个股 T+1 开盘至 T+3 开盘**公司行动桥接后**收益 − 上证同期收益。
+特征只来自 T 日及以前；训练/测试按时间顺序，折边界默认 purge 3 日。
 最终选择交给同一 short_horizon.simulate，包含真实费率与可交易性。
 
 用法：python scripts/excess_model.py
@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT))
 
 import scripts.backtest_plan_portfolio as B
 from quant.backtest.short_horizon import ShortConfig, simulate
+from quant.backtest.total_return import open_to_open_tr
 from scripts.short_optimize import _c_all3, _pctrank
 
 FEATURES_FULL = [
@@ -72,6 +73,11 @@ def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime):
             b2 = (mkt.get(exit_day) or {}).get(od["code"])
             if not hh or not b0 or not b1 or not b2:
                 continue
+            # ★ 公司行动桥接：raw open 相除会把除权缺口算成暴跌，
+            #   且与 short_horizon.simulate 的 pre_close 桥接口径不一致。
+            tr_ret = open_to_open_tr(mkt, days, od["code"], k, 3)
+            if tr_ret is None:
+                continue
             p = bisect.bisect_left(hh["idx"], k)
             if not (0 <= p < len(hh["idx"])):
                 continue
@@ -110,7 +116,7 @@ def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime):
                 "regime_down": float(regime.get(days[k]) == "down"),
                 "signal_date": days[k],
                 "amount_yuan": _safe(b0.get("amount")) * 1000,
-                "stock_ret": float(b2["open"]) / float(b1["open"]) - 1,
+                "stock_ret": tr_ret,
             }
             r["excess"] = r["stock_ret"] - idx_ret
             rows.append(r)
@@ -168,6 +174,8 @@ def main() -> int:
     ap.add_argument("--end", default=None)
     ap.add_argument("--feature-set", choices=("full", "prod"), default="full")
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--purge-days", type=int, default=3,
+                    help="训练标签用到 T+purge_days，折边界必须剔除这些样本；0=旧口径（仅用于量化泄漏代价）")
     ap.add_argument("--save-model", default=None,
                     help="用全部已知标签训练最终 Ridge 并保存 joblib（供生产评分）")
     a = ap.parse_args()
@@ -210,7 +218,11 @@ def main() -> int:
     all_scores = {m: {} for m in ("ridge", "lgbm", "lgbm_ens")}
     reports = []
     for fname, train_end, test_start, test_end in folds:
-        train_keys = [k for k in rows if days[k] <= train_end]
+        # purge：训练信号的 T+a.purge_days 必须严格早于测试首日，
+        # 否则训练标签已包含测试期价格，形成边界泄漏。
+        pdays = max(0, a.purge_days)
+        train_keys = [k for k in rows if days[k] <= train_end
+                      and (pdays == 0 or days[min(k + pdays, len(days) - 1)] < test_start)]
         test_keys = [k for k in rows if test_start <= days[k] <= test_end]
         Xtr = [[_safe(r[f]) for f in features] for k in train_keys for r in rows[k]]
         ytr = [r["excess"] for k in train_keys for r in rows[k]]
@@ -275,7 +287,8 @@ def main() -> int:
               f"{(r['mean'] or 0):>+8.2f}%{r['total']:>+9.1f}%{-r['mdd']:>+9.1f}%"
               f"{r['raw_mean']:>+8.2f}%{ex:>10s}")
 
-    out = ROOT / "artifacts" / f"excess_model_{a.feature_set}_s{a.seed}.json"
+    suffix = f"_purge{a.purge_days}" if a.purge_days != 3 else ""
+    out = ROOT / "artifacts" / f"excess_model_{a.feature_set}_s{a.seed}{suffix}.json"
     out.write_text(json.dumps({"features": features, "folds": folds, "reports": reports},
                               ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"结果 → {out.relative_to(ROOT)}")
@@ -291,7 +304,10 @@ def main() -> int:
         mp.parent.mkdir(parents=True, exist_ok=True)
         joblib.dump({"model": final, "features": features,
                      "trained_through": days[keys[-1]], "n_samples": len(y),
-                     "target": "stock(T+1 open→T+3 open) − SSE同期"}, mp)
+                     "target": "stock(T+1 open→T+3 open) − SSE同期",
+                     "label": "pre_close_bridged_total_return",
+                     "purge_days_eval": a.purge_days,
+                     "feature_spec": "lncirc=ln(circ_mv万元); lnamt=ln(20日均额千元); c3_rank=20日均额"}, mp)
         print(f"最终 Ridge 已保存 → {mp}（{len(y)} 样本，训练至 {days[keys[-1]]}）")
     return 0
 
