@@ -450,8 +450,11 @@ def main() -> int:
     ap.add_argument("--feature-set", choices=("base", "inst", "inst_tech", "inst_fin"), default="inst")
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
+    ap.add_argument("--train-stride", type=int, default=1,
+                    help="训练信号日抽样步长；3 表示每 3 天取 1 天，去掉 T+3 标签重叠")
     ap.add_argument("--save-model", default=None)
     a = ap.parse_args()
+    stride = max(1, a.train_stride)
     features = (FEATURES_BASE if a.feature_set == "base"
                 else FEATURES_TECH if a.feature_set == "inst_tech"
                 else FEATURES_FIN if a.feature_set == "inst_fin" else FEATURES)
@@ -494,7 +497,8 @@ def main() -> int:
     for fname, tr_end, te_start, te_end in folds:
         # purge：训练信号的 T+3 必须严格早于测试首日，否则标签已用到测试期价格。
         train = [k for k in rows if days[k] <= tr_end
-                 and (pdays == 0 or days[min(k + pdays, len(days) - 1)] < te_start)]
+                 and (pdays == 0 or days[min(k + pdays, len(days) - 1)] < te_start)
+                 and (stride <= 1 or k % stride == 0)]
         test = [k for k in rows if te_start <= days[k] <= te_end]
         if len(train) < 50 or not test:
             continue
@@ -523,9 +527,9 @@ def main() -> int:
         for k in test:
             rs = []
             for m in ("ridge", "lgbm", "hgb"):
-                a = np.asarray(scores[m][k], dtype=float)
-                order = np.argsort(np.argsort(a))
-                rs.append(order / (len(a) - 1) if len(a) > 1 else np.full(len(a), 0.5))
+                arr = np.asarray(scores[m][k], dtype=float)
+                order = np.argsort(np.argsort(arr))
+                rs.append(order / (len(arr) - 1) if len(arr) > 1 else np.full(len(arr), 0.5))
             scores["ens"][k] = np.mean(rs, axis=0)
         for name in names:
             keys[name].extend(test)
