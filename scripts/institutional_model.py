@@ -450,8 +450,8 @@ def main() -> int:
     ap.add_argument("--feature-set", choices=("base", "inst", "inst_tech", "inst_fin"), default="inst")
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
-    ap.add_argument("--train-stride", type=int, default=1,
-                    help="训练信号日抽样步长；3 表示每 3 天取 1 天，去掉 T+3 标签重叠")
+    ap.add_argument("--train-stride", type=int, default=3,
+                    help="训练信号日抽样步长；默认 3（每 3 天取 1 天），去掉 T+3 标签重叠")
     ap.add_argument("--save-model", default=None)
     a = ap.parse_args()
     stride = max(1, a.train_stride)
