@@ -44,6 +44,7 @@ ALT_CACHE = CACHE / "alt_20240102_20261009.pkl"
 FLOW_CACHE = ROOT / "data" / "alt" / "flow_20240102-20261027.pkl"
 EVENTS_CACHE = ROOT / "data" / "alt" / "events_20240102-20261027.pkl"
 FIN_CACHE = CACHE / "fin_panel.pkl"
+TECH_CACHE = CACHE / "stk_factor_panel.pkl"
 
 # 基础特征：与生产 Ridge 的 13 个 prod 特征同源（量价/环境/c3_rank），
 # 再叠加本项目已有的估值、筹码与资金流字段。
@@ -59,7 +60,12 @@ FEATURES_INST_EXTRA = [
     "roe", "ocf_to_np", "fin_age", "fc_pct", "event_age",
     "rel5", "ind_rel", "breadth", "lu_ratio",
 ]
-FEATURES = FEATURES_BASE + FEATURES_INST_EXTRA
+SF_COLS = ["macd_bfq", "macd_dif_bfq", "macd_dea_bfq", "kdj_k_bfq", "kdj_d_bfq",
+           "rsi_bfq_6", "rsi_bfq_12", "cci_bfq", "dmi_adx_bfq", "psy_bfq",
+           "vr_bfq", "bias1_bfq", "atr_bfq"]
+TECH_FEATURES = ["sf_" + c for c in SF_COLS]
+FEATURES = FEATURES_BASE + FEATURES_INST_EXTRA          # 45 维（不含技术指标）
+FEATURES_TECH = FEATURES + TECH_FEATURES                # 58 维（+13 技术指标）
 
 
 def _num(v, default=float("nan")):
@@ -119,6 +125,7 @@ def _load_aux():
         "flow": try_load(FLOW_CACHE, {}),
         "events": try_load(EVENTS_CACHE, {}),
         "fin": try_load(FIN_CACHE, {}),
+        "tech": try_load(TECH_CACHE, {}),
     }
 
 
@@ -198,6 +205,10 @@ def _features_one(code, day, row, hist, ctx):
         ctx["meta"]["stocks"].get(code, {}).get("industry", "未知"), r["pct"])
     r["breadth"] = ctx["breadth"]
     r["lu_ratio"] = ctx["lu_ratio"]
+    srow = ctx.get("tech_row")
+    ci = ctx["tech_code"].get(code) if srow is not None else None
+    for k, c in enumerate(SF_COLS):
+        r["sf_" + c] = _num(srow[ci][k]) if (srow is not None and ci is not None) else float("nan")
     return r
 
 
@@ -212,6 +223,9 @@ def _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst):
     fin_dates = {c: [str(x[0]) for x in v] for c, v in fin.items()}
     flow_hist = defaultdict(lambda: deque(maxlen=5))
     event_recent = {}
+    tech = aux.get("tech") or {}
+    tech_dates = {str(d): i for i, d in enumerate(tech.get("dates") or [])}
+    tech_codes = {str(c): i for i, c in enumerate(tech.get("codes") or [])}
     for k, day in enumerate(days):
         q = mkt.get(day) or {}
         # 先更新所有股票的 TR 链（含不满足候选的股票，避免后来上市断链）
@@ -272,7 +286,10 @@ def _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst):
                "event_recent": {c: v for c, v in event_recent.items() if k - v[0] <= 20},
                "idx_pct": float(idx_t.get("pct_chg") or 0), "idx5": idx5,
                "regime": regime.get(day), "ind_med": ind_med, "breadth": breadth,
-               "lu_ratio": lu_ratio, "meta": meta, "k": k}
+               "lu_ratio": lu_ratio, "meta": meta, "k": k,
+               "tech_row": (tech["mat"][tech_dates[day]]
+                            if (tech and day in tech_dates) else None),
+               "tech_code": tech_codes}
         rows = []
         for code, row in q.items():
             info = meta["stocks"].get(code)
@@ -394,13 +411,14 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default=None)
     ap.add_argument("--end", default=None)
-    ap.add_argument("--feature-set", choices=("base", "inst"), default="inst")
+    ap.add_argument("--feature-set", choices=("base", "inst", "inst_tech"), default="inst")
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
     ap.add_argument("--save-model", default=None)
     a = ap.parse_args()
-    features = FEATURES_BASE if a.feature_set == "base" else FEATURES
-    inst = a.feature_set == "inst"
+    features = (FEATURES_BASE if a.feature_set == "base"
+                else FEATURES_TECH if a.feature_set == "inst_tech" else FEATURES)
+    inst = a.feature_set in ("inst", "inst_tech")
     end, _ = B.resolve_trade_date(a.end)
     if not a.start:
         caches = sorted(CACHE.glob("marketx_*.pkl"), key=lambda f: f.stem.split("_")[1])

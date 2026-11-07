@@ -118,10 +118,11 @@ def summarize(out, keys):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--feature-set", choices=("prod","ext"), default="prod")
+    ap.add_argument("--feature-set", choices=("prod","ext","v2","sel"), default="prod")
     a = ap.parse_args()
-    features = EM.FEATURES_EXT if a.feature_set=="ext" else EM.FEATURES_PROD
-    ext = a.feature_set=="ext"
+    features = {"prod": EM.FEATURES_PROD, "ext": EM.FEATURES_EXT,
+                "v2": EM.FEATURES_V2, "sel": EM.FEATURES_SEL}[a.feature_set]
+    ext = a.feature_set != "prod"
     print("[1/4] 加载面板…", flush=True)
     aux = EM.load_ext_aux() if ext else None
     days, mkt, idxmap, rows = load_panel(aux=aux)
