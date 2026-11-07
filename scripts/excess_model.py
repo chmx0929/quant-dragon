@@ -46,13 +46,20 @@ def _safe(v, default=0.0):
         return default
 
 
-def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime):
-    """输出每日候选（含 T 特征与 T+1→T+3 个股/指数收益）。"""
+def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None):
+    """输出每日候选（含 T 特征与 T+1→T+3 个股/指数收益）。
+
+    gate(day, theme) -> bool：PIT 题材闸门；None 表示不过滤（生产默认）。
+    """
     out, streak, prev = {}, {}, set()
     for k in sorted(x for x in plan if isinstance(x, int)):
         if k + 3 >= len(days):
             continue
-        orders = plan[k]
+        day = days[k]
+        orders = [o for o in plan[k]
+                  if gate is None or gate(day, o.get("theme") or "")]
+        if not orders:
+            continue
         today = {o["theme"] for o in orders}
         for t in today:
             streak[t] = streak.get(t, 0) + 1 if t in prev else 1
@@ -176,6 +183,8 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+purge_days，折边界必须剔除这些样本；0=旧口径（仅用于量化泄漏代价）")
+    ap.add_argument("--theme-gate", choices=("off", "active", "listdate", "both"), default="off",
+                    help="PIT 题材闸门：active=只保留 T 日有涨停的题材；listdate=剔除 T 日未上市概念")
     ap.add_argument("--save-model", default=None,
                     help="用全部已知标签训练最终 Ridge 并保存 joblib（供生产评分）")
     a = ap.parse_args()
@@ -197,7 +206,9 @@ def main() -> int:
     idx = pro.index_daily(ts_code="000001.SH", start_date=days[0], end_date=days[-1]).sort_values("trade_date")
     idxmap = {str(r["trade_date"]): r for _, r in idx.iterrows()}
     regime = B.TX.market_regime(pro, days)
-    rows = _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime)
+    from quant.theme_pit import make_gate
+    gate = make_gate(a.theme_gate)
+    rows = _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=gate)
     print(f"研究集：{len(rows)} 个信号日，{sum(len(v) for v in rows.values())} 条候选")
 
     try:
@@ -288,8 +299,10 @@ def main() -> int:
               f"{r['raw_mean']:>+8.2f}%{ex:>10s}")
 
     suffix = f"_purge{a.purge_days}" if a.purge_days != 3 else ""
-    out = ROOT / "artifacts" / f"excess_model_{a.feature_set}_s{a.seed}{suffix}.json"
-    out.write_text(json.dumps({"features": features, "folds": folds, "reports": reports},
+    gate_suffix = "" if a.theme_gate == "off" else f"_{a.theme_gate}"
+    out = ROOT / "artifacts" / f"excess_model_{a.feature_set}_s{a.seed}{suffix}{gate_suffix}.json"
+    out.write_text(json.dumps({"features": features, "folds": folds,
+                               "theme_gate": a.theme_gate, "reports": reports},
                               ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"结果 → {out.relative_to(ROOT)}")
 
