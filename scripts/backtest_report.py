@@ -278,7 +278,7 @@ th{{background:#eef2f7}}.pos{{color:#b91c1c;font-weight:700}}.neg{{color:#15803d
 <h1>量化系统回测报告</h1>
 <div class="sub">干净口径：复权总收益标签 · 三折 walk-forward · 训练折 purge 3 日 · 真实撮合（整手/最低佣金/税费/0.15% 滑点/1% ADV 容量）· 排除震荡市 · 每日 1 只 · 持有 3 个交易日</div>
 <div class="hero">
-<h2>结论：样本外三年累计 {pct(ridge['total'])}，最大回撤 {ridge['mdd']:.1f}%，但收益高度集中在 2025H2，2026 年只剩 {pct(ridge['yearly'].get('2026'))}</h2>
+<h2>结论：样本外 22 个月累计 {pct(ridge['total'])}，最大回撤 {ridge['mdd']:.1f}%，但收益高度集中在 2025H2，2026 年只剩 {pct(ridge['yearly'].get('2026'))}</h2>
 <p>同一口径下规则基线 c_all3 为 {pct(call['total'])} / 回撤 {call['mdd']:.1f}%；上证买入持有 {pct(bench['total'])} / 回撤 {bench['mdd']:.1f}%。
 Ridge 的优势来自“少亏 + 右尾”，不是高胜率：胜率 {ridge['win']:.1f}%、盈亏比 {ridge['payoff']:.2f}。</p>
 </div>
