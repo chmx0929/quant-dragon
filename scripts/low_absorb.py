@@ -255,6 +255,10 @@ def find_low_absorb(theme: str, date: str, top_n: int = 5,
             "ts_code": code, "name": ctx.name_of(code), "theme": ths_name,
             "score": round(score, 2), "reason": "、".join(tags), "tags": tags,
             "metrics": {"pct_chg": round(pct, 2), "amount_yi": round(amt_yi, 2),
+                        # Ridge 超额模型的 lnamt 必须是真正 20 日均额（不含当日），
+                        # 不能再用当日 amount 冒充（2026-11-07 审计发现）。
+                        "amount20_yi": round(sum(amts[-21:-1]) / 20 / 1e5, 4)
+                                       if len(amts) >= 21 else None,
                         "circ_mv_yi": round(circ_yi, 1), "turnover": round(tor, 2),
                         "vol_ratio": round(vol_ratio, 2),
                         "ma20": round(ma20, 2), "dist_ma20_pct": round(dist_ma20, 2),

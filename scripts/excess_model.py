@@ -1,0 +1,300 @@
+# -*- coding: utf-8 -*-
+"""每日 1 只 · T+3 相对上证超额：规则 c_all3 vs Ridge vs LightGBM，滚动样本外。
+
+标签 = 个股 T+1 开盘至 T+3 开盘收益 − 上证同期收益。
+特征只来自 T 日及以前；训练/测试按时间顺序，禁止未来数据。
+最终选择交给同一 short_horizon.simulate，包含真实费率与可交易性。
+
+用法：python scripts/excess_model.py
+"""
+from __future__ import annotations
+
+import argparse
+import bisect
+import json
+import math
+import statistics
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+import scripts.backtest_plan_portfolio as B
+from quant.backtest.short_horizon import ShortConfig, simulate
+from scripts.short_optimize import _c_all3, _pctrank
+
+FEATURES_FULL = [
+    "dist20", "ma20_abs", "lnamt", "vr", "pct", "mom3", "ret5",
+    "close_pos", "heat", "streak", "rel_pct", "turnover", "lncirc", "atr_pct",
+    "gap", "idx_pct", "regime_up", "regime_down", "c3_rank",
+]
+# 生产端可从 cand_metrics + 订单 + 题材 metrics + 环境直接/轻量计算的特征。
+FEATURES_PROD = [
+    "dist20", "ma20_abs", "lnamt", "vr", "pct", "heat",
+    "turnover", "lncirc", "atr_pct", "idx_pct", "regime_up", "regime_down", "c3_rank",
+]
+FEATURES = FEATURES_FULL
+
+
+def _safe(v, default=0.0):
+    try:
+        x = float(v)
+        return x if math.isfinite(x) else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime):
+    """输出每日候选（含 T 特征与 T+1→T+3 个股/指数收益）。"""
+    out, streak, prev = {}, {}, set()
+    for k in sorted(x for x in plan if isinstance(x, int)):
+        if k + 3 >= len(days):
+            continue
+        orders = plan[k]
+        today = {o["theme"] for o in orders}
+        for t in today:
+            streak[t] = streak.get(t, 0) + 1 if t in prev else 1
+        prev = today
+        entry_day, exit_day = days[k + 1], days[k + 3]
+        ib1, ib2 = idxmap.get(entry_day), idxmap.get(exit_day)
+        if ib1 is None or ib2 is None:
+            continue
+        idx_ret = float(ib2["open"]) / float(ib1["open"]) - 1
+        idx_t = idxmap.get(days[k])
+        if idx_t is None:
+            continue
+        rows = []
+        for od in orders:
+            hh = hist.get(od["code"])
+            b0 = (mkt.get(days[k]) or {}).get(od["code"])
+            b1 = (mkt.get(entry_day) or {}).get(od["code"])
+            b2 = (mkt.get(exit_day) or {}).get(od["code"])
+            if not hh or not b0 or not b1 or not b2:
+                continue
+            p = bisect.bisect_left(hh["idx"], k)
+            if not (0 <= p < len(hh["idx"])):
+                continue
+            cl, am, hi, lo = hh["c"], hh["amt"], hh["h"], hh["l"]
+            if p < 20:
+                continue
+            ma20 = sum(cl[p - 19:p + 1]) / 20
+            dist20 = (cl[p] / ma20 - 1) * 100 if ma20 else 0.0
+            a5 = sum(am[p - 5:p]) / 5
+            a20 = sum(am[p - 20:p]) / 20
+            vr = am[p] / a5 if a5 else 1.0
+            span = hi[p] - lo[p]
+            close_pos = (cl[p] - lo[p]) / span if span > 0 else 0.5
+            theme = od["theme"]
+            members = th.get(theme, set())
+            peer_pct = [_safe((mkt[days[k]].get(c) or {}).get("pct_chg"))
+                        for c in members if (mkt[days[k]].get(c))]
+            heat = len((lims.get(days[k]) or set()) & members)
+            atr = _safe(od.get("atr"))
+            entry_mid = _safe(od.get("entry_mid"), 1.0)
+            r = {
+                "code": od["code"], "theme": theme,
+                "dist20": dist20, "ma20_abs": abs(dist20),
+                "lnamt": math.log(max(a20, 1.0)), "vr": vr,
+                "pct": _safe(hh["pc"][p]),
+                "mom3": (cl[p] / cl[p - 3] - 1) * 100 if cl[p - 3] else 0.0,
+                "ret5": (cl[p] / cl[p - 5] - 1) * 100 if cl[p - 5] else 0.0,
+                "close_pos": close_pos, "heat": heat, "streak": streak.get(theme, 1),
+                "rel_pct": _safe(hh["pc"][p]) - (statistics.median(peer_pct) if peer_pct else 0.0),
+                "turnover": _safe(b0.get("turnover_rate")),
+                "lncirc": math.log(max(_safe(b0.get("circ_mv")), 1.0)),
+                "atr_pct": atr / entry_mid * 100 if entry_mid else 0.0,
+                "gap": (_safe(b0.get("open")) / _safe(b0.get("pre_close"), 1.0) - 1) * 100,
+                "idx_pct": _safe(idx_t.get("pct_chg")),
+                "regime_up": float(regime.get(days[k]) == "up"),
+                "regime_down": float(regime.get(days[k]) == "down"),
+                "signal_date": days[k],
+                "amount_yuan": _safe(b0.get("amount")) * 1000,
+                "stock_ret": float(b2["open"]) / float(b1["open"]) - 1,
+            }
+            r["excess"] = r["stock_ret"] - idx_ret
+            rows.append(r)
+        if rows:
+            # c_all3 横截面分位作为模型的一个特征，不是标签
+            ordered = _c_all3([{"code": r["code"], "ma20": r["ma20_abs"],
+                                "amt": math.exp(r["lnamt"]), "vr": r["vr"]} for r in rows])
+            ranks = {x["code"]: i / max(len(rows) - 1, 1) for i, x in enumerate(ordered)}
+            for r in rows:
+                r["c3_rank"] = ranks[r["code"]]
+            out[k] = rows
+    return out
+
+
+def _signals(rows_by_day, keys, scores=None, baseline=False, skip_range=False):
+    sig = {}
+    for k in keys:
+        rows = rows_by_day[k]
+        if skip_range and rows and not rows[0]["regime_up"] and not rows[0]["regime_down"]:
+            continue
+        if baseline:
+            pick = _c_all3([{"code": r["code"], "ma20": r["ma20_abs"],
+                             "amt": math.exp(r["lnamt"]), "vr": r["vr"]} for r in rows])[0]
+            code = pick["code"]
+        else:
+            i = max(range(len(rows)), key=lambda j: scores[k][j])
+            code = rows[i]["code"]
+        r = next(x for x in rows if x["code"] == code)
+        sig[k] = [{"code": code, "theme": r["theme"], "signal_date": r["signal_date"],
+                   "amount_yuan": r["amount_yuan"]}]
+    return sig
+
+
+def _mean_excess(rows_by_day, signals) -> float | None:
+    vals = []
+    for k, sig in signals.items():
+        code = sig[0]["code"]
+        vals.extend(r["excess"] for r in rows_by_day[k] if r["code"] == code)
+    return statistics.fmean(vals) * 100 if vals else None
+
+
+def _report(name, days, mkt, signals, excess_mean=None):
+    out = simulate(days, mkt, signals, ShortConfig(hold_days=3, capital=1_000_000, max_positions=3))
+    raws = [t["exit_price"] / t["entry_price"] - 1 for t in out["trades"]]
+    return {"name": name, "n": out["n_trades"], "win": out["win_pct"],
+            "mean": out["mean_trade_pct"], "total": out["return_pct"],
+            "mdd": out["max_drawdown_pct"], "raw_mean": statistics.fmean(raws) * 100 if raws else 0.0,
+            "excess_mean": excess_mean,
+            "unresolved": out.get("unresolved_positions")}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--start", default=None)
+    ap.add_argument("--end", default=None)
+    ap.add_argument("--feature-set", choices=("full", "prod"), default="full")
+    ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--save-model", default=None,
+                    help="用全部已知标签训练最终 Ridge 并保存 joblib（供生产评分）")
+    a = ap.parse_args()
+    features = FEATURES_FULL if a.feature_set == "full" else FEATURES_PROD
+    end, _ = B.resolve_trade_date(a.end)
+    if not a.start:
+        caches = sorted(B.CACHE_DIR.glob("marketx_*.pkl"), key=lambda f: f.stem.split("_")[1])
+        a.start = caches[0].stem.split("_")[1] if caches else "20240102"
+    pro = B.TX._pro()
+    cal = pro.trade_cal(exchange="SSE", start_date=a.start, end_date=end)
+    days = sorted(str(d) for d in cal[cal["is_open"] == 1]["cal_date"])
+    mkt = B.TX.load_market(pro, days)
+    lims = B.TX.load_limits(pro, days)
+    days = [d for d in days if d in mkt]
+    th = B.PF.load_themes_cached(pro, 40)
+    hist = B.OF.build_hist_ohlc(mkt, days, set().union(*th.values()))
+    plan = B.build_plans(days, mkt, lims, th, hist, 1, 3,
+                         tp_mult=6.0, stop_mult=12.0, selector_mode="small")
+    idx = pro.index_daily(ts_code="000001.SH", start_date=days[0], end_date=days[-1]).sort_values("trade_date")
+    idxmap = {str(r["trade_date"]): r for _, r in idx.iterrows()}
+    regime = B.TX.market_regime(pro, days)
+    rows = _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime)
+    print(f"研究集：{len(rows)} 个信号日，{sum(len(v) for v in rows.values())} 条候选")
+
+    try:
+        import numpy as np
+        from lightgbm import LGBMRegressor
+        from sklearn.linear_model import Ridge
+        from sklearn.pipeline import make_pipeline
+        from sklearn.preprocessing import StandardScaler
+    except ImportError as e:
+        print(f"缺模型依赖：{e}", file=sys.stderr)
+        return 2
+
+    folds = [("2024-2025H1", "20241231", "20250101", "20250630"),
+             ("2024-2025H2", "20250630", "20250701", "20251231"),
+             ("2024-2026", "20251231", "20260101", "20261231")]
+    model_names = ("c_all3", "ridge", "lgbm", "lgbm_ens")
+    all_keys = {m: [] for m in model_names}
+    all_scores = {m: {} for m in ("ridge", "lgbm", "lgbm_ens")}
+    reports = []
+    for fname, train_end, test_start, test_end in folds:
+        train_keys = [k for k in rows if days[k] <= train_end]
+        test_keys = [k for k in rows if test_start <= days[k] <= test_end]
+        Xtr = [[_safe(r[f]) for f in features] for k in train_keys for r in rows[k]]
+        ytr = [r["excess"] for k in train_keys for r in rows[k]]
+        if len(Xtr) < 100 or not test_keys:
+            continue
+        Xtr = np.asarray(Xtr); ytr = np.asarray(ytr)
+        models = {
+            "ridge": make_pipeline(StandardScaler(), Ridge(alpha=100.0)),
+            "lgbm": LGBMRegressor(n_estimators=120, learning_rate=0.03, num_leaves=15,
+                                  min_child_samples=50, reg_lambda=5.0, subsample=0.8,
+                                  colsample_bytree=0.8, random_state=a.seed, n_jobs=2, verbosity=-1),
+        }
+        for name, model in models.items():
+            model.fit(Xtr, ytr)
+            for k in test_keys:
+                X = np.asarray([[_safe(r[f]) for f in features] for r in rows[k]])
+                all_scores[name][k] = model.predict(X)
+        # 五种子集成：同参数只改随机种子，预测取均值；减少单种子过拟合/抽签。
+        ens_models = []
+        for seed in (7, 11, 23, 31, 47):
+            m = LGBMRegressor(n_estimators=120, learning_rate=0.03, num_leaves=15,
+                              min_child_samples=50, reg_lambda=5.0, subsample=0.8,
+                              colsample_bytree=0.8, random_state=seed, n_jobs=2, verbosity=-1)
+            m.fit(Xtr, ytr)
+            ens_models.append(m)
+        for k in test_keys:
+            X = np.asarray([[_safe(r[f]) for f in features] for r in rows[k]])
+            all_scores["lgbm_ens"][k] = np.mean([m.predict(X) for m in ens_models], axis=0)
+        for name in all_keys:
+            all_keys[name].extend(test_keys)
+        print(f"[fold] {fname}: train={len(Xtr)} test_days={len(test_keys)}")
+
+    for name in model_names:
+        keys = all_keys[name]
+        sig = _signals(rows, keys, all_scores.get(name), baseline=(name == "c_all3"))
+        reports.append(_report(name, days, mkt, sig, _mean_excess(rows, sig)))
+
+    # 按折段报告（同一折的测试日）
+    for name in model_names:
+        for fname, train_end, test_start, test_end in folds:
+            keys = [k for k in all_keys[name] if test_start <= days[k] <= test_end]
+            sig = _signals(rows, keys, all_scores.get(name), baseline=(name == "c_all3"))
+            reports.append(_report(f"{name}@{fname.split('-')[-1]}", days, mkt, sig,
+                                   _mean_excess(rows, sig)))
+            if name in ("c_all3", "ridge", "lgbm_ens"):
+                sig2 = _signals(rows, keys, all_scores.get(name), baseline=(name == "c_all3"),
+                                skip_range=True)
+                reports.append(_report(f"{name}+noRange@{fname.split('-')[-1]}", days, mkt, sig2,
+                                       _mean_excess(rows, sig2)))
+
+    # 震荡过滤叠加（生产现行规则），只影响信号日，不改模型。
+    for name in ("c_all3", "ridge", "lgbm_ens"):
+        sig = _signals(rows, all_keys[name], all_scores.get(name),
+                       baseline=(name == "c_all3"), skip_range=True)
+        reports.append(_report(name + "+noRange", days, mkt, sig, _mean_excess(rows, sig)))
+
+    print(f"\n{'方案':18s}{'笔数':>6s}{'胜率':>8s}{'均笔净':>9s}{'累计净':>10s}"
+          f"{'最大回撤':>10s}{'均笔毛':>9s}{'均笔超额':>10s}")
+    for r in reports:
+        ex = f"{r['excess_mean']:+.2f}%" if r["excess_mean"] is not None else "—"
+        print(f"{r['name']:18s}{r['n']:>6d}{(r['win'] or 0):>7.1f}%"
+              f"{(r['mean'] or 0):>+8.2f}%{r['total']:>+9.1f}%{-r['mdd']:>+9.1f}%"
+              f"{r['raw_mean']:>+8.2f}%{ex:>10s}")
+
+    out = ROOT / "artifacts" / f"excess_model_{a.feature_set}_s{a.seed}.json"
+    out.write_text(json.dumps({"features": features, "folds": folds, "reports": reports},
+                              ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"结果 → {out.relative_to(ROOT)}")
+
+    if a.save_model:
+        import joblib
+        keys = sorted(rows)
+        X = np.asarray([[_safe(r[f]) for f in features] for k in keys for r in rows[k]])
+        y = np.asarray([r["excess"] for k in keys for r in rows[k]])
+        final = make_pipeline(StandardScaler(), Ridge(alpha=100.0))
+        final.fit(X, y)
+        mp = Path(a.save_model)
+        mp.parent.mkdir(parents=True, exist_ok=True)
+        joblib.dump({"model": final, "features": features,
+                     "trained_through": days[keys[-1]], "n_samples": len(y),
+                     "target": "stock(T+1 open→T+3 open) − SSE同期"}, mp)
+        print(f"最终 Ridge 已保存 → {mp}（{len(y)} 样本，训练至 {days[keys[-1]]}）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

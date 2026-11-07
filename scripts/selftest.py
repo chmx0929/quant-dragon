@@ -1156,7 +1156,7 @@ def _playbook_checks() -> None:
                              "metrics": {}, "picks": [pick_item("600004.SH", "丁", 20.0, 20.0)]}}}
     # ★ 旧口径用例固定用 per_theme=0：这一组断言测的是「闸门 + 仓位公式」本身，
     #   不应被 P0-1 的每题材抽样改动（抽样有单独一组断言，见 ⑧）。
-    o = PB.build_orders(fake, {}, 100000.0, per_theme=0)
+    o = PB.build_orders(fake, {}, 100000.0, per_theme=0, daily_top_n=0)
     codes = {r["ts_code"] for r in o["rows"]}
     chk("清单·只收可买阶段的 feasible 票",
         codes == {"600001.SH", "600002.SH"}, sorted(codes))
@@ -1234,11 +1234,11 @@ def _playbook_checks() -> None:
                                   pick_item("600001.SH", "甲", 20.0, 20.0),
                                   pick_item("600009.SH", "戊", 20.0, 20.0,
                                             route="强势股(含涨停身位)")]}}}
-    o2 = PB.build_orders(fake2, {}, 0.0, per_theme=0)
+    o2 = PB.build_orders(fake2, {}, 0.0, per_theme=0, daily_top_n=0)
     chk("★P0-1 强势股路径默认不进挂单池（不在回测候选宇宙内）",
         [r["ts_code"] for r in o2["rows"]] == ["600001.SH"],
         [r["ts_code"] for r in o2["rows"]])
-    o3 = PB.build_orders(fake2, {}, 0.0, per_theme=0, include_strong=True)
+    o3 = PB.build_orders(fake2, {}, 0.0, per_theme=0, include_strong=True, daily_top_n=0)
     chk("P0-1 --include-strong 可恢复双路径（标注为未经验证）",
         {r["ts_code"] for r in o3["rows"]} == {"600001.SH", "600009.SH"},
         sorted(r["ts_code"] for r in o3["rows"]))

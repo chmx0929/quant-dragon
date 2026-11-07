@@ -1209,6 +1209,19 @@ def main():
         log(f"[pick] 复用 {pj}")
         _hb("pick", "ok", f"复用 {os.path.basename(pj)}")
     else:
+        # ★ 2026-11-07：每日先刷新 Ridge 超额模型，再选股。
+        #   训练标签只来自已经有完整 T+1→T+3 的历史样本；--date 同时封顶训练数据，
+        #   防止补跑历史时用未来数据。训练失败不删除旧模型，后续 scorer 会回退 c_all3。
+        _train_cmd = [PY, os.path.join(ROOT, "scripts", "excess_model.py"),
+                      "--feature-set", "prod", "--save-model",
+                      os.path.join(ROOT, "data", "models", "excess_ridge_prod.joblib")]
+        if args.date:
+            _train_cmd += ["--end", args.date]
+        _tm_ok, _tm_o, _tm_e = run_step("Ridge 超额模型训练", _train_cmd)
+        if not _tm_ok:
+            log("⚠ 超额模型训练失败：沿用既有模型；若模型不存在则回退 c_all3")
+            _degrade("Ridge 训练失败：沿用旧模型或回退 c_all3")
+
         cmd = [PY, "-m", "engine.pick"]
         if args.date:
             cmd += ["--date", args.date]

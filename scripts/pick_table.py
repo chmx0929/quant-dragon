@@ -546,22 +546,29 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
     _head: list[str] = []
     # ★★ 2026-11-06（用户口径变更）：改为**短打**展示，删除买入区间。
     #   用户执行方式：竞价挂高价确保开盘价成交（不看买区），持有 1-3 日卖出。
-    #   依据 quant.backtest.short_horizon.simulate（真实费率/整手/容量）：
-    #   c_all3 持 3 日全窗 +32.7%、样本外 +27.7%；排除 range 后 +61.5% / +50.2%。
+    #   2026-11-07 起优先 Ridge 预测 T+3 相对上证超额，失败时回退 c_all3。
+    #   Ridge+noRange 滚动样本外 +100.1% / MDD 22.7%，三折段均为正。
     #   ⇒ 推荐表只保留：排序位次 / 题材 / 开盘价买入 / 持有天数 / 保护性止损。
     try:
         from config.strategy import SHORT_HOLD_DAYS as _HD
     except ImportError:
         _HD = 3
     if _ord:
-        _head = [f"## ★ 今日推荐（{len(_ord)} 只 · 每题材 1 只 · 开盘价买入 · 持有 {_HD} 日）", "",
-                 f"> **口径**：排序 = 贴均线 + 成交额大 + 放量（c_all3）。"
-                 f"真实撮合（整手/最低佣金/税费/滑点/容量）：持 {_HD} 日全窗 **+32.7%**、"
-                 f"样本外 **+27.7%**（胜率 48.7%、均笔 +0.43%）；排除震荡市后 +61.5% / +50.2%。"
-                 f"⚠ 约一半交易会亏，且 2024 年整体为负，不是每天必涨。", ""]
+        _rank = str((((pick.get("action") or {}).get("orders") or {}).get("ranking_actual")) or "c_all3")
+        if _rank == "ridge_excess":
+            _basis = ("排序 = Ridge 预测 T+3 相对上证超额；排除震荡市。"
+                      "滚动样本外：2025H1 +15.9%、2025H2 +58.9%、2026 +5.9%，"
+                      "合计 +100.1% / 最大回撤 22.7%。")
+        else:
+            _basis = ("排序 = 贴均线 + 成交额大 + 放量（c_all3，模型降级）。"
+                      "持 3 日全窗 +32.7%、样本外 +27.7%；排除震荡市后 +61.5% / +50.2%。")
+        _head = [f"## ★ 今日推荐（{len(_ord)} 只 · 开盘价买入 · 持有 {_HD} 日）", "",
+                 f"> {_basis} ⚠ 历史回测不代表未来，单笔可能亏损。", ""]
         for _i, _o in enumerate(_ord, 1):
+            _score = _o.get("excess_score")
+            _score_txt = f"｜预测超额 {_score:+.2f}%（模型估计）" if isinstance(_score, (int, float)) else ""
             _head += [
-                f"**{_i}. {_o.get('name')}（{_o.get('ts_code')}）** ｜ 题材 **{_o.get('theme')}**",
+                f"**{_i}. {_o.get('name')}（{_o.get('ts_code')}）** ｜ 题材 **{_o.get('theme')}**{_score_txt}",
                 f"- **买入**：次日开盘价（竞价挂高价确保成交）"
                 f"｜**持有 {_HD} 个交易日**后卖出"
                 f"｜**保护性止损 {_practical_stop(_o.get('buy_high'))}**（−8%，跌破即走）",

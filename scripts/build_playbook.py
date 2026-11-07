@@ -315,7 +315,7 @@ def _pctrank(vals: list[float]) -> list[float]:
     return r
 
 
-def _pool_sort(rows: list[dict]) -> list[dict]:
+def _pool_sort(rows: list[dict], pick: dict | None = None, env_info: dict | None = None) -> list[dict]:
     """挂单池排序（列表级）—— c_all3 需要跨票横截面分位，逐行 key 做不到。
 
     ★★ 2026-11-06：用户目标改为「短打」（竞价挂高价、开盘价必成交、持有 1-3 日）。
@@ -329,6 +329,13 @@ def _pool_sort(rows: list[dict]) -> list[dict]:
         _MODE = "stop_dist"
     if not rows:
         return rows
+    if _MODE == "ridge_excess":
+        # 模型评分失败/字段缺失时由 scorer 返回 None，整日回退 c_all3，不硬猜。
+        from quant.excess_ridge import sort_rows as _ridge_sort
+        ranked = _ridge_sort(rows, pick or {}, env_info or {})
+        if ranked is not None:
+            return ranked
+        _MODE = "c_all3"
     if _MODE == "c_all3":
         def _cm(r):
             return r.get("cand_metrics") or {}
@@ -367,7 +374,8 @@ def _pool_sort_key(x: dict):
 
 def build_orders(pick: dict, env_info: dict, capital: float,
                  per_theme: int = DEFAULT_PLAN_PER_THEME,
-                 include_strong: bool = False) -> dict:
+                 include_strong: bool = False,
+                 daily_top_n: int | None = None) -> dict:
     """从 theme_pick 结果抽出可下单清单：**按题材确定性抽样** + 去重 + 算股数金额。
 
     ★★ P0-1（2026-10-03）：每题材只留 `per_theme` 只 —— 对齐回测定稿口径
@@ -606,7 +614,7 @@ def build_orders(pick: dict, env_info: dict, capital: float,
     #   t=−1.45 不显著；只有 ≥3 个在 5 日显著（t=+3.48）但 10/20 日衰减。
     #   ⇒ 不足以作为排序第一优先级，回到纯止损距离。
     #   `theme_hits` 仍保留在产物里**仅供展示**（报告打 ×N 标记），不参与排序。
-    rows = _pool_sort(rows)
+    rows = _pool_sort(rows, pick=pick, env_info=env_info)
     # ★★ 2026-10-26 修：「一股多题材」下，同一只票可能**经题材 A 入选、又在题材 B 落选**
     #   ⇒ `dropped` 与 `rows` 出现交集，违反 smoke 的「被丢弃的票不得同时出现在订单里」。
     #   per_theme 由 1 改 2 后入选面变宽，这个交集才首次暴露出来（此前 1 只/题材很少撞上）。
@@ -632,8 +640,25 @@ def build_orders(pick: dict, env_info: dict, capital: float,
                  f"本清单已清空，等趋势明确后再买。")
         rows = []
 
+    # ★ 2026-11-07 用户口径：每天只推荐 1 只。排序完成后才截断，
+    #   不能再把全部 candidates 当执行清单。
+    if daily_top_n is None:
+        try:
+            from config.strategy import DAILY_TOP_N as _TOP_N, POOL_SORT as _RANKING
+        except ImportError:
+            _TOP_N, _RANKING = 1, "unknown"
+    else:
+        _TOP_N = daily_top_n
+        from config.strategy import POOL_SORT as _RANKING
+    if _TOP_N > 0:
+        rows = rows[:_TOP_N]
+
     return {"rows": rows, "dropped": dropped, "themes": themes_summary,
             "regime": _rg, "skip_reason": _skip,
+            "ranking": _RANKING,
+            "ranking_actual": ("ridge_excess" if rows and "excess_score" in rows[0]
+                               else ("c_all3" if _RANKING == "ridge_excess" else _RANKING)),
+            "daily_top_n": _TOP_N,
             # ★ P0-1 口径元信息（可审计：报告正文与落盘 JSON 共用同一份说法）
             "sampling": {
                 "per_theme": per_theme,

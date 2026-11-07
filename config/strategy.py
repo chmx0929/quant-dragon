@@ -44,7 +44,15 @@ MIN_LIMIT_UP = 3         # 题材进池的最小涨停家数
 #     · 排除 range 后：全窗 +61.5% / 样本外 +50.2%
 #     · H1/H2 真实费用后为负；ma20_dist 样本外为负。
 #   旧「样本外 +388%」由 T+1 前视过滤、低估成本与重叠仓位复利造成，已作废。
-POOL_SORT = "c_all3"
+#
+# ★★ 2026-11-07 三次变更：改为 ridge_excess（正则线性模型预测 T+3 相对上证超额）。
+#   滚动样本外 + 排除 range：2025H1 +15.9%、2025H2 +58.9%、2026 +5.9%，
+#   合计 +100.1% / MDD 22.7%；c_all3 同口径 +40.7% / MDD 26.3%。
+#   Ridge 无随机种子；LGBM 单种子与集成均不稳定，未采用。
+POOL_SORT = "ridge_excess"
+
+# 每日最终推荐只保留第 1 名（2026-11-07 用户口径）。
+DAILY_TOP_N = 1
 
 # ---- 短打持有期（2026-11-06；2026-11-07 真实撮合复核）----
 # 用户执行方式：竞价挂高价确保开盘价成交，持有到第 3 日卖出。
@@ -73,5 +81,5 @@ ENV_POLICY = {
 
 __all__ = [
     "TP_ATR_MULT", "STOP_ATR_MULT", "MAX_HOLD_DAYS",
-    "PLAN_PER_THEME", "MAX_POS", "MIN_LIMIT_UP", "ENV_POLICY", "POOL_SORT", "RANGE_SKIP_BUY", "SHORT_HOLD_DAYS",
+    "PLAN_PER_THEME", "MAX_POS", "MIN_LIMIT_UP", "ENV_POLICY", "POOL_SORT", "RANGE_SKIP_BUY", "SHORT_HOLD_DAYS", "DAILY_TOP_N",
 ]

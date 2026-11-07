@@ -77,4 +77,22 @@
    deepseek-flash/chat 结果不代表所有大模型。若要给 LLM 加新闻，须另开无前视测试，不得用事后知道走势的模型回答冒充。
 102. ★ **产物**：`reports/llm-vs-system-vs-index-20261107.html`（ECharts，JS 已 node --check）。
 
+## G5 每日 1 只 · Ridge 超额模型（2026-11-07 上线）
+
+103. ★★ **目标函数改为 T+1 开盘→T+3 开盘的个股收益 − 上证同期收益**，特征只用 T 日及以前；
+   三折 walk-forward：2024→2025H1、2024~2025H1→2025H2、2024~2025→2026。
+   工具 `scripts/excess_model.py`，最终裁决仍用 `short_horizon.simulate`。
+104. ★★ **单种子 LightGBM 不可上线**：full 特征三 seed 样本外 +87.0/+44.2/+14.8，prod 子集甚至 −44.2；
+   五种子集成也不稳定。说明不能拿最幸运种子交付。
+105. ★★★ **Ridge + noRange 为当前生产方案**（prod 特征、alpha=100）：
+   2025H1 +15.9%、2025H2 +58.9%、2026 +5.9%，合计 +100.1%/MDD 22.7%；
+   c_all3 同口径 +40.7%/MDD 26.3%。均笔超额 +0.85%。确定性、无种子。
+106. ★★ **生产已接通**：`quant/excess_ridge.py` 评分，build_playbook `_pool_sort` 支持 ridge_excess，
+   `DAILY_TOP_N=1` 只留第 1 名；`daily_panorama` 每日先训练再选股，--date 时训练数据同样封顶。
+   模型/字段失败回退 c_all3，不静默编造。`low_absorb` 新增真实 20 日均额 amount20_yi。
+107. ★ **模型方向可解释**：标准化系数上，大盘当日强度/放量/20 日均额正向，流通盘/换手率/
+   距 MA20 过远反向，题材热度略负。模型分数是预测超额估计，不是收益承诺。
+108. ★ **产物**：`reports/excess-ridge-daily-one-20261107.html`；模型文件 `data/models/excess_ridge_prod.joblib`
+   可由训练命令重建，无需纳入 git。
+
 
