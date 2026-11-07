@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **128** 个脚本 —— A 线上活跃 **21** / B 工具活跃 **79** / C 疑似孤儿 **28**。
+**统计**：共 **129** 个脚本 —— A 线上活跃 **21** / B 工具活跃 **80** / C 疑似孤儿 **28**。
 
 ## 已知局限（必须如实写）
 
@@ -86,7 +86,7 @@
 | `snapshot_members.py` | 成分股快照（P0-A 治本路径）—— 为未来的 point-in-time 回测攒历史。 | <b>强制</b>：每日流水线：每日成分快照（P0-A 前视偏差的治本路径）<br><sub>scripts/build_audit_round2_report.py、scripts/daily_panorama.py</sub> | — | ✓ |
 | `track_recommend.py` | 每日推荐跟踪台账：跟踪**顶部今日推荐**（action.orders.rows）。 | auto、code<br><sub>d4a63508</sub> | — |  |
 
-## B 档 · 工具活跃（79 个）
+## B 档 · 工具活跃（80 个）
 
 被脚本互引 / README·FINDINGS 收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -106,7 +106,7 @@
 | `backtest_portfolio.py` | 组合层回测：把「逐笔统计」升级成「资金曲线」。 | code、doc<br><sub>scripts/backtest_exec_reality.py、scripts/backtest_feasible_gate.py</sub> | data/backtest | ✓ |
 | `backtest_queqiao.py` | 「鹊桥相会」战法实证检验（2026-10-12）—— 把一段经验描述变成可证伪的命题。 | code<br><sub>scripts/backtest_queqiao_intraday.py、scripts/build_queqiao_report.py</sub> | data/backtest | ✓ |
 | `backtest_queqiao_intraday.py` | 鹊桥相会 · **分钟级**检验（2026-10-12）—— 只测日线测不到的三件事。 | code<br><sub>scripts/build_queqiao_intraday_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
-| `backtest_report.py` | 生产策略完整回测报告：逐笔、资金曲线、分年/分月、回撤持续期。 | code<br><sub>scripts/capacity_study.py、scripts/holding_period.py</sub> | — |  |
+| `backtest_report.py` | 生产策略完整回测报告：逐笔、资金曲线、分年/分月、回撤持续期。 | code<br><sub>scripts/capacity_study.py、scripts/ensemble_stability.py</sub> | — |  |
 | `backtest_short_horizon.py` | 离线比较 1/2/3 日低吸策略；只用训练期选持有期，留出期检验并允许空仓。 | code、doc<br><sub>tests/test_short_horizon.py</sub> | — |  |
 | `backtest_theme_geometry.py` | 题材池**几何**敏感性扫描（离线研究，**不改线上**）。 | <b>强制</b>：题材池**几何**敏感性扫描（2026-10-13 新增）：一次建宇宙 plan、再按 `theme` 字段切片，在同一窗口上跑 `count_lo × count_hi × topN` 网格，并给出边际效应与 IS/OOS 稳健性。**只读、离线**，产物落 `data/backtest/theme_geometry_ab.json`。★ 内置**可证伪性校验**：切片结果必须与「同一子集单独建 plan」逐位一致，否则退出码 1<br><sub>scripts/build_theme_geometry_report.py、scripts/gen_scripts_index.py</sub> | — | ✓ |
 | `backtest_theme_multilabel.py` | 题材**多标签** A/B 回测（2026-10-13，离线只读）。 | <b>强制</b>：★ 题材**多标签** A/B 回测（2026-10-13 新增，回应「一股可以多个题材」）：池 `S_single`（每股只贡献第 1 个题材名＝改动前）vs 池 `M_multi`（每股贡献全部题材名＝改动后），唯一变量是「第 2+ 题材是否进池」。**只读、离线**，产物落 `data/backtest/theme_multilabel_<s>_<e>.json`；含逐笔对照（键＝股票×进场日下标）与「只会出现在 M 的笔」的边际表现。★ 内置一致性断言：本地模拟与 `run_one` 笔数不等即退出码 4。改 `_ladder_themes` 或 kpl 题材分隔口径后应重跑<br><sub>scripts/build_theme_multilabel_report.py、scripts/gen_scripts_index.py</sub> | — | ✓ |
@@ -156,6 +156,7 @@
 | `live_today.py` | 盘中实盘操作建议：用实时快照评估「昨天选出的候选池」今天该怎么做。 | code、doc<br><sub>scripts/build_audit_report.py、scripts/build_expert_advice_r5_report.py</sub> | data/live | ✓ |
 | `measure_label_horizon_snr.py` | 标签期限信噪比剖面（只读研究工具，不参与选股链路）。 | code<br><sub>scripts/build_horizon_study_report.py、scripts/selftest.py</sub> | — | ✓ |
 | `member_audit.py` | 成分股口径审计（P0-A / P0-B，2026-10-01）—— 把「前视偏差」从标注变成量级。 | code、doc<br><sub>scripts/gen_scripts_index.py、scripts/overfit_test.py</sub> | — | ✓ |
+| `model_zoo.py` | 机构式多模型集成：GBDT 家族 + 线性 + Bagging，横截面 rank 平均。 | code<br><sub>scripts/ensemble_stability.py</sub> | — |  |
 | `news_discovery_metrics.py` | P2-2 消息驱动的**题材发现**指标（信息类，**不参与选股排序**）。 | code、doc<br><sub>scripts/selftest.py</sub> | data/backtest、data/news | ✓ |
 | `nowcast_intraday.py` | 盘中梯队预览（nowcast）—— 用实时行情推算「此刻」的涨停板与连板高度（2026-10-13 新增）。 | code、doc<br><sub>scripts/selftest.py</sub> | data/live | ✓ |
 | `optimize_buy_zone.py` | 买区几何寻优（2026-10-01）。 | code、doc<br><sub>scripts/backtest_plan_portfolio.py、scripts/build_buy_zone_report.py</sub> | data/backtest、data/news/backfill/ | ✓ |
@@ -163,7 +164,7 @@
 | `overfit_test.py` | 过拟合检验（P0-C，2026-10-01）—— 回答「96 组网格选出的冠军是不是运气」。 | code、doc<br><sub>scripts/gen_scripts_index.py、scripts/selftest.py</sub> | — | ✓ |
 | `oversold_bounce.py` | 超跌反弹信号（独立策略，T+1 卖出）—— 与「题材低吸」完全分离。 | code<br><sub>scripts/daily_panorama.py、scripts/selftest.py</sub> | — | ✓ |
 | `pit_members.py` | 可回补的 PIT 行业成分（申万 index_member 的 in_date / out_date）。 | code<br><sub>scripts/pit_lookahead.py、scripts/selftest.py</sub> | — | ✓ |
-| `portfolio_opt.py` | 组合层优化实验：每日 N 只等权 + 指数高波动闸门。 | code<br><sub>scripts/capacity_study.py、scripts/holding_period.py</sub> | — |  |
+| `portfolio_opt.py` | 组合层优化实验：每日 N 只等权 + 指数高波动闸门。 | code<br><sub>scripts/capacity_study.py、scripts/ensemble_stability.py</sub> | — |  |
 | `prune_cache.py` | 回测缓存体检 / 清理 —— `data/backtest/cache/` 的体积治理入口。 | code、doc<br><sub>scripts/build_audit_round3_report.py、scripts/build_expert_advice_r6_report.py</sub> | — | ✓ |
 | `settle_pick.py` | 把 `engine.pick` 的推荐结算进**独立台账**（与 playbook 台账分开）。 | code<br><sub>scripts/daily_panorama.py</sub> | — |  |
 | `short_optimize.py` | 短打优化实验：题材强度/新鲜度/个股短线形态 + 出场规则（开盘价买入）。 | code<br><sub>scripts/excess_model.py、scripts/institutional_model.py</sub> | — |  |
@@ -186,6 +187,7 @@
 | `deep_alpha.py` | AlphaNet 风格序列深度模型 —— 替代 LightGBM 的对照实验。 | —<br><sub>—</sub> | — |  |
 | `deep_alpha158.py` | AlphaNet 式残差 MLP 模型（162 因子输入）—— 深挖版。 | —<br><sub>—</sub> | — |  |
 | `dl_nextday.py` | 次日选股模型（滚动训练 + 每日 top1 + 次日回填）—— 支撑「每 24 小时一版最优」。 | —<br><sub>—</sub> | — |  |
+| `ensemble_stability.py` | Ridge+HGB 双模型集成的种子稳健性检验。 | —<br><sub>—</sub> | — |  |
 | `factor_pair_scan.py` | 双因子交互扫描：在**可成交域内**检验「融资余额 × 筹码」等组合是否有条件效应。 | —<br><sub>—</sub> | — |  |
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |
 | `fetch_alt_flow.py` | 拉取非量价数据：个股资金流(moneyflow) / 龙虎榜(top_list) / 大宗交易(block_trade)。 | —<br><sub>—</sub> | — |  |
@@ -193,7 +195,6 @@
 | `holding_period.py` | 持有期扫描：同一批 Ridge Top1 信号，只改退出时间。 | —<br><sub>—</sub> | — |  |
 | `llm_factor_miner.py` | LLM 驱动的因子挖掘：由模型（LLM）提出公式，程序严格检验。 | —<br><sub>—</sub> | — |  |
 | `llm_pick_compare.py` | 三方同口径对比：c_all3 / 直接 LLM / 上证指数（T+1 开盘买、T+3 开盘卖）。 | —<br><sub>—</sub> | — |  |
-| `model_zoo.py` | 机构式多模型集成：GBDT 家族 + 线性 + Bagging，横截面 rank 平均。 | —<br><sub>—</sub> | — |  |
 | `nextday_pick.py` | 次日收益选股：T 日收盘出信号 → T+1 开盘买入 → T+2 开盘卖出（T+1 制度约束）。 | —<br><sub>—</sub> | — |  |
 | `pit_lookahead.py` | 严格同池对照：只把「成分时点」从当前快照换成 PIT，量化前视值多少收益。 | —<br><sub>—</sub> | — |  |
 | `portfolio_h.py` | 把「每日 1 个信号 + 持有 H 天」按**真实组合**口径重算（资金分 H 份）。 | —<br><sub>—</sub> | — |  |

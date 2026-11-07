@@ -24,6 +24,7 @@ import statistics
 import sys
 from pathlib import Path
 
+import argparse
 import numpy as np
 from sklearn.ensemble import ExtraTreesRegressor, HistGradientBoostingRegressor
 from sklearn.linear_model import Ridge
@@ -42,17 +43,17 @@ import scripts.excess_model as EM
 FEATURES = EM.FEATURES_PROD
 
 
-def make_models():
+def make_models(ext=False, seed=7):
     return {
-        "ridge": make_pipeline(StandardScaler(), Ridge(alpha=100.0)),
+        "ridge": EM._ridge_pipeline(ext),
         "lgbm": LGBMRegressor(n_estimators=120, learning_rate=0.03, num_leaves=15,
                               min_child_samples=50, reg_lambda=5.0, subsample=0.8,
-                              colsample_bytree=0.8, random_state=7, n_jobs=2, verbosity=-1),
+                              colsample_bytree=0.8, random_state=seed, n_jobs=2, verbosity=-1),
         "hgb": HistGradientBoostingRegressor(max_iter=150, learning_rate=0.04,
                                              max_leaf_nodes=15, min_samples_leaf=50,
-                                             l2_regularization=5.0, random_state=7),
+                                             l2_regularization=5.0, random_state=seed),
         "et": ExtraTreesRegressor(n_estimators=300, min_samples_leaf=50,
-                                  max_features=0.7, n_jobs=2, random_state=7),
+                                  max_features=0.7, n_jobs=2, random_state=seed),
     }
 
 
@@ -64,7 +65,7 @@ def rank01(a):
     return order / (len(a) - 1)
 
 
-def train_predict(rows, days, use_decay=False, half_life=120):
+def train_predict(rows, days, features, use_decay=False, half_life=120, ext=False, seed=7):
     """三折 purged 训练；返回每个模型与集成的逐日预测分。"""
     scores = {k: {} for k in ("ridge", "lgbm", "hgb", "et", "rank_ens", "rank_ens_decay")}
     keys = []
@@ -73,7 +74,8 @@ def train_predict(rows, days, use_decay=False, half_life=120):
         test = [k for k in rows if te_start <= days[k] <= te_end]
         if len(train) < 50 or not test:
             continue
-        Xtr = np.asarray([[EM._safe(r[f]) for f in FEATURES] for k in train for r in rows[k]])
+        fv = EM._num if ext else EM._safe
+        Xtr = np.asarray([[fv(r[f]) for f in features] for k in train for r in rows[k]])
         ytr = np.asarray([r["excess"] for k in train for r in rows[k]])
         # 时间衰减：越近的样本权重越高（按信号日在训练集中的序号）
         w = None
@@ -82,14 +84,14 @@ def train_predict(rows, days, use_decay=False, half_life=120):
             order = {d: i for i, d in enumerate(sorted(set(idx)))}
             pos = np.asarray([order[d] for d in idx], dtype=float)
             w = 0.5 ** ((pos.max() - pos) / half_life)
-        models = make_models()
+        models = make_models(ext, seed)
         for name, model in models.items():
             if name == "ridge":
                 model.fit(Xtr, ytr, ridge__sample_weight=w)
             else:
                 model.fit(Xtr, ytr, sample_weight=w)
             for k in test:
-                X = np.asarray([[EM._safe(r[f]) for f in FEATURES] for r in rows[k]])
+                X = np.asarray([[fv(r[f]) for f in features] for r in rows[k]])
                 scores[name][k] = np.asarray(model.predict(X), dtype=float)
         # 等权 rank 集成（每折内独立，避免跨折分布差异）
         for k in test:
@@ -115,13 +117,19 @@ def summarize(out, keys):
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--feature-set", choices=("prod","ext"), default="prod")
+    a = ap.parse_args()
+    features = EM.FEATURES_EXT if a.feature_set=="ext" else EM.FEATURES_PROD
+    ext = a.feature_set=="ext"
     print("[1/4] 加载面板…", flush=True)
-    days, mkt, idxmap, rows = load_panel()
-    print(f"      {len(rows)} 日 / {sum(len(v) for v in rows.values())} 候选 / {len(FEATURES)} 特征", flush=True)
+    aux = EM.load_ext_aux() if ext else None
+    days, mkt, idxmap, rows = load_panel(aux=aux)
+    print(f"      {len(rows)} 日 / {sum(len(v) for v in rows.values())} 候选 / {len(features)} 特征", flush=True)
     print("[2/4] 三折训练四模型 + rank 集成…", flush=True)
-    scores, keys = train_predict(rows, days, use_decay=False)
+    scores, keys = train_predict(rows, days, features, use_decay=False, ext=ext)
     print("[3/4] 时间衰减权重变体…", flush=True)
-    scores_d, keys_d = train_predict(rows, days, use_decay=True)
+    scores_d, keys_d = train_predict(rows, days, features, use_decay=True, ext=ext)
     for k, v in scores_d["rank_ens"].items():
         scores["rank_ens_decay"][k] = v
     if keys_d:
@@ -155,7 +163,7 @@ def main() -> int:
               f"/ Sharpe {r['sharpe']} / {r['n']} 笔", flush=True)
     out = ROOT / "artifacts" / "model_zoo.json"
     out.write_text(json.dumps({"period": [days[min(keys)], days[max(keys)]],
-                               "features": FEATURES, "results": results},
+                               "features": features, "results": results},
                               ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"结果 → {out.relative_to(ROOT)}")
     return 0

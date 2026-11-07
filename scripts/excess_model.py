@@ -35,6 +35,12 @@ FEATURES_PROD = [
     "dist20", "ma20_abs", "lnamt", "vr", "pct", "heat",
     "turnover", "lncirc", "atr_pct", "idx_pct", "regime_up", "regime_down", "c3_rank",
 ]
+# 机构常用增量因子：估值、资金流（当日 + 5 日）、财务 PIT、行业中性、市场宽度。
+# 数据来源：pe_panel（补到 2026-11-06）、flow（补到 2026-11-06）、fin_panel、pit_stock_meta。
+FEATURES_EXT = FEATURES_PROD + [
+    "pe_ttm", "lg", "elg", "sm", "lg5", "elg5",
+    "roe", "ocf_to_np", "ind_rel", "breadth", "lu_ratio",
+]
 FEATURES = FEATURES_FULL
 
 
@@ -46,11 +52,53 @@ def _safe(v, default=0.0):
         return default
 
 
-def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None):
+def _num(v):
+    """缺失保留 NaN（扩展因子用；0 与「无数据」语义不同）。"""
+    try:
+        x = float(v)
+        return x if math.isfinite(x) else float("nan")
+    except (TypeError, ValueError):
+        return float("nan")
+
+
+def load_ext_aux() -> dict:
+    """加载扩展因子所需面板；文件缺失时抛错，不静默降级。"""
+    import pickle
+    from collections import defaultdict
+    pe = pickle.loads((B.CACHE_DIR / "pe_panel.pkl").read_bytes())
+    flow = pickle.loads((ROOT / "data" / "alt" / "flow_20240102-20261106.pkl").read_bytes())
+    fin = pickle.loads((B.CACHE_DIR / "fin_panel.pkl").read_bytes())
+    meta = pickle.loads((B.CACHE_DIR / "pit_stock_meta.pkl").read_bytes())
+    return {
+        "pe": pe,
+        "pe_date": {str(d): i for i, d in enumerate(pe["dates"])},
+        "pe_code": {str(c): i for i, c in enumerate(pe["codes"])},
+        "flow": flow,
+        "fin": fin,
+        "fin_dates": {c: [str(x[0]) for x in v] for c, v in fin.items()},
+        "ind": {c: (v or {}).get("industry") for c, v in (meta.get("stocks") or {}).items()},
+    }
+
+
+def _ridge_pipeline(ext: bool = False):
+    """扩展特征含 NaN，需先按训练折中位数填补；基础特征保持原口径不变。"""
+    from sklearn.impute import SimpleImputer
+    from sklearn.linear_model import Ridge
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    if ext:
+        return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
+                             Ridge(alpha=100.0))
+    return make_pipeline(StandardScaler(), Ridge(alpha=100.0))
+
+
+def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None, aux=None):
     """输出每日候选（含 T 特征与 T+1→T+3 个股/指数收益）。
 
     gate(day, theme) -> bool：PIT 题材闸门；None 表示不过滤（生产默认）。
+    aux：扩展因子面板（load_ext_aux）；None 时只算 13 个基础特征。
     """
+    from collections import defaultdict
     out, streak, prev = {}, {}, set()
     for k in sorted(x for x in plan if isinstance(x, int)):
         if k + 3 >= len(days):
@@ -60,6 +108,24 @@ def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None):
                   if gate is None or gate(day, o.get("theme") or "")]
         if not orders:
             continue
+        breadth = lu_ratio = float("nan")
+        ind_med = {}
+        if aux:
+            q = mkt.get(day) or {}
+            by_ind = defaultdict(list)
+            ups = tot = 0
+            for c, row in q.items():
+                if not row or not row.get("close"):
+                    continue
+                pct = _safe(row.get("pct_chg"))
+                tot += 1
+                ups += int(pct > 0)
+                by_ind[aux["ind"].get(c) or "未知"].append(pct)
+            breadth = ups / tot if tot else float("nan")
+            lu_ratio = len(lims.get(day) or ()) / max(tot, 1)
+            ind_med = {a: statistics.median(v) for a, v in by_ind.items() if v}
+            pe_col = aux["pe_date"].get(day)
+            pe_row = aux["pe"]["mat"][pe_col] if pe_col is not None else None
         today = {o["theme"] for o in orders}
         for t in today:
             streak[t] = streak.get(t, 0) + 1 if t in prev else 1
@@ -125,6 +191,43 @@ def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None):
                 "amount_yuan": _safe(b0.get("amount")) * 1000,
                 "stock_ret": tr_ret,
             }
+            if aux:
+                fv = (aux["flow"].get(day) or {}).get(od["code"]) or {}
+                lg, elg, sm = _num(fv.get("lg")), _num(fv.get("elg")), _num(fv.get("sm"))
+                lg5, elg5 = [], []
+                for j in range(max(0, k - 4), k + 1):
+                    f2 = (aux["flow"].get(days[j]) or {}).get(od["code"]) or {}
+                    v1, v2 = _num(f2.get("lg")), _num(f2.get("elg"))
+                    if v1 == v1:
+                        lg5.append(v1)
+                    if v2 == v2:
+                        elg5.append(v2)
+                pe_val = float("nan")
+                if pe_row is not None:
+                    ci = aux["pe_code"].get(od["code"])
+                    if ci is not None:
+                        pe_val = float(pe_row[ci])
+                fin_row = None
+                ds = aux["fin_dates"].get(od["code"])
+                if ds:
+                    fj = bisect.bisect_right(ds, day) - 1
+                    if fj >= 0:
+                        fin_row = aux["fin"].get(od["code"])[fj]
+                roe = _num(fin_row[1]) if fin_row else float("nan")
+                np_ = _num(fin_row[2]) if fin_row else float("nan")
+                ocf = _num(fin_row[3]) if fin_row else float("nan")
+                ind_key = aux["ind"].get(od["code"]) or "未知"
+                med = ind_med.get(ind_key)
+                pct_v = _safe(hh["pc"][p])
+                r.update({
+                    "pe_ttm": pe_val, "lg": lg, "elg": elg, "sm": sm,
+                    "lg5": statistics.fmean(lg5) if lg5 else float("nan"),
+                    "elg5": statistics.fmean(elg5) if elg5 else float("nan"),
+                    "roe": roe,
+                    "ocf_to_np": (ocf / np_) if np_ and abs(np_) > 1 else float("nan"),
+                    "ind_rel": (pct_v - med) if med is not None else float("nan"),
+                    "breadth": breadth, "lu_ratio": lu_ratio,
+                })
             r["excess"] = r["stock_ret"] - idx_ret
             rows.append(r)
         if rows:
@@ -179,7 +282,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default=None)
     ap.add_argument("--end", default=None)
-    ap.add_argument("--feature-set", choices=("full", "prod"), default="full")
+    ap.add_argument("--feature-set", choices=("full", "prod", "ext"), default="full")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+purge_days，折边界必须剔除这些样本；0=旧口径（仅用于量化泄漏代价）")
@@ -188,7 +291,11 @@ def main() -> int:
     ap.add_argument("--save-model", default=None,
                     help="用全部已知标签训练最终 Ridge 并保存 joblib（供生产评分）")
     a = ap.parse_args()
-    features = FEATURES_FULL if a.feature_set == "full" else FEATURES_PROD
+    features = (FEATURES_FULL if a.feature_set == "full"
+                else (FEATURES_EXT if a.feature_set == "ext" else FEATURES_PROD))
+    ext = a.feature_set == "ext"
+    feat_val = _num if ext else _safe
+    aux = load_ext_aux() if ext else None
     end, _ = B.resolve_trade_date(a.end)
     if not a.start:
         caches = sorted(B.CACHE_DIR.glob("marketx_*.pkl"), key=lambda f: f.stem.split("_")[1])
@@ -208,7 +315,7 @@ def main() -> int:
     regime = B.TX.market_regime(pro, days)
     from quant.theme_pit import make_gate
     gate = make_gate(a.theme_gate)
-    rows = _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=gate)
+    rows = _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=gate, aux=aux)
     print(f"研究集：{len(rows)} 个信号日，{sum(len(v) for v in rows.values())} 条候选")
 
     try:
@@ -235,13 +342,13 @@ def main() -> int:
         train_keys = [k for k in rows if days[k] <= train_end
                       and (pdays == 0 or days[min(k + pdays, len(days) - 1)] < test_start)]
         test_keys = [k for k in rows if test_start <= days[k] <= test_end]
-        Xtr = [[_safe(r[f]) for f in features] for k in train_keys for r in rows[k]]
+        Xtr = [[feat_val(r[f]) for f in features] for k in train_keys for r in rows[k]]
         ytr = [r["excess"] for k in train_keys for r in rows[k]]
         if len(Xtr) < 100 or not test_keys:
             continue
         Xtr = np.asarray(Xtr); ytr = np.asarray(ytr)
         models = {
-            "ridge": make_pipeline(StandardScaler(), Ridge(alpha=100.0)),
+            "ridge": _ridge_pipeline(ext),
             "lgbm": LGBMRegressor(n_estimators=120, learning_rate=0.03, num_leaves=15,
                                   min_child_samples=50, reg_lambda=5.0, subsample=0.8,
                                   colsample_bytree=0.8, random_state=a.seed, n_jobs=2, verbosity=-1),
@@ -249,7 +356,7 @@ def main() -> int:
         for name, model in models.items():
             model.fit(Xtr, ytr)
             for k in test_keys:
-                X = np.asarray([[_safe(r[f]) for f in features] for r in rows[k]])
+                X = np.asarray([[feat_val(r[f]) for f in features] for r in rows[k]])
                 all_scores[name][k] = model.predict(X)
         # 五种子集成：同参数只改随机种子，预测取均值；减少单种子过拟合/抽签。
         ens_models = []
@@ -260,7 +367,7 @@ def main() -> int:
             m.fit(Xtr, ytr)
             ens_models.append(m)
         for k in test_keys:
-            X = np.asarray([[_safe(r[f]) for f in features] for r in rows[k]])
+            X = np.asarray([[feat_val(r[f]) for f in features] for r in rows[k]])
             all_scores["lgbm_ens"][k] = np.mean([m.predict(X) for m in ens_models], axis=0)
         for name in all_keys:
             all_keys[name].extend(test_keys)
@@ -309,9 +416,9 @@ def main() -> int:
     if a.save_model:
         import joblib
         keys = sorted(rows)
-        X = np.asarray([[_safe(r[f]) for f in features] for k in keys for r in rows[k]])
+        X = np.asarray([[feat_val(r[f]) for f in features] for k in keys for r in rows[k]])
         y = np.asarray([r["excess"] for k in keys for r in rows[k]])
-        final = make_pipeline(StandardScaler(), Ridge(alpha=100.0))
+        final = _ridge_pipeline(ext)
         final.fit(X, y)
         mp = Path(a.save_model)
         mp.parent.mkdir(parents=True, exist_ok=True)

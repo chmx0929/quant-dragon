@@ -38,11 +38,17 @@ def main() -> int:
     ap.add_argument("--start", default=None, help="默认取本地行情缓存的首日")
     ap.add_argument("--end", default=None, help="默认取本地行情缓存的末日")
     ap.add_argument("--sleep", type=float, default=0.12)
+    ap.add_argument("--mkt", default=None,
+                    help="行情缓存路径；默认用 20240102-20261027。补末端时传更新的缓存")
     a = ap.parse_args()
     OUTDIR.mkdir(parents=True, exist_ok=True)
     out_fp = OUTDIR / f"flow_{a.start}-{a.end}.pkl"
 
-    mkt = pickle.load(open(MKT, "rb"))
+    mkt_path = Path(a.mkt) if a.mkt else MKT
+    if not mkt_path.exists():
+        print(f"行情缓存不存在：{mkt_path}", file=sys.stderr)
+        return 2
+    mkt = pickle.load(open(mkt_path, "rb"))
     _ds = sorted(mkt)
     a.start = a.start or _ds[0]
     a.end = a.end or _ds[-1]

@@ -31,7 +31,7 @@ FOLDS = [("2025H1", "20241231", "20250101", "20250630"),
          ("2026", "20251231", "20260101", "20261231")]
 
 
-def load_panel(start=None, end=None):
+def load_panel(start=None, end=None, aux=None):
     end, _ = B.resolve_trade_date(end)
     if not start:
         caches = sorted(B.CACHE_DIR.glob("marketx_*.pkl"), key=lambda f: f.stem.split("_")[1])
@@ -50,7 +50,7 @@ def load_panel(start=None, end=None):
                           end_date=days[-1]).sort_values("trade_date")
     idxmap = {str(r["trade_date"]): r for _, r in idx.iterrows()}
     regime = B.TX.market_regime(pro, days)
-    rows = EM._build_rows(days, mkt, lims, th, hist, plan, idxmap, regime)
+    rows = EM._build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, aux=aux)
     return days, mkt, idxmap, rows
 
 
