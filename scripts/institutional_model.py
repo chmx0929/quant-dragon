@@ -252,7 +252,8 @@ def _features_one(code, day, row, hist, ctx):
     return r
 
 
-def _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst):
+def _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst,
+           universe="theme", max_candidates=0):
     """每日滚动构造全市场候选和复权标签。"""
     history = defaultdict(list)
     tr = {}
@@ -356,7 +357,8 @@ def _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst):
                "tech_row": (tech["mat"][tech_dates[day]]
                             if (tech and day in tech_dates) else None),
                "tech_code": tech_codes, "fina_row": fina_row, "fc_row": fc_row}
-        rows = []
+        # 两阶段：先做基础过滤并收集，再按成交额截断（全市场模式），避免先算特征再丢弃
+        cand = []
         for code, row in q.items():
             info = meta["stocks"].get(code)
             if not info or not row:
@@ -370,11 +372,20 @@ def _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst):
                 continue
             amounts = [x[0] for x in h]
             closes = [x[1] for x in h]
-            if B.TX.la_check(float(row.get("pct_chg") or 0),
-                             float(row.get("circ_mv") or 0) / 1e4,
-                             float(row.get("amount") or 0) / 1e5,
-                             float(row.get("turnover_rate") or 0), amounts, closes, len(h) - 1):
+            if universe == "theme" and B.TX.la_check(
+                    float(row.get("pct_chg") or 0),
+                    float(row.get("circ_mv") or 0) / 1e4,
+                    float(row.get("amount") or 0) / 1e5,
+                    float(row.get("turnover_rate") or 0), amounts, closes, len(h) - 1):
                 continue
+            if universe == "all" and float(row.get("amount") or 0) / 1e5 < 0.5:
+                continue  # 全市场模式下要求成交额 ≥ 5000 万
+            cand.append((float(row.get("amount") or 0), code, row, h))
+        if max_candidates > 0 and len(cand) > max_candidates:
+            cand.sort(key=lambda x: -x[0])
+            cand = cand[:max_candidates]
+        rows = []
+        for _amt, code, row, h in cand:
             r = _features_one(code, day, row, h, ctx)
             if not r:
                 continue
@@ -480,6 +491,12 @@ def main() -> int:
     ap.add_argument("--feature-set", choices=("base", "inst", "inst_tech", "inst_fin", "all"), default="inst")
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
+    ap.add_argument("--screen", choices=("strict", "relaxed"), default="strict",
+                    help="strict=线上低吸 7 条规则；relaxed=放宽涨幅/流通/成交/量比/换手/距MA20")
+    ap.add_argument("--universe", choices=("theme", "all"), default="theme",
+                    help="theme=低吸候选（现状）；all=每日全市场按成交额取前 N 只")
+    ap.add_argument("--max-candidates", type=int, default=800,
+                    help="universe=all 时每日最多打分只数（0=不限）")
     ap.add_argument("--window-years", type=int, default=0,
                     help="滚动训练窗口年数；0=expanding（现状），2=只用最近 2 年")
     ap.add_argument("--half-life", type=float, default=0,
@@ -498,6 +515,13 @@ def main() -> int:
     if not a.start:
         caches = sorted(CACHE.glob("marketx_*.pkl"), key=lambda f: f.stem.split("_")[1])
         a.start = caches[0].stem.split("_")[1] if caches else "20240102"
+    if a.screen == "relaxed":
+        # 仅在本研究进程内放宽，不改线上 low_absorb.py 的阈值
+        B.TX.LA_MAX_ABS_PCT_LO, B.TX.LA_MAX_ABS_PCT_HI = -3.0, 9.0
+        B.TX.LA_MIN_CIRC_YI, B.TX.LA_MIN_AMT_YI = 20.0, 1.0
+        B.TX.LA_VOL_RATIO = 1.1
+        B.TX.LA_TOR_LO, B.TX.LA_TOR_HI = 1.5, 18.0
+        B.TX.LA_DIST_MA20 = -5.0
     pro = B.TX._pro()
     cal = pro.trade_cal(exchange="SSE", start_date=a.start, end_date=end)
     days = sorted(str(d) for d in cal[cal["is_open"] == 1]["cal_date"])
@@ -509,7 +533,8 @@ def main() -> int:
     idx = pro.index_daily(ts_code="000001.SH", start_date=days[0], end_date=days[-1]).sort_values("trade_date")
     idxmap = {str(r["trade_date"]): r for _, r in idx.iterrows()}
     regime = B.TX.market_regime(pro, days)
-    rows = _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst)
+    rows = _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst,
+                  universe=a.universe, max_candidates=a.max_candidates)
     print(f"PIT 研究集：{len(rows)} 日 / {sum(len(v) for v in rows.values())} 候选"
           f" / {len(features)} 特征（{a.feature_set}）", flush=True)
 
