@@ -5502,6 +5502,27 @@ def _institutional_pipeline_checks() -> None:
         "pdays == 0 or days[" in ex_src and "pdays == 0 or days[" in inst_src)
 
 
+def _pit_history_checks() -> None:
+    """PIT 历史回补：按月切分与 in/out 区间判断，纯函数不依赖任何缓存文件。"""
+    from scripts.pit_theme_tags import month_ranges
+    from scripts.pit_members import members_on, current
+    mr = month_ranges("20241115", "20250210")
+    chk("PIT·按月切分跨年且首尾被裁剪",
+        mr == [("20241115", "20241130"), ("20241201", "20241231"),
+               ("20250101", "20250131"), ("20250201", "20250210")], mr)
+    d = {"level": "L1", "n_industries": 2, "n_records": 3, "source": "test",
+         "panel": {"A": [("X", "20200101", "20221231", "N"),
+                          ("X", "20240101", "", "Y"),
+                          ("Y", "20100101", "", "Y")], "B": []}}
+    chk("PIT·调出后再次调入前不算在册",
+        members_on(d, "20230101")["A"] == {"Y"}, members_on(d, "20230101"))
+    chk("PIT·再次调入后恢复在册（多次区间）",
+        members_on(d, "20250101")["A"] == {"X", "Y"}, members_on(d, "20250101"))
+    chk("PIT·当前成分只取 is_new=Y", current(d)["A"] == {"X", "Y"}, current(d))
+    chk("PIT·调出当日按已不在处理",
+        "X" not in members_on(d, "20221231")["A"])
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     # ★ R7-8（专家报告 Round 7）：此前**任何**参数（含 `--help`）都被静默忽略，
@@ -5534,7 +5555,7 @@ def main() -> int:
                _nowcast_checks, _realtime_checks, _pick_checks,
                _short_horizon_checks, _exec_path_checks,
                _connector_probe_truth_checks, _strategy_health_checks,
-               _institutional_pipeline_checks):
+               _institutional_pipeline_checks, _pit_history_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

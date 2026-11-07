@@ -69,6 +69,13 @@ scripts/daily_panorama.py
 > 独立 PIT 全市场基线（`scripts/institutional_model.py`，665 日 / 92,631 候选）
 > 在费用后最佳为 LGBM+noRange +45.7% / MDD 36.3%，未通过替换闸门，
 > 因此生产保留当前题材池 + Ridge。详见 `reports/institutional-pit-20261107.html`。
+>
+> **历史成分回补（2026-11-07 续）**：`ths_member` 无 in/out_date，THS 概念成分历史确实拿不到；
+> 但申万 `index_member` 与 `kpl_list` 的历史题材标签可一次性回补，已落地
+> `scripts/pit_members.py`（31 行业 / 7,740 条）与 `scripts/pit_theme_tags.py`（688 日 /
+> 109,777 边）。量化：当前 Top40 中 17 个题材 2024 年从未出现，PIT 每月 Top40 与当前
+> Top40 字面重合仅 0~3；严格同池只换成分时点 −16.3% → −25.0%。每日快照继续跑，
+> 但已不是阻塞项。详见 `reports/pit-history-backfill-20261107.html`。
 
 ## 三·四、排序与退出参数（当前生产值）
 
