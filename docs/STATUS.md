@@ -14,6 +14,9 @@
 > 配置文件 `config/quant_system.toml`，推送渠道 file/console/企业微信/Server酱/SMTP，
 > 推送产物 `reports/push/daily_<date>.md|.json`，运行留痕 `logs/quant_system.jsonl`。
 > 使用手册见 [`docs/QUANT_SYSTEM.md`](QUANT_SYSTEM.md)。策略常量仍以 `config/strategy.py` 为唯一源。
+> **位置评估与优化实验（2026-11-07）**：回测年化约 56~58%、Sharpe 1.61、MDD 21.5%；
+> 与机构年度收益对照、容量/滑点边界、四个被否证的组合层方向，见
+> [`docs/OPTIMIZATION.md`](OPTIMIZATION.md)。
 
 ```
 scripts/daily_panorama.py
