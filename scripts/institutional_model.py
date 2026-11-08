@@ -271,6 +271,7 @@ def _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst,
     fc_rows = (aux.get("fc") or {}).get("rows") or {}
     fina_dates = {c: [str(x[0]) for x in v] for c, v in fina_rows.items()}
     fc_dates = {c: [str(x[0]) for x in v] for c, v in fc_rows.items()}
+    idx_close = [float(idxmap[d]["close"]) if d in idxmap else float("nan") for d in days]
     for k, day in enumerate(days):
         q = mkt.get(day) or {}
         # 先更新所有股票的 TR 链（含不满足候选的股票，避免后来上市断链）
@@ -297,6 +298,15 @@ def _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst,
         if ib1 is None or ib2 is None:
             continue
         idx_ret = float(ib2["open"]) / float(ib1["open"]) - 1
+        vol_ratio = float("nan")
+        if k >= 120:
+            r20 = [idx_close[j] / idx_close[j - 1] - 1 for j in range(k - 19, k + 1)]
+            r120 = [idx_close[j] / idx_close[j - 1] - 1 for j in range(k - 119, k + 1)]
+            if len(r20) > 1 and len(r120) > 1:
+                s20 = statistics.stdev(r20)
+                s120 = statistics.stdev(r120)
+                if s120 > 0:
+                    vol_ratio = s20 / s120
         ib_1 = idxmap.get(days[k + 2]) if k + 2 < len(days) else None
         ib_5 = idxmap.get(days[k + 5]) if k + 5 < len(days) else None
         idx_ret1 = (float(ib_1["open"]) / float(ib1["open"]) - 1) if ib_1 is not None else None
@@ -399,6 +409,7 @@ def _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst,
                 continue
             r["stock_ret"] = stock_ret
             r["excess"] = stock_ret - idx_ret
+            r["vol_ratio"] = vol_ratio
             sr1 = open_to_open_tr(mkt, days, code, k, 1)
             sr5 = open_to_open_tr(mkt, days, code, k, 5)
             r["excess_1"] = (sr1 - idx_ret1) if (sr1 is not None and idx_ret1 is not None) else None
@@ -434,6 +445,9 @@ def _label(r, mode="3"):
     return num / den if den else r["excess"]
 
 
+_VOL_GATE = 0.0  # >0 时，指数 20/120 波动率比超过该值则当日空仓
+
+
 _RISK_PENALTY = 0.0  # 由 --risk-penalty 设置；排序 = score - λ × 波动率分位
 
 
@@ -443,6 +457,10 @@ def _signals(rows, keys, scores=None, baseline=False, skip_range=False, risk_pen
         rr = rows[k]
         if skip_range and not rr[0]["regime_up"] and not rr[0]["regime_down"]:
             continue
+        if _VOL_GATE > 0:
+            vr = rr[0].get("vol_ratio", float("nan"))
+            if vr == vr and vr > _VOL_GATE:
+                continue
         if baseline:
             code = _c_all3([{"code": r["code"], "ma20": r["ma20_abs"],
                              "amt": math.exp(r["lnamt"]), "vr": r["vr"]} for r in rr])[0]["code"]
@@ -525,6 +543,8 @@ def main() -> int:
     ap.add_argument("--feature-set", choices=("base", "inst", "inst_tech", "inst_fin", "all"), default="inst")
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
+    ap.add_argument("--vol-gate", type=float, default=0.0,
+                    help="regime overlay：指数 20/120 日波动率比 > 该值时当日空仓；0=不启用")
     ap.add_argument("--label", choices=("3", "blend"), default="3",
                     help="3=只用 T+3 标签（现状）；blend=0.4×T+1 + 0.4×T+3 + 0.2×T+5")
     ap.add_argument("--risk-penalty", type=float, default=0.0,
@@ -555,8 +575,9 @@ def main() -> int:
     if not a.start:
         caches = sorted(CACHE.glob("marketx_*.pkl"), key=lambda f: f.stem.split("_")[1])
         a.start = caches[0].stem.split("_")[1] if caches else "20240102"
-    global _RISK_PENALTY
+    global _RISK_PENALTY, _VOL_GATE
     _RISK_PENALTY = max(0.0, a.risk_penalty)
+    _VOL_GATE = max(0.0, a.vol_gate)
     if a.screen == "relaxed":
         # 仅在本研究进程内放宽，不改线上 low_absorb.py 的阈值
         B.TX.LA_MAX_ABS_PCT_LO, B.TX.LA_MAX_ABS_PCT_HI = -3.0, 9.0
