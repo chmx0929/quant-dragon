@@ -49,6 +49,21 @@ def _load_rc():
 
 
 RC_MAP = _load_rc()
+_FL_PATH = ROOT / "data" / "backtest" / "cache" / "factor_lab_top.pkl"
+
+
+def _load_fl():
+    if not _FL_PATH.exists():
+        return {}
+    try:
+        import pandas as _pd
+        return _pd.read_pickle(_FL_PATH)
+    except Exception as e:  # noqa: BLE001
+        print(f"[lab] 因子加载失败：{e}", file=sys.stderr)
+        return {}
+
+
+FL_MAP = _load_fl()
 sys.path.insert(0, str(ROOT))
 
 import scripts.backtest_plan_portfolio as B
@@ -249,6 +264,12 @@ def _features_one(code, day, row, hist, ctx):
     r["rc_org_30"] = rc.get("rc_org_30", float("nan"))
     r["rc_eps_rev_90"] = rc.get("rc_eps_rev_90", float("nan"))
     r["rc_buy_30"] = rc.get("rc_buy_30", float("nan"))
+    _day = str(day)
+    for _k, _df in FL_MAP.items():
+        try:
+            r[f"lab_{_k}"] = float(_df.at[_day, code])
+        except (KeyError, ValueError):
+            r[f"lab_{_k}"] = float("nan")
     r["mom5"] = (closes[-1] / closes[-6] - 1) * 100
     r["mom10"] = (closes[-1] / closes[-11] - 1) * 100 if len(closes) >= 11 else float("nan")
     r["mom20"] = (closes[-1] / closes[-21] - 1) * 100 if len(closes) >= 21 else float("nan")
