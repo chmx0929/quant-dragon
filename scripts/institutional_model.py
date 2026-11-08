@@ -28,6 +28,21 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+_RC_PATH = ROOT / "data" / "backtest" / "cache" / "rc_factors.pkl"
+
+
+def _load_rc():
+    if not _RC_PATH.exists():
+        return {}
+    try:
+        import pandas as _pd
+        return _pd.read_pickle(_RC_PATH)
+    except Exception as e:  # noqa: BLE001
+        print(f"[rc] 因子加载失败：{e}", file=sys.stderr)
+        return {}
+
+
+RC_MAP = _load_rc()
 sys.path.insert(0, str(ROOT))
 
 import scripts.backtest_plan_portfolio as B
@@ -52,6 +67,7 @@ FC_CACHE = CACHE / "forecast_panel.pkl"
 # 再叠加本项目已有的估值、筹码与资金流字段。
 FEATURES_BASE = [
     "dist20", "ma20_abs", "lnamt", "vr", "pct", "mom3", "ret5", "close_pos",
+    "rc_cov_30", "rc_org_30", "rc_eps_rev_90", "rc_buy_30",
     "turnover", "lncirc", "gap", "atr_pct", "idx_pct", "regime_up", "regime_down",
     "pe_ttm", "pb", "tor_free", "lg", "elg", "sm", "lhb", "bt", "c3_rank",
 ]
@@ -220,6 +236,11 @@ def _features_one(code, day, row, hist, ctx):
     r["breadth"] = ctx["breadth"]
     r["lu_ratio"] = ctx["lu_ratio"]
     r["ind"] = (ctx["meta"]["stocks"].get(code, {}) or {}).get("industry", "未知")
+    rc = RC_MAP.get(code, {}).get(str(day), {})
+    r["rc_cov_30"] = rc.get("rc_cov_30", float("nan"))
+    r["rc_org_30"] = rc.get("rc_org_30", float("nan"))
+    r["rc_eps_rev_90"] = rc.get("rc_eps_rev_90", float("nan"))
+    r["rc_buy_30"] = rc.get("rc_buy_30", float("nan"))
     r["mom5"] = (closes[-1] / closes[-6] - 1) * 100
     r["mom10"] = (closes[-1] / closes[-11] - 1) * 100 if len(closes) >= 11 else float("nan")
     r["mom20"] = (closes[-1] / closes[-21] - 1) * 100 if len(closes) >= 21 else float("nan")
