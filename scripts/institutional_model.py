@@ -7,8 +7,14 @@
 - 复权用 pre_close 构造总收益价格链，避免公司行动形成假收益；
 - 候选门槛仍复用 TX.la_check，和当前低吸逻辑同源；
 - 可切换 base / inst 两套特征：inst 叠加筹码、资金流持续性、财务 PIT、
-  财报事件、行业中性相对强弱与市场 breadth；
-- 三折 walk-forward，训练折按标签长度 purge，缺失值按训练折中位数填补。
+  财报事件、行业中性相对强弱、市场 breadth 与分析师预期（rc_* 四因子，共 49 维）；
+- 异构特征集 `--hetero`：Ridge 用全维、LGBM/HGB 剔除 rc 因子（45 维），
+  避免分析师因子的缺失/极端值拖累树模型；
+- 时间衰减 `--half-life N`：训练样本按 N 个交易日半衰期加权，近期样本权重更高；
+- 主板可执行 `--main-only`：训练/预测覆盖全市场，买入仅限
+  600/601/603/605/000/001/002/003，排除科创/创业/北交/ST；
+- 三折 walk-forward，训练折按标签长度 purge（`--embargo-days` 可再加 embargo），
+  缺失值按训练折中位数填补。
 
 研究离线运行，**不覆盖生产** `quant/excess_ridge.py` 与 `config/strategy.py`。
 运行：python scripts/institutional_model.py --feature-set inst

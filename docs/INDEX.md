@@ -11,6 +11,13 @@
 
 > 🆕 **代码审计结论**：[`docs/AUDIT-20261105.md`](AUDIT-20261105.md) —— P0/P1/P2 清单与修复进展。
 >
+> 📄 **专题文档（2026-11-08）**：
+> [`SYSTEM_COMPARISON.md`](SYSTEM_COMPARISON.md)（两套系统对比与最新结论）、
+> [`INSTITUTIONAL_PRACTICE.md`](INSTITUTIONAL_PRACTICE.md)（机构六环节与差距）、
+> [`AGENT_ORG.md`](AGENT_ORG.md)（六环节 Agent 分工与工作流）、
+> [`WORKERS.md`](WORKERS.md)（多 Worker 并行框架与首批产出）、
+> [`FACTOR_LIBRARY.md`](FACTOR_LIBRARY.md)（因子实验台账）。
+>
 > 🆕 **先看 [`docs/STATUS.md`](STATUS.md)** —— 当前系统状态速查：
 > 生产链路 / 定时任务实况 / 推荐口径（每题材 1 只）/ 已否证方向台账 / 数据资产可重建性。
 > 本文（INDEX）是 README 的导航；STATUS 是"现在怎么跑"的单页说明。
