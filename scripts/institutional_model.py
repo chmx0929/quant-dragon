@@ -88,7 +88,7 @@ FC_CACHE = CACHE / "forecast_panel.pkl"
 # 再叠加本项目已有的估值、筹码与资金流字段。
 FEATURES_BASE = [
     "dist20", "ma20_abs", "lnamt", "vr", "pct", "mom3", "ret5", "close_pos",
-    "rc_cov_30", "rc_org_30", "rc_eps_rev_90", "rc_buy_30",
+    "rc_cov_30", "rc_org_30", "rc_eps_rev_90", "rc_buy_30", "rp_score",
     "turnover", "lncirc", "gap", "atr_pct", "idx_pct", "regime_up", "regime_down",
     "pe_ttm", "pb", "tor_free", "lg", "elg", "sm", "lhb", "bt", "c3_rank",
 ]
@@ -529,6 +529,34 @@ def _rank_rc(rows):
                 r[f] = (sum(1 for x in vals if x <= v) / n) if ok else 0.5
 
 
+_RP_W = {"ret60": 0.22, "std5_indrel": 0.39, "turn5_indrel": 0.39}
+
+
+def _rp_score(rows):
+    """机构式因子合成：板块内选代表因子，板块间按 ICIR 风险平价加权（取负号）。"""
+    for k, rr in rows.items():
+        for r in rr:
+            r["rp_score"] = 0.0
+        for f, w in _RP_W.items():
+            vals = []
+            for r in rr:
+                v = r.get(f"lab_{f}")
+                if isinstance(v, (int, float)) and v == v:
+                    vals.append(-v)
+            if len(vals) < 5:
+                for r in rr:
+                    r["rp_score"] += w * 0.5
+                continue
+            s = sorted(vals)
+            n = len(s)
+            for r in rr:
+                v = r.get(f"lab_{f}")
+                if isinstance(v, (int, float)) and v == v:
+                    r["rp_score"] += w * (sum(1 for x in s if x <= -v) / n)
+                else:
+                    r["rp_score"] += w * 0.5
+
+
 def _label(r, mode="3"):
     """训练标签：3=只用 T+3；blend=1/3/5 日加权平滑（缺失时按可用权重归一）。"""
     if mode != "blend":
@@ -758,6 +786,7 @@ def main() -> int:
                   universe=a.universe, max_candidates=a.max_candidates)
     if not a.no_rc_rank:
         _rank_rc(rows)
+    _rp_score(rows)
     print(f"PIT 研究集：{len(rows)} 日 / {sum(len(v) for v in rows.values())} 候选"
           f" / {len(features)} 特征（{a.feature_set}）", flush=True)
 
