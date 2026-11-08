@@ -895,6 +895,11 @@ def main() -> int:
         for skip in (False, True):
             sig = _signals(rows, keys[name], scores.get(name), baseline=(name == "c_all3"),
                            skip_range=skip)
+            if name == "ens" and skip:
+                _dump = {int(k): [{"code": s["code"], "theme": s.get("theme", "")}
+                                  for s in v] for k, v in sig.items()}
+                (ROOT / "artifacts" / "b_signals.json").write_text(
+                    json.dumps(_dump, ensure_ascii=False), encoding="utf-8")
             reports.append(_report(name + ("+noRange" if skip else ""), days, mkt, sig, rows))
         for fname, tr_end, te_start, te_end in folds:
             kk = [k for k in keys[name] if te_start <= days[k] <= te_end]
