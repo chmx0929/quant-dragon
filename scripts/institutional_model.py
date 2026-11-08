@@ -586,7 +586,11 @@ _TOP_N = 1     # 每日持仓只数（机构式多持仓）
 _IND_CAP = 0   # 每个行业最多选几只；0=不限
 
 
-def _signals(rows, keys, scores=None, baseline=False, skip_range=False, risk_penalty=None):
+_POOL = None  # {day_index: set(codes)}：只在这些候选里选（A 的题材池）
+
+
+def _signals(rows, keys, scores=None, baseline=False, skip_range=False, risk_penalty=None,
+             pool=None):
     sig = {}
     for k in keys:
         rr = rows[k]
@@ -635,6 +639,11 @@ def _signals(rows, keys, scores=None, baseline=False, skip_range=False, risk_pen
         picked, cnt = [], defaultdict(int)
         main_pool = [i for i in order if _is_main(rr[i])] if _MAIN_ONLY else []
         scan = main_pool if main_pool else order
+        if pool is not None:
+            allowed = pool.get(k, set())
+            scan = [i for i in scan if rr[i]["code"] in allowed]
+            if not scan:
+                continue
         for i in scan:
             r = rr[i]
             ind = r.get("ind", "未知")
@@ -712,6 +721,8 @@ def main() -> int:
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
     ap.add_argument("--embargo-days", type=int, default=3,
                     help="测试期前再剔除的交易日数；0=不做（仅 purge）")
+    ap.add_argument("--pool-plan", action="store_true",
+                    help="只选 A 的题材池候选（A 池 + B 排序）")
     ap.add_argument("--main-only", action="store_true",
                     help="实盘口径：只选 A 股主板，排除科创/创业/北交/ST（训练仍全市场）")
     ap.add_argument("--hetero", action="store_true",
@@ -782,6 +793,20 @@ def main() -> int:
     mkt = B.TX.load_market(pro, days)
     lims = B.TX.load_limits(pro, days)
     days = [d for d in days if d in mkt]
+    global _POOL
+    if getattr(a, "pool_plan", False):
+        import pickle as _pk
+        _plan = _pk.loads((ROOT / "data" / "backtest" / "cache" /
+                           "plan_g_3.5_4.0_pt1.pkl").read_bytes())["plan"]
+        _a_days = [d for d in days if d >= "20240102"]
+        _idx = {d: i for i, d in enumerate(days)}
+        _POOL = {}
+        for _i, _rows in _plan.items():
+            if _i < len(_a_days):
+                _POOL[_idx[_a_days[_i]]] = {r["code"] for r in _rows}
+        print(f"[pool] A 题材池 {len(_POOL)} 天 / "
+              f"{sum(len(v) for v in _POOL.values())} 条候选", flush=True)
+
     meta = _meta(pro)
     aux = _load_aux()
     idx = pro.index_daily(ts_code="000001.SH", start_date=days[0], end_date=days[-1]).sort_values("trade_date")
@@ -929,7 +954,7 @@ def main() -> int:
     for name in names:
         for skip in (False, True):
             sig = _signals(rows, keys[name], scores.get(name), baseline=(name == "c_all3"),
-                           skip_range=skip)
+                           skip_range=skip, pool=_POOL if name == "ens" else None)
             if name == "ens" and skip:
                 _dump = {int(k): [{"code": s["code"], "theme": s.get("theme", "")}
                                   for s in v] for k, v in sig.items()}
