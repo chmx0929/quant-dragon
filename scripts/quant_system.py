@@ -201,9 +201,21 @@ def cmd_push(cfg: dict, date: str, channels: list[str] | None) -> int:
     return 0 if summary["overall"] in ("sent", "local_only") else 3
 
 
+def _latest_completed() -> str:
+    """最近已完成交易日：非交易日/盘前不能拿今天当基准日。"""
+    try:
+        from datahub.realtime import latest_completed_trading_day
+        import scripts.backtest_plan_portfolio as BP
+        today = datetime.now().strftime("%Y%m%d")
+        d = latest_completed_trading_day(BP.TX._pro(), today)
+        return d or today
+    except Exception:
+        return datetime.now().strftime("%Y%m%d")
+
+
 def cmd_run(cfg: dict, date: str | None, no_push: bool, channels: list[str] | None) -> int:
     start = time.time()
-    date = date or datetime.now().strftime("%Y%m%d")
+    date = date or _latest_completed()
     runlog = ROOT / "artifacts" / f"quant_system_run_{date}.log"
     py = (cfg.get("system") or {}).get("python") or sys.executable
     cmd = [py, str(ROOT / "scripts" / "daily_panorama.py")]
