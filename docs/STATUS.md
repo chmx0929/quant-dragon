@@ -12,8 +12,12 @@
 > 详情见 [`docs/FACTOR_LIBRARY.md`](FACTOR_LIBRARY.md) 第二十六、三十二、三十三节。
 >
 > **定时任务不变**：08:05 `418eaa57` / 08:25 `f0d20b40` / 18:30 `9ee626c0`
-> 仍只跑生产链路 `quant_system.py`；所有机构式研究代码在 `scripts/workers/` 与
-> `institutional_model.py`，**未接入生产**，因此不改定时任务。
+> 仍只跑生产链路 `quant_system.py`。
+>
+> **研究归档（2026-11-08）**：机构式系统 B 已整体移到
+> [`research/institutional/`](../research/institutional/README.md)，
+> 含 7 个脚本与 2 份过程文档；`scripts/` 只保留线上 A 的链路。
+> 研究代码不参与推送、不进定时任务。
 > 🔍 **代码审计结论与优化清单**：见 [`docs/AUDIT-20261105.md`](AUDIT-20261105.md)（P0 三项必修）
 
 ---
