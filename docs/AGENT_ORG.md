@@ -1,0 +1,128 @@
+# 量化研究组织：环节差距、Agent 分工与工作流（2026-11-08）
+
+> 目标：把「对齐机构」从一句口号，拆成 6 个环节、6 个 Manager、18 个 Worker、
+> 每条都有输入/输出/验收标准的工作流。成本/执行环节受账户与牌照限制，标记 N/A，
+> 不用系统硬解。
+
+## 一、差距总表
+
+| # | 环节 | 机构做法 | 我们现状 | 差距 | 优先级 |
+|---|---|---|---|---|---|
+| 1 | Universe | 流动性 + Piotroski 质量分 + PIT | 7 条低吸规则，无质量分 | 缺质量过滤 | P1 |
+| 2 | Alpha | Z-score/缩尾 + 行业/Size 回归残差 + IC>0.05/IR>0.5 | 45 维原始值，仅 `ind_rel`；IC 0.03–0.07 | 缺标准化/中性化/筛选 | **P0** |
+| 3 | Validation | purged walk-forward + embargo + 多 seed + 嵌套 CV | purge 3 日 + stride 3，无 embargo/嵌套 CV | 缺 embargo 与稳健性 | **P0** |
+| 4 | Synthesis | ICIR 加权 / GBDT | 三模型等权（已最优） | 小 | P2 |
+| 5 | Portfolio | 100–300 只 + Barra 风险模型 + 均值-方差 + 换手约束 | Top1 等权 | 极大（但受窄 alpha 限制） | P1（先做 Top2–3） |
+| 6 | Execution/成本 | 冲击模型 + 拆单 | 固定 0.15% 滑点 | 资金量小，**N/A** | — |
+
+## 二、组织架构
+
+```
+                     ┌─────────────────────────────┐
+                     │  Meta / 迭代 Manager         │
+                     │  差距扫描 · 实验登记 · 文档同步 │
+                     └──────────────┬──────────────┘
+        ┌───────────┬───────────┬───┴───────┬───────────┬────────────┐
+   Universe     Alpha      Validation   Portfolio   Execution     Synthesis
+   Manager      Manager     Manager      Manager     Manager       Manager
+   ├流动性      ├因子构建    ├purged CV   ├风险模型    ├成本模型(N/A) ├等权/ICIR
+   ├质量分      ├中性化      ├embargo     ├优化器      ├容量         └模型库
+   └PIT 校验    └IC/IR 筛选  └多 seed     └约束/换手
+```
+
+### 各 Manager 的职责边界
+
+| Manager | 负责 | 不负责 | 交付物 |
+|---|---|---|---|
+| Universe | 候选池定义、质量过滤、PIT 校验 | 因子、模型 | `universe_panel`、漏斗统计 |
+| Alpha | 因子构建、标准化/缩尾、中性化、IC/IR | 组合权重 | `factor_ic.json`、`features_*` |
+| Validation | 折划分、purge/embargo、稳健性 | 收益归因 | `*_purged3.json`、稳健性报告 |
+| Portfolio | 风险模型、优化器、约束、换手 | 因子选择 | 目标权重、组合回测 |
+| Execution | 成本、容量、拆单 | 选股 | 成本参数、容量上限（本轮 N/A） |
+| Synthesis | 融合方式、模型库 | 单因子 | `fusion` 配置、对比表 |
+| Meta | 差距扫描、实验登记、文档 | 具体研究 | `org_status`、周报 |
+
+## 三、工作流（每个环节的输入/步骤/输出/验收）
+
+### 1. Universe Manager
+
+- **输入**：`marketx`、`stock_basic`、`fina_indicator_vip`
+- **Worker 1 流动性**：剔除成交额 <5000 万、上市 <60 日、ST、涨停开盘
+- **Worker 2 质量分**：Piotroski F-score（ROA>0、CFO>0、ΔROA>0、CFO>净利、
+  Δ杠杆<0、Δ流动比率>0、无增发、Δ毛利率>0），剔除最差 20%
+- **Worker 3 PIT 校验**：财务按 `ann_date`、指数成分按生效日、禁用未来数据
+- **输出**：`data/backtest/cache/universe_<date>.pkl` + 漏斗表
+- **验收**：每日候选数 200–400；剔除原因可追溯；无 `ann_date > day` 的记录
+
+### 2. Alpha Manager
+
+- **输入**：候选池、45/160 维原始因子
+- **Worker 1 因子构建**：横截面 Z-score + 3σ 缩尾
+- **Worker 2 中性化**：对行业哑变量 + ln(市值) 回归，取残差
+- **Worker 3 IC/IR 筛选**：逐日 rank IC；保留 `|Mean IC|>0.02` 且 `IR>0.3` 的因子
+- **输出**：`factor_ic.json`、`features_neutral` 列表
+- **验收**：入选因子在至少两折 IC 同号；IC>0.05 的因子数 ≥5
+
+### 3. Validation Manager
+
+- **输入**：面板、特征、模型
+- **Worker 1 折划分**：expanding/rolling，purge = 标签跨度（3 日）
+- **Worker 2 embargo**：测试期开始前再剔除 3 个交易日
+- **Worker 3 稳健性**：3 个 seed、±20% 超参、Top1/Top2 对比
+- **输出**：`*_purged3.json`、稳健性表
+- **验收**：同一配置 3 seed 的收益标准差 <5pp；否则标「不可分辨」
+
+### 4. Portfolio Manager
+
+- **输入**：alpha 分数、行业/市值/波动暴露、协方差
+- **Worker 1 风险模型**：行业 + 市值 + 波动三因子，暴露矩阵
+- **Worker 2 优化器**：`max w'α − λw'Σw − 成本`，约束权重和/单票/行业/换手
+- **Worker 3 约束与换手**：单票 ≤20%、行业 ≤2 只、周换手 ≤50%
+- **输出**：目标权重、组合回测
+- **验收**：相对 Top1 的回撤下降 ≥20%，收益下降 ≤30%；否则回退
+
+### 5. Execution Manager（本轮 N/A）
+
+- 成本模型、容量、拆单：受资金量与账户限制，不做系统实现；只用 0.15% 滑点 + 1% ADV。
+
+### 6. Synthesis Manager
+
+- **输入**：各模型分数
+- **Worker 1 融合**：等权 / ICIR / 日频 IC（均已试，等权最优）
+- **Worker 2 模型库**：Ridge/LGBM/HGB/ET，新增模型需过同一闸门
+- **验收**：新融合方式需在 3 折中至少 2 折优于等权，否则不采纳
+
+### 7. Meta / 迭代 Manager
+
+- **输入**：`org_status.py` 输出、实验日志
+- **Worker 1 差距扫描**：每周对比六环节状态，输出本周优先动作
+- **Worker 2 实验登记**：每个实验记录配置、结果、结论（写入 `docs/FACTOR_LIBRARY.md`）
+- **Worker 3 文档同步**：`STATUS.md`、`AGENT_ORG.md`、`README` 的实况更新
+- **验收**：每周至少一条「已对齐/已否证」结论；文档与代码一致
+
+## 四、自迭代节奏
+
+| 频率 | 动作 | 执行方式 |
+|---|---|---|
+| 每交易日 08:05 | 生产选股 + 推送 | 既有自动化 `418eaa57` |
+| 每交易日 18:30 | 台账结算 | 既有自动化 `9ee626c0` |
+| 每周一 09:00 | 差距扫描 + 本周优先动作 | 新增自动化（只读分析，不改生产） |
+| 每月首个周末 | 六环节复盘，更新本文件 | 手工触发 |
+
+**边界**：自动化只做「扫描/分析/建议」，不自动改生产配置、不自动上线模型。
+任何上线动作必须人工确认，并在 `logs/` 留痕。
+
+## 五、落地顺序
+
+| 阶段 | 动作 | 预期 |
+|---|---|---|
+| P0-1 | Validation：加 embargo + 3 seed | 让后续结论可信 |
+| P0-2 | Alpha：标准化/缩尾 + 行业/Size 残差中性化 | 提升 IC 稳定性 |
+| P1-1 | Universe：Piotroski 质量分 | 提升候选质量 |
+| P1-2 | Portfolio：Top2–3 + 单票/行业/换手上限 | 降回撤，不摊薄太多 |
+| P2 | Portfolio：简化风险模型 + SLSQP 优化 | 机构式组合构建 |
+| — | Execution/成本 | N/A |
+
+---
+
+**风险提示：以上内容仅供研究参考，不构成投资建议。市场有风险，投资需谨慎。**
