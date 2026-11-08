@@ -587,6 +587,20 @@ _IND_CAP = 0   # 每个行业最多选几只；0=不限
 
 
 _POOL = None  # {day_index: set(codes)}：只在这些候选里选（A 的题材池）
+_QUAL_MAP = {}
+_QUAL_GATE = False
+
+
+def _load_quality():
+    p = ROOT / "artifacts" / "workers" / "quality_scores.pkl"
+    if not p.exists():
+        return {}
+    try:
+        import pickle as _pk
+        return _pk.loads(p.read_bytes())
+    except Exception as e:  # noqa: BLE001
+        print(f"[quality] 加载失败：{e}", file=sys.stderr)
+        return {}
 
 
 def _signals(rows, keys, scores=None, baseline=False, skip_range=False, risk_penalty=None,
@@ -644,6 +658,16 @@ def _signals(rows, keys, scores=None, baseline=False, skip_range=False, risk_pen
             scan = [i for i in scan if rr[i]["code"] in allowed]
             if not scan:
                 continue
+        if _QUAL_GATE and _QUAL_MAP:
+            _day = rr[0].get("signal_date")
+            _qs = {rr[i]["code"]: _QUAL_MAP.get(rr[i]["code"], {}).get(_day)
+                   for i in scan}
+            _vals = sorted(v for v in _qs.values() if v is not None)
+            if len(_vals) >= 5:
+                _thr = _vals[int(len(_vals) * 0.6)]
+                scan = [i for i in scan if (_qs.get(rr[i]["code"]) or -1) >= _thr]
+                if not scan:
+                    continue
         for i in scan:
             r = rr[i]
             ind = r.get("ind", "未知")
@@ -721,6 +745,8 @@ def main() -> int:
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
     ap.add_argument("--embargo-days", type=int, default=3,
                     help="测试期前再剔除的交易日数；0=不做（仅 purge）")
+    ap.add_argument("--quality-gate", action="store_true",
+                    help="按 Piotroski 质量分当日横截面 top 40% 过滤候选")
     ap.add_argument("--pool-plan", action="store_true",
                     help="只选 A 的题材池候选（A 池 + B 排序）")
     ap.add_argument("--main-only", action="store_true",
@@ -793,7 +819,11 @@ def main() -> int:
     mkt = B.TX.load_market(pro, days)
     lims = B.TX.load_limits(pro, days)
     days = [d for d in days if d in mkt]
-    global _POOL
+    global _POOL, _QUAL_MAP, _QUAL_GATE
+    _QUAL_GATE = bool(a.quality_gate)
+    if _QUAL_GATE:
+        _QUAL_MAP = _load_quality()
+        print(f"[quality] 质量分 {len(_QUAL_MAP)} 只", flush=True)
     if getattr(a, "pool_plan", False):
         import pickle as _pk
         _plan = _pk.loads((ROOT / "data" / "backtest" / "cache" /

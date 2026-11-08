@@ -202,16 +202,6 @@ def _score(rec: list, prev: list | None, pos: dict,
     return sum(det.values()), det
 
 
-def _field_fill(records: list[list], pos: dict) -> dict:
-    """各字段非空占比（分母 = 去重后的记录数）。"""
-    n = len(records)
-    out = {}
-    for col, j in pos.items():
-        k = sum(1 for r in records if j < len(r) and _num(r[j]) is not None)
-        out[col] = round(k / n, 4) if n else 0.0
-    return out
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description="Universe 质量分（Piotroski 9 项近似 F-score）")
     ap.add_argument("--codes", default="", help="逗号分隔股票代码，仅算这些（冒烟测试用）")
@@ -316,6 +306,25 @@ def main() -> int:
     if a.max_days > 0:
         cal = cal[-a.max_days:]
 
+    # ---- 导出逐日分数（供主模型做质量过滤） ----
+    try:
+        _panel = {}
+        for _code in score_of:
+            _ds, _sc = dates_of[_code], score_of[_code]
+            _row = {}
+            for _day in cal:
+                _j = bisect_right(_ds, _day) - 1
+                if _j >= 0:
+                    _row[_day] = float(_sc[_j])
+            _panel[_code] = _row
+        import pickle as _pk
+        with open(OUT_DEFAULT.parent / "quality_scores.pkl", "wb") as _f:
+            _pk.dump(_panel, _f, protocol=4)
+        print(f"[uq] 逐日分数 {len(_panel)} 只 → quality_scores.pkl", flush=True)
+    except Exception as _e:  # noqa: BLE001
+        print(f"[uq] 逐日分数导出失败：{_e}", file=sys.stderr)
+
+
     daily = []
     if not a.skip_daily:
         for day in cal:
@@ -351,9 +360,9 @@ def main() -> int:
     fill = {c: round(v / n_rec_total, 4) for c, v in fill_acc.items()} if n_rec_total else {}
     out = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
-        "source": {"panel": str(FINA_FILE.relative_to(ROOT)),
+        "source": {"panel": FINA_FILE.relative_to(ROOT).as_posix(),
                    "panel_fetched_at": panel.get("fetched_at"),
-                   "aux": str(FIN_FILE.relative_to(ROOT)) if np_map else None},
+                   "aux": FIN_FILE.relative_to(ROOT).as_posix() if np_map else None},
         "spec": {"items": [ITEM_DESC[k] for k in ITEMS], "pass_score": PASS_SCORE,
                  "yoy_window_days": [YOY_MIN, YOY_MAX], "issue_tol": ISSUE_TOL,
                  "neutral_missing": NEUTRAL, "min_universe_per_day": MIN_UNIVERSE,
@@ -407,12 +416,12 @@ def _pit_audit(dates_of: dict[str, list[str]], cal: list[str], n: int = 200) -> 
 
 
 def _sample_5(latest: dict) -> list[dict]:
-    """样例 5 只：按分数分层（1 个最高、1 个最低、中间 3 个）覆盖分布。"""
+    """样例 5 只：按分数分位取（高/中高/中/中低/低），覆盖分布。"""
     ordered = sorted(latest.values(), key=lambda x: (-x["score"], x["code"]))
     if len(ordered) <= 5:
         return ordered
-    mid = len(ordered) // 2
-    picks = [ordered[0], ordered[1], ordered[mid], ordered[-2], ordered[-1]]
+    n = len(ordered)
+    picks = [ordered[int(n * q)] for q in (0.0, 0.25, 0.5, 0.75, 0.999)]
     seen, out = set(), []
     for p in picks:
         if p["code"] not in seen:
