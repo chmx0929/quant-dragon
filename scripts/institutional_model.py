@@ -219,6 +219,7 @@ def _features_one(code, day, row, hist, ctx):
         ctx["meta"]["stocks"].get(code, {}).get("industry", "未知"), r["pct"])
     r["breadth"] = ctx["breadth"]
     r["lu_ratio"] = ctx["lu_ratio"]
+    r["ind"] = (ctx["meta"]["stocks"].get(code, {}) or {}).get("industry", "未知")
     r["mom5"] = (closes[-1] / closes[-6] - 1) * 100
     r["mom10"] = (closes[-1] / closes[-11] - 1) * 100 if len(closes) >= 11 else float("nan")
     r["mom20"] = (closes[-1] / closes[-21] - 1) * 100 if len(closes) >= 21 else float("nan")
@@ -445,6 +446,9 @@ def _label(r, mode="3"):
     return num / den if den else r["excess"]
 
 
+_IND_NEUTRAL = False  # True 时按行业内分数 demean 后再选 Top1
+
+
 _VOL_GATE = 0.0  # >0 时，指数 20/120 波动率比超过该值则当日空仓
 
 
@@ -465,6 +469,14 @@ def _signals(rows, keys, scores=None, baseline=False, skip_range=False, risk_pen
             code = _c_all3([{"code": r["code"], "ma20": r["ma20_abs"],
                              "amt": math.exp(r["lnamt"]), "vr": r["vr"]} for r in rr])[0]["code"]
         else:
+            base_scores = list(scores[k])
+            if _IND_NEUTRAL:
+                by_ind = defaultdict(list)
+                for i, r in enumerate(rr):
+                    by_ind[r.get("ind", "未知")].append(base_scores[i])
+                med = {a: statistics.median(v) for a, v in by_ind.items() if v}
+                base_scores = [base_scores[i] - med.get(rr[i].get("ind", "未知"), 0.0)
+                               for i in range(len(rr))]
             rp = _RISK_PENALTY if risk_penalty is None else risk_penalty
             if rp > 0:
                 vols = [r["vol20"] for r in rr]
@@ -475,9 +487,9 @@ def _signals(rows, keys, scores=None, baseline=False, skip_range=False, risk_pen
                         vrank.append(0.5)
                     else:
                         vrank.append(sum(1 for x in vols if x == x and x <= v) / n)
-                idx = max(range(n), key=lambda i: scores[k][i] - rp * vrank[i])
+                idx = max(range(n), key=lambda i: base_scores[i] - rp * vrank[i])
             else:
-                idx = max(range(len(rr)), key=lambda i: scores[k][i])
+                idx = max(range(len(rr)), key=lambda i: base_scores[i])
             code = rr[idx]["code"]
         r = next(x for x in rr if x["code"] == code)
         sig[k] = [{"code": code, "theme": "全市场PIT", "signal_date": r["signal_date"],
@@ -543,6 +555,8 @@ def main() -> int:
     ap.add_argument("--feature-set", choices=("base", "inst", "inst_tech", "inst_fin", "all"), default="inst")
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
+    ap.add_argument("--industry-neutral", action="store_true",
+                    help="按行业内分数 demean 后再选 Top1（行业中性）")
     ap.add_argument("--vol-gate", type=float, default=0.0,
                     help="regime overlay：指数 20/120 日波动率比 > 该值时当日空仓；0=不启用")
     ap.add_argument("--label", choices=("3", "blend"), default="3",
@@ -575,9 +589,10 @@ def main() -> int:
     if not a.start:
         caches = sorted(CACHE.glob("marketx_*.pkl"), key=lambda f: f.stem.split("_")[1])
         a.start = caches[0].stem.split("_")[1] if caches else "20240102"
-    global _RISK_PENALTY, _VOL_GATE
+    global _RISK_PENALTY, _VOL_GATE, _IND_NEUTRAL
     _RISK_PENALTY = max(0.0, a.risk_penalty)
     _VOL_GATE = max(0.0, a.vol_gate)
+    _IND_NEUTRAL = bool(a.industry_neutral)
     if a.screen == "relaxed":
         # 仅在本研究进程内放宽，不改线上 low_absorb.py 的阈值
         B.TX.LA_MAX_ABS_PCT_LO, B.TX.LA_MAX_ABS_PCT_HI = -3.0, 9.0
