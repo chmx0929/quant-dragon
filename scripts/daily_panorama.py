@@ -181,6 +181,8 @@ def build_context(pick_path):
             "buy_lo": r.get("buy_low"),
             "buy_hi": r.get("buy_high"),
             "stop": r.get("stop_loss"),
+            "stop_practical": (round(float(r["buy_high"]) * 0.92, 2)
+                               if r.get("buy_high") else None),
             "take": r.get("take_profit_1"),
             "path": r.get("route"),
             "order": o.get("order_price") or o.get("price") or None,
@@ -196,7 +198,9 @@ def build_context(pick_path):
             "ts_code": r.get("ts_code"), "name": r.get("name"),
             "theme": r.get("theme"), "stage": r.get("theme_stage"),
             "buy_lo": r.get("buy_low"), "buy_hi": r.get("buy_high"),
-            "stop": r.get("stop_loss"), "take": r.get("take_profit_1"),
+            "stop": r.get("stop_loss"),
+            "stop_practical": (round(float(r["buy_high"]) * 0.92, 2)
+                               if r.get("buy_high") else None), "take": r.get("take_profit_1"),
             "path": r.get("route"), "order": r.get("order_price") or r.get("price"),
             "weight": r.get("w_pct") or r.get("weight"),
             "in_zone": r.get("in_zone") or "",

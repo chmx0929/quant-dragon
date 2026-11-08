@@ -2076,6 +2076,12 @@ def _write(pick: dict, print_only: bool = False,
     paths["html"].write_text(html, encoding="utf-8")
     paths["html_latest"].write_text(html, encoding="utf-8")
 
+    # ★ 2026-11-08：`stop_loss` 是 12×ATR 灾难刹车（常达 −40%~−75%），
+    #   人工执行看的是买区上沿 −8%。产物里同时给出，避免只看到 ATR 止损误判。
+    for _it in (pick.get("result") or {}).get("buy_recommendations") or []:
+        if _it.get("buy_high") and not _it.get("stop_practical"):
+            _it["stop_practical"] = round(float(_it["buy_high"]) * 0.92, 2)
+
     paths["json"].write_text(json.dumps(pick, ensure_ascii=False, indent=2),
                              encoding="utf-8")
     # ★ 2026-11-03：**当日首次推送**留一份不可变凭证（`pick_intent_<as_of>.json`）。
