@@ -16,6 +16,11 @@
 - 三折 walk-forward，训练折按标签长度 purge（`--embargo-days` 可再加 embargo），
   缺失值按训练折中位数填补。
 
+实验资产（默认不进特征集，均已被实测否证）：
+  - `factor_lab.pkl` 的 258 个候选因子，取前 10 接入 59 维 → −20.7%/43.5%；
+  - `rp_score`（板块内选代表 + 板块间 ICIR 风险平价）→ 50 维 −3.1%/35.0%；
+  - 两者都说明「维度堆叠 / 线性再合成」不提升，49 维仍是当前最优特征集。
+
 研究离线运行，**不覆盖生产** `quant/excess_ridge.py` 与 `config/strategy.py`。
 运行：python scripts/institutional_model.py --feature-set inst
 """
