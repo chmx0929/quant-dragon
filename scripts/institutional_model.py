@@ -235,7 +235,9 @@ def _features_one(code, day, row, hist, ctx):
         ctx["meta"]["stocks"].get(code, {}).get("industry", "未知"), r["pct"])
     r["breadth"] = ctx["breadth"]
     r["lu_ratio"] = ctx["lu_ratio"]
-    r["ind"] = (ctx["meta"]["stocks"].get(code, {}) or {}).get("industry", "未知")
+    _info = ctx["meta"]["stocks"].get(code, {}) or {}
+    r["ind"] = _info.get("industry", "未知")
+    r["name"] = _info.get("name", "")
     rc = RC_MAP.get(code, {}).get(str(day), {})
     r["rc_cov_30"] = rc.get("rc_cov_30", float("nan"))
     r["rc_org_30"] = rc.get("rc_org_30", float("nan"))
@@ -471,6 +473,15 @@ def _daily_ic_one(rows_k, score_vec):
 
 _RC_FIELDS = ("rc_cov_30", "rc_org_30", "rc_eps_rev_90", "rc_buy_30")
 _HETERO = False  # True 时 Ridge 用全特征、树模型剔除 rc 因子（异构特征集）
+_MAIN_ONLY = False  # True 时只允许主板（600/601/603/605/000/001/002/003），排除科创/创业/北交/ST
+_MAIN_PREFIX = ("600", "601", "603", "605", "000", "001", "002", "003")
+
+
+def _is_main(r) -> bool:
+    c = str(r.get("code", "")).split(".")[0]
+    if len(c) != 6 or not c.startswith(_MAIN_PREFIX):
+        return False
+    return "ST" not in str(r.get("name", "")).upper()
 
 
 def _rank_rc(rows):
@@ -562,7 +573,9 @@ def _signals(rows, keys, scores=None, baseline=False, skip_range=False, risk_pen
             else:
                 order = sorted(range(len(rr)), key=lambda i: -base_scores[i])
         picked, cnt = [], defaultdict(int)
-        for i in order:
+        main_pool = [i for i in order if _is_main(rr[i])] if _MAIN_ONLY else []
+        scan = main_pool if main_pool else order
+        for i in scan:
             r = rr[i]
             ind = r.get("ind", "未知")
             if _IND_CAP and cnt[ind] >= _IND_CAP:
@@ -639,6 +652,8 @@ def main() -> int:
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
     ap.add_argument("--embargo-days", type=int, default=3,
                     help="测试期前再剔除的交易日数；0=不做（仅 purge）")
+    ap.add_argument("--main-only", action="store_true",
+                    help="实盘口径：只选 A 股主板，排除科创/创业/北交/ST（训练仍全市场）")
     ap.add_argument("--hetero", action="store_true",
                     help="异构特征集：Ridge 用全维、树模型剔除 rc 因子")
     ap.add_argument("--ridge-only", action="store_true",
@@ -685,12 +700,13 @@ def main() -> int:
     if not a.start:
         caches = sorted(CACHE.glob("marketx_*.pkl"), key=lambda f: f.stem.split("_")[1])
         a.start = caches[0].stem.split("_")[1] if caches else "20240102"
-    global _RISK_PENALTY, _VOL_GATE, _IND_NEUTRAL, _TOP_N, _IND_CAP, _SIGNAL_NEUTRAL, _HETERO
+    global _RISK_PENALTY, _VOL_GATE, _IND_NEUTRAL, _TOP_N, _IND_CAP, _SIGNAL_NEUTRAL, _HETERO, _MAIN_ONLY
     _RISK_PENALTY = max(0.0, a.risk_penalty)
     _VOL_GATE = max(0.0, a.vol_gate)
     _IND_NEUTRAL = bool(a.industry_neutral)
     _SIGNAL_NEUTRAL = bool(a.signal_neutral)
     _HETERO = bool(a.hetero)
+    _MAIN_ONLY = bool(a.main_only)
     _TOP_N = max(1, a.top_n)
     _IND_CAP = max(0, a.ind_cap)
     if a.screen == "relaxed":
