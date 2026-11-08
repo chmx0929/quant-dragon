@@ -4,16 +4,21 @@
 > 每条都有输入/输出/验收标准的工作流。成本/执行环节受账户与牌照限制，标记 N/A，
 > 不用系统硬解。
 
-## 一、差距总表
+## 一、差距总表（2026-11-08 晚更新）
 
 | # | 环节 | 机构做法 | 我们现状 | 差距 | 优先级 |
 |---|---|---|---|---|---|
-| 1 | Universe | 流动性 + Piotroski 质量分 + PIT | 7 条低吸规则，无质量分 | 缺质量过滤 | P1 |
-| 2 | Alpha | Z-score/缩尾 + 行业/Size 回归残差 + IC>0.05/IR>0.5 | 45 维原始值，仅 `ind_rel`；IC 0.03–0.07 | 缺标准化/中性化/筛选 | **P0** |
-| 3 | Validation | purged walk-forward + embargo + 多 seed + 嵌套 CV | purge 3 日 + stride 3，无 embargo/嵌套 CV | 缺 embargo 与稳健性 | **P0** |
-| 4 | Synthesis | ICIR 加权 / GBDT | 三模型等权（已最优） | 小 | P2 |
-| 5 | Portfolio | 100–300 只 + Barra 风险模型 + 均值-方差 + 换手约束 | Top1 等权 | 极大（但受窄 alpha 限制） | P1（先做 Top2–3） |
-| 6 | Execution/成本 | 冲击模型 + 拆单 | 固定 0.15% 滑点 | 资金量小，**N/A** | — |
+| 1 | Universe | 流动性 + Piotroski 质量分 + PIT | 7 条低吸规则；质量分脚本已完成（6,672 只、最新一期 34% 通过），**未接入主流程** | 质量分未接入 | P1 |
+| 2 | Alpha | Z-score/缩尾 + 行业/Size 残差 + IC>0.05/IR>0.5 | 49 维（含 rc 4 因子）；IC 0.03–0.07；中性化实测 **−21.6%**（失败）；rc 对 Ridge +20pp 但融合不稳 | **IC 宽度不足**；中性化不适用 | **P0** |
+| 3 | Validation | purged + embargo + 多 seed + 嵌套 CV | purge 3 日 + stride 3；embargo **零边际**；无多 seed/滚动稳定性（hl 60/120/250 = **+29/+85/−14**） | **稳定性筛选缺失** | **P0** |
+| 4 | Synthesis | ICIR 加权 / GBDT | 三模型等权（IC/日频 IC 均失败）；异构特征集恢复融合到 +35.4% | 小 | P2 |
+| 5 | Portfolio | 100–300 只 + 风险模型 + 均值-方差 + 换手 | Top1 等权；Top2/3/5 均失败；SLSQP 原型通过但**未接真实 alpha** | 组合构建未上线（受窄 alpha 限制） | P1 |
+| 6 | Execution/成本 | 冲击模型 + 拆单 | 固定 0.15% 滑点 + 1% ADV；**主板过滤已上**（收益 +85.1% 但单点） | 成本 N/A（资金量小） | — |
+| 7 | 数据 | 分析师预期、另类数据、宏观 regime | `report_rc` 4 因子已接；质量分、北向/外盘/商品探针可用**但未接** | 新数据只接了 1/5 | **P0** |
+
+**一句话：** 机构六个环节里，我们「有工具但没上线」的是 Universe/Portfolio，
+「上了但失败」的是 Alpha 中性化、Synthesis 加权、Portfolio 多持仓，
+「缺方法」的是 Validation 稳定性筛选，「N/A」的是 Execution 成本。
 
 ## 二、组织架构
 
