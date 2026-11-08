@@ -65,6 +65,16 @@ scripts/daily_panorama.py
 > `scripts/quant_system.py`（配置、推送、留痕一体），并只保留 `tushare` 连接器。
 > 历史：旧任务 `e4f5a7e4`（每交易日 09:00）已停用。
 
+## 二·补二、清理记录（2026-11-08）
+
+- 删除：`data/backtest/cache/factor_lab.pkl`（6.6GB，258 因子全量，可重建）、
+  `artifacts/_*.log` 87 个、`artifacts/*.out` 53 个、`scripts/workers/` 空目录、
+  `scripts/__pycache__/`（含已移走的 `institutional_model.pyc`）；
+- 结果：`data` 13GB → **6.3GB**，`artifacts` 83MB → 80MB；
+- 保留：`factor_lab_top.pkl`（260MB，top10 子集）、`reports/` 冻结产物、
+  `data/backtest/cache` 主数据（`marketx_2022`、`stk_factor_panel`、`fina_ext_panel`）；
+- 机构式 B 已归档到 `research/institutional/`，不参与生产。
+
 ## 二·补、项目清理（2026-11-07）
 
 - 删除：全部 `__pycache__`（11 个）、`*.pyc`（92 个）、`.pytest_cache`、
