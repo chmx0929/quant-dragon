@@ -215,12 +215,13 @@ def _latest_completed() -> str:
 
 def cmd_run(cfg: dict, date: str | None, no_push: bool, channels: list[str] | None) -> int:
     start = time.time()
+    explicit = date          # 用户显式 --date = 历史回跑（不合并今日舆情）
     date = date or _latest_completed()
     runlog = ROOT / "artifacts" / f"quant_system_run_{date}.log"
     py = (cfg.get("system") or {}).get("python") or sys.executable
     cmd = [py, str(ROOT / "scripts" / "daily_panorama.py")]
-    if date:
-        cmd += ["--date", date]
+    if explicit:
+        cmd += ["--date", explicit]
     code, _ = run_step("每日主流程 daily_panorama", cmd, runlog)
     pk, _ = artifacts_for(date)
     ok = code == 0 and pk is not None and pk.exists()
