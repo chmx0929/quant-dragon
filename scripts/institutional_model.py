@@ -416,7 +416,10 @@ def _safe_flow(v):
         return 0.0
 
 
-def _signals(rows, keys, scores=None, baseline=False, skip_range=False):
+_RISK_PENALTY = 0.0  # 由 --risk-penalty 设置；排序 = score - λ × 波动率分位
+
+
+def _signals(rows, keys, scores=None, baseline=False, skip_range=False, risk_penalty=None):
     sig = {}
     for k in keys:
         rr = rows[k]
@@ -426,7 +429,20 @@ def _signals(rows, keys, scores=None, baseline=False, skip_range=False):
             code = _c_all3([{"code": r["code"], "ma20": r["ma20_abs"],
                              "amt": math.exp(r["lnamt"]), "vr": r["vr"]} for r in rr])[0]["code"]
         else:
-            code = rr[max(range(len(rr)), key=lambda i: scores[k][i])]["code"]
+            rp = _RISK_PENALTY if risk_penalty is None else risk_penalty
+            if rp > 0:
+                vols = [r["vol20"] for r in rr]
+                n = len(vols)
+                vrank = []
+                for v in vols:
+                    if v != v:
+                        vrank.append(0.5)
+                    else:
+                        vrank.append(sum(1 for x in vols if x == x and x <= v) / n)
+                idx = max(range(n), key=lambda i: scores[k][i] - rp * vrank[i])
+            else:
+                idx = max(range(len(rr)), key=lambda i: scores[k][i])
+            code = rr[idx]["code"]
         r = next(x for x in rr if x["code"] == code)
         sig[k] = [{"code": code, "theme": "全市场PIT", "signal_date": r["signal_date"],
                    "amount_yuan": r["amount_yuan"]}]
@@ -491,6 +507,8 @@ def main() -> int:
     ap.add_argument("--feature-set", choices=("base", "inst", "inst_tech", "inst_fin", "all"), default="inst")
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
+    ap.add_argument("--risk-penalty", type=float, default=0.0,
+                    help="波动率惩罚系数：排序 = score − λ × vol20 分位；0=不惩罚")
     ap.add_argument("--fusion", choices=("equal", "ic"), default="equal",
                     help="equal=三模型 rank 等权（默认，3 折下更稳）；ic=按上一折 IC 加权")
     ap.add_argument("--screen", choices=("strict", "relaxed"), default="strict",
@@ -517,6 +535,8 @@ def main() -> int:
     if not a.start:
         caches = sorted(CACHE.glob("marketx_*.pkl"), key=lambda f: f.stem.split("_")[1])
         a.start = caches[0].stem.split("_")[1] if caches else "20240102"
+    global _RISK_PENALTY
+    _RISK_PENALTY = max(0.0, a.risk_penalty)
     if a.screen == "relaxed":
         # 仅在本研究进程内放宽，不改线上 low_absorb.py 的阈值
         B.TX.LA_MAX_ABS_PCT_LO, B.TX.LA_MAX_ABS_PCT_HI = -3.0, 9.0
