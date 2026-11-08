@@ -467,6 +467,7 @@ _VOL_GATE = 0.0  # >0 时，指数 20/120 波动率比超过该值则当日空�
 _RISK_PENALTY = 0.0  # 由 --risk-penalty 设置；排序 = score - λ × 波动率分位
 
 
+_SIGNAL_NEUTRAL = False  # True 时对 alpha 分数做行业+规模回归残差
 _TOP_N = 1     # 每日持仓只数（机构式多持仓）
 _IND_CAP = 0   # 每个行业最多选几只；0=不限
 
@@ -488,6 +489,19 @@ def _signals(rows, keys, scores=None, baseline=False, skip_range=False, risk_pen
             order = [idx_of[x["code"]] for x in ranked if x["code"] in idx_of]
         else:
             base_scores = list(scores[k])
+            if _SIGNAL_NEUTRAL:
+                import numpy as _np
+                n0 = len(rr)
+                inds = sorted({r.get("ind", "未知") for r in rr})
+                pos = {a: i for i, a in enumerate(inds)}
+                X = _np.zeros((n0, len(inds) + 2))
+                for i, r in enumerate(rr):
+                    X[i, pos[r.get("ind", "未知")]] = 1.0
+                    X[i, -2] = r.get("lnamt", 0.0)
+                    X[i, -1] = 1.0
+                yv = _np.asarray(base_scores, dtype=float)
+                beta, *_ = _np.linalg.lstsq(X, yv, rcond=None)
+                base_scores = list(yv - X @ beta)
             if _IND_NEUTRAL:
                 by_ind = defaultdict(list)
                 for i, r in enumerate(rr):
@@ -580,6 +594,10 @@ def main() -> int:
     ap.add_argument("--feature-set", choices=("base", "inst", "inst_tech", "inst_fin", "all"), default="inst")
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
+    ap.add_argument("--embargo-days", type=int, default=3,
+                    help="测试期前再剔除的交易日数；0=不做（仅 purge）")
+    ap.add_argument("--signal-neutral", action="store_true",
+                    help="对 alpha 分数做行业 + ln(成交额) 回归取残差（信号中性化）")
     ap.add_argument("--top-n", type=int, default=1,
                     help="每日持仓只数；1=现状，5=机构式多持仓")
     ap.add_argument("--ind-cap", type=int, default=0,
@@ -618,10 +636,11 @@ def main() -> int:
     if not a.start:
         caches = sorted(CACHE.glob("marketx_*.pkl"), key=lambda f: f.stem.split("_")[1])
         a.start = caches[0].stem.split("_")[1] if caches else "20240102"
-    global _RISK_PENALTY, _VOL_GATE, _IND_NEUTRAL, _TOP_N, _IND_CAP
+    global _RISK_PENALTY, _VOL_GATE, _IND_NEUTRAL, _TOP_N, _IND_CAP, _SIGNAL_NEUTRAL
     _RISK_PENALTY = max(0.0, a.risk_penalty)
     _VOL_GATE = max(0.0, a.vol_gate)
     _IND_NEUTRAL = bool(a.industry_neutral)
+    _SIGNAL_NEUTRAL = bool(a.signal_neutral)
     _TOP_N = max(1, a.top_n)
     _IND_CAP = max(0, a.ind_cap)
     if a.screen == "relaxed":
@@ -673,11 +692,14 @@ def main() -> int:
     for fname, tr_end, te_start, te_end in folds:
         # purge：训练信号的 T+3 必须严格早于测试首日，否则标签已用到测试期价格。
         ws = _minus_years(te_start, a.window_years) if a.window_years > 0 else None
+        test = [k for k in rows if te_start <= days[k] <= te_end]
+        te_idx = min(test) if test else 0
+        # embargo：测试期开始前再剔除 N 个交易日，防止标签/特征跨边界渗漏
         train = [k for k in rows if days[k] <= tr_end
                  and (pdays == 0 or days[min(k + pdays, len(days) - 1)] < te_start)
+                 and (a.embargo_days <= 0 or k + pdays <= te_idx - a.embargo_days)
                  and (ws is None or days[k] >= ws)
                  and (stride <= 1 or k % stride == 0)]
-        test = [k for k in rows if te_start <= days[k] <= te_end]
         if len(train) < 50 or not test:
             continue
         Xall = np.asarray([[r[f] for f in features] for k in train for r in rows[k]], dtype=float)
