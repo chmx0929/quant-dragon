@@ -470,6 +470,7 @@ def _daily_ic_one(rows_k, score_vec):
 
 
 _RC_FIELDS = ("rc_cov_30", "rc_org_30", "rc_eps_rev_90", "rc_buy_30")
+_HETERO = False  # True 时 Ridge 用全特征、树模型剔除 rc 因子（异构特征集）
 
 
 def _rank_rc(rows):
@@ -638,6 +639,8 @@ def main() -> int:
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
     ap.add_argument("--embargo-days", type=int, default=3,
                     help="测试期前再剔除的交易日数；0=不做（仅 purge）")
+    ap.add_argument("--hetero", action="store_true",
+                    help="异构特征集：Ridge 用全维、树模型剔除 rc 因子")
     ap.add_argument("--ridge-only", action="store_true",
                     help="只训练 Ridge，融合退化为 Ridge 单模型")
     ap.add_argument("--no-rc-rank", action="store_true",
@@ -682,11 +685,12 @@ def main() -> int:
     if not a.start:
         caches = sorted(CACHE.glob("marketx_*.pkl"), key=lambda f: f.stem.split("_")[1])
         a.start = caches[0].stem.split("_")[1] if caches else "20240102"
-    global _RISK_PENALTY, _VOL_GATE, _IND_NEUTRAL, _TOP_N, _IND_CAP, _SIGNAL_NEUTRAL
+    global _RISK_PENALTY, _VOL_GATE, _IND_NEUTRAL, _TOP_N, _IND_CAP, _SIGNAL_NEUTRAL, _HETERO
     _RISK_PENALTY = max(0.0, a.risk_penalty)
     _VOL_GATE = max(0.0, a.vol_gate)
     _IND_NEUTRAL = bool(a.industry_neutral)
     _SIGNAL_NEUTRAL = bool(a.signal_neutral)
+    _HETERO = bool(a.hetero)
     _TOP_N = max(1, a.top_n)
     _IND_CAP = max(0, a.ind_cap)
     if a.screen == "relaxed":
@@ -775,14 +779,20 @@ def main() -> int:
                             for k in train for _ in rows[k]], dtype=float)
         else:
             w = None
+        tree_usable = [j for j in usable if features[j] not in _RC_FIELDS]
         for name, model in models.items():
             if name == "ridge":
                 model.fit(Xtr, y, ridge__sample_weight=w)
+                pred_cols = usable
+            elif _HETERO:
+                model.fit(Xall[:, tree_usable], y, sample_weight=w)
+                pred_cols = tree_usable
             else:
                 model.fit(Xall, y, sample_weight=w)
+                pred_cols = list(range(len(features)))
             for k in test:
                 X = np.asarray([[r[f] for f in features] for r in rows[k]], dtype=float)
-                scores[name][k] = model.predict(X[:, usable] if name == "ridge" else X)
+                scores[name][k] = model.predict(X[:, pred_cols])
         # 三模型横截面 rank 融合：权重 = 上一折 IC（负 IC 截断为 0.01，首折等权）
         if a.ridge_only:
             for k in test:
