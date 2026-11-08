@@ -297,6 +297,10 @@ def _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst,
         if ib1 is None or ib2 is None:
             continue
         idx_ret = float(ib2["open"]) / float(ib1["open"]) - 1
+        ib_1 = idxmap.get(days[k + 2]) if k + 2 < len(days) else None
+        ib_5 = idxmap.get(days[k + 5]) if k + 5 < len(days) else None
+        idx_ret1 = (float(ib_1["open"]) / float(ib1["open"]) - 1) if ib_1 is not None else None
+        idx_ret5 = (float(ib_5["open"]) / float(ib1["open"]) - 1) if ib_5 is not None else None
         idx_t = idxmap.get(day)
         if idx_t is None:
             continue
@@ -395,6 +399,10 @@ def _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst,
                 continue
             r["stock_ret"] = stock_ret
             r["excess"] = stock_ret - idx_ret
+            sr1 = open_to_open_tr(mkt, days, code, k, 1)
+            sr5 = open_to_open_tr(mkt, days, code, k, 5)
+            r["excess_1"] = (sr1 - idx_ret1) if (sr1 is not None and idx_ret1 is not None) else None
+            r["excess_5"] = (sr5 - idx_ret5) if (sr5 is not None and idx_ret5 is not None) else None
             rows.append(r)
         if rows:
             c3 = _c_all3([{"code": r["code"], "ma20": r["ma20_abs"],
@@ -414,6 +422,16 @@ def _safe_flow(v):
         return x if math.isfinite(x) else 0.0
     except (TypeError, ValueError):
         return 0.0
+
+
+def _label(r, mode="3"):
+    """训练标签：3=只用 T+3；blend=1/3/5 日加权平滑（缺失时按可用权重归一）。"""
+    if mode != "blend":
+        return r["excess"]
+    parts = [(0.4, r.get("excess_1")), (0.4, r["excess"]), (0.2, r.get("excess_5"))]
+    num = sum(w * v for w, v in parts if v is not None and v == v)
+    den = sum(w for w, v in parts if v is not None and v == v)
+    return num / den if den else r["excess"]
 
 
 _RISK_PENALTY = 0.0  # 由 --risk-penalty 设置；排序 = score - λ × 波动率分位
@@ -507,6 +525,8 @@ def main() -> int:
     ap.add_argument("--feature-set", choices=("base", "inst", "inst_tech", "inst_fin", "all"), default="inst")
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
+    ap.add_argument("--label", choices=("3", "blend"), default="3",
+                    help="3=只用 T+3 标签（现状）；blend=0.4×T+1 + 0.4×T+3 + 0.2×T+5")
     ap.add_argument("--risk-penalty", type=float, default=0.0,
                     help="波动率惩罚系数：排序 = score − λ × vol20 分位；0=不惩罚")
     ap.add_argument("--fusion", choices=("equal", "ic"), default="equal",
@@ -594,7 +614,7 @@ def main() -> int:
         if len(train) < 50 or not test:
             continue
         Xall = np.asarray([[r[f] for f in features] for k in train for r in rows[k]], dtype=float)
-        y = np.asarray([r["excess"] for k in train for r in rows[k]], dtype=float)
+        y = np.asarray([_label(r, a.label) for k in train for r in rows[k]], dtype=float)
         # 全 NaN 列直接丢弃，避免 SimpleImputer 在预测期改变列数。
         usable = [j for j in range(Xall.shape[1]) if np.isfinite(Xall[:, j]).any()]
         cols = [features[j] for j in usable]
@@ -686,7 +706,7 @@ def main() -> int:
         import joblib
         train = sorted(rows)
         X = np.asarray([[r[f] for f in features] for k in train for r in rows[k]], dtype=float)
-        y = np.asarray([r["excess"] for k in train for r in rows[k]], dtype=float)
+        y = np.asarray([_label(r, a.label) for k in train for r in rows[k]], dtype=float)
         usable = [j for j in range(X.shape[1]) if np.isfinite(X[:, j]).any()]
         cols = [features[j] for j in usable]
         model = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
