@@ -469,6 +469,27 @@ def _daily_ic_one(rows_k, score_vec):
     return float(c) if c is not None and np.isfinite(c) else 0.0
 
 
+_RC_FIELDS = ("rc_cov_30", "rc_org_30", "rc_eps_rev_90", "rc_buy_30")
+
+
+def _rank_rc(rows):
+    """按交易日做横截面 rank 归一化（0~1），缺失填 0.5；抑制极端值对树模型的干扰。"""
+    for k in rows:
+        rr = rows[k]
+        for f in _RC_FIELDS:
+            vals = sorted(v for v in (r.get(f) for r in rr)
+                          if isinstance(v, (int, float)) and v == v)
+            if len(vals) < 5:
+                for r in rr:
+                    r[f] = 0.5
+                continue
+            n = len(vals)
+            for r in rr:
+                v = r.get(f)
+                ok = isinstance(v, (int, float)) and v == v
+                r[f] = (sum(1 for x in vals if x <= v) / n) if ok else 0.5
+
+
 def _label(r, mode="3"):
     """训练标签：3=只用 T+3；blend=1/3/5 日加权平滑（缺失时按可用权重归一）。"""
     if mode != "blend":
@@ -617,6 +638,10 @@ def main() -> int:
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
     ap.add_argument("--embargo-days", type=int, default=3,
                     help="测试期前再剔除的交易日数；0=不做（仅 purge）")
+    ap.add_argument("--ridge-only", action="store_true",
+                    help="只训练 Ridge，融合退化为 Ridge 单模型")
+    ap.add_argument("--no-rc-rank", action="store_true",
+                    help="关闭 rc 因子的横截面 rank（默认开启）")
     ap.add_argument("--signal-neutral", action="store_true",
                     help="对 alpha 分数做行业 + ln(成交额) 回归取残差（信号中性化）")
     ap.add_argument("--top-n", type=int, default=1,
@@ -684,6 +709,8 @@ def main() -> int:
     regime = B.TX.market_regime(pro, days)
     rows = _build(days, mkt, lims, meta, aux, idxmap, regime, features, inst,
                   universe=a.universe, max_candidates=a.max_candidates)
+    if not a.no_rc_rank:
+        _rank_rc(rows)
     print(f"PIT 研究集：{len(rows)} 日 / {sum(len(v) for v in rows.values())} 候选"
           f" / {len(features)} 特征（{a.feature_set}）", flush=True)
 
@@ -739,6 +766,8 @@ def main() -> int:
                                                  max_leaf_nodes=15, min_samples_leaf=100,
                                                  l2_regularization=10.0, random_state=7),
         }
+        if a.ridge_only:
+            models = {"ridge": models["ridge"]}
         # 时间衰减：越接近训练期末尾权重越高（机构常用，regime 变化时更明显）
         if a.half_life > 0:
             k_tr_max = max(train)
@@ -755,7 +784,10 @@ def main() -> int:
                 X = np.asarray([[r[f] for f in features] for r in rows[k]], dtype=float)
                 scores[name][k] = model.predict(X[:, usable] if name == "ridge" else X)
         # 三模型横截面 rank 融合：权重 = 上一折 IC（负 IC 截断为 0.01，首折等权）
-        if a.fusion == "ic_daily":
+        if a.ridge_only:
+            for k in test:
+                scores["ens"][k] = scores["ridge"][k]
+        elif a.fusion == "ic_daily":
             # 日频滚动 IC：用 k-3 之前已实现的 IC（滞后 3 日，避免用到 T+3 标签）
             buf = {m: deque(maxlen=20) for m in ("ridge", "lgbm", "hgb")}
             pending = []
@@ -795,7 +827,7 @@ def main() -> int:
                 scores["ens"][k] = acc / tot_w
         for name in names:
             keys[name].extend(test)
-        for name in ("ridge", "lgbm", "hgb"):
+        for name in models:
             ic[f"{name}@{fname}"] = _daily_ic(rows, test, scores[name])
             ic_hist[name].append(max(0.0, ic[f"{name}@{fname}"]))
         print(f"[fold] {fname} train_candidates={len(y)} test_days={len(test)} "
