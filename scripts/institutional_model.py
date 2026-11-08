@@ -891,6 +891,7 @@ def main() -> int:
             print(f"[coverage] {fname} 增量特征覆盖率 {cov}", flush=True)
 
     reports = []
+    _ALL_SIG = {}
     for name in names:
         for skip in (False, True):
             sig = _signals(rows, keys[name], scores.get(name), baseline=(name == "c_all3"),
@@ -905,7 +906,15 @@ def main() -> int:
             kk = [k for k in keys[name] if te_start <= days[k] <= te_end]
             sig = _signals(rows, kk, scores.get(name), baseline=(name == "c_all3"),
                            skip_range=True)
+            if name == "ens":
+                _sig_full = _signals(rows, kk, scores.get(name),
+                                     baseline=(name == "c_all3"), skip_range=False)
+                for _k, _v in _sig_full.items():
+                    _ALL_SIG[int(_k)] = [{"code": s["code"], "theme": s.get("theme", "")}
+                                         for s in _v]
             reports.append(_report(f"{name}+noRange@{fname}", days, mkt, sig, rows))
+    (ROOT / "artifacts" / "b_signals_all.json").write_text(
+        json.dumps(_ALL_SIG, ensure_ascii=False), encoding="utf-8")
     benchmarks = [_benchmark(f"上证@{fname}", days,
                              [k for k in keys["c_all3"] if te_start <= days[k] <= te_end], idxmap)
                   for fname, tr_end, te_start, te_end in folds]

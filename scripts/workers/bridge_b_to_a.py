@@ -28,7 +28,9 @@ from quant.screen.levels import compute_levels  # noqa: E402
 
 CACHE = ROOT / "data" / "backtest" / "cache"
 MX = CACHE / "marketx_20220104_20261106.pkl"
-SIG = ROOT / "artifacts" / "b_signals.json"
+SIG = ROOT / "artifacts" / "b_signals_all.json"
+if not SIG.exists():
+    SIG = ROOT / "artifacts" / "b_signals.json"
 
 
 def main() -> int:
