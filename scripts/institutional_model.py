@@ -913,6 +913,8 @@ def main() -> int:
     print("[基准] " + json.dumps(benchmarks, ensure_ascii=False))
     sig0 = _signals(rows, keys["c_all3"], baseline=True)
     r0 = _report("c_all3(诊断)", days, mkt, sig0, rows)
+    print(f"[c_all3@同口径] 笔数={r0['n']} 胜率={(r0['win'] or 0):.1f}% "
+          f"累计={r0['total']:+.1f}% 回撤={-r0['mdd']:+.1f}%", flush=True)
     print("[撮合拒绝] " + json.dumps(r0["rejects"], ensure_ascii=False))
     out = ROOT / "artifacts" / f"institutional_results_{a.feature_set}_purged{pdays}.json"
     out.write_text(json.dumps({"features": features, "feature_set": a.feature_set,
