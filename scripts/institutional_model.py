@@ -491,6 +491,8 @@ def main() -> int:
     ap.add_argument("--feature-set", choices=("base", "inst", "inst_tech", "inst_fin", "all"), default="inst")
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
+    ap.add_argument("--fusion", choices=("equal", "ic"), default="equal",
+                    help="equal=三模型 rank 等权（默认，3 折下更稳）；ic=按上一折 IC 加权")
     ap.add_argument("--screen", choices=("strict", "relaxed"), default="strict",
                     help="strict=线上低吸 7 条规则；relaxed=放宽涨幅/流通/成交/量比/换手/距MA20")
     ap.add_argument("--universe", choices=("theme", "all"), default="theme",
@@ -551,6 +553,8 @@ def main() -> int:
              ("2026", "20251231", "20260101", "20261231")]
     names = ("c_all3", "ridge", "lgbm", "hgb", "ens")
     scores = {n: {} for n in ("ridge", "lgbm", "hgb", "ens")}
+    # 机构做法：融合权重按上一折的样本外 IC 滚动更新，而不是固定等权
+    ic_hist = {"ridge": [], "lgbm": [], "hgb": []}
     keys = {n: [] for n in names}
     ic = {}
     pdays = max(0, a.purge_days)
@@ -600,18 +604,25 @@ def main() -> int:
             for k in test:
                 X = np.asarray([[r[f] for f in features] for r in rows[k]], dtype=float)
                 scores[name][k] = model.predict(X[:, usable] if name == "ridge" else X)
-        # 三模型横截面 rank 等权融合
+        # 三模型横截面 rank 融合：权重 = 上一折 IC（负 IC 截断为 0.01，首折等权）
+        if a.fusion == "ic" and ic_hist["ridge"]:
+            wts = {m: max(0.01, statistics.fmean(ic_hist[m][-2:])) for m in ic_hist}
+        else:
+            wts = {"ridge": 1.0, "lgbm": 1.0, "hgb": 1.0}
         for k in test:
-            rs = []
-            for m in ("ridge", "lgbm", "hgb"):
+            acc, tot_w = None, 0.0
+            for m, wt in wts.items():
                 arr = np.asarray(scores[m][k], dtype=float)
                 order = np.argsort(np.argsort(arr))
-                rs.append(order / (len(arr) - 1) if len(arr) > 1 else np.full(len(arr), 0.5))
-            scores["ens"][k] = np.mean(rs, axis=0)
+                rk = order / (len(arr) - 1) if len(arr) > 1 else np.full(len(arr), 0.5)
+                acc = rk * wt if acc is None else acc + rk * wt
+                tot_w += wt
+            scores["ens"][k] = acc / tot_w
         for name in names:
             keys[name].extend(test)
-        for name in ("ridge", "lgbm"):
+        for name in ("ridge", "lgbm", "hgb"):
             ic[f"{name}@{fname}"] = _daily_ic(rows, test, scores[name])
+            ic_hist[name].append(max(0.0, ic[f"{name}@{fname}"]))
         print(f"[fold] {fname} train_candidates={len(y)} test_days={len(test)} "
               f"usable_features={len(cols)}/{len(features)}", flush=True)
         if inst:
