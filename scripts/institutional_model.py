@@ -467,6 +467,10 @@ _VOL_GATE = 0.0  # >0 时，指数 20/120 波动率比超过该值则当日空�
 _RISK_PENALTY = 0.0  # 由 --risk-penalty 设置；排序 = score - λ × 波动率分位
 
 
+_TOP_N = 1     # 每日持仓只数（机构式多持仓）
+_IND_CAP = 0   # 每个行业最多选几只；0=不限
+
+
 def _signals(rows, keys, scores=None, baseline=False, skip_range=False, risk_penalty=None):
     sig = {}
     for k in keys:
@@ -478,8 +482,10 @@ def _signals(rows, keys, scores=None, baseline=False, skip_range=False, risk_pen
             if vr == vr and vr > _VOL_GATE:
                 continue
         if baseline:
-            code = _c_all3([{"code": r["code"], "ma20": r["ma20_abs"],
-                             "amt": math.exp(r["lnamt"]), "vr": r["vr"]} for r in rr])[0]["code"]
+            ranked = _c_all3([{"code": r["code"], "ma20": r["ma20_abs"],
+                               "amt": math.exp(r["lnamt"]), "vr": r["vr"]} for r in rr])
+            idx_of = {r["code"]: i for i, r in enumerate(rr)}
+            order = [idx_of[x["code"]] for x in ranked if x["code"] in idx_of]
         else:
             base_scores = list(scores[k])
             if _IND_NEUTRAL:
@@ -493,27 +499,34 @@ def _signals(rows, keys, scores=None, baseline=False, skip_range=False, risk_pen
             if rp > 0:
                 vols = [r["vol20"] for r in rr]
                 n = len(vols)
-                vrank = []
-                for v in vols:
-                    if v != v:
-                        vrank.append(0.5)
-                    else:
-                        vrank.append(sum(1 for x in vols if x == x and x <= v) / n)
-                idx = max(range(n), key=lambda i: base_scores[i] - rp * vrank[i])
+                vrank = [0.5 if v != v else sum(1 for x in vols if x == x and x <= v) / n
+                         for v in vols]
+                order = sorted(range(len(rr)), key=lambda i: -(base_scores[i] - rp * vrank[i]))
             else:
-                idx = max(range(len(rr)), key=lambda i: base_scores[i])
-            code = rr[idx]["code"]
-        r = next(x for x in rr if x["code"] == code)
-        sig[k] = [{"code": code, "theme": "全市场PIT", "signal_date": r["signal_date"],
-                   "amount_yuan": r["amount_yuan"]}]
+                order = sorted(range(len(rr)), key=lambda i: -base_scores[i])
+        picked, cnt = [], defaultdict(int)
+        for i in order:
+            r = rr[i]
+            ind = r.get("ind", "未知")
+            if _IND_CAP and cnt[ind] >= _IND_CAP:
+                continue
+            cnt[ind] += 1
+            picked.append(r)
+            if len(picked) >= max(1, _TOP_N):
+                break
+        sig[k] = [{"code": r["code"], "theme": r.get("ind", "全市场PIT"),
+                   "signal_date": r["signal_date"], "amount_yuan": r["amount_yuan"]}
+                  for r in picked]
     return sig
 
 
 def _report(name, days, mkt, sig, rows):
     # 全市场共用一个 theme 标签；per_theme=3 才能与 H3 的 3 个并发仓位一致，
     # 否则会被误限为全市场同时只持有 1 只。
-    out = simulate(days, mkt, sig, ShortConfig(hold_days=3, capital=1_000_000,
-                                               max_positions=3, per_theme=3))
+    out = simulate(days, mkt, sig, ShortConfig(
+        hold_days=3, capital=1_000_000,
+        max_positions=max(3, _TOP_N * 3),
+        per_theme=max(1, _IND_CAP or 3)))
     ex = []
     for k, ss in sig.items():
         code = ss[0]["code"]
@@ -567,6 +580,10 @@ def main() -> int:
     ap.add_argument("--feature-set", choices=("base", "inst", "inst_tech", "inst_fin", "all"), default="inst")
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+3，折边界必须 purge；0=旧口径（仅用于量化泄漏代价）")
+    ap.add_argument("--top-n", type=int, default=1,
+                    help="每日持仓只数；1=现状，5=机构式多持仓")
+    ap.add_argument("--ind-cap", type=int, default=0,
+                    help="每个行业最多选几只；0=不限，2=行业上限 2")
     ap.add_argument("--industry-neutral", action="store_true",
                     help="按行业内分数 demean 后再选 Top1（行业中性）")
     ap.add_argument("--vol-gate", type=float, default=0.0,
@@ -601,10 +618,12 @@ def main() -> int:
     if not a.start:
         caches = sorted(CACHE.glob("marketx_*.pkl"), key=lambda f: f.stem.split("_")[1])
         a.start = caches[0].stem.split("_")[1] if caches else "20240102"
-    global _RISK_PENALTY, _VOL_GATE, _IND_NEUTRAL
+    global _RISK_PENALTY, _VOL_GATE, _IND_NEUTRAL, _TOP_N, _IND_CAP
     _RISK_PENALTY = max(0.0, a.risk_penalty)
     _VOL_GATE = max(0.0, a.vol_gate)
     _IND_NEUTRAL = bool(a.industry_neutral)
+    _TOP_N = max(1, a.top_n)
+    _IND_CAP = max(0, a.ind_cap)
     if a.screen == "relaxed":
         # 仅在本研究进程内放宽，不改线上 low_absorb.py 的阈值
         B.TX.LA_MAX_ABS_PCT_LO, B.TX.LA_MAX_ABS_PCT_HI = -3.0, 9.0
