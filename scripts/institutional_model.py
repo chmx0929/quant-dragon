@@ -436,6 +436,18 @@ def _safe_flow(v):
         return 0.0
 
 
+def _daily_ic_one(rows_k, score_vec):
+    """单日横截面 Spearman；样本不足或常数向量返回 0。"""
+    import numpy as np
+    from scipy.stats import spearmanr
+    pair = [(s, r["excess"]) for s, r in zip(score_vec, rows_k)
+            if np.isfinite(s) and r["excess"] is not None and r["excess"] == r["excess"]]
+    if len(pair) < 5:
+        return 0.0
+    c = spearmanr([a for a, _ in pair], [b for _, b in pair]).correlation
+    return float(c) if c is not None and np.isfinite(c) else 0.0
+
+
 def _label(r, mode="3"):
     """训练标签：3=只用 T+3；blend=1/3/5 日加权平滑（缺失时按可用权重归一）。"""
     if mode != "blend":
@@ -563,7 +575,7 @@ def main() -> int:
                     help="3=只用 T+3 标签（现状）；blend=0.4×T+1 + 0.4×T+3 + 0.2×T+5")
     ap.add_argument("--risk-penalty", type=float, default=0.0,
                     help="波动率惩罚系数：排序 = score − λ × vol20 分位；0=不惩罚")
-    ap.add_argument("--fusion", choices=("equal", "ic"), default="equal",
+    ap.add_argument("--fusion", choices=("equal", "ic", "ic_daily"), default="equal",
                     help="equal=三模型 rank 等权（默认，3 折下更稳）；ic=按上一折 IC 加权")
     ap.add_argument("--screen", choices=("strict", "relaxed"), default="strict",
                     help="strict=线上低吸 7 条规则；relaxed=放宽涨幅/流通/成交/量比/换手/距MA20")
@@ -681,19 +693,44 @@ def main() -> int:
                 X = np.asarray([[r[f] for f in features] for r in rows[k]], dtype=float)
                 scores[name][k] = model.predict(X[:, usable] if name == "ridge" else X)
         # 三模型横截面 rank 融合：权重 = 上一折 IC（负 IC 截断为 0.01，首折等权）
-        if a.fusion == "ic" and ic_hist["ridge"]:
-            wts = {m: max(0.01, statistics.fmean(ic_hist[m][-2:])) for m in ic_hist}
+        if a.fusion == "ic_daily":
+            # 日频滚动 IC：用 k-3 之前已实现的 IC（滞后 3 日，避免用到 T+3 标签）
+            buf = {m: deque(maxlen=20) for m in ("ridge", "lgbm", "hgb")}
+            pending = []
+            for k in sorted(test):
+                ready = [x for x in pending if x[0] <= k - 3]
+                for _kk, ics in ready:
+                    for m in buf:
+                        buf[m].append(ics[m])
+                pending = [x for x in pending if x[0] > k - 3]
+                if len(buf["ridge"]) >= 5:
+                    wts = {m: max(0.01, statistics.fmean(buf[m])) for m in buf}
+                else:
+                    wts = {"ridge": 1.0, "lgbm": 1.0, "hgb": 1.0}
+                acc, tot_w = None, 0.0
+                for m, wt in wts.items():
+                    arr = np.asarray(scores[m][k], dtype=float)
+                    order = np.argsort(np.argsort(arr))
+                    rk = order / (len(arr) - 1) if len(arr) > 1 else np.full(len(arr), 0.5)
+                    acc = rk * wt if acc is None else acc + rk * wt
+                    tot_w += wt
+                scores["ens"][k] = acc / tot_w
+                pending.append((k, {m: _daily_ic_one(rows[k], scores[m][k])
+                                    for m in ("ridge", "lgbm", "hgb")}))
         else:
-            wts = {"ridge": 1.0, "lgbm": 1.0, "hgb": 1.0}
-        for k in test:
-            acc, tot_w = None, 0.0
-            for m, wt in wts.items():
-                arr = np.asarray(scores[m][k], dtype=float)
-                order = np.argsort(np.argsort(arr))
-                rk = order / (len(arr) - 1) if len(arr) > 1 else np.full(len(arr), 0.5)
-                acc = rk * wt if acc is None else acc + rk * wt
-                tot_w += wt
-            scores["ens"][k] = acc / tot_w
+            if a.fusion == "ic" and ic_hist["ridge"]:
+                wts = {m: max(0.01, statistics.fmean(ic_hist[m][-2:])) for m in ic_hist}
+            else:
+                wts = {"ridge": 1.0, "lgbm": 1.0, "hgb": 1.0}
+            for k in test:
+                acc, tot_w = None, 0.0
+                for m, wt in wts.items():
+                    arr = np.asarray(scores[m][k], dtype=float)
+                    order = np.argsort(np.argsort(arr))
+                    rk = order / (len(arr) - 1) if len(arr) > 1 else np.full(len(arr), 0.5)
+                    acc = rk * wt if acc is None else acc + rk * wt
+                    tot_w += wt
+                scores["ens"][k] = acc / tot_w
         for name in names:
             keys[name].extend(test)
         for name in ("ridge", "lgbm", "hgb"):
