@@ -2078,9 +2078,23 @@ def _write(pick: dict, print_only: bool = False,
 
     # ★ 2026-11-08：`stop_loss` 是 12×ATR 灾难刹车（常达 −40%~−75%），
     #   人工执行看的是买区上沿 −8%。产物里同时给出，避免只看到 ATR 止损误判。
-    for _it in (pick.get("result") or {}).get("buy_recommendations") or []:
+    _br = (pick.get("result") or {}).get("buy_recommendations") or []
+    for _it in _br:
         if _it.get("buy_high") and not _it.get("stop_practical"):
             _it["stop_practical"] = round(float(_it["buy_high"]) * 0.92, 2)
+
+    # ★ 2026-11-09：执行清单（action.orders.rows）已按 DAILY_TOP_N 截断，
+    #   但 buy_recommendations 仍是「每题材各 1 只」。两者必须同一批，
+    #   否则推送展示 4 只、实际只该买 1 只。以 orders 为准做交集。
+    _ord = ((pick.get("action") or {}).get("orders") or {}).get("rows") or []
+    if _ord:
+        _keep = {str(x.get("ts_code")) for x in _ord}
+        _filtered = [x for x in _br if str(x.get("ts_code")) in _keep]
+        if _filtered:
+            pick["result"]["buy_recommendations"] = _filtered
+        for _it in _ord:
+            if _it.get("buy_high") and not _it.get("stop_practical"):
+                _it["stop_practical"] = round(float(_it["buy_high"]) * 0.92, 2)
 
     paths["json"].write_text(json.dumps(pick, ensure_ascii=False, indent=2),
                              encoding="utf-8")
