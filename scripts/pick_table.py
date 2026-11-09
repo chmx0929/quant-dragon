@@ -573,7 +573,7 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
                 f"**{_i}. {_o.get('name')}（{_o.get('ts_code')}）** ｜ 题材 **{_o.get('theme')}**{_score_txt}",
                 f"- **买入**：次日开盘价（竞价挂高价确保成交）"
                 f"｜**持有 {_HD} 个交易日**后卖出"
-                f"｜**保护性止损 {_practical_stop(_o.get('buy_high'))}**（−8%，跌破即走）",
+                f"｜**保护性止损 {_o.get('stop_price') or _practical_stop(_o.get('last_close'))}**（−8%，跌破即走）",
                 "",
             ]
         _head += [f"- 操作：明天开盘买 → 持 {_HD} 日卖；盘中跌破止损位提前走", "", "---", ""]

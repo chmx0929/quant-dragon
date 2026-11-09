@@ -1204,9 +1204,8 @@ def brief(pick: dict) -> str:
     for it in buy:
         L.append(f"  {it['name']}({it['ts_code']})  【{it['theme']}】{it['theme_stage']}"
                  f"  现价 {it['last_close']}")
-        L.append(f"      买区 {it['buy_low']}~{it['buy_high']}  止损 {it['stop_loss']}"
-                 f"  止盈 {it['take_profit_1']}  风险 {it['metrics'].get('risk_pct')}%"
-                 f"  止盈距离 {it['metrics'].get('reward_pct')}%")
+        _sp = round(float(it["last_close"]) * 0.92, 2) if it.get("last_close") else None
+        L.append(f"      次日开盘买  持 3 日  止损 {_sp}（−8%）  止盈 不设")
         L.append(f"      路径 {it['route']}  ·  {it['verdict']}")
     watch = res.get("watch_only") or []
     L.append(f"\n★ 观望（不可下单 / 阶段不符）{len(watch)} 条 —— 明细见 HTML。")
@@ -1222,10 +1221,10 @@ def brief(pick: dict) -> str:
             L.append("  （空）—— 低吸路径本日无候选（强势股/涨停身位不在回测宇宙内，"
                      "故不进挂单池）。")
         for r in o["rows"]:
-            L.append(f"  {r['name']}({r['ts_code']})  挂单 {r['buy_high']}  "
-                     f"止损 {r['stop_loss']}  止盈 {r['take_profit_1']}  "
-                     f"目标权重 {r['w_target_pct']}%  止损距离 {r['risk_pct']}%"
-                     + (f"  股数 {r['shares']}" if r.get("shares") else ""))
+            _sp2 = round(float(r["last_close"]) * 0.92, 2) if r.get("last_close") else None
+            L.append(f"  {r['name']}({r['ts_code']})  次日开盘买  持 3 日  "
+                     f"止损 {_sp2}（−8%）  止盈 不设"
+                     f"  目标权重 {r['w_target_pct']}%")
         L.append(f"  清单 {b['n_candidates']} 只 → 截断后 {b['keep_n']} 只"
                  f"（超并发上限放弃 {b['drop_n']} 只）；"
                  f"目标权重合计 {b['keep_target_w_pct']}% / 上限 {b['cap_pct']:.0f}%")
@@ -2076,25 +2075,31 @@ def _write(pick: dict, print_only: bool = False,
     paths["html"].write_text(html, encoding="utf-8")
     paths["html_latest"].write_text(html, encoding="utf-8")
 
-    # ★ 2026-11-08：`stop_loss` 是 12×ATR 灾难刹车（常达 −40%~−75%），
-    #   人工执行看的是买区上沿 −8%。产物里同时给出，避免只看到 ATR 止损误判。
+    # ★ 2026-11-09：统一「回测 = 推送」口径（口径 A）：
+    #   次日开盘价买入 → 持有 SHORT_HOLD_DAYS 个交易日 → 开盘卖出
+    #   → 保护性止损 −8% → 不设止盈。
+    #   口径 B（买区挂单 / ATR 止盈止损）从产物移除，避免与推送说法冲突。
     _br = (pick.get("result") or {}).get("buy_recommendations") or []
-    for _it in _br:
-        if _it.get("buy_high") and not _it.get("stop_practical"):
-            _it["stop_practical"] = round(float(_it["buy_high"]) * 0.92, 2)
-
-    # ★ 2026-11-09：执行清单（action.orders.rows）已按 DAILY_TOP_N 截断，
-    #   但 buy_recommendations 仍是「每题材各 1 只」。两者必须同一批，
-    #   否则推送展示 4 只、实际只该买 1 只。以 orders 为准做交集。
     _ord = ((pick.get("action") or {}).get("orders") or {}).get("rows") or []
+    try:
+        from config.strategy import SHORT_HOLD_DAYS as _HD
+    except ImportError:
+        _HD = 3
+    for _it in list(_br) + list(_ord):
+        _close = _it.get("last_close")
+        _it["entry"] = "next_open"
+        _it["hold_days"] = _HD
+        _it["stop_pct"] = -8.0
+        _it["stop_price"] = round(float(_close) * 0.92, 2) if _close else None
+        _it["take_profit"] = None
+        for _k in ("buy_low", "buy_high", "stop_loss", "take_profit_1", "take_profit_2",
+                   "entry_trigger", "exit_trigger", "verdict", "stop_practical", "rr_ratio"):
+            _it.pop(_k, None)
     if _ord:
         _keep = {str(x.get("ts_code")) for x in _ord}
         _filtered = [x for x in _br if str(x.get("ts_code")) in _keep]
         if _filtered:
             pick["result"]["buy_recommendations"] = _filtered
-        for _it in _ord:
-            if _it.get("buy_high") and not _it.get("stop_practical"):
-                _it["stop_practical"] = round(float(_it["buy_high"]) * 0.92, 2)
 
     paths["json"].write_text(json.dumps(pick, ensure_ascii=False, indent=2),
                              encoding="utf-8")

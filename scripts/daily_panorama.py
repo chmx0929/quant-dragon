@@ -124,13 +124,31 @@ def pick_output_from_stderr(stderr: str):
     return hits[-1].strip() if hits else None
 
 
+def _pick_meta(p):
+    """读产物内部的 as_of / generated_at / data_freshness.ok（显式事实，不看 mtime）。"""
+    try:
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return "", "", None
+    return (str(d.get("as_of") or ""), str(d.get("generated_at") or ""),
+            (d.get("data_freshness") or {}).get("ok"))
+
+
 def latest_pick_json(as_of=None):
     """取最近一次 pick 产物 JSON（**仅作回退**：`--skip-pick` 或 stderr 解析失败时）。
 
-    优先同 `as_of`，其次按文件名里的 `(日期, 时分)` 取最大。
-    ★ 判据刻意用文件名内的日期+时分（显式事实），不用 `st_mtime`（纪律 15）。
+    优先同 `as_of`，其次「as_of 不晚于目标日且数据就绪」的最新一份。
+    ★ 判据刻意用产物内的 as_of / generated_at（显式事实），不用 `st_mtime`（纪律 15）。
     ★ 它回答的是「目录里最新的一份」，**不保证**是「本次刚跑的那一份」——
       正常路径请用 `pick_output_from_stderr()`。
+
+    ★ 2026-11-09 修回退 bug（用户实测：昨晚有推荐、周一盘前变成「今日不买」）：
+      原回退直接按 `(日期, 时分)` 取全目录最大，于是跨周会抓到周六
+      `pick_20261108_2147.json` —— 那份 `as_of=20261108` 无行情、自己写着
+      `data_freshness.ok=false`「0 推荐是数据未就绪，不是策略结论」，
+      结果把「数据没到」播成了「今天没好票」。
+      ⇒ 回退必须 fail-closed：排除数据未就绪档，且不得选 as_of 晚于目标日的产物。
     """
     cands = []
     for p in glob.glob(os.path.join(ROOT, "data", "live", "pick_*.json")):
@@ -142,23 +160,26 @@ def latest_pick_json(as_of=None):
     if as_of:
         same = [c for c in cands if c[0] == str(as_of)]
         if same:
-            if len(same) > 1:
-                # ★★ 2026-11-05 修 bug（用户实测：今天 08:05 跑完，档案记录的却是昨天的文件）：
-                #   同一天多轮运行时，文件名里的时分**不代表新旧**——
-                #   盘前 0822 的产物会被前一日盘中 1359 的产物盖住（1359 > 0822）。
-                #   ⇒ 按产物内部的 `generated_at`（显式事实）排序，取不到再退回文件名。
-                def _gen_at(p):
-                    try:
-                        with open(p, encoding="utf-8") as f:
-                            return str(json.load(f).get("generated_at") or "")
-                    except (OSError, ValueError):
-                        return ""
-                same.sort(key=lambda c: (_gen_at(c[2]) or f"{c[0]}{c[1]}"))
-            else:
-                same.sort(key=lambda c: c[1])
-            return same[-1][2]
-    cands.sort(key=lambda c: (c[0], c[1]))
-    return cands[-1][2]
+            # ★★ 2026-11-05 修 bug（用户实测：今天 08:05 跑完，档案记录的却是昨天的文件）：
+            #   同一天多轮运行时，文件名里的时分**不代表新旧**——
+            #   盘前 0822 的产物会被前一日盘中 1359 的产物盖住（1359 > 0822）。
+            #   ⇒ 按产物内部的 `generated_at`（显式事实）排序，取不到再退回文件名。
+            same.sort(key=lambda c: (_pick_meta(c[2])[1] or f"{c[0]}{c[1]}"))
+            ready = [c for c in same if _pick_meta(c[2])[2] is not False]
+            return (ready or same)[-1][2]
+    limit = str(as_of) if as_of else ""
+    pool = []
+    for d, hh, p in cands:
+        ia, gen, ok = _pick_meta(p)
+        if ok is False:                      # 数据未就绪档不参与回退
+            continue
+        if limit and ia and ia > limit:      # 晚于目标日的产物不是「本次」
+            continue
+        pool.append((ia or d, gen or hh, p))
+    if not pool:
+        return None                          # fail-closed：宁可报缺失，不改口径
+    pool.sort(key=lambda c: (c[0], c[1]))
+    return pool[-1][2]
 
 
 def build_context(pick_path):
@@ -178,12 +199,10 @@ def build_context(pick_path):
             "name": r.get("name"),
             "theme": r.get("theme"),
             "stage": r.get("theme_stage"),
-            "buy_lo": r.get("buy_low"),
-            "buy_hi": r.get("buy_high"),
-            "stop": r.get("stop_loss"),
-            "stop_practical": (round(float(r["buy_high"]) * 0.92, 2)
-                               if r.get("buy_high") else None),
-            "take": r.get("take_profit_1"),
+            "entry": r.get("entry") or "next_open",
+            "hold_days": r.get("hold_days"),
+            "stop_price": r.get("stop_price"),
+            "take": None,
             "path": r.get("route"),
             "order": o.get("order_price") or o.get("price") or None,
             "weight": o.get("w_pct") or o.get("weight") or None,
@@ -197,10 +216,9 @@ def build_context(pick_path):
         picks.append({
             "ts_code": r.get("ts_code"), "name": r.get("name"),
             "theme": r.get("theme"), "stage": r.get("theme_stage"),
-            "buy_lo": r.get("buy_low"), "buy_hi": r.get("buy_high"),
-            "stop": r.get("stop_loss"),
-            "stop_practical": (round(float(r["buy_high"]) * 0.92, 2)
-                               if r.get("buy_high") else None), "take": r.get("take_profit_1"),
+            "entry": r.get("entry") or "next_open",
+            "hold_days": r.get("hold_days"),
+            "stop_price": r.get("stop_price"), "take": None,
             "path": r.get("route"), "order": r.get("order_price") or r.get("price"),
             "weight": r.get("w_pct") or r.get("weight"),
             "in_zone": r.get("in_zone") or "",
@@ -740,16 +758,16 @@ def _inject_orders_html(ctx: dict) -> None:
         rows = "".join(
             f'<tr><td><b>{i}. {o.get("name")}</b><br><span class="mut">{o.get("ts_code")}</span></td>'
             f'<td>{o.get("theme") or "—"}</td>'
-            f'<td>{o.get("buy_low")}~{o.get("buy_high")}</td>'
-            f'<td>{o.get("stop_loss")}</td><td>{o.get("take_profit_1")}</td>'
+            f'<td>次日开盘价</td>'
+            f'<td>{o.get("stop_price")}</td><td>不设</td>'
             f'<td class="num">{float(o.get("risk_pct") or 0):.0f}%</td></tr>'
             for i, o in enumerate(ords, 1))
         block = (
             f'{_TOPS_BEGIN}<h2>★ 今日推荐（{len(ords)} 只 · 每题材 1 只 · 开盘价买入）</h2>'
             f'<div class="note"><b>这是回测口径</b>：每题材只买 1 只 —— 全窗口 +81.89%、'
             f'样本外 +15.91%、回撤 25.08%。同一题材买 3 只（见「可下单」清单）实测全窗口 +44.19%、'
-            f'样本外 +5.23% ⇒ <b>不要全买</b>。止盈/止损按表内数值执行。</div>'
-            f'<table><thead><tr><th>推荐</th><th>题材</th><th>买区</th><th>止损</th>'
+            f'样本外 +5.23% ⇒ <b>不要全买</b>。次日开盘买、持 3 日、跌破止损价走、不设止盈。</div>'
+            f'<table><thead><tr><th>推荐</th><th>题材</th><th>买入</th><th>止损价</th>'
             f'<th>止盈</th><th>止损距离</th></tr></thead><tbody>{rows}</tbody></table>{_TOPS_END}')
     else:
         # ★ 2026-11-06：0 只要显示具体原因（如"震荡市不买"），避免误读成"今天没机会"
