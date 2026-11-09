@@ -651,7 +651,14 @@ def build_orders(pick: dict, env_info: dict, capital: float,
         _TOP_N = daily_top_n
         from config.strategy import POOL_SORT as _RANKING
     if _TOP_N > 0:
-        rows = rows[:_TOP_N]
+        # ★ 2026-11-09：截断前必须按全市场 excess_score 降序排。
+        #   此前直接 rows[:1] ⇒ 取的是「第一个有票的题材的第一只」，
+        #   题材顺序或候选池一变，最终那 1 只就跟着变（实测两次重跑
+        #   从双良节能 0.53 换成旭升集团 -0.168，后者分更低却被选中）。
+        _scored = [r for r in rows if isinstance(r.get("excess_score"), (int, float))]
+        _rest = [r for r in rows if not isinstance(r.get("excess_score"), (int, float))]
+        _scored.sort(key=lambda r: -float(r["excess_score"]))
+        rows = (_scored + _rest)[:_TOP_N]
 
     return {"rows": rows, "dropped": dropped, "themes": themes_summary,
             "regime": _rg, "skip_reason": _skip,
