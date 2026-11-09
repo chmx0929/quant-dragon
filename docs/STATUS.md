@@ -65,6 +65,29 @@ scripts/daily_panorama.py
 > `scripts/quant_system.py`（配置、推送、留痕一体），并只保留 `tushare` 连接器。
 > 历史：旧任务 `e4f5a7e4`（每交易日 09:00）已停用。
 
+## 二·补四、整理与已知问题（2026-11-09）
+
+- 清理 6 个临时日志；`artifacts` 80MB、`data` 6.3GB；
+- `docs/INDEX.md` 修正已移走的 `WORKERS.md` / `INSTITUTIONAL_PRACTICE.md` 链接，
+  新增 `research/institutional/README.md`、`research/magic_formula/README.md` 入口；
+- 自检 **1162/1163 通过**，1 项已知问题：
+
+> ⚠ **半导体绑定名不符**：`THS_VERIFIED["半导体"]` 已从 `881121.TI`（实为“存储芯片”）
+> 改为 `885908.TI`（同花顺名“第三代半导体”），但 `Catalog` 另一路校验仍把
+> 885908 读成“存储芯片” ⇒ 自检仍报 1 项失败。**待刷新 Catalog 数据源后复查**；
+> 该问题只影响“半导体”题材的指数绑定，不影响生产推荐（当前题材池不含半导体）。
+
+## 二·补三、11-09 全流程验证与修复
+
+| 修复 | 内容 |
+|---|---|
+| `fix(run)` | 非交易日基准日回退到最近已完成交易日（`_latest_completed`），修复周日跑出 0 推荐 |
+| `fix(run)` | `--date` 仅历史回跑才传；自动判定时合并今日舆情（`news_dates_used` 含今天） |
+| `fix(pick)` | 产物同时给出 `stop_loss`（12×ATR 灾难刹车）与 `stop_practical`（−8% 人工止损） |
+
+验证结果：基准日 20261106、推荐 1 只（祥和实业 603500.SH）、
+`news_dates_used=['20261106','20261108']`、推送 sent、耗时 178 秒。
+
 ## 二·补二、清理记录（2026-11-08）
 
 - 删除：`data/backtest/cache/factor_lab.pkl`（6.6GB，258 因子全量，可重建）、

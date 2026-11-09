@@ -13,11 +13,13 @@
 >
 > 📄 **专题文档（2026-11-08）**：
 > [`SYSTEM_COMPARISON.md`](SYSTEM_COMPARISON.md)（两套系统对比与最新结论）、
-> [`INSTITUTIONAL_PRACTICE.md`](INSTITUTIONAL_PRACTICE.md)（机构六环节与差距）、
+> [`research/institutional/INSTITUTIONAL_PRACTICE.md`](../research/institutional/INSTITUTIONAL_PRACTICE.md)（机构六环节与差距）、
 > [`AGENT_ORG.md`](AGENT_ORG.md)（六环节 Agent 分工与工作流）、
-> [`WORKERS.md`](WORKERS.md)（多 Worker 并行框架与首批产出）、
+> [`research/institutional/WORKERS.md`](../research/institutional/WORKERS.md)（多 Worker 并行框架与首批产出）、
 > [`FACTOR_LIBRARY.md`](FACTOR_LIBRARY.md)（因子实验台账）、
-> [`THEME_AUDIT.md`](THEME_AUDIT.md)（题材池前视审计）。
+> [`THEME_AUDIT.md`](THEME_AUDIT.md)（题材池前视审计）、
+> [`research/institutional/README.md`](../research/institutional/README.md)（机构式B归档）、
+> [`research/magic_formula/README.md`](../research/magic_formula/README.md)（神奇公式回测）。
 >
 > 🆕 **先看 [`docs/STATUS.md`](STATUS.md)** —— 当前系统状态速查：
 > 生产链路 / 定时任务实况 / 推荐口径（每题材 1 只）/ 已否证方向台账 / 数据资产可重建性。
