@@ -478,18 +478,24 @@ def analyze(code):
     out["pick"] = dict(PICK[code]) if code in PICK else None
     if out["pick"] and close:
         p = out["pick"]
-        p["stop_dist"] = round((p["buy_hi"] - p["stop"]) / p["buy_hi"] * 100, 2)
-        p["take_dist"] = round((p["take"] - p["buy_hi"]) / p["buy_hi"] * 100, 2)
-        p["rr"] = round((p["take"] - p["buy_hi"]) / (p["buy_hi"] - p["stop"]), 2)
-        p["now_vs_buy_hi"] = round((close - p["buy_hi"]) / p["buy_hi"] * 100, 2)
-        p["now_vs_buy_lo"] = round((close - p["buy_lo"]) / p["buy_lo"] * 100, 2)
+        _hi = p.get("buy_hi")
+        _stop = p.get("stop_price") or p.get("stop")
+        p["stop_dist"] = (round((_hi - _stop) / _hi * 100, 2)
+                          if _hi and _stop is not None and _hi else None)
+        p["take_dist"] = None
+        p["rr"] = None
+        p["now_vs_buy_hi"] = (round((close - _hi) / _hi * 100, 2) if _hi else None)
+        p["now_vs_buy_lo"] = None
         # ★ 可执行性一律现算，不采信外部传入的 in_zone
-        if p["buy_lo"] <= close <= p["buy_hi"]:
+        _lo = p.get("buy_lo")
+        if _lo is not None and _hi is not None and _lo <= close <= _hi:
             p["in_zone"] = "在买区内"
-        elif close > p["buy_hi"]:
+        elif _hi is not None and close > _hi:
             p["in_zone"] = "高于上沿"
-        else:
+        elif _lo is not None:
             p["in_zone"] = "低于下沿"
+        else:
+            p["in_zone"] = "—"
     return out
 
 

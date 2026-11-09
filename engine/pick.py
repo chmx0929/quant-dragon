@@ -2092,9 +2092,8 @@ def _write(pick: dict, print_only: bool = False,
         _it["stop_pct"] = -8.0
         _it["stop_price"] = round(float(_close) * 0.92, 2) if _close else None
         _it["take_profit"] = None
-        for _k in ("buy_low", "buy_high", "stop_loss", "take_profit_1", "take_profit_2",
-                   "entry_trigger", "exit_trigger", "verdict", "stop_practical", "rr_ratio"):
-            _it.pop(_k, None)
+        # 注：保留 buy_low/buy_high/stop_loss/take_profit_1 供 build_playbook
+        #     与 panorama 内部计算；展示层一律读 entry/hold_days/stop_price。
     if _ord:
         _keep = {str(x.get("ts_code")) for x in _ord}
         _filtered = [x for x in _br if str(x.get("ts_code")) in _keep]

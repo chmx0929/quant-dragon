@@ -108,6 +108,15 @@ scripts/daily_panorama.py
 - 未做：旧报告未归档删除；`scripts/archive/` 未清理。如需进一步瘦身，按 `reports/`
   日期分批归档到 `.archive/reports/`，不要直接删（含冻结产物与 fingerprint）。
 
+## 二·补五、口径统一（2026-11-09）
+
+- **唯一执行口径**：次日开盘价买入 → 持有 `SHORT_HOLD_DAYS=3` 个交易日 → 开盘卖出
+  → 保护性止损 −8%（`stop_price` = 前收 × 0.92）→ **不设止盈**。
+- 产物公开字段：`entry / hold_days / stop_pct / stop_price / take_profit`。
+- `buy_low / buy_high / stop_loss` 仅保留给 `build_playbook`、`panorama` 内部计算，
+  **推送与 HTML 一律不展示**，避免被当成挂单价。
+- 展示层按 `action.orders.rows` 截断，保证「展示 1 只 = 执行 1 只」。
+
 ## 三、推荐口径（2026-11-07 短打定稿）
 
 **顶部「今日推荐」每日只保留 1 只：Ridge 预测 T+3 相对上证超额；开盘买入，持有 3 日，−8% 保护止损；震荡市不买。模型失败回退 c_all3。**
