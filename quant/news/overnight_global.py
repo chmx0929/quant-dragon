@@ -101,8 +101,31 @@ def overnight_signal(pro=None) -> dict:
         note = ("昨夜外盘大涨：纳指 %.2f%%（%s）。历史统计：纳指隔夜涨超 2%% 的 47 个交易日，"
                 "A股次日高开概率 72%% ⇒ 今日可能高开，低吸单或更难成交。" % (ix, date))
 
+    # 黄金 / 原油（上期所 AU、上能源 SC）：取最近两根日线算涨跌幅
+    gold = oil = None
+    try:
+        _end = date or ""
+        for _code, _k in (("AU.SHF", "gold"), ("SC.INE", "oil")):
+            _df = pro.fut_daily(ts_code=_code, start_date=_end, end_date=_end)
+            if _df is None or len(_df) < 2:
+                _df = pro.fut_daily(ts_code=_code, end_date=_end)
+            if _df is None or len(_df) < 2:
+                continue
+            _df = _df.sort_values("trade_date")
+            _r = _df.iloc[-1]
+            _p = _df.iloc[-2]
+            if _r["close"] and _p["close"]:
+                _v = round((float(_r["close"]) / float(_p["close"]) - 1) * 100, 2)
+                if _k == "gold":
+                    gold = _v
+                else:
+                    oil = _v
+    except Exception:  # noqa: BLE001
+        pass
+
     return {
         "ok": True, "date": date,
         "ixic": ix, "spx": sp, "dji": dj, "hsi": hs, "a50": a50,
+        "gold": gold, "oil": oil,
         "alert": bool(note), "note": note,
     }
