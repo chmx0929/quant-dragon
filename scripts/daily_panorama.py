@@ -1239,10 +1239,33 @@ def main():
                       os.path.join(ROOT, "data", "models", "excess_ridge_prod.joblib")]
         if args.date:
             _train_cmd += ["--end", args.date]
-        _tm_ok, _tm_o, _tm_e = run_step("Ridge 超额模型训练", _train_cmd)
-        if not _tm_ok:
-            log("⚠ 超额模型训练失败：沿用既有模型；若模型不存在则回退 c_all3")
-            _degrade("Ridge 训练失败：沿用旧模型或回退 c_all3")
+
+        # ★ 2026-11-10：模型新鲜度门禁。
+        #   训练标签是 T+3 超额 ⇒ 截止日天然滞后 3 个交易日；而全量重建特征要 854s，
+        #   盘中/收盘各跑一次就是 28 分钟。这里只在「现有模型比目标截止日旧」时才重训。
+        #   目标截止日 ≈ 今天 −5 自然日（覆盖 3 个交易日 + 周末），字符串比较即可。
+        _skip_train = False
+        try:
+            import datetime as _dt
+            import joblib as _jl
+            _mp = os.path.join(ROOT, "data", "models", "excess_ridge_prod.joblib")
+            if os.path.exists(_mp):
+                _md = _jl.load(_mp)
+                _tt = str(_md.get("trained_through") or "")
+                _target = (_dt.date.today() - _dt.timedelta(days=5)).strftime("%Y%m%d")
+                if _tt and _tt >= _target:
+                    _skip_train = True
+                    log(f"[train] 模型已训练至 {_tt}（目标 {_target}），跳过重训")
+        except Exception as _e:  # noqa: BLE001
+            log(f"[train] 新鲜度检查失败（{type(_e).__name__}），照常重训")
+
+        if _skip_train:
+            _hb("train", "ok", "复用现有模型")
+        else:
+            _tm_ok, _tm_o, _tm_e = run_step("Ridge 超额模型训练", _train_cmd)
+            if not _tm_ok:
+                log("⚠ 超额模型训练失败：沿用既有模型；若模型不存在则回退 c_all3")
+                _degrade("Ridge 训练失败：沿用旧模型或回退 c_all3")
 
         cmd = [PY, "-m", "engine.pick"]
         if args.date:
