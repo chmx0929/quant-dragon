@@ -53,6 +53,21 @@ def main() -> int:
         print("[ladder] 无涨停原因数据", file=sys.stderr)
         return 2
 
+    day = "20261109"
+    db = pro.daily_basic(trade_date=day, fields="ts_code,circ_mv")
+    circ_mv = {str(r["ts_code"]): float(r["circ_mv"]) for _, r in db.iterrows()} if db is not None and len(db) else {}
+    name_map = {str(r["ts_code"]): str(r["name"]) for _, r in k[["ts_code","name"]].iterrows()} if "name" in k.columns else {}
+    his = pro.daily(trade_date=day)
+    close_map = {str(r["ts_code"]): float(r["close"]) for _, r in his.iterrows()} if his is not None and len(his) else {}
+    import datetime as _dt
+    d20 = (_dt.datetime.strptime(day,"%Y%m%d") - _dt.timedelta(days=30)).strftime("%Y%m%d")
+    h20 = pro.daily(start_date=d20, end_date=day)
+    close20_map = {}
+    if h20 is not None and len(h20):
+        h20 = h20.sort_values("trade_date")
+        first = h20.groupby("ts_code").first()
+        close20_map = {str(c): float(r["close"]) for c, r in first.iterrows()}
+
     agg: dict[str, dict] = defaultdict(lambda: {"n": 0, "max_b": 0, "leader": "", "ge2": 0})
     for _, r in k.iterrows():
         b = _boards(r.get("status"))
@@ -71,11 +86,18 @@ def main() -> int:
     rows.sort(key=lambda x: (-x["max_b"], -x["n"]))
     top = rows[:8]
 
+    # ★ 2026-11-10：中军暂不计算 —— 同花顺概念成分股是宽口径，
+    #   无 β 过滤会选出雅戈尔（冰雪产业）/ 中国电信（商业航天）等无关大盘股。
+    #   待补「分日拉 20 日行情 → 算 β≥0.4」后再启用。
+    for x in top:
+        x["mid"] = ""
+
+
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({"date": str(k.iloc[0]["trade_date"]), "top": top},
                               ensure_ascii=False, indent=2), encoding="utf-8")
     for x in top[:5]:
-        print(f"{x['theme']}  涨停{x['n']}家  最高{x['max_b']}板  龙头{x['leader']}  2板+{x['ge2']}家")
+        print(f"{x['theme']}  涨停{x['n']}家  最高{x['max_b']}板  龙头{x['leader']}  中军{x.get('mid') or '—'}  2板+{x['ge2']}家")
     print(f"[ladder] → {OUT.relative_to(ROOT)}")
     return 0
 
