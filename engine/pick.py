@@ -908,7 +908,8 @@ def build_action(pick: dict, *, capital: float = 0.0, per_theme: int = 1) -> dic
     return {
         "capital": capital, "per_theme": per_theme,
         "env": env, "gap": gap,
-        "ladder_today_source": lad.get("today_source", ""),
+        "ladder_today_source": ((lad.get("today") or {}).get("source")
+                                or lad.get("today_source", "")),
         "ladder_prev_date": lad.get("prev_date", ""),
         "gate": {k: v for k, v in gate.items() if k != "env"},
         "orders": orders, "budget": budget,
