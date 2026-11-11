@@ -78,15 +78,19 @@ def judge_news(text: str, themes: list[str], *, timeout: int = 40) -> dict | Non
         return None
     # 题材名太多会撑爆上下文：按 600 个一批由调用方传入；这里只做单批
     sys_prompt = (
-        "你是 A 股投研分析师。给定一条新闻和下列 A 股概念题材名单，"
-        "判断：①它属于哪些题材（0~3 个，必须从名单里选，不得自创）；"
-        "②对 A 股是利好还是利空。\n"
+        "你是 A 股投研分析师。给定一条新闻，判断：\n"
+        "①它利好的 A 股概念题材（0~3 个，从名单里选，不得自创）；\n"
+        "②它直接利好/利空的具体 A 股上市公司（0~5 家，**必须是真实存在的 A 股**，"
+        "给出公司简称；新闻未点名但属于明确受益环节的龙头也可，但 conf 要低）；\n"
+        "③整体对 A 股是利好还是利空。\n"
         '只输出 JSON：{"themes":[{"theme":"名单中的名字","conf":0.0~1.0}],'
+        '"stocks":[{"name":"公司简称","conf":0.0~1.0,"role":"点名|受益|受损"}],'
         '"sentiment":"positive|negative|neutral"}\n'
         "判定要点：\n"
-        "- 海外政策/大厂动作若影响中国产业链（如搁置对华禁令、放宽出口），判 positive；\n"
-        "- 公司扩产/中标/涨价，判 positive；被处罚/减持/降价，判 negative；\n"
-        "- 与 A 股无关（纯海外、纯宏观）判 neutral 且 themes 为空。\n"
+        "- 海外政策/大厂动作若影响中国产业链（搁置对华禁令、放宽出口），判 positive；\n"
+        "- 公司扩产/中标/涨价判 positive；被处罚/减持/降价判 negative；\n"
+        "- 与 A 股无关判 neutral，themes 与 stocks 为空；\n"
+        "- **严禁编造公司名**；不确定就不给。\n"
         "题材名单：" + "、".join(themes)
     )
     body = {
@@ -112,9 +116,13 @@ def judge_news(text: str, themes: list[str], *, timeout: int = 40) -> dict | Non
         th = [{"theme": str(x["theme"]), "conf": float(x.get("conf", 0.5))}
               for x in (obj.get("themes") or [])
               if str(x.get("theme")) in themes]
+        st = [{"name": str(x["name"]).strip(),
+               "conf": float(x.get("conf", 0.5)),
+               "role": str(x.get("role") or "点名")}
+              for x in (obj.get("stocks") or []) if str(x.get("name") or "").strip()]
         sent = str(obj.get("sentiment") or "neutral")
         if sent not in ("positive", "negative", "neutral"):
             sent = "neutral"
-        return {"themes": th[:3], "sentiment": sent}
+        return {"themes": th[:3], "stocks": st[:5], "sentiment": sent}
     except Exception:  # noqa: BLE001
         return None
