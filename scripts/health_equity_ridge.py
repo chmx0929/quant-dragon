@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "data" / "backtest" / "cache"
 OUT = ROOT / "artifacts" / "health_equity.json"
-SLOTS = 5
+SLOTS = 3
 COST = 0.0013  # 单边约 13bp（佣金+印花+滑点近似）
 
 
