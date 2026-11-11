@@ -128,7 +128,7 @@ def judge_news(text: str, themes: list[str], *, timeout: int = 40) -> dict | Non
         return None
 
 
-def build_map_llm(date: str, themes: list[str], *, max_news: int = 400,
+def build_map_llm(date: str, themes: list[str], *, max_news: int = 1200,
                   workers: int = 6) -> dict:
     """纯 LLM 构建某日「新闻 → 题材/个股」映射。
 
@@ -152,8 +152,12 @@ def build_map_llm(date: str, themes: list[str], *, max_news: int = 400,
     if not rows:
         return {"themes": {}, "stocks": {}, "meta": {"date": date, "n_news": 0}}
 
-    # 只取有实质内容的，按发布时间倒序截断
-    rows = [r for r in rows if (r.get("title") or "").strip()][:max_news]
+    # ★ 2026-11-12：按发布时间**倒序**再截断。
+    #   原实现取文件前 400 条（文件按抓取顺序），导致「脑机接口」这类
+    #   排在第 2000+ 条的当日消息根本没被 LLM 看到。
+    rows = [r for r in rows if (r.get("title") or "").strip()]
+    rows.sort(key=lambda r: str(r.get("ts") or ""), reverse=True)
+    rows = rows[:max_news]
 
     # ★ 2026-11-11：只保留最近 24 小时内的新闻，防旧闻重炒。
     #   `ts` 形如 "2026-11-11 16:39:20"；无 ts 的保留（无法判断，不误杀）。
