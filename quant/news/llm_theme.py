@@ -1,0 +1,120 @@
+# -*- coding: utf-8 -*-
+"""纯 LLM 舆情→题材映射（替代关键词 DOMAIN_MAP）。
+
+动机（2026-11-11）
+------------------
+`DOMAIN_MAP` 只覆盖 130 个题材，而 A 股同花顺题材有 1500+；
+未覆盖的题材永远进不了池（实测「微软促美政府搁置中国光收发器禁令」
+因 sentiment=neutral 被剔除，光模块 21 条新闻只剩 2 条）。
+
+本模块把「题材归属 + 利好/利空」全部交给 LLM，不再依赖关键词与政策工具识别。
+
+约定
+----
+- 输入：一条新闻（title + content 截断） + 全量题材名白名单
+- 输出：{"themes":[{"theme":str,"conf":0~1}], "sentiment":"positive|negative|neutral"}
+- 无 key / 失败 ⇒ 返回 None（调用方降级到关键词，不抛异常）
+- 结果按「新闻 hash + 题材名单 hash」落盘缓存，避免重复付费
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+CACHE = ROOT / "data" / "news" / "llm_cache.jsonl"
+
+DEFAULT_BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.deepseek.com").rstrip("/")
+_KEY_FILE = Path.home() / ".llm_api_key"
+_MODEL_FILE = Path.home() / ".llm_model"
+
+
+def _api_key() -> str:
+    k = os.environ.get("LLM_API_KEY", "").strip()
+    if k:
+        return k
+    if _KEY_FILE.exists():
+        return _KEY_FILE.read_text(encoding="utf-8").strip()
+    return ""
+
+
+def _model() -> str:
+    if _MODEL_FILE.exists():
+        return _MODEL_FILE.read_text(encoding="utf-8").strip() or "deepseek-chat"
+    return os.environ.get("LLM_MODEL", "deepseek-chat")
+
+
+def _cache_key(text: str, whitelist_hash: str) -> str:
+    return hashlib.sha1(f"{whitelist_hash}|{text[:600]}".encode()).hexdigest()
+
+
+def load_cache() -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    if CACHE.exists():
+        for line in CACHE.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(line)
+                if r.get("k"):
+                    out[r["k"]] = r.get("v") or {}
+            except Exception:  # noqa: BLE001
+                continue
+    return out
+
+
+def append_cache(k: str, v: dict) -> None:
+    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    with CACHE.open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"k": k, "v": v}, ensure_ascii=False) + "\n")
+
+
+def judge_news(text: str, themes: list[str], *, timeout: int = 40) -> dict | None:
+    """LLM 判断一条新闻的题材归属与利好/利空。失败返回 None。"""
+    key = _api_key()
+    text = (text or "").strip()
+    if not key or not text:
+        return None
+    # 题材名太多会撑爆上下文：按 600 个一批由调用方传入；这里只做单批
+    sys_prompt = (
+        "你是 A 股投研分析师。给定一条新闻和下列 A 股概念题材名单，"
+        "判断：①它属于哪些题材（0~3 个，必须从名单里选，不得自创）；"
+        "②对 A 股是利好还是利空。\n"
+        '只输出 JSON：{"themes":[{"theme":"名单中的名字","conf":0.0~1.0}],'
+        '"sentiment":"positive|negative|neutral"}\n'
+        "判定要点：\n"
+        "- 海外政策/大厂动作若影响中国产业链（如搁置对华禁令、放宽出口），判 positive；\n"
+        "- 公司扩产/中标/涨价，判 positive；被处罚/减持/降价，判 negative；\n"
+        "- 与 A 股无关（纯海外、纯宏观）判 neutral 且 themes 为空。\n"
+        "题材名单：" + "、".join(themes)
+    )
+    body = {
+        "model": _model(),
+        "messages": [
+            {"role": "system", "content": sys_prompt},
+            {"role": "user", "content": text[:1800]},
+        ],
+        "temperature": 0,
+        "response_format": {"type": "json_object"},
+    }
+    req = urllib.request.Request(
+        DEFAULT_BASE_URL + "/v1/chat/completions",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json",
+                 "Authorization": f"Bearer {key}"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+        content = raw["choices"][0]["message"]["content"]
+        obj = json.loads(content)
+        th = [{"theme": str(x["theme"]), "conf": float(x.get("conf", 0.5))}
+              for x in (obj.get("themes") or [])
+              if str(x.get("theme")) in themes]
+        sent = str(obj.get("sentiment") or "neutral")
+        if sent not in ("positive", "negative", "neutral"):
+            sent = "neutral"
+        return {"themes": th[:3], "sentiment": sent}
+    except Exception:  # noqa: BLE001
+        return None
