@@ -1010,6 +1010,13 @@ def build_map(date: str, use_ths: bool = False, news_dir: "Path | str | None" = 
                                "ths_code": _r["ts_code"], "ths_size": _r["count"],
                                "samples": _v["samples"][:3], "llm_only": True,
                                "labels": [], "tools": [], "by_label": {}}
+        # ★ 2026-11-11：LLM 失败率告警（>20% 说明 API 异常，选股质量会下降）
+        _fp = float((_lm.get("meta") or {}).get("fail_pct") or 0)
+        if _fp > 20:
+            print(f"[theme_map] ⚠ LLM 舆情判断失败率 {_fp}%（{_lm['meta'].get('fail_count')}"
+                  f"/{_lm['meta'].get('n_news')}）—— 舆情覆盖不全，选股质量可能下降",
+                  file=sys.stderr)
+
         _strong = [k for k, d in _themes.items() if d["strong"] > 0]
         return {
             "date": date, "news_file_rows": (_lm.get("meta") or {}).get("n_news", 0),

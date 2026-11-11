@@ -184,7 +184,7 @@ def build_map_llm(date: str, themes: list[str], *, max_news: int = 400,
             append_cache(k, v)
         return r, v, False
 
-    hits, cache_hits = 0, 0
+    hits, cache_hits, fails = 0, 0, 0
     agg_t: dict[str, dict] = {}
     agg_s: dict[str, dict] = {}
     with _cf.ThreadPoolExecutor(max_workers=workers) as ex:
@@ -192,6 +192,7 @@ def build_map_llm(date: str, themes: list[str], *, max_news: int = 400,
             if cached:
                 cache_hits += 1
             if not v:
+                fails += 1
                 continue
             hits += 1
             title = (r.get("title") or "")[:80]
@@ -213,7 +214,9 @@ def build_map_llm(date: str, themes: list[str], *, max_news: int = 400,
 
     return {"themes": agg_t, "stocks": agg_s,
             "meta": {"date": date, "n_news": len(rows), "n_hit": hits,
-                     "cache_hits": cache_hits, "whitelist": len(themes)}}
+                     "cache_hits": cache_hits, "fail_count": fails,
+                     "fail_pct": round(fails / max(1, len(rows)) * 100, 1),
+                     "whitelist": len(themes)}}
 
 
 _THS_CACHE: dict[str, dict] | None = None
