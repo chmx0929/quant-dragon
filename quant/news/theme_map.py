@@ -1006,8 +1006,10 @@ def build_map(date: str, use_ths: bool = False, news_dir: "Path | str | None" = 
                 _cur["strong"] += _v["strong"]
             else:
                 _themes[_k] = {"theme": _k, "count": _v["count"], "strong": _v["strong"],
+                               "max_score": 4.0 if _v["strong"] else 2.0,
                                "ths_code": _r["ts_code"], "ths_size": _r["count"],
-                               "samples": _v["samples"][:3], "llm_only": True}
+                               "samples": _v["samples"][:3], "llm_only": True,
+                               "labels": [], "tools": [], "by_label": {}}
         _strong = [k for k, d in _themes.items() if d["strong"] > 0]
         return {
             "date": date, "news_file_rows": (_lm.get("meta") or {}).get("n_news", 0),

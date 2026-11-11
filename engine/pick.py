@@ -487,8 +487,8 @@ def resolve_themes(as_of: str, *, ladder_top: int = 5, news_top: int = 5,
     _llm_cache: dict = {}
     for _d in _dates:
         try:
-            _one = build_news_map(_d, verify=verify_news, llm_judge=llm_judge,
-                                  llm_cache=_llm_cache)
+            _one = build_news_map(_d, verify=verify_news, llm_only=True,
+                                  llm_judge=llm_judge, llm_cache=_llm_cache)
         except Exception as e:  # noqa: BLE001
             print(f"[pick] ⚠ 舆情映射失败（{_d}: {type(e).__name__}: {str(e)[:60]}）"
                   f"—— 跳过该日", file=sys.stderr)
