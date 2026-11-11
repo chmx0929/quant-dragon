@@ -154,6 +154,23 @@ def build_map_llm(date: str, themes: list[str], *, max_news: int = 400,
 
     # 只取有实质内容的，按发布时间倒序截断
     rows = [r for r in rows if (r.get("title") or "").strip()][:max_news]
+
+    # ★ 2026-11-11：只保留最近 24 小时内的新闻，防旧闻重炒。
+    #   `ts` 形如 "2026-11-11 16:39:20"；无 ts 的保留（无法判断，不误杀）。
+    import datetime as _dt
+    _cut = _dt.datetime.now() - _dt.timedelta(hours=24)
+    _kept = []
+    for r in rows:
+        _s = str(r.get("ts") or "")
+        if not _s:
+            _kept.append(r)
+            continue
+        try:
+            if _dt.datetime.strptime(_s[:19], "%Y-%m-%d %H:%M:%S") >= _cut:
+                _kept.append(r)
+        except Exception:  # noqa: BLE001
+            _kept.append(r)
+    rows = _kept
     wl_hash = hashlib.sha1("|".join(sorted(themes)).encode()).hexdigest()[:10]
     cache = load_cache()
 
