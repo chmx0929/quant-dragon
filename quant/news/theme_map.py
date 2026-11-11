@@ -52,6 +52,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -961,7 +962,7 @@ def _routine_omo(text: str) -> bool:
 
 
 def build_map(date: str, use_ths: bool = False, news_dir: "Path | str | None" = None,
-              *, verify: bool = False, llm_judge: bool = False,
+              *, verify: bool = False, llm_only: bool = False, llm_judge: bool = False,
               llm_cache: "dict | None" = None, pro=None) -> dict:
     """构建某日的「消息 → 题材」映射。
 
@@ -985,6 +986,40 @@ def build_map(date: str, use_ths: bool = False, news_dir: "Path | str | None" = 
     themes[t]["ths_verified"]  : 该绑定本次是否通过机器校验（仅 verify=True 时为 True）
     unresolved                 : 被 fail-closed 剔除的题材 + 原因
     """
+    # ★ 2026-11-11 纯 LLM 模式：不走关键词、不走政策工具识别，
+    #   由 LLM 直接输出「题材 + 个股 + 利好/利空」，本地把题材名映射到同花顺代码。
+    if llm_only:
+        from quant.news.llm_theme import build_map_llm, resolve_ths  # noqa: PLC0415
+        _lm = build_map_llm(date, [], max_news=int(os.environ.get("LLM_MAX_NEWS", "400")),
+                            workers=int(os.environ.get("LLM_WORKERS", "8")))
+        _themes: dict[str, dict] = {}
+        _unresolved: list[dict] = []
+        for _nm, _v in (_lm.get("themes") or {}).items():
+            _r = resolve_ths(_nm, pro=pro)
+            if not _r:
+                _unresolved.append({"theme": _nm, "reason": "同花顺无同名/近名题材"})
+                continue
+            _k = _r["name"]
+            _cur = _themes.get(_k)
+            if _cur:
+                _cur["count"] += _v["count"]
+                _cur["strong"] += _v["strong"]
+            else:
+                _themes[_k] = {"theme": _k, "count": _v["count"], "strong": _v["strong"],
+                               "ths_code": _r["ts_code"], "ths_size": _r["count"],
+                               "samples": _v["samples"][:3], "llm_only": True}
+        _strong = [k for k, d in _themes.items() if d["strong"] > 0]
+        return {
+            "date": date, "news_file_rows": (_lm.get("meta") or {}).get("n_news", 0),
+            "policy_positive": (_lm.get("meta") or {}).get("n_hit", 0),
+            "matched_rows": (_lm.get("meta") or {}).get("n_hit", 0),
+            "themes": _themes, "strong_themes": _strong, "all_themes": list(_themes),
+            "unresolved": _unresolved,
+            "stocks": _lm.get("stocks") or {},
+            "llm_only": True, "llm_meta": _lm.get("meta") or {},
+            "llm_judge": True,
+        }
+
     rows = _load_news(date, news_dir=news_dir)
     # ★ 先做跨源去重（同一消息被多家媒体转载 → 只算一条）
     #   保留优先级：强信号 > 早发布（publish_ts 字符串可比较）。
