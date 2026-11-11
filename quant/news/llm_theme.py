@@ -91,7 +91,8 @@ def judge_news(text: str, themes: list[str], *, timeout: int = 40) -> dict | Non
         "- 公司扩产/中标/涨价判 positive；被处罚/减持/降价判 negative；\n"
         "- 与 A 股无关判 neutral，themes 与 stocks 为空；\n"
         "- **严禁编造公司名**；不确定就不给。\n"
-        "题材名单：" + "、".join(themes)
+        "- 题材名请用「同花顺概念/行业」的常见叫法（如 光模块/CPO/固态电池/低空经济），"
+        "不要自造生僻名；本地会做名称→代码映射，对不上就丢弃。"
     )
     body = {
         "model": _model(),
@@ -114,8 +115,7 @@ def judge_news(text: str, themes: list[str], *, timeout: int = 40) -> dict | Non
         content = raw["choices"][0]["message"]["content"]
         obj = json.loads(content)
         th = [{"theme": str(x["theme"]), "conf": float(x.get("conf", 0.5))}
-              for x in (obj.get("themes") or [])
-              if str(x.get("theme")) in themes]
+              for x in (obj.get("themes") or []) if str(x.get("theme") or "").strip()]
         st = [{"name": str(x["name"]).strip(),
                "conf": float(x.get("conf", 0.5)),
                "role": str(x.get("role") or "点名")}
@@ -197,3 +197,70 @@ def build_map_llm(date: str, themes: list[str], *, max_news: int = 400,
     return {"themes": agg_t, "stocks": agg_s,
             "meta": {"date": date, "n_news": len(rows), "n_hit": hits,
                      "cache_hits": cache_hits, "whitelist": len(themes)}}
+
+
+_THS_CACHE: dict[str, dict] | None = None
+
+
+def _ths_catalog(pro=None) -> dict[str, dict]:
+    """本地同花顺题材目录：{name: {ts_code, count, type}}（A 股，含 N/I/S/TH）。"""
+    global _THS_CACHE
+    if _THS_CACHE is not None:
+        return _THS_CACHE
+    try:
+        if pro is None:
+            import sys
+            sys.path.insert(0, str(ROOT))
+            import scripts.backtest_plan_portfolio as BP
+            pro = BP.TX._pro()
+        df = pro.ths_index()
+        df = df[df["exchange"] == "A"]
+        _THS_CACHE = {
+            str(r["name"]).strip(): {"ts_code": str(r["ts_code"]),
+                                     "count": float(r["count"] or 0),
+                                     "type": str(r["type"])}
+            for _, r in df.iterrows()
+        }
+    except Exception:  # noqa: BLE001
+        _THS_CACHE = {}
+    return _THS_CACHE
+
+
+# ★ 名称归一表（只解决「同义叫法」，不做语义判断；语义由 LLM 负责）
+_NAME_ALIAS = {
+    "光模块": "共封装光学(CPO)",
+    "CPO": "共封装光学(CPO)",
+    "光通信": "光纤概念",
+    "光器件": "光纤概念",
+}
+
+
+def resolve_ths(name: str, pro=None) -> dict | None:
+    """把 LLM 输出的题材名解析为同花顺指数。
+
+    匹配优先级：精确 → 去括号后精确 → 双向包含（取成分股最多的那个）。
+    解析不到返回 None（调用方丢弃，**绝不猜**）。
+    """
+    cat = _ths_catalog(pro)
+    if not cat or not name:
+        return None
+    n = str(name).strip().replace("（", "(").replace("）", ")")
+    n = _NAME_ALIAS.get(n, n)
+    if n in cat:
+        return {"name": n, **cat[n]}
+    # 去括号
+    import re as _re
+    base = _re.sub(r"\(.*?\)", "", n).strip()
+    if base and base in cat:
+        return {"name": base, **cat[base]}
+    # 双向包含：优先取 count 最大（覆盖面广）
+    cand = []
+    for k, v in cat.items():
+        kb = _re.sub(r"\(.*?\)", "", k).strip()
+        if n and (n in kb or kb in n):
+            cand.append((v["count"], k, v))
+    if cand:
+        cand.sort(reverse=True)
+        _, k, v = cand[0]
+        return {"name": k, **v}
+    return None
