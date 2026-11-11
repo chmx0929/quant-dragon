@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "data" / "backtest" / "cache"
 OUT = ROOT / "artifacts" / "health_equity.json"
-SLOTS = 3
+SLOTS = 5
 COST = 0.0013  # 单边约 13bp（佣金+印花+滑点近似）
 
 
@@ -54,13 +54,16 @@ def main() -> int:
              for _ in range(SLOTS)]
     curve: list[tuple[str, float]] = []
     n_trades = 0
+    trade_rets: list[float] = []
     for d in days:
         # 1) 卖出到期
         for s in slots:
             if s["sell_day"] == d and s["code"]:
                 q = mkt[d].get(s["code"])
                 if q and q.get("close") and s["buy_px"]:
-                    s["eq"] *= (q["close"] / s["buy_px"]) * (1 - COST * 2)
+                    _r = q["close"] / s["buy_px"] - 1
+                    trade_rets.append(_r)
+                    s["eq"] *= (1 + _r) * (1 - COST * 2)
                 s.update(code=None, buy_px=None, sell_day=None)
         # 2) 买入当日信号（空槽才接）
         for code in buy_map.get(d, []):
@@ -97,6 +100,10 @@ def main() -> int:
         "total_return_pct": round(total, 2),
         "max_drawdown_pct": round(mdd, 2),
         "equity_monthly": eq_monthly,
+        "n_closed": len(trade_rets),
+        "win_rate_pct": round(sum(1 for x in trade_rets if x > 0) / len(trade_rets) * 100, 1) if trade_rets else None,
+        "mean_ret_pct": round(sum(trade_rets) / len(trade_rets) * 100, 2) if trade_rets else None,
+        "median_ret_pct": round(sorted(trade_rets)[len(trade_rets)//2] * 100, 2) if trade_rets else None,
         "rule": "T+1 开盘买 / T+3 收盘卖 / 3 槽位 / 单边成本 13bp",
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
