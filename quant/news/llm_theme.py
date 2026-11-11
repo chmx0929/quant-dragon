@@ -126,3 +126,74 @@ def judge_news(text: str, themes: list[str], *, timeout: int = 40) -> dict | Non
         return {"themes": th[:3], "stocks": st[:5], "sentiment": sent}
     except Exception:  # noqa: BLE001
         return None
+
+
+def build_map_llm(date: str, themes: list[str], *, max_news: int = 400,
+                  workers: int = 6) -> dict:
+    """纯 LLM 构建某日「新闻 → 题材/个股」映射。
+
+    参数
+    ----
+    date   : YYYYMMDD
+    themes : 题材白名单（建议传全量 A 股题材名，1500 个左右）
+    max_news: 最多处理多少条（控制成本）
+    workers : 并发数
+
+    返回
+    ----
+    {"themes": {题材: {"count":n,"strong":n,"stocks":{name:conf},"samples":[...]}},
+     "stocks": {股票名: {"conf":x,"sentiment":"positive","news":title}},
+     "meta": {"date":..., "n_news":..., "n_hit":..., "cache_hits":...}}
+    """
+    import concurrent.futures as _cf
+    from quant.news.theme_map import _load_news  # 复用同一套读取/去重
+
+    rows = _load_news(date)
+    if not rows:
+        return {"themes": {}, "stocks": {}, "meta": {"date": date, "n_news": 0}}
+
+    # 只取有实质内容的，按发布时间倒序截断
+    rows = [r for r in rows if (r.get("title") or "").strip()][:max_news]
+    wl_hash = hashlib.sha1("|".join(sorted(themes)).encode()).hexdigest()[:10]
+    cache = load_cache()
+
+    def _one(r):
+        text = f"{r.get('title') or ''} {r.get('content') or ''}"
+        k = _cache_key(text, wl_hash)
+        if k in cache:
+            return r, cache[k], True
+        v = judge_news(text, themes)
+        if v is not None:
+            append_cache(k, v)
+        return r, v, False
+
+    hits, cache_hits = 0, 0
+    agg_t: dict[str, dict] = {}
+    agg_s: dict[str, dict] = {}
+    with _cf.ThreadPoolExecutor(max_workers=workers) as ex:
+        for r, v, cached in ex.map(_one, rows):
+            if cached:
+                cache_hits += 1
+            if not v:
+                continue
+            hits += 1
+            title = (r.get("title") or "")[:80]
+            sent = v.get("sentiment") or "neutral"
+            for t in v.get("themes") or []:
+                a = agg_t.setdefault(t["theme"], {"count": 0, "strong": 0,
+                                                  "stocks": {}, "samples": []})
+                a["count"] += 1
+                if t.get("conf", 0) >= 0.8:
+                    a["strong"] += 1
+                if len(a["samples"]) < 3:
+                    a["samples"].append(title)
+            if sent == "positive":
+                for s in v.get("stocks") or []:
+                    cur = agg_s.get(s["name"])
+                    if cur is None or s.get("conf", 0) > cur.get("conf", 0):
+                        agg_s[s["name"]] = {"conf": s.get("conf", 0.5),
+                                            "sentiment": sent, "news": title}
+
+    return {"themes": agg_t, "stocks": agg_s,
+            "meta": {"date": date, "n_news": len(rows), "n_hit": hits,
+                     "cache_hits": cache_hits, "whitelist": len(themes)}}
