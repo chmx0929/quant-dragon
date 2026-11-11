@@ -576,6 +576,13 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
                 f"｜**保护性止损 {_o.get('stop_price') or _practical_stop(_o.get('last_close'))}**（−8%，跌破即走）",
                 "",
             ]
+        # ★ 2026-11-11：退潮期题材提示（用户要求「看着操作」，不自动卖出）
+        _fade = [(t, d.get("count") or 0)
+                 for t, d in ((pick.get("result") or {}).get("themes") or {}).items()
+                 if str(d.get("stage_cn") or "") == "退潮期"]
+        if _fade:
+            _head += ["- **退潮**：" + "｜".join(f"{t}（{c} 条）" for t, c in _fade[:3]),
+                      "  → 持仓若在此题材，考虑减仓", ""]
         _head += [f"- 操作：明天开盘买 → 持 {_HD} 日卖；盘中跌破止损位提前走",
                   "- 说明：当日名单以**盘前首次推送**为准；盘后重跑可能因数据刷新而不同，仅作复核。",
                   "", "---", ""]
