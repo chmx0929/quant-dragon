@@ -128,8 +128,8 @@ def judge_news(text: str, themes: list[str], *, timeout: int = 40) -> dict | Non
         return None
 
 
-def build_map_llm(date: str, themes: list[str], *, max_news: int = 1200,
-                  workers: int = 6) -> dict:
+def build_map_llm(date: str, themes: list[str], *, max_news: int = 99999,
+                  workers: int = 16) -> dict:
     """纯 LLM 构建某日「新闻 → 题材/个股」映射。
 
     参数

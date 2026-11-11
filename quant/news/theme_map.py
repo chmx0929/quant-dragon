@@ -990,8 +990,8 @@ def build_map(date: str, use_ths: bool = False, news_dir: "Path | str | None" = 
     #   由 LLM 直接输出「题材 + 个股 + 利好/利空」，本地把题材名映射到同花顺代码。
     if llm_only:
         from quant.news.llm_theme import build_map_llm, resolve_ths  # noqa: PLC0415
-        _lm = build_map_llm(date, [], max_news=int(os.environ.get("LLM_MAX_NEWS", "1200")),
-                            workers=int(os.environ.get("LLM_WORKERS", "8")))
+        _lm = build_map_llm(date, [], max_news=int(os.environ.get("LLM_MAX_NEWS", "99999")),
+                            workers=int(os.environ.get("LLM_WORKERS", "16")))
         _themes: dict[str, dict] = {}
         _unresolved: list[dict] = []
         for _nm, _v in (_lm.get("themes") or {}).items():
