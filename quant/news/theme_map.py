@@ -486,6 +486,13 @@ _ORG_CHARS = ("部", "委", "行", "局", "院", "会", "署", "厅", "办", "�
 
 # 境外主体黑名单：这些央行的动作与 A 股主题材无关（2026-09-30 实测噪声主力，
 # 39 条政策消息里 8 条是加拿大/欧洲/韩国/瑞典/野村，全被误判为 A 股政策）
+# ★ 2026-11-11：政策「放宽」类词表 —— 情感模型常把这类判成 neutral，
+#   但在 A 股语境下是明确利好（搁置禁令/豁免关税/放宽限制…）。
+_POLICY_BENEFIT = (
+    "搁置", "放宽", "松绑", "豁免", "取消", "暂缓", "解除", "推迟",
+    "不再限制", "恢复供应", "放开",
+)
+
 _FOREIGN_SUBJECTS = (
     "美联储", "欧洲央行", "欧央行", "ECB", "日本央行", "日银", "BOJ",
     "加拿大央行", "英国央行", "英格兰银行", "BOE", "韩国央行", "韩国财政部",
@@ -837,7 +844,15 @@ def _is_policy_positive(rec: dict) -> tuple[bool, bool, list[str]]:
     返回 (是否够格, 是否强信号, 命中的政策工具列表)。
     """
     if (rec.get("sentiment") or "neutral") != "positive":
-        return False, False, []
+        # ★ 2026-11-11：政策「放宽/搁置/豁免」类被情感模型判成 neutral，
+        #   实测漏掉「微软促美政府搁置中国光收发器禁令」这条光模块大涨的核心催化。
+        #   这类词在 A 股语境下明确是利好，直接视为 positive。
+        _txt = f"{rec.get('title') or ''} {rec.get('content') or ''}"
+        if str(rec.get("category") or "") == "policy" and any(
+                w in _txt for w in _POLICY_BENEFIT):
+            pass
+        else:
+            return False, False, []
     if _is_company_announcement(rec):
         return False, False, []
 
