@@ -29,7 +29,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CACHE = ROOT / "data" / "news" / "llm_cache.jsonl"
+CACHE_DIR = ROOT / "data" / "news" / "llm_cache"   # 按日分片：llm_cache/YYYYMMDD.jsonl
 
 DEFAULT_BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.deepseek.com").rstrip("/")
 _KEY_FILE = Path.home() / ".llm_api_key"
@@ -55,10 +55,23 @@ def _cache_key(text: str, whitelist_hash: str) -> str:
     return hashlib.sha1(f"{whitelist_hash}|{text[:600]}".encode()).hexdigest()
 
 
-def load_cache() -> dict[str, dict]:
+def load_cache(date: str) -> dict[str, dict]:
+    """只读「当日 + 前一日」两个分片（覆盖 18 小时跨天窗口）。
+
+    更早的分片保留为快照（`llm_cache/YYYYMMDD.jsonl`），供未来回溯/重放，
+    但**不参与每次运行的读取**——避免缓存无限增长拖慢启动。
+    """
+    import datetime as _dt
+    try:
+        d0 = _dt.datetime.strptime(date, "%Y%m%d")
+    except Exception:  # noqa: BLE001
+        d0 = _dt.datetime.now()
     out: dict[str, dict] = {}
-    if CACHE.exists():
-        for line in CACHE.read_text(encoding="utf-8").splitlines():
+    for d in (d0, d0 - _dt.timedelta(days=1)):
+        f = CACHE_DIR / f"{d.strftime('%Y%m%d')}.jsonl"
+        if not f.exists():
+            continue
+        for line in f.read_text(encoding="utf-8").splitlines():
             try:
                 r = json.loads(line)
                 if r.get("k"):
@@ -68,9 +81,9 @@ def load_cache() -> dict[str, dict]:
     return out
 
 
-def append_cache(k: str, v: dict) -> None:
-    CACHE.parent.mkdir(parents=True, exist_ok=True)
-    with CACHE.open("a", encoding="utf-8") as f:
+def append_cache(k: str, v: dict, date: str) -> None:
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    with (CACHE_DIR / f"{date}.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps({"k": k, "v": v}, ensure_ascii=False) + "\n")
 
 
@@ -180,7 +193,7 @@ def build_map_llm(date: str, themes: list[str], *, max_news: int = 99999,
             _kept.append(r)
     rows = _kept
     wl_hash = hashlib.sha1("|".join(sorted(themes)).encode()).hexdigest()[:10]
-    cache = load_cache()
+    cache = load_cache(date)
 
     def _one(r):
         text = f"{r.get('title') or ''} {r.get('content') or ''}"
@@ -189,7 +202,7 @@ def build_map_llm(date: str, themes: list[str], *, max_news: int = 99999,
             return r, cache[k], True
         v = judge_news(text, themes)
         if v is not None:
-            append_cache(k, v)
+            append_cache(k, v, date)
         return r, v, False
 
     hits, cache_hits, fails = 0, 0, 0
