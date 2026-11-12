@@ -904,6 +904,27 @@ def build_action(pick: dict, *, capital: float = 0.0, per_theme: int = 1) -> dic
     lad = ladder_stats_for(as_of)
     gate = env_gate(env, lad, gap)
     orders = build_orders(res, env, capital, per_theme=per_theme, include_strong=False)
+
+    # ★ 2026-11-12：主力资金流一票否决（Tushare moneyflow，5 日净流出 > 5000 万）。
+    #   实测「赛伍技术」量价/超额都排第一，但 5 日主力净流出 6410 万 —— 典型出货。
+    #   Ridge 只吃量价，看不到「谁在卖」，这一层补上。
+    try:
+        from quant.flow.moneyflow import is_outflow
+        _keep, _dropf = [], []
+        for _r in (orders.get("rows") or []):
+            _c = _r.get("ts_code")
+            if _c and is_outflow(_c, as_of):
+                _dropf.append(f"{_r.get('name')}({_r.get('ts_code')})")
+            else:
+                _keep.append(_r)
+        if _dropf:
+            orders["rows"] = _keep
+            print(f"[pick] 资金流剔除（5日主力净流出>5000万）：{'、'.join(_dropf)}",
+                  file=sys.stderr)
+            if not _keep:
+                orders["skip_reason"] = f"候选全部主力净流出：{'、'.join(_dropf)}"
+    except Exception as _e:  # noqa: BLE001
+        print(f"[pick] ⚠ 资金流过滤跳过（{type(_e).__name__}）", file=sys.stderr)
     budget = compute_budget(gate, orders, capital)
     return {
         "capital": capital, "per_theme": per_theme,
