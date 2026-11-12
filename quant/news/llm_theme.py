@@ -163,10 +163,10 @@ def build_map_llm(date: str, themes: list[str], *, max_news: int = 99999,
     rows.sort(key=lambda r: str(r.get("ts") or ""), reverse=True)
     rows = rows[:max_news]
 
-    # ★ 2026-11-11：只保留最近 24 小时内的新闻，防旧闻重炒。
+    # ★ 2026-11-12：只保留最近 18 小时内的新闻（用户口径），防旧闻重炒。
     #   `ts` 形如 "2026-11-11 16:39:20"；无 ts 的保留（无法判断，不误杀）。
     import datetime as _dt
-    _cut = _dt.datetime.now() - _dt.timedelta(hours=24)
+    _cut = _dt.datetime.now() - _dt.timedelta(hours=18)
     _kept = []
     for r in rows:
         _s = str(r.get("ts") or "")
