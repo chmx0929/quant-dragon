@@ -440,7 +440,7 @@ def read_ladders(date: str) -> list[dict]:
         return []
 
 
-def resolve_themes(as_of: str, *, ladder_top: int = 5, news_top: int = 5,
+def resolve_themes(as_of: str, *, ladder_top: int = 8, news_top: int = 2,
                    verify_news: bool = True,
                    llm_judge: bool = False,
                    extra_news_date: str | None = None) -> tuple[list[str], dict]:
