@@ -75,7 +75,7 @@ SHORT_HOLD_DAYS = 3
 #   反事实：排除 range 后，全窗 +1.50%→+2.48%、样本外 +0.87%→+1.82%（两窗口一致 +1pp）
 # ⚠ 单窗口显著性不足（down vs 全部 1.85σ、排除 range 0.69σ），主要依据是**两窗口复制**。
 #   开关只影响「买不买」，不改仓位与选股逻辑，可随时回退。
-RANGE_SKIP_BUY = True
+RANGE_SKIP_BUY = False   # 2026-11-12 用户定：震荡市不空仓（原 True 会清空全部候选）
 
 # ---- 环境档位策略（原住 scripts/build_playbook.py::ENV_POLICY）----
 # tier -> (最多新开笔数, 总仓位上限%)
