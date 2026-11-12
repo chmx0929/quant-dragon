@@ -55,7 +55,7 @@ def _cache_key(text: str, whitelist_hash: str) -> str:
     return hashlib.sha1(f"{whitelist_hash}|{text[:600]}".encode()).hexdigest()
 
 
-def load_cache(date: str) -> dict[str, dict]:
+def load_cache(date: str, cutoff: str | None = None) -> dict[str, dict]:
     """只读「当日 + 前一日」两个分片（覆盖 18 小时跨天窗口）。
 
     更早的分片保留为快照（`llm_cache/YYYYMMDD.jsonl`），供未来回溯/重放，
@@ -74,17 +74,28 @@ def load_cache(date: str) -> dict[str, dict]:
         for line in f.read_text(encoding="utf-8").splitlines():
             try:
                 r = json.loads(line)
-                if r.get("k"):
-                    out[r["k"]] = r.get("v") or {}
+                if not r.get("k"):
+                    continue
+                # ★ 回测防前视：只接受「判定时刻 <= cutoff」的记录
+                if cutoff and str(r.get("t") or "") > cutoff:
+                    continue
+                out[r["k"]] = r.get("v") or {}
             except Exception:  # noqa: BLE001
                 continue
     return out
 
 
 def append_cache(k: str, v: dict, date: str) -> None:
+    """写入一条判断，带 `t`（判定时刻）。
+
+    ★ `t` 是回测防前视的关键：回测 08:05 时点只能读 t<=08:05 的记录，
+      否则会读到当天后来追加的判断（未来信息）。
+    """
+    import datetime as _dt
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    rec = {"k": k, "v": v, "t": _dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
     with (CACHE_DIR / f"{date}.jsonl").open("a", encoding="utf-8") as f:
-        f.write(json.dumps({"k": k, "v": v}, ensure_ascii=False) + "\n")
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
 def judge_news(text: str, themes: list[str], *, timeout: int = 40) -> dict | None:
@@ -146,7 +157,7 @@ def judge_news(text: str, themes: list[str], *, timeout: int = 40) -> dict | Non
 
 
 def build_map_llm(date: str, themes: list[str], *, max_news: int = 99999,
-                  workers: int = 16) -> dict:
+                  workers: int = 16, cutoff: str | None = None) -> dict:
     """纯 LLM 构建某日「新闻 → 题材/个股」映射。
 
     参数
@@ -155,6 +166,8 @@ def build_map_llm(date: str, themes: list[str], *, max_news: int = 99999,
     themes : 题材白名单（建议传全量 A 股题材名，1500 个左右）
     max_news: 最多处理多少条（控制成本）
     workers : 并发数
+    cutoff  : 只接受「判定时刻 <= cutoff」的缓存记录（回测防前视）；
+              None = 线上实跑，读全部可用缓存
 
     返回
     ----
@@ -193,7 +206,7 @@ def build_map_llm(date: str, themes: list[str], *, max_news: int = 99999,
             _kept.append(r)
     rows = _kept
     wl_hash = hashlib.sha1("|".join(sorted(themes)).encode()).hexdigest()[:10]
-    cache = load_cache(date)
+    cache = load_cache(date, cutoff)
 
     def _one(r):
         text = f"{r.get('title') or ''} {r.get('content') or ''}"
