@@ -53,12 +53,44 @@ def net_inflow(code: str, as_of: str, days: int = 5) -> float | None:
     return sum(v for _, v in rows[-days:])
 
 
-def is_outflow(code: str, as_of: str, th_wan: float = 5000.0, days: int = 5) -> bool:
-    """近 `days` 日主力净流出超过 `th_wan`（万元）⇒ True。
+def circ_mv(code: str, as_of: str) -> float | None:
+    """流通市值（亿元）。取 `daily_basic` 最近一条。失败返回 None。"""
+    try:
+        import sys
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+        import scripts.backtest_plan_portfolio as BP
+        pro = BP.TX._pro()
+        import datetime as _dt
+        d0 = _dt.datetime.strptime(as_of, "%Y%m%d")
+        start = (d0 - _dt.timedelta(days=10)).strftime("%Y%m%d")
+        df = pro.daily_basic(ts_code=code, start_date=start, end_date=as_of,
+                             fields="ts_code,trade_date,circ_mv")
+        if df is None or not len(df):
+            return None
+        v = float(df.sort_values("trade_date").iloc[-1]["circ_mv"] or 0)
+        return v / 10000.0 if v else None     # 万元 → 亿元
+    except Exception:  # noqa: BLE001
+        return None
 
-    默认 5000 万：约等于中小盘股 5 日成交额的 3~5%，是「明显出货」的量级。
-    """
+
+def outflow_ratio(code: str, as_of: str, days: int = 5) -> float | None:
+    """近 `days` 日主力净流出 / 流通市值（%）。负数=净流出。"""
     v = net_inflow(code, as_of, days)
-    if v is None:
+    mv = circ_mv(code, as_of)
+    if v is None or not mv or mv <= 0:
+        return None
+    return v / (mv * 10000.0) * 100          # 万元 / 万元 × 100
+
+
+def is_outflow(code: str, as_of: str, th_pct: float = 0.3, days: int = 5) -> bool:
+    """近 `days` 日主力净流出占流通市值超过 `th_pct`（%）⇒ True。
+
+    ★ 2026-11-12 改为**市值相对口径**：一刀切「5000 万」对小盘股过严
+      （50 亿市值 5 日成交 5 亿，5000 万已是 10%），对千亿大盘又过松。
+      默认 0.3%：5 日累计净流出达流通市值千分之三，属明显出货。
+    """
+    r = outflow_ratio(code, as_of, days)
+    if r is None:
         return False          # 无数据不误杀
-    return v < -abs(th_wan)
+    return r < -abs(th_pct)
