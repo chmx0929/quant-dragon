@@ -1014,6 +1014,16 @@ def run(as_of: str | None = None, *, now: datetime | None = None,
     themes, meta = resolve_themes(as_of, ladder_top=ladder_top, news_top=news_top,
                                   llm_judge=llm_judge,
                                   extra_news_date=extra_news_date)
+
+    # ★ 2026-11-12：消息类「伪热点」门槛。
+    #   实测 11-12「免税店」只因一条「珠免集团并购停牌」进池（强信号 1、涨停 0 家），
+    #   属事件驱动而非资金认可 —— 要求：消息类题材必须 strong>=2，否则剔除。
+    _fake = [t for t in themes
+             if (meta.get(t) or {}).get("source") == "消息"
+             and int((meta.get(t) or {}).get("news_strong") or 0) < 2]
+    if _fake:
+        themes = [t for t in themes if t not in _fake]
+        print(f"[pick] 剔除消息类伪热点（强信号<2）：{'、'.join(_fake)}", file=sys.stderr)
     print(f"[pick] 基准日 {as_of}（{ctx.get('as_of_source', '?')}）· 时点 "
           f"{realtime.MOMENT_CN.get(ctx['regime'], ctx['regime'])}· 数据模式 "
           f"{'实时叠加' if overlay_ok else '官方'} · 题材 {len(themes)} 个",
