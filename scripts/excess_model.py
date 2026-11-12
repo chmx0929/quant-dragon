@@ -46,6 +46,7 @@ FEATURES_EXT = FEATURES_PROD + [
 FEATURES_V2 = FEATURES_EXT + [
     "mom5", "mom10", "mom20", "vol20", "skew20", "rsi14",
     "boll_pos", "new_high20", "amt_ratio", "pe_pct", "ind_mom5", "lg_days",
+    "net_inflow_5d",
 ]
 
 # 精选集：只保留三折 IC 稳定为正、且 2026 未失效的增量因子（见 factor_ic.py）。
@@ -112,6 +113,37 @@ def _ridge_pipeline(ext: bool = False):
     return make_pipeline(StandardScaler(), Ridge(alpha=100.0))
 
 
+_MF_CACHE: dict | None = None
+
+
+def _mf_panel() -> dict:
+    """加载 moneyflow 面板 → {(ts_code, date): 5 日累计净流入(万元)}。
+
+    ★ 2026-11-12：Ridge 之前只吃量价，看不到「谁在卖」；
+      `net_inflow_5d` 补上主力资金方向（实测赛伍技术量价第一但主力净流出 6410 万）。
+    """
+    global _MF_CACHE
+    if _MF_CACHE is not None:
+        return _MF_CACHE
+    _MF_CACHE = {}
+    try:
+        import pandas as pd
+        from pathlib import Path as _P
+        fs = sorted(_P("data/backtest/cache").glob("moneyflow_*.pkl"))
+        if not fs:
+            return _MF_CACHE
+        df = pd.read_pickle(fs[-1])
+        df = df.sort_values(["ts_code", "trade_date"])
+        df["net_5d"] = (df.groupby("ts_code")["net_mf_amount"]
+                        .transform(lambda s: s.rolling(5, min_periods=1).sum()))
+        _MF_CACHE = {(r.ts_code, str(r.trade_date)): float(r.net_5d)
+                     for r in df.itertuples()}
+        print(f"[ridge] 资金流面板 {len(_MF_CACHE):,} 条", file=__import__("sys").stderr)
+    except Exception as e:  # noqa: BLE001
+        print(f"[ridge] ⚠ 资金流面板加载失败（{type(e).__name__}）", file=__import__("sys").stderr)
+    return _MF_CACHE
+
+
 def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None, aux=None):
     """输出每日候选（含 T 特征与 T+1→T+3 个股/指数收益）。
 
@@ -119,6 +151,7 @@ def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None, aux=
     aux：扩展因子面板（load_ext_aux）；None 时只算 13 个基础特征。
     """
     from collections import defaultdict
+    _mf = _mf_panel()          # 资金流查表（缺失时为空 dict，特征退化为 0）
     out, streak, prev = {}, {}, set()
     for k in sorted(x for x in plan if isinstance(x, int)):
         if k + 3 >= len(days):
@@ -215,6 +248,7 @@ def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None, aux=
                 "gap": (_safe(b0.get("open")) / _safe(b0.get("pre_close"), 1.0) - 1) * 100,
                 "idx_pct": _safe(idx_t.get("pct_chg")),
                 "regime_up": float(regime.get(days[k]) == "up"),
+                "net_inflow_5d": float(_mf.get((od["code"], day), 0.0)),
                 "regime_down": float(regime.get(days[k]) == "down"),
                 "signal_date": days[k],
                 "amount_yuan": _safe(b0.get("amount")) * 1000,
