@@ -883,6 +883,13 @@
       · ETF 复权因子 `data/etf/fund_adj.pkl`；
     - 项目自检：编译通过、selftest **1217/1217**、pytest 全绿、脚本索引一致。
 
+109. **补充数据：资金流 + 概念成员（2026-12-03 深夜）**
+    - `backfill_extra.py` 新增 `do_moneyflow`：个股资金流（只存 net/elg/lg 三个关键字段，控制体积），
+      `data/alt/moneyflow.pkl`；已开始拉取（当前 55MB，断点续跑）；
+    - 概念成员 PIT `data/ths/ths_member.pkl` 已生成（500+ 概念 × 当前成员），
+      ⚠ 仍为**当前快照**，只能缓解不能根治概念层幸存者偏差（Tushare 不提供历史成员变更）；
+    - 任务串行化：避免两个进程同时写同一 pkl（曾并发同一文件）。
+
 ## 18. 策略冻结期`、允许/不允许、已知局限标题、
       第 27 条、n_closed=0）；selftest 由 1222 → **1217 项**，全部通过；
     - `SAMPLE_TARGET` / `sample_progress()` 仍在 `daily_guard.py` 中保留（用于统计已平仓样本进度），

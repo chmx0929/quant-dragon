@@ -106,13 +106,48 @@ def do_fund_adj(pro) -> None:
     print(f"[ETF复权] 完成 {len(data)}/{len(codes)}", flush=True)
 
 
+
+def do_moneyflow(pro) -> None:
+    """个股资金流（只存关键字段：净流入额、大单/超大单净额）。"""
+    out = ROOT / "data" / "alt" / "moneyflow.pkl"
+    days = _days()
+    data = pickle.loads(out.read_bytes()) if out.exists() else {}
+    todo = [d for d in days if d not in data]
+    print(f"[资金流] 待拉 {len(todo)}", flush=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    for n, d in enumerate(todo, 1):
+        try:
+            df = pro.moneyflow(trade_date=d)
+        except Exception:  # noqa: BLE001
+            continue
+        if df is None or not len(df):
+            data[d] = {}
+            continue
+        rec = {}
+        for _, r in df.iterrows():
+            try:
+                rec[str(r["ts_code"])] = {
+                    "net": round(float(r.get("net_mf_amount") or 0), 1),      # 净流入（万元）
+                    "elg": round(float(r.get("buy_elg_amount") or 0) - float(r.get("sell_elg_amount") or 0), 1),
+                    "lg": round(float(r.get("buy_lg_amount") or 0) - float(r.get("sell_lg_amount") or 0), 1),
+                }
+            except (TypeError, ValueError):
+                continue
+        data[d] = rec
+        if n % 50 == 0:
+            out.write_bytes(pickle.dumps(data))
+            print(f"  {n}/{len(todo)}", flush=True)
+        time.sleep(0.06)
+    out.write_bytes(pickle.dumps(data))
+    print(f"[资金流] 完成 {len(data)} 天", flush=True)
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
     a = ap.parse_args()
     from scripts.backtest_ab_tx import _pro
     pro = _pro()
-    todo = a.only.split(",") if a.only else ["d", "member", "top", "fundadj"]
+    todo = a.only.split(",") if a.only else ["d", "member", "top", "fundadj", "moneyflow"]
     for t in todo:
         if t == "d":
             do_limit_d(pro)
@@ -122,6 +157,8 @@ def main() -> int:
             do_top_list(pro)
         elif t == "fundadj":
             do_fund_adj(pro)
+        elif t == "moneyflow":
+            do_moneyflow(pro)
     return 0
 
 
