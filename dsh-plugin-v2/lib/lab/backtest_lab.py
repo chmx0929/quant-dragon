@@ -44,13 +44,11 @@ import numpy as np
 
 ROOT = Path(r"E:/quant-dragon")
 sys.path.insert(0, str(ROOT))
-# 插件实验信号（与本文件同目录）；本地 topdown_v9 不受影响。
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import tech as _tech  # noqa: E402
 CACHE = ROOT / "data/backtest/cache/marketx_20220104_20261127.pkl"
 IND = ROOT / "research/selection_lab/industry_map.pkl"
 OUT = ROOT / "research/rebuild/topdown_v9.json"
-COST = 0.0026
+from config.v7 import COST   # 单一源：项目按毛收益研究，config.COST = 0（2026-12-03 用户定）
+import tech as _tech  # noqa: E402  lab 侧技术信号（8 个 PIT 信号），不影响默认口径
 PIT_NAME = ROOT / "data" / "alt" / "name_pit.pkl"
 _SEG: dict = {}
 
@@ -117,9 +115,6 @@ def main() -> int:
     ap.add_argument("--market-ma28", type=int, default=0)
     ap.add_argument("--min-mkt-amt", type=float, default=0.0, help="全市场成交额下限（亿元），0=不限")
     ap.add_argument("--market-gate", default="on", choices=("on", "entry-off", "all-off"), help="大盘闸门：on=现状；entry-off=只放开买入；all-off=买卖都不看大盘")
-    ap.add_argument("--tech", default="",
-                    help="实验性技术信号（逗号分隔，全部满足才开仓）："
-                         + ",".join(_tech.SIGNAL_LABELS))
     ap.add_argument("--market-ma", type=int, default=V7.MARKET_MA_BACKTEST,
                     help="大盘闸门均线周期：上证收盘 ≥ MA_N 才开仓、跌破清仓；0=不看大盘（默认 7）")
     ap.add_argument("--entry-ma28", type=int, default=V7.ENTRY_MA28)
@@ -140,8 +135,8 @@ def main() -> int:
     ap.add_argument("--bear-mode", default="div", choices=("div", "bull", "both"))
     ap.add_argument("--market-off-bull", type=int, default=0)
     ap.add_argument("--mv-min", type=float, default=0.0, help="最小总市值（亿）")
-    ap.add_argument("--concept-pool", default="ge50", choices=("all", "ge50", "turn50", "bull30", "top60"))
-    ap.add_argument("--rank", default=V7.RANK, choices=("gain", "conc", "sector", "resonance", "volume", "share", "etfscore", "rel", "turn"))
+    ap.add_argument("--concept-pool", default="ge50", choices=("all", "ge30", "ge50", "turn50", "bull30", "top60"))
+    ap.add_argument("--rank", default=V7.RANK, choices=("gain", "conc", "sector", "resonance", "volume", "share", "etfscore", "rel", "turn", "insec"))
     ap.add_argument("--top-sector", type=int, default=V7.TOP_SECTOR, help="只做最强的 N 个行业（0=不限）")
     ap.add_argument("--sector-rank", default=V7.SECTOR_RANK, choices=("trend", "ret1", "ret5"))
     ap.add_argument("--min-sec-ret5", type=float, default=V7.MIN_SEC_RET5, help="行业近5日涨幅下限（%%）")
@@ -156,6 +151,15 @@ def main() -> int:
     ap.add_argument("--pullback-confirm-band", type=float, default=2.0)
     ap.add_argument("--exit-false-break", type=int, default=0, help="假突破止损：N日内跌回突破位卖出")
     ap.add_argument("--support-near", type=float, default=3.0, help="贴支撑：距 MA28 的百分比上限")
+    ap.add_argument("--require-leader-limit", type=int, default=0, help="1=仅当同板块当日有涨停(龙头封板)才买")
+    ap.add_argument("--second-entry-days", type=int, default=0, help="二次上车：突破后 N 日内回踩MA7不破且再放量")
+    ap.add_argument("--tail30-max", type=float, default=getattr(V7, "TAIL30_MAX", 0.5), help="信号日尾盘30分钟涨幅上限（%），-1 关闭")
+    ap.add_argument("--dump-cands", default="")
+    ap.add_argument("--exit-ma", type=int, default=7, help="个股卖出用的均线周期（默认7）")
+    ap.add_argument("--max-hold", type=int, default=0, help="最长持有交易日（0=不限）")
+    ap.add_argument("--take-profit", type=float, default=0.0, help="浮盈达到该百分比即卖（0=关闭）")
+    ap.add_argument("--trail-give", type=float, default=0.0, help="从持仓期最高收盘回撤该百分比即卖（0=关闭）")
+    ap.add_argument("--role", default="none", choices=("none", "leader", "core", "elastic"))
     ap.add_argument("--breakout-mode", default="ma7", choices=("ma7", "high20", "high60"),
                     help="突破定义：ma7=上穿7日线（当前）；high20/high60=突破前N日最高收盘")
     ap.add_argument("--pullback-days", type=int, default=0, help="回调缩量：回看 N 日（0=不用）")
@@ -174,7 +178,19 @@ def main() -> int:
     ap.add_argument("--rr-keep", type=int, default=0, help="仅记录用：强制记录 rr 到 trades，不过滤")
     ap.add_argument("--cache", default="", help="行情缓存路径；默认用写死的 20261127 快照")
     ap.add_argument("--out", default="", help="结果 JSON 路径；默认 research/rebuild/topdown_v8.json")
+    # ★ 2026-12-03 lab 同步后追加：成本可配 / 技术信号 / 情绪联动（默认全关，基线逐位不变）
+    ap.add_argument("--cost", type=float, default=None, help="单笔成本（0.0026=0.26%%）；默认用 config.COST")
+    ap.add_argument("--tech", default="", help="额外技术信号（逗号分隔）：" + ",".join(_tech.SIGNAL_LABELS))
+    ap.add_argument("--senti-file", default="", help="情绪分序列 JSON（默认 lib/lab/sentiment_hist.json）")
+    ap.add_argument("--senti-buy-min", type=float, default=0.0, help="情绪分买入下限，0=不启用")
+    ap.add_argument("--senti-hot", type=float, default=80.0, help="沸腾阈值（默认 80）")
+    ap.add_argument("--senti-hot-hold-sec", type=int, default=0, help="=1 沸腾日忽略板块卖点")
+    ap.add_argument("--senti-hot-hold-stock", type=int, default=0, help="=1 沸腾日忽略个股卖点（止损仍生效）")
+    ap.add_argument("--senti-hot-hold-market", type=int, default=0, help="=1 沸腾日不执行大盘破MA7全清")
+    ap.add_argument("--senti-hot-relax", type=float, default=0.0, help="沸腾日放量要求系数，0=不启用")
     a = ap.parse_args()
+    if a.cost is not None:
+        globals()["COST"] = float(a.cost)
     ST_PIT = int(a.st_pit)
     cache_path = Path(a.cache) if a.cache else CACHE
     out_path = Path(a.out) if a.out else OUT
@@ -215,9 +231,6 @@ def main() -> int:
     _valid = np.isfinite(C)
     _has_data = _valid.any(axis=0)
     _first_ok = np.argmax(_valid, axis=0)
-    # 实验技术信号（插件独有）：按需计算，未选中的不建矩阵。
-    _tech_keys = [k.strip() for k in str(a.tech or "").split(",") if k.strip() in _tech.SIGNAL_LABELS]
-    _tech_masks = _tech.compute(_tech_keys, C, H, L, A) if _tech_keys else {}
 
     # ★ 技术赔率因子（2026-12-02 新增，默认关闭）。
     #   动机：验证「(R1−现价)/(现价−S1) >= 1.5 才做」这条经验规则。
@@ -308,7 +321,9 @@ def main() -> int:
     # ★ 概念池筛选（作用于 concept_bull 与 code_concepts）
     _pool = a.concept_pool
     _keep = set(concept_bull)
-    if _pool == "ge50":
+    if _pool == "ge30":
+        _keep = {nm for nm in concept_bull if len(ths_mem.get(nm, ())) >= 30}
+    elif _pool == "ge50":
         _keep = {nm for nm in concept_bull if len(ths_mem.get(nm, ())) >= 50}
     elif _pool == "turn50":
         _amt = []
@@ -551,6 +566,27 @@ def main() -> int:
     _mkt_amt = {}
     for _d in days:
         _mkt_amt[_d] = sum(float(v.get("amount") or 0) for v in (mkt.get(_d) or {}).values()) / 1e5
+    _CAND_DUMP = []
+    _TAIL = {}
+    try:
+        import pickle as _pk
+        _tp = Path(r"E:/quant-dragon/data/minute/tail30_cache.pkl")
+        if _tp.exists():
+            _TAIL = _pk.loads(_tp.read_bytes())
+    except Exception:
+        _TAIL = {}
+    idx_day = {dd: _k for _k, dd in enumerate(days)}
+    # 情绪分（PIT，按信号日；默认读 lib/lab/sentiment_hist.json）
+    SENTI = {}
+    _sf = Path(a.senti_file) if a.senti_file else (Path(__file__).resolve().parent / "sentiment_hist.json")
+    try:
+        if _sf.exists():
+            SENTI = {str(r["date"]): int(r["score"]) for r in json.loads(_sf.read_text(encoding="utf-8"))["rows"]}
+    except Exception:
+        SENTI = {}
+    # 可选技术信号（同日 PIT 掩码）
+    _tech_keys = [k.strip() for k in str(a.tech or "").split(",") if k.strip() in _tech.SIGNAL_LABELS]
+    _tech_masks = _tech.compute(_tech_keys, C, H, L, A) if _tech_keys else {}
     pos = []
     trades = []
     eq = 1.0
@@ -567,8 +603,10 @@ def main() -> int:
             market_ok_entry = market_ok
         if a.market_ma28:
             market_ok = market_ok and np.isfinite(ima28[i]) and icl[i] > ima28[i]*(1 + a.market_buf)
+        _hot_day = a.senti_hot > 0 and SENTI.get(d, 0) >= a.senti_hot
         # 卖：大盘破 MA7 全清（T+1：当日买入的不能当日卖）
-        if a.market_gate != "all-off" and not market_ok and pos:
+        # 沸腾日可豁免（--senti-hot-hold-market）。
+        if a.market_gate != "all-off" and not market_ok and pos and not (a.senti_hot_hold_market and _hot_day):
             for p in pos:
                 if p.get("date") == d:
                     continue
@@ -601,7 +639,8 @@ def main() -> int:
             s = p["sector"]
             bad_stock = (np.isfinite(C[i, j]) and np.isfinite(ma7[i, j]) and C[i, j] < ma7[i, j]) or \
                         (np.isfinite(P[i, j]) and P[i, j] < 0 and np.isfinite(vma5[i, j]) and A[i, j] > 1.3*vma5[i, j])
-            if a.stop_loss > 0 and np.isfinite(C[i, j]) and C[i, j] < p["entry"]*(1 - a.stop_loss/100):
+            _stop_hit = a.stop_loss > 0 and np.isfinite(C[i, j]) and C[i, j] < p["entry"]*(1 - a.stop_loss/100)
+            if _stop_hit:
                 bad_stock = True
             if a.exit_ma56 and np.isfinite(ma56[i, j]) and np.isfinite(C[i, j]) and C[i, j] < ma56[i, j]:
                 bad_stock = True
@@ -614,12 +653,33 @@ def main() -> int:
                 _hi = np.nanmax(C[i-_n:i, j]) if i > _n else np.nan
                 if np.isfinite(_hi) and C[i, j] >= _hi * (1 - a.exit_resistance_buf/100.0):
                     bad_stock = True
+            # ★ 2026-12-03 卖点实验：均线周期 / 时间止损 / 止盈 / 移动止盈
+            if a.exit_ma != 7 and np.isfinite(C[i, j]):
+                _em = np.nanmean(C[i-a.exit_ma:i, j]) if i > a.exit_ma else np.nan
+                if np.isfinite(_em) and C[i, j] < _em:
+                    bad_stock = True
+            if a.max_hold > 0:
+                _hd = sum(1 for _x in days if p["date"] < _x <= d)
+                if _hd >= a.max_hold:
+                    bad_stock = True
+            if a.take_profit > 0 and np.isfinite(C[i, j]) and (C[i, j]/p["entry"] - 1)*100 >= a.take_profit:
+                bad_stock = True
+            if a.trail_give > 0 and np.isfinite(C[i, j]):
+                _ei = idx_day.get(p["date"], i)
+                _hk = [float(C[_t, j]) for _t in range(_ei, i+1) if np.isfinite(C[_t, j])]
+                if _hk and C[i, j] < max(_hk) * (1 - a.trail_give/100.0):
+                    bad_stock = True
             if a.exit_mode == "loose":
                 bad_sec = (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i] < -2.0)
             else:
                 bad_sec = ((s in sec_weak and sec_weak[s][i] >= 2)
                            or (s in sec_dump and bool(sec_dump[s][i]))
                            or (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i] < -2.5))
+            # 情绪联动：沸腾日收窄卖出条件（先不卖），止损始终保留。
+            if a.senti_hot_hold_sec and _hot_day:
+                bad_sec = False
+            if a.senti_hot_hold_stock and _hot_day and not _stop_hit:
+                bad_stock = False
             if bad_stock or bad_sec:
                 px = C[i, j] if np.isfinite(C[i, j]) else p["entry"]
                 ret = px/p["entry"] - 1 - COST
@@ -634,6 +694,9 @@ def main() -> int:
                 keep.append(p)
         pos = keep
         if len(pos) >= a.max_pos:
+            continue
+        # 情绪买点闸门：信号日温度分不够就不开新仓（放在卖出之后）。
+        if a.senti_buy_min > 0 and SENTI.get(d, 100) < a.senti_buy_min:
             continue
         # ★ 大盘量能约束（2026-12-02）：只挡**开仓**，卖出逻辑已在上面跑完。
         if a.market_amt_min_yi > 0 and not (
@@ -753,8 +816,22 @@ def main() -> int:
                         _n = 20 if a.breakout_mode == "high20" else 60
                         _hi = np.nanmax(C[i-_n:i, j]) if i > _n else np.nan
                         cross = np.isfinite(_hi) and C[i, j] > _hi and C[i-1, j] <= _hi
-                    if cross and a.pct_b < P[i, j] <= a.pct_max and A[i, j] > a.vol_b*vma5[i, j]:
+                    _vol_need = a.vol_b * (a.senti_hot_relax if (a.senti_hot_relax > 0 and _hot_day) else 1.0)
+                    if cross and a.pct_b < P[i, j] <= a.pct_max and A[i, j] > _vol_need*vma5[i, j]:
                         btype = "B"
+                    elif (a.second_entry_days > 0 and np.isfinite(ma28[i, j])
+                          and C[i, j] > ma7[i, j] and C[i, j] > ma28[i, j]
+                          and L[i, j] <= ma7[i, j]*1.01
+                          and A[i, j] > a.vol_b*vma5[i, j]
+                          and 0 < P[i, j] <= a.pct_b):
+                        for _k in range(1, a.second_entry_days + 1):
+                            _bk = i - _k
+                            if _bk < 1 or not (np.isfinite(ma7[_bk, j]) and np.isfinite(ma7[_bk-1, j])):
+                                continue
+                            if (C[_bk, j] > ma7[_bk, j] and C[_bk-1, j] <= ma7[_bk-1, j]
+                                    and P[_bk, j] > a.pct_b):
+                                btype = "B"
+                                break
                     elif cross and A[i, j] > 1.0*vma5[i, j]:
                         btype = "C"
                     elif (C[i, j] <= ma7[i, j] and C[i, j] > ma7[i, j]*0.97
@@ -787,7 +864,6 @@ def main() -> int:
                 rel5 = (_st5 - _sr5) if (np.isfinite(_st5) and np.isfinite(_sr5)) else np.nan
                 if gain_since_low < 0:
                     continue
-                # 实验技术信号：全部满足才进入候选（AND）。
                 if _tech_keys and not all(_tech_masks[k][i, j] for k in _tech_keys):
                     continue
                 # ★ 技术赔率（PIT）：上方空间 / 下方空间
@@ -841,8 +917,43 @@ def main() -> int:
                     _sf = sec_share_chg5.get(s, np.full(n_d, np.nan))[i]
                     if not np.isfinite(_sf) or _sf * 100 < a.min_share_chg:
                         continue
+                if a.require_leader_limit and cs:
+                    _lim = False
+                    for _x in cs:
+                        _jx = ci.get(_x)
+                        if _jx is None or _x == c:
+                            continue
+                        _px = P[i, _jx] if _jx is not None else np.nan
+                        if np.isfinite(_px) and _px >= 9.5:
+                            _lim = True
+                            break
+                    if not _lim:
+                        continue
+                if _TAIL is not None and a.tail30_max >= 0:
+                    _tv = _TAIL.get(f"{d}_{c}")
+                    if _tv is not None and _tv > a.tail30_max:
+                        continue
                 score = gain_since_low
-                if a.rank == "conc":
+                if a.rank == "insec":
+                    # 2026-12-03：板块内「当日涨幅最强」优先（板块第一键不变）
+                    _pr = float(P[i, j]) if np.isfinite(P[i, j]) else -9.0
+                    _sv2 = sec_strength.get(s, np.full(n_d, np.nan))[i]
+                    _sv2 = float(_sv2) if np.isfinite(_sv2) else -9.0
+                    _key = (_sv2, -_pr, gain_since_low)
+                elif a.role != "none":
+                    _mvj = (MV.get(d) or {}).get(c)
+                    _sv = sec_strength.get(s, np.full(n_d, np.nan))[i]
+                    _sv = float(_sv) if np.isfinite(_sv) else -9.0
+                    if a.role == "leader":
+                        _rk = -float(A[i, j] or 0)
+                    elif a.role == "elastic":
+                        _rk = float(_mvj) if _mvj else 1e9
+                    else:
+                        _mvlist = sorted(float(x) for x in ((MV.get(d) or {}).get(y) for y in cs) if x)
+                        _med = _mvlist[len(_mvlist)//2] if _mvlist else 0.0
+                        _rk = abs(float(_mvj) - _med) if _mvj else 1e9
+                    _key = (_sv, _rk, gain_since_low)
+                elif a.rank == "conc":
                     _key = (_bull_n, gain_since_low)
                 elif a.rank == "resonance":
                     _key = (_n_strong, _bull_n, gain_since_low)
@@ -866,9 +977,13 @@ def main() -> int:
                     _key = (float(_sv) if np.isfinite(_sv) else -9.0, gain_since_low)
                 else:
                     _key = (gain_since_low, _bull_n)
+                if a.dump_cands:
+                    _CAND_DUMP.append((d, c))
                 if best is None or _key > best[0]:
                     best = (_key, c, s, btype, _bull_n, _rr)
         if best:
+            if a.dump_cands:
+                _CAND_DUMP.append((d, best[1]))
             _keyv, c, s, btype, _bn, _rrbest = best
             if a.min_rr > 0 and a.rr_veto == "order":
                 if (not np.isfinite(_rrbest)) or _rrbest < a.min_rr:
@@ -910,7 +1025,6 @@ def main() -> int:
     bh = float(icl[-1]/icl[30] - 1)
     res = {"universe": {"exclude_prefix": list(_excl),
                         "st_pit": ST_PIT,
-                        "tech": list(_tech_keys),
                         "min_list_days": int(a.min_list_days),
                         "market_amt_min_yi": float(a.market_amt_min_yi),
                         "market_ma": int(a.market_ma),
@@ -948,6 +1062,9 @@ def main() -> int:
     out_path.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(res, ensure_ascii=False, indent=1))
     print(f"\n[backtest] → {out_path}", file=sys.stderr)
+    if a.dump_cands:
+        Path(a.dump_cands).write_text(json.dumps(_CAND_DUMP, ensure_ascii=False), encoding="utf-8")
+        print(f"[dump] 候选对 {len(_CAND_DUMP)} 个 → {a.dump_cands}")
     return 0
 
 
