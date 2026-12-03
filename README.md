@@ -230,8 +230,8 @@ python scripts/gen_scripts_index.py --check   # 脚本索引一致性
 | 市值/换手 | `data/alt/basic_*.pkl` | 2022-01-04 ~ 最新 | ~520 MB | 每日 |
 | 集合竞价 | `data/auction/auction_o.pkl` | 1190 个交易日 | ~552 MB | 每日 |
 | 涨停池 | `data/limit/limit_list.pkl` | 1191 天（含首封时间/开板次数/连板数） | 7.1 MB | 每日 |
-| **分钟数据** | `data/minute/by_stock/<code>.parquet` | 近 1 年（逐股票） | 备份中 | 一次性补齐 |
-| **复权因子** | `data/adj/adj_factor.pkl` | 2022-01-04 ~ 最新 | 备份中 | 每日 |
+| **分钟数据** | `data/minute/by_stock/<code>.parquet` | **2025-12-03 ~ 2026-12-03**（3051 只，逐股票） | **3352 MB** | 已一次性补齐 |
+| **复权因子** | `data/adj/adj_factor.pkl` | **2022-01-04 ~ 2026-12-03**（5588 只） | **126 MB** | 每日 |
 | 尾盘30分钟特征 | `data/minute/tail30_cache.pkl` | 全部历史候选对 | <1 MB | 选股时自动补 |
 
 **备份脚本**：`backfill_minutes.py`（分钟）、`backfill_limit_list.py`（涨停）、
