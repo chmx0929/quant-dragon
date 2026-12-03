@@ -108,13 +108,28 @@ def main() -> int:
             _SENT_SERIES = pickle.loads(_sp.read_bytes())
     except Exception:  # noqa: BLE001
         _SENT_SERIES = {}
-    _sent_day = __import__('datetime').datetime.now().strftime('%Y%m%d') if _live_ok else d
-    _sent_now = _SENT_SERIES.get(str(_sent_day))
+    _sent_now = None
+    _sent_src = ""
+    try:
+        _ip = ROOT / "reports" / "sentiment_intraday.json"
+        if _live_ok and _ip.exists():
+            _ij = json.loads(_ip.read_text(encoding="utf-8"))
+            _age = (__import__("datetime").datetime.now()
+                    - __import__("datetime").datetime.strptime(_ij["ts"], "%Y-%m-%d %H:%M:%S")).total_seconds()
+            if _ij.get("date") == __import__("datetime").datetime.now().strftime("%Y%m%d") and _age <= 1800:
+                _sent_now = int(_ij["score"]); _sent_src = "盘中实时"
+    except Exception as _e:  # noqa: BLE001
+        print(f"[warn] 盘中情绪读取失败：{_e}", file=sys.stderr)
+    if _sent_now is None:
+        # 回退：前一交易日收盘分（PIT，无前视）
+        _prev = days[i - 1] if i >= 1 else None
+        if _prev is not None:
+            _sent_now = _SENT_SERIES.get(str(_prev)); _sent_src = "前一日收盘"
     _hold_lock = (_sent_now is not None
                   and _sent_now > int(getattr(V7, "SENT_HOLD_MAX", 999))
                   and float(getattr(V7, "SENT_HOLD_MAX", 80)) >= 0)
     if _hold_lock:
-        print(f"[情绪] 当前温度分 {_sent_now} > {V7.SENT_HOLD_MAX} ⇒ 今日**暂缓卖出**"
+        print(f"[情绪] ({_sent_src}) 温度分 {_sent_now} > {V7.SENT_HOLD_MAX} ⇒ 今日**暂缓卖出**"
               f"（强势日持有，次日再看）")
     sells = []
     _t1_skip = 0
