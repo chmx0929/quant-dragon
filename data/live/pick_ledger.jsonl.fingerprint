@@ -1,11 +1,11 @@
 {
   "label": "pick_ledger",
   "artifact": "pick_ledger.jsonl",
-  "sha1": "b88c3b4ea4e9f90827ab6261d479927fdc23d0b9",
-  "bytes": 50744,
-  "written_at": "2026-11-02T21:41:10",
+  "sha1": "3c32090a368cc527f3e5602ba84e10f6c0f82fe4",
+  "bytes": 87704,
+  "written_at": "2026-11-27T22:28:29",
   "first_written_at": "2026-10-22T17:19:02",
-  "restatements": 15,
+  "restatements": 32,
   "extra": {
     "facts": {
       "20261015|002376.SZ": {
@@ -34,6 +34,33 @@
         "ret": 0.21259,
         "fill_px": 5.88,
         "fill_date": "20261026"
+      },
+      "20261019|601188.SH": {
+        "status": "closed",
+        "exit_date": "20261104",
+        "exit_px": 3.88,
+        "reason": "止盈",
+        "ret": 0.25974,
+        "fill_px": 3.08,
+        "fill_date": "20261020"
+      },
+      "20261014|001283.SZ": {
+        "status": "closed",
+        "exit_date": "20261111",
+        "exit_px": 60.93,
+        "reason": "止盈",
+        "ret": 0.25242,
+        "fill_px": 48.65,
+        "fill_date": "20261015"
+      },
+      "20261105|600853.SH": {
+        "status": "closed",
+        "exit_date": "20261113",
+        "exit_px": 4.61,
+        "reason": "止盈",
+        "ret": 0.34012,
+        "fill_px": 3.44,
+        "fill_date": "20261106"
       }
     }
   }

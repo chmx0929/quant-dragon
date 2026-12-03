@@ -1,0 +1,4503 @@
+{
+  "date": "20261110",
+  "generated_at": "2026-11-11T08:20:27",
+  "themes": {
+    "养老概念": {
+      "stage": "early",
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "position_hint": 1.0,
+      "confidence": 0.55,
+      "evidence": [
+        "涨停家数 2→4（环比 100%）但高度仅1板，属「重启/初期」——有扩散无高度，最宜布局",
+        "⚠ 近5日量能仅为前20日的0.93x，未见明显放量",
+        "涨停家数环比增加（2→4）"
+      ],
+      "metrics": {
+        "close": 2002.6,
+        "ma20": 1990.68,
+        "above_ma20": true,
+        "vol_ratio_5v20": 0.93,
+        "limit_count": 4,
+        "max_boards": 1,
+        "first_boards": 4,
+        "broken": 2,
+        "broken_ratio": 0.333,
+        "prev_limit_count": 2,
+        "prev_max_boards": 1,
+        "bars": 59
+      },
+      "picks": [
+        {
+          "theme": "养老概念",
+          "theme_stage": "发酵期",
+          "route": "低吸(未涨停放量)",
+          "ts_code": "600683.SH",
+          "name": "京投发展",
+          "candidate_score": 4.6,
+          "candidate_reason": "温和放量1.4x、温和上涨、换手健康、站上MA20",
+          "last_close": 7.76,
+          "buy_low": 7.21,
+          "buy_high": 7.64,
+          "stop_loss": 1.6,
+          "take_profit_1": 10.34,
+          "take_profit_2": 11.79,
+          "rr_ratio": 0.5,
+          "feasible": false,
+          "entry_trigger": "① 回踩 7.21~7.64 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 8.23 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 7.21 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 10.34 全部清仓；② 跌破 1.6 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（11.79 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "不建议进场：止损距离 78.5% 超过 75% 风险预算",
+          "atr_pct": 6.25,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 3.74,
+            "is_limit_up": false,
+            "risk_pct": 78.45,
+            "reward_pct": 39.26,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 3.74,
+            "amount_yi": 2.22,
+            "amount20_yi": 1.0932,
+            "circ_mv_yi": 57.5,
+            "turnover": 3.89,
+            "vol_ratio": 1.4,
+            "ma20": 7.59,
+            "dist_ma20_pct": 2.23,
+            "close": 7.76,
+            "vol20": 0.03753,
+            "bias20": 0.02233
+          },
+          "vol_ratio": 1.4,
+          "notes": [
+            "买点锚定于最强近端支撑：前低 @ 7.4",
+            "结构参考位「买区下沿-1ATR」= 6.72（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：10.34（6.0×ATR）**一次性清仓**；第二目标 11.79（9.0×ATR）仅作参考"
+          ],
+          "sel_rank": 0,
+          "selection": "small",
+          "theme_source": "消息",
+          "confirm_route": "消息-强信号",
+          "news_strong": 4
+        },
+        {
+          "theme": "养老概念/光学光电",
+          "theme_stage": "发酵期",
+          "route": "低吸(未涨停放量)",
+          "ts_code": "000541.SZ",
+          "name": "佛山照明",
+          "candidate_score": 5.7,
+          "candidate_reason": "显著放量3.1x、已有涨幅(次日需谨慎)、换手健康、站上MA20",
+          "last_close": 5.37,
+          "buy_low": 5.07,
+          "buy_high": 5.21,
+          "stop_loss": 3.22,
+          "take_profit_1": 6.1,
+          "take_profit_2": 6.58,
+          "rr_ratio": 0.5,
+          "feasible": true,
+          "entry_trigger": "① 回踩 5.07~5.21 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 5.48 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 5.07 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 6.1 全部清仓；② 跌破 3.22 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（6.58 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "可下单：买区 5.07~5.21，止损 3.22（风险 37.4%），止盈 6.1（+18.7%）",
+          "atr_pct": 2.99,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 5.5,
+            "is_limit_up": false,
+            "risk_pct": 37.35,
+            "reward_pct": 18.68,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 5.5,
+            "amount_yi": 2.64,
+            "amount20_yi": 0.6917,
+            "circ_mv_yi": 66.1,
+            "turnover": 3.96,
+            "vol_ratio": 3.1,
+            "ma20": 5.04,
+            "dist_ma20_pct": 6.59,
+            "close": 5.37,
+            "vol20": 0.01937,
+            "bias20": 0.0659
+          },
+          "vol_ratio": 3.1,
+          "notes": [
+            "买点锚定于最强近端支撑：MA5 @ 5.13",
+            "结构参考位「MA20失守」= 4.99（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：6.1（6.0×ATR）**一次性清仓**；第二目标 6.58（9.0×ATR）仅作参考"
+          ],
+          "sel_rank": 1,
+          "selection": "small",
+          "theme_source": "消息",
+          "confirm_route": "消息-强信号",
+          "news_strong": 4,
+          "unbacked_route": false
+        },
+        {
+          "theme": "养老概念",
+          "theme_stage": "发酵期",
+          "route": "低吸(未涨停放量)",
+          "ts_code": "603990.SH",
+          "name": "麦迪科技",
+          "candidate_score": 5.1,
+          "candidate_reason": "温和放量1.2x、温和上涨、换手健康、站上MA20",
+          "last_close": 23.56,
+          "buy_low": 22.04,
+          "buy_high": 23.11,
+          "stop_loss": 8.32,
+          "take_profit_1": 29.7,
+          "take_profit_2": 33.27,
+          "rr_ratio": 0.5,
+          "feasible": true,
+          "entry_trigger": "① 回踩 22.04~23.11 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 23.6 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 22.04 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 29.7 全部清仓；② 跌破 8.32 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（33.27 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "可下单：买区 22.04~23.11，止损 8.32（风险 63.1%），止盈 29.7（+31.6%）",
+          "atr_pct": 5.04,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 3.29,
+            "is_limit_up": false,
+            "risk_pct": 63.15,
+            "reward_pct": 31.56,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 3.29,
+            "amount_yi": 6.53,
+            "amount20_yi": 3.8695,
+            "circ_mv_yi": 71.9,
+            "turnover": 9.12,
+            "vol_ratio": 1.2,
+            "ma20": 20.1,
+            "dist_ma20_pct": 17.2,
+            "close": 23.56,
+            "vol20": 0.03797,
+            "bias20": 0.17196
+          },
+          "vol_ratio": 1.2,
+          "notes": [
+            "买点锚定于最强近端支撑：缺口下沿 @ 22.52",
+            "结构参考位「买区下沿-1ATR」= 20.85（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：29.7（6.0×ATR）**一次性清仓**；第二目标 33.27（9.0×ATR）仅作参考"
+          ],
+          "sel_rank": 2,
+          "selection": "small",
+          "theme_source": "消息",
+          "confirm_route": "消息-强信号",
+          "news_strong": 4,
+          "unbacked_route": false
+        },
+        {
+          "theme": "养老概念",
+          "theme_stage": "发酵期",
+          "route": "强势股(含涨停身位)",
+          "ts_code": "000156.SZ",
+          "name": "华数传媒",
+          "candidate_score": 3.7,
+          "candidate_reason": "温和上涨、换手健康、站上MA20(趋势未破)",
+          "last_close": 7.92,
+          "buy_low": 7.29,
+          "buy_high": 7.47,
+          "stop_loss": 2.77,
+          "take_profit_1": 9.69,
+          "take_profit_2": 10.84,
+          "rr_ratio": 0.5,
+          "feasible": false,
+          "entry_trigger": "① 回踩 7.29~7.47 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 8.26 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 7.29 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 9.69 全部清仓；② 跌破 2.77 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（10.84 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "可下单：买区 7.29~7.47，止损 2.77（风险 62.5%），止盈 9.69（+31.3%）",
+          "atr_pct": 4.85,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 2.86,
+            "is_limit_up": false,
+            "risk_pct": 62.47,
+            "reward_pct": 31.3,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 2.86,
+            "amount_yi": 3.06,
+            "circ_mv_yi": 134.6,
+            "turnover": 2.28,
+            "ma20": 7.46,
+            "above_ma20": true,
+            "boards": 0
+          },
+          "vol_ratio": null,
+          "notes": [
+            "买点锚定于最强近端支撑：缺口下沿 @ 7.28",
+            "结构参考位「买区下沿-1ATR」= 6.91（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：9.69（6.0×ATR）**一次性清仓**；第二目标 10.84（9.0×ATR）仅作参考",
+            "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+          ],
+          "sel_rank": null,
+          "selection": null,
+          "buy_blocked_reason": "强势股路径未通过方向验证",
+          "theme_source": "消息",
+          "confirm_route": "消息-强信号",
+          "news_strong": 4
+        },
+        {
+          "theme": "养老概念",
+          "theme_stage": "发酵期",
+          "route": "强势股(含涨停身位)",
+          "ts_code": "000716.SZ",
+          "name": "黑芝麻",
+          "candidate_score": 3.7,
+          "candidate_reason": "温和上涨、换手健康、站上MA20(趋势未破)",
+          "last_close": 5.42,
+          "buy_low": 5.15,
+          "buy_high": 5.35,
+          "stop_loss": 2.5,
+          "take_profit_1": 6.63,
+          "take_profit_2": 7.31,
+          "rr_ratio": 0.5,
+          "feasible": false,
+          "entry_trigger": "① 回踩 5.15~5.35 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 5.76 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 5.15 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 6.63 全部清仓；② 跌破 2.5 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（7.31 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "可下单：买区 5.15~5.35，止损 2.5（风险 52.4%），止盈 6.63（+26.3%）",
+          "atr_pct": 4.23,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 3.44,
+            "is_limit_up": false,
+            "risk_pct": 52.38,
+            "reward_pct": 26.29,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 3.44,
+            "amount_yi": 2.66,
+            "circ_mv_yi": 40.0,
+            "turnover": 6.71,
+            "ma20": 5.02,
+            "above_ma20": true,
+            "boards": 0
+          },
+          "vol_ratio": null,
+          "notes": [
+            "买点锚定于最强近端支撑：缺口下沿 @ 5.24",
+            "结构参考位「MA20失守」= 4.97（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：6.63（6.0×ATR）**一次性清仓**；第二目标 7.31（9.0×ATR）仅作参考",
+            "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+          ],
+          "sel_rank": null,
+          "selection": null,
+          "buy_blocked_reason": "强势股路径未通过方向验证",
+          "theme_source": "消息",
+          "confirm_route": "消息-强信号",
+          "news_strong": 4
+        },
+        {
+          "theme": "养老概念",
+          "theme_stage": "发酵期",
+          "route": "强势股(含涨停身位)",
+          "ts_code": "002579.SZ",
+          "name": "中京电子",
+          "candidate_score": 2.4,
+          "candidate_reason": "横盘待启动、换手健康、⚠MA20下方",
+          "last_close": 12.41,
+          "buy_low": 11.42,
+          "buy_high": 12.32,
+          "stop_loss": 0.01,
+          "take_profit_1": 18.11,
+          "take_profit_2": 21.23,
+          "rr_ratio": 0.53,
+          "feasible": false,
+          "entry_trigger": "① 回踩 11.42~12.32 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 15.0 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 11.42 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 18.11 全部清仓；② 跌破 0.01 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（21.23 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "不建议进场：止损距离 99.9% 超过 75% 风险预算",
+          "atr_pct": 8.38,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 1.14,
+            "is_limit_up": false,
+            "risk_pct": 99.92,
+            "reward_pct": 52.57,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 1.14,
+            "amount_yi": 6.14,
+            "circ_mv_yi": 72.4,
+            "turnover": 8.49,
+            "ma20": 13.44,
+            "above_ma20": false,
+            "boards": 0
+          },
+          "vol_ratio": null,
+          "notes": [
+            "买点锚定于最强近端支撑：缺口下沿 @ 11.8",
+            "结构参考位「最近前低」= 11.01（跌破视为题材逻辑走坏，减仓参考）",
+            "⚠ 12×ATR 止损位为 -0.61（≤0，ATR 过大）⇒ 按 0.01 截断；该股风险预算必然超限，属「波动太大不适合低吸」而非「风险率算错」",
+            "止盈按 ATR：18.11（6.0×ATR）**一次性清仓**；第二目标 21.23（9.0×ATR）仅作参考",
+            "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+          ],
+          "sel_rank": null,
+          "selection": null,
+          "buy_blocked_reason": "强势股路径未通过方向验证",
+          "theme_source": "消息",
+          "confirm_route": "消息-强信号",
+          "news_strong": 4
+        }
+      ],
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_count": 4,
+      "news_strong": 4,
+      "news_tools": [
+        "超长期特别国债",
+        "特别国债",
+        "补贴",
+        "税收优惠"
+      ],
+      "news_by_label": {
+        "养老": [
+          "【国家发展改革委：140亿元中央预算内投资投向养老托育设施】11月10日，国家发",
+          "【国家发展改革委：进一步完善养老普惠机构认定办法和价格形成机制】11月10日，国"
+        ]
+      },
+      "news_samples": [
+        "【国家发展改革委：140亿元中央预算内投资投向养老托育设施】11月10日，国家发",
+        "【国家发展改革委：进一步完善养老普惠机构认定办法和价格形成机制】11月10日，国"
+      ],
+      "ths_code": "885522.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": true,
+      "note": "✔ 政策题材 + 涨停确认（当日 4 家），走「消息 + 量价双确认」路径"
+    },
+    "辅助生殖": {
+      "stage": "recession",
+      "stage_cn": "退潮期",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.55,
+      "evidence": [
+        "题材连续无涨停（今日0 / 前日0），处于退潮或未启动",
+        "⚠ 近5日量能仅为前20日的0.87x，未见明显放量"
+      ],
+      "metrics": {
+        "close": 1205.96,
+        "ma20": 1191.38,
+        "above_ma20": true,
+        "vol_ratio_5v20": 0.87,
+        "limit_count": 0,
+        "max_boards": 0,
+        "first_boards": 0,
+        "broken": 0,
+        "broken_ratio": 0.0,
+        "prev_limit_count": 0,
+        "prev_max_boards": 0,
+        "bars": 59
+      },
+      "picks": [],
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_count": 2,
+      "news_strong": 2,
+      "news_tools": [
+        "超长期特别国债",
+        "特别国债",
+        "补贴",
+        "税收优惠"
+      ],
+      "news_by_label": {
+        "生育": [
+          "【国家发展改革委：140亿元中央预算内投资投向养老托育设施】11月10日，国家发",
+          "【国家发展改革委：进一步完善养老普惠机构认定办法和价格形成机制】11月10日，国"
+        ]
+      },
+      "news_samples": [
+        "【国家发展改革委：140亿元中央预算内投资投向养老托育设施】11月10日，国家发",
+        "【国家发展改革委：进一步完善养老普惠机构认定办法和价格形成机制】11月10日，国"
+      ],
+      "ths_code": "885909.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": true,
+      "note": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    "证券": {
+      "stage": "recession",
+      "stage_cn": "退潮期",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.4,
+      "evidence": [
+        "题材连续无涨停（今日0 / 前日0），处于退潮或未启动",
+        "⚠ 板块指数位于 MA20 下方，趋势未确认",
+        "⚠ 近5日量能仅为前20日的0.91x，未见明显放量"
+      ],
+      "metrics": {
+        "close": 1344.81,
+        "ma20": 1365.63,
+        "above_ma20": false,
+        "vol_ratio_5v20": 0.91,
+        "limit_count": 0,
+        "max_boards": 0,
+        "first_boards": 0,
+        "broken": 0,
+        "broken_ratio": 0.0,
+        "prev_limit_count": 0,
+        "prev_max_boards": 0,
+        "bars": 59
+      },
+      "picks": [],
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_count": 7,
+      "news_strong": 3,
+      "news_tools": [
+        "再贷款"
+      ],
+      "news_by_label": {
+        "资本市场": [
+          "【中信建投完成第三批“互换便利”业务首批股票买入】11月9日，记者获悉，中信建投",
+          "【华泰证券完成第三批SFISF项下质押式回购融资和股票买入操作】华泰证券第三批“",
+          "【国信证券完成第三批互换便利股票买入操作】记者获悉，11月9日，国信证券顺利完成"
+        ]
+      },
+      "news_samples": [
+        "【政策稳市与估值低位共振，沪深300ETF华泰柏瑞（510300）备受资金关注，"
+      ],
+      "ths_code": "881157.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": true,
+      "note": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    "家用电器": {
+      "stage": "early",
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "position_hint": 1.0,
+      "confidence": 0.7,
+      "evidence": [
+        "涨停家数 2→7（环比 250%）但高度仅3板，属「重启/初期」——有扩散无高度，最宜布局",
+        "涨停家数环比增加（2→7）"
+      ],
+      "metrics": {
+        "close": 3709.18,
+        "ma20": 3646.15,
+        "above_ma20": true,
+        "vol_ratio_5v20": 1.16,
+        "limit_count": 7,
+        "max_boards": 3,
+        "first_boards": 5,
+        "broken": 1,
+        "broken_ratio": 0.125,
+        "prev_limit_count": 2,
+        "prev_max_boards": 2,
+        "bars": 59
+      },
+      "picks": [
+        {
+          "theme": "家用电器",
+          "theme_stage": "发酵期",
+          "route": "低吸(未涨停放量)",
+          "ts_code": "002403.SZ",
+          "name": "爱仕达",
+          "candidate_score": 5.4,
+          "candidate_reason": "温和放量1.3x、尚未拉升(空间足)、换手健康、站上MA20",
+          "last_close": 11.26,
+          "buy_low": 10.47,
+          "buy_high": 11.15,
+          "stop_loss": 1.76,
+          "take_profit_1": 15.33,
+          "take_profit_2": 17.6,
+          "rr_ratio": 0.5,
+          "feasible": false,
+          "entry_trigger": "① 回踩 10.47~11.15 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 11.55 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 10.47 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 15.33 全部清仓；② 跌破 1.76 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（17.6 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "不建议进场：止损距离 83.7% 超过 75% 风险预算",
+          "atr_pct": 6.7,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 2.74,
+            "is_limit_up": false,
+            "risk_pct": 83.72,
+            "reward_pct": 41.81,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 2.74,
+            "amount_yi": 3.07,
+            "amount20_yi": 2.5467,
+            "circ_mv_yi": 33.5,
+            "turnover": 9.24,
+            "vol_ratio": 1.33,
+            "ma20": 10.62,
+            "dist_ma20_pct": 6.01,
+            "close": 11.26,
+            "vol20": 0.0399,
+            "bias20": 0.06006
+          },
+          "vol_ratio": 1.33,
+          "notes": [
+            "买点锚定于最强近端支撑：缺口下沿 @ 10.77",
+            "结构参考位「买区下沿-1ATR」= 9.72（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：15.33（6.0×ATR）**一次性清仓**；第二目标 17.6（9.0×ATR）仅作参考"
+          ],
+          "sel_rank": 0,
+          "selection": "small",
+          "theme_source": "消息",
+          "confirm_route": "消息-强信号",
+          "news_strong": 1
+        },
+        {
+          "theme": "家用电器/消费电子",
+          "theme_stage": "发酵期",
+          "route": "低吸(未涨停放量)",
+          "ts_code": "002681.SZ",
+          "name": "奋达科技",
+          "candidate_score": 5.6,
+          "candidate_reason": "放量1.7x、温和上涨、换手健康、站上MA20",
+          "last_close": 4.64,
+          "buy_low": 4.41,
+          "buy_high": 4.59,
+          "stop_loss": 2.21,
+          "take_profit_1": 5.65,
+          "take_profit_2": 6.22,
+          "rr_ratio": 0.5,
+          "feasible": true,
+          "entry_trigger": "① 回踩 4.41~4.59 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 4.82 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 4.41 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 5.65 全部清仓；② 跌破 2.21 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（6.22 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "可下单：买区 4.41~4.59，止损 2.21（风险 50.9%），止盈 5.65（+25.6%）",
+          "atr_pct": 4.12,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 3.57,
+            "is_limit_up": false,
+            "risk_pct": 50.89,
+            "reward_pct": 25.56,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 3.57,
+            "amount_yi": 2.84,
+            "amount20_yi": 1.6147,
+            "circ_mv_yi": 72.9,
+            "turnover": 3.92,
+            "vol_ratio": 1.72,
+            "ma20": 4.31,
+            "dist_ma20_pct": 7.54,
+            "close": 4.64,
+            "vol20": 0.03018,
+            "bias20": 0.07544
+          },
+          "vol_ratio": 1.72,
+          "notes": [
+            "买点锚定于最强近端支撑：前低 @ 4.49",
+            "结构参考位「MA20失守」= 4.27（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：5.65（6.0×ATR）**一次性清仓**；第二目标 6.22（9.0×ATR）仅作参考"
+          ],
+          "sel_rank": 1,
+          "selection": "small",
+          "theme_source": "消息",
+          "confirm_route": "消息-强信号",
+          "news_strong": 1,
+          "unbacked_route": false
+        },
+        {
+          "theme": "家用电器",
+          "theme_stage": "发酵期",
+          "route": "低吸(未涨停放量)",
+          "ts_code": "603657.SH",
+          "name": "春光科技",
+          "candidate_score": 5.8,
+          "candidate_reason": "放量1.9x、尚未拉升(空间足)、站上MA20",
+          "last_close": 34.54,
+          "buy_low": 31.78,
+          "buy_high": 32.92,
+          "stop_loss": 0.01,
+          "take_profit_1": 50.76,
+          "take_profit_2": 59.96,
+          "rr_ratio": 0.57,
+          "feasible": false,
+          "entry_trigger": "① 回踩 31.78~32.92 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 35.84 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 31.78 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 50.76 全部清仓；② 跌破 0.01 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（59.96 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "不建议进场：止损距离 100.0% 超过 75% 风险预算",
+          "atr_pct": 8.88,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 2.86,
+            "is_limit_up": false,
+            "risk_pct": 99.97,
+            "reward_pct": 56.91,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 2.86,
+            "amount_yi": 4.98,
+            "amount20_yi": 2.2128,
+            "circ_mv_yi": 46.7,
+            "turnover": 10.77,
+            "vol_ratio": 1.88,
+            "ma20": 30.34,
+            "dist_ma20_pct": 13.85,
+            "close": 34.54,
+            "vol20": 0.06859,
+            "bias20": 0.13852
+          },
+          "vol_ratio": 1.88,
+          "notes": [
+            "买点锚定于最强近端支撑：缺口下沿 @ 31.39",
+            "结构参考位「MA20失守」= 30.03（跌破视为题材逻辑走坏，减仓参考）",
+            "⚠ 12×ATR 止损位为 -4.46（≤0，ATR 过大）⇒ 按 0.01 截断；该股风险预算必然超限，属「波动太大不适合低吸」而非「风险率算错」",
+            "止盈按 ATR：50.76（6.0×ATR）**一次性清仓**；第二目标 59.96（9.0×ATR）仅作参考"
+          ],
+          "sel_rank": 2,
+          "selection": "small",
+          "theme_source": "消息",
+          "confirm_route": "消息-强信号",
+          "news_strong": 1
+        },
+        {
+          "theme": "家用电器",
+          "theme_stage": "发酵期",
+          "route": "强势股(含涨停身位)",
+          "ts_code": "002045.SZ",
+          "name": "国光电器",
+          "candidate_score": 4.8,
+          "candidate_reason": "首板(身位靠前)、站上MA20(趋势未破)",
+          "last_close": 11.41,
+          "buy_low": 11.52,
+          "buy_high": 11.87,
+          "stop_loss": 10.1,
+          "take_profit_1": 13.32,
+          "take_profit_2": 20,
+          "rr_ratio": 1.02,
+          "feasible": false,
+          "entry_trigger": "① 【半路买入】次日高开 1%~4% 且分时不破均价线 → 介入，买区 11.52~11.87；② 【回踩买入】次日回踩涨停板低位 10.15 附近不破 → 低吸；③ 【放弃】次日一字板或高开 >7% 则放弃（追高风险大）",
+          "exit_trigger": "① 触及 13.32 全部清仓；② 跌破 10.1 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（20 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "可下单：买区 11.52~11.87，止损 10.1（风险 13.6%），止盈 13.32（+13.9%）",
+          "atr_pct": 5.69,
+          "is_limit_up": true,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 10.03,
+            "is_limit_up": true,
+            "risk_pct": 13.64,
+            "reward_pct": 13.89,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 10.03,
+            "amount_yi": 9.78,
+            "circ_mv_yi": 64.1,
+            "turnover": 16.08,
+            "ma20": 9.0,
+            "above_ma20": true,
+            "boards": 1
+          },
+          "vol_ratio": null,
+          "notes": [
+            "★ 该股当日涨停（+10.0%）：买点设在次日溢价区 11.52~11.87，止损设在涨停板最低价 10.15 下方（打板战的固有成本）",
+            "止盈按 ATR：13.32（2.5×ATR）**一次性清仓**；第二目标 20（6.0×ATR）仅作参考",
+            "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+          ],
+          "sel_rank": null,
+          "selection": null,
+          "buy_blocked_reason": "强势股路径未通过方向验证",
+          "theme_source": "消息",
+          "confirm_route": "消息-强信号",
+          "news_strong": 1
+        },
+        {
+          "theme": "家用电器",
+          "theme_stage": "发酵期",
+          "route": "强势股(含涨停身位)",
+          "ts_code": "002841.SZ",
+          "name": "视源股份",
+          "candidate_score": 2.0,
+          "candidate_reason": "横盘待启动、站上MA20(趋势未破)",
+          "last_close": 42.91,
+          "buy_low": 39.48,
+          "buy_high": 41.42,
+          "stop_loss": 14.12,
+          "take_profit_1": 53.62,
+          "take_profit_2": 60.2,
+          "rr_ratio": 0.5,
+          "feasible": false,
+          "entry_trigger": "① 回踩 39.48~41.42 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 43.97 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 39.48 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 53.62 全部清仓；② 跌破 14.12 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（60.2 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "可下单：买区 39.48~41.42，止损 14.12（风险 65.1%），止盈 53.62（+32.6%）",
+          "atr_pct": 5.11,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 1.32,
+            "is_limit_up": false,
+            "risk_pct": 65.09,
+            "reward_pct": 32.56,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 1.32,
+            "amount_yi": 3.45,
+            "circ_mv_yi": 223.7,
+            "turnover": 1.54,
+            "ma20": 42.55,
+            "above_ma20": true,
+            "boards": 0
+          },
+          "vol_ratio": null,
+          "notes": [
+            "买点锚定于最强近端支撑：缺口下沿 @ 40.32",
+            "结构参考位「最近前低」= 39.92（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：53.62（6.0×ATR）**一次性清仓**；第二目标 60.2（9.0×ATR）仅作参考",
+            "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+          ],
+          "sel_rank": null,
+          "selection": null,
+          "buy_blocked_reason": "强势股路径未通过方向验证",
+          "theme_source": "消息",
+          "confirm_route": "消息-强信号",
+          "news_strong": 1
+        },
+        {
+          "theme": "家用电器",
+          "theme_stage": "发酵期",
+          "route": "强势股(含涨停身位)",
+          "ts_code": "603601.SH",
+          "name": "再升科技",
+          "candidate_score": 4.9,
+          "candidate_reason": "温和上涨、成交>10亿、换手健康、站上MA20(趋势未破)",
+          "last_close": 8.5,
+          "buy_low": 7.86,
+          "buy_high": 8.36,
+          "stop_loss": 1.51,
+          "take_profit_1": 11.41,
+          "take_profit_2": 13.06,
+          "rr_ratio": 0.5,
+          "feasible": false,
+          "entry_trigger": "① 回踩 7.86~8.36 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 8.52 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 7.86 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 11.41 全部清仓；② 跌破 1.51 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（13.06 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "不建议进场：止损距离 81.4% 超过 75% 风险预算",
+          "atr_pct": 6.47,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 3.66,
+            "is_limit_up": false,
+            "risk_pct": 81.38,
+            "reward_pct": 40.69,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 3.66,
+            "amount_yi": 10.26,
+            "circ_mv_yi": 97.1,
+            "turnover": 10.68,
+            "ma20": 7.94,
+            "above_ma20": true,
+            "boards": 0
+          },
+          "vol_ratio": null,
+          "notes": [
+            "买点锚定于最强近端支撑：缺口下沿 @ 8.08",
+            "结构参考位「买区下沿-1ATR」= 7.31（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：11.41（6.0×ATR）**一次性清仓**；第二目标 13.06（9.0×ATR）仅作参考",
+            "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+          ],
+          "sel_rank": null,
+          "selection": null,
+          "buy_blocked_reason": "强势股路径未通过方向验证",
+          "theme_source": "消息",
+          "confirm_route": "消息-强信号",
+          "news_strong": 1
+        }
+      ],
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_count": 2,
+      "news_strong": 1,
+      "news_tools": [
+        "补贴",
+        "消费券"
+      ],
+      "news_by_label": {
+        "以旧换新": [
+          "事关汽车以旧换新补贴，江苏省最新公告",
+          "【八部门：支持实体书店服务全民阅读，鼓励民营书店差异化发展】为贯彻《全民阅读促进"
+        ]
+      },
+      "news_samples": [
+        "【八部门：支持实体书店服务全民阅读，鼓励民营书店差异化发展】为贯彻《全民阅读促进"
+      ],
+      "ths_code": "885543.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": true,
+      "note": "✔ 政策题材 + 涨停确认（当日 7 家），走「消息 + 量价双确认」路径"
+    },
+    "基础建设": {
+      "stage": "recession",
+      "stage_cn": "退潮期",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.55,
+      "evidence": [
+        "涨停家数归零（前日1家→今日0），退潮确认",
+        "⚠ 近5日量能仅为前20日的1.06x，未见明显放量",
+        "⚠ 涨停家数环比减少（1→0）"
+      ],
+      "metrics": {
+        "close": 1484.83,
+        "ma20": 1469.5,
+        "above_ma20": true,
+        "vol_ratio_5v20": 1.06,
+        "limit_count": 0,
+        "max_boards": 0,
+        "first_boards": 0,
+        "broken": 0,
+        "broken_ratio": 0.0,
+        "prev_limit_count": 1,
+        "prev_max_boards": 1,
+        "bars": 59
+      },
+      "picks": [],
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_count": 4,
+      "news_strong": 3,
+      "news_tools": [
+        "消费券"
+      ],
+      "news_by_label": {
+        "基础建设": [
+          "【八部门：支持实体书店服务全民阅读，鼓励民营书店差异化发展】为贯彻《全民阅读促进"
+        ]
+      },
+      "news_samples": [
+        "【八部门：支持实体书店服务全民阅读，鼓励民营书店差异化发展】为贯彻《全民阅读促进"
+      ],
+      "ths_code": "884067.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": true,
+      "note": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    "汽车零部件": {
+      "stage": "climax",
+      "stage_cn": "高潮期",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.7,
+      "evidence": [
+        "最高板2板 / 涨停11家，已达情绪高潮区",
+        "涨停家数环比增加（5→11）"
+      ],
+      "metrics": {
+        "close": 5500.08,
+        "ma20": 5343.33,
+        "above_ma20": true,
+        "vol_ratio_5v20": 1.13,
+        "limit_count": 11,
+        "max_boards": 2,
+        "first_boards": 7,
+        "broken": 3,
+        "broken_ratio": 0.214,
+        "prev_limit_count": 5,
+        "prev_max_boards": 1,
+        "bars": 59
+      },
+      "picks": [],
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_count": 0,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [],
+      "ths_code": "881126.TI",
+      "ths_binding": "自动解析(A股+新鲜度: 精确)",
+      "ths_verified": false,
+      "note": "板块处于「高潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    "通用设备": {
+      "stage": "acceleration",
+      "stage_cn": "加速期",
+      "buy_allowed": false,
+      "position_hint": 0.3,
+      "confidence": 0.7,
+      "evidence": [
+        "最高板2板 / 涨停6家，进入加速期"
+      ],
+      "metrics": {
+        "close": 8395.87,
+        "ma20": 8260.93,
+        "above_ma20": true,
+        "vol_ratio_5v20": 1.24,
+        "limit_count": 6,
+        "max_boards": 2,
+        "first_boards": 2,
+        "broken": 2,
+        "broken_ratio": 0.25,
+        "prev_limit_count": 6,
+        "prev_max_boards": 1,
+        "bars": 59
+      },
+      "picks": [],
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_count": 0,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [],
+      "ths_code": "881117.TI",
+      "ths_binding": "自动解析(A股+新鲜度: 精确)",
+      "ths_verified": false,
+      "note": "板块处于「加速期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    "光学光电": {
+      "stage": "early",
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "position_hint": 1.0,
+      "confidence": 0.55,
+      "evidence": [
+        "涨停家数 2→7（环比 250%）但高度仅2板，属「重启/初期」——有扩散无高度，最宜布局",
+        "⚠ 近5日量能仅为前20日的1.09x，未见明显放量",
+        "涨停家数环比增加（2→7）"
+      ],
+      "metrics": {
+        "close": 4855.57,
+        "ma20": 4757.41,
+        "above_ma20": true,
+        "vol_ratio_5v20": 1.09,
+        "limit_count": 7,
+        "max_boards": 2,
+        "first_boards": 6,
+        "broken": 2,
+        "broken_ratio": 0.222,
+        "prev_limit_count": 2,
+        "prev_max_boards": 1,
+        "bars": 59
+      },
+      "picks": [
+        {
+          "theme": "光学光电",
+          "theme_stage": "发酵期",
+          "route": "低吸(未涨停放量)",
+          "ts_code": "000541.SZ",
+          "name": "佛山照明",
+          "candidate_score": 5.7,
+          "candidate_reason": "显著放量3.1x、已有涨幅(次日需谨慎)、换手健康、站上MA20",
+          "last_close": 5.37,
+          "buy_low": 5.07,
+          "buy_high": 5.21,
+          "stop_loss": 3.22,
+          "take_profit_1": 6.1,
+          "take_profit_2": 6.58,
+          "rr_ratio": 0.5,
+          "feasible": true,
+          "entry_trigger": "① 回踩 5.07~5.21 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 5.48 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 5.07 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 6.1 全部清仓；② 跌破 3.22 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（6.58 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "可下单：买区 5.07~5.21，止损 3.22（风险 37.4%），止盈 6.1（+18.7%）",
+          "atr_pct": 2.99,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 5.5,
+            "is_limit_up": false,
+            "risk_pct": 37.35,
+            "reward_pct": 18.68,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 5.5,
+            "amount_yi": 2.64,
+            "amount20_yi": 0.6917,
+            "circ_mv_yi": 66.1,
+            "turnover": 3.96,
+            "vol_ratio": 3.1,
+            "ma20": 5.04,
+            "dist_ma20_pct": 6.59,
+            "close": 5.37,
+            "vol20": 0.01937,
+            "bias20": 0.0659
+          },
+          "vol_ratio": 3.1,
+          "notes": [
+            "买点锚定于最强近端支撑：MA5 @ 5.13",
+            "结构参考位「MA20失守」= 4.99（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：6.1（6.0×ATR）**一次性清仓**；第二目标 6.58（9.0×ATR）仅作参考"
+          ],
+          "sel_rank": 0,
+          "selection": "small",
+          "theme_source": "涨停梯队",
+          "confirm_route": "涨停梯队",
+          "news_strong": 0
+        },
+        {
+          "theme": "光学光电",
+          "theme_stage": "发酵期",
+          "route": "低吸(未涨停放量)",
+          "ts_code": "603297.SH",
+          "name": "永新光学",
+          "candidate_score": 7.7,
+          "candidate_reason": "显著放量2.0x、尚未拉升(空间足)、换手健康、站上MA20",
+          "last_close": 110.98,
+          "buy_low": 102.1,
+          "buy_high": 106.19,
+          "stop_loss": 34.87,
+          "take_profit_1": 138.78,
+          "take_profit_2": 156.1,
+          "rr_ratio": 0.5,
+          "feasible": true,
+          "entry_trigger": "① 回踩 102.1~106.19 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 117.8 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 102.1 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 138.78 全部清仓；② 跌破 34.87 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（156.1 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "可下单：买区 102.1~106.19，止损 34.87（风险 66.5%），止盈 138.78（+33.3%）",
+          "atr_pct": 5.2,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 0.89,
+            "is_limit_up": false,
+            "risk_pct": 66.52,
+            "reward_pct": 33.26,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 0.89,
+            "amount_yi": 4.69,
+            "amount20_yi": 1.2259,
+            "circ_mv_yi": 122.9,
+            "turnover": 3.75,
+            "vol_ratio": 2.02,
+            "ma20": 97.31,
+            "dist_ma20_pct": 14.04,
+            "close": 110.98,
+            "vol20": 0.04091,
+            "bias20": 0.14045
+          },
+          "vol_ratio": 2.02,
+          "notes": [
+            "买点锚定于最强近端支撑：前低 @ 103.3",
+            "结构参考位「MA20失守」= 96.34（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：138.78（6.0×ATR）**一次性清仓**；第二目标 156.1（9.0×ATR）仅作参考"
+          ],
+          "sel_rank": 1,
+          "selection": "small",
+          "theme_source": "涨停梯队",
+          "confirm_route": "涨停梯队",
+          "news_strong": 0,
+          "unbacked_route": false
+        },
+        {
+          "theme": "光学光电",
+          "theme_stage": "发酵期",
+          "route": "低吸(未涨停放量)",
+          "ts_code": "603303.SH",
+          "name": "得邦照明",
+          "candidate_score": 6.2,
+          "candidate_reason": "显著放量4.2x、已有涨幅(次日需谨慎)、换手健康、站上MA20",
+          "last_close": 28.2,
+          "buy_low": 25.94,
+          "buy_high": 27.6,
+          "stop_loss": 4.64,
+          "take_profit_1": 37.84,
+          "take_profit_2": 43.37,
+          "rr_ratio": 0.5,
+          "feasible": false,
+          "entry_trigger": "① 回踩 25.94~27.6 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 29.8 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 25.94 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 37.84 全部清仓；② 跌破 4.64 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（43.37 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "不建议进场：止损距离 82.7% 超过 75% 风险预算",
+          "atr_pct": 6.54,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 6.82,
+            "is_limit_up": false,
+            "risk_pct": 82.67,
+            "reward_pct": 41.35,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 6.82,
+            "amount_yi": 4.18,
+            "amount20_yi": 0.7957,
+            "circ_mv_yi": 134.5,
+            "turnover": 3.06,
+            "vol_ratio": 4.23,
+            "ma20": 27.09,
+            "dist_ma20_pct": 4.1,
+            "close": 28.2,
+            "vol20": 0.0408,
+            "bias20": 0.04099
+          },
+          "vol_ratio": 4.23,
+          "notes": [
+            "买点锚定于最强近端支撑：前低 @ 26.68",
+            "结构参考位「买区下沿-1ATR」= 24.1（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：37.84（6.0×ATR）**一次性清仓**；第二目标 43.37（9.0×ATR）仅作参考"
+          ],
+          "sel_rank": 2,
+          "selection": "small",
+          "theme_source": "涨停梯队",
+          "confirm_route": "涨停梯队",
+          "news_strong": 0
+        },
+        {
+          "theme": "光学光电",
+          "theme_stage": "发酵期",
+          "route": "强势股(含涨停身位)",
+          "ts_code": "001399.SZ",
+          "name": "惠科股份",
+          "candidate_score": 1.8,
+          "candidate_reason": "横盘待启动、换手健康、⚠MA20下方",
+          "last_close": 16.43,
+          "buy_low": 15.71,
+          "buy_high": 16.39,
+          "stop_loss": 6.98,
+          "take_profit_1": 20.59,
+          "take_profit_2": 22.85,
+          "rr_ratio": 0.5,
+          "feasible": false,
+          "entry_trigger": "① 回踩 15.71~16.39 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 17.38 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 15.71 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 20.59 全部清仓；② 跌破 6.98 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（22.85 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "可下单：买区 15.71~16.39，止损 6.98（风险 56.5%），止盈 20.59（+28.3%）",
+          "atr_pct": 4.6,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 92,
+            "last_pct_chg": 0.49,
+            "is_limit_up": false,
+            "risk_pct": 56.51,
+            "reward_pct": 28.29,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 0.49,
+            "amount_yi": 3.4,
+            "circ_mv_yi": 70.7,
+            "turnover": 4.8,
+            "ma20": 16.86,
+            "above_ma20": false,
+            "boards": 0
+          },
+          "vol_ratio": null,
+          "notes": [
+            "买点锚定于最强近端支撑：前低 @ 16.01",
+            "结构参考位「最近前低」= 15.65（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：20.59（6.0×ATR）**一次性清仓**；第二目标 22.85（9.0×ATR）仅作参考",
+            "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+          ],
+          "sel_rank": null,
+          "selection": null,
+          "buy_blocked_reason": "强势股路径未通过方向验证",
+          "theme_source": "涨停梯队",
+          "confirm_route": "涨停梯队",
+          "news_strong": 0
+        },
+        {
+          "theme": "光学光电",
+          "theme_stage": "发酵期",
+          "route": "强势股(含涨停身位)",
+          "ts_code": "002036.SZ",
+          "name": "联创电子",
+          "candidate_score": 5.2,
+          "candidate_reason": "首板(身位靠前)、换手健康、站上MA20(趋势未破)",
+          "last_close": 5.68,
+          "buy_low": 5.74,
+          "buy_high": 5.91,
+          "stop_loss": 5.19,
+          "take_profit_1": 6.49,
+          "take_profit_2": 7.43,
+          "rr_ratio": 1.05,
+          "feasible": false,
+          "entry_trigger": "① 【半路买入】次日高开 1%~4% 且分时不破均价线 → 介入，买区 5.74~5.91；② 【回踩买入】次日回踩涨停板低位 5.22 附近不破 → 低吸；③ 【放弃】次日一字板或高开 >7% 则放弃（追高风险大）",
+          "exit_trigger": "① 触及 6.49 全部清仓；② 跌破 5.19 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（7.43 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "可下单：买区 5.74~5.91，止损 5.19（风险 10.9%），止盈 6.49（+11.4%）",
+          "atr_pct": 4.71,
+          "is_limit_up": true,
+          "metrics": {
+            "bars": 173,
+            "last_pct_chg": 10.08,
+            "is_limit_up": true,
+            "risk_pct": 10.9,
+            "reward_pct": 11.42,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 10.08,
+            "amount_yi": 2.92,
+            "circ_mv_yi": 60.0,
+            "turnover": 5.02,
+            "ma20": 5.43,
+            "above_ma20": true,
+            "boards": 1
+          },
+          "vol_ratio": null,
+          "notes": [
+            "★ 该股当日涨停（+10.1%）：买点设在次日溢价区 5.74~5.91，止损设在涨停板最低价 5.22 下方（打板战的固有成本）",
+            "止盈按 ATR：6.49（2.5×ATR）**一次性清仓**；第二目标 7.43（6.0×ATR）仅作参考",
+            "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+          ],
+          "sel_rank": null,
+          "selection": null,
+          "buy_blocked_reason": "强势股路径未通过方向验证",
+          "theme_source": "涨停梯队",
+          "confirm_route": "涨停梯队",
+          "news_strong": 0
+        },
+        {
+          "theme": "光学光电",
+          "theme_stage": "发酵期",
+          "route": "强势股(含涨停身位)",
+          "ts_code": "002222.SZ",
+          "name": "福晶科技",
+          "candidate_score": 2.4,
+          "candidate_reason": "横盘待启动、换手健康、⚠MA20下方",
+          "last_close": 47.86,
+          "buy_low": 46.05,
+          "buy_high": 48.1,
+          "stop_loss": 9.67,
+          "take_profit_1": 65.78,
+          "take_profit_2": 75.13,
+          "rr_ratio": 0.5,
+          "feasible": false,
+          "entry_trigger": "① 回踩 46.05~48.1 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 49.45 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 46.05 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 65.78 全部清仓；② 跌破 9.67 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（75.13 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "不建议进场：止损距离 79.5% 超过 75% 风险预算",
+          "atr_pct": 6.51,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 1.81,
+            "is_limit_up": false,
+            "risk_pct": 79.46,
+            "reward_pct": 39.73,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 1.81,
+            "amount_yi": 8.17,
+            "circ_mv_yi": 224.1,
+            "turnover": 3.65,
+            "ma20": 47.93,
+            "above_ma20": false,
+            "boards": 0
+          },
+          "vol_ratio": null,
+          "notes": [
+            "买点锚定于最强近端支撑：前低 @ 47.3",
+            "结构参考位「买区下沿-1ATR」= 42.93（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：65.78（6.0×ATR）**一次性清仓**；第二目标 75.13（9.0×ATR）仅作参考",
+            "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+          ],
+          "sel_rank": null,
+          "selection": null,
+          "buy_blocked_reason": "强势股路径未通过方向验证",
+          "theme_source": "涨停梯队",
+          "confirm_route": "涨停梯队",
+          "news_strong": 0
+        }
+      ],
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_count": 0,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [],
+      "ths_code": "881122.TI",
+      "ths_binding": "自动解析(A股+新鲜度: 子串)",
+      "ths_verified": false
+    },
+    "消费电子": {
+      "stage": "early",
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "position_hint": 1.0,
+      "confidence": 0.7,
+      "evidence": [
+        "涨停家数 0→4（环比 99900%）但高度仅1板，属「重启/初期」——有扩散无高度，最宜布局",
+        "涨停家数环比增加（0→4）"
+      ],
+      "metrics": {
+        "close": 11120.32,
+        "ma20": 10698.26,
+        "above_ma20": true,
+        "vol_ratio_5v20": 1.26,
+        "limit_count": 4,
+        "max_boards": 1,
+        "first_boards": 4,
+        "broken": 1,
+        "broken_ratio": 0.2,
+        "prev_limit_count": 0,
+        "prev_max_boards": 0,
+        "bars": 59
+      },
+      "picks": [
+        {
+          "theme": "消费电子",
+          "theme_stage": "发酵期",
+          "route": "低吸(未涨停放量)",
+          "ts_code": "002681.SZ",
+          "name": "奋达科技",
+          "candidate_score": 5.6,
+          "candidate_reason": "放量1.7x、温和上涨、换手健康、站上MA20",
+          "last_close": 4.64,
+          "buy_low": 4.41,
+          "buy_high": 4.59,
+          "stop_loss": 2.21,
+          "take_profit_1": 5.65,
+          "take_profit_2": 6.22,
+          "rr_ratio": 0.5,
+          "feasible": true,
+          "entry_trigger": "① 回踩 4.41~4.59 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 4.82 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 4.41 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 5.65 全部清仓；② 跌破 2.21 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（6.22 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "可下单：买区 4.41~4.59，止损 2.21（风险 50.9%），止盈 5.65（+25.6%）",
+          "atr_pct": 4.12,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 3.57,
+            "is_limit_up": false,
+            "risk_pct": 50.89,
+            "reward_pct": 25.56,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 3.57,
+            "amount_yi": 2.84,
+            "amount20_yi": 1.6147,
+            "circ_mv_yi": 72.9,
+            "turnover": 3.92,
+            "vol_ratio": 1.72,
+            "ma20": 4.31,
+            "dist_ma20_pct": 7.54,
+            "close": 4.64,
+            "vol20": 0.03018,
+            "bias20": 0.07544
+          },
+          "vol_ratio": 1.72,
+          "notes": [
+            "买点锚定于最强近端支撑：前低 @ 4.49",
+            "结构参考位「MA20失守」= 4.27（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：5.65（6.0×ATR）**一次性清仓**；第二目标 6.22（9.0×ATR）仅作参考"
+          ],
+          "sel_rank": 0,
+          "selection": "small",
+          "theme_source": "涨停梯队",
+          "confirm_route": "涨停梯队",
+          "news_strong": 0
+        },
+        {
+          "theme": "消费电子",
+          "theme_stage": "发酵期",
+          "route": "低吸(未涨停放量)",
+          "ts_code": "002241.SZ",
+          "name": "歌尔股份",
+          "candidate_score": 7.9,
+          "candidate_reason": "放量1.6x、温和上涨、成交>20亿、换手健康、站上MA20、大盘股",
+          "last_close": 25.69,
+          "buy_low": 23.63,
+          "buy_high": 24.38,
+          "stop_loss": 10.54,
+          "take_profit_1": 30.74,
+          "take_profit_2": 34.1,
+          "rr_ratio": 0.5,
+          "feasible": true,
+          "entry_trigger": "① 回踩 23.63~24.38 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 26.48 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 23.63 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 30.74 全部清仓；② 跌破 10.54 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（34.1 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "可下单：买区 23.63~24.38，止损 10.54（风险 56.1%），止盈 30.74（+28.1%）",
+          "atr_pct": 4.37,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 3.84,
+            "is_limit_up": false,
+            "risk_pct": 56.09,
+            "reward_pct": 28.06,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 3.84,
+            "amount_yi": 49.15,
+            "amount20_yi": 20.5357,
+            "circ_mv_yi": 812.5,
+            "turnover": 6.12,
+            "vol_ratio": 1.63,
+            "ma20": 22.51,
+            "dist_ma20_pct": 14.14,
+            "close": 25.69,
+            "vol20": 0.03408,
+            "bias20": 0.14137
+          },
+          "vol_ratio": 1.63,
+          "notes": [
+            "买点锚定于最强近端支撑：缺口下沿 @ 23.82",
+            "结构参考位「买区下沿-1ATR」= 22.51（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：30.74（6.0×ATR）**一次性清仓**；第二目标 34.1（9.0×ATR）仅作参考"
+          ],
+          "sel_rank": 1,
+          "selection": "small",
+          "theme_source": "涨停梯队",
+          "confirm_route": "涨停梯队",
+          "news_strong": 0,
+          "unbacked_route": false
+        },
+        {
+          "theme": "消费电子",
+          "theme_stage": "发酵期",
+          "route": "强势股(含涨停身位)",
+          "ts_code": "001314.SZ",
+          "name": "亿道信息",
+          "candidate_score": 5.2,
+          "candidate_reason": "首板(身位靠前)、换手健康、站上MA20(趋势未破)",
+          "last_close": 42.55,
+          "buy_low": 42.98,
+          "buy_high": 44.25,
+          "stop_loss": 38.93,
+          "take_profit_1": 49.82,
+          "take_profit_2": 58.5,
+          "rr_ratio": 1.32,
+          "feasible": false,
+          "entry_trigger": "① 【半路买入】次日高开 1%~4% 且分时不破均价线 → 介入，买区 42.98~44.25；② 【回踩买入】次日回踩涨停板低位 39.13 附近不破 → 低吸；③ 【放弃】次日一字板或高开 >7% 则放弃（追高风险大）",
+          "exit_trigger": "① 触及 49.82 全部清仓；② 跌破 38.93 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（58.5 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "可下单：买区 42.98~44.25，止损 38.93（风险 10.7%），止盈 49.82（+14.2%）",
+          "atr_pct": 5.83,
+          "is_limit_up": true,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 10.01,
+            "is_limit_up": true,
+            "risk_pct": 10.74,
+            "reward_pct": 14.23,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 10.01,
+            "amount_yi": 2.43,
+            "circ_mv_yi": 53.1,
+            "turnover": 4.77,
+            "ma20": 40.74,
+            "above_ma20": true,
+            "boards": 1
+          },
+          "vol_ratio": null,
+          "notes": [
+            "★ 该股当日涨停（+10.0%）：买点设在次日溢价区 42.98~44.25，止损设在涨停板最低价 39.13 下方（打板战的固有成本）",
+            "止盈按 ATR：49.82（2.5×ATR）**一次性清仓**；第二目标 58.5（6.0×ATR）仅作参考",
+            "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+          ],
+          "sel_rank": null,
+          "selection": null,
+          "buy_blocked_reason": "强势股路径未通过方向验证",
+          "theme_source": "涨停梯队",
+          "confirm_route": "涨停梯队",
+          "news_strong": 0
+        },
+        {
+          "theme": "消费电子",
+          "theme_stage": "发酵期",
+          "route": "强势股(含涨停身位)",
+          "ts_code": "002635.SZ",
+          "name": "安洁科技",
+          "candidate_score": 5.3,
+          "candidate_reason": "强势未板(次日有板预期)、换手健康、站上MA20(趋势未破)",
+          "last_close": 15.03,
+          "buy_low": 14.65,
+          "buy_high": 15.11,
+          "stop_loss": 6.15,
+          "take_profit_1": 19.24,
+          "take_profit_2": 21.43,
+          "rr_ratio": 0.5,
+          "feasible": false,
+          "entry_trigger": "① 回踩 14.65~15.11 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 16.22 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 14.65 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 19.24 全部清仓；② 跌破 6.15 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（21.43 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "可下单：买区 14.65~15.11，止损 6.15（风险 58.7%），止盈 19.24（+29.3%）",
+          "atr_pct": 4.84,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 8.05,
+            "is_limit_up": false,
+            "risk_pct": 58.67,
+            "reward_pct": 29.3,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 8.05,
+            "amount_yi": 6.51,
+            "circ_mv_yi": 59.4,
+            "turnover": 11.28,
+            "ma20": 13.17,
+            "above_ma20": true,
+            "boards": 0
+          },
+          "vol_ratio": null,
+          "notes": [
+            "买点锚定于最强近端支撑：前低 @ 14.94",
+            "结构参考位「买区下沿-1ATR」= 13.92（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：19.24（6.0×ATR）**一次性清仓**；第二目标 21.43（9.0×ATR）仅作参考",
+            "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+          ],
+          "sel_rank": null,
+          "selection": null,
+          "buy_blocked_reason": "强势股路径未通过方向验证",
+          "theme_source": "涨停梯队",
+          "confirm_route": "涨停梯队",
+          "news_strong": 0
+        },
+        {
+          "theme": "消费电子",
+          "theme_stage": "发酵期",
+          "route": "强势股(含涨停身位)",
+          "ts_code": "601138.SH",
+          "name": "工业富联",
+          "candidate_score": 2.8,
+          "candidate_reason": "横盘待启动、成交>20亿、⚠MA20下方",
+          "last_close": 43.18,
+          "buy_low": 39.73,
+          "buy_high": 41.79,
+          "stop_loss": 7.49,
+          "take_profit_1": 57.39,
+          "take_profit_2": 65.71,
+          "rr_ratio": 0.5,
+          "feasible": false,
+          "entry_trigger": "① 回踩 39.73~41.79 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 50.48 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 39.73 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 57.39 全部清仓；② 跌破 7.49 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（65.71 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "不建议进场：止损距离 81.6% 超过 75% 风险预算",
+          "atr_pct": 6.42,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 1.43,
+            "is_limit_up": false,
+            "risk_pct": 81.62,
+            "reward_pct": 40.8,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 1.43,
+            "amount_yi": 49.49,
+            "circ_mv_yi": 8568.7,
+            "turnover": 0.57,
+            "ma20": 46.01,
+            "above_ma20": false,
+            "boards": 0
+          },
+          "vol_ratio": null,
+          "notes": [
+            "买点锚定于最强近端支撑：1×ATR回撤 @ 40.40790167436692",
+            "结构参考位「最近前低」= 45.32（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：57.39（6.0×ATR）**一次性清仓**；第二目标 65.71（9.0×ATR）仅作参考",
+            "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+          ],
+          "sel_rank": null,
+          "selection": null,
+          "buy_blocked_reason": "强势股路径未通过方向验证",
+          "theme_source": "涨停梯队",
+          "confirm_route": "涨停梯队",
+          "news_strong": 0
+        }
+      ],
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_count": 0,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [],
+      "ths_code": "881124.TI",
+      "ths_binding": "自动解析(A股+新鲜度: 精确)",
+      "ths_verified": false
+    },
+    "专用设备": {
+      "stage": "early",
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "position_hint": 1.0,
+      "confidence": 0.55,
+      "evidence": [
+        "涨停家数 0→4（环比 99900%）但高度仅1板，属「重启/初期」——有扩散无高度，最宜布局",
+        "⚠ 近5日量能仅为前20日的1.05x，未见明显放量",
+        "涨停家数环比增加（0→4）"
+      ],
+      "metrics": {
+        "close": 6618.73,
+        "ma20": 6595.56,
+        "above_ma20": true,
+        "vol_ratio_5v20": 1.05,
+        "limit_count": 4,
+        "max_boards": 1,
+        "first_boards": 4,
+        "broken": 0,
+        "broken_ratio": 0.0,
+        "prev_limit_count": 0,
+        "prev_max_boards": 0,
+        "bars": 59
+      },
+      "picks": [
+        {
+          "theme": "专用设备",
+          "theme_stage": "发酵期",
+          "route": "低吸(未涨停放量)",
+          "ts_code": "002611.SZ",
+          "name": "东方精工",
+          "candidate_score": 7.9,
+          "candidate_reason": "放量2.0x、尚未拉升(空间足)、成交>10亿、换手健康、站上MA20",
+          "last_close": 14.84,
+          "buy_low": 14.03,
+          "buy_high": 14.68,
+          "stop_loss": 5.67,
+          "take_profit_1": 18.7,
+          "take_profit_2": 20.87,
+          "rr_ratio": 0.5,
+          "feasible": true,
+          "entry_trigger": "① 回踩 14.03~14.68 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 15.29 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 14.03 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 18.7 全部清仓；② 跌破 5.67 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（20.87 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "可下单：买区 14.03~14.68，止损 5.67（风险 60.5%），止盈 18.7（+30.3%）",
+          "atr_pct": 4.88,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 0.75,
+            "is_limit_up": false,
+            "risk_pct": 60.5,
+            "reward_pct": 30.27,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 0.75,
+            "amount_yi": 11.32,
+            "amount20_yi": 3.9655,
+            "circ_mv_yi": 149.0,
+            "turnover": 7.53,
+            "vol_ratio": 2.0,
+            "ma20": 13.39,
+            "dist_ma20_pct": 10.82,
+            "close": 14.84,
+            "vol20": 0.03778,
+            "bias20": 0.10817
+          },
+          "vol_ratio": 2.0,
+          "notes": [
+            "买点锚定于最强近端支撑：前低 @ 14.32",
+            "结构参考位「买区下沿-1ATR」= 13.31（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：18.7（6.0×ATR）**一次性清仓**；第二目标 20.87（9.0×ATR）仅作参考"
+          ],
+          "sel_rank": 0,
+          "selection": "small",
+          "theme_source": "涨停梯队",
+          "confirm_route": "涨停梯队",
+          "news_strong": 0,
+          "unbacked_route": false
+        },
+        {
+          "theme": "专用设备",
+          "theme_stage": "发酵期",
+          "route": "低吸(未涨停放量)",
+          "ts_code": "002779.SZ",
+          "name": "中坚科技",
+          "candidate_score": 7.4,
+          "candidate_reason": "放量1.6x、尚未拉升(空间足)、换手健康、站上MA20",
+          "last_close": 91.36,
+          "buy_low": 81.75,
+          "buy_high": 84.05,
+          "stop_loss": 6.32,
+          "take_profit_1": 121.19,
+          "take_profit_2": 140.33,
+          "rr_ratio": 0.5,
+          "feasible": false,
+          "entry_trigger": "① 回踩 81.75~84.05 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 95.2 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 81.75 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 121.19 全部清仓；② 跌破 6.32 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（140.33 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "不建议进场：止损距离 92.4% 超过 75% 风险预算",
+          "atr_pct": 6.98,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 2.65,
+            "is_limit_up": false,
+            "risk_pct": 92.38,
+            "reward_pct": 46.19,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 2.65,
+            "amount_yi": 6.56,
+            "amount20_yi": 3.6077,
+            "circ_mv_yi": 151.5,
+            "turnover": 4.36,
+            "vol_ratio": 1.63,
+            "ma20": 81.0,
+            "dist_ma20_pct": 12.8,
+            "close": 91.36,
+            "vol20": 0.04622,
+            "bias20": 0.12796
+          },
+          "vol_ratio": 1.63,
+          "notes": [
+            "买点锚定于最强近端支撑：缺口下沿 @ 78.56",
+            "结构参考位「MA20失守」= 80.19（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：121.19（6.0×ATR）**一次性清仓**；第二目标 140.33（9.0×ATR）仅作参考"
+          ],
+          "sel_rank": 1,
+          "selection": "small",
+          "theme_source": "涨停梯队",
+          "confirm_route": "涨停梯队",
+          "news_strong": 0
+        },
+        {
+          "theme": "专用设备",
+          "theme_stage": "发酵期",
+          "route": "强势股(含涨停身位)",
+          "ts_code": "001400.SZ",
+          "name": "江顺科技",
+          "candidate_score": 3.0,
+          "candidate_reason": "横盘待启动、换手健康、站上MA20(趋势未破)",
+          "last_close": 102.45,
+          "buy_low": 92.03,
+          "buy_high": 94.25,
+          "stop_loss": 3.98,
+          "take_profit_1": 137.72,
+          "take_profit_2": 160.01,
+          "rr_ratio": 0.5,
+          "feasible": false,
+          "entry_trigger": "① 回踩 92.03~94.25 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 106.85 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 92.03 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 137.72 全部清仓；② 跌破 3.98 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（160.01 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "不建议进场：止损距离 95.7% 超过 75% 风险预算",
+          "atr_pct": 7.25,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 1.79,
+            "is_limit_up": false,
+            "risk_pct": 95.73,
+            "reward_pct": 47.86,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 1.79,
+            "amount_yi": 3.76,
+            "circ_mv_yi": 33.0,
+            "turnover": 11.27,
+            "ma20": 86.83,
+            "above_ma20": true,
+            "boards": 0
+          },
+          "vol_ratio": null,
+          "notes": [
+            "买点锚定于最强近端支撑：缺口下沿 @ 88.31",
+            "结构参考位「MA20失守」= 85.97（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：137.72（6.0×ATR）**一次性清仓**；第二目标 160.01（9.0×ATR）仅作参考",
+            "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+          ],
+          "sel_rank": null,
+          "selection": null,
+          "buy_blocked_reason": "强势股路径未通过方向验证",
+          "theme_source": "涨停梯队",
+          "confirm_route": "涨停梯队",
+          "news_strong": 0
+        },
+        {
+          "theme": "专用设备",
+          "theme_stage": "发酵期",
+          "route": "强势股(含涨停身位)",
+          "ts_code": "603337.SH",
+          "name": "杰克科技",
+          "candidate_score": 5.3,
+          "candidate_reason": "强势未板(次日有板预期)、换手健康、站上MA20(趋势未破)",
+          "last_close": 50.15,
+          "buy_low": 44.87,
+          "buy_high": 46.14,
+          "stop_loss": 5.3,
+          "take_profit_1": 65.61,
+          "take_profit_2": 75.66,
+          "rr_ratio": 0.5,
+          "feasible": false,
+          "entry_trigger": "① 回踩 44.87~46.14 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 53.58 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 44.87 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 65.61 全部清仓；② 跌破 5.3 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（75.66 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "不建议进场：止损距离 88.4% 超过 75% 风险预算",
+          "atr_pct": 6.68,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 5.42,
+            "is_limit_up": false,
+            "risk_pct": 88.35,
+            "reward_pct": 44.18,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 5.42,
+            "amount_yi": 9.28,
+            "circ_mv_yi": 234.3,
+            "turnover": 3.94,
+            "ma20": 41.69,
+            "above_ma20": true,
+            "boards": 0
+          },
+          "vol_ratio": null,
+          "notes": [
+            "买点锚定于最强近端支撑：缺口下沿 @ 43.19",
+            "结构参考位「买区下沿-1ATR」= 41.52（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：65.61（6.0×ATR）**一次性清仓**；第二目标 75.66（9.0×ATR）仅作参考",
+            "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+          ],
+          "sel_rank": null,
+          "selection": null,
+          "buy_blocked_reason": "强势股路径未通过方向验证",
+          "theme_source": "涨停梯队",
+          "confirm_route": "涨停梯队",
+          "news_strong": 0
+        },
+        {
+          "theme": "专用设备",
+          "theme_stage": "发酵期",
+          "route": "强势股(含涨停身位)",
+          "ts_code": "603901.SH",
+          "name": "永创智能",
+          "candidate_score": 5.3,
+          "candidate_reason": "强势未板(次日有板预期)、换手健康、站上MA20(趋势未破)",
+          "last_close": 11.8,
+          "buy_low": 10.86,
+          "buy_high": 11.11,
+          "stop_loss": 3.43,
+          "take_profit_1": 14.76,
+          "take_profit_2": 16.65,
+          "rr_ratio": 0.5,
+          "feasible": false,
+          "entry_trigger": "① 回踩 10.86~11.11 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 11.85 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 10.86 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+          "exit_trigger": "① 触及 14.76 全部清仓；② 跌破 3.43 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（16.65 是第二目标参考位，仅在改用两段式时使用）",
+          "verdict": "可下单：买区 10.86~11.11，止损 3.43（风险 68.8%），止盈 14.76（+34.4%）",
+          "atr_pct": 5.34,
+          "is_limit_up": false,
+          "metrics": {
+            "bars": 178,
+            "last_pct_chg": 7.18,
+            "is_limit_up": false,
+            "risk_pct": 68.78,
+            "reward_pct": 34.37,
+            "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+          },
+          "cand_metrics": {
+            "pct_chg": 7.18,
+            "amount_yi": 6.47,
+            "circ_mv_yi": 67.1,
+            "turnover": 9.77,
+            "ma20": 9.88,
+            "above_ma20": true,
+            "boards": 0
+          },
+          "vol_ratio": null,
+          "notes": [
+            "买点锚定于最强近端支撑：MA5 @ 10.8",
+            "结构参考位「买区下沿-1ATR」= 10.23（跌破视为题材逻辑走坏，减仓参考）",
+            "止盈按 ATR：14.76（6.0×ATR）**一次性清仓**；第二目标 16.65（9.0×ATR）仅作参考",
+            "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+          ],
+          "sel_rank": null,
+          "selection": null,
+          "buy_blocked_reason": "强势股路径未通过方向验证",
+          "theme_source": "涨停梯队",
+          "confirm_route": "涨停梯队",
+          "news_strong": 0
+        }
+      ],
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_count": 0,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [],
+      "ths_code": "881118.TI",
+      "ths_binding": "自动解析(A股+新鲜度: 精确)",
+      "ths_verified": false
+    }
+  },
+  "buy_recommendations": [
+    {
+      "theme": "养老概念/光学光电",
+      "theme_stage": "发酵期",
+      "route": "低吸(未涨停放量)",
+      "ts_code": "000541.SZ",
+      "name": "佛山照明",
+      "candidate_score": 5.7,
+      "candidate_reason": "显著放量3.1x、已有涨幅(次日需谨慎)、换手健康、站上MA20",
+      "last_close": 5.37,
+      "buy_low": 5.07,
+      "buy_high": 5.21,
+      "stop_loss": 3.22,
+      "take_profit_1": 6.1,
+      "take_profit_2": 6.58,
+      "rr_ratio": 0.5,
+      "feasible": true,
+      "entry_trigger": "① 回踩 5.07~5.21 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 5.48 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 5.07 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 6.1 全部清仓；② 跌破 3.22 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（6.58 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "可下单：买区 5.07~5.21，止损 3.22（风险 37.4%），止盈 6.1（+18.7%）",
+      "atr_pct": 2.99,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 5.5,
+        "is_limit_up": false,
+        "risk_pct": 37.35,
+        "reward_pct": 18.68,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 5.5,
+        "amount_yi": 2.64,
+        "amount20_yi": 0.6917,
+        "circ_mv_yi": 66.1,
+        "turnover": 3.96,
+        "vol_ratio": 3.1,
+        "ma20": 5.04,
+        "dist_ma20_pct": 6.59,
+        "close": 5.37,
+        "vol20": 0.01937,
+        "bias20": 0.0659
+      },
+      "vol_ratio": 3.1,
+      "notes": [
+        "买点锚定于最强近端支撑：MA5 @ 5.13",
+        "结构参考位「MA20失守」= 4.99（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：6.1（6.0×ATR）**一次性清仓**；第二目标 6.58（9.0×ATR）仅作参考"
+      ],
+      "sel_rank": 1,
+      "selection": "small",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_strong": 4,
+      "unbacked_route": false
+    },
+    {
+      "theme": "家用电器/消费电子",
+      "theme_stage": "发酵期",
+      "route": "低吸(未涨停放量)",
+      "ts_code": "002681.SZ",
+      "name": "奋达科技",
+      "candidate_score": 5.6,
+      "candidate_reason": "放量1.7x、温和上涨、换手健康、站上MA20",
+      "last_close": 4.64,
+      "buy_low": 4.41,
+      "buy_high": 4.59,
+      "stop_loss": 2.21,
+      "take_profit_1": 5.65,
+      "take_profit_2": 6.22,
+      "rr_ratio": 0.5,
+      "feasible": true,
+      "entry_trigger": "① 回踩 4.41~4.59 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 4.82 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 4.41 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 5.65 全部清仓；② 跌破 2.21 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（6.22 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "可下单：买区 4.41~4.59，止损 2.21（风险 50.9%），止盈 5.65（+25.6%）",
+      "atr_pct": 4.12,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 3.57,
+        "is_limit_up": false,
+        "risk_pct": 50.89,
+        "reward_pct": 25.56,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 3.57,
+        "amount_yi": 2.84,
+        "amount20_yi": 1.6147,
+        "circ_mv_yi": 72.9,
+        "turnover": 3.92,
+        "vol_ratio": 1.72,
+        "ma20": 4.31,
+        "dist_ma20_pct": 7.54,
+        "close": 4.64,
+        "vol20": 0.03018,
+        "bias20": 0.07544
+      },
+      "vol_ratio": 1.72,
+      "notes": [
+        "买点锚定于最强近端支撑：前低 @ 4.49",
+        "结构参考位「MA20失守」= 4.27（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：5.65（6.0×ATR）**一次性清仓**；第二目标 6.22（9.0×ATR）仅作参考"
+      ],
+      "sel_rank": 1,
+      "selection": "small",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_strong": 1,
+      "unbacked_route": false
+    },
+    {
+      "theme": "消费电子",
+      "theme_stage": "发酵期",
+      "route": "低吸(未涨停放量)",
+      "ts_code": "002241.SZ",
+      "name": "歌尔股份",
+      "candidate_score": 7.9,
+      "candidate_reason": "放量1.6x、温和上涨、成交>20亿、换手健康、站上MA20、大盘股",
+      "last_close": 25.69,
+      "buy_low": 23.63,
+      "buy_high": 24.38,
+      "stop_loss": 10.54,
+      "take_profit_1": 30.74,
+      "take_profit_2": 34.1,
+      "rr_ratio": 0.5,
+      "feasible": true,
+      "entry_trigger": "① 回踩 23.63~24.38 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 26.48 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 23.63 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 30.74 全部清仓；② 跌破 10.54 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（34.1 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "可下单：买区 23.63~24.38，止损 10.54（风险 56.1%），止盈 30.74（+28.1%）",
+      "atr_pct": 4.37,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 3.84,
+        "is_limit_up": false,
+        "risk_pct": 56.09,
+        "reward_pct": 28.06,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 3.84,
+        "amount_yi": 49.15,
+        "amount20_yi": 20.5357,
+        "circ_mv_yi": 812.5,
+        "turnover": 6.12,
+        "vol_ratio": 1.63,
+        "ma20": 22.51,
+        "dist_ma20_pct": 14.14,
+        "close": 25.69,
+        "vol20": 0.03408,
+        "bias20": 0.14137
+      },
+      "vol_ratio": 1.63,
+      "notes": [
+        "买点锚定于最强近端支撑：缺口下沿 @ 23.82",
+        "结构参考位「买区下沿-1ATR」= 22.51（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：30.74（6.0×ATR）**一次性清仓**；第二目标 34.1（9.0×ATR）仅作参考"
+      ],
+      "sel_rank": 1,
+      "selection": "small",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_strong": 0,
+      "unbacked_route": false
+    },
+    {
+      "theme": "专用设备",
+      "theme_stage": "发酵期",
+      "route": "低吸(未涨停放量)",
+      "ts_code": "002611.SZ",
+      "name": "东方精工",
+      "candidate_score": 7.9,
+      "candidate_reason": "放量2.0x、尚未拉升(空间足)、成交>10亿、换手健康、站上MA20",
+      "last_close": 14.84,
+      "buy_low": 14.03,
+      "buy_high": 14.68,
+      "stop_loss": 5.67,
+      "take_profit_1": 18.7,
+      "take_profit_2": 20.87,
+      "rr_ratio": 0.5,
+      "feasible": true,
+      "entry_trigger": "① 回踩 14.03~14.68 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 15.29 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 14.03 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 18.7 全部清仓；② 跌破 5.67 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（20.87 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "可下单：买区 14.03~14.68，止损 5.67（风险 60.5%），止盈 18.7（+30.3%）",
+      "atr_pct": 4.88,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 0.75,
+        "is_limit_up": false,
+        "risk_pct": 60.5,
+        "reward_pct": 30.27,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 0.75,
+        "amount_yi": 11.32,
+        "amount20_yi": 3.9655,
+        "circ_mv_yi": 149.0,
+        "turnover": 7.53,
+        "vol_ratio": 2.0,
+        "ma20": 13.39,
+        "dist_ma20_pct": 10.82,
+        "close": 14.84,
+        "vol20": 0.03778,
+        "bias20": 0.10817
+      },
+      "vol_ratio": 2.0,
+      "notes": [
+        "买点锚定于最强近端支撑：前低 @ 14.32",
+        "结构参考位「买区下沿-1ATR」= 13.31（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：18.7（6.0×ATR）**一次性清仓**；第二目标 20.87（9.0×ATR）仅作参考"
+      ],
+      "sel_rank": 0,
+      "selection": "small",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_strong": 0,
+      "unbacked_route": false
+    },
+    {
+      "theme": "养老概念",
+      "theme_stage": "发酵期",
+      "route": "低吸(未涨停放量)",
+      "ts_code": "603990.SH",
+      "name": "麦迪科技",
+      "candidate_score": 5.1,
+      "candidate_reason": "温和放量1.2x、温和上涨、换手健康、站上MA20",
+      "last_close": 23.56,
+      "buy_low": 22.04,
+      "buy_high": 23.11,
+      "stop_loss": 8.32,
+      "take_profit_1": 29.7,
+      "take_profit_2": 33.27,
+      "rr_ratio": 0.5,
+      "feasible": true,
+      "entry_trigger": "① 回踩 22.04~23.11 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 23.6 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 22.04 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 29.7 全部清仓；② 跌破 8.32 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（33.27 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "可下单：买区 22.04~23.11，止损 8.32（风险 63.1%），止盈 29.7（+31.6%）",
+      "atr_pct": 5.04,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 3.29,
+        "is_limit_up": false,
+        "risk_pct": 63.15,
+        "reward_pct": 31.56,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 3.29,
+        "amount_yi": 6.53,
+        "amount20_yi": 3.8695,
+        "circ_mv_yi": 71.9,
+        "turnover": 9.12,
+        "vol_ratio": 1.2,
+        "ma20": 20.1,
+        "dist_ma20_pct": 17.2,
+        "close": 23.56,
+        "vol20": 0.03797,
+        "bias20": 0.17196
+      },
+      "vol_ratio": 1.2,
+      "notes": [
+        "买点锚定于最强近端支撑：缺口下沿 @ 22.52",
+        "结构参考位「买区下沿-1ATR」= 20.85（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：29.7（6.0×ATR）**一次性清仓**；第二目标 33.27（9.0×ATR）仅作参考"
+      ],
+      "sel_rank": 2,
+      "selection": "small",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_strong": 4,
+      "unbacked_route": false
+    },
+    {
+      "theme": "光学光电",
+      "theme_stage": "发酵期",
+      "route": "低吸(未涨停放量)",
+      "ts_code": "603297.SH",
+      "name": "永新光学",
+      "candidate_score": 7.7,
+      "candidate_reason": "显著放量2.0x、尚未拉升(空间足)、换手健康、站上MA20",
+      "last_close": 110.98,
+      "buy_low": 102.1,
+      "buy_high": 106.19,
+      "stop_loss": 34.87,
+      "take_profit_1": 138.78,
+      "take_profit_2": 156.1,
+      "rr_ratio": 0.5,
+      "feasible": true,
+      "entry_trigger": "① 回踩 102.1~106.19 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 117.8 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 102.1 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 138.78 全部清仓；② 跌破 34.87 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（156.1 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "可下单：买区 102.1~106.19，止损 34.87（风险 66.5%），止盈 138.78（+33.3%）",
+      "atr_pct": 5.2,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 0.89,
+        "is_limit_up": false,
+        "risk_pct": 66.52,
+        "reward_pct": 33.26,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 0.89,
+        "amount_yi": 4.69,
+        "amount20_yi": 1.2259,
+        "circ_mv_yi": 122.9,
+        "turnover": 3.75,
+        "vol_ratio": 2.02,
+        "ma20": 97.31,
+        "dist_ma20_pct": 14.04,
+        "close": 110.98,
+        "vol20": 0.04091,
+        "bias20": 0.14045
+      },
+      "vol_ratio": 2.02,
+      "notes": [
+        "买点锚定于最强近端支撑：前低 @ 103.3",
+        "结构参考位「MA20失守」= 96.34（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：138.78（6.0×ATR）**一次性清仓**；第二目标 156.1（9.0×ATR）仅作参考"
+      ],
+      "sel_rank": 1,
+      "selection": "small",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_strong": 0,
+      "unbacked_route": false
+    }
+  ],
+  "watch_only": [
+    {
+      "theme": "养老概念",
+      "theme_stage": "发酵期",
+      "route": "低吸(未涨停放量)",
+      "ts_code": "600683.SH",
+      "name": "京投发展",
+      "candidate_score": 4.6,
+      "candidate_reason": "温和放量1.4x、温和上涨、换手健康、站上MA20",
+      "last_close": 7.76,
+      "buy_low": 7.21,
+      "buy_high": 7.64,
+      "stop_loss": 1.6,
+      "take_profit_1": 10.34,
+      "take_profit_2": 11.79,
+      "rr_ratio": 0.5,
+      "feasible": false,
+      "entry_trigger": "① 回踩 7.21~7.64 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 8.23 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 7.21 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 10.34 全部清仓；② 跌破 1.6 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（11.79 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "不建议进场：止损距离 78.5% 超过 75% 风险预算",
+      "atr_pct": 6.25,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 3.74,
+        "is_limit_up": false,
+        "risk_pct": 78.45,
+        "reward_pct": 39.26,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 3.74,
+        "amount_yi": 2.22,
+        "amount20_yi": 1.0932,
+        "circ_mv_yi": 57.5,
+        "turnover": 3.89,
+        "vol_ratio": 1.4,
+        "ma20": 7.59,
+        "dist_ma20_pct": 2.23,
+        "close": 7.76,
+        "vol20": 0.03753,
+        "bias20": 0.02233
+      },
+      "vol_ratio": 1.4,
+      "notes": [
+        "买点锚定于最强近端支撑：前低 @ 7.4",
+        "结构参考位「买区下沿-1ATR」= 6.72（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：10.34（6.0×ATR）**一次性清仓**；第二目标 11.79（9.0×ATR）仅作参考"
+      ],
+      "sel_rank": 0,
+      "selection": "small",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_strong": 4
+    },
+    {
+      "theme": "养老概念",
+      "theme_stage": "发酵期",
+      "route": "强势股(含涨停身位)",
+      "ts_code": "000156.SZ",
+      "name": "华数传媒",
+      "candidate_score": 3.7,
+      "candidate_reason": "温和上涨、换手健康、站上MA20(趋势未破)",
+      "last_close": 7.92,
+      "buy_low": 7.29,
+      "buy_high": 7.47,
+      "stop_loss": 2.77,
+      "take_profit_1": 9.69,
+      "take_profit_2": 10.84,
+      "rr_ratio": 0.5,
+      "feasible": false,
+      "entry_trigger": "① 回踩 7.29~7.47 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 8.26 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 7.29 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 9.69 全部清仓；② 跌破 2.77 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（10.84 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "可下单：买区 7.29~7.47，止损 2.77（风险 62.5%），止盈 9.69（+31.3%）",
+      "atr_pct": 4.85,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 2.86,
+        "is_limit_up": false,
+        "risk_pct": 62.47,
+        "reward_pct": 31.3,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 2.86,
+        "amount_yi": 3.06,
+        "circ_mv_yi": 134.6,
+        "turnover": 2.28,
+        "ma20": 7.46,
+        "above_ma20": true,
+        "boards": 0
+      },
+      "vol_ratio": null,
+      "notes": [
+        "买点锚定于最强近端支撑：缺口下沿 @ 7.28",
+        "结构参考位「买区下沿-1ATR」= 6.91（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：9.69（6.0×ATR）**一次性清仓**；第二目标 10.84（9.0×ATR）仅作参考",
+        "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+      ],
+      "sel_rank": null,
+      "selection": null,
+      "buy_blocked_reason": "强势股路径未通过方向验证",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_strong": 4
+    },
+    {
+      "theme": "养老概念",
+      "theme_stage": "发酵期",
+      "route": "强势股(含涨停身位)",
+      "ts_code": "000716.SZ",
+      "name": "黑芝麻",
+      "candidate_score": 3.7,
+      "candidate_reason": "温和上涨、换手健康、站上MA20(趋势未破)",
+      "last_close": 5.42,
+      "buy_low": 5.15,
+      "buy_high": 5.35,
+      "stop_loss": 2.5,
+      "take_profit_1": 6.63,
+      "take_profit_2": 7.31,
+      "rr_ratio": 0.5,
+      "feasible": false,
+      "entry_trigger": "① 回踩 5.15~5.35 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 5.76 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 5.15 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 6.63 全部清仓；② 跌破 2.5 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（7.31 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "可下单：买区 5.15~5.35，止损 2.5（风险 52.4%），止盈 6.63（+26.3%）",
+      "atr_pct": 4.23,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 3.44,
+        "is_limit_up": false,
+        "risk_pct": 52.38,
+        "reward_pct": 26.29,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 3.44,
+        "amount_yi": 2.66,
+        "circ_mv_yi": 40.0,
+        "turnover": 6.71,
+        "ma20": 5.02,
+        "above_ma20": true,
+        "boards": 0
+      },
+      "vol_ratio": null,
+      "notes": [
+        "买点锚定于最强近端支撑：缺口下沿 @ 5.24",
+        "结构参考位「MA20失守」= 4.97（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：6.63（6.0×ATR）**一次性清仓**；第二目标 7.31（9.0×ATR）仅作参考",
+        "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+      ],
+      "sel_rank": null,
+      "selection": null,
+      "buy_blocked_reason": "强势股路径未通过方向验证",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_strong": 4
+    },
+    {
+      "theme": "养老概念",
+      "theme_stage": "发酵期",
+      "route": "强势股(含涨停身位)",
+      "ts_code": "002579.SZ",
+      "name": "中京电子",
+      "candidate_score": 2.4,
+      "candidate_reason": "横盘待启动、换手健康、⚠MA20下方",
+      "last_close": 12.41,
+      "buy_low": 11.42,
+      "buy_high": 12.32,
+      "stop_loss": 0.01,
+      "take_profit_1": 18.11,
+      "take_profit_2": 21.23,
+      "rr_ratio": 0.53,
+      "feasible": false,
+      "entry_trigger": "① 回踩 11.42~12.32 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 15.0 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 11.42 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 18.11 全部清仓；② 跌破 0.01 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（21.23 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "不建议进场：止损距离 99.9% 超过 75% 风险预算",
+      "atr_pct": 8.38,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 1.14,
+        "is_limit_up": false,
+        "risk_pct": 99.92,
+        "reward_pct": 52.57,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 1.14,
+        "amount_yi": 6.14,
+        "circ_mv_yi": 72.4,
+        "turnover": 8.49,
+        "ma20": 13.44,
+        "above_ma20": false,
+        "boards": 0
+      },
+      "vol_ratio": null,
+      "notes": [
+        "买点锚定于最强近端支撑：缺口下沿 @ 11.8",
+        "结构参考位「最近前低」= 11.01（跌破视为题材逻辑走坏，减仓参考）",
+        "⚠ 12×ATR 止损位为 -0.61（≤0，ATR 过大）⇒ 按 0.01 截断；该股风险预算必然超限，属「波动太大不适合低吸」而非「风险率算错」",
+        "止盈按 ATR：18.11（6.0×ATR）**一次性清仓**；第二目标 21.23（9.0×ATR）仅作参考",
+        "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+      ],
+      "sel_rank": null,
+      "selection": null,
+      "buy_blocked_reason": "强势股路径未通过方向验证",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_strong": 4
+    },
+    {
+      "theme": "辅助生殖",
+      "theme_stage": "退潮期",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "reason": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "证券",
+      "theme_stage": "退潮期",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "reason": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "家用电器",
+      "theme_stage": "发酵期",
+      "route": "低吸(未涨停放量)",
+      "ts_code": "002403.SZ",
+      "name": "爱仕达",
+      "candidate_score": 5.4,
+      "candidate_reason": "温和放量1.3x、尚未拉升(空间足)、换手健康、站上MA20",
+      "last_close": 11.26,
+      "buy_low": 10.47,
+      "buy_high": 11.15,
+      "stop_loss": 1.76,
+      "take_profit_1": 15.33,
+      "take_profit_2": 17.6,
+      "rr_ratio": 0.5,
+      "feasible": false,
+      "entry_trigger": "① 回踩 10.47~11.15 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 11.55 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 10.47 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 15.33 全部清仓；② 跌破 1.76 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（17.6 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "不建议进场：止损距离 83.7% 超过 75% 风险预算",
+      "atr_pct": 6.7,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 2.74,
+        "is_limit_up": false,
+        "risk_pct": 83.72,
+        "reward_pct": 41.81,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 2.74,
+        "amount_yi": 3.07,
+        "amount20_yi": 2.5467,
+        "circ_mv_yi": 33.5,
+        "turnover": 9.24,
+        "vol_ratio": 1.33,
+        "ma20": 10.62,
+        "dist_ma20_pct": 6.01,
+        "close": 11.26,
+        "vol20": 0.0399,
+        "bias20": 0.06006
+      },
+      "vol_ratio": 1.33,
+      "notes": [
+        "买点锚定于最强近端支撑：缺口下沿 @ 10.77",
+        "结构参考位「买区下沿-1ATR」= 9.72（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：15.33（6.0×ATR）**一次性清仓**；第二目标 17.6（9.0×ATR）仅作参考"
+      ],
+      "sel_rank": 0,
+      "selection": "small",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_strong": 1
+    },
+    {
+      "theme": "家用电器",
+      "theme_stage": "发酵期",
+      "route": "低吸(未涨停放量)",
+      "ts_code": "603657.SH",
+      "name": "春光科技",
+      "candidate_score": 5.8,
+      "candidate_reason": "放量1.9x、尚未拉升(空间足)、站上MA20",
+      "last_close": 34.54,
+      "buy_low": 31.78,
+      "buy_high": 32.92,
+      "stop_loss": 0.01,
+      "take_profit_1": 50.76,
+      "take_profit_2": 59.96,
+      "rr_ratio": 0.57,
+      "feasible": false,
+      "entry_trigger": "① 回踩 31.78~32.92 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 35.84 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 31.78 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 50.76 全部清仓；② 跌破 0.01 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（59.96 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "不建议进场：止损距离 100.0% 超过 75% 风险预算",
+      "atr_pct": 8.88,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 2.86,
+        "is_limit_up": false,
+        "risk_pct": 99.97,
+        "reward_pct": 56.91,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 2.86,
+        "amount_yi": 4.98,
+        "amount20_yi": 2.2128,
+        "circ_mv_yi": 46.7,
+        "turnover": 10.77,
+        "vol_ratio": 1.88,
+        "ma20": 30.34,
+        "dist_ma20_pct": 13.85,
+        "close": 34.54,
+        "vol20": 0.06859,
+        "bias20": 0.13852
+      },
+      "vol_ratio": 1.88,
+      "notes": [
+        "买点锚定于最强近端支撑：缺口下沿 @ 31.39",
+        "结构参考位「MA20失守」= 30.03（跌破视为题材逻辑走坏，减仓参考）",
+        "⚠ 12×ATR 止损位为 -4.46（≤0，ATR 过大）⇒ 按 0.01 截断；该股风险预算必然超限，属「波动太大不适合低吸」而非「风险率算错」",
+        "止盈按 ATR：50.76（6.0×ATR）**一次性清仓**；第二目标 59.96（9.0×ATR）仅作参考"
+      ],
+      "sel_rank": 2,
+      "selection": "small",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_strong": 1
+    },
+    {
+      "theme": "家用电器",
+      "theme_stage": "发酵期",
+      "route": "强势股(含涨停身位)",
+      "ts_code": "002045.SZ",
+      "name": "国光电器",
+      "candidate_score": 4.8,
+      "candidate_reason": "首板(身位靠前)、站上MA20(趋势未破)",
+      "last_close": 11.41,
+      "buy_low": 11.52,
+      "buy_high": 11.87,
+      "stop_loss": 10.1,
+      "take_profit_1": 13.32,
+      "take_profit_2": 20,
+      "rr_ratio": 1.02,
+      "feasible": false,
+      "entry_trigger": "① 【半路买入】次日高开 1%~4% 且分时不破均价线 → 介入，买区 11.52~11.87；② 【回踩买入】次日回踩涨停板低位 10.15 附近不破 → 低吸；③ 【放弃】次日一字板或高开 >7% 则放弃（追高风险大）",
+      "exit_trigger": "① 触及 13.32 全部清仓；② 跌破 10.1 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（20 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "可下单：买区 11.52~11.87，止损 10.1（风险 13.6%），止盈 13.32（+13.9%）",
+      "atr_pct": 5.69,
+      "is_limit_up": true,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 10.03,
+        "is_limit_up": true,
+        "risk_pct": 13.64,
+        "reward_pct": 13.89,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 10.03,
+        "amount_yi": 9.78,
+        "circ_mv_yi": 64.1,
+        "turnover": 16.08,
+        "ma20": 9.0,
+        "above_ma20": true,
+        "boards": 1
+      },
+      "vol_ratio": null,
+      "notes": [
+        "★ 该股当日涨停（+10.0%）：买点设在次日溢价区 11.52~11.87，止损设在涨停板最低价 10.15 下方（打板战的固有成本）",
+        "止盈按 ATR：13.32（2.5×ATR）**一次性清仓**；第二目标 20（6.0×ATR）仅作参考",
+        "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+      ],
+      "sel_rank": null,
+      "selection": null,
+      "buy_blocked_reason": "强势股路径未通过方向验证",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_strong": 1
+    },
+    {
+      "theme": "家用电器",
+      "theme_stage": "发酵期",
+      "route": "强势股(含涨停身位)",
+      "ts_code": "002841.SZ",
+      "name": "视源股份",
+      "candidate_score": 2.0,
+      "candidate_reason": "横盘待启动、站上MA20(趋势未破)",
+      "last_close": 42.91,
+      "buy_low": 39.48,
+      "buy_high": 41.42,
+      "stop_loss": 14.12,
+      "take_profit_1": 53.62,
+      "take_profit_2": 60.2,
+      "rr_ratio": 0.5,
+      "feasible": false,
+      "entry_trigger": "① 回踩 39.48~41.42 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 43.97 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 39.48 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 53.62 全部清仓；② 跌破 14.12 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（60.2 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "可下单：买区 39.48~41.42，止损 14.12（风险 65.1%），止盈 53.62（+32.6%）",
+      "atr_pct": 5.11,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 1.32,
+        "is_limit_up": false,
+        "risk_pct": 65.09,
+        "reward_pct": 32.56,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 1.32,
+        "amount_yi": 3.45,
+        "circ_mv_yi": 223.7,
+        "turnover": 1.54,
+        "ma20": 42.55,
+        "above_ma20": true,
+        "boards": 0
+      },
+      "vol_ratio": null,
+      "notes": [
+        "买点锚定于最强近端支撑：缺口下沿 @ 40.32",
+        "结构参考位「最近前低」= 39.92（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：53.62（6.0×ATR）**一次性清仓**；第二目标 60.2（9.0×ATR）仅作参考",
+        "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+      ],
+      "sel_rank": null,
+      "selection": null,
+      "buy_blocked_reason": "强势股路径未通过方向验证",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_strong": 1
+    },
+    {
+      "theme": "家用电器",
+      "theme_stage": "发酵期",
+      "route": "强势股(含涨停身位)",
+      "ts_code": "603601.SH",
+      "name": "再升科技",
+      "candidate_score": 4.9,
+      "candidate_reason": "温和上涨、成交>10亿、换手健康、站上MA20(趋势未破)",
+      "last_close": 8.5,
+      "buy_low": 7.86,
+      "buy_high": 8.36,
+      "stop_loss": 1.51,
+      "take_profit_1": 11.41,
+      "take_profit_2": 13.06,
+      "rr_ratio": 0.5,
+      "feasible": false,
+      "entry_trigger": "① 回踩 7.86~8.36 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 8.52 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 7.86 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 11.41 全部清仓；② 跌破 1.51 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（13.06 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "不建议进场：止损距离 81.4% 超过 75% 风险预算",
+      "atr_pct": 6.47,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 3.66,
+        "is_limit_up": false,
+        "risk_pct": 81.38,
+        "reward_pct": 40.69,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 3.66,
+        "amount_yi": 10.26,
+        "circ_mv_yi": 97.1,
+        "turnover": 10.68,
+        "ma20": 7.94,
+        "above_ma20": true,
+        "boards": 0
+      },
+      "vol_ratio": null,
+      "notes": [
+        "买点锚定于最强近端支撑：缺口下沿 @ 8.08",
+        "结构参考位「买区下沿-1ATR」= 7.31（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：11.41（6.0×ATR）**一次性清仓**；第二目标 13.06（9.0×ATR）仅作参考",
+        "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+      ],
+      "sel_rank": null,
+      "selection": null,
+      "buy_blocked_reason": "强势股路径未通过方向验证",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_strong": 1
+    },
+    {
+      "theme": "基础建设",
+      "theme_stage": "退潮期",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "reason": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "汽车零部件",
+      "theme_stage": "高潮期",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "reason": "板块处于「高潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "通用设备",
+      "theme_stage": "加速期",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "reason": "板块处于「加速期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "光学光电",
+      "theme_stage": "发酵期",
+      "route": "低吸(未涨停放量)",
+      "ts_code": "603303.SH",
+      "name": "得邦照明",
+      "candidate_score": 6.2,
+      "candidate_reason": "显著放量4.2x、已有涨幅(次日需谨慎)、换手健康、站上MA20",
+      "last_close": 28.2,
+      "buy_low": 25.94,
+      "buy_high": 27.6,
+      "stop_loss": 4.64,
+      "take_profit_1": 37.84,
+      "take_profit_2": 43.37,
+      "rr_ratio": 0.5,
+      "feasible": false,
+      "entry_trigger": "① 回踩 25.94~27.6 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 29.8 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 25.94 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 37.84 全部清仓；② 跌破 4.64 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（43.37 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "不建议进场：止损距离 82.7% 超过 75% 风险预算",
+      "atr_pct": 6.54,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 6.82,
+        "is_limit_up": false,
+        "risk_pct": 82.67,
+        "reward_pct": 41.35,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 6.82,
+        "amount_yi": 4.18,
+        "amount20_yi": 0.7957,
+        "circ_mv_yi": 134.5,
+        "turnover": 3.06,
+        "vol_ratio": 4.23,
+        "ma20": 27.09,
+        "dist_ma20_pct": 4.1,
+        "close": 28.2,
+        "vol20": 0.0408,
+        "bias20": 0.04099
+      },
+      "vol_ratio": 4.23,
+      "notes": [
+        "买点锚定于最强近端支撑：前低 @ 26.68",
+        "结构参考位「买区下沿-1ATR」= 24.1（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：37.84（6.0×ATR）**一次性清仓**；第二目标 43.37（9.0×ATR）仅作参考"
+      ],
+      "sel_rank": 2,
+      "selection": "small",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_strong": 0
+    },
+    {
+      "theme": "光学光电",
+      "theme_stage": "发酵期",
+      "route": "强势股(含涨停身位)",
+      "ts_code": "001399.SZ",
+      "name": "惠科股份",
+      "candidate_score": 1.8,
+      "candidate_reason": "横盘待启动、换手健康、⚠MA20下方",
+      "last_close": 16.43,
+      "buy_low": 15.71,
+      "buy_high": 16.39,
+      "stop_loss": 6.98,
+      "take_profit_1": 20.59,
+      "take_profit_2": 22.85,
+      "rr_ratio": 0.5,
+      "feasible": false,
+      "entry_trigger": "① 回踩 15.71~16.39 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 17.38 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 15.71 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 20.59 全部清仓；② 跌破 6.98 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（22.85 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "可下单：买区 15.71~16.39，止损 6.98（风险 56.5%），止盈 20.59（+28.3%）",
+      "atr_pct": 4.6,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 92,
+        "last_pct_chg": 0.49,
+        "is_limit_up": false,
+        "risk_pct": 56.51,
+        "reward_pct": 28.29,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 0.49,
+        "amount_yi": 3.4,
+        "circ_mv_yi": 70.7,
+        "turnover": 4.8,
+        "ma20": 16.86,
+        "above_ma20": false,
+        "boards": 0
+      },
+      "vol_ratio": null,
+      "notes": [
+        "买点锚定于最强近端支撑：前低 @ 16.01",
+        "结构参考位「最近前低」= 15.65（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：20.59（6.0×ATR）**一次性清仓**；第二目标 22.85（9.0×ATR）仅作参考",
+        "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+      ],
+      "sel_rank": null,
+      "selection": null,
+      "buy_blocked_reason": "强势股路径未通过方向验证",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_strong": 0
+    },
+    {
+      "theme": "光学光电",
+      "theme_stage": "发酵期",
+      "route": "强势股(含涨停身位)",
+      "ts_code": "002036.SZ",
+      "name": "联创电子",
+      "candidate_score": 5.2,
+      "candidate_reason": "首板(身位靠前)、换手健康、站上MA20(趋势未破)",
+      "last_close": 5.68,
+      "buy_low": 5.74,
+      "buy_high": 5.91,
+      "stop_loss": 5.19,
+      "take_profit_1": 6.49,
+      "take_profit_2": 7.43,
+      "rr_ratio": 1.05,
+      "feasible": false,
+      "entry_trigger": "① 【半路买入】次日高开 1%~4% 且分时不破均价线 → 介入，买区 5.74~5.91；② 【回踩买入】次日回踩涨停板低位 5.22 附近不破 → 低吸；③ 【放弃】次日一字板或高开 >7% 则放弃（追高风险大）",
+      "exit_trigger": "① 触及 6.49 全部清仓；② 跌破 5.19 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（7.43 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "可下单：买区 5.74~5.91，止损 5.19（风险 10.9%），止盈 6.49（+11.4%）",
+      "atr_pct": 4.71,
+      "is_limit_up": true,
+      "metrics": {
+        "bars": 173,
+        "last_pct_chg": 10.08,
+        "is_limit_up": true,
+        "risk_pct": 10.9,
+        "reward_pct": 11.42,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 10.08,
+        "amount_yi": 2.92,
+        "circ_mv_yi": 60.0,
+        "turnover": 5.02,
+        "ma20": 5.43,
+        "above_ma20": true,
+        "boards": 1
+      },
+      "vol_ratio": null,
+      "notes": [
+        "★ 该股当日涨停（+10.1%）：买点设在次日溢价区 5.74~5.91，止损设在涨停板最低价 5.22 下方（打板战的固有成本）",
+        "止盈按 ATR：6.49（2.5×ATR）**一次性清仓**；第二目标 7.43（6.0×ATR）仅作参考",
+        "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+      ],
+      "sel_rank": null,
+      "selection": null,
+      "buy_blocked_reason": "强势股路径未通过方向验证",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_strong": 0
+    },
+    {
+      "theme": "光学光电",
+      "theme_stage": "发酵期",
+      "route": "强势股(含涨停身位)",
+      "ts_code": "002222.SZ",
+      "name": "福晶科技",
+      "candidate_score": 2.4,
+      "candidate_reason": "横盘待启动、换手健康、⚠MA20下方",
+      "last_close": 47.86,
+      "buy_low": 46.05,
+      "buy_high": 48.1,
+      "stop_loss": 9.67,
+      "take_profit_1": 65.78,
+      "take_profit_2": 75.13,
+      "rr_ratio": 0.5,
+      "feasible": false,
+      "entry_trigger": "① 回踩 46.05~48.1 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 49.45 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 46.05 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 65.78 全部清仓；② 跌破 9.67 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（75.13 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "不建议进场：止损距离 79.5% 超过 75% 风险预算",
+      "atr_pct": 6.51,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 1.81,
+        "is_limit_up": false,
+        "risk_pct": 79.46,
+        "reward_pct": 39.73,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 1.81,
+        "amount_yi": 8.17,
+        "circ_mv_yi": 224.1,
+        "turnover": 3.65,
+        "ma20": 47.93,
+        "above_ma20": false,
+        "boards": 0
+      },
+      "vol_ratio": null,
+      "notes": [
+        "买点锚定于最强近端支撑：前低 @ 47.3",
+        "结构参考位「买区下沿-1ATR」= 42.93（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：65.78（6.0×ATR）**一次性清仓**；第二目标 75.13（9.0×ATR）仅作参考",
+        "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+      ],
+      "sel_rank": null,
+      "selection": null,
+      "buy_blocked_reason": "强势股路径未通过方向验证",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_strong": 0
+    },
+    {
+      "theme": "消费电子",
+      "theme_stage": "发酵期",
+      "route": "强势股(含涨停身位)",
+      "ts_code": "001314.SZ",
+      "name": "亿道信息",
+      "candidate_score": 5.2,
+      "candidate_reason": "首板(身位靠前)、换手健康、站上MA20(趋势未破)",
+      "last_close": 42.55,
+      "buy_low": 42.98,
+      "buy_high": 44.25,
+      "stop_loss": 38.93,
+      "take_profit_1": 49.82,
+      "take_profit_2": 58.5,
+      "rr_ratio": 1.32,
+      "feasible": false,
+      "entry_trigger": "① 【半路买入】次日高开 1%~4% 且分时不破均价线 → 介入，买区 42.98~44.25；② 【回踩买入】次日回踩涨停板低位 39.13 附近不破 → 低吸；③ 【放弃】次日一字板或高开 >7% 则放弃（追高风险大）",
+      "exit_trigger": "① 触及 49.82 全部清仓；② 跌破 38.93 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（58.5 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "可下单：买区 42.98~44.25，止损 38.93（风险 10.7%），止盈 49.82（+14.2%）",
+      "atr_pct": 5.83,
+      "is_limit_up": true,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 10.01,
+        "is_limit_up": true,
+        "risk_pct": 10.74,
+        "reward_pct": 14.23,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 10.01,
+        "amount_yi": 2.43,
+        "circ_mv_yi": 53.1,
+        "turnover": 4.77,
+        "ma20": 40.74,
+        "above_ma20": true,
+        "boards": 1
+      },
+      "vol_ratio": null,
+      "notes": [
+        "★ 该股当日涨停（+10.0%）：买点设在次日溢价区 42.98~44.25，止损设在涨停板最低价 39.13 下方（打板战的固有成本）",
+        "止盈按 ATR：49.82（2.5×ATR）**一次性清仓**；第二目标 58.5（6.0×ATR）仅作参考",
+        "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+      ],
+      "sel_rank": null,
+      "selection": null,
+      "buy_blocked_reason": "强势股路径未通过方向验证",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_strong": 0
+    },
+    {
+      "theme": "消费电子",
+      "theme_stage": "发酵期",
+      "route": "强势股(含涨停身位)",
+      "ts_code": "002635.SZ",
+      "name": "安洁科技",
+      "candidate_score": 5.3,
+      "candidate_reason": "强势未板(次日有板预期)、换手健康、站上MA20(趋势未破)",
+      "last_close": 15.03,
+      "buy_low": 14.65,
+      "buy_high": 15.11,
+      "stop_loss": 6.15,
+      "take_profit_1": 19.24,
+      "take_profit_2": 21.43,
+      "rr_ratio": 0.5,
+      "feasible": false,
+      "entry_trigger": "① 回踩 14.65~15.11 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 16.22 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 14.65 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 19.24 全部清仓；② 跌破 6.15 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（21.43 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "可下单：买区 14.65~15.11，止损 6.15（风险 58.7%），止盈 19.24（+29.3%）",
+      "atr_pct": 4.84,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 8.05,
+        "is_limit_up": false,
+        "risk_pct": 58.67,
+        "reward_pct": 29.3,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 8.05,
+        "amount_yi": 6.51,
+        "circ_mv_yi": 59.4,
+        "turnover": 11.28,
+        "ma20": 13.17,
+        "above_ma20": true,
+        "boards": 0
+      },
+      "vol_ratio": null,
+      "notes": [
+        "买点锚定于最强近端支撑：前低 @ 14.94",
+        "结构参考位「买区下沿-1ATR」= 13.92（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：19.24（6.0×ATR）**一次性清仓**；第二目标 21.43（9.0×ATR）仅作参考",
+        "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+      ],
+      "sel_rank": null,
+      "selection": null,
+      "buy_blocked_reason": "强势股路径未通过方向验证",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_strong": 0
+    },
+    {
+      "theme": "消费电子",
+      "theme_stage": "发酵期",
+      "route": "强势股(含涨停身位)",
+      "ts_code": "601138.SH",
+      "name": "工业富联",
+      "candidate_score": 2.8,
+      "candidate_reason": "横盘待启动、成交>20亿、⚠MA20下方",
+      "last_close": 43.18,
+      "buy_low": 39.73,
+      "buy_high": 41.79,
+      "stop_loss": 7.49,
+      "take_profit_1": 57.39,
+      "take_profit_2": 65.71,
+      "rr_ratio": 0.5,
+      "feasible": false,
+      "entry_trigger": "① 回踩 39.73~41.79 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 50.48 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 39.73 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 57.39 全部清仓；② 跌破 7.49 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（65.71 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "不建议进场：止损距离 81.6% 超过 75% 风险预算",
+      "atr_pct": 6.42,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 1.43,
+        "is_limit_up": false,
+        "risk_pct": 81.62,
+        "reward_pct": 40.8,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 1.43,
+        "amount_yi": 49.49,
+        "circ_mv_yi": 8568.7,
+        "turnover": 0.57,
+        "ma20": 46.01,
+        "above_ma20": false,
+        "boards": 0
+      },
+      "vol_ratio": null,
+      "notes": [
+        "买点锚定于最强近端支撑：1×ATR回撤 @ 40.40790167436692",
+        "结构参考位「最近前低」= 45.32（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：57.39（6.0×ATR）**一次性清仓**；第二目标 65.71（9.0×ATR）仅作参考",
+        "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+      ],
+      "sel_rank": null,
+      "selection": null,
+      "buy_blocked_reason": "强势股路径未通过方向验证",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_strong": 0
+    },
+    {
+      "theme": "专用设备",
+      "theme_stage": "发酵期",
+      "route": "低吸(未涨停放量)",
+      "ts_code": "002779.SZ",
+      "name": "中坚科技",
+      "candidate_score": 7.4,
+      "candidate_reason": "放量1.6x、尚未拉升(空间足)、换手健康、站上MA20",
+      "last_close": 91.36,
+      "buy_low": 81.75,
+      "buy_high": 84.05,
+      "stop_loss": 6.32,
+      "take_profit_1": 121.19,
+      "take_profit_2": 140.33,
+      "rr_ratio": 0.5,
+      "feasible": false,
+      "entry_trigger": "① 回踩 81.75~84.05 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 95.2 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 81.75 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 121.19 全部清仓；② 跌破 6.32 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（140.33 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "不建议进场：止损距离 92.4% 超过 75% 风险预算",
+      "atr_pct": 6.98,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 2.65,
+        "is_limit_up": false,
+        "risk_pct": 92.38,
+        "reward_pct": 46.19,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 2.65,
+        "amount_yi": 6.56,
+        "amount20_yi": 3.6077,
+        "circ_mv_yi": 151.5,
+        "turnover": 4.36,
+        "vol_ratio": 1.63,
+        "ma20": 81.0,
+        "dist_ma20_pct": 12.8,
+        "close": 91.36,
+        "vol20": 0.04622,
+        "bias20": 0.12796
+      },
+      "vol_ratio": 1.63,
+      "notes": [
+        "买点锚定于最强近端支撑：缺口下沿 @ 78.56",
+        "结构参考位「MA20失守」= 80.19（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：121.19（6.0×ATR）**一次性清仓**；第二目标 140.33（9.0×ATR）仅作参考"
+      ],
+      "sel_rank": 1,
+      "selection": "small",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_strong": 0
+    },
+    {
+      "theme": "专用设备",
+      "theme_stage": "发酵期",
+      "route": "强势股(含涨停身位)",
+      "ts_code": "001400.SZ",
+      "name": "江顺科技",
+      "candidate_score": 3.0,
+      "candidate_reason": "横盘待启动、换手健康、站上MA20(趋势未破)",
+      "last_close": 102.45,
+      "buy_low": 92.03,
+      "buy_high": 94.25,
+      "stop_loss": 3.98,
+      "take_profit_1": 137.72,
+      "take_profit_2": 160.01,
+      "rr_ratio": 0.5,
+      "feasible": false,
+      "entry_trigger": "① 回踩 92.03~94.25 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 106.85 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 92.03 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 137.72 全部清仓；② 跌破 3.98 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（160.01 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "不建议进场：止损距离 95.7% 超过 75% 风险预算",
+      "atr_pct": 7.25,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 1.79,
+        "is_limit_up": false,
+        "risk_pct": 95.73,
+        "reward_pct": 47.86,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 1.79,
+        "amount_yi": 3.76,
+        "circ_mv_yi": 33.0,
+        "turnover": 11.27,
+        "ma20": 86.83,
+        "above_ma20": true,
+        "boards": 0
+      },
+      "vol_ratio": null,
+      "notes": [
+        "买点锚定于最强近端支撑：缺口下沿 @ 88.31",
+        "结构参考位「MA20失守」= 85.97（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：137.72（6.0×ATR）**一次性清仓**；第二目标 160.01（9.0×ATR）仅作参考",
+        "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+      ],
+      "sel_rank": null,
+      "selection": null,
+      "buy_blocked_reason": "强势股路径未通过方向验证",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_strong": 0
+    },
+    {
+      "theme": "专用设备",
+      "theme_stage": "发酵期",
+      "route": "强势股(含涨停身位)",
+      "ts_code": "603337.SH",
+      "name": "杰克科技",
+      "candidate_score": 5.3,
+      "candidate_reason": "强势未板(次日有板预期)、换手健康、站上MA20(趋势未破)",
+      "last_close": 50.15,
+      "buy_low": 44.87,
+      "buy_high": 46.14,
+      "stop_loss": 5.3,
+      "take_profit_1": 65.61,
+      "take_profit_2": 75.66,
+      "rr_ratio": 0.5,
+      "feasible": false,
+      "entry_trigger": "① 回踩 44.87~46.14 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 53.58 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 44.87 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 65.61 全部清仓；② 跌破 5.3 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（75.66 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "不建议进场：止损距离 88.4% 超过 75% 风险预算",
+      "atr_pct": 6.68,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 5.42,
+        "is_limit_up": false,
+        "risk_pct": 88.35,
+        "reward_pct": 44.18,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 5.42,
+        "amount_yi": 9.28,
+        "circ_mv_yi": 234.3,
+        "turnover": 3.94,
+        "ma20": 41.69,
+        "above_ma20": true,
+        "boards": 0
+      },
+      "vol_ratio": null,
+      "notes": [
+        "买点锚定于最强近端支撑：缺口下沿 @ 43.19",
+        "结构参考位「买区下沿-1ATR」= 41.52（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：65.61（6.0×ATR）**一次性清仓**；第二目标 75.66（9.0×ATR）仅作参考",
+        "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+      ],
+      "sel_rank": null,
+      "selection": null,
+      "buy_blocked_reason": "强势股路径未通过方向验证",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_strong": 0
+    },
+    {
+      "theme": "专用设备",
+      "theme_stage": "发酵期",
+      "route": "强势股(含涨停身位)",
+      "ts_code": "603901.SH",
+      "name": "永创智能",
+      "candidate_score": 5.3,
+      "candidate_reason": "强势未板(次日有板预期)、换手健康、站上MA20(趋势未破)",
+      "last_close": 11.8,
+      "buy_low": 10.86,
+      "buy_high": 11.11,
+      "stop_loss": 3.43,
+      "take_profit_1": 14.76,
+      "take_profit_2": 16.65,
+      "rr_ratio": 0.5,
+      "feasible": false,
+      "entry_trigger": "① 回踩 10.86~11.11 区间且分时不破（缩量止跌）→ 买入；② 或放量（>5日均量1.3倍）突破 11.85 并站稳 → 突破买入（仓位减半）；③ 【弃单】若开盘价已跌破买区下沿 10.86 → 当日放弃：跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价",
+      "exit_trigger": "① 触及 14.76 全部清仓；② 跌破 3.43 无条件止损；③ 板块转入「高潮期/退潮期」时不论盈亏减仓。（16.65 是第二目标参考位，仅在改用两段式时使用）",
+      "verdict": "可下单：买区 10.86~11.11，止损 3.43（风险 68.8%），止盈 14.76（+34.4%）",
+      "atr_pct": 5.34,
+      "is_limit_up": false,
+      "metrics": {
+        "bars": 178,
+        "last_pct_chg": 7.18,
+        "is_limit_up": false,
+        "risk_pct": 68.78,
+        "reward_pct": 34.37,
+        "rr_note": "rr 无正向区分度，仅作展示，不参与筛选"
+      },
+      "cand_metrics": {
+        "pct_chg": 7.18,
+        "amount_yi": 6.47,
+        "circ_mv_yi": 67.1,
+        "turnover": 9.77,
+        "ma20": 9.88,
+        "above_ma20": true,
+        "boards": 0
+      },
+      "vol_ratio": null,
+      "notes": [
+        "买点锚定于最强近端支撑：MA5 @ 10.8",
+        "结构参考位「买区下沿-1ATR」= 10.23（跌破视为题材逻辑走坏，减仓参考）",
+        "止盈按 ATR：14.76（6.0×ATR）**一次性清仓**；第二目标 16.65（9.0×ATR）仅作参考",
+        "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）"
+      ],
+      "sel_rank": null,
+      "selection": null,
+      "buy_blocked_reason": "强势股路径未通过方向验证",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_strong": 0
+    }
+  ],
+  "theme_source": {
+    "source": "both",
+    "ladder_date": "20261110",
+    "news_date": "20261110",
+    "ladder_stale_days": 0,
+    "news_stale_days": 0,
+    "ladder_themes": [
+      "汽车零部件",
+      "通用设备",
+      "光学光电",
+      "消费电子",
+      "专用设备"
+    ],
+    "live_ladder_themes": [],
+    "news_themes": [
+      "养老概念",
+      "辅助生殖",
+      "证券",
+      "家用电器",
+      "基础建设",
+      "数据要素",
+      "水利",
+      "东数西算",
+      "人工智能",
+      "PCB概念",
+      "保险",
+      "游戏",
+      "CPO",
+      "免税店",
+      "云计算",
+      "信创",
+      "元宇宙",
+      "光纤概念",
+      "半导体设备",
+      "房地产",
+      "影视院线",
+      "锂电池",
+      "储能",
+      "黄金概念",
+      "3D打印",
+      "新能源汽车",
+      "智能家居",
+      "机器人",
+      "生猪养殖",
+      "猪肉",
+      "银行",
+      "减肥药",
+      "创新药",
+      "中药",
+      "IP经济(谷子经济)",
+      "旅游概念",
+      "跨境电商",
+      "车联网(车路协同)",
+      "机器视觉",
+      "存储芯片",
+      "半导体",
+      "商业航天",
+      "PEEK材料",
+      "碳纤维",
+      "东数西算(算力)",
+      "股权转让(并购重组)",
+      "共封装光学(CPO)",
+      "国企改革",
+      "一带一路",
+      "互联网金融",
+      "光伏设备",
+      "CRO概念",
+      "医疗器械",
+      "医疗服务",
+      "低空经济",
+      "粮食概念",
+      "智能穿戴",
+      "航运",
+      "网络安全",
+      "数字货币",
+      "区块链",
+      "军工",
+      "液冷服务器",
+      "氢能源"
+    ],
+    "news_strong_themes": [
+      "3D打印",
+      "CRO概念",
+      "IP经济(谷子经济)",
+      "PCB概念",
+      "PEEK材料",
+      "一带一路",
+      "东数西算(算力)",
+      "中药",
+      "人工智能",
+      "储能",
+      "光伏设备",
+      "免税店",
+      "共封装光学(CPO)",
+      "养老概念",
+      "减肥药",
+      "创新药",
+      "医疗器械",
+      "半导体设备",
+      "商业航天",
+      "基础建设",
+      "存储芯片",
+      "家用电器",
+      "影视院线",
+      "房地产",
+      "数字货币",
+      "数据要素",
+      "新能源汽车",
+      "旅游概念",
+      "机器人",
+      "氢能源",
+      "水利",
+      "游戏",
+      "猪肉",
+      "生猪养殖",
+      "粮食概念",
+      "网络安全",
+      "股权转让(并购重组)",
+      "证券",
+      "辅助生殖",
+      "银行",
+      "锂电池",
+      "黄金概念"
+    ],
+    "news_unresolved": [
+      {
+        "theme": "人工智能",
+        "ts_code": "885728.TI",
+        "reason": "指数停更/无数据：885728.TI（人工智能）最新交易日 20261110 < 目标 20261111",
+        "news_count": 4,
+        "news_strong": 0
+      },
+      {
+        "theme": "东数西算",
+        "ts_code": "885957.TI",
+        "reason": "指数停更/无数据：885957.TI（东数西算(算力)）最新交易日 20261110 < 目标 20261111",
+        "news_count": 3,
+        "news_strong": 0
+      },
+      {
+        "theme": "证券",
+        "ts_code": "881157.TI",
+        "reason": "指数停更/无数据：881157.TI（证券）最新交易日 20261110 < 目标 20261111",
+        "news_count": 2,
+        "news_strong": 0
+      },
+      {
+        "theme": "AI眼镜",
+        "ts_code": "886085.TI",
+        "reason": "指数停更/无数据：886085.TI（AI眼镜）最新交易日 20261110 < 目标 20261111",
+        "news_count": 1,
+        "news_strong": 0
+      },
+      {
+        "theme": "CPO",
+        "ts_code": "886033.TI",
+        "reason": "指数停更/无数据：886033.TI（共封装光学(CPO)）最新交易日 20261110 < 目标 20261111",
+        "news_count": 1,
+        "news_strong": 0
+      },
+      {
+        "theme": "云计算",
+        "ts_code": "885362.TI",
+        "reason": "指数停更/无数据：885362.TI（云计算）最新交易日 20261110 < 目标 20261111",
+        "news_count": 1,
+        "news_strong": 0
+      },
+      {
+        "theme": "光纤概念",
+        "ts_code": "886084.TI",
+        "reason": "指数停更/无数据：886084.TI（光纤概念）最新交易日 20261110 < 目标 20261111",
+        "news_count": 1,
+        "news_strong": 0
+      },
+      {
+        "theme": "医疗器械",
+        "ts_code": "881144.TI",
+        "reason": "指数停更/无数据：881144.TI（医疗器械）最新交易日 20261110 < 目标 20261111",
+        "news_count": 1,
+        "news_strong": 0
+      },
+      {
+        "theme": "家用电器",
+        "ts_code": "885543.TI",
+        "reason": "指数停更/无数据：885543.TI（家用电器）最新交易日 20261110 < 目标 20261111",
+        "news_count": 1,
+        "news_strong": 0
+      },
+      {
+        "theme": "智能穿戴",
+        "ts_code": "885454.TI",
+        "reason": "指数停更/无数据：885454.TI（智能穿戴）最新交易日 20261110 < 目标 20261111",
+        "news_count": 1,
+        "news_strong": 0
+      },
+      {
+        "theme": "游戏",
+        "ts_code": "881275.TI",
+        "reason": "指数停更/无数据：881275.TI（游戏）最新交易日 20261110 < 目标 20261111",
+        "news_count": 1,
+        "news_strong": 0
+      }
+    ],
+    "news_verified": true,
+    "news_rows": 6816,
+    "news_policy_positive": 32,
+    "news_matched_rows": 29,
+    "news_dates_merged": [
+      "20261110",
+      "20261111"
+    ],
+    "llm_discovered": [
+      {
+        "title": "便利化“组合拳”出招 离境退税释放入境消费新动能",
+        "suggested": [
+          {
+            "theme": "免税概念",
+            "conf": 0.9
+          },
+          {
+            "theme": "旅游概念",
+            "conf": 0.85
+          },
+          {
+            "theme": "商业百货",
+            "conf": 0.7
+          },
+          {
+            "theme": "酒店餐饮",
+            "conf": 0.6
+          }
+        ]
+      },
+      {
+        "title": "信用卡“双11”大促，六大行都来了：大额分期叠加财政贴息，最高立减1111元",
+        "suggested": [
+          {
+            "theme": "银行",
+            "conf": 0.92
+          },
+          {
+            "theme": "消费金融",
+            "conf": 0.78
+          },
+          {
+            "theme": "大消费",
+            "conf": 0.66
+          },
+          {
+            "theme": "新零售",
+            "conf": 0.55
+          },
+          {
+            "theme": "家用电器",
+            "conf": 0.45
+          }
+        ]
+      },
+      {
+        "title": "【国家发展改革委：将健全困难残疾人生活补贴和重度残疾人护理补贴标准】11月10日",
+        "suggested": [
+          {
+            "theme": "养老概念",
+            "conf": 0.62
+          },
+          {
+            "theme": "银发经济",
+            "conf": 0.55
+          },
+          {
+            "theme": "康复医疗",
+            "conf": 0.45
+          }
+        ]
+      },
+      {
+        "title": "央行进行 1,900 亿元人民币隔夜逆回购操作，操作利率 1.25%。",
+        "suggested": [
+          {
+            "theme": "证券",
+            "conf": 0.55
+          },
+          {
+            "theme": "银行",
+            "conf": 0.5
+          },
+          {
+            "theme": "房地产",
+            "conf": 0.4
+          }
+        ]
+      },
+      {
+        "title": "【1年期AAA级同业存单收益率创历史新低。政策利率“换锚”传导效应显现】政策利率",
+        "suggested": [
+          {
+            "theme": "银行",
+            "conf": 0.72
+          },
+          {
+            "theme": "证券",
+            "conf": 0.58
+          },
+          {
+            "theme": "房地产",
+            "conf": 0.52
+          },
+          {
+            "theme": "高股息",
+            "conf": 0.45
+          }
+        ]
+      },
+      {
+        "title": "【权威发布】电动重卡补贴遵循先到先得原则 已享报废更新补贴车辆不得重复申报",
+        "suggested": [
+          {
+            "theme": "新能源汽车",
+            "conf": 0.85
+          },
+          {
+            "theme": "新能源重卡",
+            "conf": 0.8
+          },
+          {
+            "theme": "锂电池",
+            "conf": 0.55
+          },
+          {
+            "theme": "换电概念",
+            "conf": 0.5
+          },
+          {
+            "theme": "充电桩",
+            "conf": 0.4
+          }
+        ]
+      },
+      {
+        "title": "江苏购车福利来袭，车企钜惠加码，0 息/低首付/万元补贴，买车更省心！",
+        "suggested": [
+          {
+            "theme": "新能源汽车",
+            "conf": 0.82
+          },
+          {
+            "theme": "汽车整车",
+            "conf": 0.75
+          },
+          {
+            "theme": "汽车零部件",
+            "conf": 0.58
+          },
+          {
+            "theme": "锂电池",
+            "conf": 0.45
+          },
+          {
+            "theme": "汽车服务",
+            "conf": 0.4
+          }
+        ]
+      }
+    ],
+    "llm_crosscheck": [
+      {
+        "title": "【中信建投完成第三批“互换便利”业务首批股票买入】11月9日，记者获悉，中信建投",
+        "keyword_themes": [
+          "保险",
+          "证券"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "证券",
+            "conf": 0.92
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【中信建投计算机行业2027年投资策略：建议关注国产算力等四个方向】中信建投证券",
+        "keyword_themes": [
+          "东数西算",
+          "人工智能",
+          "信创",
+          "元宇宙"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "算力",
+            "conf": 0.92
+          },
+          {
+            "theme": "国产芯片",
+            "conf": 0.88
+          },
+          {
+            "theme": "人工智能",
+            "conf": 0.85
+          },
+          {
+            "theme": "信创",
+            "conf": 0.8
+          },
+          {
+            "theme": "大模型",
+            "conf": 0.72
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "事关汽车以旧换新补贴，江苏省最新公告",
+        "keyword_themes": [
+          "家用电器"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "新能源汽车",
+            "conf": 0.85
+          },
+          {
+            "theme": "汽车整车",
+            "conf": 0.8
+          },
+          {
+            "theme": "汽车拆解",
+            "conf": 0.7
+          },
+          {
+            "theme": "汽车零部件",
+            "conf": 0.6
+          },
+          {
+            "theme": "充电桩",
+            "conf": 0.5
+          }
+        ],
+        "agree": false
+      },
+      {
+        "title": "【光模块需求保持强劲，借道创业板人工智能ETF华宝（159363）布局】11月9",
+        "keyword_themes": [
+          "CPO",
+          "东数西算",
+          "人工智能",
+          "光纤概念"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "光模块",
+            "conf": 0.95
+          },
+          {
+            "theme": "CPO",
+            "conf": 0.88
+          },
+          {
+            "theme": "算力",
+            "conf": 0.82
+          },
+          {
+            "theme": "人工智能",
+            "conf": 0.72
+          },
+          {
+            "theme": "芯片",
+            "conf": 0.4
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【八部门：支持实体书店服务全民阅读，鼓励民营书店差异化发展】为贯彻《全民阅读促进",
+        "keyword_themes": [
+          "基础建设",
+          "家用电器",
+          "数据要素"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "出版",
+            "conf": 0.9
+          },
+          {
+            "theme": "文化传媒",
+            "conf": 0.85
+          },
+          {
+            "theme": "教育",
+            "conf": 0.6
+          },
+          {
+            "theme": "新零售",
+            "conf": 0.45
+          },
+          {
+            "theme": "知识产权",
+            "conf": 0.35
+          }
+        ],
+        "agree": false
+      },
+      {
+        "title": "【华泰证券完成第三批SFISF项下质押式回购融资和股票买入操作】华泰证券第三批“",
+        "keyword_themes": [
+          "保险",
+          "证券"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "证券",
+            "conf": 0.95
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【国信证券完成第三批互换便利股票买入操作】记者获悉，11月9日，国信证券顺利完成",
+        "keyword_themes": [
+          "保险",
+          "证券"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "证券",
+            "conf": 0.92
+          },
+          {
+            "theme": "非银金融",
+            "conf": 0.55
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【国家发展改革委：140亿元中央预算内投资投向养老托育设施】11月10日，国家发",
+        "keyword_themes": [
+          "养老概念",
+          "水利",
+          "辅助生殖"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "养老概念",
+            "conf": 0.95
+          },
+          {
+            "theme": "银发经济",
+            "conf": 0.85
+          },
+          {
+            "theme": "三孩概念",
+            "conf": 0.6
+          },
+          {
+            "theme": "医疗器械",
+            "conf": 0.45
+          },
+          {
+            "theme": "家政服务",
+            "conf": 0.3
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【国家发展改革委：进一步完善养老普惠机构认定办法和价格形成机制】11月10日，国",
+        "keyword_themes": [
+          "养老概念",
+          "辅助生殖"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "养老概念",
+            "conf": 0.95
+          },
+          {
+            "theme": "银发经济",
+            "conf": 0.9
+          },
+          {
+            "theme": "托育服务",
+            "conf": 0.65
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "广州住房公积金管理中心发布关于优化住房公积金提取政策的通知。其中提出，购、租房提",
+        "keyword_themes": [
+          "房地产"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "房地产",
+            "conf": 0.82
+          },
+          {
+            "theme": "租售同权",
+            "conf": 0.56
+          },
+          {
+            "theme": "家用电器",
+            "conf": 0.52
+          },
+          {
+            "theme": "装修建材",
+            "conf": 0.45
+          },
+          {
+            "theme": "物业管理",
+            "conf": 0.4
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "摩根士丹利恢复覆盖哔哩哔哩，给予“增持”评级，预计该公司的广告增长将超过同行，并",
+        "keyword_themes": [
+          "游戏"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "游戏",
+            "conf": 0.55
+          },
+          {
+            "theme": "传媒",
+            "conf": 0.5
+          },
+          {
+            "theme": "广告营销",
+            "conf": 0.45
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【摩根士丹利看好哔哩哔哩游戏管线，给予公司“增持”评级】摩根士丹利恢复对哔哩哔哩",
+        "keyword_themes": [
+          "游戏"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "网络游戏",
+            "conf": 0.72
+          },
+          {
+            "theme": "传媒",
+            "conf": 0.55
+          },
+          {
+            "theme": "广告营销",
+            "conf": 0.45
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【政策稳市与估值低位共振，沪深300ETF华泰柏瑞（510300）备受资金关注，",
+        "keyword_themes": [
+          "证券"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "证券",
+            "conf": 0.78
+          },
+          {
+            "theme": "银行",
+            "conf": 0.55
+          },
+          {
+            "theme": "中特估",
+            "conf": 0.52
+          },
+          {
+            "theme": "高股息",
+            "conf": 0.48
+          },
+          {
+            "theme": "保险",
+            "conf": 0.42
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【机构看好AI发展带来的算力需求，创业板算力ETF华夏（158041）延续涨势】",
+        "keyword_themes": [
+          "PCB概念",
+          "东数西算",
+          "半导体设备"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "算力",
+            "conf": 0.95
+          },
+          {
+            "theme": "半导体",
+            "conf": 0.85
+          },
+          {
+            "theme": "芯片",
+            "conf": 0.8
+          },
+          {
+            "theme": "人工智能",
+            "conf": 0.75
+          },
+          {
+            "theme": "大模型",
+            "conf": 0.6
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【瑞银看好盈利与估值，标普 500 目标 2027 年至 8900 点】瑞银预测",
+        "keyword_themes": [
+          "东数西算"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "算力",
+            "conf": 0.62
+          },
+          {
+            "theme": "半导体",
+            "conf": 0.58
+          },
+          {
+            "theme": "人工智能",
+            "conf": 0.5
+          },
+          {
+            "theme": "芯片",
+            "conf": 0.45
+          },
+          {
+            "theme": "大模型",
+            "conf": 0.35
+          }
+        ],
+        "agree": false
+      },
+      {
+        "title": "离岛免税新政实施满一年——海南离岛免税购物金额超334亿元",
+        "keyword_themes": [
+          "免税店"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "免税概念",
+            "conf": 0.95
+          },
+          {
+            "theme": "旅游概念",
+            "conf": 0.8
+          },
+          {
+            "theme": "海南自贸港",
+            "conf": 0.75
+          },
+          {
+            "theme": "大消费",
+            "conf": 0.6
+          }
+        ],
+        "agree": false
+      },
+      {
+        "title": "【稳市政策“组合拳”发力 机构强化逆周期布局】11月以来，稳市场的政策“组合拳”",
+        "keyword_themes": [
+          "证券"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "证券",
+            "conf": 0.78
+          },
+          {
+            "theme": "高股息",
+            "conf": 0.66
+          },
+          {
+            "theme": "中特估",
+            "conf": 0.56
+          },
+          {
+            "theme": "银行",
+            "conf": 0.52
+          },
+          {
+            "theme": "保险",
+            "conf": 0.42
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【AI算力拉动订单高增 PCB产业链迎来量价齐升】11月9日，PCB概念股大幅反",
+        "keyword_themes": [
+          "PCB概念",
+          "东数西算"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "算力",
+            "conf": 0.9
+          },
+          {
+            "theme": "PCB",
+            "conf": 0.88
+          },
+          {
+            "theme": "人工智能",
+            "conf": 0.72
+          },
+          {
+            "theme": "服务器",
+            "conf": 0.6
+          },
+          {
+            "theme": "芯片",
+            "conf": 0.45
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【需求侧仍在验证高景气，机构看好AI产业趋势，创业板算力ETF华夏（158041",
+        "keyword_themes": [
+          "CPO",
+          "PCB概念",
+          "东数西算"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "算力",
+            "conf": 0.95
+          },
+          {
+            "theme": "人工智能",
+            "conf": 0.85
+          },
+          {
+            "theme": "东数西算",
+            "conf": 0.7
+          },
+          {
+            "theme": "光通信",
+            "conf": 0.65
+          },
+          {
+            "theme": "PCB",
+            "conf": 0.6
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【高盛公布中国互联网股五大重点关注标的：腾讯、阿里巴巴、拼多多、美团和京东】高盛",
+        "keyword_themes": [
+          "云计算",
+          "人工智能",
+          "游戏"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "游戏",
+            "conf": 0.75
+          },
+          {
+            "theme": "人工智能",
+            "conf": 0.7
+          },
+          {
+            "theme": "云计算",
+            "conf": 0.66
+          },
+          {
+            "theme": "跨境电商",
+            "conf": 0.55
+          },
+          {
+            "theme": "大模型",
+            "conf": 0.5
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【高盛预测Anthropic 2030年营收突破6000亿美元】据Anthrop",
+        "keyword_themes": [
+          "东数西算",
+          "人工智能"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "算力",
+            "conf": 0.88
+          },
+          {
+            "theme": "大模型",
+            "conf": 0.75
+          },
+          {
+            "theme": "人工智能",
+            "conf": 0.72
+          },
+          {
+            "theme": "光模块",
+            "conf": 0.62
+          },
+          {
+            "theme": "芯片",
+            "conf": 0.58
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【券商策略会把脉2027年行业机遇：算力投资看兑现】继中信证券11月3日在武汉举",
+        "keyword_themes": [
+          "CPO",
+          "东数西算",
+          "医疗器械",
+          "证券"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "算力",
+            "conf": 0.92
+          },
+          {
+            "theme": "芯片",
+            "conf": 0.84
+          },
+          {
+            "theme": "光模块",
+            "conf": 0.76
+          },
+          {
+            "theme": "人工智能",
+            "conf": 0.7
+          },
+          {
+            "theme": "医疗器械",
+            "conf": 0.55
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【27只滞涨科技股三季报业绩高增 部分公司拟大举回购】AI应用赛道持续爆发带动科",
+        "keyword_themes": [
+          "人工智能",
+          "光纤概念"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "人工智能",
+            "conf": 0.9
+          },
+          {
+            "theme": "半导体",
+            "conf": 0.82
+          },
+          {
+            "theme": "芯片",
+            "conf": 0.76
+          },
+          {
+            "theme": "PCB",
+            "conf": 0.68
+          },
+          {
+            "theme": "光通信",
+            "conf": 0.58
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【瑞银看好盈利与估值，标普 500 目标 2027 年至 8900 点】瑞银预测",
+        "keyword_themes": [
+          "东数西算"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "算力",
+            "conf": 0.62
+          },
+          {
+            "theme": "半导体",
+            "conf": 0.58
+          },
+          {
+            "theme": "人工智能",
+            "conf": 0.5
+          },
+          {
+            "theme": "芯片",
+            "conf": 0.45
+          },
+          {
+            "theme": "大模型",
+            "conf": 0.35
+          }
+        ],
+        "agree": false
+      },
+      {
+        "title": "【AI眼镜市场持续升温 终端产品与应用服务正加快更新】AI（人工智能）眼镜市场持",
+        "keyword_themes": [
+          "AI眼镜",
+          "人工智能",
+          "家用电器",
+          "智能穿戴",
+          "证券"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "AI眼镜",
+            "conf": 0.98
+          },
+          {
+            "theme": "消费电子",
+            "conf": 0.86
+          },
+          {
+            "theme": "芯片",
+            "conf": 0.78
+          },
+          {
+            "theme": "人工智能",
+            "conf": 0.72
+          },
+          {
+            "theme": "智能穿戴",
+            "conf": 0.68
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【高盛公布中国互联网股五大重点关注标的：腾讯、阿里巴巴、拼多多、美团和京东】高盛",
+        "keyword_themes": [
+          "云计算",
+          "人工智能",
+          "游戏"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "游戏",
+            "conf": 0.75
+          },
+          {
+            "theme": "人工智能",
+            "conf": 0.7
+          },
+          {
+            "theme": "云计算",
+            "conf": 0.66
+          },
+          {
+            "theme": "跨境电商",
+            "conf": 0.55
+          },
+          {
+            "theme": "大模型",
+            "conf": 0.5
+          }
+        ],
+        "agree": true
+      },
+      {
+        "title": "【高盛预测Anthropic 2030年营收突破6000亿美元】据Anthrop",
+        "keyword_themes": [
+          "东数西算",
+          "人工智能"
+        ],
+        "llm_suggested": [
+          {
+            "theme": "算力",
+            "conf": 0.88
+          },
+          {
+            "theme": "大模型",
+            "conf": 0.75
+          },
+          {
+            "theme": "人工智能",
+            "conf": 0.72
+          },
+          {
+            "theme": "光模块",
+            "conf": 0.62
+          },
+          {
+            "theme": "芯片",
+            "conf": 0.58
+          }
+        ],
+        "agree": true
+      }
+    ],
+    "llm_judge": true
+  },
+  "theme_index": {
+    "养老概念": {
+      "ths_code": "885522.TI",
+      "how": "绑定表(人工校验)"
+    },
+    "辅助生殖": {
+      "ths_code": "885909.TI",
+      "how": "绑定表(人工校验)"
+    },
+    "证券": {
+      "ths_code": "881157.TI",
+      "how": "绑定表(人工校验)"
+    },
+    "家用电器": {
+      "ths_code": "885543.TI",
+      "how": "绑定表(人工校验)"
+    },
+    "基础建设": {
+      "ths_code": "884067.TI",
+      "how": "绑定表(人工校验)"
+    },
+    "汽车零部件": {
+      "ths_code": "881126.TI",
+      "how": "自动解析(A股+新鲜度: 精确)"
+    },
+    "通用设备": {
+      "ths_code": "881117.TI",
+      "how": "自动解析(A股+新鲜度: 精确)"
+    },
+    "光学光电": {
+      "ths_code": "881122.TI",
+      "how": "自动解析(A股+新鲜度: 子串)"
+    },
+    "消费电子": {
+      "ths_code": "881124.TI",
+      "how": "自动解析(A股+新鲜度: 精确)"
+    },
+    "专用设备": {
+      "ths_code": "881118.TI",
+      "how": "自动解析(A股+新鲜度: 精确)"
+    }
+  },
+  "unresolved_themes": [],
+  "backtest_coverage": {
+    "n_total": 6,
+    "n_unbacked": 0,
+    "pct_unbacked": 0.0,
+    "unbacked_routes": {},
+    "note": "「次日溢价（打板）」分支在回测中被硬拒（涨停股不进 plan）⇒ 其期望收益无回测依据；该计数必须与本文件同步落盘以便逐位对账"
+  }
+}

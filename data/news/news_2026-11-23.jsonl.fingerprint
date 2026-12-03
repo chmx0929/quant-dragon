@@ -1,0 +1,12 @@
+{
+  "label": "news",
+  "artifact": "news_2026-11-23.jsonl",
+  "sha1": "a071314168dec53342a55f8178e416343a8ebd78",
+  "bytes": 2785819,
+  "written_at": "2026-11-23T21:00:08",
+  "first_written_at": "2026-11-23T08:28:13",
+  "restatements": 5,
+  "extra": {
+    "append_runs": 5
+  }
+}

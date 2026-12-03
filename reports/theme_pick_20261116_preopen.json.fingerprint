@@ -1,0 +1,19 @@
+{
+  "label": "theme_pick_preopen",
+  "artifact": "theme_pick_20261116_preopen.json",
+  "sha1": "ec1db3bd6ba82431c89c4f351c0bcbfacca1b3c3",
+  "bytes": 219992,
+  "written_at": "2026-11-17T08:12:04",
+  "first_written_at": "2026-11-17T08:08:11",
+  "restatements": 1,
+  "extra": {
+    "params": {
+      "per_theme": 1,
+      "strict_universe": true,
+      "moment": "preopen",
+      "overlay": false
+    },
+    "authoritative": "preopen",
+    "supersedes_first_version": "theme_pick_20261116.json"
+  }
+}

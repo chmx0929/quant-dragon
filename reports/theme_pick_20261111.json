@@ -1,0 +1,709 @@
+{
+  "date": "20261111",
+  "generated_at": "2026-11-11T16:47:11",
+  "themes": {
+    "光伏概念": {
+      "stage": "recession",
+      "stage_cn": "退潮期",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.7,
+      "evidence": [
+        "涨停家数归零（前日10家→今日0），退潮确认",
+        "⚠ 涨停家数环比减少（10→0）"
+      ],
+      "metrics": {
+        "close": 3765.74,
+        "ma20": 3720.36,
+        "above_ma20": true,
+        "vol_ratio_5v20": 1.27,
+        "limit_count": 0,
+        "max_boards": 0,
+        "first_boards": 0,
+        "broken": 0,
+        "broken_ratio": 0.0,
+        "prev_limit_count": 10,
+        "prev_max_boards": 7,
+        "bars": 58
+      },
+      "picks": [],
+      "theme_source": "消息",
+      "confirm_route": "消息-弱信号",
+      "news_count": 2,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [
+        "相中亏损光伏玻璃厂商亚玛顿 赵云鹏为何入场",
+        "【美前国务卿约翰·克里：中国在摆脱化石燃料方面正处于世界领先地位，美国必须跟上】"
+      ],
+      "ths_code": "885531.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": false,
+      "note": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    "猪肉": {
+      "stage": "recession",
+      "stage_cn": "退潮期",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.7,
+      "evidence": [
+        "题材连续无涨停（今日0 / 前日0），处于退潮或未启动"
+      ],
+      "metrics": {
+        "close": 2337.8,
+        "ma20": 2278.14,
+        "above_ma20": true,
+        "vol_ratio_5v20": 1.11,
+        "limit_count": 0,
+        "max_boards": 0,
+        "first_boards": 0,
+        "broken": 0,
+        "broken_ratio": 0.0,
+        "prev_limit_count": 0,
+        "prev_max_boards": 0,
+        "bars": 58
+      },
+      "picks": [],
+      "theme_source": "消息",
+      "confirm_route": "消息-弱信号",
+      "news_count": 1,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [
+        "天邦食品重整迎转折"
+      ],
+      "ths_code": "885573.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": false,
+      "note": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    "医疗器械": {
+      "stage": "recession",
+      "stage_cn": "退潮期",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.55,
+      "evidence": [
+        "涨停家数归零（前日1家→今日0），退潮确认",
+        "⚠ 近5日量能仅为前20日的1.0x，未见明显放量",
+        "⚠ 涨停家数环比减少（1→0）"
+      ],
+      "metrics": {
+        "close": 10457.25,
+        "ma20": 10403.19,
+        "above_ma20": true,
+        "vol_ratio_5v20": 1.0,
+        "limit_count": 0,
+        "max_boards": 0,
+        "first_boards": 0,
+        "broken": 0,
+        "broken_ratio": 0.0,
+        "prev_limit_count": 1,
+        "prev_max_boards": 1,
+        "bars": 58
+      },
+      "picks": [],
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_count": 3,
+      "news_strong": 1,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [
+        "医疗器械行业协会企业服务中心落户云东海生命科学园",
+        "让“银发浪潮”激扬“金色活力”"
+      ],
+      "ths_code": "881144.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": false,
+      "note": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    "跨境电商": {
+      "stage": "recession",
+      "stage_cn": "退潮期",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.7,
+      "evidence": [
+        "涨停家数归零（前日7家→今日0），退潮确认",
+        "⚠ 涨停家数环比减少（7→0）"
+      ],
+      "metrics": {
+        "close": 902.37,
+        "ma20": 891.05,
+        "above_ma20": true,
+        "vol_ratio_5v20": 1.11,
+        "limit_count": 0,
+        "max_boards": 0,
+        "first_boards": 0,
+        "broken": 0,
+        "broken_ratio": 0.0,
+        "prev_limit_count": 7,
+        "prev_max_boards": 1,
+        "bars": 58
+      },
+      "picks": [],
+      "theme_source": "消息",
+      "confirm_route": "消息-弱信号",
+      "news_count": 2,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [
+        "第九届进博会意向成交额创新高"
+      ],
+      "ths_code": "885642.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": false,
+      "note": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    "免税店": {
+      "stage": "recession",
+      "stage_cn": "退潮期",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.55,
+      "evidence": [
+        "涨停家数归零（前日1家→今日0），退潮确认",
+        "⚠ 近5日量能仅为前20日的0.98x，未见明显放量",
+        "⚠ 涨停家数环比减少（1→0）"
+      ],
+      "metrics": {
+        "close": 888.37,
+        "ma20": 864.9,
+        "above_ma20": true,
+        "vol_ratio_5v20": 0.98,
+        "limit_count": 0,
+        "max_boards": 0,
+        "first_boards": 0,
+        "broken": 0,
+        "broken_ratio": 0.0,
+        "prev_limit_count": 1,
+        "prev_max_boards": 1,
+        "bars": 58
+      },
+      "picks": [],
+      "theme_source": "消息",
+      "confirm_route": "消息-弱信号",
+      "news_count": 1,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [
+        "第九届进博会意向成交额创新高"
+      ],
+      "ths_code": "885898.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": false,
+      "note": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    "汽车零部件": {
+      "stage": "unknown",
+      "stage_cn": "",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.0,
+      "evidence": [
+        "题材指数数据缺失，无法判定（A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111））",
+        "★ 题材名未能绑定 A 股同花顺指数 ⇒ 本次无板块数据可判（解析失败：A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111））"
+      ],
+      "metrics": {
+        "resolve_fail": "A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111）"
+      },
+      "picks": [],
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_count": 0,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [],
+      "ths_code": "",
+      "ths_binding": "解析失败：A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111）",
+      "ths_verified": false,
+      "note": "板块处于「」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）",
+      "binding_failed": true
+    },
+    "通用设备": {
+      "stage": "unknown",
+      "stage_cn": "",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.0,
+      "evidence": [
+        "题材指数数据缺失，无法判定（A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111））",
+        "★ 题材名未能绑定 A 股同花顺指数 ⇒ 本次无板块数据可判（解析失败：A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111））"
+      ],
+      "metrics": {
+        "resolve_fail": "A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111）"
+      },
+      "picks": [],
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_count": 0,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [],
+      "ths_code": "",
+      "ths_binding": "解析失败：A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111）",
+      "ths_verified": false,
+      "note": "板块处于「」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）",
+      "binding_failed": true
+    },
+    "光学光电": {
+      "stage": "unknown",
+      "stage_cn": "",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.0,
+      "evidence": [
+        "题材指数数据缺失，无法判定（A 股口径下 1 个候选指数全部停更/无数据（最新交易日均 < 20261111））",
+        "★ 题材名未能绑定 A 股同花顺指数 ⇒ 本次无板块数据可判（解析失败：A 股口径下 1 个候选指数全部停更/无数据（最新交易日均 < 20261111））"
+      ],
+      "metrics": {
+        "resolve_fail": "A 股口径下 1 个候选指数全部停更/无数据（最新交易日均 < 20261111）"
+      },
+      "picks": [],
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_count": 0,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [],
+      "ths_code": "",
+      "ths_binding": "解析失败：A 股口径下 1 个候选指数全部停更/无数据（最新交易日均 < 20261111）",
+      "ths_verified": false,
+      "note": "板块处于「」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）",
+      "binding_failed": true
+    },
+    "消费电子": {
+      "stage": "unknown",
+      "stage_cn": "",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.0,
+      "evidence": [
+        "题材指数数据缺失，无法判定（A 股口径下 5 个候选指数全部停更/无数据（最新交易日均 < 20261111））",
+        "★ 题材名未能绑定 A 股同花顺指数 ⇒ 本次无板块数据可判（解析失败：A 股口径下 5 个候选指数全部停更/无数据（最新交易日均 < 20261111））"
+      ],
+      "metrics": {
+        "resolve_fail": "A 股口径下 5 个候选指数全部停更/无数据（最新交易日均 < 20261111）"
+      },
+      "picks": [],
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_count": 0,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [],
+      "ths_code": "",
+      "ths_binding": "解析失败：A 股口径下 5 个候选指数全部停更/无数据（最新交易日均 < 20261111）",
+      "ths_verified": false,
+      "note": "板块处于「」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）",
+      "binding_failed": true
+    },
+    "专用设备": {
+      "stage": "unknown",
+      "stage_cn": "",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.0,
+      "evidence": [
+        "题材指数数据缺失，无法判定（A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111））",
+        "★ 题材名未能绑定 A 股同花顺指数 ⇒ 本次无板块数据可判（解析失败：A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111））"
+      ],
+      "metrics": {
+        "resolve_fail": "A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111）"
+      },
+      "picks": [],
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_count": 0,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [],
+      "ths_code": "",
+      "ths_binding": "解析失败：A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111）",
+      "ths_verified": false,
+      "note": "板块处于「」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）",
+      "binding_failed": true
+    }
+  },
+  "buy_recommendations": [],
+  "watch_only": [
+    {
+      "theme": "光伏概念",
+      "theme_stage": "退潮期",
+      "theme_source": "消息",
+      "confirm_route": "消息-弱信号",
+      "reason": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "猪肉",
+      "theme_stage": "退潮期",
+      "theme_source": "消息",
+      "confirm_route": "消息-弱信号",
+      "reason": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "医疗器械",
+      "theme_stage": "退潮期",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "reason": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "跨境电商",
+      "theme_stage": "退潮期",
+      "theme_source": "消息",
+      "confirm_route": "消息-弱信号",
+      "reason": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "免税店",
+      "theme_stage": "退潮期",
+      "theme_source": "消息",
+      "confirm_route": "消息-弱信号",
+      "reason": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "汽车零部件",
+      "theme_stage": "",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "reason": "板块处于「」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "通用设备",
+      "theme_stage": "",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "reason": "板块处于「」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "光学光电",
+      "theme_stage": "",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "reason": "板块处于「」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "消费电子",
+      "theme_stage": "",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "reason": "板块处于「」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "专用设备",
+      "theme_stage": "",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "reason": "板块处于「」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    }
+  ],
+  "theme_source": {
+    "source": "both",
+    "ladder_date": "20261110",
+    "news_date": "20261111",
+    "ladder_stale_days": 1,
+    "news_stale_days": 0,
+    "ladder_themes": [
+      "汽车零部件",
+      "通用设备",
+      "光学光电",
+      "消费电子",
+      "专用设备"
+    ],
+    "live_ladder_themes": [],
+    "news_themes": [
+      "光伏概念",
+      "猪肉",
+      "医疗器械",
+      "跨境电商",
+      "免税店",
+      "养老概念",
+      "中药",
+      "医疗服务",
+      "房地产",
+      "AIGC概念",
+      "多模态AI",
+      "算力租赁",
+      "水泥",
+      "机器人概念",
+      "无人机",
+      "安防",
+      "钢铁",
+      "人形机器人",
+      "有色金属冶炼和压延加工业指数",
+      "工业金属",
+      "一带一路",
+      "大豆",
+      "玉米",
+      "AI应用",
+      "人工智能",
+      "黄金概念",
+      "半导体",
+      "油气开采",
+      "航运",
+      "军工",
+      "存储芯片",
+      "机场",
+      "智能穿戴",
+      "地方国企石油石化指数",
+      "航运概念",
+      "石油、天然气与消费用燃料(A股)",
+      "贸易",
+      "天然气",
+      "液冷服务器",
+      "数据中心(AIDC)",
+      "转基因",
+      "农业种植",
+      "铜",
+      "贵金属",
+      "白银(A股)",
+      "半导体设备",
+      "油服工程",
+      "网络安全",
+      "物联网",
+      "智能家居",
+      "数字货币",
+      "区块链",
+      "跨境支付(CIPS)",
+      "无人驾驶",
+      "英伟达概念",
+      "共封装光学(CPO)",
+      "大飞机",
+      "人民币贬值受益",
+      "航空运输",
+      "氢能源",
+      "燃气",
+      "燃料电池",
+      "电网设备",
+      "智能电网",
+      "特高压",
+      "休闲食品",
+      "芯片概念",
+      "锂电池",
+      "新能源汽车",
+      "光伏设备",
+      "油气开采及服务",
+      "石油加工贸易",
+      "MCU芯片",
+      "工程机械",
+      "高端装备",
+      "光纤概念",
+      "阿里巴巴概念",
+      "商业航天",
+      "6G概念",
+      "养鸡",
+      "养殖业",
+      "文化传媒概念",
+      "生物质能发电",
+      "军工装备",
+      "数据要素",
+      "PCB概念",
+      "机器人",
+      "低空经济",
+      "互联网金融",
+      "粮食概念"
+    ],
+    "news_strong_themes": [
+      "AIGC概念",
+      "中药",
+      "人工智能",
+      "光伏设备",
+      "养老概念",
+      "医疗器械",
+      "半导体设备",
+      "商业航天",
+      "多模态AI",
+      "存储芯片",
+      "工程机械",
+      "房地产",
+      "数字货币",
+      "机器人",
+      "氢能源",
+      "白银(A股)",
+      "石油、天然气与消费用燃料(A股)",
+      "算力租赁",
+      "粮食概念",
+      "网络安全",
+      "英伟达概念",
+      "贵金属",
+      "铜",
+      "黄金概念"
+    ],
+    "news_unresolved": [
+      {
+        "theme": "光伏玻璃",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "进口博览会",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "健康中国",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "城中村改造",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "基建",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "种业",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "AI芯片",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "石油化工",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "AI医疗",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "石油行业",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "边缘计算",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "CPO概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "快递",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "RISC-V概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "石油矿业开采",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "油气服务",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "卫星互联网",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "生物柴油",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "具身智能",
+        "reason": "同花顺无同名/近名题材"
+      }
+    ],
+    "news_verified": true,
+    "news_rows": 400,
+    "news_policy_positive": 400,
+    "news_matched_rows": 400,
+    "news_dates_merged": [
+      "20261111"
+    ],
+    "llm_discovered": [],
+    "llm_crosscheck": [],
+    "llm_judge": true
+  },
+  "theme_index": {
+    "光伏概念": {
+      "ths_code": "885531.TI",
+      "how": "绑定表(人工校验)"
+    },
+    "猪肉": {
+      "ths_code": "885573.TI",
+      "how": "绑定表(人工校验)"
+    },
+    "医疗器械": {
+      "ths_code": "881144.TI",
+      "how": "绑定表(人工校验)"
+    },
+    "跨境电商": {
+      "ths_code": "885642.TI",
+      "how": "绑定表(人工校验)"
+    },
+    "免税店": {
+      "ths_code": "885898.TI",
+      "how": "绑定表(人工校验)"
+    },
+    "汽车零部件": {
+      "ths_code": "",
+      "how": "解析失败：A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111）"
+    },
+    "通用设备": {
+      "ths_code": "",
+      "how": "解析失败：A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111）"
+    },
+    "光学光电": {
+      "ths_code": "",
+      "how": "解析失败：A 股口径下 1 个候选指数全部停更/无数据（最新交易日均 < 20261111）"
+    },
+    "消费电子": {
+      "ths_code": "",
+      "how": "解析失败：A 股口径下 5 个候选指数全部停更/无数据（最新交易日均 < 20261111）"
+    },
+    "专用设备": {
+      "ths_code": "",
+      "how": "解析失败：A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111）"
+    }
+  },
+  "unresolved_themes": [
+    {
+      "theme": "专用设备",
+      "reason": "解析失败：A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111）",
+      "ths_code": ""
+    },
+    {
+      "theme": "光学光电",
+      "reason": "解析失败：A 股口径下 1 个候选指数全部停更/无数据（最新交易日均 < 20261111）",
+      "ths_code": ""
+    },
+    {
+      "theme": "汽车零部件",
+      "reason": "解析失败：A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111）",
+      "ths_code": ""
+    },
+    {
+      "theme": "消费电子",
+      "reason": "解析失败：A 股口径下 5 个候选指数全部停更/无数据（最新交易日均 < 20261111）",
+      "ths_code": ""
+    },
+    {
+      "theme": "通用设备",
+      "reason": "解析失败：A 股口径下 4 个候选指数全部停更/无数据（最新交易日均 < 20261111）",
+      "ths_code": ""
+    }
+  ],
+  "backtest_coverage": {
+    "n_total": 0,
+    "n_unbacked": 0,
+    "pct_unbacked": 0.0,
+    "unbacked_routes": {},
+    "note": "「次日溢价（打板）」分支在回测中被硬拒（涨停股不进 plan）⇒ 其期望收益无回测依据；该计数必须与本文件同步落盘以便逐位对账"
+  }
+}

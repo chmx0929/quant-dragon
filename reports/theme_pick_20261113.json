@@ -1,0 +1,1674 @@
+{
+  "date": "20261113",
+  "generated_at": "2026-11-13T14:45:07",
+  "themes": {
+    "财税数字化": {
+      "stage": "recession",
+      "stage_cn": "退潮期",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.55,
+      "evidence": [
+        "题材连续无涨停（今日0 / 前日0），处于退潮或未启动",
+        "⚠ 板块指数位于 MA20 下方，趋势未确认"
+      ],
+      "metrics": {
+        "close": 1513.8,
+        "ma20": 1551.01,
+        "above_ma20": false,
+        "vol_ratio_5v20": 1.47,
+        "limit_count": 0,
+        "max_boards": 0,
+        "first_boards": 0,
+        "broken": 1,
+        "broken_ratio": 1.0,
+        "prev_limit_count": 0,
+        "prev_max_boards": 0,
+        "bars": 59
+      },
+      "picks": [],
+      "theme_source": "消息",
+      "confirm_route": "消息-弱信号",
+      "news_count": 2,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [
+        "央视网评：离岸信托个税申报超1600亿，不是“劫富”，是收旧账",
+        "【央视网评：离岸信托个税申报超1600亿，不是“劫富”，是收旧账】1600多亿申"
+      ],
+      "ths_code": "886080.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": false,
+      "theme_gate": {
+        "ok": false,
+        "above_ma20": false,
+        "limit_count": 0,
+        "broken_ratio": 1.0,
+        "min_limit": 3,
+        "max_broken": 0.5
+      },
+      "note": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    "石油、天然气与消费用燃料(A股)": {
+      "stage": "unknown",
+      "stage_cn": "",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.0,
+      "evidence": [
+        "题材指数数据缺失，无法判定"
+      ],
+      "metrics": {
+        "resolve_fail": "unknown"
+      },
+      "picks": [],
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_count": 16,
+      "news_strong": 1,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [
+        "伊朗革命卫队海军表示，一艘运载液化气的油轮在霍尔木兹海峡触雷并发生爆炸。",
+        "【调查：乌克兰袭击俄工业设施 俄罗斯经济增长放缓】随着乌克兰的袭击摧毁工业设施、",
+        "多国联军集结点，遭6枚导弹打击"
+      ],
+      "ths_code": "700361.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": false,
+      "theme_gate": {
+        "ok": false,
+        "above_ma20": false,
+        "limit_count": 0,
+        "broken_ratio": 0.0,
+        "min_limit": 3,
+        "max_broken": 0.5
+      },
+      "note": "板块处于「」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    "天然气": {
+      "stage": "recession",
+      "stage_cn": "退潮期",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.4,
+      "evidence": [
+        "涨停家数归零（前日3家→今日0），退潮确认",
+        "⚠ 板块指数位于 MA20 下方，趋势未确认",
+        "⚠ 近5日量能仅为前20日的0.99x，未见明显放量",
+        "⚠ 涨停家数环比减少（3→0）"
+      ],
+      "metrics": {
+        "close": 1474.01,
+        "ma20": 1500.15,
+        "above_ma20": false,
+        "vol_ratio_5v20": 0.99,
+        "limit_count": 0,
+        "max_boards": 0,
+        "first_boards": 0,
+        "broken": 1,
+        "broken_ratio": 1.0,
+        "prev_limit_count": 3,
+        "prev_max_boards": 4,
+        "bars": 59
+      },
+      "picks": [],
+      "theme_source": "消息+涨停梯队",
+      "confirm_route": "消息-弱信号",
+      "news_count": 15,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [
+        "伊朗革命卫队海军表示，一艘运载液化气的油轮在霍尔木兹海峡触雷并发生爆炸。",
+        "【调查：乌克兰袭击俄工业设施 俄罗斯经济增长放缓】随着乌克兰的袭击摧毁工业设施、",
+        "俄媒：俄中联合研究助力可燃冰开采"
+      ],
+      "ths_code": "885430.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": false,
+      "theme_gate": {
+        "ok": false,
+        "above_ma20": false,
+        "limit_count": 0,
+        "broken_ratio": 1.0,
+        "min_limit": 3,
+        "max_broken": 0.5
+      },
+      "note": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    "航运概念": {
+      "stage": "ignition",
+      "stage_cn": "启动期",
+      "buy_allowed": true,
+      "position_hint": 0.5,
+      "confidence": 0.4,
+      "evidence": [
+        "仅有1板1家涨停，处启动初期",
+        "⚠ 板块指数位于 MA20 下方，趋势未确认",
+        "⚠ 近5日量能仅为前20日的0.82x，未见明显放量",
+        "涨停家数环比增加（0→1）"
+      ],
+      "metrics": {
+        "close": 1596.33,
+        "ma20": 1623.55,
+        "above_ma20": false,
+        "vol_ratio_5v20": 0.82,
+        "limit_count": 1,
+        "max_boards": 1,
+        "first_boards": 1,
+        "broken": 0,
+        "broken_ratio": 0.0,
+        "prev_limit_count": 0,
+        "prev_max_boards": 0,
+        "bars": 59
+      },
+      "picks": [],
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_count": 17,
+      "news_strong": 1,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [
+        "伊朗革命卫队海军表示，一艘运载液化气的油轮在霍尔木兹海峡触雷并发生爆炸。",
+        "IFX援引俄罗斯国防部消息称，俄罗斯在黑海袭击了一艘货船。",
+        "【商品期货早盘收盘】集运指数欧线期货连续涨3.94%，玻璃连续涨3.83%，碳酸"
+      ],
+      "ths_code": "885733.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": false,
+      "theme_gate": {
+        "ok": false,
+        "above_ma20": false,
+        "limit_count": 1,
+        "broken_ratio": 0.0,
+        "min_limit": 3,
+        "max_broken": 0.5
+      },
+      "note": "⚠ 题材闸门未过：指数在MA20下方、涨停 1 家、炸板率 0.00 ⇒ 降为观察"
+    },
+    "芯片概念": {
+      "stage": "early",
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "position_hint": 1.0,
+      "confidence": 0.7,
+      "evidence": [
+        "涨停家数 4→8（环比 100%）但高度仅3板，属「重启/初期」——有扩散无高度，最宜布局",
+        "⚠ 板块指数位于 MA20 下方，趋势未确认",
+        "近5日放量至前20日的3.59x，量能配合良好",
+        "涨停家数环比增加（4→8）"
+      ],
+      "metrics": {
+        "close": 4080.35,
+        "ma20": 4144.99,
+        "above_ma20": false,
+        "vol_ratio_5v20": 3.59,
+        "limit_count": 8,
+        "max_boards": 3,
+        "first_boards": 6,
+        "broken": 5,
+        "broken_ratio": 0.385,
+        "prev_limit_count": 4,
+        "prev_max_boards": 2,
+        "bars": 59
+      },
+      "picks": [],
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "news_count": 42,
+      "news_strong": 13,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [
+        "联发科第三季度净利润为新台币282亿元，上年同期为新台币254.5亿元。",
+        "大疆宣布涨价：受半导体等成本持续大幅上涨的影响，11月18日00:00起，对部分产品的建议零售价进行调整",
+        "模芯协同持续深化 国产AI产业发展迈入放量新阶段"
+      ],
+      "ths_code": "885756.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": false,
+      "theme_gate": {
+        "ok": false,
+        "above_ma20": false,
+        "limit_count": 8,
+        "broken_ratio": 0.385,
+        "min_limit": 3,
+        "max_broken": 0.5
+      },
+      "note": "⚠ 题材闸门未过：指数在MA20下方、涨停 8 家、炸板率 0.39 ⇒ 降为观察"
+    },
+    "水产品": {
+      "stage": "unknown",
+      "stage_cn": "",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.0,
+      "evidence": [
+        "题材指数数据缺失，无法判定（A 股指数中不存在「水产品」（精确同名与子串均为 0；目录 1532 条））",
+        "★ 题材名未能绑定 A 股同花顺指数 ⇒ 本次无板块数据可判（解析失败：A 股指数中不存在「水产品」（精确同名与子串均为 0；目录 1532 条））"
+      ],
+      "metrics": {
+        "resolve_fail": "A 股指数中不存在「水产品」（精确同名与子串均为 0；目录 1532 条）"
+      },
+      "picks": [],
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_count": 0,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [],
+      "ths_code": "",
+      "ths_binding": "解析失败：A 股指数中不存在「水产品」（精确同名与子串均为 0；目录 1532 条）",
+      "ths_verified": false,
+      "theme_gate": {
+        "ok": false,
+        "above_ma20": false,
+        "limit_count": 0,
+        "broken_ratio": 0.0,
+        "min_limit": 3,
+        "max_broken": 0.5
+      },
+      "note": "板块处于「」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）",
+      "binding_failed": true
+    },
+    "农业": {
+      "stage": "early",
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "position_hint": 1.0,
+      "confidence": 0.55,
+      "evidence": [
+        "涨停家数 1→2（环比 100%）但高度仅1板，属「重启/初期」——有扩散无高度，最宜布局",
+        "⚠ 板块指数位于 MA20 下方，趋势未确认",
+        "涨停家数环比增加（1→2）"
+      ],
+      "metrics": {
+        "close": 2187.01,
+        "ma20": 2213.58,
+        "above_ma20": false,
+        "vol_ratio_5v20": 1.11,
+        "limit_count": 2,
+        "max_boards": 1,
+        "first_boards": 2,
+        "broken": 0,
+        "broken_ratio": 0.0,
+        "prev_limit_count": 1,
+        "prev_max_boards": 1,
+        "bars": 59
+      },
+      "picks": [],
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_count": 0,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [],
+      "ths_code": "885812.TI",
+      "ths_binding": "自动解析(A股+新鲜度: 子串)",
+      "ths_verified": false,
+      "theme_gate": {
+        "ok": false,
+        "above_ma20": false,
+        "limit_count": 2,
+        "broken_ratio": 0.0,
+        "min_limit": 3,
+        "max_broken": 0.5
+      },
+      "note": "⚠ 题材闸门未过：指数在MA20下方、涨停 2 家、炸板率 0.00 ⇒ 降为观察"
+    },
+    "新疆": {
+      "stage": "ignition",
+      "stage_cn": "启动期",
+      "buy_allowed": true,
+      "position_hint": 0.5,
+      "confidence": 0.55,
+      "evidence": [
+        "仅有2板2家涨停，处启动初期",
+        "⚠ 板块指数位于 MA20 下方，趋势未确认",
+        "⚠ 涨停家数环比减少（4→2）"
+      ],
+      "metrics": {
+        "close": 883.24,
+        "ma20": 895.78,
+        "above_ma20": false,
+        "vol_ratio_5v20": 1.11,
+        "limit_count": 2,
+        "max_boards": 2,
+        "first_boards": 1,
+        "broken": 2,
+        "broken_ratio": 0.5,
+        "prev_limit_count": 4,
+        "prev_max_boards": 4,
+        "bars": 59
+      },
+      "picks": [],
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_count": 0,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [],
+      "ths_code": "885345.TI",
+      "ths_binding": "自动解析(A股+新鲜度: 子串)",
+      "ths_verified": false,
+      "theme_gate": {
+        "ok": false,
+        "above_ma20": false,
+        "limit_count": 2,
+        "broken_ratio": 0.5,
+        "min_limit": 3,
+        "max_broken": 0.5
+      },
+      "note": "⚠ 题材闸门未过：指数在MA20下方、涨停 2 家、炸板率 0.50 ⇒ 降为观察"
+    },
+    "机器人概念": {
+      "stage": "divergence",
+      "stage_cn": "分歧期",
+      "buy_allowed": false,
+      "position_hint": 0.3,
+      "confidence": 0.7,
+      "evidence": [
+        "真实炸板率50%（封住7家 / 炸板7家），分歧加剧",
+        "⚠ 板块指数位于 MA20 下方，趋势未确认",
+        "近5日放量至前20日的1.95x，量能配合良好",
+        "⚠ 涨停家数环比减少（9→7）"
+      ],
+      "metrics": {
+        "close": 3520.22,
+        "ma20": 3549.94,
+        "above_ma20": false,
+        "vol_ratio_5v20": 1.95,
+        "limit_count": 7,
+        "max_boards": 3,
+        "first_boards": 6,
+        "broken": 7,
+        "broken_ratio": 0.5,
+        "prev_limit_count": 9,
+        "prev_max_boards": 2,
+        "bars": 59
+      },
+      "picks": [],
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "news_count": 0,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [],
+      "ths_code": "885517.TI",
+      "ths_binding": "自动解析(A股+新鲜度: 精确)",
+      "ths_verified": false,
+      "theme_gate": {
+        "ok": false,
+        "above_ma20": false,
+        "limit_count": 7,
+        "broken_ratio": 0.5,
+        "min_limit": 3,
+        "max_broken": 0.5
+      },
+      "note": "板块处于「分歧期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    "新能源汽车": {
+      "stage": "climax",
+      "stage_cn": "高潮期",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.7,
+      "evidence": [
+        "最高板4板 / 涨停11家，已达情绪高潮区",
+        "⚠ 板块指数位于 MA20 下方，趋势未确认",
+        "近5日放量至前20日的1.81x，量能配合良好",
+        "涨停家数环比增加（4→11）"
+      ],
+      "metrics": {
+        "close": 3993.17,
+        "ma20": 4049.51,
+        "above_ma20": false,
+        "vol_ratio_5v20": 1.81,
+        "limit_count": 11,
+        "max_boards": 4,
+        "first_boards": 10,
+        "broken": 5,
+        "broken_ratio": 0.312,
+        "prev_limit_count": 4,
+        "prev_max_boards": 3,
+        "bars": 59
+      },
+      "picks": [],
+      "theme_source": "实时涨停",
+      "confirm_route": "实时涨停",
+      "news_count": 0,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [],
+      "ths_code": "885431.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": false,
+      "theme_gate": {
+        "ok": false,
+        "above_ma20": false,
+        "limit_count": 11,
+        "broken_ratio": 0.312,
+        "min_limit": 3,
+        "max_broken": 0.5
+      },
+      "note": "板块处于「高潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    "国企改革": {
+      "stage": "climax",
+      "stage_cn": "高潮期",
+      "buy_allowed": false,
+      "position_hint": 0.0,
+      "confidence": 0.55,
+      "evidence": [
+        "最高板2板 / 涨停10家，已达情绪高潮区",
+        "⚠ 板块指数位于 MA20 下方，趋势未确认",
+        "⚠ 涨停家数环比减少（12→10）"
+      ],
+      "metrics": {
+        "close": 1296.31,
+        "ma20": 1313.44,
+        "above_ma20": false,
+        "vol_ratio_5v20": 1.25,
+        "limit_count": 10,
+        "max_boards": 2,
+        "first_boards": 8,
+        "broken": 5,
+        "broken_ratio": 0.333,
+        "prev_limit_count": 12,
+        "prev_max_boards": 1,
+        "bars": 59
+      },
+      "picks": [],
+      "theme_source": "实时涨停",
+      "confirm_route": "实时涨停",
+      "news_count": 0,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [],
+      "ths_code": "886021.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": false,
+      "theme_gate": {
+        "ok": false,
+        "above_ma20": false,
+        "limit_count": 10,
+        "broken_ratio": 0.333,
+        "min_limit": 3,
+        "max_broken": 0.5
+      },
+      "note": "板块处于「高潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    "人工智能": {
+      "stage": "early",
+      "stage_cn": "发酵期",
+      "buy_allowed": true,
+      "position_hint": 1.0,
+      "confidence": 0.7,
+      "evidence": [
+        "涨停家数 1→7（环比 600%）但高度仅1板，属「重启/初期」——有扩散无高度，最宜布局",
+        "⚠ 板块指数位于 MA20 下方，趋势未确认",
+        "近5日放量至前20日的1.8x，量能配合良好",
+        "涨停家数环比增加（1→7）"
+      ],
+      "metrics": {
+        "close": 1189.38,
+        "ma20": 1201.28,
+        "above_ma20": false,
+        "vol_ratio_5v20": 1.8,
+        "limit_count": 7,
+        "max_boards": 1,
+        "first_boards": 7,
+        "broken": 4,
+        "broken_ratio": 0.364,
+        "prev_limit_count": 1,
+        "prev_max_boards": 1,
+        "bars": 59
+      },
+      "picks": [],
+      "theme_source": "实时涨停",
+      "confirm_route": "实时涨停",
+      "news_count": 0,
+      "news_strong": 0,
+      "news_tools": [],
+      "news_by_label": {},
+      "news_samples": [],
+      "ths_code": "885728.TI",
+      "ths_binding": "绑定表(人工校验)",
+      "ths_verified": false,
+      "theme_gate": {
+        "ok": false,
+        "above_ma20": false,
+        "limit_count": 7,
+        "broken_ratio": 0.364,
+        "min_limit": 3,
+        "max_broken": 0.5
+      },
+      "note": "⚠ 题材闸门未过：指数在MA20下方、涨停 7 家、炸板率 0.36 ⇒ 降为观察"
+    }
+  },
+  "buy_recommendations": [],
+  "watch_only": [
+    {
+      "theme": "财税数字化",
+      "theme_stage": "退潮期",
+      "theme_source": "消息",
+      "confirm_route": "消息-弱信号",
+      "reason": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "石油、天然气与消费用燃料(A股)",
+      "theme_stage": "",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "reason": "板块处于「」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "天然气",
+      "theme_stage": "退潮期",
+      "theme_source": "消息+涨停梯队",
+      "confirm_route": "消息-弱信号",
+      "reason": "板块处于「退潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "航运概念",
+      "theme_stage": "启动期",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "reason": "⚠ 题材闸门未过：指数在MA20下方、涨停 1 家、炸板率 0.00 ⇒ 降为观察"
+    },
+    {
+      "theme": "芯片概念",
+      "theme_stage": "发酵期",
+      "theme_source": "消息",
+      "confirm_route": "消息-强信号",
+      "reason": "⚠ 题材闸门未过：指数在MA20下方、涨停 8 家、炸板率 0.39 ⇒ 降为观察"
+    },
+    {
+      "theme": "水产品",
+      "theme_stage": "",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "reason": "板块处于「」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "农业",
+      "theme_stage": "发酵期",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "reason": "⚠ 题材闸门未过：指数在MA20下方、涨停 2 家、炸板率 0.00 ⇒ 降为观察"
+    },
+    {
+      "theme": "新疆",
+      "theme_stage": "启动期",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "reason": "⚠ 题材闸门未过：指数在MA20下方、涨停 2 家、炸板率 0.50 ⇒ 降为观察"
+    },
+    {
+      "theme": "机器人概念",
+      "theme_stage": "分歧期",
+      "theme_source": "涨停梯队",
+      "confirm_route": "涨停梯队",
+      "reason": "板块处于「分歧期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "新能源汽车",
+      "theme_stage": "高潮期",
+      "theme_source": "实时涨停",
+      "confirm_route": "实时涨停",
+      "reason": "板块处于「高潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "国企改革",
+      "theme_stage": "高潮期",
+      "theme_source": "实时涨停",
+      "confirm_route": "实时涨停",
+      "reason": "板块处于「高潮期」，不属于适合买入的阶段，暂不推荐个股（建议等回踩/等阶段切换）"
+    },
+    {
+      "theme": "人工智能",
+      "theme_stage": "发酵期",
+      "theme_source": "实时涨停",
+      "confirm_route": "实时涨停",
+      "reason": "⚠ 题材闸门未过：指数在MA20下方、涨停 7 家、炸板率 0.36 ⇒ 降为观察"
+    }
+  ],
+  "theme_source": {
+    "source": "both",
+    "ladder_date": "20261112",
+    "news_date": "20261113",
+    "ladder_stale_days": 1,
+    "news_stale_days": 0,
+    "ladder_themes": [
+      "水产品",
+      "农业",
+      "天然气",
+      "新疆",
+      "机器人概念"
+    ],
+    "live_ladder_themes": [
+      "新能源汽车",
+      "国企改革",
+      "人工智能",
+      "文化传媒概念",
+      "东数西算",
+      "并购重组",
+      "一带一路",
+      "车联网",
+      "光刻胶",
+      "预制菜",
+      "元宇宙",
+      "流感",
+      "猪肉"
+    ],
+    "news_themes": [
+      "财税数字化",
+      "石油、天然气与消费用燃料(A股)",
+      "天然气",
+      "航运概念",
+      "芯片概念",
+      "消费电子",
+      "半导体",
+      "换电概念",
+      "锂电池",
+      "铜",
+      "黄金概念",
+      "有色金属冶炼和压延加工业指数",
+      "乳业",
+      "共封装光学(CPO)",
+      "信创",
+      "脑机接口",
+      "一带一路",
+      "建筑装饰",
+      "商品化工(A股)",
+      "油服工程",
+      "融资融券",
+      "氯碱",
+      "英伟达概念",
+      "算力租赁",
+      "贵金属",
+      "证券",
+      "粤港澳大湾区",
+      "面板",
+      "OLED",
+      "银行",
+      "科技(TMT)",
+      "虚拟电厂",
+      "智能电网",
+      "电力物联网",
+      "金融(A股)",
+      "液冷服务器",
+      "东数西算(算力)",
+      "数据要素",
+      "数据安全",
+      "国资云",
+      "数字货币",
+      "区块链",
+      "充电桩",
+      "影视院线",
+      "文化传媒",
+      "汽车整车",
+      "新能源汽车",
+      "汽车零部件",
+      "细胞免疫治疗",
+      "基因测序",
+      "中字头股票",
+      "华为昇腾",
+      "人工智能",
+      "AIGC概念",
+      "软件开发",
+      "房地产(A股)",
+      "跨境支付(CIPS)",
+      "国企改革",
+      "光学元件",
+      "智能座舱",
+      "汽车电子",
+      "游戏",
+      "储能",
+      "军工",
+      "CRO概念",
+      "创新药",
+      "大豆",
+      "粮食概念",
+      "农业种植",
+      "白酒概念",
+      "PCB概念",
+      "核电",
+      "绿色电力",
+      "电力",
+      "华为汽车",
+      "可燃冰",
+      "海工装备",
+      "数据中心(AIDC)",
+      "城商行",
+      "饰品",
+      "人形机器人",
+      "机器人概念",
+      "云计算",
+      "存储芯片",
+      "中俄贸易概念",
+      "电子化学品",
+      "电机",
+      "水利",
+      "电网设备",
+      "地下管网",
+      "养殖业",
+      "水产养殖",
+      "猪肉",
+      "光伏概念",
+      "同花顺中特估100",
+      "软件(A股)",
+      "鸿蒙概念",
+      "化学制药",
+      "中芯国际概念",
+      "半导体设备",
+      "合成生物",
+      "固废处理",
+      "可降解塑料",
+      "污水处理",
+      "地方国企环保指数",
+      "油气开采",
+      "锂",
+      "医疗器械",
+      "商业航天",
+      "AI智能体",
+      "钠离子电池",
+      "电池",
+      "建筑材料",
+      "碳中和",
+      "定制家居",
+      "家居用品",
+      "文化传媒概念",
+      "AI应用",
+      "氟化工",
+      "智能家居",
+      "小家电",
+      "毛发医疗",
+      "医美概念",
+      "光刻胶",
+      "机器视觉",
+      "苹果概念",
+      "旅游概念",
+      "酒店",
+      "养老概念",
+      "期货概念",
+      "食品安全",
+      "数字经济",
+      "中船系",
+      "港口航运",
+      "跨境电商",
+      "特高压",
+      "多模态AI",
+      "白色家电",
+      "玻璃基板",
+      "华为概念",
+      "LED",
+      "光纤概念",
+      "医药商业",
+      "集成电路封测",
+      "风电",
+      "工业(A股)",
+      "食品(A股)",
+      "种植业与林业",
+      "短剧游戏",
+      "零售",
+      "乡村振兴",
+      "钢铁",
+      "高速公路",
+      "特斯拉概念",
+      "比亚迪概念",
+      "三胎概念",
+      "美容护理",
+      "中药",
+      "减速器",
+      "白酒",
+      "网络安全",
+      "光刻机",
+      "先进封装",
+      "智能穿戴",
+      "AI眼镜",
+      "化学制品",
+      "半导体材料",
+      "教育",
+      "体育产业",
+      "消费",
+      "生物疫苗",
+      "军工电子",
+      "高股息股",
+      "盐湖提锂",
+      "工程机械",
+      "煤炭概念",
+      "光学光电子",
+      "物流",
+      "移动支付",
+      "抖音概念(字节概念)",
+      "高压快充",
+      "玻璃玻纤",
+      "无人机",
+      "军民融合",
+      "航天装备",
+      "减肥药",
+      "金属新材料",
+      "化学纤维",
+      "通信设备",
+      "免税店",
+      "建筑节能",
+      "耐火材料",
+      "镍",
+      "保险",
+      "小金属",
+      "无人驾驶",
+      "汽车(A股)",
+      "车联网(车路协同)",
+      "休闲食品",
+      "华为鲲鹏",
+      "高端装备",
+      "多元金融",
+      "互联网金融",
+      "智慧政务",
+      "房地产",
+      "元件",
+      "工业金属",
+      "铝(A股)",
+      "智慧城市",
+      "光伏设备",
+      "参股券商",
+      "白银(A股)",
+      "汽车芯片",
+      "有机硅",
+      "创投",
+      "柔性屏(折叠屏)",
+      "HJT电池",
+      "钙钛矿电池",
+      "毫米波雷达",
+      "职业教育",
+      "其他建材",
+      "AI PC",
+      "冷链物流",
+      "供销社",
+      "煤化工",
+      "养鸡",
+      "港口",
+      "预制菜",
+      "汽车服务",
+      "人民币贬值受益",
+      "铜缆高速连接",
+      "风电设备",
+      "水电",
+      "丙烯酸",
+      "固态电池",
+      "高股息精选",
+      "3D打印",
+      "啤酒概念",
+      "航空运输",
+      "机场航运",
+      "地方国企石油石化指数",
+      "海峡两岸",
+      "福建自贸区",
+      "6G概念",
+      "化妆品",
+      "BC电池",
+      "医疗器械概念",
+      "电子元件(A股)",
+      "被动元件",
+      "碳交易",
+      "腾讯概念",
+      "安防",
+      "页岩气",
+      "医疗服务",
+      "疫苗",
+      "食品及饲料添加剂",
+      "铝",
+      "在线教育",
+      "服装家纺",
+      "人造肉",
+      "燃气",
+      "林业",
+      "航运",
+      "长三角一体化",
+      "光热发电",
+      "环保设备",
+      "纯碱",
+      "稀土永磁",
+      "卫星导航",
+      "MCU芯片",
+      "小金属概念",
+      "装配式建筑",
+      "油气开采及服务",
+      "俄乌冲突概念",
+      "抽水蓄能",
+      "拼多多概念",
+      "量子科技",
+      "IP经济(谷子经济)",
+      "煤炭开采加工",
+      "稀土",
+      "机器人",
+      "家用电器",
+      "基础建设",
+      "PPP概念",
+      "啤酒"
+    ],
+    "news_strong_themes": [
+      "3D打印",
+      "AI应用",
+      "AI智能体",
+      "AI眼镜",
+      "BC电池",
+      "CRO概念",
+      "PCB概念",
+      "丙烯酸",
+      "东数西算(算力)",
+      "中船系",
+      "中芯国际概念",
+      "乳业",
+      "云计算",
+      "人工智能",
+      "人形机器人",
+      "休闲食品",
+      "保险",
+      "信创",
+      "储能",
+      "先进封装",
+      "光伏概念",
+      "光刻机",
+      "光刻胶",
+      "光热发电",
+      "光纤概念",
+      "共封装光学(CPO)",
+      "养老概念",
+      "军工",
+      "减肥药",
+      "减速器",
+      "创新药",
+      "医疗器械概念",
+      "半导体",
+      "半导体材料",
+      "半导体设备",
+      "华为昇腾",
+      "华为概念",
+      "华为汽车",
+      "参股券商",
+      "可燃冰",
+      "商业航天",
+      "国企改革",
+      "地方国企石油石化指数",
+      "基础建设",
+      "存储芯片",
+      "定制家居",
+      "家用电器",
+      "工程机械",
+      "影视院线",
+      "房地产",
+      "换电概念",
+      "数据要素",
+      "文化传媒",
+      "新能源汽车",
+      "旅游概念",
+      "无人驾驶",
+      "智慧政务",
+      "智能电网",
+      "有色金属冶炼和压延加工业指数",
+      "机器人",
+      "机器人概念",
+      "核电",
+      "比亚迪概念",
+      "水利",
+      "汽车整车",
+      "油气开采",
+      "消费",
+      "液冷服务器",
+      "港口航运",
+      "特高压",
+      "猪肉",
+      "玻璃基板",
+      "电池",
+      "电网设备",
+      "白酒概念",
+      "白银(A股)",
+      "盐湖提锂",
+      "短剧游戏",
+      "石油、天然气与消费用燃料(A股)",
+      "碳中和",
+      "碳交易",
+      "稀土永磁",
+      "算力租赁",
+      "粮食概念",
+      "纯碱",
+      "绿色电力",
+      "脑机接口",
+      "航空运输",
+      "航运",
+      "航运概念",
+      "芯片概念",
+      "英伟达概念",
+      "虚拟电厂",
+      "证券",
+      "贵金属",
+      "钠离子电池",
+      "钢铁",
+      "铜",
+      "铝(A股)",
+      "银行",
+      "锂",
+      "锂电池",
+      "风电",
+      "食品安全",
+      "高压快充",
+      "高股息精选",
+      "高股息股",
+      "高速公路",
+      "黄金概念"
+    ],
+    "news_unresolved": [
+      {
+        "theme": "石油化工",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "炼化",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "基建",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "石油行业",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "油气改革",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "PVC",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "化工原料",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "生物医药",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "央企改革",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "算力概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "CPO概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "珠宝首饰",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "住房租赁",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "白糖",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "智能驾驶",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "电解液",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "具身智能",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "乌克兰重建",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "EDA概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "Chiplet概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "卫星互联网",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "AI漫剧",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "折叠屏",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "国产芯片",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "阿尔茨海默病",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "在线旅游",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "保健品",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "健康中国",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "船舶制造",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "电子元器件",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "成渝特区",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "绿电",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "精准医疗",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "CDMO",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "智能制造",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "激光雷达",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "光纤光缆",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "集成电路概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "新质生产力",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "字节跳动概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "伺服系统",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "国产替代",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "智能矿山",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "安全生产",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "HBM概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "AI芯片",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "电子特气",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "电子商务",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "国产算力",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "智慧矿山",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "种业",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "再生资源",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "循环经济",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "征信",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "自身免疫病",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "影视传媒",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "新材料概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "粮食安全",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "券商概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "并购重组",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "征信概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "进口博览会",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "节能环保",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "AI算力",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "影视概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "科创芯片",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "GPU",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "光伏电站",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "海洋经济",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "应急产业",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "数字中国",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "商业百货",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "广电系",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "手游",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "广电",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "轨道交通",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "算力芯片",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "旧改",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "邮轮游艇",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "高校系",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "华为产业链",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "人民币国际化",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "ADC药物",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "边缘计算",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "端侧AI",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "甲醇",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "外贸",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "石油开采",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "二手车",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "重卡",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "智能交通",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "车路云一体化",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "Sora概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "咖啡",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "AMD概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "CXO概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "绿色建筑",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "太空探测",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "CXO",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "北交所概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "MSCI概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "IDC",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "国际工程承包",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "交换机",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "油气设服",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "ASIC芯片",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "AI服务器",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "油气勘探",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "冰雪经济",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "工程建设",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "生态环保",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "铁路基建",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "铂金",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "光模块/CPO",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "算力服务器",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "油运",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "化纤",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "太空光伏",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "钽电容",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "石油概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "苯乙烯",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "量子计算",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "智能眼镜",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "AR/VR",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "景点及旅游",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "谷子经济",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "IDC概念",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "预焙阳极",
+        "reason": "同花顺无同名/近名题材"
+      },
+      {
+        "theme": "石油焦",
+        "reason": "同花顺无同名/近名题材"
+      }
+    ],
+    "news_verified": true,
+    "news_rows": 1961,
+    "news_policy_positive": 1961,
+    "news_matched_rows": 1961,
+    "news_dates_merged": [
+      "20261113"
+    ],
+    "llm_discovered": [],
+    "llm_crosscheck": [],
+    "llm_judge": true
+  },
+  "theme_index": {
+    "财税数字化": {
+      "ths_code": "886080.TI",
+      "how": "绑定表(人工校验)"
+    },
+    "石油、天然气与消费用燃料(A股)": {
+      "ths_code": "700361.TI",
+      "how": "绑定表(人工校验)"
+    },
+    "天然气": {
+      "ths_code": "885430.TI",
+      "how": "绑定表(人工校验)"
+    },
+    "航运概念": {
+      "ths_code": "885733.TI",
+      "how": "绑定表(人工校验)"
+    },
+    "芯片概念": {
+      "ths_code": "885756.TI",
+      "how": "绑定表(人工校验)"
+    },
+    "水产品": {
+      "ths_code": "",
+      "how": "解析失败：A 股指数中不存在「水产品」（精确同名与子串均为 0；目录 1532 条）"
+    },
+    "农业": {
+      "ths_code": "885812.TI",
+      "how": "自动解析(A股+新鲜度: 子串)"
+    },
+    "新疆": {
+      "ths_code": "885345.TI",
+      "how": "自动解析(A股+新鲜度: 子串)"
+    },
+    "机器人概念": {
+      "ths_code": "885517.TI",
+      "how": "自动解析(A股+新鲜度: 精确)"
+    },
+    "新能源汽车": {
+      "ths_code": "885431.TI",
+      "how": "绑定表(人工校验)"
+    },
+    "国企改革": {
+      "ths_code": "886021.TI",
+      "how": "绑定表(人工校验)"
+    },
+    "人工智能": {
+      "ths_code": "885728.TI",
+      "how": "绑定表(人工校验)"
+    }
+  },
+  "unresolved_themes": [
+    {
+      "theme": "水产品",
+      "reason": "解析失败：A 股指数中不存在「水产品」（精确同名与子串均为 0；目录 1532 条）",
+      "ths_code": ""
+    }
+  ],
+  "funnel": {
+    "themes": 12,
+    "theme_gate_blocked": 11,
+    "theme_stage_blocked": 0,
+    "theme_unbound": 1,
+    "picks": 0,
+    "buy_recommendations": 0,
+    "watch_only": 12,
+    "binding_layer": "theme_gate"
+  },
+  "backtest_coverage": {
+    "n_total": 0,
+    "n_unbacked": 0,
+    "pct_unbacked": 0.0,
+    "unbacked_routes": {},
+    "note": "「次日溢价（打板）」分支在回测中被硬拒（涨停股不进 plan）⇒ 其期望收益无回测依据；该计数必须与本文件同步落盘以便逐位对账"
+  }
+}

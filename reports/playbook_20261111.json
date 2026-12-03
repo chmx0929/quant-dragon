@@ -1,0 +1,333 @@
+{
+  "date": "20261111",
+  "capital": 0.0,
+  "gate": {
+    "tier": "neutral",
+    "max_pos": 20,
+    "cap_pct": 100.0,
+    "checks": [
+      {
+        "name": "指数环境缺失/过旧",
+        "hit": false,
+        "detail": "指数最新 20261111，落后判档日 0 天（阈值 15）⇒ fail-closed 降防守"
+      },
+      {
+        "name": "上证空头排列",
+        "hit": false,
+        "detail": "收 3680.64 / MA20 3675.29（MA20 下行）"
+      },
+      {
+        "name": "长假休市 ≥ 5 天",
+        "hit": false,
+        "detail": "距下一交易日休市 0 天"
+      },
+      {
+        "name": "涨停家数环比减少",
+        "hit": true,
+        "detail": "84 → 取不到（当日梯队概览缺失）⇒ 按「不宜进攻」处理（注意：这不是「0 家涨停」）"
+      },
+      {
+        "name": "最高板 ≥ 6（情绪高位）",
+        "hit": false,
+        "detail": "取不到（当日梯队概览缺失）"
+      }
+    ],
+    "tier_applied": false,
+    "env_missing": false,
+    "env": {
+      "date": "20261111",
+      "close": 3680.6428,
+      "ma5": 3668.84926,
+      "ma10": 3652.69977,
+      "ma20": 3675.2933449999996,
+      "ma20_prev": 3701.5328349999995,
+      "regime": "range",
+      "ma20_rising": false,
+      "above_ma20": true,
+      "pct_chg": 0.4618,
+      "stale_days": 0,
+      "window": [
+        "20260602",
+        "20261111"
+      ]
+    },
+    "ladder": {
+      "today": {},
+      "prev_date": "20261110",
+      "prev": {
+        "total_limit_up": 84,
+        "board_distribution": {
+          "首板": 64,
+          "2板": 15,
+          "3板": 4,
+          "7板": 1
+        },
+        "max_boards": 7,
+        "highest_theme": "工业金属",
+        "highest_stock": "闽发铝业",
+        "ladder_state": "龙头独苗"
+      },
+      "ladders": []
+    },
+    "gap": 0
+  },
+  "orders": {
+    "rows": [],
+    "dropped": [],
+    "themes": [
+      {
+        "theme": "光伏概念",
+        "stage_cn": "退潮期",
+        "buy_allowed": false,
+        "limit_count": 0,
+        "max_boards": 0,
+        "vol_ratio": 1.27,
+        "n_picks": 0,
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_count": 2,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [
+          "相中亏损光伏玻璃厂商亚玛顿 赵云鹏为何入场",
+          "【美前国务卿约翰·克里：中国在摆脱化石燃料方面正处于世界领先地位，美国必须跟上】"
+        ],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "猪肉",
+        "stage_cn": "退潮期",
+        "buy_allowed": false,
+        "limit_count": 0,
+        "max_boards": 0,
+        "vol_ratio": 1.11,
+        "n_picks": 0,
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_count": 1,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [
+          "天邦食品重整迎转折"
+        ],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "医疗器械",
+        "stage_cn": "退潮期",
+        "buy_allowed": false,
+        "limit_count": 0,
+        "max_boards": 0,
+        "vol_ratio": 1.0,
+        "n_picks": 0,
+        "theme_source": "消息",
+        "confirm_route": "消息-强信号",
+        "news_count": 3,
+        "news_strong": 1,
+        "news_labels": [],
+        "news_samples": [
+          "医疗器械行业协会企业服务中心落户云东海生命科学园",
+          "让“银发浪潮”激扬“金色活力”"
+        ],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "跨境电商",
+        "stage_cn": "退潮期",
+        "buy_allowed": false,
+        "limit_count": 0,
+        "max_boards": 0,
+        "vol_ratio": 1.11,
+        "n_picks": 0,
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_count": 2,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [
+          "第九届进博会意向成交额创新高"
+        ],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "免税店",
+        "stage_cn": "退潮期",
+        "buy_allowed": false,
+        "limit_count": 0,
+        "max_boards": 0,
+        "vol_ratio": 0.98,
+        "n_picks": 0,
+        "theme_source": "消息",
+        "confirm_route": "消息-弱信号",
+        "news_count": 1,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [
+          "第九届进博会意向成交额创新高"
+        ],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "汽车零部件",
+        "stage_cn": "",
+        "buy_allowed": false,
+        "limit_count": 0,
+        "max_boards": 0,
+        "vol_ratio": 0,
+        "n_picks": 0,
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_count": 0,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "通用设备",
+        "stage_cn": "",
+        "buy_allowed": false,
+        "limit_count": 0,
+        "max_boards": 0,
+        "vol_ratio": 0,
+        "n_picks": 0,
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_count": 0,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "光学光电",
+        "stage_cn": "",
+        "buy_allowed": false,
+        "limit_count": 0,
+        "max_boards": 0,
+        "vol_ratio": 0,
+        "n_picks": 0,
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_count": 0,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "消费电子",
+        "stage_cn": "",
+        "buy_allowed": false,
+        "limit_count": 0,
+        "max_boards": 0,
+        "vol_ratio": 0,
+        "n_picks": 0,
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_count": 0,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      },
+      {
+        "theme": "专用设备",
+        "stage_cn": "",
+        "buy_allowed": false,
+        "limit_count": 0,
+        "max_boards": 0,
+        "vol_ratio": 0,
+        "n_picks": 0,
+        "theme_source": "涨停梯队",
+        "confirm_route": "涨停梯队",
+        "news_count": 0,
+        "news_strong": 0,
+        "news_labels": [],
+        "news_samples": [],
+        "n_cand": 0,
+        "n_pool": 0,
+        "n_selected": 0,
+        "selected_codes": []
+      }
+    ],
+    "regime": "",
+    "skip_reason": "",
+    "ranking": "ridge_excess",
+    "ranking_actual": "c_all3",
+    "daily_top_n": 1,
+    "sampling": {
+      "per_theme": 1,
+      "include_strong": false,
+      "pool_route": "低吸(未涨停放量)",
+      "selection": "stable_sample",
+      "score_used_for_selection": false,
+      "n_rows": 0,
+      "n_themes_with_pool": 0,
+      "n_picks_missing_route": 0,
+      "backtest_ref": "backtest_plan_portfolio.build_plans(per_theme=1)"
+    }
+  },
+  "budget": {
+    "per_pos_cap_pct": 5.0,
+    "n_candidates": 0,
+    "max_pos": 20,
+    "cap_pct": 100.0,
+    "over_max_pos": false,
+    "keep_n": 0,
+    "drop_n": 0,
+    "keep_codes": [],
+    "drop_codes": [],
+    "total_target_w_pct": 0,
+    "keep_target_w_pct": 0,
+    "over_cap_pct": false,
+    "capital_considered": false
+  },
+  "input_fingerprint": "7617c53b546a13758fb72667254557511e5e2f6a",
+  "input_sources": {
+    "ladder": "MISSING",
+    "theme_pick": "5ec99589a4f7",
+    "news": "f02da5d43ac4",
+    "member_snapshot": "f7dace3c8d54"
+  },
+  "input_knobs": {
+    "env_policy": "attack:20x100/defend:10x50/neutral:14x70",
+    "env_stale_max_days": 15,
+    "exit_rule": "tp1_full",
+    "holiday_gap_days": 5,
+    "include_strong": false,
+    "live_geom": "tp6/stop6·120日",
+    "per_theme": 1,
+    "risk_per_trade_pct": 1.0
+  },
+  "delivered_at": "2026-11-11T16:47:15",
+  "restatements": 0,
+  "generated_at": "2026-11-11T16:47:15"
+}
