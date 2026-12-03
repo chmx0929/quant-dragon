@@ -47,7 +47,7 @@ sys.path.insert(0, str(ROOT))
 CACHE = ROOT / "data/backtest/cache/marketx_20220104_20261127.pkl"
 IND = ROOT / "research/selection_lab/industry_map.pkl"
 OUT = ROOT / "research/rebuild/topdown_v9.json"
-COST = 0.0026
+from config.v7 import COST   # 单一源：项目按毛收益研究，config.COST = 0（2026-12-03 用户定）
 PIT_NAME = ROOT / "data" / "alt" / "name_pit.pkl"
 _SEG: dict = {}
 

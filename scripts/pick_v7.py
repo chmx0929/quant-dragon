@@ -47,7 +47,6 @@ sys.path.insert(0, str(ROOT))
 CACHE = sorted((ROOT / "data" / "backtest" / "cache").glob("marketx_20220104_*.pkl"))[-1]
 IND = ROOT / "research/selection_lab/industry_map.pkl"
 OUT = ROOT / "reports" / "pick_v7.json"
-COST = 0.0026
 DIVETFS = {"银行", "保险", "煤炭开采", "火力发电", "水力发电", "新型电力", "石油开采", "黄金", "白酒"}
 
 
