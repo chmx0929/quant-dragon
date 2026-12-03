@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **263** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **146** / C 疑似孤儿 **92**。
+**统计**：共 **264** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **149** / C 疑似孤儿 **90**。
 
 ## 已知局限（必须如实写）
 
@@ -96,7 +96,7 @@
 | `track_recommend.py` | 每日推荐跟踪台账：跟踪**顶部推荐**（`action.orders.rows`，与 3 仓等权线上执行同口径）。 | auto<br><sub>9ee626c0、d4a63508</sub> | — |  |
 | `weekly_review.py` | 每周复盘：把“感觉”换成可核对的近 20 笔成绩单。 | auto、code<br><sub>32a182cd</sub> | — |  |
 
-## B 档 · 工具活跃（146 个）
+## B 档 · 工具活跃（149 个）
 
 被脚本互引 / 当前口径文档收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -107,6 +107,9 @@
 | `alpha_rank.py` | 次日 top1 选股 v2：Alpha101 风格特征集（~45 个）+ LightGBM **LambdaRank**。 | code、doc<br><sub>scripts/portfolio_h.py</sub> | — |  |
 | `auction_check.py` | 9:25 竞价确认（买入前最后一道门）。 | code、doc<br><sub>scripts/feishu_auction_sync.py</sub> | — |  |
 | `audit_label_sources.py` | 股票标签来源审计 —— 系统里到底有「几套标签」，统一到同花顺意味什么。 | <b>强制</b>：★ 股票标签来源审计（2026-10-13 新增，回应「排查全部股票标签/行业/概念，统一采用同花顺题材概念标签，一股多标签」）：**只读、离线**（输入为已落盘产物，不联网、不写线上），产出 `data/backtest/label_audit.json` + `reports/label-audit-<date>.html`。盘点 5 套标签体系（kpl 题材 / Tushare 行业 / 消息词典 / 同花顺指数成分 / 新增信息层）并**现算**其冲突与多标签分布。改标签口径后应重跑<br><sub>scripts/gen_scripts_index.py、scripts/selftest.py</sub> | — | ✓ |
+| `backfill_adj_factor.py` | 复权因子全量备份（Tushare adj_factor，按日拉全市场）。 | doc<br><sub>—</sub> | — |  |
+| `backfill_limit_list.py` | 涨停池历史备份（Tushare limit_list_d 全量 → data/limit/limit_list.pkl）。 | doc<br><sub>—</sub> | — |  |
+| `backfill_minutes.py` | A 股主板非 ST（回测股票池）历史分钟数据全量备份。 | doc<br><sub>—</sub> | — |  |
 | `backfill_news.py` | 历史政策消息回补 —— 把 tushare `major_news` 拉成本项目 `news_<date>.jsonl` 格式。 | code、doc<br><sub>scripts/backtest_news_driven.py、scripts/build_news_backtest_report.py</sub> | data/news | ✓ |
 | `backtest_ab_v2.py` | P0 全板块全时段复核（高效版）：追涨停 vs 低吸放量。 | code<br><sub>scripts/build_audit_report.py、scripts/build_intraday_report.py</sub> | data/backtest | ✓ |
 | `backtest_conditions.py` | 条件回测：用户给定技术面条件，在本地日线面板上做槽位组合回测。 | code<br><sub>scripts/backtest_signal_strategy.py、scripts/parse_strategy_nl.py</sub> | — |  |
@@ -152,7 +155,7 @@
 | `build_sample_ledger.py` | 实盘样本台账 + 偏差追踪（A-1，2026-10-11）—— 把结算事实变成**看得见**的东西。 | code、doc<br><sub>scripts/build_sample_report.py、scripts/selftest.py</sub> | data/backtest、data/live | ✓ |
 | `build_sample_report.py` | 交付报告：实盘样本台账与偏差追踪（A-1，2026-10-11）。 | code、doc<br><sub>scripts/selftest.py</sub> | data/live | ✓ |
 | `build_stock_taxonomy.py` | Build stock <-> industry/THS board/concept taxonomy for the detail window. | code<br><sub>scripts/export_quantbox_all.py</sub> | — |  |
-| `build_tail30_cache.py` | 补齐 tail30 缓存：为所有候选 (信号日, 代码) 抓信号日分钟数据。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl11.py、archive/cleanup_20261203/artifacts_tmp/_cl12.py</sub> | — |  |
+| `build_tail30_cache.py` | 补齐 tail30 缓存：为所有候选 (信号日, 代码) 抓信号日分钟数据。 | code、doc<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl11.py、archive/cleanup_20261203/artifacts_tmp/_cl12.py</sub> | — |  |
 | `build_theme_geometry_report.py` | 题材池几何敏感性报告 —— reports/theme-geometry-<date>.html。 | <b>强制</b>：题材池几何敏感性报告构建器（读 `data/backtest/theme_geometry_ab.json`，数字现算、不手抄）。与 `build_theme_source_report.py` 同档：**手动运行**，不进每日流水线<br><sub>scripts/gen_scripts_index.py</sub> | — |  |
 | `build_theme_multilabel_report.py` | 题材**多标签** A/B 报告 —— reports/theme-multilabel-<date>.html。 | <b>强制</b>：题材多标签 A/B 报告构建器（读 `data/backtest/theme_multilabel_<s>_<e>.json`，数字现算、不手抄）。与 `build_theme_geometry_report.py` 同档：**手动运行**，不进每日流水线。★ 必须交代「代价（回撤变差）+ 差值未越 1 个标准误 + 两池非独立样本」（纪律 18；selftest 有对应断言）<br><sub>scripts/gen_scripts_index.py</sub> | — |  |
 | `build_theme_source_report.py` | 题材来源 A/B 报告 —— reports/theme-source-<date>.html。 | <b>强制</b>：题材来源 A/B 报告构建器（读 `data/backtest/theme_source_ab.json`，数字现算、不手抄）。与 `build_audit_round3_report.py` 同档：**手动运行**，不进每日流水线<br><sub>scripts/gen_scripts_index.py</sub> | — |  |
@@ -249,7 +252,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（92 个）
+## C 档 · 疑似孤儿（90 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -261,8 +264,6 @@
 | `audit_quantbox_forward.py` | Post-close audit of archived pre-open recommendations. | —<br><sub>—</sub> | — |  |
 | `audit_stk_factor_nan.py` | Audit stk_factor_pro panel NaNs: pre-list vs suspension vs actionable gaps. | —<br><sub>—</sub> | — |  |
 | `backfill_limit_detail.py` | 补全涨停明细历史（20240102 起）：`limit_list_d` 全字段逐日落地。 | —<br><sub>—</sub> | — |  |
-| `backfill_limit_list.py` | 涨停池历史备份（Tushare limit_list_d 全量 → data/limit/limit_list.pkl）。 | —<br><sub>—</sub> | — |  |
-| `backfill_minutes.py` | A 股主板非 ST（回测股票池）历史分钟数据全量备份。 | —<br><sub>—</sub> | — |  |
 | `backtest_limit_ic.py` | Compute rank IC / TopK spread for the limit-board proxy without a full rerun. | —<br><sub>—</sub> | — |  |
 | `backtest_news_scheme.py` | Short-window backtest for the news/舆情 scheme (2026-09~2026-11 only). | —<br><sub>—</sub> | — |  |
 | `backtest_value_hold.py` | 价值族持有期扫描：3 / 10 / 20 / 60 个交易日（2026-11-16）。 | —<br><sub>—</sub> | — |  |

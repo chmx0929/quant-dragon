@@ -782,6 +782,19 @@
       实测 Tushare 正常时返回 5576 行、来源=tushare；
     - 分钟数据备份继续后台运行（已 67 只）。
 
+99. **数据资产与文档整合（2026-12-03）**
+    - README 新增并整合两节（不重复、不追加历史）：
+      · 「§十一 选股约束（自然语言版）」：八步流程 + 持有/卖出 + 持仓遇新信号的处理；
+      · 「§十二 数据资产清单」：逐项列出路径、覆盖区间、体积、更新方式与备份脚本；
+    - 数据补齐（全部断点续跑）：
+      · 涨停池 `data/limit/limit_list.pkl`：**1191 天**（2022-01-04~2026-12-03，7.1MB，
+        含 first_time/open_times/limit_times 等封板质量字段）；
+      · 复权因子 `data/adj/adj_factor.pkl`：**1191 天 / 5588 只 / 126MB**；
+        ⚠ 分钟与日线均为**原始价**，需配 adj_factor 做前复权，避免除权跳空被误判；
+      · 分钟数据 `data/minute/by_stock/*.parquet`：6 分片并行备份中（近 1 年、主板非 ST）；
+    - 备用源：`datahub/backup_source.py`（东财→腾讯回退）+ `datahub/auto_source.py`
+      （`V7_SOURCE=tushare|auto|backup`），实测 Tushare 正常时 5576 行、异常时自动回退腾讯。
+
 ## 10. 历史沿革
 
 - 第 1–3 轮：搭系统骨架、题材阶段判定、买卖点方案（详见 `.workbuddy/memory/`）。

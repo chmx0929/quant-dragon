@@ -44,7 +44,8 @@ def main() -> int:
     ap.add_argument("--end", default="")
     ap.add_argument("--years", type=float, default=1.0)
     ap.add_argument("--limit", type=int, default=0)
-    ap.add_argument("--chunk-days", type=int, default=28)
+    ap.add_argument("--chunk-days", type=int, default=33)
+    ap.add_argument("--shard", default="0/1", help="分片：i/N，例如 0/6")
     a = ap.parse_args()
     from scripts.backtest_ab_tx import _pro
     pro = _pro()
@@ -55,17 +56,22 @@ def main() -> int:
         y = int(end[:4]) - int(a.years)
         start = f"{y}{end[4:]}"
     codes = universe()
+    if "/" in a.shard:
+        _i, _n = a.shard.split("/")
+        codes = codes[int(_i)::int(_n)]
     if a.limit:
         codes = codes[: a.limit]
     import json
-    prog = json.loads(PROG.read_text(encoding="utf-8")) if PROG.exists() else {}
+    _shard_tag = a.shard.replace("/", "_")
+    _prog_path = PROG.with_name(f"backfill_progress_{_shard_tag}.json") if a.shard != "0/1" else PROG
+    prog = json.loads(_prog_path.read_text(encoding="utf-8")) if _prog_path.exists() else {}
     OUT.mkdir(parents=True, exist_ok=True)
     PROG.parent.mkdir(parents=True, exist_ok=True)
     print(f"股票池 {len(codes)} 只 | {start} ~ {end} | 输出 {OUT}", flush=True)
     ok = fail = skip = 0
     for n, code in enumerate(codes, 1):
         fp = OUT / f"{code.replace('.', '_')}.parquet"
-        if prog.get(code, {}).get("done_end", "") >= end and fp.exists():
+        if fp.exists() and fp.stat().st_size > 150_000:   # 已有整年数据即跳过（不看进度文件）
             skip += 1
             continue
         try:
@@ -103,9 +109,9 @@ def main() -> int:
             fail += 1
             print(f"  [fail] {code}: {type(exc).__name__} {str(exc)[:60]}", flush=True)
         if n % 20 == 0:
-            PROG.write_text(json.dumps(prog, ensure_ascii=False), encoding="utf-8")
+            _prog_path.write_text(json.dumps(prog, ensure_ascii=False), encoding="utf-8")
             print(f"  {n}/{len(codes)} 完成（ok {ok} fail {fail} skip {skip}）", flush=True)
-    PROG.write_text(json.dumps(prog, ensure_ascii=False), encoding="utf-8")
+    _prog_path.write_text(json.dumps(prog, ensure_ascii=False), encoding="utf-8")
     print(f"[done] ok {ok} fail {fail} skip {skip}", flush=True)
     return 0
 
