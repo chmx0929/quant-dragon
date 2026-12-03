@@ -160,7 +160,7 @@ def main() -> int:
     ap.add_argument("--trail-give", type=float, default=0.0, help="从持仓期最高收盘回撤该百分比即卖（0=关闭）")
     ap.add_argument("--sent-min", type=float, default=-1, help="买入：情绪分下限（-1=关闭）")
     ap.add_argument("--sent-max", type=float, default=101, help="买入：情绪分上限（101=关闭）")
-    ap.add_argument("--sent-lag", type=int, default=0, help="卖出用滞后几天的情绪分（0=当日收盘分，1=前一日；避免前视）")
+    ap.add_argument("--sent-lag", type=int, default=1, help="卖出用滞后几天的情绪分（0=当日收盘分，1=前一日；避免前视）")
     ap.add_argument("--sent-hold", type=float, default=-1, help="情绪高于此值时**不卖**（抑制卖点，-1=关闭）")
     ap.add_argument("--sent-exit", type=float, default=-1, help="卖出：情绪分低于此值则全部清仓（-1=关闭）")
     ap.add_argument("--role", default="none", choices=("none", "leader", "core", "elastic"))
