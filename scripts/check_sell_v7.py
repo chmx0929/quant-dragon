@@ -116,15 +116,22 @@ def main() -> int:
             _ij = json.loads(_ip.read_text(encoding="utf-8"))
             _age = (__import__("datetime").datetime.now()
                     - __import__("datetime").datetime.strptime(_ij["ts"], "%Y-%m-%d %H:%M:%S")).total_seconds()
-            if _ij.get("date") == __import__("datetime").datetime.now().strftime("%Y%m%d") and _age <= 1800:
+            _is_live = (_ij.get("session") == "盘中")
+            if _is_live and _ij.get("date") == __import__("datetime").datetime.now().strftime("%Y%m%d") and _age <= 1800:
                 _sent_now = int(_ij["score"]); _sent_src = "盘中实时"
+            elif _ij.get("session") != "盘中":
+                print(f"[提示] 情绪快照行情时间 {_ij.get('quote_ts')}（收盘后），改用日频分", file=sys.stderr)
     except Exception as _e:  # noqa: BLE001
         print(f"[warn] 盘中情绪读取失败：{_e}", file=sys.stderr)
     if _sent_now is None:
         # 回退：前一交易日收盘分（PIT，无前视）
-        _prev = days[i - 1] if i >= 1 else None
-        if _prev is not None:
-            _sent_now = _SENT_SERIES.get(str(_prev)); _sent_src = "前一日收盘"
+        _today_key = __import__("datetime").datetime.now().strftime("%Y%m%d") if _live_ok else d
+        if _SENT_SERIES.get(str(_today_key)) is not None:
+            _sent_now = _SENT_SERIES[str(_today_key)]; _sent_src = "当日收盘分"
+        else:
+            _prev = days[i - 1] if i >= 1 else None
+            if _prev is not None:
+                _sent_now = _SENT_SERIES.get(str(_prev)); _sent_src = "前一日收盘"
     _hold_lock = (_sent_now is not None
                   and _sent_now > int(getattr(V7, "SENT_HOLD_MAX", 999))
                   and float(getattr(V7, "SENT_HOLD_MAX", 80)) >= 0)

@@ -51,8 +51,11 @@ def main() -> int:
     from datahub.realtime import fetch_quotes
     mkt = pickle.loads(sorted((ROOT / "data" / "backtest" / "cache").glob("marketx_20220104_*.pkl"))[-1].read_bytes())
     days = sorted(str(k) for k in mkt)
-    codes = [c for c in mkt[days[-1]] if not c.startswith(("688", "689", "300", "301", "4", "8", "92"))]
+    codes = list(mkt[days[-1]])   # 全市场（与日频口径一致）
     q, _ = fetch_quotes(codes)
+    _ts = next((v.get("quote_ts") for v in q.values() if v.get("quote_ts")), "")
+    _hhmm = _ts[8:12] if len(_ts) >= 12 else ""
+    _session = "盘中" if ("0930" <= _hhmm <= "1500") else "收盘后快照"
     up = down = limit_up = broken = 0
     for c, v in q.items():
         px = float(v.get("price") or 0); pc = float(v.get("pre_close") or 0)
@@ -74,12 +77,13 @@ def main() -> int:
     prev = next((d for d in reversed(days) if d in limits), None)
     max_board = max((int(x.get("limit_times") or 1) for x in limits.get(prev, [])), default=0)
     score, parts = score_of(up, down, limit_up, broken, max_board)
-    res = {"ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "date": datetime.now().strftime("%Y%m%d"),
+    res = {"ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "quote_ts": _ts, "session": _session,
+           "date": datetime.now().strftime("%Y%m%d"),
            "score": score, "up": up, "down": down, "limitUp": limit_up, "broken": broken,
            "maxBoard": max_board, "parts": parts}
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"[盘中情绪] {res['ts']} 分数 **{score}**（涨{up}/跌{down}，涨停{limit_up}，炸板{broken}，最高{max_board}板）")
+    print(f"[情绪快照] 行情 {_ts}（{_session}）分数 **{score}**（涨{up}/跌{down}，涨停{limit_up}，炸板{broken}，最高{max_board}板）")
     return 0
 
 
