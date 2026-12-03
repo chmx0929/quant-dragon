@@ -33,16 +33,18 @@ import pickle
 import glob
 import io
 import json
-import os
 import re
 import sys
-from typing import Any
 
+# ★ 2026-11-14：原表缺 stage.py 实际产出的 acceleration/divergence/recession，
+#   而多了一个从未产出的 "ebb" ⇒ 阶段列会直接印英文 key。现与 STAGE_META 对齐。
 STAGE_CN = {
     "ignition": "启动期",
     "early": "发酵期",
+    "acceleration": "加速期",
     "climax": "高潮期",
-    "ebb": "退潮期",
+    "divergence": "分歧期",
+    "recession": "退潮期",
     "unknown": "未知",
 }
 
@@ -413,6 +415,10 @@ def build_rows(pick: dict, analysis: dict, ladder: dict,
         c_s = "%s %+.2f亿 @%s" % ("✅" if ok_c else "❌", ocf or 0, str(stmt.get("end_date") or "—")[4:])
         if pe is None:
             d_s = "❌ PE 不可得（TTM亏损）"
+        elif pct is None:
+            # ★ 2026-11-14 修 P0：pe 有值但三年分位缺失（扭亏股 / daily_basic_5y 缺历史）时
+            #   原实现 float(None) 抛 TypeError ⇒ 整张推送表构建失败、当天只发运行告警。
+            d_s = "❌ %.2f倍｜三年分位不可得" % float(pe)
         else:
             d_s = "%s %.2f倍｜%.1f%%" % ("✅" if ok_d else "❌", float(pe), float(pct))
 
@@ -504,6 +510,10 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
     pick = _load(pick_path)
     analysis = _load(analysis_path)
     as_of = str(pick.get("as_of") or "")
+    # ★ 2026-11-14：T-1 回退成因（engine.pick 透传；空串 = 正常）。
+    _pending = str(pick.get("data_pending_date") or "")
+    _pending_md = (f"> ⚠ **数据未就绪**：今日（{_pending}）日线尚未发布，"
+                   f"本次口径为 T-1。\n" if _pending else "")
     if ladder_path is None:
         cand = "data/limit_up/ladder_%s.json" % as_of
         ladder_path = cand if os.path.exists(cand) else None
@@ -527,7 +537,8 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
         #   修法：按真实返回值解包；挂单池视图不展示 best，故只取前两项。
         rows, _st, _best, _bd = build_rows(pick, analysis, ladder,
                                            only_orders=True, with_price=True)
-        return "\n".join([ORDER_HEADER, divider_for(ORDER_HEADER)] + rows
+        _prefix = ([_pending_md, ""] if _pending_md else [])
+        return "\n".join(_prefix + [ORDER_HEADER, divider_for(ORDER_HEADER)] + rows
                          + ["", "> 挂单池按「距 MA20 升序」排列（2026-11-06 起；旧为止损距离升序，"
                             "是资金效率排序，不是收益预测）；挂单价 = 买区上沿。"])
     rows, stat, best, best_detail = build_rows(pick, analysis, ladder)
@@ -543,7 +554,7 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
     #   改为直接展示**挂单池（每题材 1 只）**——这才是回测口径。
     #   `_TOPS` 仍照常计算并落档（供事后审计），只是不再展示。
     _ord = (((pick.get("action") or {}).get("orders") or {}).get("rows") or [])
-    _head: list[str] = []
+    _head: list[str] = ([_pending_md, ""] if _pending_md else [])
     # ★★ 2026-11-06（用户口径变更）：改为**短打**展示，删除买入区间。
     #   用户执行方式：竞价挂高价确保开盘价成交（不看买区），持有 1-3 日卖出。
     #   2026-11-07 起优先 Ridge 预测 T+3 相对上证超额，失败时回退 c_all3。
@@ -552,9 +563,10 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
     #   注意：该题材池仍使用当前成分快照，含前视，不代表实盘可得收益。
     #   ⇒ 推荐表只保留：排序位次 / 题材 / 开盘价买入 / 持有天数 / 保护性止损。
     try:
-        from config.strategy import SHORT_HOLD_DAYS as _HD
+        from config.strategy import (EXEC_EXIT_MODE as _EXIT, EXEC_STOP_PCT as _STOP,
+                                     SHORT_HOLD_DAYS as _HD, STOP_ATR_MULT as _ATR_STOP)
     except ImportError:
-        _HD = 3
+        _HD, _EXIT, _STOP, _ATR_STOP = 3, "open", 0.0, 12.0
     if _ord:
         _rank = str((((pick.get("action") or {}).get("orders") or {}).get("ranking_actual")) or "c_all3")
         if _rank == "ridge_excess":
@@ -564,16 +576,28 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
         else:
             _basis = ("排序 = 贴均线 + 成交额大 + 放量（c_all3，模型降级）。"
                       "持 3 日全窗 +32.7%、样本外 +27.7%；排除震荡市后 +61.5% / +50.2%。")
-        _head = [f"## ★ 今日推荐（{len(_ord)} 只 · 开盘价买入 · 持有 {_HD} 日）", "",
+        # ★ 2026-11-16（用户口径）：盘中推荐用**当下快照价**可成交，不再只写「次日开盘」。
+        _is_intraday = any((_o.get("intraday_entry") or {}).get("price") for _o in _ord)
+        _buy_label = "盘中即时价" if _is_intraday else "开盘价"
+        _head = [f"## ★ 今日推荐（{len(_ord)} 只 · {_buy_label}买入 · 持有 {_HD} 日）", "",
                  f"> {_basis} ⚠ 历史回测不代表未来，单笔可能亏损。", ""]
+        if _is_intraday:
+            _head += ["> ⚠ **盘中口径**：以下买入价为生成时刻的实时快照价，可即时成交；"
+                      "回测验证过的执行口径是「次日开盘」，盘中即时买入**未单独回测**。", ""]
         for _i, _o in enumerate(_ord, 1):
             _score = _o.get("excess_score")
             _score_txt = f"｜预测超额 {_score:+.2f}%（模型估计）" if isinstance(_score, (int, float)) else ""
+            _ie = _o.get("intraday_entry") or {}
+            _buy_line = (f"- **买入**：盘中即时价 **{_ie.get('price')}**（快照 {_ie.get('quote_ts') or '—'}；"
+                         f"可立即成交，未回测口径）\n"
+                         f"- 若按回测口径：次日开盘价买入" if _ie.get("price")
+                         else "- **买入**：次日开盘价（竞价挂高价确保成交）")
             _head += [
                 f"**{_i}. {_o.get('name')}（{_o.get('ts_code')}）** ｜ 题材 **{_o.get('theme')}**{_score_txt}",
-                f"- **买入**：次日开盘价（竞价挂高价确保成交）"
-                f"｜**持有 {_HD} 个交易日**后卖出"
-                f"｜**保护性止损 {_o.get('stop_price') or _practical_stop(_o.get('last_close'))}**（−8%，跌破即走）",
+                _buy_line + f"｜**持有 {_HD} 个交易日**后卖出",
+                (f"｜**保护性止损 {_o.get('stop_price') or _practical_stop(_o.get('last_close'))}**"
+                 f"（−{_STOP:.0f}%，跌破即走）" if _STOP > 0
+                 else f"｜**不设保护止损**（计划另含 {_ATR_STOP:.0f}ATR 灾难止损）"),
                 "",
             ]
         # ★ 2026-11-11：退潮期题材提示（用户要求「看着操作」，不自动卖出）
@@ -583,7 +607,13 @@ def render(pick_path: str, analysis_path: str, ladder_path: str | None,
         if _fade:
             _head += ["- **退潮**：" + "｜".join(f"{t}（{c} 条）" for t, c in _fade[:3]),
                       "  → 持仓若在此题材，考虑减仓", ""]
-        _head += [f"- 操作：明天开盘买 → 持 {_HD} 日卖；盘中跌破止损位提前走",
+        _op = (f"- 操作：**盘中即时价买入**（快照价，可立即成交）→ 持 {_HD} 日"
+               f"{'开盘' if _EXIT == 'open' else '收盘'}卖" if _is_intraday
+               else f"- 操作：T+1 开盘买（下一交易日）→ 持 {_HD} 日"
+                    f"{'开盘' if _EXIT == 'open' else '收盘'}卖")
+        _head += [_op
+                  + ("；盘中跌破止损位提前走" if _STOP > 0
+                     else f"（不设保护止损；计划另含 {_ATR_STOP:.0f}ATR 灾难止损）"),
                   "- 说明：当日名单以**盘前首次推送**为准；盘后重跑可能因数据刷新而不同，仅作复核。",
                   "", "---", ""]
     else:

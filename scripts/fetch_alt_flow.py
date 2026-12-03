@@ -24,13 +24,41 @@ import sys
 import time
 from pathlib import Path
 
-import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 MKT = ROOT / "data" / "backtest" / "cache" / "marketx_20240102_20261027.pkl"
 OUTDIR = ROOT / "data" / "alt"
+#: 单日有效记录下限。Tushare 配额耗尽时 moneyflow 返回空表（不是报错），
+#: 若不设闸门就会把当天写成 {}，下游特征整列变 NaN 且不可区分于「当天真的没数据」。
+MIN_ROWS_PER_DAY = 100
+
+
+def _latest_market_cache():
+    """最新行情缓存（按文件名里的结束日排序，再按起始日取最早，保证是同一份全量）。"""
+    best = None
+    for p in (ROOT / "data" / "backtest" / "cache").glob("marketx_*.pkl"):
+        parts = p.stem.split("_")
+        if len(parts) != 3:
+            continue
+        key = (parts[2], parts[1])
+        if best is None or key > best[0]:
+            best = (key, p)
+    return best[1] if best else None
+
+
+def _latest_flow_panel():
+    """已有的最新资金流面板（作为增量基线；写新结束日文件时也不丢历史）。"""
+    best = None
+    for p in OUTDIR.glob("flow_*.pkl"):
+        parts = p.stem.split("_")
+        if len(parts) != 2:
+            continue
+        key = (parts[1], parts[0])
+        if best is None or key > best[0]:
+            best = (key, p)
+    return best[1] if best else None
 
 
 def main() -> int:
@@ -42,9 +70,8 @@ def main() -> int:
                     help="行情缓存路径；默认用 20240102-20261027。补末端时传更新的缓存")
     a = ap.parse_args()
     OUTDIR.mkdir(parents=True, exist_ok=True)
-    out_fp = OUTDIR / f"flow_{a.start}-{a.end}.pkl"
 
-    mkt_path = Path(a.mkt) if a.mkt else MKT
+    mkt_path = Path(a.mkt) if a.mkt else (_latest_market_cache() or MKT)
     if not mkt_path.exists():
         print(f"行情缓存不存在：{mkt_path}", file=sys.stderr)
         return 2
@@ -53,9 +80,18 @@ def main() -> int:
     a.start = a.start or _ds[0]
     a.end = a.end or _ds[-1]
     days = [d for d in _ds if a.start <= d <= a.end]
+    out_fp = OUTDIR / f"flow_{a.start}-{a.end}.pkl"
 
+    # 增量基线：优先同窗口文件；否则用最新的历史面板（避免换结束日就把 700 天重拉一遍）。
     cache: dict = {}
-    if out_fp.exists():
+    base = out_fp if out_fp.exists() else _latest_flow_panel()
+    if base is not None and base.exists() and base != out_fp:
+        try:
+            cache = pickle.loads(base.read_bytes())
+            print(f"增量基线：{base.name}（{len(cache)} 天）", flush=True)
+        except Exception:  # noqa: BLE001
+            cache = {}
+    elif out_fp.exists():
         try:
             cache = pickle.loads(out_fp.read_bytes())
         except Exception:  # noqa: BLE001
@@ -69,6 +105,7 @@ def main() -> int:
     from scripts.backtest_ab_tx import _pro
     pro = _pro()
     t0 = time.time()
+    skipped: list = []
     for i, d in enumerate(todo, 1):
         rec: dict[str, dict] = {}
         amt_map = {c: float(b.get("amount") or 0) * 1000.0     # 千元 → 元
@@ -121,6 +158,13 @@ def main() -> int:
                     rec.setdefault(c, {})["bt"] = avg / cl - 1
         except Exception as _e:  # noqa: BLE001
             print(f"  {d} block_trade 失败 {type(_e).__name__}", flush=True)
+        # ★ 2026-11-26 闸门：配额耗尽时上面三个接口都返回空表（不抛错），
+        #   直接写入会把当天特征写成"全市场无资金流"且无法与真实缺失区分。
+        #   记录数不足 MIN_ROWS_PER_DAY 就**跳过该日**（保留旧缓存/留待下次重拉）。
+        if len(rec) < MIN_ROWS_PER_DAY:
+            skipped.append((d, len(rec)))
+            print(f"  {d} 仅 {len(rec)} 条 < {MIN_ROWS_PER_DAY}，判定为数据缺失，跳过", flush=True)
+            continue
         cache[d] = rec
         time.sleep(a.sleep)
         if i % 25 == 0 or i == len(todo):
@@ -129,6 +173,9 @@ def main() -> int:
             out_fp.write_bytes(pickle.dumps(cache))
     out_fp.write_bytes(pickle.dumps(cache))
     print(f"完成 → {out_fp}（{len(cache)} 天）")
+    if skipped:
+        print(f"⚠ {len(skipped)} 天数据不足已跳过：{skipped[:5]}", file=sys.stderr)
+        return 1 if len(skipped) > len(todo) // 3 else 0
     return 0
 
 

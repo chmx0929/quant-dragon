@@ -124,7 +124,6 @@ def sparkline(rows, w=520, h=92, key="c", trend=None):
     pts = [(r["d"], r.get(key)) for r in rows or [] if r.get(key) is not None]
     if len(pts) < 5:
         return ""
-    xs = list(range(len(pts)))
     ys = [p[1] for p in pts]
     lo, hi = min(ys), max(ys)
     rng = (hi - lo) or 1
@@ -254,7 +253,7 @@ def sec_pick_table(pick_data):
 
 def tagline(a):
     """规则化的一句话画像：只做事实拼接，不下判断、不给评级。"""
-    v, f, fu, q = a["valuation"], a["finance"], a["funds"], a["quote"]
+    v, f, fu = a["valuation"], a["finance"], a["funds"]
     L, S = f["latest"], f["stmt"]
     seg = []
     # 估值位置
@@ -298,7 +297,7 @@ def sec_stock(a, idx):
     b, q, v, f, h, fu, ev, pk, pe = (a["basic"], a["quote"], a["valuation"], a["finance"],
                                      a["holders"], a["funds"], a["events"], a["pick"],
                                      a["industry_peers"])
-    L, S, A = f["latest"], f["stmt"], f["annual"]
+    L, S = f["latest"], f["stmt"]
     hs = {"H": "沪股通", "S": "深股通", "N": "非陆股通标的"}.get(b.get("is_hs") or "N", T)
     gap_note = ""
     if f["period_gap"]:
@@ -383,7 +382,7 @@ def sec_stock(a, idx):
         d0 = ev["dividend"][0]
         ev_items.append(f"<li><b>分红</b> 最近一期 {d0.get('end_date')} · {d0.get('div_proc')} · "
                         f"每股税前 {n(d0.get('cash_div_tax'),3)} 元</li>")
-    ev_html = "".join(ev_items) if ev_items else f"<li class='mut'>区间内无记录</li>"
+    ev_html = "".join(ev_items) if ev_items else "<li class='mut'>区间内无记录</li>"
 
     # 公告
     ann_items = "".join(f"<li>{x.get('ann_date')} · {(x.get('title') or '')[:70]}</li>"
@@ -739,7 +738,7 @@ def _exclusion_reason(best) -> str:
         return (f"同题材「{th}」已选中 <b>{same[0].get('name')}</b>；"
                 f"系统**每题材只买 1 只**（多买同题材实测全窗口 −37.7pp）。")
     if th:
-        return f"该题材未进入挂单池（可能被可行域/风险预算过滤）。"
+        return "该题材未进入挂单池（可能被可行域/风险预算过滤）。"
     return ""
 
 

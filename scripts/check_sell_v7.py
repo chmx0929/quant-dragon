@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""v7 卖点检查（**盘中实时巡检入口**）：对模拟盘持仓逐一判定是否触发卖点。
+
+★ 规则同源：与 `scripts/exit_v7.py`、`research/rebuild/topdown_v9.py` 是同一套 6 条卖点。
+  两者的分工：
+    - `exit_v7.py`  收盘后**权威判定**（判定日可指定、可复现），接进 `quant_v7.py run` 与每日推送
+    - `check_sell_v7.py`  本脚本，**盘中实时巡检**（11:00 / 14:30），用实时价替换当日收盘做提前预警
+  ⇒ 改任何一条规则的阈值，**两个脚本必须同时改**；`selftest.py` 有交叉校验锁死。
+
+卖点（任一命中即卖，与回测逐条对应）：
+  1. 大盘（上证）收盘 <= MA7 → **全部清仓**（最高优先级）
+  2. 个股收盘 < 个股 MA7
+  3. 个股放量下跌（跌 且 成交额 > 1.3×前5日均额）
+  4. 所属板块连续走弱 >= 2 个交易日（连续不在板块 MA7 之上）
+  5. 所属板块放量下跌（板块跌 且 板块成交额 > 1.3×前5日均额）
+  6. 所属板块单日跌幅 < -2.5%
+  7. （不使用固定止损；若 config 里 EXEC_STOP_LOSS>0 才检查）
+
+T+1：买入当日不判定卖出，判定基准是**数据日**（不是 now()），保证补跑历史可复现。
+
+★ 本脚本存在的理由正是「拖一天有代价」（2026-12-03 实测，`CHANGELOG` 第 96 条）：
+  把回测卖价从「触发日收盘」换成「次日开盘」后逐笔比较，三类卖点的代价差得很远 ——
+    大盘破 MA7（56 笔）    次日跳空 +0.15%   前视代价 ≈ 0（低开率 48%）
+    板块卖点（35 笔）      次日跳空 −0.91%   代价 −0.91%/笔（低开率 63%）
+    个股卖点（27 笔）      次日跳空 −0.24%   代价 −0.62%/笔（单笔主导，剔一字跌停后 −0.24%）
+  ⇒ **盘中巡检的价值集中在规则 2~6（个股/板块类）**：它们触发时个股正在跌，早半天走能少亏。
+  ⇒ 规则 1（大盘破 MA7）不必为抢价格盯盘（拖一天≈无差），但它**全部清仓**的优先级不变。
+  ⚠ 一字跌停/封死时，任何卖点信号都**执行不了**（回测未建模，118 笔里 1 笔）。
+
+输出：reports/sell_v7.json + 终端摘要
+"""
+from __future__ import annotations
+import json, pickle, sys
+from config import v7 as V7
+from collections import defaultdict
+from pathlib import Path
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+OUT = ROOT / "reports" / "sell_v7.json"
+POS_FILE = ROOT / "data" / "live" / "v7_positions.json"
+
+# 卖点阈值唯一源 = config/v7.py（与 exit_v7.py 读同一份，禁止在此另写数值）
+DUMP_VOL_MULT = V7.EXIT_DUMP_VOL_MULT
+SEC_WEAK_DAYS = V7.EXIT_SEC_WEAK_DAYS
+SEC_DROP_PCT = V7.EXIT_SEC_DROP_PCT
+MA_WIN = V7.EXIT_MA_WINDOW
+
+
+def main() -> int:
+    if not POS_FILE.exists():
+        print("当前无持仓（data/live/v7_positions.json 不存在）")
+        OUT.parent.mkdir(parents=True, exist_ok=True)
+        OUT.write_text(json.dumps({"date": None, "sells": []}, ensure_ascii=False, indent=1), encoding="utf-8")
+        return 0
+    pos = json.loads(POS_FILE.read_text(encoding="utf-8")).get("positions", [])
+    if not pos:
+        print("当前无持仓")
+        return 0
+    mkt = {str(k): v for k, v in pickle.loads(sorted((ROOT / "data" / "backtest" / "cache").glob("marketx_20220104_*.pkl"))[-1].read_bytes()).items()}
+    days = sorted(mkt)
+    i = len(days) - 1
+    d = days[-1]
+    ind = pickle.loads((ROOT / "research" / "selection_lab" / "industry_map.pkl").read_bytes())
+    etf = pickle.loads((ROOT / "data" / "etf" / "industry_etf.pkl").read_bytes())
+
+    def ma(c, w):
+        vals = [float(((mkt.get(days[k]) or {}).get(c) or {}).get("close") or np.nan) for k in range(i-w, i)]
+        return float(np.nanmean(vals)) if len(vals) == w else np.nan
+
+    def vma(c, w=5):
+        vals = [float(((mkt.get(days[k]) or {}).get(c) or {}).get("amount") or np.nan) for k in range(i-w, i)]
+        return float(np.nanmean(vals)) if len(vals) == w else np.nan
+
+    # 大盘
+    import scripts.backtest_plan_portfolio as B
+    pro = B.TX._pro()
+    idf = pro.index_daily(ts_code="000001.SH", start_date=days[max(0, i-60)], end_date=d).sort_values("trade_date")
+    icl = idf["close"].astype(float).values
+    mkt_ma7 = float(np.mean(icl[-8:-1])) if len(icl) >= 8 else np.nan
+    market_bad = np.isfinite(mkt_ma7) and icl[-1] < mkt_ma7
+
+    # ★ 盘中实时判定（优先）：用最新日线算 MA7，再把最后一根换成实时价
+    try:
+        from datahub.realtime import fetch_quotes
+        from datetime import datetime as _dt
+        _codes = [p["code"] for p in pos] + ["000001.SH"] + [v["code"] for v in etf.values() if v.get("code")]
+        _q, _ = fetch_quotes(_codes)
+        _live_ok = bool(_q)
+    except Exception:  # noqa: BLE001
+        _q, _live_ok = {}, False
+
+    def _ma7_live(code):
+        vals = [float(((mkt.get(days[k]) or {}).get(code) or {}).get("close") or np.nan) for k in range(i-6, i+1)]
+        vals = [v for v in vals if np.isfinite(v)]
+        live = (_q.get(code) or {}).get("price")
+        if live:
+            vals = vals[-6:] + [float(live)]
+        return float(np.mean(vals[-7:])) if len(vals) >= 3 else np.nan
+
+    sells = []
+    _t1_skip = 0
+    today = d
+    # T+1 判定基准日：
+    #   盘中（有实时价）→ 判定日就是「今天」，用 now() 才对（数据日晚一天会让昨日买入被误锁）
+    #   无实时价（收盘后/离线补跑）→ 判定日 = 数据日 d，保证结果可复现
+    _judge_day = __import__("datetime").datetime.now().strftime("%Y%m%d") if _live_ok else d
+    for p in pos:
+        # T+1：买入当日不能卖（回测 `if p["date"] == d: continue` 同一约束）
+        if str(p.get("entry_date") or "") >= _judge_day:
+            _t1_skip += 1
+            continue
+        c = p["code"]
+        q = (mkt.get(d) or {}).get(c)
+        if not q:
+            continue
+        C = float(q["close"]); pct = float(q.get("pct_chg") or 0); amt = float(q.get("amount") or 0)
+        _vol_ratio_live = None
+        _live = (_q.get(c) or {}).get("price")
+        _live_vol = (_q.get(c) or {}).get("vol")
+        if _live_ok and _live:
+            C = float(_live)
+            _pre = float((_q.get(c) or {}).get("pre_close") or 0)
+            if _pre > 0:
+                pct = (C/_pre - 1) * 100
+            # 盘中量：用实时成交量与 5 日均量比较（单位：手）
+            if _live_vol:
+                try:
+                    _v_now = float(_live_vol)
+                    _vv = [float(((mkt.get(days[k]) or {}).get(c) or {}).get("vol") or np.nan)
+                           for k in range(i-5, i+1)]
+                    _vv = [x for x in _vv if np.isfinite(x)]
+                    _v5 = float(np.mean(_vv)) if _vv else np.nan
+                    if np.isfinite(_v5) and _v5 > 0:
+                        _vol_ratio_live = _v_now / _v5
+                except (TypeError, ValueError):
+                    _vol_ratio_live = None
+        m7 = _ma7_live(c) if _live_ok else ma(c, MA_WIN)
+        v5 = vma(c)
+        reasons = []
+        if market_bad:
+            reasons.append("大盘破MA7")
+        if np.isfinite(m7) and C < m7:
+            reasons.append("破MA7")
+        if (_live_ok and _live_vol and pct < 0
+                and _vol_ratio_live is not None and _vol_ratio_live > DUMP_VOL_MULT):
+            reasons.append(f"放量下跌(量比{_vol_ratio_live:.1f})")
+        elif (not _live_ok) and np.isfinite(v5) and pct < 0 and amt > DUMP_VOL_MULT * v5:
+            reasons.append("放量下跌")
+        entry = float(p.get("entry") or 0)
+        _sl = float(V7.EXEC_STOP_LOSS) / 100.0
+        if entry > 0 and _sl > 0 and C/entry - 1 <= -_sl:
+            reasons.append(f"止损-{V7.EXEC_STOP_LOSS:.0f}%")
+        s = ind.get(c) or p.get("sector")
+        e = etf.get(s) if s else None
+        if e:
+            m2 = {dd: k for k, dd in enumerate(e["dates"])}
+            j = m2.get(d)
+            if j is not None and j >= SEC_WEAK_DAYS:
+                cl = e["close"][:j+1]
+                # 板块连续走弱：连续 SEC_WEAK_DAYS 日收盘都不在自身 MA_WIN 之上
+                if len(cl) >= MA_WIN + SEC_WEAK_DAYS:
+                    weak = True
+                    for _k in range(SEC_WEAK_DAYS):
+                        _seg = cl[:len(cl) - _k]
+                        _ma = np.mean(_seg[-MA_WIN-1:-1])
+                        if not (_seg[-1] < _ma):
+                            weak = False
+                            break
+                    if weak:
+                        reasons.append(f"板块连弱{SEC_WEAK_DAYS}日")
+                # ★ 板块放量下跌（2026-12-01 补齐：原实现缺这一条，与回测/exit_v7 口径不一致）
+                _amt = e.get("amount")
+                if _amt and j >= 5 and e["pct"][j] < 0:
+                    _base = float(np.mean(_amt[j-5:j]))
+                    if _base > 0 and _amt[j] > DUMP_VOL_MULT * _base:
+                        reasons.append(f"板块放量下跌(额比{_amt[j]/_base:.1f})")
+                if e["pct"][j] < SEC_DROP_PCT:
+                    reasons.append(f"板块大跌{e['pct'][j]:.1f}%")
+        if reasons:
+            sells.append({"code": c, "name": p.get("name", c), "close": C,
+                          "entry": entry, "pnl_pct": round((C/entry - 1)*100, 2) if entry else None,
+                          "reasons": reasons})
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps({"date": d, "market_bad": bool(market_bad), "sells": sells},
+                              ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"=== v7 卖点检查 · 数据日 {d} · 实时 {__import__('datetime').datetime.now().strftime('%H:%M')} ===")
+    if market_bad:
+        print("⚠ 大盘跌破 MA7 → 全部清仓")
+    if not sells:
+        print(f"持仓 {len(pos)} 只，均未触发卖点" + (f"（其中 {_t1_skip} 只为今日买入，T+1 不可卖）" if _t1_skip else ""))
+    for s in sells:
+        print(f"卖出 {s['name']}（{s['code']}）收盘 {s['close']}，盈亏 {s['pnl_pct']}%，原因：{'/'.join(s['reasons'])}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

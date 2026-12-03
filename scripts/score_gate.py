@@ -22,7 +22,6 @@ sys.path.insert(0, str(ROOT))
 
 from quant.backtest.short_horizon import ShortConfig, simulate
 from scripts.backtest_report import load_panel, train_scores
-from scripts.portfolio_opt import topn_signals
 import scripts.excess_model as EM
 
 

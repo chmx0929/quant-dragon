@@ -38,6 +38,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LEDGER = ROOT / "data" / "live" / "pick_ledger.jsonl"
 LAST_RUN = ROOT / "data" / "backtest" / "LAST_RUN.json"
+from config.strategy import MAX_POS  # noqa: E402
+#: 当前策略的健康产物（由 `scripts/current_strategy_health.py` 生成）。
+#: 存在时优先于 LAST_RUN：LAST_RUN 可能登记的是旧挂单几何，直接拿它判
+#: “当前系统失效”会口径错配（2026-11-13 排查）。
+CURRENT_HEALTH = ROOT / "artifacts" / "health_equity_current.json"
 
 # 定稿基线（回测 tp6/stop12/120 + small，全窗口 20240102-20261027）
 BASELINE_WIN = 71.2
@@ -70,8 +75,8 @@ def position_cap(ann_pct: float | None) -> int | None:
         return None
     for thr, cap in HEALTH_TIERS:
         if ann_pct >= thr:
-            return cap
-    return HEALTH_TIERS[-1][1]
+            return min(cap, MAX_POS)
+    return min(HEALTH_TIERS[-1][1], MAX_POS)
 
 
 def rolling_ann(monthly: list[list], months: int = ROLL_MONTHS) -> list[tuple[str, float]]:
@@ -102,21 +107,28 @@ def _load_backtest(path: Path | None) -> tuple[dict | None, str]:
     """返回 (result_dict, 来源说明)。"""
     src = ""
     if path is None:
-        if not LAST_RUN.exists():
-            return None, "无 LAST_RUN.json（还没跑过 --sweep 回测）"
-        try:
-            rec = json.loads(LAST_RUN.read_text(encoding="utf-8"))
-        except (ValueError, OSError) as e:
-            return None, f"LAST_RUN.json 不可读（{type(e).__name__}）"
-        path = Path(rec.get("path") or "")
-        src = f"LAST_RUN 登记于 {rec.get('at')}"
+        if CURRENT_HEALTH.exists():
+            path = CURRENT_HEALTH
+            src = f"当前策略产物 {CURRENT_HEALTH.name}"
+        elif LAST_RUN.exists():
+            try:
+                rec = json.loads(LAST_RUN.read_text(encoding="utf-8"))
+            except (ValueError, OSError) as e:
+                return None, f"LAST_RUN.json 不可读（{type(e).__name__}）"
+            path = Path(rec.get("path") or "")
+            src = f"LAST_RUN 登记于 {rec.get('at')}"
+        else:
+            return None, "无 CURRENT_HEALTH 且无 LAST_RUN.json"
     if not path.exists():
         return None, f"回测产物不存在：{path}"
     try:
         d = json.loads(path.read_text(encoding="utf-8"))
     except (ValueError, OSError) as e:
         return None, f"回测产物不可读（{type(e).__name__}）：{path}"
-    res = (d.get("results") or [{}])[0]
+    if "equity_monthly" in d:
+        res = d
+    else:
+        res = (d.get("results") or [{}])[0]
     return res, src or str(path)
 
 
@@ -136,7 +148,8 @@ def model_channel(path: Path | None) -> tuple[bool | None, str]:
     #   当天实测事故：跑完 IS 子窗口后 LAST_RUN 指向它，监控读到"截至 20250630"
     #   的 +79.73% —— 局部窗口冒充全窗口，定仓建议会直接失真。
     #   ⇒ 这里对窗口末日做一次明确提示（不阻断，但必须看得见）。
-    _end = str((res.get("dates") or [""])[-1] or "")
+    _end = str((res.get("window") or {}).get("end")
+               or (res.get("dates") or [""])[-1] or "")
     _stale = ""
     if _end:
         try:
@@ -149,13 +162,27 @@ def model_channel(path: Path | None) -> tuple[bool | None, str]:
     last_d, last_v = ser[-1]
     med = statistics.median(v for _, v in ser)
     lo = min(v for _, v in ser)
-    flag = last_v < ROLL_ALERT
+    _ytd = res.get("ytd_2026")
+    _6m = res.get("last6m")
+    _soft = ((_ytd is not None and _ytd < -5.0)
+             or (_6m is not None and _6m < 0.0))
+    flag = (last_v < ROLL_ALERT) or _soft
     _cap = position_cap(last_v)
-    msg = (f"滚动 {ROLL_MONTHS} 个月年化 {last_v:+.2f}%（截至 {last_d}，"
+    if _soft and _cap is not None and _cap > 12:
+        _cap = 12
+    _label = res.get("label") or "未标注策略"
+    _win = res.get("window") or {}
+    _period = (f"{_win.get('start')}~{_win.get('end')}"
+               if _win.get("start") and _win.get("end") else "")
+    msg = (f"策略 {_label}" + (f"｜区间 {_period}" if _period else "")
+           + f"｜滚动 {ROLL_MONTHS} 个月年化 {last_v:+.2f}%（截至 {last_d}，"
            f"阈值 {ROLL_ALERT:.0f}%）"
-           f"｜序列中位 {med:+.2f}% / 最低 {lo:+.2f}%｜基线全窗口 {BASELINE_CAGR:+.2f}%"
+           f"｜序列中位 {med:+.2f}% / 最低 {lo:+.2f}%｜旧基线全窗口 {BASELINE_CAGR:+.2f}%"
            f"｜**建议持仓上限 {_cap} 只**"
-           + ("  ⚠ **低于阈值，疑似失效**" if flag else "  ✓ 正常")
+           + ("  ⚠ **低于阈值，疑似失效**" if last_v < ROLL_ALERT
+              else ("  ⚠ **12M 达标但近期走弱**" if _soft else "  ✓ 正常"))
+           + (f"｜2026 YTD {_ytd:+.2f}% / 近6M {_6m:+.2f}%"
+              if _ytd is not None and _6m is not None else "")
            + _stale
            + (f"（{src}）" if src else ""))
     return flag, msg

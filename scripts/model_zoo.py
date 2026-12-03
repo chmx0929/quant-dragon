@@ -27,9 +27,6 @@ from pathlib import Path
 import argparse
 import numpy as np
 from sklearn.ensemble import ExtraTreesRegressor, HistGradientBoostingRegressor
-from sklearn.linear_model import Ridge
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
 from lightgbm import LGBMRegressor
 
 ROOT = Path(__file__).resolve().parent.parent

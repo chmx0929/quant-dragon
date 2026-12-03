@@ -43,7 +43,6 @@ def welch_t(m1, v1, n1, m0, v0, n0):
 def main() -> int:
     mkt = pickle.load(open(MKT, "rb"))
     days = sorted(mkt)
-    dti = {d: i for i, d in enumerate(days)}
     # 反转：code -> 按时间升序的 bar 列表
     series: dict[str, list[tuple[int, dict]]] = {}
     for i, d in enumerate(days):
@@ -150,7 +149,7 @@ def main() -> int:
                 add(p, w, "h" if flags[p] else "c", v)
 
     print(f"可成交域样本: {scanned:,}  （IS: <{SPLIT}，OOS: >={SPLIT}）")
-    print(f"口径：T+1 开盘买入 → T+5 收盘卖出；Δ = 命中组 − 同域未命中组\n")
+    print("口径：T+1 开盘买入 → T+5 收盘卖出；Δ = 命中组 − 同域未命中组\n")
     hdr = (f"{'形态':16s}{'IS_n':>7s}{'IS_Δ':>8s}{'IS_t':>7s}"
            f"{'OOS_n':>8s}{'OOS_Δ':>8s}{'OOS_t':>7s}  判定")
     print(hdr)

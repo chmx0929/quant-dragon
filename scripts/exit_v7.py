@@ -1,0 +1,409 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""v7 持仓卖点判定（实盘执行端）。
+
+背景
+----
+2026-12-01 之前，v7 链路**只有买入没有卖出**：`pick_v7.py` 每个交易日输出候选，
+但 `data/live/v7_positions.json` 里的持仓从来没有任何脚本去判定「该不该卖」。
+`topdown_v9.py` 回测里那 6 条卖点只活在回测里 ⇒ 回测的收益（旧基准 +610.9% / 上一基准 +807.4% /
+当前基准 +770.52%，见 `docs/V7_STRATEGY.md`）
+建立在「一定会按规则卖出」的假设上，实盘却把这个假设交给了人的记性。
+
+本脚本把回测的卖出判定原样搬到实盘，规则、阈值、优先级、T+1 约束全部一致。
+阈值不写死在本地：从 `config/v7.py` 的 `EXIT_*` 读（与 `check_sell_v7.py` 同一源）。
+
+卖出规则（与 `research/rebuild/topdown_v9.py:383-435` 逐条对应）
+--------------------------------------------------------------
+1. 大盘（上证 000001.SH）收盘 ≤ MA7 ⇒ **全部清仓**（最高优先级，直接 short-circuit）
+2. 个股收盘 < 个股 MA7
+3. 个股放量下跌：当日跌幅 < 0 且 成交额 > 1.3 × 前 5 日均额
+4. 所属板块连续走弱 ≥ 2 个交易日（连续不在板块 MA7 之上）
+5. 所属板块放量下跌：板块当日下跌 且 板块成交额 > 1.3 × 前 5 日均额
+6. 所属板块当日跌幅 < −2.5%
+
+T+1：买入当日不判定卖出（回测 `if p.get("date") == d: continue`）。
+不设固定止损：`EXEC_STOP_LOSS = 0`（用户 2026-12-01 定），本脚本不引入价格止损。
+
+★ 执行时点：**这 6 条规则的「拖一天代价」差得非常远**（2026-12-03 实测，`CHANGELOG` 第 96 条）
+------------------------------------------------------------------------------
+回测卖价用的是「触发当日收盘」，属同 bar 前视。把成交价换成**次日开盘**后逐笔比较：
+
+    卖点类型              笔数   触发日个股涨幅   次日跳空    前视代价
+    1 大盘破 MA7           56      −0.15%        +0.15%     ≈ 0（低开率 48%，等于抛硬币）
+    4/5/6 板块卖点         35      −0.76%        −0.91%     **−0.91%/笔**（低开率 63%）
+    2/3 个股卖点           27      −2.14%        −0.24%※    −0.62%/笔（※单笔主导）
+
+⇒ **原因不是「哪个卖点有前视」，而是「触发那天个股有没有在跌」**：大盘破位时跌的是指数、
+  个股几乎没动（当日 −0.15%），晚一天卖不吃亏；个股/板块卖点触发时个股正在跌，
+  等收盘才判定 = 让股价先跌了一整天，次日开盘还在继续低开。
+
+⇒ **实盘执行含义**：规则 2/3/4/5/6（个股与板块类）触发当日就该走，**不要拖到次日开盘**；
+  规则 1（大盘破 MA7）晚一天基本没差，不必为它专门盯盘。
+  ⚠ 但规则 1 是**全部清仓**的最高优先级信号，「没差」指成交价、不指要不要执行。
+
+⚠ 已知偏差：回测未处理**一字板/跌停封死卖不出**（118 笔里 1 笔，000722.SZ 2022-06-01）。
+  本脚本只输出信号，实际能否成交取决于盘口 —— 一字跌停时该信号**执行不了**，不是脚本能解决的。
+
+用法
+----
+    python scripts/exit_v7.py                       # 判定最新已完成交易日
+    python scripts/exit_v7.py --date 20261201       # 指定判定日
+    python scripts/exit_v7.py --json                # 只输出 JSON
+    python scripts/exit_v7.py --positions other.json --no-tushare   # 离线/离线校验
+
+退出码：0 正常（无论有无卖点）；2 无可判定数据；3 数据新鲜度不足；5 持仓文件缺失。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import pickle
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(r"E:/quant-dragon")
+sys.path.insert(0, str(ROOT))
+
+CACHE_GLOB = "marketx_20220104_*.pkl"
+LIVE_CACHE = ROOT / "data" / "backtest" / "cache" / "marketx_live.pkl"
+IND = ROOT / "research" / "selection_lab" / "industry_map.pkl"
+ETF_PKL = ROOT / "data" / "etf" / "industry_etf.pkl"
+POS_FILE = ROOT / "data" / "live" / "v7_positions.json"
+OUT = ROOT / "reports" / "exit_v7.json"
+
+# 卖出阈值 —— 唯一源在 config/v7.py（回测 topdown_v9.py 里是硬编码常数，改前两者对齐）
+from config import v7 as _V7
+
+DUMP_VOL_MULT = _V7.EXIT_DUMP_VOL_MULT    # 放量倍数：成交额 > 1.3 × 前5日均额
+SEC_WEAK_DAYS = _V7.EXIT_SEC_WEAK_DAYS    # 板块连续走弱天数
+SEC_DROP_PCT = _V7.EXIT_SEC_DROP_PCT      # 板块单日跌幅阈值（%）
+MA_WIN = _V7.EXIT_MA_WINDOW               # 破 MA 判定的均线窗口
+
+
+def _resolve_cache() -> Path:
+    if LIVE_CACHE.exists():
+        return LIVE_CACHE
+    cands = sorted((ROOT / "data" / "backtest" / "cache").glob(CACHE_GLOB))
+    if not cands:
+        raise SystemExit("无 marketx 缓存")
+    return cands[-1]
+
+
+def latest_completed_trading_day(now=None) -> str | None:
+    """最近一个**已收盘**的交易日（15:00 前视为前一交易日）。"""
+    from datetime import datetime, time as dtime
+
+    now = now or datetime.now()
+    today = now.strftime("%Y%m%d")
+    try:
+        from scripts.backtest_ab_tx import _pro
+        pro = _pro()
+        start = (now.replace(day=1)).strftime("%Y%m%d")
+        cal = pro.trade_cal(exchange="SSE", start_date=start, end_date=today)
+        opens = sorted(str(r["cal_date"]) for _, r in cal.iterrows() if int(r["is_open"]) == 1)
+    except Exception:  # noqa: BLE001
+        return None
+    if not opens:
+        return None
+    if opens[-1] < today:
+        return opens[-1]
+    # 今天就是交易日：15:00 后才算已完成
+    return opens[-1] if now.time() >= dtime(15, 0) else (opens[-2] if len(opens) > 1 else None)
+
+
+def _market_series(pro, days: list[str]) -> np.ndarray:
+    idf = pro.index_daily(ts_code="000001.SH", start_date=days[0], end_date=days[-1])
+    idf = idf.sort_values("trade_date")
+    imap = {str(r["trade_date"]): r for _, r in idf.iterrows()}
+    return np.array([float(imap[d]["close"]) if d in imap else np.nan for d in days])
+
+
+def _ma7(arr: np.ndarray) -> np.ndarray:
+    n = len(arr)
+    out = np.full(n, np.nan)
+    for i in range(MA_WIN, n):
+        seg = arr[i - MA_WIN:i]
+        if np.isfinite(seg).all():
+            out[i] = seg.mean()
+    return out
+
+
+def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = True) -> dict:
+    from config import v7 as V7
+
+    mkt = {str(k): v for k, v in pickle.loads(cache.read_bytes()).items()}
+    all_days = sorted(d for d in mkt if d <= target)
+    # 窗口与 pick_v7 同一口径，避免「选股用近一年、卖点用近四月」这种新的错配
+    _need = V7.START_TDAYS
+    start = all_days[-min(_need, len(all_days))]
+    days = [d for d in all_days if d >= start]
+    if not days or days[-1] != target:
+        return {"date": target, "error": f"判定日 {target} 不在日线数据内（最新 {days[-1] if days else '—'}）"}
+    i = len(days) - 1
+
+    codes = sorted({c for d in all_days for c in (mkt.get(d) or {})})
+    ci = {c: k for k, c in enumerate(codes)}
+    n_d, n_c = len(days), len(codes)
+    C = np.full((n_d, n_c), np.nan)
+    A = np.full((n_d, n_c), np.nan)
+    P = np.full((n_d, n_c), np.nan)
+    for t, d in enumerate(days):
+        for c, q in (mkt.get(d) or {}).items():
+            j = ci[c]
+            C[t, j] = float(q.get("close") or np.nan)
+            A[t, j] = float(q.get("amount") or np.nan) * 1000.0
+            P[t, j] = float(q.get("pct_chg") or np.nan)
+
+    ma7 = np.full((n_d, n_c), np.nan)
+    for t in range(MA_WIN, n_d):
+        ma7[t] = np.nanmean(C[t - MA_WIN:t], axis=0)
+    vma5 = np.full((n_d, n_c), np.nan)
+    for t in range(5, n_d):
+        vma5[t] = np.nanmean(A[t - 5:t], axis=0)
+
+    # 大盘：上证 MA7 是「全体清仓」的总闸
+    market_close = market_ma7 = None
+    if use_tushare:
+        try:
+            from scripts.backtest_ab_tx import _pro
+            icl = _market_series(_pro(), days)
+            ima7 = _ma7(icl)
+            if np.isfinite(icl[i]):
+                market_close = float(icl[i])
+            if np.isfinite(ima7[i]):
+                market_ma7 = float(ima7[i])
+        except Exception as e:  # noqa: BLE001
+            market_err = f"大盘指数不可用（{type(e).__name__}）"
+        else:
+            market_err = None
+    else:
+        market_err = "已禁用 tushare（--no-tushare）"
+
+    market_ok = None
+    if market_close is not None and market_ma7 is not None:
+        market_ok = market_close > market_ma7
+
+    # 板块序列：与 pick_v7 / topdown_v9 完全相同的构造（ETF 优先，无 ETF 退等权）
+    ind = pickle.loads(IND.read_bytes())
+    etf = pickle.loads(ETF_PKL.read_bytes())
+    sectors = defaultdict(list)
+    for c in codes:
+        s = ind.get(c)
+        if s:
+            sectors[s].append(c)
+    day_i = {d: t for t, d in enumerate(days)}
+    sec_ret, sec_above = {}, {}
+    for s, cs in sectors.items():
+        if len(cs) < 5:
+            continue
+        e = etf.get(s)
+        if e:
+            r = np.full(n_d, np.nan)
+            cl = np.full(n_d, np.nan)
+            am = np.full(n_d, np.nan)
+            for k, d in enumerate(e["dates"]):
+                t = day_i.get(d)
+                if t is None:
+                    continue
+                cl[t] = e["close"][k]
+                r[t] = e["pct"][k] / 100.0
+                am[t] = e["amount"][k]
+        else:
+            js = [ci[c] for c in cs]
+            r = np.nanmean(P[:, js], axis=1)
+            cl = np.cumprod(1 + np.nan_to_num(r))
+            am = np.nansum(A[:, js], axis=1)
+        sec_ret[s] = r
+        ma = np.full(n_d, np.nan)
+        for t in range(MA_WIN, n_d):
+            seg = cl[t - MA_WIN:t]
+            if np.isfinite(seg).all():
+                ma[t] = seg.mean()
+        sec_above[s] = np.isfinite(cl) & np.isfinite(ma) & (cl > ma)
+        vma = np.full(n_d, np.nan)
+        for t in range(5, n_d):
+            seg = am[t - 5:t]
+            if np.isfinite(seg).all():
+                vma[t] = seg.mean()
+        sec_ret[s] = r
+        _ = vma  # 放量判定在下面按持仓所属板块单独算
+
+    # 板块连续走弱计数（与回测 sec_weak 同义：连续不在 MA7 之上的天数）
+    sec_weak = {k: np.zeros(n_d, dtype=int) for k in sec_above}
+    for k in sec_above:
+        for t in range(1, n_d):
+            sec_weak[k][t] = (sec_weak[k][t - 1] + 1) if (not sec_above[k][t]) else 0
+    # 板块放量下跌
+    sec_dump = {}
+    for k in sec_ret:
+        amt = None
+        e = etf.get(k)
+        if e:
+            amt = np.full(n_d, np.nan)
+            for kk, d in enumerate(e["dates"]):
+                t = day_i.get(d)
+                if t is not None:
+                    amt[t] = e["amount"][kk]
+        else:
+            js = [ci[c] for c in sectors[k]]
+            amt = np.nansum(A[:, js], axis=1)
+        vma = np.full(n_d, np.nan)
+        for t in range(5, n_d):
+            seg = amt[t - 5:t]
+            if np.isfinite(seg).all():
+                vma[t] = seg.mean()
+        sec_dump[k] = (sec_ret[k] < 0) & np.isfinite(vma) & (amt > DUMP_VOL_MULT * vma)
+
+    out_pos = []
+    for p in positions:
+        code = p.get("code") or ""
+        entry_date = str(p.get("entry_date") or "")
+        sector = p.get("sector") or ind.get(code) or ""
+        j = ci.get(code)
+        rec = {
+            "code": code, "name": p.get("name") or code, "sector": sector,
+            "entry": p.get("entry"), "entry_date": entry_date,
+            "shares": p.get("shares"),
+            "close": None, "pct": None, "ma7": None,
+            "pnl_pct": None, "action": "hold", "reasons": [], "t1_locked": False,
+        }
+        if j is None or not np.isfinite(C[i, j]):
+            rec["reasons"] = ["当日无行情（停牌或代码不在缓存）"]
+            rec["action"] = "nodata"
+            out_pos.append(rec)
+            continue
+        rec["close"] = round(float(C[i, j]), 3)
+        rec["pct"] = round(float(P[i, j]), 2) if np.isfinite(P[i, j]) else None
+        rec["ma7"] = round(float(ma7[i, j]), 3) if np.isfinite(ma7[i, j]) else None
+        if p.get("entry"):
+            try:
+                rec["pnl_pct"] = round((float(C[i, j]) / float(p["entry"]) - 1) * 100, 2)
+            except (TypeError, ValueError) as e:
+                # 入场价缺失/非法时浮盈显示「—」，但要留痕，不能静默当成 0%
+                print(f"[持仓] {code} 入场价 {p.get('entry')!r} 非法（{type(e).__name__}），"
+                      f"浮盈记为未知", file=sys.stderr)
+
+        # T+1：买入当日不可卖（回测同一约束）
+        if entry_date == target:
+            rec["t1_locked"] = True
+            rec["reasons"] = ["买入当日 T+1 锁定，不可卖出（次日开始判定）"]
+            out_pos.append(rec)
+            continue
+
+        reasons = []
+        # 1) 大盘破 MA7 —— 全清（回测里直接 short-circuit，不再看个股）
+        if market_ok is False:
+            reasons.append(f"大盘破 MA7（上证 {market_close:.2f} ≤ MA7 {market_ma7:.2f}）→ 全部清仓")
+        else:
+            # 2) 个股破 MA7
+            if np.isfinite(ma7[i, j]) and C[i, j] < ma7[i, j]:
+                reasons.append(f"个股收盘 {C[i, j]:.2f} < MA7 {ma7[i, j]:.2f}")
+            # 3) 个股放量下跌
+            if (np.isfinite(P[i, j]) and P[i, j] < 0 and np.isfinite(vma5[i, j])
+                    and A[i, j] > DUMP_VOL_MULT * vma5[i, j]):
+                reasons.append(f"个股放量下跌：跌 {abs(P[i, j]):.2f}%，"
+                               f"成交额 {A[i, j] / max(vma5[i, j], 1e-9):.1f}× 前 5 日均额")
+            # 4-6) 板块
+            if sector and sector in sec_weak:
+                if sec_weak[sector][i] >= SEC_WEAK_DAYS:
+                    reasons.append(f"板块「{sector}」连续 {sec_weak[sector][i]} 日走弱（跌出 MA7）")
+                if bool(sec_dump[sector][i]):
+                    reasons.append(f"板块「{sector}」放量下跌")
+                _sr = sec_ret[sector][i] if np.isfinite(sec_ret[sector][i]) else None
+                if _sr is not None and _sr * 100 < SEC_DROP_PCT:
+                    reasons.append(f"板块「{sector}」单日跌 {_sr * 100:.2f}%（< {SEC_DROP_PCT}%）")
+
+        rec["reasons"] = reasons
+        rec["action"] = "sell" if reasons else "hold"
+        out_pos.append(rec)
+
+    return {
+        "date": target,
+        "generated_at": __import__("datetime").datetime.now().isoformat(timespec="seconds"),
+        "cache": cache.name,
+        "window": {"start": days[0], "end": days[-1], "n_tdays": n_d},
+        "market": {
+            "ok": market_ok,
+            "close": round(market_close, 2) if market_close else None,
+            "ma7": round(market_ma7, 2) if market_ma7 else None,
+            "error": market_err,
+        },
+        "rules": {
+            "market_break_ma7": "上证收盘 ≤ MA7 → 全部清仓",
+            "stock_break_ma7": True,
+            "stock_dump": f"跌 + 成交额 > {DUMP_VOL_MULT}× 前5日均额",
+            "sector_weak_days": SEC_WEAK_DAYS,
+            "sector_dump": f"板块跌 + 成交额 > {DUMP_VOL_MULT}× 前5日均额",
+            "sector_drop_pct": SEC_DROP_PCT,
+            "stop_loss": V7.EXEC_STOP_LOSS or "不设",
+            "time_stop": "无（用户 2026-12-01 定）",
+            "t_plus_1": True,
+        },
+        "positions": out_pos,
+        "n_sell": sum(1 for r in out_pos if r["action"] == "sell"),
+    }
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="v7 持仓卖点判定（与回测同规则）")
+    ap.add_argument("--date", default="", help="判定日 YYYYMMDD；默认最近已完成交易日")
+    ap.add_argument("--positions", default=str(POS_FILE), help="持仓文件")
+    ap.add_argument("--cache", default="", help="marketx 缓存路径")
+    ap.add_argument("--no-tushare", action="store_true", help="不取上证指数（大盘总闸失效，仅调试）")
+    ap.add_argument("--json", action="store_true", help="只输出 JSON")
+    ap.add_argument("--out", default=str(OUT))
+    a = ap.parse_args()
+
+    pf = Path(a.positions)
+    if not pf.exists():
+        print(f"[持仓] ✗ 找不到 {pf}", file=sys.stderr)
+        return 5
+    pos = (json.loads(pf.read_text(encoding="utf-8")) or {}).get("positions") or []
+
+    target = a.date or latest_completed_trading_day()
+    if not target:
+        print("[日期] ✗ 无法确定最近已完成交易日（tushare 不可用时可显式传 --date）", file=sys.stderr)
+        return 3
+    cache = Path(a.cache) if a.cache else _resolve_cache()
+
+    res = judge(target, pos, cache, use_tushare=not a.no_tushare)
+    if res.get("error"):
+        print(f"[判定] ✗ {res['error']}", file=sys.stderr)
+        return 2
+
+    op = Path(a.out)
+    op.parent.mkdir(parents=True, exist_ok=True)
+    op.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    if a.json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+        return 0
+
+    mk = res["market"]
+    gate = ("大盘 MA7 之上（可持有）" if mk["ok"] else
+            "⚠ 大盘已跌破 MA7 → 按规则全部清仓" if mk["ok"] is False else
+            f"大盘判定不可用（{mk['error']}）")
+    print(f"【v7 卖点判定 · {res['date']}】{gate}")
+    if mk["close"]:
+        print(f"上证 {mk['close']} / MA7 {mk['ma7']}")
+    if not res["positions"]:
+        print("当前无持仓 → 无卖点")
+    for p in res["positions"]:
+        tag = {"sell": "★ 卖出", "hold": "继续持有", "nodata": "无行情"}.get(p["action"], p["action"])
+        pnl = f"{p['pnl_pct']:+.2f}%" if p["pnl_pct"] is not None else "—"
+        print(f"\n{p['name']}（{p['code']}｜{p['sector']}）→ {tag}｜浮盈 {pnl}"
+              f"｜收 {p['close']} / MA7 {p['ma7']}")
+        for r in p["reasons"]:
+            print(f"   · {r}")
+    if res["n_sell"]:
+        print(f"\n合计 {res['n_sell']} 只触发卖点 → 次一交易日开盘执行卖出（T+1）")
+    print(f"\n产物：{op}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -324,7 +324,8 @@ def _index_sync() -> tuple[list[str], dict]:
 def check(max_silence_hours: float, with_freeze: bool = True,
           with_index: bool = True
           ) -> tuple[bool, list[str], dict]:
-    """判定本轮是否需要告警：A 有 fail 步骤 / B 必跑步骤漏跑 / C 静默超时 / D 冻结体检 / E 脚本清单陈旧。
+    """判定本轮是否需要告警：A 有 fail 步骤 / B 必跑步骤漏跑 / C 静默超时 / D 冻结体检 /
+    E 脚本清单陈旧 / F 推荐台账体检。
 
     返回 `(ok, problems, info)`；`ok=False` 时 `problems` 里每条都是可执行的问题描述。
     ★ 判据**可以增删，但条目数变化即判据集变了** —— 必须同步 README 与自检。
@@ -379,6 +380,12 @@ def check(max_silence_hours: float, with_freeze: bool = True,
         idx_probs, index_info = _index_sync()
         problems.extend(idx_probs)
     info["index"] = index_info
+
+    # F. 推荐台账体检（2026-11-14 接入：`check_track_ledger` 早已写好但**从未被调用**）
+    #   滞后阈值放宽到 10 天：A 股最长假期约 9 天，用 5 天会在春节/国庆误报。
+    ledger_probs = check_track_ledger(max_lag_days=10)
+    problems.extend(ledger_probs)
+    info["track_ledger"] = {"ok": not ledger_probs, "problems": ledger_probs}
 
     # ★ 策略冻结期样本进度（P2-1）—— 只作**信息**输出，**不**进 problems：
     #   样本不足是**预期状态**而非故障；把它做成告警只会天天响（狼来了）。
@@ -482,7 +489,7 @@ def check_track_ledger(max_lag_days: int = 5) -> list[str]:
       此前既不在冻结体系、也不进每日体检 —— 坏了没人知道。
     """
     import json as _json
-    from datetime import datetime as _dt, timedelta as _td
+    from datetime import datetime as _dt
     probs: list[str] = []
     fp = ROOT / "data" / "live" / "track_state.json"
     if not fp.exists():

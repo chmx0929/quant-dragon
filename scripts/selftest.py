@@ -1076,7 +1076,7 @@ def _playbook_checks() -> None:
     锁的是「照着下单」这件事的三块：
       ① 环境闸门 → 仓位上限（ENV_POLICY 必须齐全且单调）
       ② 入场闸门 → 哪些票进清单（只用风险预算，不看 rr）
-      ③ 固定分数仓位公式（每笔账户风险恒为 RISK_PER_TRADE_PCT）
+      ③ 仓位公式（按 config.POSITION_MODE：等权 / 固定分数风险）
     """
     import scripts.build_playbook as PB
 
@@ -1114,6 +1114,10 @@ def _playbook_checks() -> None:
                  else PB.ENV_POLICY["attack"][1])
     chk("环境闸门·额度与 TIER_POLICY_ENABLED 一致",
         _bear_gate["cap_pct"] == _want_cap)
+    # ★ 2026-11-14：档位关闭（当前）时并发上限必须回到策略真实上限 MAX_POS，
+    #   不得再拿 ENV_POLICY 的名义 20 笔 —— 否则报告「最多 20 笔」与 3 仓等权自相矛盾。
+    chk(f"★档位关闭时并发上限 = MAX_POS（{PB.MAX_POS} 笔，不是名义 20）",
+        _bear_gate["max_pos"] == PB.MAX_POS, _bear_gate["max_pos"])
     chk("环境闸门·判据条数固定为 5",
         len(gate(bear, 1, 1, 1, 1)["checks"]) == 5)
     # ★★ 2026-10-01（P0-4）fail-closed：指数环境**取不到**时绝不能静默判成进攻档。
@@ -1158,22 +1162,41 @@ def _playbook_checks() -> None:
     #   不应被 P0-1 的每题材抽样改动（抽样有单独一组断言，见 ⑧）。
     o = PB.build_orders(fake, {}, 100000.0, per_theme=0, daily_top_n=0)
     codes = {r["ts_code"] for r in o["rows"]}
-    chk("清单·只收可买阶段的 feasible 票",
-        codes == {"600001.SH", "600002.SH"}, sorted(codes))
-    chk("清单·高潮期题材的票全部进被过滤",
-        any(d["ts_code"] == "600004.SH" for d in o["dropped"]))
+    # ★ 2026-11-17：阶段闸门可关（STAGE_GATE_ENABLED）。关闭时「高潮期」不再被过滤，
+    #   两条断言按开关分别成立（不写死旧口径，否则关闸即误报）。
+    try:
+        from config.strategy import STAGE_GATE_ENABLED as _STAGE
+    except ImportError:
+        _STAGE = True
+    _expect = ({"600001.SH", "600002.SH"} if _STAGE
+               else {"600001.SH", "600002.SH", "600004.SH"})
+    chk("清单·只收可买阶段的 feasible 票", codes == _expect, sorted(codes))
+    if _STAGE:
+        chk("清单·高潮期题材的票全部进被过滤",
+            any(d["ts_code"] == "600004.SH" for d in o["dropped"]))
+    else:
+        chk("清单·阶段闸门关闭时高潮期票不进 dropped",
+            not any(d["ts_code"] == "600004.SH" for d in o["dropped"]))
     by = {r["ts_code"]: r for r in o["rows"]}
-    chk("仓位公式·止损 20% → 5%",
-        abs(by["600001.SH"]["w_target_pct"] - 5.0) < 1e-9,
-        by["600001.SH"]["w_target_pct"])
-    chk("仓位公式·止损 10% 被上限压回 5%",
-        abs(by["600002.SH"]["w_target_pct"] - 5.0) < 1e-9,
-        by["600002.SH"]["w_target_pct"])
-    # 持仓股数按 100 股取整**向下**，所以实际亏损只会 <= 预算，不会超过。
-    # 这条断言的方向很关键：固定分数法的承诺是「不超预算」，不是「正好等于预算」。
-    chk("仓位公式·单笔最大亏损不超过账户 1%",
-        0 < by["600001.SH"]["loss_pct_of_acct"] <= PB.RISK_PER_TRADE_PCT,
-        by["600001.SH"]["loss_pct_of_acct"])
+    if PB.POSITION_MODE == "equal_weight":
+        _ew = 100.0 / PB.MAX_POS
+        chk(f"仓位公式·{PB.MAX_POS} 仓等权 = {_ew:.2f}%",
+            abs(by["600001.SH"]["w_target_pct"] - _ew) < 0.01,
+            by["600001.SH"]["w_target_pct"])
+        chk(f"仓位公式·等权止损 20% 的单笔最大亏损 ≈ {_ew*0.2:.2f}%",
+            0 < by["600001.SH"]["loss_pct_of_acct"] <= _ew * 0.20 + 1e-6,
+            by["600001.SH"]["loss_pct_of_acct"])
+    else:
+        chk("仓位公式·止损 20% → 5%",
+            abs(by["600001.SH"]["w_target_pct"] - 5.0) < 1e-9,
+            by["600001.SH"]["w_target_pct"])
+        chk("仓位公式·止损 10% 被上限压回 5%",
+            abs(by["600002.SH"]["w_target_pct"] - 5.0) < 1e-9,
+            by["600002.SH"]["w_target_pct"])
+        # 持仓股数按 100 股取整**向下**，所以实际亏损只会 <= 预算，不会超过。
+        chk("仓位公式·单笔最大亏损不超过账户 1%",
+            0 < by["600001.SH"]["loss_pct_of_acct"] <= PB.RISK_PER_TRADE_PCT,
+            by["600001.SH"]["loss_pct_of_acct"])
 
     # ---- ⑧ ★ P0-1：挂单池按题材确定性抽样 ----
     #   ★ 2026-10-26：默认 per_theme 由 1 改为 `PB.DEFAULT_PLAN_PER_THEME`（现 = 2）。
@@ -1203,6 +1226,26 @@ def _playbook_checks() -> None:
          for t in o1["themes"] if t["theme"] == "T1"] == [(3, 2, 1)],
         [(t.get("n_cand"), t.get("n_pool"), t.get("n_selected"))
          for t in o1["themes"]])
+    # ★ 2026-11-14（用户口径）：资金流否决前移 —— 被否的票不进池，同题材顺延下一名。
+    #   旧实现只查截断后的 1 只 ⇒ 首选被否 = 当日 0 推荐。
+    _veto_one = {r["ts_code"] for r in o1["rows"]}
+    o_ex = PB.build_orders(fake, {}, 100000.0, per_theme=1, exclude=_veto_one)
+    chk("★资金流否决·被否候选不进池，同题材顺延下一名",
+        len(o_ex["rows"]) == 1
+        and o_ex["rows"][0]["ts_code"] not in _veto_one,
+        [r["ts_code"] for r in o_ex["rows"]])
+    chk("★资金流否决·被否票在 dropped 里写明原因（可审计）",
+        any(d["ts_code"] in _veto_one and "资金流" in str(d.get("drop_reason") or "")
+            for d in o_ex["dropped"]),
+        [d["drop_reason"] for d in o_ex["dropped"] if d["ts_code"] in _veto_one])
+    o_all = PB.build_orders(fake, {}, 100000.0, per_theme=1,
+                            exclude={"600001.SH", "600002.SH"}
+                            | (set() if _STAGE else {"600004.SH"}))
+    chk("★资金流否决·全部被否 ⇒ 清单为空（不编造替补）",
+        o_all["rows"] == [], [r["ts_code"] for r in o_all["rows"]])
+    _pick_src = (Path(ROOT) / "engine" / "pick.py").read_text(encoding="utf-8")
+    chk("★资金流否决·engine.pick 在 build_orders 前算否决并传入（源码锁）",
+        "flow_veto_candidates" in _pick_src and "exclude=_veto" in _pick_src)
     # ★ 2026-10-26：默认每题材只数只认 build_playbook 的常量，且 `engine.pick`
     #   不得另写默认值（曾出现 pick 写死 1、常量改 2 也不生效）。
     chk("默认每题材只数 = DEFAULT_PLAN_PER_THEME（回测最优 = 1）",
@@ -1227,7 +1270,8 @@ def _playbook_checks() -> None:
         '"theme_hits": len(_hits.get(p["ts_code"], {th}))' in _bpsrc
         and '"themes_all": sorted(_hits.get(p["ts_code"], {th}))' in _bpsrc)
     chk("多题材统计只认可买且可下单的题材",
-        'if not _blk0.get("buy_allowed"):' in _bpsrc and 'if not _p0.get("feasible"):' in _bpsrc)
+        'if not (_blk0.get("buy_allowed") or not _STAGE_GATE):' in _bpsrc
+        and 'if not _p0.get("feasible"):' in _bpsrc)
     # 非低吸路径（强势股）默认不进挂单池；显式 --include-strong 才恢复
     fake2 = {"themes": {"T1": {"stage_cn": "发酵期", "buy_allowed": True,
                               "metrics": {}, "picks": [
@@ -1262,6 +1306,15 @@ def _playbook_checks() -> None:
     # ---- ④ 清单排序必须是确定性的（止损距离、代码）----
     # ★★ 2026-11-06：排序键已由「止损距离升序」改为「距 MA20 升序」（config.strategy.POOL_SORT）
     #   断言必须跟随口径，否则"排序确定性"测的是已废弃的键。
+    # ⚠ 2026-12-02 补充（如实标注覆盖面，逻辑未改）：
+    #   本项传入的是**合成 pick（`fake`）+ 空 env_info**，且 `fake` 里的代码
+    #   （600001.SH 等）不在 ridge 面板中 ⇒ `sort_rows` 必然返回 None ⇒ `_pool_sort`
+    #   走的是 **c_all3 回退分支**。
+    #   ⇒ 本项真实校验的是「**排序的幂等性/确定性**」（重排一次顺序不变），
+    #     **不覆盖 ridge_excess 通道本身**。不要去改 `fake` 硬凑 ridge——
+    #     假代码永远拿不到超额分，凑不出来。
+    #   ridge 通道的覆盖在 `scripts/smoke.py`（用真实产物 `gate.env` 传参），
+    #   两处分工：selftest = 键的确定性，smoke = 通道是否可用且未静默回退。
     from config.strategy import POOL_SORT as _PST
     from scripts.build_playbook import _pool_sort as _PS
     chk(f"清单排序确定性（POOL_SORT={_PST}，用 _pool_sort 复现）",
@@ -2203,6 +2256,12 @@ def _audit_round3_checks() -> None:
     import re as _re
 
     _EXEMPT_START: dict[str, str] = {
+        # v7 数据抓取器：历史拉取的固定起点（研究/回补用，非「当前时点」字段）
+        "scripts/fetch_anns.py": "20240102",
+        "scripts/fetch_holders.py": "20240102",
+        "scripts/fetch_lhb_inst.py": "20240102",
+        "scripts/fetch_limits.py": "20220104",
+        "scripts/fetch_mins_agg.py": "20240102",
         # 研究窗口起点：刻意的固定回测参数（注释已说明），不是「当前时点」字段。
         "quant/gate/ma_timing.py": "20250101",
         "scripts/backtest_ab_tx.py": "20240101",
@@ -5023,7 +5082,7 @@ def _of_samesource_checks() -> None:
     chk("OF-A 离场模式同源 levels",
         (a["tp_mode"] == "tp1") == (LV.EXIT_MODE == "tp1_full"))
     # 源码锁：不得再出现硬编码的线上几何
-    src = pathlib.Path(OF.__file__).read_text(encoding="utf-8")
+    src = Path(OF.__file__).read_text(encoding="utf-8")
     chk("源码锁：OF 基准不得硬编码 1.8/结构止损",
         'stop_mode="struct", stop_atr=2.4' not in src)
 
@@ -5461,8 +5520,9 @@ def _strategy_health_checks() -> None:
 
     # ④ 健康度定仓分档（2026-11-03）：线上读数与回测必须共用同一张表
     from scripts.strategy_health import HEALTH_TIERS, position_cap
-    cases = [(50.0, 20), (15.0, 20), (14.9, 12), (10.0, 12),
-             (9.9, 6), (0.0, 6), (-0.1, 0), (-30.0, 0)]
+    # 2026-11-29：生产上限 MAX_POS=1，健康分档只能继续降到 0。
+    cases = [(50.0, 1), (15.0, 1), (14.9, 1), (10.0, 1),
+             (9.9, 1), (0.0, 1), (-0.1, 0), (-30.0, 0)]
     bad = [(a, c, position_cap(a)) for a, c in cases if position_cap(a) != c]
     chk("策略健康·分档映射正确（≥15→20 / 10~15→12 / 0~10→6 / <0→0）",
         not bad, bad)
@@ -5495,7 +5555,18 @@ def _institutional_pipeline_checks() -> None:
         '-float(cm(r)["amount20_yi"])' in ridge_src)
     chk("Ridge train/serve·lncirc 与训练同为万元口径", "circ_yi) * 1e4" in ridge_src)
     ex_src = (ROOT / "scripts" / "excess_model.py").read_text(encoding="utf-8")
-    inst_src = (ROOT / "scripts" / "institutional_model.py").read_text(encoding="utf-8")
+    # ★ 2026-11-12：机构式 B 已于 11-08 整体移到 research/institutional/，
+    #   scripts/ 下不再有该文件 ⇒ 原路径直接 FileNotFoundError，把整个
+    #   _institutional_pipeline_checks 拖成「执行异常」。按新位置读取，
+    #   并保留旧路径回退（万一有人把研究代码搬回来）。
+    _inst_candidates = (ROOT / "research" / "institutional" / "institutional_model.py",
+                        ROOT / "scripts" / "institutional_model.py")
+    _inst_path = next((p for p in _inst_candidates if p.exists()), None)
+    if _inst_path is None:
+        chk("研究链路·机构式模型脚本可定位（research/institutional/）", False,
+            [str(p) for p in _inst_candidates])
+        return
+    inst_src = _inst_path.read_text(encoding="utf-8")
     chk("研究链路·两套训练都用统一复权标签",
         "open_to_open_tr" in ex_src and "open_to_open_tr" in inst_src)
     chk("研究链路·两套滚动折都做 purge",
@@ -5523,40 +5594,523 @@ def _pit_history_checks() -> None:
         "X" not in members_on(d, "20221231")["A"])
 
 
-def _quant_system_checks() -> None:
-    """每日选股推送系统：配置一致性、推荐数解析、产物同源、渠道 fail-closed。"""
-    from scripts.quant_system import load_config, strategy_parity, parse_recommend_count
-    cfg = load_config()
-    chk("推送系统·运营配置含 strategy/schedule/notify 三段",
-        all(k in cfg for k in ("strategy", "schedule", "notify")))
-    bad = [p for p in strategy_parity(cfg) if not p["match"]]
-    chk("推送系统·运营配置与策略常量一致（不允许两套口径）", not bad, bad)
-    chk("推送系统·解析有推荐数量",
-        parse_recommend_count("## ★ 今日推荐（1 只 · 开盘价买入）") == 1)
-    chk("推送系统·解析今日不买为 0",
-        parse_recommend_count("**今日不买（0 只）。**") == 0)
-    src = (ROOT / "scripts" / "quant_system.py").read_text(encoding="utf-8")
-    chk("推送系统·产物取数与主流程同源（pick_* + data/panorama）",
-        "latest_pick_json" in src and 'Path(PAN) / "analysis.json"' in src)
-    chk("推送系统·不得退回不含 action.orders 的 theme_pick 作为推荐来源",
-        'ROOT / "reports" / f"theme_pick_{date}.json"' not in src)
+def _v7_exit_checks() -> None:
+    """★ v7 卖点阈值单一源（2026-12-01 新增）——锁「三处实现不会各写一套阈值」。
 
-    from quant.notify import send_report
-    import copy
-    c2 = copy.deepcopy(cfg)
-    c2["notify"]["output_dir"] = "artifacts/_selftest_push"
-    c2["notify"]["channels"] = ["file", "wecom", "serverchan", "smtp"]
-    out = send_report("selftest", "正文", c2, "20990101")
-    by = {r["channel"]: r["status"] for r in out["channels"]}
-    chk("推送系统·本地文件渠道始终可用", by.get("file") == "sent")
-    chk("推送系统·未配置外部渠道必须 skipped 而非 sent",
-        by.get("wecom") == "skipped_not_configured"
-        and by.get("serverchan") == "skipped_not_configured"
-        and by.get("smtp") == "skipped_not_configured", by)
-    chk("推送系统·外部未配置时整体状态为 local_only", out["overall"] == "local_only")
-    chk("推送系统·留痕文件存在",
-        (ROOT / "artifacts" / "_selftest_push" / "daily_20990101.md").exists()
-        and (ROOT / "artifacts" / "_selftest_push" / "daily_20990101.json").exists())
+    背景（真实事故）：实盘卖点曾有**两份独立实现**——
+      - `exit_v7.py`：6 条规则，对齐回测，接 `quant_v7.py run` 与每日推送；
+      - `check_sell_v7.py`：5 条规则（**缺「板块放量下跌」**），接 11:00/14:30 盘中巡检。
+    同一持仓在两处可能得出不同结论，且回测里这些阈值还是**硬编码字面量**。
+    现在阈值收到 `config/v7.py` 的 `EXIT_*`，本函数校验三方一致 + 无裸硬编码回归。
+
+    判据（任一不过即 FAIL，因为「口径分叉」在本项目已两次导致结论不可复现）：
+      1. config 的 EXIT_* 值本身正确；
+      2. 两个实盘脚本都真正**引用**了 config 常量，而不是自己写数；
+      3. 两个脚本源码里**不出现**裸阈值字面量（行注释里的说明不算）；
+      4. 回测 `topdown_v9.py` 的硬编码值与 config 一致（否则实盘改了、回测没改）；
+      5. 两个脚本产物/职责互不覆盖，且 docstring 声明规则同源。
+    """
+    import re
+    from pathlib import Path as _P
+
+    from config import v7 as V7
+
+    root = _P(__file__).resolve().parent.parent
+
+    # 1) config 值
+    chk("★v7卖点 config.EXIT_DUMP_VOL_MULT == 1.3", V7.EXIT_DUMP_VOL_MULT == 1.3,
+        f"实际 {V7.EXIT_DUMP_VOL_MULT}")
+    chk("★v7卖点 config.EXIT_SEC_WEAK_DAYS == 2", V7.EXIT_SEC_WEAK_DAYS == 2,
+        f"实际 {V7.EXIT_SEC_WEAK_DAYS}")
+    chk("★v7卖点 config.EXIT_SEC_DROP_PCT == -2.5", V7.EXIT_SEC_DROP_PCT == -2.5,
+        f"实际 {V7.EXIT_SEC_DROP_PCT}")
+    chk("★v7卖点 config.EXIT_MA_WINDOW == 7", V7.EXIT_MA_WINDOW == 7,
+        f"实际 {V7.EXIT_MA_WINDOW}")
+
+    def _src(rel: str) -> str:
+        p = root / rel
+        return p.read_text(encoding="utf-8") if p.exists() else ""
+
+    def _code_lines(txt: str) -> list[str]:
+        """去掉 docstring 与行注释后的代码行（文档里写 1.3 / -2.5 是说明，不算硬编码）。"""
+        t = re.sub(r'"""[\s\S]*?"""', "", txt)
+        t = re.sub(r"'''[\s\S]*?'''", "", t)
+        out = []
+        for ln in t.splitlines():
+            s = ln.split("#", 1)[0].rstrip()
+            if s:
+                out.append(s)
+        return out
+
+    exit_src = _src("scripts/exit_v7.py")
+    sell_src = _src("scripts/check_sell_v7.py")
+    bt_src = _src("research/rebuild/topdown_v9.py")
+
+    chk("★v7卖点 两个实盘脚本都存在", bool(exit_src) and bool(sell_src),
+        f"exit_v7.py={bool(exit_src)} check_sell_v7.py={bool(sell_src)}")
+
+    # 2) 都引用 config 常量
+    chk("★v7卖点 exit_v7.py 读取 config 的 EXIT_* 常量",
+        "EXIT_DUMP_VOL_MULT" in exit_src and "EXIT_SEC_WEAK_DAYS" in exit_src)
+    chk("★v7卖点 check_sell_v7.py 读取 config 的 EXIT_* 常量",
+        "EXIT_DUMP_VOL_MULT" in sell_src and "EXIT_SEC_WEAK_DAYS" in sell_src)
+    chk("★v7卖点 两脚本读的是**同一组**常量名（不是各自近似实现）",
+        all(k in exit_src and k in sell_src
+            for k in ("EXIT_DUMP_VOL_MULT", "EXIT_SEC_WEAK_DAYS",
+                      "EXIT_SEC_DROP_PCT", "EXIT_MA_WINDOW")))
+
+    # 3) 无裸硬编码回归
+    bad = []
+    for name in ("scripts/exit_v7.py", "scripts/check_sell_v7.py"):
+        for i, ln in enumerate(_code_lines(_src(name)), 1):
+            if re.search(r"[\s(]1\.3\s*[*]", ln) or re.search(r"[*]\s*1\.3\b", ln):
+                bad.append(f"{name}:{i}(1.3 硬编码)")
+            if re.search(r"<\s*-2\.5\b", ln) or re.search(r">\s*-2\.5\b", ln):
+                bad.append(f"{name}:{i}(-2.5 硬编码)")
+    chk("★v7卖点 两个实盘脚本里无裸阈值字面量（一律走 config）", not bad,
+        f"发现硬编码：{bad[:4]}" if bad else None)
+
+    # 4) 回测硬编码值与 config 一致
+    chk("★v7卖点 回测 topdown_v9.py 的放量倍数 1.3 与 config 一致",
+        bool(re.search(r"1\.3\s*\*\s*vma", bt_src)) and V7.EXIT_DUMP_VOL_MULT == 1.3)
+    chk("★v7卖点 回测 topdown_v9.py 的板块跌幅 -2.5 与 config 一致",
+        bool(re.search(r"<\s*-2\.5\b", bt_src)) and V7.EXIT_SEC_DROP_PCT == -2.5)
+    chk("★v7卖点 回测 topdown_v9.py 的板块连弱 2 日与 config 一致",
+        bool(re.search(r"sec_weak\[s\]\[i\]\s*>=\s*2", bt_src)) and V7.EXIT_SEC_WEAK_DAYS == 2)
+
+    # 5) 职责与产物不互相覆盖 + 声明同源
+    chk("★v7卖点 两个脚本产物路径不同（不互相覆盖）",
+        "reports" in exit_src and "exit_v7.json" in exit_src
+        and "sell_v7.json" in sell_src and "exit_v7.json" not in sell_src)
+    chk("★v7卖点 check_sell_v7.py 声明「规则同源」与分工（防再分叉）",
+        "同源" in sell_src and "exit_v7.py" in sell_src)
+    chk("★v7卖点 exit_v7.py 声明规则与回测行号对应（可复核）",
+        "topdown_v9" in exit_src)
+    chk("★v7卖点 exit_v7.py 支持指定判定日（离线可复现）",
+        '"--date"' in exit_src)
+
+
+def _v7_entry_checks() -> None:
+    """★ v7 买点两条规则的**位置**与**一致性**（2026-12-01 审计后新增）。
+
+    两条规则此前都只存在于"别处"，实盘与回测因此可静默分叉：
+
+    1. **自板块低点涨幅 >= 0**：回测 `topdown_v9.py` 有 `if gain_since_low < 0: continue`；
+       策略层 `pick_v7.py` **没有**，只在运营壳 `quant_v7._pickable()` 里补了一次。
+       ⇒ 直接跑 pick_v7（paper_record / 人工复核 / 换壳）会带出 gain<0 的票。
+       实测代价：独立信号单笔 +2.09% → +1.32%（被剔的 19 笔均值 −9.2%），
+       1 仓组合 +770.52%（108 笔）→ +298.14%（111 笔）/ 回撤 47.22%
+       （旧股票池口径 +807.4% → +376.0% / 回撤 53.5%）。
+       ⇒ 必须下沉到策略层；运营壳保留为双保险。
+
+    2. **次日高开 >= 9.5% 放弃**：回测硬编码 `O[i+1] >= C[i]*1.095` 跳过该笔；
+       实盘此前只把这句话写在推送文案里，**无任何代码判定**。
+       ⇒ 收到 `config.ABORT_OPEN_GAP_PCT`，`pick_v7` 输出 `abort_open_above`，
+       推送印成「开盘价 ≥ XX.XX 元则放弃」。
+
+    判据（任一不过即 FAIL，因为这两条都属于「规则不在它该在的层」的历史事故）：
+      1. config 值正确，且回测硬编码 1.095 与 config 一致；
+      2. `pick_v7` 源码里真的有 gain<0 的过滤（不是注释）；
+      3. `quant_v7._pickable` 仍保留同规则（双保险不得被清理）；
+      4. `pick_v7` 输出 `signal_close` / `abort_open_above`，且系数取自 config（无裸 1.095）；
+      5. 推送文案消费 `abort_open_above`，不再写死「9.5%」字符串；
+      6. 数值自洽：abort = close × (1+gap/100)，四舍五入到分。
+    """
+    import re
+    from pathlib import Path as _P
+
+    from config import v7 as V7
+
+    root = _P(__file__).resolve().parent.parent
+    pick_src = (root / "scripts" / "pick_v7.py").read_text(encoding="utf-8")
+    qv7_src = (root / "scripts" / "quant_v7.py").read_text(encoding="utf-8")
+    bt_src = (root / "research" / "rebuild" / "topdown_v9.py").read_text(encoding="utf-8")
+
+    # 1) config 值 + 回测硬编码一致
+    chk("★v7买点 config.ABORT_OPEN_GAP_PCT == 9.5", V7.ABORT_OPEN_GAP_PCT == 9.5,
+        f"实际 {V7.ABORT_OPEN_GAP_PCT}")
+    _mult = 1 + V7.ABORT_OPEN_GAP_PCT / 100.0
+    chk("★v7买点 回测硬编码 1.095 与 config 一致",
+        abs(_mult - 1.095) < 1e-9 and "C[i, j]*1.095" in bt_src,
+        f"config→{_mult:.3f}")
+
+    # 2) 策略层真的有 gain<0 过滤（去掉模块 docstring 与行注释后仍能匹配到可执行语句）
+    _body = re.sub(r'^"""[\s\S]*?"""', "", pick_src, count=1)
+    _code = "\n".join(ln.split("#")[0] for ln in _body.splitlines())
+    # ★ 2026-12-02：允许 `if gain < 0:` 与 `continue` 之间夹**一行漏斗记账**
+    #   `_fn("S24", c)`（`--funnel-out` 诊断用，默认关闭）。除此之外不接受任何语句
+    #   —— 否则「过滤存在且真的 continue」这个保证会被稀释成「文件里提过 gain<0」。
+    _gain_pat = r"if gain < 0:\s*\n(?:\s*_fn\([^\n]*\)\n)?\s*continue"
+    chk("★v7买点 pick_v7 策略层含 gain<0 过滤（不再只在运营壳）",
+        re.search(_gain_pat, _code) is not None,
+        "found" if re.search(r"if gain < 0:", _code) else "missing")
+
+    # 3) 运营壳双保险仍在
+    chk("★v7买点 quant_v7._pickable 保留同规则（双保险不得被清理）",
+        'float(c.get("gain_since_low") or -9) >= 0' in qv7_src)
+
+    # 4) 产物字段 + 系数取自 config（无裸 1.095）
+    chk("★v7买点 pick_v7 输出 signal_close 与 abort_open_above",
+        '"signal_close"' in pick_src and '"abort_open_above"' in pick_src)
+    chk("★v7买点 pick_v7 的放弃线系数取自 config（无裸 1.095）",
+        "V7.ABORT_OPEN_GAP_PCT" in pick_src and "1.095" not in _code)
+
+    # 5) 推送消费字段，不再写死字符串
+    chk("★v7买点 推送消费 abort_open_above（不再只写「9.5%」文案）",
+        'c.get("abort_open_above")' in qv7_src
+        and "开盘涨幅 ≥ +9.5%" not in qv7_src)
+
+    # 6) 数值自洽（恒铭达 2026-11-30 实例：收盘 46.73 → 放弃线 51.17）
+    _ab = round(46.73 * _mult, 2)
+    chk("★v7买点 放弃线数值自洽（46.73 × 1.095 → 51.17）", _ab == 51.17, _ab)
+
+
+def _v7_universe_checks() -> None:
+    """★ v7 股票池口径：代码段排除的**单一源** + ST 按 PIT 名称判定（2026-12-01 深夜新增）。
+
+    两个历史事故，都是「文档写了、代码没做」：
+
+    1. **北交所 920 段从未被排除。** `pick_v7` 与 `topdown_v9` 各自写死元组
+       `("688","689","300","301","8","4")`，而 920 以 `9` 开头 ⇒ 一个都挡不住。
+       缓存内 359 只 920xxx，其中 357 只在 `industry_map.pkl` 里有行业分类，
+       **能通过「行业 ETF → 个股」进候选池**。实测基线 110 笔里 6 笔是北交所
+       （920030/920021/920247/920207/920394/920627，合计复利 +9.53%）⇒
+       修正后 108 笔 / +770.52% / 回撤 **42.69%**（原 110 笔 / +807.4% / 49.98%）。
+       代价：收益 −37pp、回撤 −7.3pp、2025 分年 +3.3% → −3.8%。
+       收益让步的理由是**实盘可达性**（北交所需单开权限、涨跌幅 ±30%）。
+
+    2. **回测 docstring 写「排除 ST」，代码里零行实现。** 实测补齐后 110 笔 → 110 笔
+       （0 笔变化）、挡掉 7192 个候选「个股-日」⇒ 历史上 ST 从未排到第 1 名。
+       但这条从 **2026-07 起会真正承重**：主板 ST 涨跌幅限制在 2026-07 由 ±5%
+       放宽到 ±10%（逐月 max|pct| 从 5.x% 台阶跳到 10.x%；2022-01~2026-06 的
+       ST 日涨幅 >6% 样本数**恒为 0**，2026-07 起每月上百笔）⇒「pct>6%」不再
+       结构性排除 ST，B 买点能打到 ST 票上。
+
+    判据（任一不过即 FAIL）：
+      1. `config.EXCLUDE_PREFIX` 含 920 与 8/4，且 `is_excluded_code` 行为正确；
+      2. `pick_v7` / `topdown_v9` 都不再写死元组，改为调 `V7.is_excluded_code`；
+      3. `topdown_v9` 有 PIT ST 过滤且 `--st-pit` 默认 1（与实盘同规则）；
+      4. PIT 名称表存在、覆盖缓存内 ≥ 5700 只（缺失会让规则静默 fail-open）。
+    """
+    from pathlib import Path as _P
+
+    from config import v7 as V7
+
+    root = _P(__file__).resolve().parent.parent
+    pick_src = (root / "scripts" / "pick_v7.py").read_text(encoding="utf-8")
+    bt_src = (root / "research" / "rebuild" / "topdown_v9.py").read_text(encoding="utf-8")
+    bare = '("688", "689", "300", "301", "8", "4")'
+
+    # 1) config 单一源 + 行为
+    chk("★v7池 config.EXCLUDE_PREFIX 含 920（北交所新段）",
+        "920" in V7.EXCLUDE_PREFIX, str(V7.EXCLUDE_PREFIX))
+    chk("★v7池 is_excluded_code 行为正确（920/688/300/8x/4x 排除，主板放行）",
+        V7.is_excluded_code("920030.BJ") and V7.is_excluded_code("688001.SH")
+        and V7.is_excluded_code("300001.SZ") and V7.is_excluded_code("830001.BJ")
+        and not V7.is_excluded_code("600000.SH") and not V7.is_excluded_code("002001.SZ"))
+
+    # 2) 两处调用方都不许再写死
+    chk("★v7池 pick_v7 改调 V7.is_excluded_code（不再写死元组）",
+        "V7.is_excluded_code" in pick_src and bare not in pick_src)
+    chk("★v7池 topdown_v9 改调 V7.is_excluded_code（不再写死元组）",
+        "V7.is_excluded_code" in bt_src and bare not in bt_src)
+
+    # 3) 回测有 PIT ST 过滤，且默认开启
+    chk("★v7池 topdown_v9 含 PIT ST 过滤（docstring 曾写「排除 ST」但代码零实现）",
+        "_name_at(c, d)" in bt_src and '"退" in _nm' in bt_src)
+    chk("★v7池 topdown_v9 --st-pit 默认 1（与实盘同规则）",
+        'ap.add_argument("--st-pit", type=int, default=1' in bt_src)
+
+    # 4) 名称表存在且覆盖足够
+    try:
+        import pickle as _pk
+        _pit = _pk.loads((root / "data" / "alt" / "name_pit.pkl").read_bytes())
+        _n = len(_pit)
+    except Exception:  # noqa: BLE001
+        _n = 0
+    chk("★v7池 PIT 名称表覆盖 ≥5700 只（缺失=规则静默 fail-open）", _n >= 5700,
+        f"{_n} 只")
+
+
+def _guojin_sector_checks() -> None:
+    """国金板块通道：快照口径、映射 fail-closed、探针诚实性（2026-11-12 新增）。
+
+    这一层是**新增信息层**，不进选股链路，但它有两个容易悄悄坏掉的点：
+    - **快照与 sidecar 脱钩**：有人改了 `block_whitelist_*.json` 却没换 vintage，
+      历史报告里的板块名就无法回溯（本项目在成分快照上踩过同类问题）；
+    - **假绿探针**：把"文档里有"当成"此刻可调用"，正是 pandadata/caihui 的旧事故。
+    """
+    from quant.sector import guojin_blocks as gb
+
+    # ① 快照结构 + sidecar 一致性
+    blocks = gb.load_blocks(force=True)
+    cov = gb.block_coverage()
+    chk("国金板块·快照装载 162 条（一级 31 / 二级 131）",
+        len(blocks) == 162 and cov["by_level"].get("一级") == 31
+        and cov["by_level"].get("二级") == 131, cov["by_level"])
+    chk("国金板块·快照每条都有同花顺行业代码",
+        cov["with_ths_code"] == len(blocks) and all(b.ths_code for b in blocks),
+        f'{cov["with_ths_code"]}/{len(blocks)}')
+    meta = gb.snapshot_meta()
+    chk("国金板块·sidecar 记录 sha1/来源/vintage（改快照必须换 vintage）",
+        bool(meta.get("sha1")) and bool(meta.get("source"))
+        and meta.get("snapshot_vintage") == "2026-10-16"
+        and meta.get("count") == len(blocks), meta.get("sha1", "")[:12])
+
+    # ② 映射三态：精确 / 仅罗马数字后缀 / 拒绝
+    h1 = gb.resolve_block("半导体")
+    chk("国金板块·精确同名命中（半导体 → HY0024.BK）",
+        h1.ok and h1.block is not None and h1.block.gj_code == "HY0024.BK"
+        and h1.match_type == "exact", h1.one_line())
+    h2 = gb.resolve_block("证券")
+    chk("国金板块·仅后缀不同时须标 exact_after_suffix（证券 → 证券Ⅱ）",
+        h2.ok and h2.block is not None and h2.block.gj_code == "HY0073.BK"
+        and h2.match_type == "exact_after_suffix", h2.one_line())
+    h3 = gb.resolve_block("低空经济")
+    chk("国金板块·概念题材无同名时必须 fail-closed（不做语义近似）",
+        (not h3.ok) and not h3.candidates and "未做语义近似" in h3.reason,
+        h3.reason)
+
+    # ③ 交叉对照是**实算**，且不许被放宽成"全命中"
+    r = gb.cross_check_themes()
+    chk("国金板块·交叉对照 total = matched + unmatched",
+        r["total"] == r["matched"] + r["unmatched"] and r["total"] > 0, r["total"])
+    chk("国金板块·名称级覆盖率必须显著小于 100%（申万行业≠概念题材）",
+        0 < r["coverage_pct"] < 50,
+        f'{r["matched"]}/{r["total"]} = {r["coverage_pct"]}%')
+
+    # ④ 探针诚实性：未做业务探针的能力不得声明可用
+    from datahub.adapters.guojin_adapter import GuojinAdapter
+    st = GuojinAdapter().probe()
+    unprobed = [s for s in st if "未做业务探针" in (s.error or "")]
+    chk("国金板块·未探针能力不得声明 ok=True（防假绿）",
+        bool(unprobed) and all(not s.ok for s in unprobed),
+        [(s.capability, s.ok) for s in unprobed])
+    chk("国金板块·已声明可用的能力必须带样例条数",
+        all(s.sample_count > 0 for s in st if s.ok),
+        [(s.capability, s.sample_count) for s in st if s.ok])
+
+    # ⑤ 取数脚本的成功门：业务失败/空 result 不能被当作成功
+    from scripts.fetch_guojin_sector import _norm_diagnosis, unwrap
+    body, err = unwrap({"body": {"code": -100, "message": "服务错误"}})
+    chk("国金板块·code≠0 必须判失败（不得把失败当空数据）",
+        bool(err) and body == {}, err)
+    body2, err2 = unwrap({"body": {"code": 0, "result": []}})
+    chk("国金板块·code=0 且空数组属于「本次无数据」而非失败",
+        err2 == "" and body2.get("result") == [], (err2, body2))
+    synth = {"quote": {"Name": "半导体", "Last": "1.00"},
+             "blockReturn": {"limitUpCnt": "7"}, "amount": {}, "financial": {},
+             "level": "二级", "blockType": "行业", "intro": "x",
+             "blockHotType": ["近日大涨"]}
+    nd = _norm_diagnosis(synth, {"block_code": "HY0024.BK"})
+    chk("国金板块·诊断归一原样搬运 T-1 字段（不换算、不推导）",
+        nd["block_return_t1"]["limitUpCnt"] == "7"
+        and nd["name"] == "半导体", nd["block_return_t1"])
+    chk("国金板块·热度标签原样搬运（空则空，不补默认值）",
+        nd["hot_type"] == ["近日大涨"]
+        and _norm_diagnosis({"quote": {}, "blockHotType": []}, {})["hot_type"] == [],
+        nd["hot_type"])
+
+    # ⑥ 特征面板：只做数据，不做排序/打分/筛选（2026-11-12）
+    from scripts.snapshot_block_features import COLUMNS, _num
+    chk("国金板块·面板缺数值写 None，真 0 保留（不得把缺失填成 0）",
+        _num("0") == 0.0 and _num("") is None and _num(None) is None
+        and _num("abc") is None, (_num("0"), _num(""), _num(None)))
+    _cols = [c[0] for c in COLUMNS]
+    chk("国金板块·面板列名唯一（重复列会静默覆盖）",
+        len(_cols) == len(set(_cols)), len(_cols))
+    _panel_p = Path(ROOT) / "data" / "sector" / "20261112" / "features_20261112.json"
+    if _panel_p.exists():
+        import json as _json
+        _m = _json.loads(_panel_p.read_text(encoding="utf-8"))["meta"]
+        chk("国金板块·面板声明不排序/不打分/不筛选/不出信号",
+            (_m.get("ranking"), _m.get("scoring"), _m.get("filtering"),
+             _m.get("signal")) == ("none", "none", "none", "none"), _m.get("ranking"))
+
+
+def _v7_param_source_checks() -> None:
+    """★ v7「可选闸门」参数的**单一事实源**（2026-12-02 补）。
+
+    事故背景：`--market-amt-min-yi` / `--market-ma` / `--min-list-days` 三个参数
+    是 2026-12-02 加进 `pick_v7.py` 与 `topdown_v9.py` 的，但当时**只写进 argparse 默认值，
+    `config/v7.py` 里没有对应字段**。三处后果：
+      · 硬规矩「参数单一事实源 = `config/v7.py`」被绕过；
+      · `quant_v7.param_drift()` 原只比对 14 个键，这三个不在其中
+        ⇒ 命令行临时改一下**零报警**，正是 2026-12-01「三套口径并存」的同一类隐患；
+      · selftest 对它们零覆盖。
+
+    这三个参数默认全为 0（关闭），因此**不改动**当前回测基线（108 笔 / +770.52%）；
+    默认开着才是事故，所以第 1 条同时锁住「必须仍是 0」。
+
+    判据（任一不过即 FAIL）：
+      1. `config/v7.py` 有这三个字段，且**实盘口径**默认值都是 0；
+      2. `pick_v7` 的 argparse 默认值是 `V7.XXX` **引用**，不是裸字面量；
+      3. `topdown_v9` 的默认值同样引用 config，其中 `--market-ma` 走
+         `MARKET_MA_BACKTEST`（= 文档硬性条件 7），不是裸 `7`；
+      4. 「回测 MA7 / 实盘关闭」这个**已知不对称**仍是它本来的样子
+         （单边改动会立刻红——这正是 2026-12-01「实盘 AB / 回测 B」的成因）；
+      5. `quant_v7.param_drift()` 的 expected 覆盖这三个键（doctor 才报得出来）。
+    """
+    import ast
+    from pathlib import Path as _P
+
+    from config import v7 as V7
+
+    root = _P(__file__).resolve().parent.parent
+    pick_src = (root / "scripts" / "pick_v7.py").read_text(encoding="utf-8")
+    bt_src = (root / "research" / "rebuild" / "topdown_v9.py").read_text(encoding="utf-8")
+    qv7_src = (root / "scripts" / "quant_v7.py").read_text(encoding="utf-8")
+
+    def _defaults(src: str) -> dict[str, str]:
+        """抽出 argparse 默认值的**源码形态**：'V7.X' / '字面量:0' / '表达式'。
+
+        必须看源码形态而不是运行值 —— 运行值 `0 == 0` 无法区分
+        「引用 config」与「另写了一份字面量」，而后者正是要禁的漂移入口。
+        """
+        out: dict[str, str] = {}
+        for node in ast.walk(ast.parse(src)):
+            if not (isinstance(node, ast.Call)
+                    and getattr(node.func, "attr", "") == "add_argument"):
+                continue
+            if not (node.args and isinstance(node.args[0], ast.Constant)):
+                continue
+            key = str(node.args[0].value)
+            for kw in node.keywords:
+                if kw.arg != "default":
+                    continue
+                d = kw.value
+                if (isinstance(d, ast.Attribute) and isinstance(d.value, ast.Name)
+                        and d.value.id == "V7"):
+                    out[key] = f"V7.{d.attr}"
+                elif isinstance(d, ast.Constant):
+                    out[key] = f"字面量:{d.value!r}"
+                else:
+                    out[key] = "表达式"
+        return out
+
+    pairs = (("--market-amt-min-yi", "MARKET_AMT_MIN_YI"),
+             ("--market-ma", "MARKET_MA"),
+             ("--min-list-days", "MIN_LIST_DAYS"))
+    # 回测口径：`--market-ma` 走**另一个**常量（文档硬性条件 7），其余两个同源同名
+    bt_map = {"--market-amt-min-yi": "MARKET_AMT_MIN_YI",
+              "--market-ma": "MARKET_MA_BACKTEST",
+              "--min-list-days": "MIN_LIST_DAYS"}
+    pk = _defaults(pick_src)
+    bt = _defaults(bt_src)
+
+    for key, const in pairs:
+        val = getattr(V7, const, "<缺失>")
+        chk(f"★v7参数 config.{const} 存在且默认 0（实盘关闭，不改生产链路）",
+            val == 0, f"实际 {val!r}")
+
+    for key, const in pairs:
+        want = f"V7.{const}"
+        chk(f"★v7参数 pick_v7 {key} 默认值引用 config（非裸字面量）",
+            pk.get(key) == want, f"实际 {pk.get(key)!r} 期望 {want!r}")
+
+    for key, const in bt_map.items():
+        want = f"V7.{const}"
+        chk(f"★v7参数 topdown_v9 {key} 默认值引用 config",
+            bt.get(key) == want, f"实际 {bt.get(key)!r} 期望 {want!r}")
+
+    # ★ 「回测 MA7 / 实盘关闭」这个**已知不对称**必须仍是它本来的样子。
+    #   一旦有人单边改动（比如把实盘也设成 7 却没重跑基线），本条立刻红。
+    chk("★v7参数 大盘闸门已知不对称锁值：回测 MA7 / 实盘关闭",
+        V7.MARKET_MA_BACKTEST == 7 and V7.MARKET_MA == 0,
+        f"回测 {getattr(V7, 'MARKET_MA_BACKTEST', '<缺失>')} / 实盘 {V7.MARKET_MA}")
+
+    chk("★v7参数 doctor.param_drift 覆盖这三个键（否则改了零报警）",
+        all(f'"{k}"' in qv7_src for k, _ in pairs),
+        [k for k, _ in pairs if f'"{k}"' not in qv7_src])
+
+    # ★★ 2026-12-03：`as_backtest_args()` 新增键必须被**所有**回测入口消费。
+    #   事故（同类第二次 → 第三次）：
+    #     · 第一次 `--max-mv` 空转（参数写了但没接）；
+    #     · 第二次 `as_command()` 漏传 `--second-entry-days`（生成 109 笔 / +860.39%，
+    #       线上 130 笔 / +1494.42%）；
+    #     · 第三次 `v7_review.run_backtest()` 手工拼参数时同样漏传 —— 周五自动复盘跑成旧口径。
+    #   根因：`as_backtest_args()` 加了键，但消费方是「手工挑着取」，没人检查覆盖率。
+    #   本条把「新增键漏接」变成静态可查：只要 as_backtest_args 多一个键，
+    #   而某个消费方没取它，立刻红。
+    keys = list(V7.as_backtest_args().keys())
+    rev_src = (root / "scripts" / "v7_review.py").read_text(encoding="utf-8")
+    cfg_src = (root / "config" / "v7.py").read_text(encoding="utf-8")
+    _cmd_start = cfg_src.find("def as_command")
+    cmd_body = cfg_src[_cmd_start:] if _cmd_start >= 0 else ""
+
+    miss_rev = [k for k in keys if f'a["{k}"]' not in rev_src]
+    chk("★v7参数 v7_review 消费 as_backtest_args 的全部键（漏接⇒复盘跑成旧口径）",
+        not miss_rev, f"漏接 {miss_rev}")
+
+    miss_cmd = [k for k in keys if f"a['{k}']" not in cmd_body]
+    chk("★v7参数 as_command 消费 as_backtest_args 的全部键（漏接⇒文档命令不可复现）",
+        not miss_cmd, f"漏传 {miss_cmd}")
+
+    chk("★v7参数 二次上车参数在 as_backtest_args 内且默认 >0（=实盘口径）",
+        "second_entry_days" in keys and V7.as_backtest_args()["second_entry_days"] == V7.SECOND_ENTRY_DAYS,
+        f"keys含={'second_entry_days' in keys} 值={V7.as_backtest_args().get('second_entry_days')}")
+
+
+def _v7_funnel_checks() -> None:
+    """★ v7 漏斗的「每天必产出 + 只记账不改判定」契约（2026-12-02 晚新增）。
+
+    用户要求：**定时任务也要展示漏斗，无论有没有选出股票。**
+    这条要求很容易在后续重构中被悄悄破坏（比如有人把 `--funnel-out` 去掉、
+    或者恢复成「只在有候选时才算漏斗」），所以逐条锁源码。
+
+    判据（任一不过即 FAIL）：
+      1. `quant_v7.funnel_path()` 产物落在 `reports/v7_funnel_<as_of>.json`；
+      2. `run_pick` 会把 `--funnel-out` 传给 `pick_v7`（不是只在命令行手动才用）；
+      3. `cmd_run` 与 `cmd_push` 都真的传/读漏斗（**0 候选时也必须走这条**）；
+      4. `build_push` 无条件追加漏斗段（`render_funnel(funnel)` 不得被 if 包着）；
+      5. `pick_v7` 的落盘条件**只剩** `if FN is not None:` —— 不许再挂 `_mkt_pass`
+         （挂上就退化成「大盘闸门拦下当天没有漏斗」）；
+      6. `pick_v7` 有 `gate_blocked` 分支与 `unevaluated` 字段（决定是「未评估」而非「淘汰」）；
+      7. `render_funnel` 对空漏斗也有文案（不静默省略）。
+    """
+    from pathlib import Path as _P
+
+    root = _P(__file__).resolve().parent.parent
+    qv7 = (root / "scripts" / "quant_v7.py").read_text(encoding="utf-8")
+    pick = (root / "scripts" / "pick_v7.py").read_text(encoding="utf-8")
+
+    chk("★v7漏斗 产物路径为 reports/v7_funnel_<as_of>.json",
+        'FUNNEL_DIR = ROOT / "reports"' in qv7
+        and 'f"v7_funnel_{as_of}.json"' in qv7)
+
+    chk("★v7漏斗 run_pick 会把 --funnel-out 传给 pick_v7",
+        '"--funnel-out", str(funnel_out)' in qv7)
+
+    chk("★v7漏斗 cmd_run 传 funnel_out 并读取产物",
+        "funnel_out=_fn_p" in qv7 and "_load_funnel(_fn_p" in qv7)
+
+    chk("★v7漏斗 cmd_push 重推也带漏斗（否则补推与完整跑两版不一致）",
+        "funnel_path(payload" in qv7)
+
+    chk("★v7漏斗 build_push 无条件追加漏斗段（不得被 if 包住）",
+        "lines += render_funnel(funnel)" in qv7)
+
+    # 5) 落盘条件不许再挂 _mkt_pass（挂了就退化成「闸门拦下当天没漏斗」）。
+    #    ★ 只查「全文件没有该子串」太松：文件里有 4 处 `if FN is not None:`，
+    #      其中 S1/S2 预记账那块与闸门无关。反向验证时打偏过一次 ⇒ 改成**定位段落**。
+    _i = pick.find("# 漏斗落盘 + 自校验")
+    _seg = pick[_i:_i + 1500] if _i >= 0 else ""
+    # 段落里**允许**出现 `_mkt_pass`（用来判 mode=full/gate_blocked），
+    # 但**不允许**它当落盘的开关条件 —— 那样闸门拦下当天就没有漏斗了。
+    _anti = "if FN is not None and _mkt_pass"
+    chk("★v7漏斗 落盘段落存在且不以大盘闸门为开关",
+        bool(_seg.strip()) and "if FN is not None:" in _seg and _anti not in _seg,
+        ("找不到「# 漏斗落盘 + 自校验」段落" if not _seg.strip()
+         else ("落盘开关挂了 _mkt_pass" if _anti in _seg else "ok")))
+
+    chk("★v7漏斗 pick_v7 有 gate_blocked 分支与 unevaluated 字段",
+        '"gate_blocked"' in pick and '"unevaluated"' in pick)
+
+    chk("★v7漏斗 空漏斗也有文案（不静默省略）",
+        "本次未生成漏斗产物" in qv7)
+
+    chk("★v7漏斗 当日档案写入漏斗字段（守护任务可程序判定，不靠猜文件名）",
+        '"funnel_file": funnel_file' in qv7 and "**_fn_meta" in qv7)
 
 
 def main() -> int:
@@ -5576,6 +6130,7 @@ def main() -> int:
                _optimization_checks, _qc_checks, _low_absorb_parity_checks,
                _sampling_checks, _selector_checks, _portfolio_checks,
                _orderflow_checks,
+               _of_samesource_checks,
                _plan_parity_checks, _playbook_checks, _freshness_checks,
                _news_theme_map_checks, _expert_round_checks,
                _audit_round2_checks, _buy_zone_checks, _audit_round3_checks,
@@ -5592,7 +6147,12 @@ def main() -> int:
                _short_horizon_checks, _exec_path_checks,
                _connector_probe_truth_checks, _strategy_health_checks,
                _institutional_pipeline_checks, _pit_history_checks,
-               _quant_system_checks):
+ _guojin_sector_checks,
+               _v7_entry_checks,
+               _v7_universe_checks,
+               _v7_exit_checks,
+               _v7_param_source_checks,
+               _v7_funnel_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

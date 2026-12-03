@@ -36,7 +36,6 @@ import argparse
 import bisect
 import json
 import math
-import math
 import pickle
 import numpy as np
 import statistics
@@ -66,7 +65,6 @@ from quant.screen.levels import (EXIT_MODE, MAX_HOLD_DAYS,  # noqa: E402
 #     12×ATR IS 9.914% / OOS **+4.654%**（OOS t=9.34，且回撤 28.23%→23.36%）
 #   ⇒ 线上 12×ATR 是对的；错的是回测。这里改为引用常量，杜绝再次漂移。
 LIVE_STOP = STOP_ATR_MULT  # noqa: E402
-from quant.screen.sampling import stable_sample  # noqa: E402
 
 RESULT_DIR = DATA_DIR / "backtest"
 RESULT_DIR.mkdir(parents=True, exist_ok=True)
@@ -824,9 +822,12 @@ def _load_index_close(days: list[str]) -> dict[str, float]:
     return out
 
 
-#: 线上 `ENV_POLICY`（与 scripts/build_playbook.py:73 同源，改一处必须改两处）
-TIER_MAXPOS = {"attack": 20, "neutral": 14, "defend": 10}
-TIER_CAP = {"attack": 100.0, "neutral": 70.0, "defend": 50.0}
+#: 线上 `ENV_POLICY` —— **从 config/strategy.py 派生**，不在这里抄第二份。
+#: ★ 2026-11-14：原为两份硬编码 dict（注释写「改一处必须改两处」，实际已漂移：
+#:   config 用 "balance"、这里用 "neutral"）。现直接派生，改档位只需改一处。
+from config.strategy import ENV_POLICY as _ENV_POLICY  # noqa: E402
+TIER_MAXPOS = {k: int(v[0]) for k, v in _ENV_POLICY.items()}
+TIER_CAP = {k: float(v[1]) for k, v in _ENV_POLICY.items()}
 
 
 def build_tier_series(days: list[str], lims: dict,

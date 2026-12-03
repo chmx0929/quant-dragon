@@ -112,6 +112,26 @@ class ShortHorizonTests(unittest.TestCase):
             self.assertLess(r["return_pct"], 0)
             self.assertEqual(r["unresolved_positions"], 0)
 
+
+    def test_stop_loss_triggers_intraday(self):
+        d, m, s = fixture()
+        m[d[2]][CODE] = {**bar(10), "low": 8.5}
+        r = simulate(d, m, s, ShortConfig(hold_days=3, stop_pct=8, exit_mode="open"))
+        t = r["trades"][0]
+        self.assertEqual(t["exit_reason"], "stop")
+        self.assertEqual(t["exit_idx"], 2)
+        self.assertAlmostEqual(t["exit_price"], 9.2)
+
+    def test_exit_mode_open_vs_close(self):
+        d, m, s = fixture()
+        m[d[3]][CODE] = {**bar(10), "open": 10.0, "close": 12.0, "high": 12.0, "low": 10.0}
+        open_r = simulate(d, m, s, ShortConfig(hold_days=2, exit_mode="open"))
+        close_r = simulate(d, m, s, ShortConfig(hold_days=2, exit_mode="close"))
+        self.assertEqual(open_r["trades"][0]["exit_reason"], "time_open")
+        self.assertEqual(close_r["trades"][0]["exit_reason"], "time_close")
+        self.assertAlmostEqual(open_r["trades"][0]["exit_price"], 10.0)
+        self.assertAlmostEqual(close_r["trades"][0]["exit_price"], 12.0)
+
     def test_limit_up_open_is_not_filled_even_if_later_unlocked(self):
         d, m, s = fixture()
         m[d[1]][CODE] = {**bar(11), "low": 10, "close": 10}

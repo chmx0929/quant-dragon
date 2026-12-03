@@ -99,8 +99,14 @@ def run_step(name, cmd, timeout=1800):
     """跑一个子进程，实时回显到 stderr。返回 (ok, stdout, stderr)。"""
     log(f"\n=== [{name}] {' '.join(cmd[-3:])} ===")
     t0 = datetime.now()
-    p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", timeout=timeout)
+    try:
+        p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=timeout)
+    except subprocess.TimeoutExpired:
+        # ★ 2026-11-14：原实现不捕获 ⇒ 超时直接抛穿，跳过 _hb_check()，心跳停在半轮。
+        dur = (datetime.now() - t0).total_seconds()
+        log(f"=== [{name}] TIMEOUT >{timeout}s 用时 {dur:.0f}s ===")
+        return False, "", f"timeout>{timeout}s"
     dur = (datetime.now() - t0).total_seconds()
     if p.stderr:
         log(p.stderr.rstrip()[-4000:])
@@ -166,7 +172,10 @@ def latest_pick_json(as_of=None):
             #   ⇒ 按产物内部的 `generated_at`（显式事实）排序，取不到再退回文件名。
             same.sort(key=lambda c: (_pick_meta(c[2])[1] or f"{c[0]}{c[1]}"))
             ready = [c for c in same if _pick_meta(c[2])[2] is not False]
-            return (ready or same)[-1][2]
+            # ★ 2026-11-14：同日全部「数据未就绪」时必须 fail-closed 返回 None，
+            #   不能把未就绪档当回退（本函数的 docstring 与 11-09 事故都要求如此，
+            #   旧实现只在跨日分支遵守）。None 由调用方按「缺产物」处理。
+            return ready[-1][2] if ready else None
     limit = str(as_of) if as_of else ""
     pool = []
     for d, hh, p in cands:
@@ -231,6 +240,8 @@ def build_context(pick_path):
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "regime": d.get("regime"),
         "data_freshness": d.get("data_freshness"),
+        # ★ 2026-11-14：T-1 回退成因（来自 engine.pick 产物；空串 = 正常）
+        "data_pending_date": str(d.get("data_pending_date") or ""),
         "news_fetch": d.get("news_fetch"),
         "theme_source": res.get("theme_source"),
         "n_recommend": len(recs),
@@ -283,6 +294,12 @@ _HOT_QUOTES = None     # 今日强势概念的共用行情缓存（主板成分�
 #   原实现失败只 log 一行就继续出报告 ⇒「空推荐」与「数据坏了但跑完了」在产物上无法区分。
 #   现在：① 每个降级点 _degrade()；② 报告顶部红色横幅；③ 推送首行同样标红。
 _DEGRADED: list[str] = []
+#: 本次运行对应的“最新页”文件名；preopen 才是执行权威版，intraday 不覆盖。
+_PICK_HTML_NAME = "pick-latest.html"
+
+
+def _pick_html_path() -> str:
+    return os.path.join(ROOT, "reports", _PICK_HTML_NAME)
 
 
 def _degrade(msg: str) -> None:
@@ -366,7 +383,6 @@ def _ladder_src(ctx: dict):
         lp = cand[-1]                     # 文件名含日期，字典序即时间序
         try:
             _d = os.path.basename(lp).replace("ladder_", "").replace(".json", "")
-            from datetime import datetime as _dt
             lag = len(_cal_days(_d, as_of)) if _d < as_of else 0
         except Exception:  # noqa: BLE001
             lag = 0
@@ -454,7 +470,7 @@ def _inject_hotpicks_html(ctx: dict, top: int = 6, per: int = 3) -> None:
     groups = _hot_picks(ctx, top, per)
     if not groups:
         return
-    hp = os.path.join(ROOT, "reports", "pick-latest.html")
+    hp = _pick_html_path()
     if not os.path.exists(hp):
         return
     try:
@@ -495,7 +511,7 @@ def _inject_degraded_html() -> None:
     import re as _re4
     if not _DEGRADED:
         return
-    hp = os.path.join(ROOT, "reports", "pick-latest.html")
+    hp = _pick_html_path()
     if not os.path.exists(hp):
         return
     try:
@@ -528,7 +544,7 @@ def _inject_hot_html(ctx: dict, top: int = 12) -> None:
     rows = _hot_concepts(ctx, top)
     if not rows:
         return
-    hp = os.path.join(ROOT, "reports", "pick-latest.html")
+    hp = _pick_html_path()
     if not os.path.exists(hp):
         return
     try:
@@ -563,7 +579,6 @@ def _inject_hot_html(ctx: dict, top: int = 12) -> None:
 
 def _ladder_md(ctx: dict) -> list[str]:
     """推送用的梯队精简版：每个可买题材一行（板数构成 + 首封时间 + 开板次数）。"""
-    import json as _json
     as_of, lp, lad, lag = _ladder_src(ctx)
     if lad is None:
         return []
@@ -605,9 +620,8 @@ def _inject_ladder_html(ctx: dict) -> None:
     """把**可买题材的涨停梯队构成**注入 HTML 报告。
     幂等：用 LADDER:BEGIN/END 包裹，重复运行先删旧块。
     """
-    import json as _json
     import re as _re
-    hp = os.path.join(ROOT, "reports", "pick-latest.html")
+    hp = _pick_html_path()
     if not os.path.exists(hp):
         return
     as_of, lp, lad, lag = _ladder_src(ctx)
@@ -693,6 +707,10 @@ def _inject_ladder_html(ctx: dict) -> None:
     if not blocks and not extra:
         return
     block = f"{_LADDER_BEGIN}"
+    # ★ 2026-11-13：`_lt` 原先只在 `if blocks` 分支里赋值，但当 blocks 为空、
+    #   extra 非空时，下面 extra 分支会引用未绑定变量 → UnboundLocalError。
+    #   先初始化为空串，保证任何分支组合都有定义。
+    _lt = ""
     if blocks:
         _is_live2 = str((lad or {}).get("source") or "") == "intraday"
         if _is_live2:
@@ -736,7 +754,7 @@ def _inject_orders_html(ctx: dict) -> None:
     幂等：用 `<!-- TOPS:BEGIN/END -->` 包裹，重复运行先删旧块再插入。
     """
     import re as _re
-    hp = os.path.join(ROOT, "reports", "pick-latest.html")
+    hp = _pick_html_path()
     if not os.path.exists(hp):
         return
     try:
@@ -759,7 +777,7 @@ def _inject_orders_html(ctx: dict) -> None:
             f'<tr><td><b>{i}. {o.get("name")}</b><br><span class="mut">{o.get("ts_code")}</span></td>'
             f'<td>{o.get("theme") or "—"}</td>'
             f'<td>次日开盘价</td>'
-            f'<td>{o.get("stop_price")}</td><td>不设</td>'
+            f'<td>{o.get("stop_loss") or o.get("stop_price") or "不设"}</td><td>不设</td>'
             f'<td class="num">{float(o.get("risk_pct") or 0):.0f}%</td></tr>'
             for i, o in enumerate(ords, 1))
         block = (
@@ -884,7 +902,6 @@ def print_conclusion(ctx, analysis):
             log(f"⚠ 每日档案落盘失败（{type(_e2).__name__}: {str(_e2)[:80]}）")
         # ★ 2026-11-04：把同一份 `_TOPS` 注入 HTML，保证报告与推送首选一致。
         try:
-            from scripts import pick_table as _PT2
             _inject_orders_html(ctx)
         except Exception as _e3:  # noqa: BLE001
             log(f"⚠ 推荐区块注入 HTML 失败（{type(_e3).__name__}: {str(_e3)[:60]}）")
@@ -1054,8 +1071,8 @@ def print_conclusion(ctx, analysis):
                    f"四条件四条全过 **{len(passed)} 只**。四条件为**参考列，不参与入选**。")
         out.append("")
         a = passed[0]
-        b, q, v, f, h, pk = (a["basic"], a["quote"], a["valuation"],
-                             a["finance"], a["holders"], a["pick"])
+        b, q, v, f, pk = (a["basic"], a["quote"], a["valuation"],
+                          a["finance"], a["pick"])
         L, S = f["latest"], f["stmt"]
         _z = zone_of(a)
         lo, hi, close = _z["lo"], _z["hi"], q["close"]
@@ -1191,7 +1208,6 @@ def main():
         _moment, _probe_as_of = "", ""
         if args.date is None:
             try:
-                from datahub import realtime as _rt
                 from datahub.rate_limit import get_pro as _gp
                 from engine.pick import resolve_context as _rc
                 _ctx0 = _rc(pro=_gp())          # 与 pick 内部同源判定，避免各算一套
@@ -1234,8 +1250,24 @@ def main():
         # ★ 2026-11-07：每日先刷新 Ridge 超额模型，再选股。
         #   训练标签只来自已经有完整 T+1→T+3 的历史样本；--date 同时封顶训练数据，
         #   防止补跑历史时用未来数据。训练失败不删除旧模型，后续 scorer 会回退 c_all3。
+        # ★ 2026-11-26：特征集 prod → sel3（+ lg / lg_days / roe）。
+        #   walk-forward 纯选股实测：prod +0.125%/笔、2026 −0.28%；sel3 +0.218%/笔、2026 −0.03%
+        #   （胜率 41.9% → 44.6%）。组合口径 sel3 +95.9% / 回撤 20.3% vs prod +10.3%。
+        # ★ 2026-11-26：训练前增量补资金流面板——sel3 特征的 lg / lg_days 直接读它。
+        #   实测增量只拉缺的 1-2 天（约 1s/天）；Tushare 返回空表时脚本内部按
+        #   MIN_ROWS_PER_DAY 跳过该日并保留旧数据，不会把特征写成"全市场无资金流"。
+        #   失败不阻断主流程：模型仍可用已有面板（缺失值由训练折中位数填补）。
+        try:
+            _fl = subprocess.run(
+                [PY, os.path.join(ROOT, "scripts", "fetch_alt_flow.py"), "--start", "20240102"],
+                capture_output=True, text=True, timeout=240)
+            if _fl.returncode != 0:
+                print(f"[flow] 增量补数 rc={_fl.returncode}，沿用已有面板", file=sys.stderr)
+        except (subprocess.SubprocessError, OSError) as _e:
+            print(f"[flow] 增量补数异常 {type(_e).__name__}，沿用已有面板", file=sys.stderr)
+
         _train_cmd = [PY, os.path.join(ROOT, "scripts", "excess_model.py"),
-                      "--feature-set", "prod", "--save-model",
+                      "--feature-set", "sel3", "--save-model",
                       os.path.join(ROOT, "data", "models", "excess_ridge_prod.joblib")]
         if args.date:
             _train_cmd += ["--end", args.date]
@@ -1245,6 +1277,7 @@ def main():
         #   盘中/收盘各跑一次就是 28 分钟。这里只在「现有模型比目标截止日旧」时才重训。
         #   目标截止日 ≈ 今天 −5 自然日（覆盖 3 个交易日 + 周末），字符串比较即可。
         _skip_train = False
+        _v5_model = False
         try:
             import datetime as _dt
             import joblib as _jl
@@ -1252,10 +1285,18 @@ def main():
             if os.path.exists(_mp):
                 _md = _jl.load(_mp)
                 _tt = str(_md.get("trained_through") or "")
-                _target = (_dt.date.today() - _dt.timedelta(days=5)).strftime("%Y%m%d")
-                if _tt and _tt >= _target:
+                _fs = str(_md.get("feature_spec") or "")
+                # v5 LGBM 由 research/selection_lab/train_v5_model.py 单独训练；
+                # 每日自动流程不能再跑 sel3 Ridge 覆盖它。
+                if "v5" in _fs:
+                    _v5_model = True
                     _skip_train = True
-                    log(f"[train] 模型已训练至 {_tt}（目标 {_target}），跳过重训")
+                    log(f"[train] 当前为 v5 LGBM（训练至 {_tt}），跳过 sel3 Ridge 自动重训")
+                else:
+                    _target = (_dt.date.today() - _dt.timedelta(days=5)).strftime("%Y%m%d")
+                    if _tt and _tt >= _target:
+                        _skip_train = True
+                        log(f"[train] 模型已训练至 {_tt}（目标 {_target}），跳过重训")
         except Exception as _e:  # noqa: BLE001
             log(f"[train] 新鲜度检查失败（{type(_e).__name__}），照常重训")
 
@@ -1288,6 +1329,9 @@ def main():
         _hb("pick", "ok", f"产物 {os.path.basename(pj)}")
 
     ctx = build_context(pj)
+    global _PICK_HTML_NAME
+    from engine.pick import latest_html_name as _latest_html_name
+    _PICK_HTML_NAME = _latest_html_name(ctx.get("moment"))
     if not ctx["as_of"]:
         log("✗ 选股产物缺 as_of")
         _hb("pick", "fail", "选股产物缺 as_of")

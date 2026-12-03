@@ -5,6 +5,10 @@
 整包上无法判断功劳归属。本脚本按来源分组（估值/资金流/财务/行业/量价）分别加入，
 用同一套 purged 三折 + 真实撮合比较，回答「哪一组值得留」。
 
+★ 2026-11-12：分组改为从 `quant/factors/spec.py` 推导，标签里的维度用 `len()` 生成。
+  此前手写「all36」与实际的 37 维不符：`net_inflow_5d` 进了 FEATURES_V2 却漏在
+  分组字典外，消融表把它算进总量、却从未单独归因。
+
 运行：python scripts/factor_ablation.py
 产物：artifacts/factor_ablation.json
 """
@@ -32,6 +36,9 @@ import scripts.excess_model as EM
 
 G = EM.FACTOR_GROUPS
 BASE = G["base"]
+# ★ 标签里的维度由 `len()` 生成（2026-11-12）：手写「all36」曾与实际的 37 维不符，
+#   因为 `net_inflow_5d` 加进了 FEATURES_V2 却漏在分组字典外，消融表把它算了进去
+#   却从未单独归因。现在分组由 `quant/factors/spec.py` 推导，标签也跟随实际维度。
 VARIANTS = {
     "base13": BASE,
     "base+value": BASE + G["value"],
@@ -39,8 +46,8 @@ VARIANTS = {
     "base+fin": BASE + G["fin"],
     "base+ind": BASE + G["ind"],
     "base+price": BASE + G["price"],
-    "all24（+估值/资金流/财务/行业）": EM.FEATURES_EXT,
-    "all36（+量价扩展）": EM.FEATURES_V2,
+    f"all{len(EM.FEATURES_EXT)}（+估值/资金流/财务/行业）": EM.FEATURES_EXT,
+    f"all{len(EM.FEATURES_V2)}（+量价扩展）": EM.FEATURES_V2,
 }
 
 

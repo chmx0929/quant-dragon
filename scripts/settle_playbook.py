@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import json
 import math
+import statistics
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -211,7 +212,9 @@ def settle_one_date(date: str, pro, end: str | None = None) -> dict | None:
         "fill_rate_pct": round(100.0 * (len(closed) + len(openp)) / len(rows), 1) if rows else 0.0,
         "win_rate_pct": round(100.0 * sum(1 for x in closed if x["win"]) / len(closed), 1) if closed else None,
         "mean_ret_pct": round(sum(rets) / len(rets), 2) if rets else None,
-        "median_ret_pct": round(sorted(rets)[len(rets) // 2], 2) if rets else None,
+        # ★ 2026-11-14 修：原实现取 sorted[len//2]（偶数样本取**上中位数**），n=2 的
+        #   [−5%, +3%] 会报 +3%，字段名却叫 median ⇒ 系统性偏乐观。改用真中位数。
+        "median_ret_pct": round(statistics.median(rets), 2) if rets else None,
         "best": max(closed, key=lambda x: x["ret_pct"])["ts_code"] if closed else None,
         "worst": min(closed, key=lambda x: x["ret_pct"])["ts_code"] if closed else None,
         "details": details,
@@ -247,6 +250,7 @@ def _write(rec: dict, force: bool = False) -> tuple[str, dict]:
     """
     LIVE_DIR.mkdir(parents=True, exist_ok=True)
     rows: list[dict] = []
+    bad: list[str] = []
     if SETTLE_FILE.exists():
         for ln in SETTLE_FILE.read_text(encoding="utf-8").splitlines():
             if not ln.strip():
@@ -254,7 +258,14 @@ def _write(rec: dict, force: bool = False) -> tuple[str, dict]:
             try:
                 rows.append(json.loads(ln))
             except Exception:  # noqa: BLE001
-                continue
+                bad.append(ln)
+    # ★ 2026-11-14 修 P1：原实现把解析失败的行直接 `continue` 丢掉，随后按 rows
+    #   **整文件重写** ⇒ 该笔历史永久消失、指纹还被更新，事后无从发现。
+    #   settlement.jsonl 是唯一不可重建的实盘证据 ⇒ 有坏行时拒绝重写（fail-closed）。
+    if bad:
+        print(f"[settle] ⚠ settlement.jsonl 有 {len(bad)} 行无法解析 ⇒ 拒绝整文件重写"
+              f"（避免把历史一起静默抹掉）；请先备份、修好坏行再重跑。", file=sys.stderr)
+        return FZ.STATUS_REFUSED, {"conflict_keys": [], "corrupt_lines": len(bad)}
     rows = [r for r in rows if r.get("playbook_date") != rec["playbook_date"]]
     rows.append(rec)
     rows.sort(key=lambda r: str(r.get("playbook_date") or ""))
@@ -314,6 +325,11 @@ def main() -> int:
             print(f"[settle] {dt}: 无 playbook 或 orders 为空，跳过", file=sys.stderr)
             continue
         st, det = _write(rec, force=args.force_refreeze)
+        if st in FZ.REFUSED_STATUSES and det.get("corrupt_lines"):
+            print(f"[settle] ⚠ {dt}: **未写入** —— 台账有 {det['corrupt_lines']} 行无法解析，"
+                  f"拒绝整文件重写。请先备份 `data/live/settlement.jsonl` 并修复坏行。",
+                  file=sys.stderr)
+            continue
         if st in FZ.REFUSED_STATUSES:
             print(f"[settle] ⚠ {dt}: **未写入**（{st}）—— 已锁定的事实被改动："
                   f"{'、'.join(det.get('conflict_keys') or [])}\n"

@@ -134,8 +134,14 @@ def percentile(series, cur):
     return round(n / len(vals) * 100, 1), len(vals)
 
 
-def window_series(rows, field, days, end="20261021"):
-    """按交易日窗口取序列（rows 已是 daily_basic）。"""
+def window_series(rows, field, days, end=None):
+    """按交易日窗口取序列（rows 已是 daily_basic）。
+
+    ★ 2026-11-14 修：`end` 原默认写死 "20261021"，而 `daily_basic_5y` 已到 11-04 ⇒
+      PE/PB 三年分位自 10-21 起**永不更新**且无提示（四条件 D 用的就是它）。
+      现在默认跟 `AS_OF`（有 context.json 时以其中的 as_of 为准）。
+    """
+    end = str(end or AS_OF)
     dt_end = datetime.strptime(end, "%Y%m%d")
     start = (dt_end - timedelta(days=days)).strftime("%Y%m%d")
     out = []

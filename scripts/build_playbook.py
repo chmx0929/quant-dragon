@@ -36,7 +36,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from config.settings import DAILY_DIR, DATA_DIR, REPORT_DIR, resolve_trade_date  # noqa: E402
+import config.settings as _settings_mod  # noqa: E402
+from config.settings import (DAILY_DIR, DATA_DIR, REPORT_DIR,  # noqa: E402
+                             data_pending_note, resolve_trade_date)
 from datahub.freeze import (REFUSED_STATUSES, canonical,  # noqa: E402
                            frozen_write_json, read_fingerprint,
                            sha1_of_json_file as freeze_sha1_of_json_file,
@@ -65,9 +67,11 @@ def md_bold(html: str) -> str:
     return _BOLD_RE.sub(r"<b>\1</b>", html)
 
 # ============================================================ 环境政策（写死，不拟合）
-# 单笔风险预算：每笔交易最多亏掉账户的 1%。这条决定了单票仓位
-# （仓位 = 1% / 止损距离），也是回测"等权 1/20"在 20% 止损距离下的同一件事。
-RISK_PER_TRADE_PCT = 1.0
+# 单笔风险预算与仓位上限统一由 `config.strategy` 提供（2026-11-14 单一源）。
+from config.strategy import (ENV_POLICY, EQUAL_WEIGHT_PCT, MAX_POS,  # noqa: E402
+                             MAX_POSITION_PCT, POSITION_MODE,
+                             RISK_PER_TRADE_PCT, position_pct)
+from config.production import CONTRACT, CONTRACT_HASH  # noqa: E402
 
 #: ★ 2026-11-02 定稿：档位**是否作用于仓位**（当前 = 关闭）。
 #: 实测（20240102-20261027，680 日，同一挂单池/几何，small 取票，仓 20）：
@@ -79,17 +83,13 @@ RISK_PER_TRADE_PCT = 1.0
 #: 关闭后**仍然照常判档并写进 `checks`**（保留可观测性与事后复盘），只是不再改仓位。
 #: 要恢复压制：把本常量改回 True（回测用 `--tier-policy` 可复现上表）。
 TIER_POLICY_ENABLED = False
-# 环境分档 → (最多并发持仓数, 总仓位上限)
+# 环境分档 → (最多并发持仓数, 总仓位上限)：**唯一源在 config/strategy.py**
+# ★ 2026-11-14：删掉本文件的副本（原与 config 各一份，键名还不同：balance vs neutral）。
 # ★ 2026-11-02 审计：这张表**线上生效、但从未被回测**——
-#   `backtest_plan_portfolio.py` 里 ENV_POLICY 命中 0 次（回测只有固定的 max_pos）。
+#   `backtest_plan_portfolio.py` 里档位只用于复刻，不产生回测结论（回测只有固定 max_pos）。
 #   即"随大盘档位改持仓数（20/14/10）"这条规则没有任何回测背书。
 #   保留它（人工风险偏好有产品意义），但凡引用档位必须标注「未回测」。
 TIER_POLICY_BACKTESTED = False      # ← 有回测结论前不得改成 True
-ENV_POLICY: dict[str, tuple[int, float]] = {
-    "attack": (20, 100.0),   # 进攻：均线多头 + 无长假缺口
-    "neutral": (14, 70.0),   # 中性
-    "defend": (10, 50.0),    # 防守：空头排列 或 长假前
-}
 # 触发防守的条件（任一命中即防守；全部不命中才可能进攻）
 HOLIDAY_GAP_DAYS = 5         # 距下一交易日 >= 该天数视为"长假"
 # ★ 指数环境数据「过旧」阈值：指数最新交易日距判档日超过该天数 ⇒ 视为取数失败。
@@ -139,11 +139,19 @@ def _index_env(date: str, days_back: int = 60) -> dict:
         ma = {w: sum(closes[-w:]) / w for w in (5, 10, 20)}
         ma20_prev = sum(closes[-24:-4]) / 20
         rg = TX.market_regime(pro, dates).get(last, "unknown")
+        breadth = None
+        try:
+            _qd = pro.daily(trade_date=last, fields="ts_code,pct_chg")
+            if not _qd.empty:
+                breadth = float((_qd["pct_chg"] > 0).mean())
+        except Exception as _e:  # noqa: BLE001
+            print(f"[playbook] 市场宽度取数失败（{type(_e).__name__}）⇒ 宽度过滤 fail-closed", file=sys.stderr)
         return {"date": last, "close": closes[-1], "ma5": ma[5], "ma10": ma[10],
                 "ma20": ma[20], "ma20_prev": ma20_prev, "regime": rg,
                 "ma20_rising": ma[20] > ma20_prev,
                 "above_ma20": closes[-1] > ma[20],
                 "pct_chg": float(df["pct_chg"].iloc[-1]),
+                "breadth": breadth,
                 "stale_days": stale_days, "window": [start, end]}
     except Exception as e:  # noqa: BLE001
         print(f"[playbook] 指数环境取数失败: {e}", file=sys.stderr)
@@ -251,7 +259,11 @@ def env_gate(env: dict, ladder: dict, gap: int | None) -> dict:
     # ★ 2026-11-02：档位默认**不作用仓位**（见 TIER_POLICY_ENABLED 的实测说明）。
     #   `tier` 仍然原样返回，报告里照常显示"当前防守/中性/进攻"，只是不再据此降仓。
     if not TIER_POLICY_ENABLED:
-        maxpos, cap = ENV_POLICY["attack"]
+        # ★ 2026-11-14：档位关闭时并发上限回到**策略真实上限** MAX_POS（当前 3），
+        #   不再取 ENV_POLICY["attack"] 的名义 20 笔。旧写法让报告写「最多并发 20 笔、
+        #   单笔 5%」，而实际口径是 3 仓等权、每仓 33% —— 读者会以为能同时开 20 仓。
+        #   cap_pct 仍取 100%（等权满仓），与 ENV_POLICY["attack"][1] 一致，展示口径不变。
+        maxpos, cap = MAX_POS, ENV_POLICY["attack"][1]
     return {"tier": tier, "max_pos": maxpos, "cap_pct": cap, "checks": checks,
             "tier_applied": TIER_POLICY_ENABLED,
             "env_missing": env_missing, "env": env, "ladder": ladder, "gap": gap}
@@ -378,7 +390,8 @@ def _pool_sort_key(x: dict):
 def build_orders(pick: dict, env_info: dict, capital: float,
                  per_theme: int = DEFAULT_PLAN_PER_THEME,
                  include_strong: bool = False,
-                 daily_top_n: int | None = None) -> dict:
+                 daily_top_n: int | None = None,
+                 exclude: set[str] | None = None) -> dict:
     """从 theme_pick 结果抽出可下单清单：**按题材确定性抽样** + 去重 + 算股数金额。
 
     ★★ P0-1（2026-10-03）：每题材只留 `per_theme` 只 —— 对齐回测定稿口径
@@ -432,9 +445,11 @@ def build_orders(pick: dict, env_info: dict, capital: float,
     #   ★ 用它当**排序第一优先级**（先占并发名额），其后才按止损距离。
     #   实测 20261023：海南瑞泽(002596) 同时被「水利」「旅游概念」选中，
     #   原排序按止损距离 65.3% 排最后 → 被并发上限截断丢弃；改后它排第一。
+    # ★ 2026-11-17：阶段闸门关闭时，阶段只展示、不阻止出订单（见 config/strategy.py）。
+    from config.strategy import STAGE_GATE_ENABLED as _STAGE_GATE
     _hits: dict[str, set[str]] = {}
     for _th0, _blk0 in (pick.get("themes") or {}).items():
-        if not _blk0.get("buy_allowed"):
+        if not (_blk0.get("buy_allowed") or not _STAGE_GATE):
             continue
         for _p0 in _blk0.get("picks") or []:
             if not _p0.get("feasible"):
@@ -459,7 +474,7 @@ def build_orders(pick: dict, env_info: dict, capital: float,
             "news_labels": list((blk.get("news_by_label") or {}).keys()),
             "news_samples": blk.get("news_samples", []),
         })
-        if not blk.get("buy_allowed"):
+        if not (blk.get("buy_allowed") or not _STAGE_GATE):
             for p in all_picks:
                 dropped.append({**p, "drop_reason": f"题材处于「{blk['stage_cn']}」，不是可买阶段"})
             continue
@@ -495,9 +510,15 @@ def build_orders(pick: dict, env_info: dict, capital: float,
                                     "缺少 route 字段，无法判定是否在回测候选宇宙内 "
                                     "⇒ fail-closed 不进挂单池"})
         cand_by_theme[th] = len(cand_raw)
-        # 入选门槛：可下单（风险预算闸门）
+        # 入选门槛：① 资金流一票否决（外部先算好传入）② 可下单（风险预算闸门）
+        # ★ 2026-11-14：否决必须发生在「每题材抽样」**之前** —— 否则抽中的那只被否，
+        #   该题材直接空仓；只有前置剔除才能让同题材/下一名顺延（用户口径「换下一只」）。
         pool: list[dict] = []
         for p in cand_raw:
+            if exclude and p.get("ts_code") in exclude:
+                dropped.append({**p, "drop_reason":
+                                "资金流一票否决（5 日主力净流出超流通市值阈值），顺延下一名"})
+                continue
             if not p.get("feasible"):
                 dropped.append({**p, "drop_reason": p.get("verdict", "未过可下单闸门")})
                 continue
@@ -567,9 +588,13 @@ def build_orders(pick: dict, env_info: dict, capital: float,
             seen.add(p["ts_code"])
             m = p.get("metrics", {})
             risk_pct = float(m.get("risk_pct") or 0)
-            # 固定分数风险法：单笔冒险 = 账户 × RISK_PER_TRADE_PCT；仓位上限 1/20
-            w_cap = 100.0 / ENV_POLICY["attack"][0]
-            w_pct = min(RISK_PER_TRADE_PCT / risk_pct * 100 if risk_pct > 0 else 0.0, w_cap)
+            # 等权：每仓 100%/MAX_POS；固定分数风险法：账户 × RISK_PER_TRADE_PCT，
+            # 并由 config.strategy.position_pct() 自己触顶 MAX_POSITION_PCT。
+            # ★ 2026-11-14：删掉 w_cap（算了不用；固定分数模式的触顶在 position_pct 内）。
+            if POSITION_MODE == "equal_weight":
+                w_pct = EQUAL_WEIGHT_PCT
+            else:
+                w_pct = position_pct(risk_pct)
             mid = (p["buy_low"] + p["buy_high"]) / 2
             px = p["buy_high"] if p["buy_high"] > 0 else mid
             if capital and capital > 0:
@@ -602,7 +627,15 @@ def build_orders(pick: dict, env_info: dict, capital: float,
                          "shares": shares, "amount": round(real_amt, 0),
                          "need_capital": round(need_cap, 0),
                          "loss_at_stop": round(loss_at_stop, 0),
-                         "loss_pct_of_acct": round(loss_pct, 2)})
+                         "loss_pct_of_acct": round(loss_pct, 2),
+                         # 等权口径下即使 --capital 0 也能算“预估最大账户亏损”
+                         "position_mode": POSITION_MODE,
+                         "est_loss_pct_of_acct": round(w_pct / 100 * risk_pct, 2),
+                         "risk_warning": (
+                             f"等权 {w_pct:.2f}% × 止损 {risk_pct:.1f}% ≈ 账户 "
+                             f"{w_pct/100*risk_pct:.1f}%（远超 1% 风险预算）"
+                             if POSITION_MODE == "equal_weight" and w_pct/100*risk_pct > 2
+                             else "")})
     # ★ 把「候选 → 可下单 → 抽样入选」三级回填到题材摘要，报告里一眼看出筛掉了什么
     for t in themes_summary:
         t["n_cand"] = cand_by_theme.get(t["theme"], 0)
@@ -638,9 +671,9 @@ def build_orders(pick: dict, env_info: dict, capital: float,
     except ImportError:
         _RSB = False
     if _RSB and _rg == "range":
-        _skip = (f"震荡市不买：上证未形成趋势（收盘与 MA20 关系及 MA20 方向均不满足"
-                 f"上行/下行）⇒ 历史两窗口 range 档均亏损（全窗 -1.54% / 样本外 -1.78%）。"
-                 f"本清单已清空，等趋势明确后再买。")
+        _skip = ("震荡市不买：上证未形成趋势（收盘与 MA20 关系及 MA20 方向均不满足"
+                 "上行/下行）⇒ 历史两窗口 range 档均亏损（全窗 -1.54% / 样本外 -1.78%）。"
+                 "本清单已清空，等趋势明确后再买。")
         rows = []
 
     # ★ 2026-11-07 用户口径：每天只推荐 1 只。排序完成后才截断，
@@ -662,6 +695,19 @@ def build_orders(pick: dict, env_info: dict, capital: float,
         _rest = [r for r in rows if not isinstance(r.get("excess_score"), (int, float))]
         _scored.sort(key=lambda r: -float(r["excess_score"]))
         rows = (_scored + _rest)[:_TOP_N]
+        # ★ 2026-11-27：模型自己都判「跑输大盘」的日子不硬推（walk-forward 实测 +0.218% → +0.298%/笔，
+        #   2026 −0.03% → +0.03%，453 天里只跳过 31 天）。只在真有模型分时生效，
+        #   回退 c_all3 的日子（无 excess_score）不受影响。
+        try:
+            from config.strategy import SKIP_IF_NONPOS_EXCESS as _SKIP_NONPOS
+        except ImportError:
+            _SKIP_NONPOS = False
+        if (_SKIP_NONPOS and rows and _scored
+                and isinstance(rows[0].get("excess_score"), (int, float))
+                and float(rows[0]["excess_score"]) <= 0):
+            dropped.extend(rows)
+            _skip = f"预测超额 {float(rows[0]['excess_score']):+.2f}% ≤ 0（模型不看好，今日不推）"
+            rows = []
 
     return {"rows": rows, "dropped": dropped, "themes": themes_summary,
             "regime": _rg, "skip_reason": _skip,
@@ -755,8 +801,9 @@ def compute_budget(gate: dict, orders: dict, capital: float) -> dict:
     为什么必须有这一层
     ------------------
     `ENV_POLICY` 的 `(max_pos, cap_pct)` 是一对**同义约束**：
-    单笔权重上限固定 `100/20 = 5%`（见 `build_orders` 的 `w_cap`），
-    于是 `max_pos × 5% ≡ cap_pct`（20×5=100 / 14×5=70 / 10×5=50）。
+    单笔权重 = `100 / MAX_POS`（等权模式、当前 3 仓 ⇒ 33.33%），
+    历史上 `max_pos × 5% ≡ cap_pct`（20×5=100 / 14×5=70 / 10×5=50）随之失效 ——
+    档位压制现已关闭（TIER_POLICY_ENABLED=False），`cap_pct` 只作展示口径。
     但 `build_orders` **不过滤候选数**，报告头部却宣称「最多并发 max_pos 笔」；
     更要命的是默认的 `--capital 0` 模式下 `w_pct` 恒为 0，
     报告于是输出「清单合计 0% → 未触顶 → 按清单全下」——
@@ -771,7 +818,10 @@ def compute_budget(gate: dict, orders: dict, capital: float) -> dict:
     n = len(rows)
     max_pos = int(gate.get("max_pos") or 0)
     cap_pct = float(gate.get("cap_pct") or 0)
-    per_cap = round(100.0 / ENV_POLICY["attack"][0], 2)
+    # ★ 2026-11-14：单笔权重上限必须跟 POSITION_MODE 走。旧实现按 20 仓算成 5%，
+    #   与同一份报告第五节的「3 仓等权、每仓 33.33%」直接矛盾（实测 20261112/13 交付件均为 5%）。
+    per_cap = round(EQUAL_WEIGHT_PCT if POSITION_MODE == "equal_weight"
+                    else MAX_POSITION_PCT, 2)
     over = bool(max_pos > 0 and n > max_pos)
     keep_n = min(n, max_pos) if max_pos > 0 else n
     keep, drop = rows[:keep_n], rows[keep_n:]
@@ -1001,7 +1051,7 @@ def _fmt_orders(o: dict, capital: float, budget: dict | None = None) -> str:
             + (f'　<span class="pill p-ok">×{r["theme_hits"]} 题材</span>'
                if int(r.get("theme_hits") or 1) >= 2 else '')
             + f'<div style="color:#6e7681;font-size:11px">{r["stage_cn"]}</div>'
-            + (f'<div style="color:#3fb950;font-size:11px">同时属：'
+            + ('<div style="color:#3fb950;font-size:11px">同时属：'
                + '、'.join(x for x in (r.get("themes_all") or [])
                            if str(x) != str(r["theme"])) + '</div>'
                if int(r.get("theme_hits") or 1) >= 2 else '')
@@ -1197,12 +1247,21 @@ def render(d: dict) -> str:
     tot_w = (sum(r["w_pct"] for r in rows) if cap_considered
              else float(b.get("keep_target_w_pct") or 0))
     tot_loss = sum(r["loss_at_stop"] for r in rows)
-    tot_loss_pct = sum(r["loss_pct_of_acct"] for r in rows)
+    # ★ 2026-11-14 修 P0：--capital 0（默认）时 loss_pct_of_acct 恒 0 ⇒ 交付件写「合计亏损 ¥0 / 0.00%」。
+    #   改用与本金无关的 est_loss_pct_of_acct（目标权重 × 止损距离），金额只在给了本金时展示。
+    tot_loss_pct = sum(float(r.get("est_loss_pct_of_acct") or 0) for r in rows)
     over_pos = bool(b.get("over_max_pos"))
     max_risk = max((float(r.get("risk_pct") or 0) for r in rows), default=0.0)
     gap = g["gap"]
     nxt = "节后首个交易日"
     date = d["date"]
+    # ★ 2026-11-14：数据未就绪（T-1 回退）在报告顶部显式标注，不靠读者猜。
+    _pending = str(d.get("data_pending_date") or "")
+    _pending_banner = (
+        f'<div class="note hot"><span class="t">数据未就绪 · 口径为 T-1</span>'
+        f'今日（{_pending}）日线尚未发布，本计划书按 **T-1（{date}）** 口径生成；'
+        f'「0 只可下单」可能只是数据没到，不是策略结论。</div>'
+        if _pending else "")
 
     if over_pos:
         budget_note = (f'<br>★ 并发上限 <b>{b["max_pos"]}</b> 笔，清单 <b>{b["n_candidates"]}</b> 只'
@@ -1251,6 +1310,37 @@ def render(d: dict) -> str:
         f'<div class="card"><div class="k">{k}</div><div class="v">{v}</div>'
         f'<div class="d">{t}</div></div>' for k, v, t in grid)
 
+    # ★ 2026-11-14：金额口径只在给了本金时展示；否则只给百分比（见 tot_loss_pct 注释）。
+    _loss_amt = (f"合计亏损 <b>¥{tot_loss:,.0f}</b>，约占账户 <b>{tot_loss_pct:.2f}%</b>"
+                 if cap_considered else
+                 f"合计亏损约占账户 <b>{tot_loss_pct:.2f}%</b>（--capital 0 ⇒ 不给金额口径）")
+    if POSITION_MODE == "equal_weight":
+        sizing_html = f"""<h2>五、资金管理 —— {MAX_POS} 仓等权，每仓 {EQUAL_WEIGHT_PCT:.2f}% <span class="en">sizing</span></h2>
+    <div class="note"><span class="t">公式（与你确认的线上口径 / 短持有回测同源）</span>
+    <code>单笔仓位 = 100% ÷ 最大并发 {MAX_POS} = {EQUAL_WEIGHT_PCT:.2f}%</code><br>
+    单笔最大亏损 = 仓位 × 止损距离；止损距离 50% → 账户约 {EQUAL_WEIGHT_PCT*0.5:.1f}%。
+    <b>这不是“每笔只亏 1%”的风险定仓，而是 3 仓等权。</b>
+    </div>
+    <div class="note hot"><span class="t">必须知道的尾部风险</span>
+    清单 {len(rows)} 只如果<b>同时</b>触发止损（大盘系统性下跌时会发生 —— 它们高度相关），
+{_loss_amt}。
+    等权口径下单笔最大亏损随止损距离放大，必须靠总仓位/环境档位控制，不能按 1% 风险预算理解。
+    </div>
+
+    """
+    else:
+        sizing_html = f"""<h2>五、资金管理 —— 每笔只冒险 1% <span class="en">sizing</span></h2>
+    <div class="note"><span class="t">公式（固定分数风险法）</span>
+    <code>单笔股数 = floor( 账户 × {RISK_PER_TRADE_PCT:.0f}% ÷ (挂单价 − 止损价) ÷ 100 ) × 100</code><br>
+    等价写法：<code>单笔仓位 = {RISK_PER_TRADE_PCT:.0f}% ÷ 止损距离</code>，上限 5%。
+    <b>单笔最大亏损锁定在账户的 {RISK_PER_TRADE_PCT:.0f}% 左右。</b>
+    </div>
+    <div class="note hot"><span class="t">必须知道的尾部风险</span>
+    清单 {len(rows)} 只如果<b>同时</b>触发止损，{_loss_amt}。
+    </div>
+
+    """
+
     _html = f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1272,6 +1362,7 @@ def render(d: dict) -> str:
   </div>
 </header>
 
+{_pending_banner}
 <div class="note" style="background:#3d1d1d;border:1px solid #8b2c2c;border-left:5px solid #f85149">
 <b>⚠️ 本计划书的「环境档位 / 仓位上限」来自回测，而回测的绝对收益数字不可当作实盘预期。</b>
 回测用 <code>ths_member</code> 的<b>当前</b>成分股套历史 ⇒ 系统性乐观偏差，
@@ -1357,19 +1448,7 @@ def render(d: dict) -> str:
 由 <code>quant/limit_up/stage.py</code> 每日给出，与个股价位无关。
 </div>
 
-<h2>五、资金管理 —— 每笔只冒险 1% <span class="en">sizing</span></h2>
-<div class="note"><span class="t">公式（固定分数风险法，与回测等权口径同源）</span>
-<code>单笔股数 = floor( 账户 × {RISK_PER_TRADE_PCT:.0f}% ÷ (挂单价 − 止损价) ÷ 100 ) × 100</code><br>
-等价写法：<code>单笔仓位 = {RISK_PER_TRADE_PCT:.0f}% ÷ 止损距离</code>，上限 5%（=1/20）。<br>
-止损距离 20% → 仓位 5%；止损距离 10% → 仓位 10% 但被上限压回 5%。
-<b>这样无论标的多"温和"，单笔最大亏损都锁定在账户的 {RISK_PER_TRADE_PCT:.0f}% 左右。</b>
-</div>
-<div class="note hot"><span class="t">必须知道的尾部风险</span>
-清单 {len(o["rows"])} 只如果<b>同时</b>触发止损（大盘系统性下跌时会发生 —— 它们高度相关），
-合计亏损 <b>¥{sum(r["loss_at_stop"] for r in o["rows"]):,.0f}</b>，
-约占账户 <b>{sum(r["loss_pct_of_acct"] for r in o["rows"]):.2f}%</b>。
-"每笔只亏 1%" 在**相关性为 1** 的极端情形下会累加成 6%~7%。这就是为什么总仓位还要被档位压住。
-</div>
+{sizing_html}
 
 <h2>六、被过滤掉的 —— 为什么这几只不买 <span class="en">rejected</span></h2>
 <div class="lead">过滤本身就是风控。这一节列出被系统挡在门外、但你可能自己会想买的标的。</div>
@@ -1589,6 +1668,25 @@ def _fmt_sweep() -> str:
     return head + note1 + note2
 
 
+def _latest_pick_action(date: str):
+    """返回 (path, action, full_pick)；找不到返回 (None, None, None)。
+
+    ★ 2026-11-16：计划书不得二次选股。`engine.pick` 的 action.orders 已经过
+      资金流否决 / strict universe / DAILY_TOP_N；这里直接复用，避免同一交易日
+      出现“推送 TCL、计划书 富佳”的双路径。
+    """
+    d = ROOT / "data" / "live"
+    files = sorted(d.glob(f"pick_{date}_*.json"), key=lambda p: p.stat().st_mtime)
+    for p in reversed(files):
+        full = _load_json(p)
+        if not full or full.get("action_failed"):
+            continue
+        a = full.get("action") or {}
+        if isinstance(a.get("orders"), dict):
+            return p, a, full
+    return None, None, None
+
+
 def main() -> int:
     """CLI：交易计划书（环境闸门 → 总仓位上限 → 逐只股数），交付 `reports/playbook-<date>`。
 
@@ -1616,7 +1714,12 @@ def main() -> int:
                     help="强制改写已封存（跨日）交易日的计划书（默认拒绝）")
     args = ap.parse_args()
     date, src = resolve_trade_date(args.date)
+    # ★ 2026-11-14：把 `DATA_PENDING_DATE` 带进产物与报告（此前只写不读）。
+    #   自动取日期时若「今天已收盘但日线未发布」，这里会回退到 T-1 —— 必须让读者看见。
+    _pending = str(_settings_mod.DATA_PENDING_DATE or "")
     print(f"[playbook] 目标交易日 {date}（{src}）", file=sys.stderr)
+    if _pending:
+        print(f"[playbook] ⚠ {data_pending_note()}", file=sys.stderr)
 
     pick = _load_json(REPORT_DIR / f"theme_pick_{date}.json")
     if not pick:
@@ -1652,9 +1755,39 @@ def main() -> int:
     ladder = _ladder_stats(date)
     gap = _next_trade_gap(date)
     gate = env_gate(env, ladder, gap)
-    orders = build_orders(pick, gate, args.capital,
-                          per_theme=args.per_theme,
-                          include_strong=args.include_strong)
+    _ap, _act, _afull = _latest_pick_action(date)
+    if _ap is not None:
+        # 复用官方执行清单：资金流否决 / strict / top-n 已在 engine.pick 内完成。
+        orders = _act.get("orders") or {}
+        _src = f"action:{_ap.name}"
+        print(f"[playbook] 复用 engine.pick action.orders（{_ap.name}）"
+              f"→ {len(orders.get('rows') or [])} 条", file=sys.stderr)
+        _want_cap = float(_act.get("capital") or 0)
+        if args.capital and abs(args.capital - _want_cap) > 1e-9:
+            _codes = {str(r.get("ts_code")) for r in orders.get("rows") or []}
+            _veto = {str(x.get("ts_code")) for x in
+                     (orders.get("flow_veto") or {}).get("vetoed") or []}
+            _reb = build_orders(pick, gate, args.capital,
+                                per_theme=args.per_theme,
+                                include_strong=args.include_strong,
+                                exclude=_veto)
+            _reb["rows"] = [r for r in _reb.get("rows") or []
+                            if str(r.get("ts_code")) in _codes]
+            if not _reb["rows"]:
+                print("[playbook] ✗ capital 重算后无法复现 action 的标的；"
+                      "拒绝混用（请用相同 capital 重跑 engine.pick）", file=sys.stderr)
+                return 4
+            orders = _reb
+            _src = f"action:{_ap.name}+capital_rebuild"
+            print(f"[playbook] action capital={_want_cap:g} ≠ CLI {args.capital:g}；"
+                  f"已按 action 标的重算股数", file=sys.stderr)
+    else:
+        orders = build_orders(pick, gate, args.capital,
+                              per_theme=args.per_theme,
+                              include_strong=args.include_strong)
+        _src = "build_orders（无 action 可复用）"
+        print("[playbook] ⚠ 无当日 action.orders，回退二次构建（历史/研究口径）",
+              file=sys.stderr)
     _smp = orders["sampling"]
     print(f"[playbook] 挂单池口径：每题材 {_smp['per_theme'] or '不限'} 只"
           f"（{_smp['pool_route']}；抽样 {_smp['selection']}，"
@@ -1677,6 +1810,10 @@ def main() -> int:
         "env_stale_max_days": ENV_STALE_MAX_DAYS,
         "live_geom": LIVE_GEOM_LABEL,
         "exit_rule": "tp1_full",
+        "strategy_id": CONTRACT["strategy_id"],
+        "contract_hash": CONTRACT_HASH,
+        "position_mode": CONTRACT["position_mode"],
+        "orders_source": _src,
     }
     fp = _input_fingerprint(date, knobs)
     p = REPORT_DIR / f"playbook_{date}.json"
@@ -1684,6 +1821,13 @@ def main() -> int:
     delivered_at = (_prev.get("first_written_at")
                     or datetime.now().isoformat(timespec="seconds"))
     out = {"date": date, "capital": args.capital, "gate": gate, "orders": orders,
+           "orders_source": _src,
+           # ★ 2026-11-14：生产契约（机器可读，报告/健康/复盘共用）
+           "strategy_id": CONTRACT["strategy_id"],
+           "contract_hash": CONTRACT_HASH,
+           "production_contract": CONTRACT,
+           # ★ 2026-11-14：数据未就绪标志（来自 config.settings.DATA_PENDING_DATE）
+           "data_pending_date": _pending,
            # ★ 预算对齐层（2026-10-01）：单独成块，不改 orders.rows，
            #   故不影响回测口径与实盘结算（settle_playbook 只读 orders.rows 的价位字段）。
            "budget": compute_budget(gate, orders, args.capital),

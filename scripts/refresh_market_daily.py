@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""增量刷新全市场日线缓存（marketx），只补最近缺失的交易日。
+
+产出：data/backtest/cache/marketx_<原起点>_<新终点>.pkl（与 extend_history 同结构）
+用法：python scripts/refresh_market_daily.py [--days 5]
+"""
+from __future__ import annotations
+import argparse, pickle, sys, time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+CACHE = ROOT / "data" / "backtest" / "cache"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--days", type=int, default=10, help="最多补多少个自然日")
+    a = ap.parse_args()
+    files = sorted(CACHE.glob("marketx_20220104_*.pkl"))
+    if not files:
+        print("找不到 marketx 缓存", file=sys.stderr)
+        return 2
+    src = files[-1]
+    start_s, end_s = src.stem.split("_")[1], src.stem.split("_")[2]
+    mkt = {str(k): v for k, v in pickle.loads(src.read_bytes()).items()}
+    from scripts.backtest_ab_tx import _pro
+    pro = _pro()
+    today = datetime.now().strftime("%Y%m%d")
+    cal = pro.trade_cal(exchange="SSE", start_date=end_s, end_date=today)
+    opens = sorted(str(r["cal_date"]) for _, r in cal.iterrows() if int(r["is_open"]) == 1)
+    # 只补「已完成」的交易日：收盘后（16:00 起）当天也算完成，否则跳过当天
+    from datetime import datetime as _dt
+    _incl_today = _dt.now().hour >= 16
+    missing = [d for d in opens if end_s < d and (d <= today if _incl_today else d < today)]
+    if not missing:
+        print(f"[market] 已是最新（{end_s}），无需刷新")
+        return 0
+    print(f"[market] 补 {len(missing)} 天：{missing[0]}..{missing[-1]}", flush=True)
+    added = 0
+    for d in missing:
+        try:
+            dl = pro.daily(trade_date=d)
+            bs = pro.daily_basic(trade_date=d, fields="ts_code,turnover_rate,circ_mv")
+            time.sleep(0.12)
+        except Exception as e:  # noqa: BLE001
+            print(f"  {d} 失败 {type(e).__name__}", flush=True)
+            continue
+        if dl is None or not len(dl):
+            continue
+        row = {}
+        for _, r in dl.iterrows():
+            row[str(r["ts_code"])] = {
+                "open": float(r["open"]), "high": float(r["high"]), "low": float(r["low"]),
+                "close": float(r["close"]), "pre_close": float(r["pre_close"]),
+                "pct_chg": float(r["pct_chg"]), "amount": float(r["amount"]),
+                "vol": float(r["vol"]),
+            }
+        if bs is not None and len(bs):
+            for _, r in bs.iterrows():
+                c = str(r["ts_code"])
+                if c in row:
+                    row[c]["turnover_rate"] = float(r.get("turnover_rate") or 0)
+                    row[c]["circ_mv"] = float(r.get("circ_mv") or 0)
+        mkt[d] = row
+        added += 1
+    if not added:
+        print("[market] 没有新增成功", file=sys.stderr)
+        return 3
+    new_end = max(mkt)
+    out = CACHE / f"marketx_{start_s}_{new_end}.pkl"
+    out.write_bytes(pickle.dumps(mkt))
+    print(f"[market] +{added} 天 → {out.name}（{len(mkt)} 天）", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

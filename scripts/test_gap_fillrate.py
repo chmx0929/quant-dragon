@@ -112,7 +112,7 @@ def main() -> int:
             (fill if op <= bh else miss).append(ret)
     if miss and fill:
         import statistics as st
-        print(f"\n【没买到的票 vs 买到的票 · 按开盘价硬买持有 20 日】")
+        print("\n【没买到的票 vs 买到的票 · 按开盘价硬买持有 20 日】")
         print(f"  开盘 ≤ 买区（成交）  {len(fill):5d} 笔 · 均 {st.fmean(fill)*100:+.2f}% · 胜率 {sum(1 for x in fill if x>0)/len(fill)*100:.1f}%")
         print(f"  开盘 > 买区（没买到）{len(miss):5d} 笔 · 均 {st.fmean(miss)*100:+.2f}% · 胜率 {sum(1 for x in miss if x>0)/len(miss)*100:.1f}%")
         print(f"  差值 {(st.fmean(miss)-st.fmean(fill))*100:+.2f}pp（正=没买到的更好，说明缺席有代价）")

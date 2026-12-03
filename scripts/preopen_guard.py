@@ -26,7 +26,6 @@ WorkBuddy 的 `LocalAutomationScheduler` 对**日频**自动化做错峰抖动�
 """
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 from datetime import datetime

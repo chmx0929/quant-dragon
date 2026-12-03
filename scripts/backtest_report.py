@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import statistics
 import sys
 from collections import defaultdict
@@ -24,6 +23,7 @@ sys.path.insert(0, str(ROOT))
 
 import scripts.backtest_plan_portfolio as B
 import scripts.excess_model as EM
+from config.strategy import EXEC_EXIT_MODE, EXEC_STOP_PCT, RANGE_SKIP_BUY
 from quant.backtest.short_horizon import ShortConfig, simulate
 
 FOLDS = [("2025H1", "20241231", "20250101", "20250630"),
@@ -31,7 +31,7 @@ FOLDS = [("2025H1", "20241231", "20250101", "20250630"),
          ("2026", "20251231", "20260101", "20261231")]
 
 
-def load_panel(start=None, end=None, aux=None):
+def load_panel(start=None, end=None, aux=None, horizons=None):
     end, _ = B.resolve_trade_date(end)
     if not start:
         caches = sorted(B.CACHE_DIR.glob("marketx_*.pkl"), key=lambda f: f.stem.split("_")[1])
@@ -50,7 +50,8 @@ def load_panel(start=None, end=None, aux=None):
                           end_date=days[-1]).sort_values("trade_date")
     idxmap = {str(r["trade_date"]): r for _, r in idx.iterrows()}
     regime = B.TX.market_regime(pro, days)
-    rows = EM._build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, aux=aux)
+    rows = EM._build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, aux=aux,
+                          horizons=horizons)
     return days, mkt, idxmap, rows
 
 
@@ -133,10 +134,12 @@ def period_returns(curve, dates):
             {k: round(v, 2) for k, v in monthly.items()})
 
 
-def run_scheme(name, rows, days, mkt, keys, scores=None, baseline=False, skip_range=True):
+def run_scheme(name, rows, days, mkt, keys, scores=None, baseline=False, skip_range=RANGE_SKIP_BUY):
     sig = EM._signals(rows, keys, scores, baseline=baseline, skip_range=skip_range)
     out = simulate(days, mkt, sig, ShortConfig(hold_days=3, capital=1_000_000,
-                                               max_positions=3))
+                                               max_positions=3,
+                                               stop_pct=EXEC_STOP_PCT,
+                                               exit_mode=EXEC_EXIT_MODE))
     lo = min(keys); hi = max(keys)
     curve = out["equity_curve"][lo:hi + 1]
     dates = days[lo:hi + 1]
@@ -371,7 +374,7 @@ def main() -> int:
         json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     html = ROOT / "reports" / f"backtest-report-{ts}.html"
     render_html({"ridge": ridge, "c_all3": call, "by_fold": by_fold}, bench, html)
-    print(f"结果 → artifacts/backtest_report.json")
+    print("结果 → artifacts/backtest_report.json")
     print(f"报告 → {html.relative_to(ROOT)}")
     print(f"\nRidge: 累计 {ridge['total']:+.2f}% | MDD {ridge['mdd']:.2f}%/{ridge['mdd_days']}天 "
           f"| 胜率 {ridge['win']:.1f}% | 盈亏比 {ridge['payoff']:.2f} | {ridge['n']} 笔")

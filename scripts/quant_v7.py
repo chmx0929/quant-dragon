@@ -1,0 +1,874 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""v7 自上而下选股 · 每日运营入口（唯一）。
+
+替代已下线的 `scripts/quant_system.py`（LGBM + 题材低吸）。选股规则仍是
+`scripts/pick_v7.py`（大盘 → 行业 ETF / 概念 → 个股），卖点判定是 `scripts/exit_v7.py`，
+本脚本只负责「运营壳」：数据新鲜度 → 增量刷新 → 选股 → 卖点 → 推送 → 留痕，不复制任何业务逻辑。
+
+子命令
+------
+  run [--date YYYYMMDD] [--no-push] [--types B] [--no-refresh] [--allow-stale]
+      （`--types` 默认取 `config.TYPES=B`；A 缩量贴线已证伪，不再支持）
+      完整每日流程：数据守卫 → 刷新日线/ETF/概念 → pick_v7（同时产出漏斗）→
+      exit_v7（持仓卖点）→ 推送（**含漏斗段**）→ 留痕
+  push [--date YYYYMMDD]
+      复用已生成产物，只重新推送（同样带卖点段 + 漏斗段）
+  doctor
+      环境与数据自检（行情/ETF/概念最新日、pick_v7 可执行性与参数一致性、推送配置）
+  schedule
+      打印定时任务说明（WorkBuddy 自动化 ID 与命令）
+
+产物（与旧系统同名同义，便于守护与复盘复用）
+--------------------------------------------
+  data/live/v7/pick_<as_of>_<HHMM>.json 当日选股快照（含 system=v7；与旧链路目录隔离）
+  data/live/daily_<run_date>.json      当日档案（as_of / pick_file / 计数；守护判据）
+  reports/pick_v7.json                 pick_v7 原生输出
+  reports/exit_v7.json                 持仓卖点判定（exit_v7 原生输出）
+  reports/v7_funnel_<as_of>.json       ★ 逐层漏斗（**每天必产出**，0 候选也有；同日覆盖）
+  reports/push/daily_<as_of>.md|.json  推送留痕（quant.notify.send_report）；**卖点段排在「今日新增」之前**，
+                                       漏斗段排在「今日新增/备选」之后、「数据口径」之前
+  logs/quant_v7.jsonl                  运行留痕（每次 run/push 一行，含 funnel_mode）
+
+退出码
+------
+  0 正常；1 运行失败（选股/推送异常）；2 参数错误；3 数据未就绪（已 fail-closed）；
+  4 回看窗口不足 252 个交易日（不出假信号）；5 市值面板缺失（不伪装成「今日 0 候选」）
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import pickle
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from config import v7 as V7  # noqa: E402  参数单一事实源
+
+PY = sys.executable
+LIVE = ROOT / "data" / "live"
+PUSH_DIR = ROOT / "reports" / "push"
+CACHE_DIR = ROOT / "data" / "backtest" / "cache"
+LIVE_CACHE = CACHE_DIR / "marketx_live.pkl"
+ETF_PKL = ROOT / "data" / "etf" / "industry_etf.pkl"
+CONCEPT_PKL = ROOT / "data" / "ths" / "concept_daily.pkl"
+LOG_PATH = ROOT / "logs" / "quant_v7.jsonl"
+LOCK = ROOT / "artifacts" / ".v7_run.lock"
+POS_FILE = LIVE / "v7_positions.json"
+EXIT_OUT = ROOT / "reports" / "exit_v7.json"
+FUNNEL_DIR = ROOT / "reports"          # 漏斗产物：reports/v7_funnel_<as_of>.json
+RISK_LINE = "风险提示：以上内容仅供研究参考，不构成投资建议。市场有风险，投资需谨慎。"
+CHILD_ENV = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
+
+
+def funnel_path(as_of: str) -> Path:
+    """当日漏斗产物路径（同日重跑覆盖，与 exit_v7.json 同级同类）。
+
+    ★ 2026-12-02 晚：漏斗改为**每天必产出**，无论候选是不是 0 只。
+      文件名带 as_of 而不是 HHMM —— 推送里要引用它，稳定名比时间戳好用；
+      每次 run 覆盖，永远代表「本基准日最新一次」的漏斗。
+    """
+    return FUNNEL_DIR / f"v7_funnel_{as_of}.json"
+
+
+# ---------------------------------------------------------------- 基础设施
+
+
+def log_event(kind: str, payload: dict) -> None:
+    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    rec = {"ts": datetime.now().isoformat(timespec="seconds"), "kind": kind, **payload}
+    with LOG_PATH.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+def _pro():
+    from datahub.rate_limit import get_pro
+    return get_pro()
+
+
+def expected_day(now: datetime | None = None) -> str:
+    """最近一个已完成交易日（盘前 = T-1；盘后数据未就绪自动回退）。"""
+    from config.settings import latest_trade_date
+    d = latest_trade_date(now=now)
+    if not d:
+        raise RuntimeError("交易日历不可用，无法确定基准日；拒绝用旧日期静默出信号")
+    return str(d)
+
+
+def _trade_days(pro, start: str, end: str) -> list[str]:
+    cal = pro.trade_cal(exchange="SSE", start_date=start, end_date=end)
+    return sorted(str(r["cal_date"]) for _, r in cal.iterrows() if int(r["is_open"]) == 1)
+
+
+def _latest_marketx() -> Path | None:
+    files = sorted(CACHE_DIR.glob("marketx_20220104_*.pkl"))
+    return files[-1] if files else None
+
+
+def _pkl_latest_date(path: Path) -> str:
+    """取 ETF/概念 pkl 里所有序列的最大日期；文件缺失返回空串。"""
+    if not path.exists():
+        return ""
+    try:
+        data = pickle.loads(path.read_bytes())
+    except Exception:  # noqa: BLE001
+        return ""
+    best = ""
+    for v in data.values():
+        dates = v.get("dates") or []
+        if dates:
+            best = max(best, max(str(x) for x in dates))
+    return best
+
+
+# ---------------------------------------------------------------- 数据刷新
+
+
+def refresh_marketx(target: str, log) -> tuple[Path, dict]:
+    """把全市场日线增量补到 target，写固定路径 marketx_live.pkl（不每日新增快照）。"""
+    base = LIVE_CACHE if LIVE_CACHE.exists() else _latest_marketx()
+    if base is None:
+        raise RuntimeError("没有可用的 marketx 行情缓存；先运行 scripts/extend_history.py 建库")
+    mkt = {str(k): v for k, v in pickle.loads(base.read_bytes()).items()}
+    have = max(mkt)
+    if have >= target:
+        return base, mkt
+    pro = _pro()
+    need = [d for d in _trade_days(pro, have, target) if d > have]
+    if not need:
+        return base, mkt
+    log(f"[data] 日线缺口 {len(need)} 天：{need[0]}~{need[-1]}")
+    for i, d in enumerate(need, 1):
+        try:
+            dl = pro.daily(trade_date=d)
+            bs = pro.daily_basic(trade_date=d, fields="ts_code,turnover_rate,circ_mv")
+        except Exception as e:  # noqa: BLE001
+            log(f"[data] {d} 拉取失败 {type(e).__name__}: {str(e)[:80]}")
+            continue
+        if not len(dl):
+            log(f"[data] {d} 无行情（非交易日或尚未发布）")
+            continue
+        tor, cmv = {}, {}
+        if len(bs):
+            tor = {str(r["ts_code"]): float(r.get("turnover_rate") or 0) for _, r in bs.iterrows()}
+            cmv = {str(r["ts_code"]): float(r.get("circ_mv") or 0) for _, r in bs.iterrows()}
+        m = {}
+        for _, r in dl.iterrows():
+            c = str(r["ts_code"])
+            m[c] = {
+                "open": float(r["open"]), "high": float(r["high"]),
+                "low": float(r["low"]), "close": float(r["close"]),
+                "pre_close": float(r.get("pre_close") or 0),
+                "pct_chg": float(r.get("pct_chg") or 0),
+                "amount": float(r.get("amount") or 0),
+                "turnover_rate": tor.get(c, 0.0),
+                "circ_mv": cmv.get(c, 0.0),
+            }
+        mkt[d] = m
+        log(f"[data] 日线 {i}/{len(need)} {d}（{len(m)} 只）")
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = LIVE_CACHE.with_suffix(".pkl.tmp")
+    tmp.write_bytes(pickle.dumps(mkt))
+    os.replace(tmp, LIVE_CACHE)
+    log(f"[data] → {LIVE_CACHE.relative_to(ROOT)}（{len(mkt)} 天，最新 {max(mkt)}）")
+    return LIVE_CACHE, mkt
+
+
+def _run_fetch(script: str, timeout: int, log) -> int:
+    t0 = time.time()
+    try:
+        r = subprocess.run([PY, str(ROOT / "scripts" / script)], cwd=ROOT, env=CHILD_ENV,
+                           capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=timeout)
+    except subprocess.TimeoutExpired:
+        log(f"[data] {script} 超时 {timeout}s")
+        return 1
+    tail = ((r.stdout or "")[-400:] + (r.stderr or "")[-400:]).strip().replace("\n", " | ")
+    log(f"[data] {script} rc={r.returncode} {time.time()-t0:.0f}s {tail[-300:]}")
+    return r.returncode
+
+
+def ensure_aux_data(target: str, log, allow_stale: bool) -> dict:
+    """ETF / 概念日线必须覆盖 target；不覆盖则刷新，仍不覆盖则 fail-closed。"""
+    etf_d = _pkl_latest_date(ETF_PKL)
+    if etf_d < target:
+        log(f"[data] 行业 ETF 最新 {etf_d or '缺失'} < 基准日 {target} ⇒ 刷新")
+        _run_fetch("fetch_industry_etf.py", 1200, log)
+        etf_d = _pkl_latest_date(ETF_PKL)
+    con_d = _pkl_latest_date(CONCEPT_PKL)
+    if con_d < target:
+        log(f"[data] 概念指数最新 {con_d or '缺失'} < 基准日 {target} ⇒ 刷新")
+        _run_fetch("fetch_ths_concepts.py", 900, log)
+        con_d = _pkl_latest_date(CONCEPT_PKL)
+    ok = etf_d >= target and con_d >= target
+    if not ok and not allow_stale:
+        raise RuntimeError(
+            f"板块层数据未就绪：行业ETF {etf_d or '缺失'} / 概念 {con_d or '缺失'}，"
+            f"基准日 {target}；拒绝用旧数据出信号（如需强跑加 --allow-stale，产物会标注）")
+    return {"etf": etf_d, "concept": con_d, "ok": ok}
+
+
+# ---------------------------------------------------------------- 选股
+
+
+def run_pick(cache: Path, types: str, date: str, log,
+             timeout: int = 600, funnel_out: Path | None = None) -> tuple[int, dict | None, str]:
+    cmd = [PY, str(ROOT / "scripts" / "pick_v7.py"), "--types", types, "--cache", str(cache)]
+    if date:
+        cmd += ["--date", date]
+    # ★ 漏斗是诊断开关，**不参与选股判定**（带/不带输出 JSON 逐字节相同，selftest 有锁）。
+    #   定时任务固定带上，保证「无论有没有选出票，当天都有漏斗可看」。
+    if funnel_out is not None:
+        cmd += ["--funnel-out", str(funnel_out)]
+    try:
+        r = subprocess.run(cmd, cwd=ROOT, env=CHILD_ENV, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return 1, None, f"pick_v7 超时 {timeout}s"
+    txt = (r.stdout or "").strip()
+    start = txt.find("{")
+    rec = None
+    if start >= 0:
+        try:
+            rec, _ = json.JSONDecoder().raw_decode(txt[start:])
+        except ValueError as e:
+            log(f"[pick] 输出解析失败：{e}")
+    return r.returncode, rec, (r.stderr or "")[-800:]
+
+
+def _load_funnel(path: Path, log) -> dict | None:
+    """读取漏斗产物。
+
+    漏斗是**诊断件**，缺失不应让当天选股失败（选股结果本身已经在 rec 里）；
+    但必须留痕并让推送显式说明「未生成」，不能静默当成「没有漏斗这回事」。
+    """
+    if not path.exists():
+        log(f"[漏斗] ⚠ 未生成 {path.relative_to(ROOT)}（推送将标注「未生成」）")
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception as e:  # noqa: BLE001
+        log(f"[漏斗] ⚠ 解析失败 {path.name}：{type(e).__name__}: {e}")
+        return None
+
+
+def _pickable(rec: dict) -> list[dict]:
+    """按回测口径筛可执行候选：自板块低点涨幅 >= 0（v9 同规则）。
+
+    ★ 2026-12-01 审计后：这条过滤已**下沉到策略层** `pick_v7.py`（源码里有 `if gain < 0: continue`）。
+      本函数保留为**双保险 / 断言**，不再承担唯一实现：
+      - 若 pick_v7 被改坏（过滤被删），这里仍能挡住 gain<0 的票进推送；
+      - 反过来若两者不一致（本层删了），`selftest._v7_entry_checks` 会 FAIL。
+      判据：`_pickable` 的输出必须等于 `rec["candidates"]`（策略层已过滤时不产生任何差异）。
+
+    ★ 禁止在这里重排：`pick_v7` 已按 `config.V7.RANK`（默认行业 5 日强度）排好，
+      运营壳再按 gain 重排会覆盖策略排序 —— 2026-12-01 实测把 top1 从恒铭达
+      换成了北方华创（半导体 5 日 −1.56%，最弱行业），与回测口径直接冲突。
+    """
+    return [c for c in (rec.get("candidates") or [])
+            if float(c.get("gain_since_low") or -9) >= 0]
+
+
+# ---------------------------------------------------------------- 产物与推送
+
+
+def write_artifacts(rec: dict, ctx: dict, run_date: str, now: datetime,
+                    funnel: dict | None = None, funnel_file: str | None = None) -> dict:
+    # ★ v7 快照单独放 data/live/v7/：旧链路同名模式 data/live/pick_*.json 会被
+    #   旧工具（smoke / 插件 / 复盘）按「最新文件」误读，1.9KB 的 v7 结构会让它们崩。
+    #   守护判据仍用 data/live/daily_<run_date>.json（本函数同时写入）。
+    snap_dir = LIVE / "v7"
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    stamp = now.strftime("%H%M")
+    # ★ 2026-12-02 晚：漏斗信息一并进档案，守护任务可以用**程序判据**
+    #   （funnel_file 存在 且 funnel_mode 非空）而不只是「文件在不在」。
+    _fn_meta = {
+        "funnel_file": funnel_file,
+        "funnel_mode": (funnel or {}).get("mode"),
+        "funnel_universe": (funnel or {}).get("universe"),
+        "funnel_stages": len((funnel or {}).get("stages") or []),
+        "funnel_survivors": len((funnel or {}).get("survivors") or []),
+    }
+    payload = {
+        "system": "v7",
+        "version": "v7_topdown",
+        "generated_at": now.isoformat(timespec="seconds"),
+        "run_date": run_date,
+        **_fn_meta,
+        **rec,
+        "params": V7.as_backtest_args(),
+        "context": ctx,
+    }
+    snap = snap_dir / f"pick_{rec['date']}_{stamp}.json"
+    snap.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+    daily = {
+        "system": "v7", "run_date": run_date, "as_of": rec["date"],
+        "pick_file": str(snap.relative_to(ROOT)),
+        "n_candidates": rec.get("n_candidates"),
+        "n_pickable": len(_pickable(rec)),
+        "n_recommend": len(_pickable(rec)[:1]) if _pickable(rec) else 0,
+        "market": rec.get("market"), "sectors_bull": rec.get("sectors_bull"),
+        **_fn_meta,
+        "params": V7.as_backtest_args(),
+        "context": ctx,
+    }
+    (LIVE / f"daily_{run_date}.json").write_text(
+        json.dumps(daily, ensure_ascii=False, indent=1), encoding="utf-8")
+    return {"snapshot": str(snap.relative_to(ROOT)), "daily": str((LIVE / f"daily_{run_date}.json").relative_to(ROOT))}
+
+
+def record_paper(rec: dict, ctx: dict, run_date: str) -> Path:
+    """信号台账（幂等：同一基准日覆盖，不重复追加）。口径与推送完全一致（B 类 + 涨幅>=0）。"""
+    path = LIVE / "paper_v7.json"
+    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"records": []}
+    rows = _pickable(rec)[:10]
+    entry = {
+        "date": rec["date"], "market": rec.get("market"),
+        "sectors_bull": rec.get("sectors_bull"),
+        "candidates": rows, "n_candidates": len(rows),
+        "system": "v7", "run_date": run_date,
+        "data_dates": ctx.get("data_dates") or {},
+        "recorded_at": datetime.now().isoformat(timespec="seconds"),
+    }
+    recs = [x for x in data.get("records", []) if str(x.get("date")) != str(rec["date"])]
+    recs.append(entry)
+    recs.sort(key=lambda x: str(x.get("date")))
+    data["records"] = recs
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    return path
+
+
+def _stop_desc() -> str:
+    """止损描述跟随 config：0 = 不设（实测止损降收益且升回撤）。"""
+    if V7.EXEC_STOP_LOSS <= 0:
+        return "不设固定止损，按 v7 卖点退出"
+    return f"单笔止损 −{V7.EXEC_STOP_LOSS:.0f}%（按买入价）"
+
+
+def run_exit_check(cache: Path, target: str, log) -> dict | None:
+    """判定持仓卖点（规则与回测 topdown_v9 完全一致）。
+
+    2026-12-01 之前 v7 只有买入没有卖出：持仓卖点靠人记，回测却假设「一定按
+    规则卖出」。这里把回测的 6 条卖点接到实盘，失败不阻断选股（卖出判定失败
+    不应该让「今天买什么」也一起丢失），但会显式记录。
+    """
+    if not POS_FILE.exists():
+        log("[exit] 无持仓文件 → 跳过卖点判定")
+        return None
+    try:
+        from scripts.exit_v7 import judge
+        pos = (json.loads(POS_FILE.read_text(encoding="utf-8")) or {}).get("positions") or []
+        if not pos:
+            log("[exit] 持仓为空 → 无卖点")
+            return None
+        res = judge(target, pos, cache)
+        if res.get("error"):
+            log(f"[exit] ⚠ 判定失败：{res['error']}")
+            return None
+        EXIT_OUT.parent.mkdir(parents=True, exist_ok=True)
+        EXIT_OUT.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+        log(f"[exit] 持仓 {len(pos)} 只，触发卖点 {res['n_sell']} 只 → {EXIT_OUT.name}")
+        return res
+    except Exception as e:  # noqa: BLE001
+        log(f"[exit] ⚠ 卖点判定异常（{type(e).__name__}: {e}），不影响选股")
+        return None
+
+
+def _pos_desc() -> str:
+    """仓位描述跟随 config，避免「1 仓」了文案还写「每只 1/3」。"""
+    if V7.MAX_POS <= 1:
+        return "单只满仓"
+    return f"单只 1/{V7.MAX_POS} 仓"
+
+
+def render_funnel(fn: dict | None) -> list[str]:
+    """把漏斗产物渲染成推送用 markdown 段。
+
+    ★ 2026-12-02 晚新增：**无论有没有选出股票都要展示**（用户要求）。
+      所以这里没有「0 候选就不显示」的分支 —— 0 候选时漏斗恰恰最有价值，
+      它回答的是「为什么是 0」。
+
+    不用 markdown 表格：现有推送留痕全是「标题 + 列表」，表格在部分 IM 端不渲染。
+    """
+    if not fn:
+        return ["", "## 漏斗（逐层通过）",
+                "", "> 本次未生成漏斗产物（pick_v7 未返回或 --funnel-out 写入失败）。"]
+    U = int(fn.get("universe") or 0)
+    mode = fn.get("mode") or "full"
+    stages = fn.get("stages") or []
+    surv = len(fn.get("survivors") or [])
+
+    if mode == "gate_blocked":
+        out = ["", "## 漏斗（大盘闸门未通过 → 未进入逐票筛选）"]
+        bad = [g for g in (fn.get("gates") or []) if not g.get("pass")]
+        for g in bad:
+            out.append(f"- ✗ **{g.get('label') or g.get('key')}** 未达标"
+                       f"（实际 {g.get('value')}，门槛 {g.get('threshold')}）→ 当日直接空仓")
+        if not bad:
+            out.append("- ✗ 市场级闸门未通过 → 当日直接空仓")
+        for s in stages:
+            out.append(f"- {s['stage']} {s['label']}：{s['enter']} → **{s['passed']}**"
+                       f"（剔除 {s['cut']}）")
+        out.append(f"- **未评估 {fn.get('unevaluated', 0)} 只**：策略层在闸门处整段跳过，"
+                   f"没有做个股筛选 —— 这是「没评估」，不是「评估后淘汰」。")
+        return out
+
+    out = ["", f"## 漏斗（全库 {U} → 候选 {surv}）"]
+    if not stages:
+        out.append("- 无逐层记录（全库当日无有效行情？）")
+        return out
+    # 找通过率最低的一层（进入 ≥50 只才算，否则小样本通过率没意义）
+    cand = [s for s in stages if int(s.get("enter") or 0) >= 50]
+    worst = min(cand, key=lambda s: float(s.get("pass_rate") or 0)) if cand else None
+    for s in stages:
+        mark = " ⚠" if (worst is not None and s["stage"] == worst["stage"]) else ""
+        out.append(f"- **{s['stage']}** {s['label']}：{s['enter']} → **{s['passed']}**"
+                   f"（剔除 {s['cut']}，通过 {float(s.get('pass_rate') or 0):.1f}%）{mark}")
+    out.append(f"- **最终通过 {surv} 只**（全库 {surv / U * 100:.2f}%）" if U
+               else f"- **最终通过 {surv} 只**")
+    if worst is not None:
+        out.append(f"> ⚠ 通过率最低：**{worst['stage']} {worst['label']}** —— "
+                   f"{worst['enter']} 只只过 {worst['passed']} 只"
+                   f"（{float(worst.get('pass_rate') or 0):.1f}%）。"
+                   f"0 候选时这里是主因，不是某条参数设得太严。")
+    return out
+
+
+def build_push(rec: dict, ctx: dict, run_date: str, max_show: int = 3,
+               exit_res: dict | None = None, funnel: dict | None = None) -> tuple[str, dict]:
+    rows = _pickable(rec)
+    top = rows[:1]
+    watch = rows[1:max_show]
+    date = rec["date"]
+    lines = [
+        f"基准日：**{date}**（{date[:4]}-{date[4:6]}-{date[6:]} 收盘口径，信号用于下一个交易日）"
+        f"｜运行日：{run_date}",
+        f"市场状态：**{rec.get('market')}**｜多头板块：{rec.get('sectors_bull')} 个",
+    ]
+    # ★ 持仓卖点优先展示：先决定「手上的怎么办」，再谈「要不要买新的」
+    if exit_res:
+        lines += ["", "## ⚠ 持仓卖点（与回测同规则）"]
+        mk = exit_res.get("market") or {}
+        if mk.get("ok") is False:
+            lines.append(f"- **大盘已跌破 MA7**（上证 {mk.get('close')} ≤ MA7 {mk.get('ma7')}）"
+                         f"→ 按规则**全部清仓**")
+        elif mk.get("ok") is None:
+            lines.append(f"- 大盘判定不可用：{mk.get('error') or '—'}（个股/板块卖点仍有效）")
+        else:
+            lines.append(f"- 大盘 MA7 之上（上证 {mk.get('close')} > MA7 {mk.get('ma7')}），可继续持有")
+        for p in exit_res.get("positions") or []:
+            tag = {"sell": "★ 卖出", "hold": "继续持有", "nodata": "无行情"}.get(p["action"], p["action"])
+            pnl = f"{p['pnl_pct']:+.2f}%" if p.get("pnl_pct") is not None else "—"
+            lines.append(f"- **{p['name']}（{p['code']}，{p['sector']}）→ {tag}**"
+                         f"｜浮盈 {pnl}｜收 {p.get('close')} / MA7 {p.get('ma7')}")
+            for r in p.get("reasons") or []:
+                lines.append(f"    - {r}")
+        if exit_res.get("n_sell"):
+            lines.append("- 执行：**次一交易日开盘卖出**（T+1）；卖点不设价格止损，只看规则")
+    lines += [
+        "",
+        f"## ★ 今日新增（按回测口径每日 1 只 · 开盘价买入 · {_pos_desc()}）",
+    ]
+    if not top:
+        lines += ["", "**今日无符合条件标的 → 空仓 / 不新增**（0 只是有效信号，不是漏报）。"]
+    else:
+        for k, c in enumerate(top, 1):
+            nm = c.get("name") or ""
+            head = f"{nm}（{c['code']}，{c['sector']}）" if nm else f"{c['code']}（{c['sector']}）"
+            extra = []
+            if c.get("sector_etf"):
+                extra.append(f"板块 ETF：{c['sector_etf']}")
+            if c.get("concepts"):
+                extra.append("概念：" + "、".join(c["concepts"]))
+            lines += [
+                f"**{k}. {head}**｜{c['type']} 类买点",
+                f"- 收盘涨幅 {c['pct']:+.2f}%｜成交额 ¥{float(c['amt_yi']):.2f} 亿"
+                f"｜个股自板块低点日以来 {c['gain_since_low']*100:+.2f}%",
+            ]
+            if extra:
+                lines.append("- " + "｜".join(extra))
+            # ★ 放弃线印成「具体价格」，不再写「涨幅 ≥ 9.5% 则放弃」这种要人自己乘的句子
+            #   （2026-12-01 审计：该规则此前只存在于文案里，无任何代码判定）
+            _ab = c.get("abort_open_above")
+            _sc = c.get("signal_close")
+            if _ab is not None and _sc is not None:
+                _abort_txt = (f"**开盘价 ≥ {float(_ab):.2f} 元则放弃**"
+                              f"（信号日收盘 {float(_sc):.2f} × "
+                              f"{1 + V7.ABORT_OPEN_GAP_PCT/100:.3f}，涨停/接近涨停买不到）")
+            else:
+                _abort_txt = f"开盘涨幅 ≥ +{V7.ABORT_OPEN_GAP_PCT:.1f}% 则放弃，不追高"
+            lines += [
+                f"- 执行：**下一个交易日开盘价买入**；{_abort_txt}",
+                "- 卖出：个股破 MA7 / 放量下跌（量 > 1.3×5 日均量）/ 所属板块连续 2 日走弱 / "
+                "板块单日跌 > 2.5% / 大盘跌破 MA7 全部清仓",
+                f"- 风控：{_stop_desc()}；最多同时持有 {V7.MAX_POS} 只（{_pos_desc()}）",
+            ]
+    if watch:
+        lines += ["", "## 备选（仅供观察，不执行）"]
+        for k, c in enumerate(watch, 2):
+            nm = f"{c['name']}({c['code']})" if c.get("name") else c["code"]
+            lines.append(f"{k}. {nm}｜{c['sector']}｜{c['type']} 类｜涨幅 {c['pct']:+.2f}%"
+                         f"｜成交额 ¥{float(c['amt_yi']):.2f} 亿"
+                         f"｜自板块低点日 {c['gain_since_low']*100:+.2f}%")
+    # ★ 漏斗段：放在「今日新增 / 备选」之后、「数据口径」之前 ——
+    #   读者先看结论（买不买），再看这个结论是怎么筛出来的。0 候选时同样展示。
+    lines += render_funnel(funnel)
+    dd = ctx.get("data_dates") or {}
+    lines += [
+        "",
+        "## 数据口径",
+        f"- 日线：{dd.get('daily') or '—'}（{dd.get('daily_cache') or 'marketx'}，增量刷新）",
+        f"- 行业 ETF：{dd.get('etf') or '—'}（每个行业取成交额最大的纯被动 ETF）",
+        f"- 概念指数：{dd.get('concept') or '—'}（ge50 概念池：成员数 ≥ "
+        f"{V7.CONCEPT_POOL_MIN_MEMBERS}）",
+        f"- 基准日校验：{'✅ 等于最近已完成交易日' if dd.get('aligned') else '⚠ 与最近已完成交易日不一致（见 context）'}",
+        "",
+        RISK_LINE,
+    ]
+    meta = {
+        "system": "v7", "date": date, "run_date": run_date,
+        "n_recommend": len(top), "n_candidates": rec.get("n_candidates"),
+        "n_pickable": len(rows),
+        "n_sell": (exit_res or {}).get("n_sell") if exit_res else None,
+        "exit_checked": bool(exit_res),
+        "market": rec.get("market"), "sectors_bull": rec.get("sectors_bull"),
+        "codes": [c["code"] for c in top], "data_dates": dd,
+        # 漏斗摘要进 meta，便于守护任务/审计脚本判断「当天到底有没有出漏斗」
+        "funnel_mode": (funnel or {}).get("mode"),
+        "funnel_universe": (funnel or {}).get("universe"),
+        "funnel_stages": len((funnel or {}).get("stages") or []),
+    }
+    return "\n".join(lines), meta
+
+
+# ---------------------------------------------------------------- 子命令
+
+
+def param_drift() -> list[str]:
+    """检查 `pick_v7.py` 的 argparse 默认值是否仍与 `config/v7.py` 一致。
+
+    这是防「有人在脚本里另写一份默认值」的断言：2026-12-01 曾因此出现
+    实盘 AB / 回测 B / 文档 +329.2% 三套口径并存。任何一处漂移都 fail-closed。
+    """
+    import ast
+
+    def _val(node: ast.AST):
+        """支持三种默认值：字面量 / `V7.XXX` 引用 / 其它表达式（视为漂移）。"""
+        if isinstance(node, ast.Constant):
+            return node.value
+        if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+                and node.value.id == "V7"):
+            return getattr(V7, node.attr, "<config 缺该字段>")
+        return "<表达式，无法静态核对>"
+
+    src = (ROOT / "scripts" / "pick_v7.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    found: dict[str, object] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "add_argument":
+            if node.args and isinstance(node.args[0], ast.Constant):
+                key = str(node.args[0].value)
+                if not key.startswith("--"):
+                    continue
+                for kw in node.keywords:
+                    if kw.arg == "default":
+                        found[key] = _val(kw.value)
+    expected = {
+        "--types": V7.TYPES, "--pct-b": V7.PCT_B, "--pct-max": V7.PCT_MAX,
+        "--vol-b": V7.VOL_B, "--entry-ma28": V7.ENTRY_MA28,
+        "--align-mode": V7.ALIGN_MODE, "--concept-mode": V7.CONCEPT_MODE,
+        "--rank": V7.RANK, "--sector-rank": V7.SECTOR_RANK,
+        "--top-sector": V7.TOP_SECTOR, "--min-sec-ret5": V7.MIN_SEC_RET5,
+        "--max-pos": V7.MAX_POS, "--max-per-sec": V7.MAX_PER_SEC,
+        "--max-mv": V7.MAX_MV_YI, "--min-amt": V7.MIN_AMT,
+        # ★ 2026-12-02 补：这三个此前只有 argparse 默认值、config 里没有字段，
+        #   本函数比对不到 ⇒ 命令行改一下零报警。现已归位到 config/v7.py。
+        "--market-amt-min-yi": V7.MARKET_AMT_MIN_YI,
+        "--market-ma": V7.MARKET_MA,
+        "--min-list-days": V7.MIN_LIST_DAYS,
+    }
+    drift = []
+    for k, v in expected.items():
+        if k not in found:
+            drift.append(f"{k}: 代码里找不到默认值（config={v!r}）")
+        elif found[k] != v:
+            drift.append(f"{k}: 代码={found[k]!r} ≠ config={v!r}")
+    return drift
+
+
+def cmd_doctor() -> int:
+    print("== v7 运营入口自检 ==", flush=True)
+    ok = True
+    try:
+        target = expected_day()
+        print(f"[基准日] {target}（最近已完成交易日）", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"[基准日] ✗ {e}", flush=True)
+        return 2
+    base = LIVE_CACHE if LIVE_CACHE.exists() else _latest_marketx()
+    if base is None:
+        print("[行情] ✗ 无 marketx 缓存", flush=True)
+        ok = False
+    else:
+        mkt = pickle.loads(base.read_bytes())
+        latest = max(mkt)
+        print(f"[行情] {base.name} 最新 {latest} {'✓' if latest >= target else '✗ 落后'}", flush=True)
+        ok = ok and latest >= target
+    etf = _pkl_latest_date(ETF_PKL)
+    con = _pkl_latest_date(CONCEPT_PKL)
+    print(f"[ETF] {etf or '缺失'} {'✓' if etf >= target else '✗ 落后'}", flush=True)
+    print(f"[概念] {con or '缺失'} {'✓' if con >= target else '✗ 落后'}", flush=True)
+    ok = ok and etf >= target and con >= target
+    print(f"[脚本] pick_v7.py {'✓' if (ROOT/'scripts/pick_v7.py').exists() else '✗'}", flush=True)
+    drift = param_drift()
+    if drift:
+        print("[参数] ✗ 代码默认值与 config/v7.py 不一致：", flush=True)
+        for d in drift:
+            print(f"       - {d}", flush=True)
+        ok = False
+    else:
+        print(f"[参数] ✓ 代码默认值与 config 一致（types={V7.TYPES} pct_b={V7.PCT_B} "
+              f"vol_b={V7.VOL_B} entry_ma28={V7.ENTRY_MA28} align={V7.ALIGN_MODE} "
+              f"rank={V7.RANK}/{V7.SECTOR_RANK} max_pos={V7.MAX_POS}）", flush=True)
+    print(f"[参数] 回测命令：{V7.as_command('marketx_live.pkl', 'reports/v7_review_data.json', target)}",
+          flush=True)
+    try:
+        from quant.notify import load_config
+        cfg = load_config()
+        print(f"[推送] channels={cfg.get('notify', {}).get('channels')}", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"[推送] ✗ {e}", flush=True)
+        ok = False
+    print("== 结论：", "可运行" if ok else "存在阻塞项", " ==", flush=True)
+    return 0 if ok else 3
+
+
+def cmd_schedule() -> int:
+    print("WorkBuddy 自动化（定时时间保持不变，仅换入口）：", flush=True)
+    print("  08:05 每工作日  418eaa57  →  scripts/quant_v7.py run", flush=True)
+    print("                     （同时产出 reports/v7_funnel_<as_of>.json，候选 0 只也有）", flush=True)
+    print("  08:25 每工作日  f0d20b40  →  检查 data/live/daily_<今天>.json + reports/push/daily_*.md",
+          flush=True)
+    print("                     + reports/v7_funnel_<最近基准日>.json，缺失才补跑", flush=True)
+    print("  周五 16:00      32a182cd  →  scripts/v7_review.py", flush=True)
+    print(f"  Python：{PY}", flush=True)
+    return 0
+
+
+def _acquire_lock() -> bool:
+    LOCK.parent.mkdir(parents=True, exist_ok=True)
+    if LOCK.exists():
+        try:
+            age = time.time() - LOCK.stat().st_mtime
+            if age < 3600:
+                print(f"[run] ⚠ 已有一轮在跑（锁龄 {age:.0f}s）⇒ 跳过", flush=True)
+                return False
+            LOCK.unlink(missing_ok=True)
+        except OSError as e:
+            print(f"[run] ⚠ 清理陈旧锁失败（按继续处理）：{type(e).__name__}: {e}", flush=True)
+    LOCK.write_text(json.dumps({"pid": os.getpid(), "at": datetime.now().isoformat()}), encoding="utf-8")
+    return True
+
+
+def cmd_run(args) -> int:
+    if not _acquire_lock():
+        return 0
+    t0 = time.time()
+    now = datetime.now()
+    run_date = now.strftime("%Y%m%d")
+    lines: list[str] = []
+
+    def log(msg: str) -> None:
+        print(msg, flush=True)
+        lines.append(msg)
+
+    try:
+        target = args.date or expected_day(now)
+        log(f"[run] 运行日 {run_date} / 基准日 {target}"
+            f"{'（用户指定）' if args.date else '（最近已完成交易日）'}")
+
+        # 1) 数据层
+        if args.date:
+            log("[data] 历史回跑：跳过刷新，使用现有缓存")
+            cache = LIVE_CACHE if LIVE_CACHE.exists() else _latest_marketx()
+            if cache is None:
+                raise RuntimeError("无 marketx 缓存")
+            mkt = pickle.loads(cache.read_bytes())
+        elif args.no_refresh:
+            log("[data] --no-refresh：不刷新，只做新鲜度校验")
+            cache = LIVE_CACHE if LIVE_CACHE.exists() else _latest_marketx()
+            if cache is None:
+                raise RuntimeError("无 marketx 缓存")
+            mkt = pickle.loads(cache.read_bytes())
+        else:
+            cache, mkt = refresh_marketx(target, log)
+        daily_d = max(mkt)
+        if daily_d < target:
+            raise RuntimeError(f"日线最新 {daily_d} 落后于基准日 {target}，拒绝出信号")
+        aux = ensure_aux_data(target, log, allow_stale=args.allow_stale) if not args.date \
+            else {"etf": _pkl_latest_date(ETF_PKL), "concept": _pkl_latest_date(CONCEPT_PKL), "ok": True}
+        ctx = {"data_dates": {"daily": daily_d, "etf": aux["etf"], "concept": aux["concept"],
+                              "target": target, "daily_cache": cache.name,
+                              "aligned": daily_d == target == aux.get("etf") == aux.get("concept")},
+               "allow_stale": bool(args.allow_stale), "picker": "scripts/pick_v7.py"}
+
+        # 2) 选股（★ 同时产出漏斗：无论最终候选几只、甚至大盘闸门拦下，都要有）
+        _fn_p = funnel_path(target)
+        code, rec, err = run_pick(cache, args.types, args.date, log, funnel_out=_fn_p)
+        if code != 0 or rec is None:
+            raise RuntimeError(f"pick_v7 失败 rc={code} {err[-300:]}")
+        log(f"[pick] 基准日 {rec['date']} 市场 {rec['market']} 候选 {rec['n_candidates']} 只")
+        funnel = _load_funnel(_fn_p, log)
+        if funnel:
+            log(f"[漏斗] mode={funnel.get('mode')} 层数={len(funnel.get('stages') or [])} "
+                f"全库={funnel.get('universe')} 未评估={funnel.get('unevaluated')} "
+                f"→ {_fn_p.relative_to(ROOT)}")
+
+        # 2.5) 持仓卖点判定（与回测 topdown_v9 同规则；失败不阻断选股）
+        exit_res = run_exit_check(cache, rec["date"], log)
+
+        # 3) 产物
+        paths = write_artifacts(rec, ctx, run_date, now, funnel=funnel,
+                                funnel_file=(f"reports/{_fn_p.name}" if funnel else None))
+        log(f"[out] 快照 {paths['snapshot']} / 档案 {paths['daily']}")
+
+        # 4) 推送
+        push_summary = None
+        text, meta = build_push(rec, ctx, run_date, exit_res=exit_res, funnel=funnel)
+        if not args.no_push:
+            from quant.notify import load_config, send_report
+            cfg = load_config()
+            subject = f"【量化选股 v7】{rec['date']} 每日推荐（{meta['n_recommend']} 只）"
+            push_summary = send_report(subject, text, cfg, rec["date"], meta=meta)
+            log(f"[push] {push_summary['overall']}（sent={push_summary['n_sent']} "
+                f"failed={push_summary['n_failed']} skipped={push_summary['n_skipped']}）")
+
+        # 5) 台账 + 留痕
+        rec_log = {"date": rec["date"], "run_date": run_date, "exit_code": 0,
+                   "n_candidates": rec.get("n_candidates"), "n_recommend": meta["n_recommend"],
+                   "market": rec.get("market"), "elapsed_sec": round(time.time() - t0, 1),
+                   "pick_file": paths["snapshot"],
+                   "push_overall": (push_summary or {}).get("overall"),
+                   "funnel_file": (f"reports/{_fn_p.name}" if funnel else None),
+                   "funnel_mode": meta.get("funnel_mode"),
+                   "data_dates": ctx["data_dates"]}
+        log_event("run", rec_log)
+        try:
+            paper_path = record_paper(rec, ctx, run_date)
+            log(f"[paper] 基准日 {rec['date']} 候选 {len(_pickable(rec)[:10])} 只 → "
+                f"{paper_path.relative_to(ROOT)}")
+        except Exception as e:  # noqa: BLE001
+            log(f"[paper] ⚠ 台账写入失败（不影响推送）：{type(e).__name__}: {e}")
+
+        print(json.dumps({"ok": True, **rec_log}, ensure_ascii=False, indent=1), flush=True)
+        return 0
+    except Exception as e:  # noqa: BLE001
+        msg = f"{type(e).__name__}: {e}"
+        log(f"[run] ✗ {msg}")
+        log_event("run_failed", {"run_date": run_date, "error": msg,
+                                 "elapsed_sec": round(time.time() - t0, 1)})
+        if not args.no_push:
+            try:
+                from quant.notify import load_config, send_report
+                cfg = load_config()
+                subject = f"【量化选股 v7】{run_date} 运行告警"
+                alert = ("# v7 每日选股未正常完成\n\n"
+                         f"- 运行日：{run_date}\n- 原因：{msg}\n"
+                         f"- 已执行步骤：\n" + "\n".join(f"  - {x}" for x in lines[-12:]) +
+                         f"\n\n{RISK_LINE}")
+                send_report(subject, alert, cfg, run_date, meta={"system": "v7", "error": True})
+            except Exception as e2:  # noqa: BLE001
+                log(f"[push] 告警推送也失败：{type(e2).__name__}: {e2}")
+        return 3 if "未就绪" in msg or "落后" in msg else 1
+    finally:
+        LOCK.unlink(missing_ok=True)
+
+
+def _v7_snapshots() -> list[Path]:
+    """只认 data/live/v7/pick_<as_of>_<HHMM>.json（与旧链路目录隔离）。"""
+    return sorted((LIVE / "v7").glob("pick_*_*.json"))
+
+
+def cmd_push(args) -> int:
+    """复用当日/指定基准日产物重推（不重跑选股）。"""
+    snaps = _v7_snapshots()
+    if args.date:
+        snaps = [p for p in snaps if p.name.split("_")[1] == args.date]
+    if not snaps:
+        print(f"[push] 基准日 {args.date or '最新'} 没有 v7 快照", file=sys.stderr)
+        return 3
+    latest = snaps[-1]
+    target = latest.name.split("_")[1]
+    payload = json.loads(latest.read_text(encoding="utf-8"))
+    ctx = payload.get("context") or {}
+    run_date = payload.get("run_date") or datetime.now().strftime("%Y%m%d")
+    # 重推也要带卖点：否则同一天「完整跑」和「补推」两版内容不一致
+    exit_res = None
+    try:
+        if POS_FILE.exists():
+            from scripts.exit_v7 import judge
+            _cache = LIVE_CACHE if LIVE_CACHE.exists() else _latest_marketx()
+            _pos = (json.loads(POS_FILE.read_text(encoding="utf-8")) or {}).get("positions") or []
+            if _pos and _cache:
+                exit_res = judge(target, _pos, _cache)
+                if exit_res.get("error"):
+                    exit_res = None
+    except Exception as e:  # noqa: BLE001
+        print(f"[push] 卖点判定不可用（{type(e).__name__}），按无卖点推送", file=sys.stderr)
+    # 重推也要带漏斗：否则同一天「完整跑」和「补推」两版内容不一致
+    funnel = _load_funnel(funnel_path(payload["date"]),
+                          lambda m: print(m, file=sys.stderr))
+    text, meta = build_push(payload, ctx, run_date, exit_res=exit_res, funnel=funnel)
+    from quant.notify import load_config, send_report
+    cfg = load_config()
+    subject = f"【量化选股 v7】{payload['date']} 每日推荐（{meta['n_recommend']} 只）"
+    s = send_report(subject, text, cfg, payload["date"], meta=meta)
+    print(f"[push] {s['overall']} 来源 {latest.name}")
+    log_event("push", {"date": payload["date"], "source": latest.name, "overall": s["overall"]})
+    return 0
+
+
+def main() -> int:
+    stream_guard = True
+    for s in (sys.stdout, sys.stderr):
+        try:
+            s.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, OSError, ValueError):
+            stream_guard = False
+    if not stream_guard:
+        print("[warn] stdout/stderr 不支持 reconfigure，中文可能乱码", file=sys.stderr)
+    ap = argparse.ArgumentParser(description="v7 自上而下选股 · 每日运营入口")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("run", help="每日完整流程")
+    p.add_argument("--date", default=None, help="基准日 YYYYMMDD；不传=最近已完成交易日")
+    p.add_argument("--types", default=V7.TYPES,
+                   help="买点类型（默认 B：只做放量突破；A=缩量贴线已实证稀释收益）")
+    p.add_argument("--no-push", action="store_true")
+    p.add_argument("--no-refresh", action="store_true", help="兼容旧调用；当前默认按需刷新")
+    p.add_argument("--allow-stale", action="store_true", help="板块层数据落后时仍出信号（产物标注）")
+    sub.add_parser("doctor", help="数据与环境自检")
+    sub.add_parser("schedule", help="打印定时任务说明")
+    q = sub.add_parser("push", help="复用产物重推")
+    q.add_argument("--date", default=None)
+    args = ap.parse_args()
+    if args.cmd == "run":
+        return cmd_run(args)
+    if args.cmd == "doctor":
+        return cmd_doctor()
+    if args.cmd == "schedule":
+        return cmd_schedule()
+    if args.cmd == "push":
+        return cmd_push(args)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

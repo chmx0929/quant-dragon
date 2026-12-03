@@ -317,7 +317,7 @@ def print_report(led: dict[str, dict], quick_hold: int | None):
     print(f"台账条数: {len(led)}")
     for hold in sorted({r.get('hold_rule') for r in led.values() if r.get('hold_rule')}):
         s = summarize(led, hold)
-        tag = "策略原意" if hold == MAX_HOLD else f"参考口径"
+        tag = "策略原意" if hold == MAX_HOLD else "参考口径"
         print(f"\n持有上限 {hold} 日（{tag}）")
         print(f"  信号 {s['n_total']} · 成交 {s['n_filled']}（{s['fill_rate_pct']}%）"
               f" · 未成交 {s['n_not_filled']} · 待定 {s['n_pending']}"

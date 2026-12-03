@@ -5,6 +5,13 @@
 特征只来自 T 日及以前；训练/测试按时间顺序，折边界默认 purge 3 日。
 最终选择交给同一 short_horizon.simulate，包含真实费率与可交易性。
 
+★ 因子构建（2026-11-12 重构）
+- 因子集合与分组：`quant/factors/spec.py`（本文件只再导出 `FEATURES_*`）；
+- 量价公式：`quant/factors/price.py`（纯函数，有单元测试）；
+- 横截面聚合：`quant/factors/context.py`；
+- 有效性评估：`quant/factors/evaluate.py` + `scripts/factor_ic.py`。
+本文件只负责「加载面板 → 编排取数 → 训练/回测」，不再内联因子公式。
+
 用法：python scripts/excess_model.py
 """
 from __future__ import annotations
@@ -15,53 +22,31 @@ import json
 import math
 import statistics
 import sys
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import scripts.backtest_plan_portfolio as B
+from config.strategy import EXEC_EXIT_MODE, EXEC_STOP_PCT, MAX_MOM20_PCT, RANGE_SKIP_BUY
 from quant.backtest.short_horizon import ShortConfig, simulate
 from quant.backtest.total_return import open_to_open_tr
-from scripts.short_optimize import _c_all3, _pctrank
+from quant.factors import (FEATURES_EXT, FEATURES_FLOW, FEATURES_FULL,
+                           FEATURES_PROD, FEATURES_SEL, FEATURES_SEL3,
+                           FEATURES_V2, ensure_consistent)
+from quant.factors import FEATURES_CANDIDATES  # noqa: F401  # 再导出
+from quant.factors import FEATURES_RESEARCH  # noqa: F401  # 再导出，factor_ic 使用
+from quant.factors import FACTOR_GROUPS  # noqa: F401  # 再导出，供 EM.FACTOR_GROUPS
+from quant.factors import altdata as ALT
+from quant.factors import context as CF
+from quant.factors import price as PF
+from scripts.short_optimize import _c_all3
 
-FEATURES_FULL = [
-    "dist20", "ma20_abs", "lnamt", "vr", "pct", "mom3", "ret5",
-    "close_pos", "heat", "streak", "rel_pct", "turnover", "lncirc", "atr_pct",
-    "gap", "idx_pct", "regime_up", "regime_down", "c3_rank",
-]
-# 生产端可从 cand_metrics + 订单 + 题材 metrics + 环境直接/轻量计算的特征。
-FEATURES_PROD = [
-    "dist20", "ma20_abs", "lnamt", "vr", "pct", "heat",
-    "turnover", "lncirc", "atr_pct", "idx_pct", "regime_up", "regime_down", "c3_rank",
-]
-# 机构常用增量因子：估值、资金流（当日 + 5 日）、财务 PIT、行业中性、市场宽度。
-# 数据来源：pe_panel（补到 2026-11-06）、flow（补到 2026-11-06）、fin_panel、pit_stock_meta。
-FEATURES_EXT = FEATURES_PROD + [
-    "pe_ttm", "lg", "elg", "sm", "lg5", "elg5",
-    "roe", "ocf_to_np", "ind_rel", "breadth", "lu_ratio",
-]
-
-# 二次扩展：量价形态 + 估值分位 + 行业动量 + 资金流持续性。
-FEATURES_V2 = FEATURES_EXT + [
-    "mom5", "mom10", "mom20", "vol20", "skew20", "rsi14",
-    "boll_pos", "new_high20", "amt_ratio", "pe_pct", "ind_mom5", "lg_days",
-    "net_inflow_5d",
-]
-
-# 精选集：只保留三折 IC 稳定为正、且 2026 未失效的增量因子（见 factor_ic.py）。
-FEATURES_SEL = FEATURES_PROD + ["lg_days", "lg", "roe", "ind_mom5"]
-
-# 因子分组（消融用）：基础 13 维是 base，其余按来源分组。
-FACTOR_GROUPS = {
-    "base": FEATURES_PROD,
-    "value": ["pe_ttm", "pe_pct"],
-    "flow": ["lg", "elg", "sm", "lg5", "elg5", "lg_days"],
-    "fin": ["roe", "ocf_to_np"],
-    "ind": ["ind_rel", "breadth", "lu_ratio", "ind_mom5"],
-    "price": ["mom5", "mom10", "mom20", "vol20", "skew20", "rsi14",
-              "boll_pos", "new_high20", "amt_ratio"],
-}
+# ★ 因子集合与分组已迁到 `quant/factors/spec.py`（2026-11-12）：
+#   这里是**再导出**，保持 `EM.FEATURES_V2` / `EM.FACTOR_GROUPS` 等历史引用可用。
+#   新增因子请改注册表，不要在本文件追加列表 —— 手写列表与分组字典曾各写一份，
+#   结果 `net_inflow_5d` 进了 V2 却漏出分组。
 FEATURES = FEATURES_FULL
 
 
@@ -82,15 +67,36 @@ def _num(v):
         return float("nan")
 
 
-def load_ext_aux() -> dict:
-    """加载扩展因子所需面板；文件缺失时抛错，不静默降级。"""
+def load_ext_aux(with_alt: bool = False) -> dict:
+    """加载扩展因子所需面板；文件缺失时抛错，不静默降级。
+
+    with_alt=True 时额外加载候选因子面板（技术/财务质量/分析师/筹码/两融/预告），
+    缺文件只让该组整列 NaN，不阻断现有特征。
+
+    ★ 资金流文件名带日期区间（`flow_<start>-<end>.pkl`），硬编码某个日期会在
+      下次补数后立刻失效（本项目已发生过）。这里取「结束日最新、同起始日最早」
+      的面板，并把实际文件名打到 stderr，保证结果可复现、可追责。
+    """
     import pickle
-    from collections import defaultdict
+    import re
     pe = pickle.loads((B.CACHE_DIR / "pe_panel.pkl").read_bytes())
-    flow = pickle.loads((ROOT / "data" / "alt" / "flow_20240102-20261106.pkl").read_bytes())
+    # 选「结束日最新、同结束日下起始日最早」的面板：只按文件名字典序会挑到
+    # 起始更晚（历史更短）的增量文件，回测区间被悄悄截短。
+    cands = []
+    for p in (ROOT / "data" / "alt").glob("flow_*.pkl"):
+        m = re.fullmatch(r"flow_(\d{8})-(\d{8})\.pkl", p.name)
+        if m:
+            cands.append((m.group(2), m.group(1), p))
+    if not cands:
+        raise FileNotFoundError(
+            "缺资金流面板：data/alt/flow_<start>-<end>.pkl（先跑 scripts/fetch_alt_flow.py）")
+    latest_end = max(c[0] for c in cands)
+    flow_path = min((c for c in cands if c[0] == latest_end), key=lambda c: c[1])[2]
+    print(f"[ext] 资金流面板：{flow_path.name}", file=sys.stderr)
+    flow = pickle.loads(flow_path.read_bytes())
     fin = pickle.loads((B.CACHE_DIR / "fin_panel.pkl").read_bytes())
     meta = pickle.loads((B.CACHE_DIR / "pit_stock_meta.pkl").read_bytes())
-    return {
+    out = {
         "pe": pe,
         "pe_date": {str(d): i for i, d in enumerate(pe["dates"])},
         "pe_code": {str(c): i for i, c in enumerate(pe["codes"])},
@@ -99,6 +105,9 @@ def load_ext_aux() -> dict:
         "fin_dates": {c: [str(x[0]) for x in v] for c, v in fin.items()},
         "ind": {c: (v or {}).get("industry") for c, v in (meta.get("stocks") or {}).items()},
     }
+    if with_alt:
+        out["alt"] = ALT.load_panels(ROOT)
+    return out
 
 
 def _ridge_pipeline(ext: bool = False):
@@ -121,6 +130,8 @@ def _mf_panel() -> dict:
 
     ★ 2026-11-12：Ridge 之前只吃量价，看不到「谁在卖」；
       `net_inflow_5d` 补上主力资金方向（实测赛伍技术量价第一但主力净流出 6410 万）。
+    ★ 路径必须相对 `ROOT` 解析：曾写成 `Path("data/backtest/cache")`，
+      从其他工作目录启动时静默读不到面板，特征整列退化为 0。
     """
     global _MF_CACHE
     if _MF_CACHE is not None:
@@ -128,8 +139,7 @@ def _mf_panel() -> dict:
     _MF_CACHE = {}
     try:
         import pandas as pd
-        from pathlib import Path as _P
-        fs = sorted(_P("data/backtest/cache").glob("moneyflow_*.pkl"))
+        fs = sorted((ROOT / "data" / "backtest" / "cache").glob("moneyflow_*.pkl"))
         if not fs:
             return _MF_CACHE
         df = pd.read_pickle(fs[-1])
@@ -138,19 +148,28 @@ def _mf_panel() -> dict:
                         .transform(lambda s: s.rolling(5, min_periods=1).sum()))
         _MF_CACHE = {(r.ts_code, str(r.trade_date)): float(r.net_5d)
                      for r in df.itertuples()}
-        print(f"[ridge] 资金流面板 {len(_MF_CACHE):,} 条", file=__import__("sys").stderr)
+        print(f"[ridge] 资金流面板 {len(_MF_CACHE):,} 条（{fs[-1].name}）", file=sys.stderr)
     except Exception as e:  # noqa: BLE001
-        print(f"[ridge] ⚠ 资金流面板加载失败（{type(e).__name__}）", file=__import__("sys").stderr)
+        print(f"[ridge] ⚠ 资金流面板加载失败（{type(e).__name__}）", file=sys.stderr)
     return _MF_CACHE
 
 
-def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None, aux=None):
+def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None, aux=None,
+                horizons=None):
     """输出每日候选（含 T 特征与 T+1→T+3 个股/指数收益）。
 
     gate(day, theme) -> bool：PIT 题材闸门；None 表示不过滤（生产默认）。
     aux：扩展因子面板（load_ext_aux）；None 时只算 13 个基础特征。
+    horizons：可选的多周期标签，如 `(2, 3, 5, 10)`；每项生成
+      `stock_ret_<h>` / `excess_<h>`，含义是 **T+1 开盘 → T+h 开盘**（持有 h−1 日）。
+      `h=3` 与主标签 `excess` 同值；`h=1` 是同日开盘（恒为 0），已拒绝。
+      **默认 None**，生产与训练路径不增加任何字段。
+
+    ★ 2026-11-12：量价公式与横截面聚合已抽到 `quant/factors/{price,context}.py`。
+      本函数只负责**编排**（取当日截面 → 调纯函数 → 拼行），不再内联公式。
+      口径未变：均额窗口不含当日、均线含当日、波动用样本标准差。
     """
-    from collections import defaultdict
+    horizons = tuple(h for h in (horizons or ()) if isinstance(h, int) and h >= 2)
     _mf = _mf_panel()          # 资金流查表（缺失时为空 dict，特征退化为 0）
     out, streak, prev = {}, {}, set()
     for k in sorted(x for x in plan if isinstance(x, int)):
@@ -165,27 +184,12 @@ def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None, aux=
         ind_med, ind_mom5 = {}, {}
         if aux:
             q = mkt.get(day) or {}
-            by_ind = defaultdict(list)
-            ups = tot = 0
-            for c, row in q.items():
-                if not row or not row.get("close"):
-                    continue
-                pct = _safe(row.get("pct_chg"))
-                tot += 1
-                ups += int(pct > 0)
-                by_ind[aux["ind"].get(c) or "未知"].append(pct)
-            breadth = ups / tot if tot else float("nan")
-            lu_ratio = len(lims.get(day) or ()) / max(tot, 1)
-            ind_med = {a: statistics.median(v) for a, v in by_ind.items() if v}
+            breadth, tot = CF.breadth(q)
+            lu_ratio = CF.limit_ratio(lims.get(day), tot)
+            ind_med = CF.industry_median(q, aux["ind"])
             # 行业 5 日动量（中位数）：用 T 与 T-5 收盘
             q5 = mkt.get(days[k - 5]) if k >= 5 else {}
-            by_ind5 = defaultdict(list)
-            for c, row in q.items():
-                b5 = (q5 or {}).get(c)
-                if b5 and row.get("close") and b5.get("close"):
-                    by_ind5[aux["ind"].get(c) or "未知"].append(
-                        float(row["close"]) / float(b5["close"]) - 1)
-            ind_mom5 = {a: statistics.median(v) for a, v in by_ind5.items() if v}
+            ind_mom5 = CF.industry_momentum(q, q5, aux["ind"])
             pe_col = aux["pe_date"].get(day)
             pe_row = aux["pe"]["mat"][pe_col] if pe_col is not None else None
         today = {o["theme"] for o in orders}
@@ -197,6 +201,14 @@ def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None, aux=
         if ib1 is None or ib2 is None:
             continue
         idx_ret = float(ib2["open"]) / float(ib1["open"]) - 1
+        # 多周期指数收益：只算「基准日 + h 仍在样本内且指数有开盘价」的周期
+        idx_rets = {3: idx_ret}
+        for h in horizons:
+            if h == 3 or k + h >= len(days):
+                continue
+            ih = idxmap.get(days[k + h])
+            if ih is not None:
+                idx_rets[h] = float(ih["open"]) / float(ib1["open"]) - 1
         idx_t = idxmap.get(days[k])
         if idx_t is None:
             continue
@@ -217,15 +229,10 @@ def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None, aux=
             if not (0 <= p < len(hh["idx"])):
                 continue
             cl, am, hi, lo = hh["c"], hh["amt"], hh["h"], hh["l"]
-            if p < 20:
+            if p < 20:                      # 20 日窗口不足，不造特征
                 continue
-            ma20 = sum(cl[p - 19:p + 1]) / 20
-            dist20 = (cl[p] / ma20 - 1) * 100 if ma20 else 0.0
-            a5 = sum(am[p - 5:p]) / 5
-            a20 = sum(am[p - 20:p]) / 20
-            vr = am[p] / a5 if a5 else 1.0
-            span = hi[p] - lo[p]
-            close_pos = (cl[p] - lo[p]) / span if span > 0 else 0.5
+            ma20 = PF.ma(cl, p, 20)
+            dist20 = PF.dist_ma_pct(cl, p, 20, ma_value=ma20)
             theme = od["theme"]
             members = th.get(theme, set())
             peer_pct = [_safe((mkt[days[k]].get(c) or {}).get("pct_chg"))
@@ -236,11 +243,12 @@ def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None, aux=
             r = {
                 "code": od["code"], "theme": theme,
                 "dist20": dist20, "ma20_abs": abs(dist20),
-                "lnamt": math.log(max(a20, 1.0)), "vr": vr,
+                "lnamt": PF.log_amount(am, p), "vr": PF.vol_ratio(am, p),
                 "pct": _safe(hh["pc"][p]),
-                "mom3": (cl[p] / cl[p - 3] - 1) * 100 if cl[p - 3] else 0.0,
-                "ret5": (cl[p] / cl[p - 5] - 1) * 100 if cl[p - 5] else 0.0,
-                "close_pos": close_pos, "heat": heat, "streak": streak.get(theme, 1),
+                "mom3": PF.momentum(cl, p, 3),
+                "ret5": PF.momentum(cl, p, 5),
+                "close_pos": PF.close_position(cl, hi, lo, p),
+                "heat": heat, "streak": streak.get(theme, 1),
                 "rel_pct": _safe(hh["pc"][p]) - (statistics.median(peer_pct) if peer_pct else 0.0),
                 "turnover": _safe(b0.get("turnover_rate")),
                 "lncirc": math.log(max(_safe(b0.get("circ_mv")), 1.0)),
@@ -292,24 +300,15 @@ def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None, aux=
                     "breadth": breadth, "lu_ratio": lu_ratio,
                 })
                 # ── 二次扩展：量价形态 / PE 分位 / 行业动量 / 资金流持续性 ──
-                if p >= 20:
-                    r["mom5"] = (cl[p] / cl[p - 5] - 1) * 100
-                    r["mom10"] = (cl[p] / cl[p - 10] - 1) * 100
-                    r["mom20"] = (cl[p] / cl[p - 20] - 1) * 100
-                    rets20 = [cl[j] / cl[j - 1] - 1 for j in range(p - 19, p + 1)]
-                    sd20 = statistics.stdev(rets20) if len(rets20) > 1 else 0.0
-                    m20 = statistics.fmean(rets20)
-                    r["vol20"] = sd20 * 100
-                    r["skew20"] = (sum(((x - m20) / sd20) ** 3 for x in rets20) / len(rets20)
-                                   if sd20 else float("nan"))
-                    g14 = sum(max(cl[j] - cl[j - 1], 0) for j in range(p - 13, p + 1))
-                    l14 = sum(max(cl[j - 1] - cl[j], 0) for j in range(p - 13, p + 1))
-                    r["rsi14"] = (100 * g14 / (g14 + l14)) if (g14 + l14) else 50.0
-                    sd_px = statistics.stdev(cl[p - 19:p + 1])
-                    r["boll_pos"] = ((cl[p] - (ma20 - 2 * sd_px)) / (4 * sd_px)
-                                     if sd_px else 0.5)
-                    r["new_high20"] = 1.0 if cl[p] >= max(cl[p - 19:p + 1]) else 0.0
-                    r["amt_ratio"] = a5 / a20 if a20 else 1.0
+                r["mom5"] = PF.momentum(cl, p, 5)
+                r["mom10"] = PF.momentum(cl, p, 10)
+                r["mom20"] = PF.momentum(cl, p, 20)
+                r["vol20"] = PF.realized_vol(cl, p, 20)
+                r["skew20"] = PF.skewness(cl, p, 20)
+                r["rsi14"] = PF.rsi(cl, p, 14)
+                r["boll_pos"] = PF.boll_position(cl, p, ma20, 20)
+                r["new_high20"] = PF.new_high(cl, p, 20)
+                r["amt_ratio"] = PF.amount_ratio(am, p)
                 pe_pct = float("nan")
                 ci2 = aux["pe_code"].get(od["code"])
                 if pe_row is not None and ci2 is not None:
@@ -327,7 +326,18 @@ def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None, aux=
                         break
                 r["lg_days"] = float(lg_days)
                 r["ind_mom5"] = ind_mom5.get(ind_key, float("nan"))
+            # ── 候选因子（技术/财务质量/分析师/筹码/两融/预告）：缺失一律 NaN ──
+            if aux is not None and "alt" in aux:
+                r.update(ALT.candidate_features(aux["alt"], od["code"], day))
             r["excess"] = r["stock_ret"] - idx_ret
+            if horizons:
+                for h in horizons:
+                    sr = tr_ret if h == 3 else open_to_open_tr(
+                        mkt, days, od["code"], k, h)
+                    ir = idx_rets.get(h)
+                    r[f"stock_ret_{h}"] = sr if sr is not None else float("nan")
+                    r[f"excess_{h}"] = (sr - ir) if (sr is not None and ir is not None) \
+                        else float("nan")
             rows.append(r)
         if rows:
             # c_all3 横截面分位作为模型的一个特征，不是标签
@@ -340,11 +350,14 @@ def _build_rows(days, mkt, lims, th, hist, plan, idxmap, regime, gate=None, aux=
     return out
 
 
-def _signals(rows_by_day, keys, scores=None, baseline=False, skip_range=False):
+def _signals(rows_by_day, keys, scores=None, baseline=False, skip_range=RANGE_SKIP_BUY):
     sig = {}
     for k in keys:
-        rows = rows_by_day[k]
-        if skip_range and rows and not rows[0]["regime_up"] and not rows[0]["regime_down"]:
+        rows = [r for r in rows_by_day[k]
+                if r.get("mom20") is None or float(r["mom20"]) <= MAX_MOM20_PCT]
+        if not rows:
+            continue
+        if skip_range and not rows[0]["regime_up"] and not rows[0]["regime_down"]:
             continue
         if baseline:
             pick = _c_all3([{"code": r["code"], "ma20": r["ma20_abs"],
@@ -368,7 +381,8 @@ def _mean_excess(rows_by_day, signals) -> float | None:
 
 
 def _report(name, days, mkt, signals, excess_mean=None):
-    out = simulate(days, mkt, signals, ShortConfig(hold_days=3, capital=1_000_000, max_positions=3))
+    out = simulate(days, mkt, signals, ShortConfig(hold_days=3, capital=1_000_000, max_positions=3,
+                                                   stop_pct=EXEC_STOP_PCT, exit_mode=EXEC_EXIT_MODE))
     raws = [t["exit_price"] / t["entry_price"] - 1 for t in out["trades"]]
     return {"name": name, "n": out["n_trades"], "win": out["win_pct"],
             "mean": out["mean_trade_pct"], "total": out["return_pct"],
@@ -381,7 +395,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default=None)
     ap.add_argument("--end", default=None)
-    ap.add_argument("--feature-set", choices=("full", "prod", "ext", "v2", "sel"), default="full")
+    ap.add_argument("--feature-set",
+                    choices=("full", "prod", "ext", "v2", "sel", "flow", "sel3"), default="full")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--purge-days", type=int, default=3,
                     help="训练标签用到 T+purge_days，折边界必须剔除这些样本；0=旧口径（仅用于量化泄漏代价）")
@@ -389,12 +404,21 @@ def main() -> int:
                     help="PIT 题材闸门：active=只保留 T 日有涨停的题材；listdate=剔除 T 日未上市概念")
     ap.add_argument("--save-model", default=None,
                     help="用全部已知标签训练最终 Ridge 并保存 joblib（供生产评分）")
+    ap.add_argument("--dump-signals", default=None,
+                    help="把 walk-forward 每日候选打分落盘（JSON），供选股效果研究使用；"
+                         "★ 2026-11-26：此前研究脚本拿 plan 缓存当信号源，而 plan 里没有分数字段，"
+                         "「按分数取第一」实际是取列表第一行 —— 必须用这里的真实打分。")
+    ap.add_argument("--dump-model", default="ridge", choices=("ridge", "lgbm", "lgbm_ens", "c_all3"),
+                    help="落盘用哪个模型的分数（生产是 ridge）")
     a = ap.parse_args()
+    ensure_consistent()          # 注册表不自洽就拒绝训练，不静默带病出模型
     features = (FEATURES_FULL if a.feature_set == "full"
                 else FEATURES_V2 if a.feature_set == "v2"
                 else FEATURES_SEL if a.feature_set == "sel"
+                else FEATURES_SEL3 if a.feature_set == "sel3"
+                else FEATURES_FLOW if a.feature_set == "flow"
                 else FEATURES_EXT if a.feature_set == "ext" else FEATURES_PROD)
-    ext = a.feature_set in ("ext", "v2", "sel")
+    ext = a.feature_set in ("ext", "v2", "sel", "flow", "sel3")
     feat_val = _num if ext else _safe
     aux = load_ext_aux() if ext else None
     end, _ = B.resolve_trade_date(a.end)
@@ -422,9 +446,6 @@ def main() -> int:
     try:
         import numpy as np
         from lightgbm import LGBMRegressor
-        from sklearn.linear_model import Ridge
-        from sklearn.pipeline import make_pipeline
-        from sklearn.preprocessing import StandardScaler
     except ImportError as e:
         print(f"缺模型依赖：{e}", file=sys.stderr)
         return 2
@@ -479,6 +500,47 @@ def main() -> int:
         sig = _signals(rows, keys, all_scores.get(name), baseline=(name == "c_all3"))
         reports.append(_report(name, days, mkt, sig, _mean_excess(rows, sig)))
 
+    # ★ walk-forward 信号落盘：{日期: [{code, theme, score}]}（按分数降序），
+    #   这是「真实的生产代理」——plan 缓存没有分数，不能用它排名。
+    if a.dump_signals:
+        _dl = Path(a.dump_signals)
+        _dl.parent.mkdir(parents=True, exist_ok=True)
+        _dump = {"generated_at": datetime.now().isoformat(timespec="seconds"),
+                 "model": a.dump_model, "feature_set": a.feature_set,
+                 "folds": [f[0] for f in folds], "days": {}}
+        if a.dump_model == "c_all3":
+            # 规则基线：按 _c_all3 排序（与 _signals baseline 同一实现），分数用名次倒数
+            for _k in sorted(all_keys.get("ridge") or []):
+                _rows = rows[_k]
+                if not _rows:
+                    continue
+                _ord = _c_all3([{"code": r["code"], "ma20": r["ma20_abs"],
+                                 "amt": math.exp(r["lnamt"]), "vr": r["vr"]} for r in _rows])
+                _idx = {r["code"]: j for j, r in enumerate(_rows)}
+                _dump["days"][days[_k]] = [
+                    {"code": x["code"], "theme": _rows[_idx[x["code"]]].get("theme", ""),
+                     "score": round(1.0 - i / max(len(_ord) - 1, 1), 4)}
+                    for i, x in enumerate(_ord[:10])]
+            _dl.write_text(json.dumps({"generated_at": _dump["generated_at"],
+                                       "model": "c_all3", "feature_set": "",
+                                       "folds": _dump["folds"],
+                                       "days": _dump["days"]}, ensure_ascii=False),
+                           encoding="utf-8")
+            print(f"[dump] c_all3 信号 {len(_dump['days'])} 天 → {_dl}")
+        else:
+            _sc = all_scores.get(a.dump_model) or {}
+            for _k in sorted(all_keys.get(a.dump_model) or []):
+                _scs = _sc.get(_k)
+                if _scs is None:
+                    continue
+                _rows = rows[_k]
+                _order = sorted(range(len(_rows)), key=lambda j: -float(_scs[j]))
+                _dump["days"][days[_k]] = [
+                    {"code": _rows[j]["code"], "theme": _rows[j].get("theme", ""),
+                     "score": round(float(_scs[j]), 4)} for j in _order[:10]]
+        _dl.write_text(json.dumps(_dump, ensure_ascii=False), encoding="utf-8")
+        print(f"[dump] walk-forward 信号 {len(_dump['days'])} 天 → {_dl}")
+
     # 按折段报告（同一折的测试日）
     for name in model_names:
         for fname, train_end, test_start, test_end in folds:
@@ -523,12 +585,15 @@ def main() -> int:
         final.fit(X, y)
         mp = Path(a.save_model)
         mp.parent.mkdir(parents=True, exist_ok=True)
+        # ★ 2026-11-30：把生产过滤一起写进 bundle。否则每日重训会把它丢掉，
+        #   quant/excess_ridge.sort_rows 就不再按「大盘>0.5% & 宽度>55%」拦单。
         joblib.dump({"model": final, "features": features,
                      "trained_through": days[keys[-1]], "n_samples": len(y),
                      "target": "stock(T+1 open→T+3 open) − SSE同期",
                      "label": "pre_close_bridged_total_return",
                      "purge_days_eval": a.purge_days,
-                     "feature_spec": "lncirc=ln(circ_mv万元); lnamt=ln(20日均额千元); c3_rank=20日均额"}, mp)
+                     "feature_spec": "lncirc=ln(circ_mv万元); lnamt=ln(20日均额千元); c3_rank=20日均额",
+                     "filter": {"score_min": 0.0, "idx_min": 0.5, "breadth_min": 0.55}}, mp)
         print(f"最终 Ridge 已保存 → {mp}（{len(y)} 样本，训练至 {days[keys[-1]]}）")
     return 0
 

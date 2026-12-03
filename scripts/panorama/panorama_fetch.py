@@ -25,6 +25,16 @@ import time
 import traceback
 from datetime import datetime, timedelta
 
+# ★ 2026-11-27：Windows 控制台/管道默认 cp936，本文件会打印 "⇒"（U+21D2）等非 GBK 字符，
+#   被 QuantBox 插件以管道方式拉起时会 UnicodeEncodeError 直接崩掉整轮刷新
+#   （实测 quantbox_refresh_status: local_system rc=1，traceback 落在本文件第 107 行）。
+#   这里把输出流降级为「不可编码字符用 ? 替代」，保证任何字符都不会中断流程。
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(errors="replace")
+    except (AttributeError, OSError, ValueError):
+        _NO_RECONFIGURE = True   # 老式/被替换的流不支持 reconfigure：不兜底，靠子进程 UTF-8 环境变量
+
 # ★ 迁移后深一层：scripts/panorama/xxx.py → 项目根需上溯 3 层
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)

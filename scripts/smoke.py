@@ -19,7 +19,13 @@
 ----
     E:/anaconda3/python.exe scripts/smoke.py                 # 自动取最新的一组产物
     E:/anaconda3/python.exe scripts/smoke.py --date 20260930
-退出码：0 = 全通过；1 = 有失败项。
+退出码：0 = 全通过（SKIP 不算失败）；1 = 有失败项。
+
+三类结果
+--------
+PASS = 校验过且通过｜FAIL = 校验过且不通过｜**SKIP = 没校验**（前置条件不成立，
+如 ridge_excess 缺 `env_info` 判空）。SKIP 必须显式打印原因，禁止用 PASS 顶替，
+否则一项长期失效的断言会悄悄腐烂成永远绿灯。
 """
 from __future__ import annotations
 
@@ -35,10 +41,24 @@ from config.settings import REPORT_DIR  # noqa: E402
 from scripts.build_playbook import build_orders  # noqa: E402
 
 _RESULTS: list[tuple[bool, str, str]] = []
+# ★ 2026-12-02 新增：**跳过期**。用于「检查本身的前置条件在当前产物下不成立、
+#   但业务代码并无缺陷」的场景。与 FAIL 分开统计，不影响退出码。
+#   纪律：只有「证明是测试缺参数/缺前置条件」才可 skip；业务可疑一律 FAIL。
+_SKIPS: list[tuple[str, str]] = []
 
 
 def chk(name: str, ok: bool, detail: str = "") -> None:
     _RESULTS.append((bool(ok), name, detail))
+
+
+def skp(name: str, reason: str) -> None:
+    """标记本项为「跳过」，不计入失败。
+
+    与 `chk(name, True)` 的区别：PASS 表示**校验过且通过**，SKIP 表示
+    **压根没校验**。两者在输出里必须能区分，否则一项长期失效的断言会
+    悄悄腐烂成永远绿灯。
+    """
+    _SKIPS.append((name, reason))
 
 
 def theme_parts(theme: object) -> list[str]:
@@ -74,6 +94,16 @@ def _is_pos(x) -> bool:
 
 def run(date: str) -> None:
     tp_path = REPORT_DIR / f"theme_pick_{date}.json"
+    # ★ 2026-11-20：盘前重算版（_preopen）才是**执行口径**，playbook 也是由它生成的。
+    #   若存在且不早于首版，就以它为准 —— 否则 smoke 会拿「前一晚冻结的首版」去对
+    #   「今早的计划书」，两边题材池本来就不同（实测 GPU/光刻胶/化工 vs 先进封装/芯片/风电），必然误报。
+    _pre = REPORT_DIR / f"theme_pick_{date}_preopen.json"
+    try:
+        if _pre.exists() and (not tp_path.exists()
+                              or _pre.stat().st_mtime >= tp_path.stat().st_mtime):
+            tp_path = _pre
+    except OSError as e:  # noqa: BLE001
+        print(f"[smoke] ⚠ 盘前产物探测失败（{type(e).__name__}）⇒ 用首版对比", file=sys.stderr)
     pb_path = REPORT_DIR / f"playbook_{date}.json"
     pick = _load(tp_path)
     pb = _load(pb_path)
@@ -126,14 +156,31 @@ def run(date: str) -> None:
         return all_theme_parts_buyable(theme, pick_themes)
 
     # ★ 题材级观察条目的 stage 必为不可买（否则该给个股，而不是只写 reason）
-    bad_w_theme = [r["theme"] for r in w_theme if _all_buyable(r.get("theme"))]
+    # 2026-11-13：题材闸门拦下的题材，阶段可能仍是 buy_allowed=True；
+    # 这类条目合法地进入 watch_only，判据要排除“闸门未过”。
+    bad_w_theme = [r["theme"] for r in w_theme
+                   if _all_buyable(r.get("theme"))
+                   and r.get("theme_gate_ok", True)
+                   and "题材闸门" not in (r.get("reason") or "")]
     chk("★题材级观察条目的题材必须 buy_allowed=False", not bad_w_theme,
         f"{bad_w_theme[:5]}")
 
     # ★ 跨模块一致性：所有推荐票必须来自 buy_allowed=True 的题材（复合名逐段校验）
-    bad_theme = [r["ts_code"] for r in recs if not _all_buyable(r.get("theme"))]
-    chk("★推荐票全部来自 buy_allowed=True 的题材（复合题材名逐段校验）",
-        not bad_theme, f"{bad_theme[:5]}")
+    # ★ 2026-11-17：阶段闸门关闭后（STAGE_GATE_ENABLED=False），阶段只展示不拦截，
+    #   推荐票只需来自**已知题材**即可（否则这条断言会在正常日子误报）。
+    try:
+        from config.strategy import STAGE_GATE_ENABLED as _STAGE_GATE
+    except ImportError:
+        _STAGE_GATE = True
+    if _STAGE_GATE:
+        bad_theme = [r["ts_code"] for r in recs if not _all_buyable(r.get("theme"))]
+        chk("★推荐票全部来自 buy_allowed=True 的题材（复合题材名逐段校验）",
+            not bad_theme, f"{bad_theme[:5]}")
+    else:
+        bad_theme = [r["ts_code"] for r in recs
+                     if not all(t in pick_themes for t in theme_parts(r.get("theme")))]
+        chk("★阶段闸门关闭：推荐票只需来自已知题材（复合题材名逐段校验）",
+            not bad_theme, f"{bad_theme[:5]}")
 
     # ---------- ③ playbook 结构 ----------
     chk("playbook 有 gate", bool(gate), gate.get("tier", ""))
@@ -166,26 +213,79 @@ def run(date: str) -> None:
     # ---------- ⑤ 跨模块集合一致性 ----------
     chk("★订单 ⊆ theme_pick 推荐池", {r["ts_code"] for r in rows} <= rec_codes,
         f"越界 {sorted({r['ts_code'] for r in rows} - rec_codes)[:5]}")
-    chk("订单 ⊆ 可买题材",
-        all(gthemes.get(r.get("theme"), {}).get("buy_allowed") for r in rows),
-        f"违规 {[r['ts_code'] for r in rows if not gthemes.get(r.get('theme'), {}).get('buy_allowed')][:5]}")
+    if _STAGE_GATE:
+        chk("订单 ⊆ 可买题材",
+            all(gthemes.get(r.get("theme"), {}).get("buy_allowed") for r in rows),
+            f"违规 {[r['ts_code'] for r in rows if not gthemes.get(r.get('theme'), {}).get('buy_allowed')][:5]}")
+    else:
+        chk("订单 ⊆ 已知题材（阶段闸门关闭）",
+            all(gthemes.get(r.get("theme")) is not None for r in rows),
+            f"违规 {[r['ts_code'] for r in rows if gthemes.get(r.get('theme')) is None][:5]}")
     # ★ 不可买题材的候选个股必须全部进 dropped（不得静默泄漏成订单）。
     #   注意：原写法「不在 rows 里的题材必须 buy_allowed=False」**是错的** ——
     #   buy_allowed 题材的候选若未过可下单闸门，同样不会出现在 rows 里，
     #   该断言会在任何「可买题材但候选全被闸门拦下」的正常日子误报。
-    nb_codes = {p["ts_code"] for t in gthemes.values() if not t["buy_allowed"]
-                for p in (pick_themes.get(t["theme"], {}).get("picks") or [])}
-    dd_codes = {d.get("ts_code") for d in dropped}
-    chk("★不可买题材的候选全部被丢弃（无泄漏）",
-        nb_codes <= dd_codes, f"泄漏 {sorted(nb_codes - dd_codes)[:5]}")
+    if _STAGE_GATE:
+        nb_codes = {p["ts_code"] for t in gthemes.values() if not t["buy_allowed"]
+                    for p in (pick_themes.get(t["theme"], {}).get("picks") or [])}
+        dd_codes = {d.get("ts_code") for d in dropped}
+        chk("★不可买题材的候选全部被丢弃（无泄漏）",
+            nb_codes <= dd_codes, f"泄漏 {sorted(nb_codes - dd_codes)[:5]}")
     chk("订单票不重复", len({r["ts_code"] for r in rows}) == len(rows), f"{len(rows)} 条")
     # ★ 2026-10-26 撤销「多题材优先」，排序回到纯止损距离（README §25.10）。
     # ★★ 2026-11-06 再变更：止损距离升序实测样本外第 1 名 −0.92%（12 键里最差）
     #   ⇒ 改为「距 MA20 升序」，由 config.strategy.POOL_SORT 决定。
+    # ---------------------------------------------------------------------
+    # ★★★ 2026-12-02 修复（原为长期假红）：**本项必须传真实 env_info，否则测的是空壳**
+    # ---------------------------------------------------------------------
+    # 症状：`_pool_sort(list(rows))` 只传 1 个参数 ⇒ `POOL_SORT=ridge_excess` 分支里
+    #   `quant.excess_ridge.sort_rows(rows, {}, {})` 读到 `breadth=None / idx_pct=-999`，
+    #   判定「市场过滤未通过 ⇒ 今日不出单」返回 `[]`（**空列表，不是 None**），
+    #   而 `_pool_sort` 的写法是 `if ranked is not None: return ranked` ⇒ 直接把 `[]` 当结果返回
+    #   ⇒ 与本行 rows 不等，必然失败。
+    # 关键：`[]` 是**合法业务语义**（今日不出单）却不是合法排序结果，所以这是
+    #   「复现测试缺参数」，不是业务 bug。
+    #
+    # 为什么改为修复而非跳过/删除（2026-12-02 二次判断，推翻同日早先的 SKIP 处置）：
+    #   ① 该分支**仍可达**：`config.strategy.POOL_SORT` 还是 "ridge_excess"，
+    #      `engine/pick.py:995` 仍经 `build_orders → _pool_sort` 调它；
+    #      `reports/playbook_20261130.json` 的 `orders.ranking_actual` 就写着 "ridge_excess"。
+    #   ② 它能抓一类**静默降级**：ridge 模型文件缺失/损坏时 `sort_rows` 返回 None，
+    #      `_pool_sort` 会**悄悄回退 c_all3**，顺序变了但不报错 ⇒ 下面第 2 条断言专治这个。
+    #   ③ 传参成本几乎为零：`env_info` 就在 `pb["gate"]["env"]` 里（含 breadth / pct_chg）。
+    # 实测对照（20261130 产物，rows=1）：
+    #   不传 env → `[]`（报「市场过滤未通过（idx -999.00% / breadth None）」）
+    #   传 gate.env → `['002123.SZ']`（报「模型训练至 20261125，样本 11324」）
+    #
+    # ⚠ 遗留局限（如实记录）：该产物 `orders.rows` 只有 **1 行**，而单元素列表的
+    #   「顺序一致」恒真 ⇒ 本项**抓不到排序键回归**，只能抓「ridge 通道不可用/静默回退」。
+    #   要真正校验排序键，需要一份 rows≥2 的产物；多行当日的产物（如 20261127）可手工补跑。
     from config.strategy import POOL_SORT as _PST_S
     from scripts.build_playbook import _pool_sort as _PS_S
-    chk(f"★订单按 POOL_SORT={_PST_S} 确定性排序（_pool_sort 复现）",
-        [r["ts_code"] for r in rows] == [r["ts_code"] for r in _PS_S(list(rows))], "")
+    _ps_name = f"★订单按 POOL_SORT={_PST_S} 确定性排序（_pool_sort 复现）"
+    _ps_env = (gate.get("env") or {}) if isinstance(gate, dict) else {}
+    if not rows:
+        # 当日 0 单：排序无从校验。这是**合法状态**（清单为空本身就是结论），skip 而非 pass。
+        skp(_ps_name, "当日 orders.rows 为空，无排序可校验")
+    elif _PST_S == "ridge_excess" and not _ps_env:
+        # 产物缺 gate.env ⇒ ridge 必然判空。这是**产物不完整**，不放行。
+        chk(_ps_name, False,
+            "产物缺 gate.env，ridge_excess 无法复现（build_playbook 应写入 gate.env）")
+    else:
+        _ps_repro = [r["ts_code"] for r in _PS_S(list(rows), pb, _ps_env)]
+        chk(_ps_name, [r["ts_code"] for r in rows] == _ps_repro,
+            "" if _PST_S != "ridge_excess"
+            else f"冻结={[r['ts_code'] for r in rows]} 复现={_ps_repro}")
+        if _PST_S == "ridge_excess":
+            # 第 2 条断言：ridge 必须**自己**产出排序结果，不得静默回退 c_all3。
+            # `sort_rows` 返回 None = 评分失败（模型缺失/字段缺失）⇒ `_pool_sort` 会换 c_all3，
+            # 此时上面那条「顺序一致」仍可能偶然通过（单行产物必通过），所以必须单独查。
+            from quant.excess_ridge import sort_rows as _ridge_sort
+            _rk = _ridge_sort(list(rows), pb, _ps_env)
+            chk("★ridge_excess 未静默回退 c_all3（模型可用、评分真的产出了结果）",
+                _rk is not None,
+                "" if _rk is not None
+                else "sort_rows 返回 None ⇒ 已静默回退 c_all3，排序口径与 config 声明不一致")
     chk("★清单规模与并发上限对齐（见下方 budget 断言）",
         len(rows) <= int(gate.get("max_pos") or 10 ** 9)
         or bool((pb.get("budget") or {}).get("over_max_pos")),
@@ -224,18 +324,31 @@ def run(date: str) -> None:
             sorted(list(bgt.get("keep_codes") or []) + list(bgt.get("drop_codes") or []))
             == sorted(r["ts_code"] for r in rows), "")
 
-    # ---------- ⑥ ★ 确定性锁：离线重算 build_orders 与冻结结果逐位一致 ----------
+    # ---------- ⑥ ★ 确定性锁：计划书必须与官方 action.orders 一致 ----------
+    #   ★ 2026-11-16：生产计划书改为复用 engine.pick action.orders（资金流否决
+    #     已在 action 内完成）；不再二次 build_orders，否则会出现“推送 TCL、
+    #     计划书 富佳”的双路径。历史/研究产物没有 orders_source 时才走离线重算。
+    _keys = ("ts_code", "theme", "buy_low", "buy_high", "stop_loss",
+             "take_profit_1", "risk_pct", "reward_pct", "w_target_pct")
+    _src = str(pb.get("orders_source") or "")
     try:
-        rebuilt = build_orders(pick, gate, float(pb.get("capital") or 0))
-        rrows = rebuilt.get("rows") or []
-        keys = ("ts_code", "theme", "buy_low", "buy_high", "stop_loss",
-                "take_profit_1", "risk_pct", "reward_pct", "w_target_pct")
-        same = (len(rrows) == len(rows)) and all(
-            a.get(k) == b.get(k) for a, b in zip(rrows, rows) for k in keys)
-        chk("★离线重算 build_orders 与冻结产物逐位一致（确定性）", same,
-            f"重算 {len(rrows)} vs 冻结 {len(rows)}")
+        if _src.startswith("action:"):
+            _ap = ROOT / "data" / "live" / _src.split(":", 1)[1]
+            _ad = json.loads(_ap.read_text(encoding="utf-8"))
+            _arows = (((_ad.get("action") or {}).get("orders") or {}).get("rows") or [])
+            same = (len(_arows) == len(rows)) and all(
+                a.get(k) == b.get(k) for a, b in zip(_arows, rows) for k in _keys)
+            chk("★计划书与官方 action.orders 逐位一致（生产路径）", same,
+                f"action {len(_arows)} vs 冻结 {len(rows)}（{_src}）")
+        else:
+            rebuilt = build_orders(pick, gate, float(pb.get("capital") or 0))
+            rrows = rebuilt.get("rows") or []
+            same = (len(rrows) == len(rows)) and all(
+                a.get(k) == b.get(k) for a, b in zip(rrows, rows) for k in _keys)
+            chk("★离线重算 build_orders 与冻结产物逐位一致（研究路径）", same,
+                f"重算 {len(rrows)} vs 冻结 {len(rows)}")
     except Exception as e:  # noqa: BLE001
-        chk("★离线重算 build_orders 与冻结产物逐位一致（确定性）", False,
+        chk("★计划书与 action.orders / build_orders 一致", False,
             f"{type(e).__name__}: {e}")
 
     # ---------- ⑦ 无未解析占位符（模板被改坏的常见症状）----------
@@ -298,7 +411,10 @@ def main() -> int:
     failed = [r for r in _RESULTS if not r[0]]
     for ok, name, extra in _RESULTS:
         print(f"[{'PASS' if ok else 'FAIL'}] {name}" + (f"  ({extra})" if extra else ""))
-    print(f"\n合计 {len(_RESULTS)} 项，通过 {len(_RESULTS) - len(failed)}，失败 {len(failed)}")
+    for name, reason in _SKIPS:
+        print(f"[SKIP] {name}  ({reason})")
+    print(f"\n合计 {len(_RESULTS) + len(_SKIPS)} 项，"
+          f"通过 {len(_RESULTS) - len(failed)}，失败 {len(failed)}，跳过 {len(_SKIPS)}")
     return 1 if failed else 0
 
 

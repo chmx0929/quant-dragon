@@ -23,7 +23,6 @@ import argparse
 import json
 import pickle
 import sys
-from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 

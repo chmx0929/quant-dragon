@@ -38,18 +38,26 @@
 from __future__ import annotations
 import json, sys
 import math
+import statistics
+from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from config.settings import DATA_DIR, resolve_trade_date  # noqa: E402
+from config.strategy import MAX_MOM20_PCT, MIN_PRICE_YUAN  # noqa: E402
+from quant.screen.candidate import price_floor_ok  # noqa: E402
 from datahub.daily_history import load_history  # noqa: E402
 from datahub.freeze import REFUSED_STATUSES, frozen_write_json  # noqa: E402
 from quant.limit_up.theme_ctx import build as build_ctx  # noqa: E402
 import quant.screen.selector as SEL  # noqa: E402
-from quant.screen.sampling import stable_sample  # noqa: E402
-from quant.screen.selector import (SELECTOR_CALM, SELECTOR_RANDOM,  # noqa: E402
+# ★ 下面三个名字是**回滚钩子**，不是死代码（2026-11-14 标注）：
+#   - SELECT_MODE 改成 SELECTOR_CALM / SELECTOR_RANDOM 即可一行退回旧选择器（见上文「回滚」）；
+#   - stable_sample 是 SEL.select(mode=SELECTOR_RANDOM) 的底层实现，留作对照，
+#     且 selftest 有源码锁断言它仍在（防「取样口径被悄悄换掉」）。
+from quant.screen.sampling import stable_sample  # noqa: E402,F401
+from quant.screen.selector import (SELECTOR_CALM, SELECTOR_RANDOM,  # noqa: E402,F401
                                    SELECTOR_SMALL)
 
 # 取票方式（2026-10-21 定稿：**切换为 small**）。
@@ -123,6 +131,29 @@ def _elapsed_ratio(now: datetime | None = None) -> float:
     return 1.0
 
 
+def adjusted_closes(rows: list[dict]) -> list[float]:
+    """用 close/pre_close 链式复权，并把末端缩放到最新收盘。
+
+    目的：MA20 / 20 日涨幅不再被分红除权造成的价格跳空污染。
+    若 pre_close 缺失，则退化为原始收盘（不静默造假）。
+    """
+    raw = [float(r["close"]) for r in rows]
+    if not raw:
+        return []
+    adj, last, prev_close = [], None, None
+    for r in rows:
+        c = float(r["close"])
+        pc_raw = r.get("pre_close")
+        pc = float(pc_raw) if pc_raw else (prev_close or c)
+        last = c if last is None else last * c / pc
+        adj.append(last)
+        prev_close = c
+    if adj[-1] > 0 and raw[-1] > 0:
+        scale = raw[-1] / adj[-1]
+        return [x * scale for x in adj]
+    return raw
+
+
 def find_low_absorb(theme: str, date: str, top_n: int = 5,
                     ths_code: str | None = None) -> dict:
     """题材内低吸候选。
@@ -154,6 +185,13 @@ def find_low_absorb(theme: str, date: str, top_n: int = 5,
     _is_intraday = str(date) == datetime.now().strftime("%Y%m%d")
     _r = _elapsed_ratio() if _is_intraday else 1.0
     _scale = (1.0 / max(_r, 0.10)) if _is_intraday else 1.0   # 开盘前 30 分钟才折算，避免除暴
+    _peer_pcts = []
+    for _, _pr in m.iterrows():
+        try:
+            _peer_pcts.append(float(_pr.get("pct_chg") or 0))
+        except (TypeError, ValueError):
+            continue
+    _peer_med = statistics.median(_peer_pcts) if _peer_pcts else 0.0
     for _, row in m.iterrows():
         code = str(row["ts_code"])
         pct = float(row.get("pct_chg") or 0)
@@ -163,6 +201,12 @@ def find_low_absorb(theme: str, date: str, top_n: int = 5,
         tor = float(row.get("turnover_rate") or 0)
         tor_eff = tor * _scale             # 全天口径（盘中折算）
 
+        # 条件 0（2026-11-24 硬规则）：价格下限 —— 面值退市 / tick 失真 / 流动性陷阱
+        _px = float(row.get("close") or 0)
+        if _px and not price_floor_ok(_px):
+            blocked.append({"code": code,
+                            "why": f"收盘价{_px:.2f}元低于{MIN_PRICE_YUAN:.1f}元（面值/退市风险）"})
+            continue
         # 条件 2：未涨停
         if code in limit_codes:
             blocked.append({"code": code, "why": "当日涨停（属追涨，非低吸）"})
@@ -185,6 +229,12 @@ def find_low_absorb(theme: str, date: str, top_n: int = 5,
         closes = [float(r["close"]) for r in rows_h]
         if len(closes) < 21:
             continue
+        # ★ 2026-11-13 专家建议：MA20 / 20日涨幅改用**复权价链**，避免除权日
+        #   把“分红除权”误判成“跌破均线/大涨”。复权链末端缩放到最新收盘，
+        #   保证 dist_ma20 与现价同尺度。
+        adj = adjusted_closes(rows_h)
+        if len(adj) != len(closes):
+            adj = closes
         amt5_prev = sum(amts[-6:-1]) / 5 if len(amts) >= 6 else 0
         vol_ratio = amt_eff / (amt5_prev / 1e5) if amt5_prev else 0
         # 条件 3
@@ -198,12 +248,31 @@ def find_low_absorb(theme: str, date: str, top_n: int = 5,
         # ★ 2026-11-03：MA20 只取**已完成 bar**。盘中当日 bar 未完成，若把它算进均线，
         #   均线会被现价自己拉过去 ⇒ "距 MA20" 系统性偏乐观。此处剔除当日 bar，
         #   现价仍用实时（closes[-1] 在盘中即实时合成价），与盘前同一口径。
-        _closes_ma = closes[:-1] if _is_intraday else closes
+        _closes_ma = adj[:-1] if _is_intraday else adj
         if len(_closes_ma) < 20:
             continue
         ma20 = sum(_closes_ma[-20:]) / 20
         last = closes[-1]
         dist_ma20 = (last / ma20 - 1) * 100
+        mom20 = (last / adj[-21] - 1) * 100 if len(adj) >= 21 else None
+        mom3 = (closes[-1] / closes[-4] - 1) * 100 if len(closes) >= 4 else None
+        ret5 = (closes[-1] / closes[-6] - 1) * 100 if len(closes) >= 6 else None
+        last_row = rows_h[-1]
+        try:
+            _hi = float(last_row.get("high") or 0); _lo = float(last_row.get("low") or 0)
+            close_pos = ((last - _lo) / (_hi - _lo)) if _hi > _lo else None
+        except (TypeError, ValueError):
+            close_pos = None
+        try:
+            _op = float(row.get("open") or 0); _pc = float(row.get("pre_close") or 0)
+            gap = ((_op / _pc - 1) * 100) if _op > 0 and _pc > 0 else None
+        except (TypeError, ValueError):
+            gap = None
+        # ★ 2026-11-13：不追涨 —— 20 日已涨超 20% 的票不再作为低吸候选。
+        #   回测（chase_filter_test）显示 mom20<=20% 把 2026 折从 -5.6% 拉到 +22.2%。
+        if mom20 is not None and mom20 > MAX_MOM20_PCT:
+            blocked.append({"code": code, "why": f"20日涨幅{mom20:.1f}%超{MAX_MOM20_PCT:.0f}%（追涨）"})
+            continue
         # 条件 5
         if dist_ma20 < -3:
             blocked.append({"code": code, "why": f"距MA20 {dist_ma20:.1f}%（趋势已破）"})
@@ -250,7 +319,7 @@ def find_low_absorb(theme: str, date: str, top_n: int = 5,
 
         # ★ 取票特征（2026-10-20）：与 quant/screen/selector.py 同一实现。
         #   `closes` 已按 trade_date 升序，直接喂。
-        ft = SEL.calm_features(closes)
+        ft = SEL.calm_features(adj)
         out.append({
             "ts_code": code, "name": ctx.name_of(code), "theme": ths_name,
             "score": round(score, 2), "reason": "、".join(tags), "tags": tags,
@@ -262,10 +331,26 @@ def find_low_absorb(theme: str, date: str, top_n: int = 5,
                         "circ_mv_yi": round(circ_yi, 1), "turnover": round(tor, 2),
                         "vol_ratio": round(vol_ratio, 2),
                         "ma20": round(ma20, 2), "dist_ma20_pct": round(dist_ma20, 2),
+                        "mom20": (round(mom20, 2) if mom20 is not None else None),
+                        "mom3": (round(mom3, 2) if mom3 is not None else None),
+                        "ret5": (round(ret5, 2) if ret5 is not None else None),
+                        "close_pos": (round(close_pos, 4) if close_pos is not None else None),
+                        "gap": (round(gap, 2) if gap is not None else None),
+                        "rel_pct": round(pct - _peer_med, 2),
                         "close": round(last, 2),
                         "vol20": (round(ft["vol20"], 5) if ft else None),
                         "bias20": (round(ft["bias20"], 5) if ft else None)},
         })
+    # ★ 2026-11-13：按原因聚合阻塞数（原来只给 blocked_sample 前 5 条，
+    #   无法回答“到底是哪条条件把候选挡掉最多”）。
+    def _reason_key(why: str) -> str:
+        for k in ("当日涨停", "涨幅", "流通盘", "折算成交", "未放量", "折算换手",
+                  "20日涨幅", "距MA20"):
+            if why.startswith(k):
+                return k
+        return why[:8]
+    blocked_by_reason = dict(Counter(_reason_key(x.get("why", "")) for x in blocked))
+
     # ★ 取票（2026-10-20 变更）：calm = 组内「低波动 + 贴近 MA20」。
     #   旧口径稳定抽样仍保留为 SELECT_MODE 回退，见 quant/screen/selector.py。
     #   **`score` 依然不参与选择** —— 它是解释标签，且实测为负增量。
@@ -302,6 +387,16 @@ def find_low_absorb(theme: str, date: str, top_n: int = 5,
         "selection": SELECT_MODE,           # 取票方式，便于审计与 diff
         "score_used_for_selection": False,  # 显式声明：score 不参与选择
         "blocked_count": len(blocked), "blocked_sample": blocked[:5],
+        "blocked_by_reason": blocked_by_reason,
+        # ★ 2026-11-13 专家建议：显式声明量比口径（成交额/前5日均额），
+        #   避免与 Tushare daily_basic.volume_ratio（成交量口径）混用。
+        "vol_ratio_basis": "amount_5d",
+        "condition_roles": {
+            "pct_chg": "alpha_filter", "amount": "liquidity",
+            "turnover": "liquidity", "circ_mv": "capacity",
+            "vol_ratio": "liquidity_attention", "dist_ma20": "trend",
+            "mom20": "risk_overlay",
+        },
         "total_scanned": len(m),
     }
 

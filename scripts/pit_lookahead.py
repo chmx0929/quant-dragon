@@ -31,7 +31,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import scripts.backtest_plan_portfolio as B
-import scripts.institutional_model as IM
+# ★ 2026-11-14：机构式 B 已于 11-08 整体移到 research/institutional/（scripts/ 下已无此文件，
+#   旧写法 import 阶段即 ImportError）。按路径导入，不改包结构。
+sys.path.insert(0, str(ROOT / "research" / "institutional"))
+import institutional_model as IM  # noqa: E402
 import scripts.pit_members as PM
 from quant.backtest.short_horizon import ShortConfig, simulate
 

@@ -230,7 +230,7 @@ def report():
         return
     rows = [json.loads(l) for l in open(LEDGER, encoding="utf-8") if l.strip()]
     closed = [r for r in rows if r.get("status") == "closed" and r.get("ret") is not None]
-    print(f"\n=== 超跌反弹台账（T+1 收盘卖）===")
+    print("\n=== 超跌反弹台账（T+1 收盘卖）===")
     print(f"总记录 {len(rows)} · 已平仓 {len(closed)} · 待结算 {len(rows)-len(closed)}")
     if closed:
         xs = [r["ret"] for r in closed]

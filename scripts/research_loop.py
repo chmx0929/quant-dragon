@@ -70,7 +70,9 @@ def done_tags():
 
 
 def run_one(cfg) -> dict:
-    cmd = [PY, "scripts/institutional_model.py",
+    # ★ 2026-11-14：机构式 B 已于 2026-11-08 整体移到 research/institutional/，
+    #   旧路径 scripts/institutional_model.py 已不存在（subprocess 会以「找不到文件」失败）。
+    cmd = [PY, "research/institutional/institutional_model.py",
            "--start", "20220104", "--end", "20261106",
            "--feature-set", "inst", "--screen", "relaxed",
            "--embargo-days", "0", "--fusion", "equal", "--label", "3",

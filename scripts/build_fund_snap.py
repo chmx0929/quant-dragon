@@ -131,7 +131,6 @@ for d in dates:
 (FUND / "npass.pkl").write_bytes(pickle.dumps(snap))
 print(f"\n[done] {len(snap)} 个交易日 / {tot} 条 → data/fund/npass.pkl", flush=True)
 # 分布抽样
-import statistics  # noqa: E402
 last = snap[dates[-1]]
 dist = defaultdict(int)
 for v in last.values():

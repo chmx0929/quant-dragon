@@ -23,7 +23,7 @@
 | `auto` | 出现在**定时任务提示词**（`.workbuddy/memory/automations/*/memory.md`）里 ⇒ **线上每日在跑** |
 | `live` | 被 `engine/` / `quant/` / `config/` / `datahub/` 的代码引用 ⇒ **在选股链路上被复用** |
 | `code` | 被其他 `.py` 引用（同目录脚本互相引用）⇒ 当库用 |
-| `doc`  | 被 `README.md` 或 `FINDINGS.md` 收录 ⇒ 口径/结论的产出脚本 |
+| `doc`  | 被**当前口径文档**收录（`README` / `FINDINGS` / `V7_STRATEGY` / `STATUS` / `V7_PLAYBOOK` / `INDEX` / `交易语义`）⇒ 口径/结论的产出脚本。**刻意不含 `CHANGELOG.md`**（全量流水会让此信号恒真，见「已知局限」） |
 
 分档（优先级自上而下，命中即止）：
 
@@ -67,7 +67,27 @@ SKIP_DIRS = {".git", ".archive", "data", "reports", "__pycache__",
 #: `live` 档的引用方（真正在选股链路上的代码目录）
 LIVE_DIRS = ("engine", "quant", "config", "datahub")
 #: 被这些文件提到算 `doc`
-DOC_FILES = (ROOT / "README.md", ROOT / ".workbuddy" / "memory" / "FINDINGS.md")
+#:
+#: ★ 2026-12-03 扩容：原来只收 `README.md` + `FINDINGS.md`，`docs/` 全不算 ⇒
+#:   「当前口径权威文档里写着这个脚本该跑」和「没人提过」被归成同一档，
+#:   C 档里混进了 `feishu_v7_record` / `funnel_v7` / `v7_position_add` 等**在用**脚本
+#:   （实测 C 档 64 个里有 5 个是 v7 生态的）⇒ 归档时容易误删。
+#:   现在补入「描述**当下状态**」的 5 份文档（策略 / 进度 / 手册 / 索引 / 术语）。
+#:
+#: ★★ 但**刻意排除 `docs/CHANGELOG.md`**：它是 24 万字符的全量工作流水，
+#:   几乎任何跑过一次的脚本都会被它提到 ⇒ 一旦纳入，`doc` 信号退化成恒真、
+#:   C 档直接归零，「疑似孤儿」这个判据就废了。实测纳入 CHANGELOG 会多命中 6 个
+#:   （20 vs 14），多出来的正是「只在某天流水里出现过一次」的旧脚本。
+#:   **判据**：只收「今天仍然成立」的文档，不收「历史发生过什么」的文档。
+DOC_FILES = (
+    ROOT / "README.md",
+    ROOT / ".workbuddy" / "memory" / "FINDINGS.md",
+    ROOT / "docs" / "V7_STRATEGY.md",   # 现行策略唯一权威
+    ROOT / "docs" / "STATUS.md",        # 进度与已证伪清单
+    ROOT / "docs" / "V7_PLAYBOOK.md",   # 运维手册
+    ROOT / "docs" / "INDEX.md",         # 产物与入口索引
+    ROOT / "docs" / "交易语义.md",       # 术语定义（防止口径歧义）
+)
 #: 自检/冒烟
 TEST_FILES = ("selftest.py", "smoke.py")
 
@@ -355,7 +375,7 @@ def gather() -> list[dict]:
 
 TIER_DOC = {
     "A": ("线上活跃", "每日流水线明列 / 执行记录提及 / 选股链路代码引用 —— **删了线上会坏**"),
-    "B": ("工具活跃", "被脚本互引 / README·FINDINGS 收录 / 自检覆盖 —— **删了丢可复现性**"),
+    "B": ("工具活跃", "被脚本互引 / 当前口径文档收录 / 自检覆盖 —— **删了丢可复现性**"),
     "C": ("疑似孤儿", "全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用"),
 }
 
@@ -425,6 +445,12 @@ def render(rows: list[dict]) -> str:
   只报「有无」时，清单只在**引用关系出现/消失**时变化 —— 那才是有意义的信号。
 - `.py` 侧只数**代码标记**（剔注释/docstring），`.md` 侧是文本命中（文档里提到即算），
   两侧口径不同 ⇒ 表中 `doc` 一列**只说明「文档提过」**，不等于被引用。
+- **`doc` 只认「当前口径文档」**（`README` / `FINDINGS` / `V7_STRATEGY` / `STATUS` /
+  `V7_PLAYBOOK` / `INDEX` / `交易语义`），**刻意不含 `docs/CHANGELOG.md`**：
+  CHANGELOG 是全量工作流水，几乎任何跑过一两次的脚本都会被它提到 ⇒ 纳入后
+  `doc` 恒真、C 档归零，「疑似孤儿」判据作废。**只收「今天仍成立」的文档，
+  不收「历史发生过什么」的文档。** 要归档某个脚本前，仍应单独 grep 一遍 CHANGELOG
+  确认它的历史结论有没有被别人依赖。
 - `DAILY_PIPELINE` 是**人为维护**的清单：它无法自动推导（提示词在应用侧）。
   若每日流水线增删了脚本，必须同步改生成器 —— 否则 A 档会失真。
 - 分类结果依赖目录结构约定（`LIVE_DIRS` / `DOC_FILES` / `AUTOMATION_DIR`），约定变了要同步改生成器。

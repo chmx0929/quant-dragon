@@ -34,6 +34,8 @@ def topn_signals(rows, keys, scores, n, skip_range=True, vol_gate=None):
     sig = {}
     for k in keys:
         rr = rows[k]
+        if not rr:
+            continue
         if skip_range and not rr[0]["regime_up"] and not rr[0]["regime_down"]:
             continue
         if vol_gate is not None and not vol_gate(k):
