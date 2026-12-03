@@ -1,0 +1,1239 @@
+{
+ "generated_at": "2026-11-14 00:41:06",
+ "scope": "临时日志 / 一次性草稿与探针 / 重复副本 / 孤儿产物 / 历史 .bak / 工具缓存 / 空目录",
+ "policy": "删除前逐个核实：① 不属于 pre-rerun.bak 取证（那是 P0-1 证据，README §28 明令保留）；② 不被任何 .py/.md 按文件名引用；③ 重复件确认目标位置已有同内容副本。",
+ "totals": {
+  "files": 141,
+  "bytes": 39613341,
+  "cache_dirs": 18,
+  "cache_files": 193,
+  "cache_bytes": 7264133,
+  "empty_dirs": 2
+ },
+ "records": [
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261112.log",
+   "bytes": 95029,
+   "sha1_16": "86751c1a0ad5f850",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113.log",
+   "bytes": 95123,
+   "sha1_16": "2418e6da9a5408f8",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113b.log",
+   "bytes": 95029,
+   "sha1_16": "f98cf05257f5347c",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113c.log",
+   "bytes": 95029,
+   "sha1_16": "2290d3c6e49a13c3",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113d.log",
+   "bytes": 95029,
+   "sha1_16": "2290d3c6e49a13c3",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113e.log",
+   "bytes": 95029,
+   "sha1_16": "08f8b754d757a65b",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113f.log",
+   "bytes": 95029,
+   "sha1_16": "05d3a814245b3323",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113g.log",
+   "bytes": 95029,
+   "sha1_16": "05d3a814245b3323",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113h.log",
+   "bytes": 95029,
+   "sha1_16": "08f8b754d757a65b",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113i.log",
+   "bytes": 95029,
+   "sha1_16": "c1f6e47b0fd0629d",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113j.log",
+   "bytes": 95029,
+   "sha1_16": "b476db986f9d5033",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113k.log",
+   "bytes": 95029,
+   "sha1_16": "24cb04dfd6b9e0e0",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113l.log",
+   "bytes": 95029,
+   "sha1_16": "6786fbad1704bad1",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113m.log",
+   "bytes": 95029,
+   "sha1_16": "a5d29aa546136265",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113n.log",
+   "bytes": 95029,
+   "sha1_16": "f07191b73924112b",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113o.log",
+   "bytes": 95029,
+   "sha1_16": "f07191b73924112b",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113p.log",
+   "bytes": 95029,
+   "sha1_16": "33c976b1590b708e",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113q.log",
+   "bytes": 95502,
+   "sha1_16": "1b935f026af71d41",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113r.log",
+   "bytes": 95025,
+   "sha1_16": "5015e12e7e0951f7",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261113s.log",
+   "bytes": 95025,
+   "sha1_16": "bcceee7ae599e62f",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261114a.log",
+   "bytes": 95025,
+   "sha1_16": "bcceee7ae599e62f",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261114b.log",
+   "bytes": 95025,
+   "sha1_16": "bcceee7ae599e62f",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261114c.log",
+   "bytes": 95029,
+   "sha1_16": "f55e68102c4ae145",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261114d.log",
+   "bytes": 94983,
+   "sha1_16": "a3b95f5d07547656",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261114e.log",
+   "bytes": 94983,
+   "sha1_16": "3d3ec3dbfc131417",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_20261114f.log",
+   "bytes": 94346,
+   "sha1_16": "df1367ef6531cde9",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_selftest_run.log",
+   "bytes": 96496,
+   "sha1_16": "4e026371c82f282d",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_smoke_20261112.log",
+   "bytes": 2428,
+   "sha1_16": "212923905c5bb5ea",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_smoke_20261113.log",
+   "bytes": 2433,
+   "sha1_16": "6e4296ee7a335c0e",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_smoke_20261113b.log",
+   "bytes": 2433,
+   "sha1_16": "6e4296ee7a335c0e",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_smoke_20261113c.log",
+   "bytes": 2433,
+   "sha1_16": "6e4296ee7a335c0e",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_smoke_20261113d.log",
+   "bytes": 2433,
+   "sha1_16": "6e4296ee7a335c0e",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_smoke_20261113e.log",
+   "bytes": 2433,
+   "sha1_16": "6e4296ee7a335c0e",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_smoke_20261113f.log",
+   "bytes": 2433,
+   "sha1_16": "6e4296ee7a335c0e",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_smoke_20261113g.log",
+   "bytes": 2594,
+   "sha1_16": "17c0c3e88bfafbda",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_smoke_20261113h.log",
+   "bytes": 2594,
+   "sha1_16": "17c0c3e88bfafbda",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_smoke_20261113i.log",
+   "bytes": 2594,
+   "sha1_16": "17c0c3e88bfafbda",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_smoke_20261113j.log",
+   "bytes": 2594,
+   "sha1_16": "17c0c3e88bfafbda",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_smoke_20261113k.log",
+   "bytes": 2332,
+   "sha1_16": "59bfebb454915886",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_smoke_20261113l.log",
+   "bytes": 2266,
+   "sha1_16": "d24297443c75b55a",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_smoke_20261114a.log",
+   "bytes": 2266,
+   "sha1_16": "d24297443c75b55a",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_smoke_20261114b.log",
+   "bytes": 2266,
+   "sha1_16": "d24297443c75b55a",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_smoke_run.log",
+   "bytes": 2266,
+   "sha1_16": "d24297443c75b55a",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_up_prob.log",
+   "bytes": 164002,
+   "sha1_16": "d3445af95bdad98c",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_up_prob2.log",
+   "bytes": 164042,
+   "sha1_16": "cfd8890f37a14d46",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_up_prob3.log",
+   "bytes": 245638,
+   "sha1_16": "a1c3f3bfaf783afb",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_up_prob4.log",
+   "bytes": 245802,
+   "sha1_16": "c6c4cdcbec36f7b8",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_theme_pick_funnel.log",
+   "bytes": 4750,
+   "sha1_16": "b1291c6a0796c01c",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_theme_pick_funnel2.log",
+   "bytes": 4733,
+   "sha1_16": "fd008711e5b06448",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_theme_pick_gate.log",
+   "bytes": 4503,
+   "sha1_16": "5faf47cd91a0ffdd",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_theme_pick_gate2.log",
+   "bytes": 38790,
+   "sha1_16": "5a016b5c043f5979",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_theme_pick_layers.log",
+   "bytes": 24897,
+   "sha1_16": "a558dc53823bbc98",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_theme_pick_layers2.log",
+   "bytes": 25309,
+   "sha1_16": "81a42193c4be05ed",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_current_health.log",
+   "bytes": 1436,
+   "sha1_16": "68f7c1d204ad352b",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_current_health2.log",
+   "bytes": 1428,
+   "sha1_16": "d3fdbb90154ed6d7",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_current_health3.log",
+   "bytes": 1428,
+   "sha1_16": "d3fdbb90154ed6d7",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_current_health4.log",
+   "bytes": 151,
+   "sha1_16": "193e4be7882b67b0",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_current_health5.log",
+   "bytes": 1428,
+   "sha1_16": "d639d2be3b294a1d",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_chase_filter.log",
+   "bytes": 1380,
+   "sha1_16": "0502782db5b1c56a",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_chase_filter2.log",
+   "bytes": 1708,
+   "sha1_16": "5e6eb7aed5958748",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_chase_filter3.log",
+   "bytes": 2038,
+   "sha1_16": "e4dcdf5786fd47a3",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_chase_filter4.log",
+   "bytes": 2723,
+   "sha1_16": "9c19bcbc87c61dfb",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_factor_ic_decay.log",
+   "bytes": 2759,
+   "sha1_16": "e171019bd2491b06",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_factor_ic_research.log",
+   "bytes": 8880,
+   "sha1_16": "944adb17d5e41fca",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_factor_incremental.log",
+   "bytes": 1299,
+   "sha1_16": "148260f3ad94be21",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_fetch_basic.log",
+   "bytes": 490,
+   "sha1_16": "188a92d67e44be58",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_fetch_ts_factors.log",
+   "bytes": 1305,
+   "sha1_16": "e0805948ad9264ce",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_levels_stop.log",
+   "bytes": 7038,
+   "sha1_16": "a8405fee288e4bd3",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_levels_stop2.log",
+   "bytes": 3723,
+   "sha1_16": "415e75812775f65b",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_oversold_compare.log",
+   "bytes": 716,
+   "sha1_16": "4e227f093b84f8e4",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_oversold_vs_current.log",
+   "bytes": 1323,
+   "sha1_16": "260ec61b9a146754",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_playbook_help.log",
+   "bytes": 985,
+   "sha1_16": "6e2e62c04df66e13",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_postmortem.log",
+   "bytes": 1650,
+   "sha1_16": "b9933e039d68eb96",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_track_dry.log",
+   "bytes": 689,
+   "sha1_16": "0e40027238d4d1f5",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_ts_model_full_pilot.log",
+   "bytes": 639,
+   "sha1_16": "61de0b09543148aa",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_ts_model_pilot.log",
+   "bytes": 2851,
+   "sha1_16": "dea6d2487da75307",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_ts_model_save.log",
+   "bytes": 1438,
+   "sha1_16": "a2468db62b6287a9",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_ts_model_single.log",
+   "bytes": 676,
+   "sha1_16": "30226bd130fa174d",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_ts_model_single_pilot.log",
+   "bytes": 707,
+   "sha1_16": "789681aae3c8c63b",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_weekly_review.log",
+   "bytes": 716,
+   "sha1_16": "7224ef9eddd3b4d6",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_weekly_review2.log",
+   "bytes": 718,
+   "sha1_16": "30be04f4b8fdebe3",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/run_20261113_e2e.out",
+   "bytes": 14011,
+   "sha1_16": "4808d2dd7e9f1015",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/run_20261113_e2e2.out",
+   "bytes": 6334,
+   "sha1_16": "2b797b1c624a4b45",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/run_20261113_e2e3.out",
+   "bytes": 13754,
+   "sha1_16": "e929f0d7915784bc",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/run_20261113_factor_fetch.out",
+   "bytes": 670,
+   "sha1_16": "cf4a8e5079f184f3",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/run_20261113_factor_fetch2.out",
+   "bytes": 663,
+   "sha1_16": "5aae154f561738b6",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/run_20261113_healthcheck.out",
+   "bytes": 6533,
+   "sha1_16": "dde0401d6dac3f01",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/run_20261113_panorama.out",
+   "bytes": 13863,
+   "sha1_16": "4290da9fb3fc3dd6",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/run_auto_20261113.out",
+   "bytes": 2476,
+   "sha1_16": "393cdfb03cf6f74e",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/concept_ladder_20261113.out",
+   "bytes": 425,
+   "sha1_16": "6c1228f0f352ddaa",
+   "category": "临时日志/外部重定向产物",
+   "reason": "临时日志/外部重定向产物"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/det2.md",
+   "bytes": 3601,
+   "sha1_16": "e8898e28ef63ba33",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/pick_20261014_1338.md",
+   "bytes": 3899,
+   "sha1_16": "5ef108428cf123e5",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/pick_20261014_final.md",
+   "bytes": 3598,
+   "sha1_16": "061a629607d4213c",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/pick_20261014_v2.md",
+   "bytes": 3132,
+   "sha1_16": "95ac25a8018b07ac",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/pick_format_preview_20261016.md",
+   "bytes": 4017,
+   "sha1_16": "042166c6b77bc2a9",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/pick_stdout.md",
+   "bytes": 3408,
+   "sha1_16": "2130eeacdd5e2f6b",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/pick_20261015.md",
+   "bytes": 3674,
+   "sha1_16": "9cc69e53e34d242f",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/pick_20261016.md",
+   "bytes": 2441,
+   "sha1_16": "79c3f072e5dded09",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/pick_20261019.md",
+   "bytes": 6821,
+   "sha1_16": "4ace992925bdd81c",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/pick_20261020.md",
+   "bytes": 6595,
+   "sha1_16": "dcfb496c3e316cb8",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/pick_check.html",
+   "bytes": 12351,
+   "sha1_16": "6c087164277442d4",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/pick_dom.htm",
+   "bytes": 12353,
+   "sha1_16": "99bee0173704376e",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/mlpreview.html",
+   "bytes": 19238,
+   "sha1_16": "dbf4e8bb0784ad71",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_probe_factors.json",
+   "bytes": 47413,
+   "sha1_16": "310c0da898a10ddd",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_probe_pit.json",
+   "bytes": 9419,
+   "sha1_16": "01a7aad4565363ab",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_probe_pit2.json",
+   "bytes": 7721,
+   "sha1_16": "2864fe3a2ff55d27",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_commit_msg13.txt",
+   "bytes": 1000,
+   "sha1_16": "25912fd326ee2f48",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_commit_msg14.txt",
+   "bytes": 1113,
+   "sha1_16": "1e7ff3da5c923cb1",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_commit_msg15.txt",
+   "bytes": 1305,
+   "sha1_16": "afaf863832284bef",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_commit_msg16.txt",
+   "bytes": 1157,
+   "sha1_16": "3f1fa7f846b846c8",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_llm_report_check.js",
+   "bytes": 1505,
+   "sha1_16": "b19e7224e3b3b0cb",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_ridge_report_check.js",
+   "bytes": 1136,
+   "sha1_16": "1333ab16bac56655",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_five_stocks_bars.json",
+   "bytes": 6203,
+   "sha1_16": "c3bb8e198c9ce948",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_kpl_coverage.json",
+   "bytes": 329,
+   "sha1_16": "218fbf1d17d56dac",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_kpl_month.json",
+   "bytes": 506,
+   "sha1_16": "c68c021c4c0a26d6",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/automation/README.before-20261016b.md",
+   "bytes": 23008,
+   "sha1_16": "e5cfe94c9d1a67bc",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/automation/README.before.md",
+   "bytes": 22997,
+   "sha1_16": "8131479f110efa08",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/scripts_README.before.md",
+   "bytes": 22990,
+   "sha1_16": "e0358791390d2a1c",
+   "category": "一次性草稿/探针输出",
+   "reason": "一次性草稿/探针输出"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/short-horizon-seed999.html",
+   "bytes": 19480,
+   "sha1_16": "71b2a332417d96e7",
+   "category": "重复副本（reports/ 或 data/sector/ 已逐字节相同）",
+   "reason": "重复副本（reports/ 或 data/sector/ 已逐字节相同）"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/short-horizon-seed999.html.fingerprint",
+   "bytes": 266,
+   "sha1_16": "42b6185e0b9df278",
+   "category": "重复副本（reports/ 或 data/sector/ 已逐字节相同）",
+   "reason": "重复副本（reports/ 或 data/sector/ 已逐字节相同）"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/short-horizon-seed999.json",
+   "bytes": 4538004,
+   "sha1_16": "3feb33f3cbcdebb0",
+   "category": "重复副本（reports/ 或 data/sector/ 已逐字节相同）",
+   "reason": "重复副本（reports/ 或 data/sector/ 已逐字节相同）"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/short-horizon-seed999.json.fingerprint",
+   "bytes": 270,
+   "sha1_16": "e453ec7478253911",
+   "category": "重复副本（reports/ 或 data/sector/ 已逐字节相同）",
+   "reason": "重复副本（reports/ 或 data/sector/ 已逐字节相同）"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/guojin_core_HY0024_raw.json",
+   "bytes": 2918,
+   "sha1_16": "ae046c07809e55ba",
+   "category": "重复副本（reports/ 或 data/sector/ 已逐字节相同）",
+   "reason": "重复副本（reports/ 或 data/sector/ 已逐字节相同）"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/guojin_diag_HY0024_raw.json",
+   "bytes": 64078,
+   "sha1_16": "90f79ff8d49b9312",
+   "category": "重复副本（reports/ 或 data/sector/ 已逐字节相同）",
+   "reason": "重复副本（reports/ 或 data/sector/ 已逐字节相同）"
+  },
+  {
+   "action": "delete",
+   "path": "data/backtest/amt_ratio_by_day.pkl",
+   "bytes": 13396,
+   "sha1_16": "d97e614298d6c8d4",
+   "category": "重复副本（reports/ 或 data/sector/ 已逐字节相同）",
+   "reason": "重复副本（reports/ 或 data/sector/ 已逐字节相同）"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/health_seq.html",
+   "bytes": 19793,
+   "sha1_16": "269e43f3ba6c86b5",
+   "category": "孤儿产物（全仓 0 引用，生成脚本已不存在）",
+   "reason": "孤儿产物（全仓 0 引用，生成脚本已不存在）"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/health_seq.html.fingerprint",
+   "bytes": 255,
+   "sha1_16": "e53bb1be2d661552",
+   "category": "孤儿产物（全仓 0 引用，生成脚本已不存在）",
+   "reason": "孤儿产物（全仓 0 引用，生成脚本已不存在）"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/health_seq.json",
+   "bytes": 5150371,
+   "sha1_16": "ff71fe8040511e08",
+   "category": "孤儿产物（全仓 0 引用，生成脚本已不存在）",
+   "reason": "孤儿产物（全仓 0 引用，生成脚本已不存在）"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/health_seq.json.fingerprint",
+   "bytes": 259,
+   "sha1_16": "5a0453a38a918ce7",
+   "category": "孤儿产物（全仓 0 引用，生成脚本已不存在）",
+   "reason": "孤儿产物（全仓 0 引用，生成脚本已不存在）"
+  },
+  {
+   "action": "delete",
+   "path": "data/backtest/cache/pe_panel.pkl.bak_20261107",
+   "bytes": 25803726,
+   "sha1_16": "50436ff66b019dce",
+   "category": "历史备份（.bak，源文件在库）",
+   "reason": "历史备份（.bak，源文件在库）"
+  },
+  {
+   "action": "delete",
+   "path": "logs/mcp_queue/1794487259_00362821.json",
+   "bytes": 276,
+   "sha1_16": "7994f9bb405f3a8f",
+   "category": "已完成的 MCP 桥队列配对",
+   "reason": "已完成的 MCP 桥队列配对"
+  },
+  {
+   "action": "delete",
+   "path": "logs/mcp_queue/1794487259_00362821.result.json",
+   "bytes": 133,
+   "sha1_16": "f4b97f38a70c79f4",
+   "category": "已完成的 MCP 桥队列配对",
+   "reason": "已完成的 MCP 桥队列配对"
+  },
+  {
+   "action": "delete",
+   "path": "logs/mcp_queue/1794487259_570eafdb.json",
+   "bytes": 276,
+   "sha1_16": "55c7792661cbe6dd",
+   "category": "已完成的 MCP 桥队列配对",
+   "reason": "已完成的 MCP 桥队列配对"
+  },
+  {
+   "action": "delete",
+   "path": "logs/mcp_queue/1794487259_570eafdb.result.json",
+   "bytes": 83077,
+   "sha1_16": "ddd30046f0b416b4",
+   "category": "已完成的 MCP 桥队列配对",
+   "reason": "已完成的 MCP 桥队列配对"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/det1.md",
+   "bytes": 3601,
+   "sha1_16": "e8898e28ef63ba33",
+   "category": "一次性草稿/探针输出",
+   "reason": "同类别第二轮：无任何 .py/.md 按名引用"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/pick_20261013.md",
+   "bytes": 3604,
+   "sha1_16": "f16a1c83a5dba859",
+   "category": "一次性草稿/探针输出",
+   "reason": "同类别第二轮：无任何 .py/.md 按名引用"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/pick_20261014.md",
+   "bytes": 4433,
+   "sha1_16": "eac87fd2c70fe7f7",
+   "category": "一次性草稿/探针输出",
+   "reason": "同类别第二轮：无任何 .py/.md 按名引用"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/pick_20261015_0911_10col.md",
+   "bytes": 3830,
+   "sha1_16": "8258b6c8e0e9cb6a",
+   "category": "一次性草稿/探针输出",
+   "reason": "同类别第二轮：无任何 .py/.md 按名引用"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/quant_system_run_20261112.log",
+   "bytes": 20516,
+   "sha1_16": "b9df0d7fd9a9b500",
+   "category": "一次性草稿/探针输出",
+   "reason": "同类别第二轮：无任何 .py/.md 按名引用"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/automation/panorama_20261029_0914.out",
+   "bytes": 4858,
+   "sha1_16": "21baf188edfe4bc2",
+   "category": "一次性草稿/探针输出",
+   "reason": "同类别第二轮：无任何 .py/.md 按名引用"
+  },
+  {
+   "action": "delete",
+   "path": "artifacts/_idxcheck.txt",
+   "bytes": 3650,
+   "sha1_16": "4936e859f53635d0",
+   "category": "一次性草稿/探针输出",
+   "reason": "同类别第二轮：无任何 .py/.md 按名引用"
+  }
+ ],
+ "cache_dirs": [
+  {
+   "path": "config/__pycache__",
+   "files": 3,
+   "bytes": 15967
+  },
+  {
+   "path": "datahub/__pycache__",
+   "files": 9,
+   "bytes": 170333
+  },
+  {
+   "path": "engine/__pycache__",
+   "files": 3,
+   "bytes": 200616
+  },
+  {
+   "path": "quant/__pycache__",
+   "files": 4,
+   "bytes": 30983
+  },
+  {
+   "path": "scripts/__pycache__",
+   "files": 46,
+   "bytes": 1361367
+  },
+  {
+   "path": "tests/__pycache__",
+   "files": 13,
+   "bytes": 106857
+  },
+  {
+   "path": "quant/backtest/__pycache__",
+   "files": 4,
+   "bytes": 34991
+  },
+  {
+   "path": "quant/factors/__pycache__",
+   "files": 6,
+   "bytes": 66143
+  },
+  {
+   "path": "quant/flow/__pycache__",
+   "files": 1,
+   "bytes": 5631
+  },
+  {
+   "path": "quant/gate/__pycache__",
+   "files": 3,
+   "bytes": 21995
+  },
+  {
+   "path": "quant/limit_up/__pycache__",
+   "files": 8,
+   "bytes": 76261
+  },
+  {
+   "path": "quant/news/__pycache__",
+   "files": 7,
+   "bytes": 112443
+  },
+  {
+   "path": "quant/screen/__pycache__",
+   "files": 7,
+   "bytes": 120921
+  },
+  {
+   "path": "quant/sector/__pycache__",
+   "files": 2,
+   "bytes": 23798
+  },
+  {
+   "path": "quant/ths_concept/__pycache__",
+   "files": 4,
+   "bytes": 40699
+  },
+  {
+   "path": "datahub/adapters/__pycache__",
+   "files": 5,
+   "bytes": 62149
+  },
+  {
+   "path": ".pytest_cache",
+   "files": 5,
+   "bytes": 9356
+  },
+  {
+   "path": ".ruff_cache",
+   "files": 63,
+   "bytes": 4803623
+  }
+ ],
+ "empty_dirs_removed": [
+  "artifacts/panorama",
+  "logs/news"
+ ]
+}

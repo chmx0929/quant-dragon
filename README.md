@@ -1,15 +1,38 @@
+> ⚠ **当前线上方案（2026-12-01 起）：v7** — 见 [`docs/V7_STRATEGY.md`](docs/V7_STRATEGY.md)。
+> 旧链路（LGBM + 题材低吸）已于 2026-12-01 删除，归档在 `archive/old_quant_system_20261201/`。
+> **每日入口**：`scripts/quant_v7.py run`（08:05）/ `scripts/v7_review.py`（周五 16:00）。
+> **每日产出**：`reports/push/daily_<as_of>.md`（推送，含卖点段 + **漏斗段**）与
+> `reports/v7_funnel_<as_of>.json`（逐层漏斗，**候选 0 只也产出**）。
+> 定时时间与 rrule 未变，仅把旧 `quant_system.py` 换成上述入口。
+>
+> 📊 **现行基准（引用收益数字前必读）**：**108 笔 / 胜率 48.1% / 单笔 +2.503% / 累计 +770.52% /
+> 回撤 42.69%**（2022-01-04 ~ 2026-12-01，含往返成本 0.26%，1 仓满仓）。
+> ⚠ 它是**历史区间上限值，不是预期收益**（24 组参数扰动中位 +45.5%、样本外 +183.1%、自助法 p95 回撤 62.7%）。
+> ★★ **但要注意：+770.52% 描述的是一套实盘没在跑的规则** —— 它开着「上证收盘 ≥ MA7 才买」的开仓闸门，
+> 而实盘（`MARKET_MA=0`）从来看大盘买入。实盘真实口径（= 回测 `--market-gate entry-off`）实测为
+> **118 笔 / +910.96% / 回撤 28.00%**（收盘卖），**同一批 118 笔**改次日开盘卖则 **+557.41% / 回撤 37.94%**。
+> ⇒ **报「实盘可得」用 +557.41%**；`+523.46%` 是「按基线口径」的去前视数。
+> 不要把 +910.96% 与 +557.41% 当成两个结论 —— 它们是同一批交易的两个成交价假设，差 353pp 就是前视代价。
+> 旧三代基准 +342.7% / 111 笔 +610.9% / 110 笔 +807.4% **均已作废**，对齐表见 `docs/CHANGELOG.md` 顶部。
+
 # Quant-Dragon — A 股龙头战法系统
 
-一套面向 **A 股主板（非 ST）** 的题材轮动 + 龙头选股 + 买卖点 + 分时执行的研究系统。
+一套面向 **A 股主板（000/001/002/003/600/601/603/605，非 ST）** 的
+**v7 自上而下**选股与买卖点系统（大盘择时 → 行业 ETF 动量 → 个股放量突破，1 仓满仓），
+外加仿真撮合、分时执行与因子研究等研究模块。科创 / 创业 / 北交所因权限与涨跌幅差异**不做**。
 
 ---
 
-> 📚 **文档地图**：[`docs/INDEX.md`](docs/INDEX.md) —— 28 个二级章节按**用途**重新归类
+> 📚 **文档地图**：[`docs/INDEX.md`](docs/INDEX.md) —— 29 个二级章节按**用途**重新归类
 > （说明书 / 纪律闸门 / 实证结论 / 历史流水），5 分钟定位该看哪节。
-> 本 README **未拆分、章节编号未变**，代码与文档里 76 处 `README §x` 引用全部有效。
+> 本 README **未拆分、章节编号未变**，代码与文档里 100 处 `README §x` 引用全部有效。
 >
-> 🆕 **当前系统状态**：[`docs/STATUS.md`](docs/STATUS.md) —— 生产链路 / 定时任务实况（08:05 主系统 +
-> 08:25 守护 + 18:30 台账）/ 推荐口径（**每题材 1 只**，首选已取消展示）/ 已否证方向台账。
+> 🆕 **当前系统状态**：[`docs/STATUS.md`](docs/STATUS.md) —— 生产链路 / 定时任务实况 / 推荐口径 / 已否证方向台账。
+> **定时任务（2026-12-01 19:50 澄清：两套调度并存）**
+> - **WorkBuddy automation（本机平台，实测 3 个）**：工作日 08:05 `quant_v7.py run` + 08:25 补跑守护 + 周五 16:00 `v7_review.py`；
+> - **deepseek harness（用户侧环境，另一套）**：09:00 选股推送+记账 / 09:20 守护 / 10:30·11:30·13:30·14:30 板块扫描 / 11:00·14:30 卖点巡检 / 21:00 数据刷新。
+> ⇒ **拿 09:00 去自动化平台查会查不到，那是另一套，不是写错**；对照表见 `docs/V7_PLAYBOOK.md` 第四节。
+> 旧的「09:00 主系统 + 09:20 守护 + 18:30 台账」（`schedule-43727de6` / `9ee626c0`）确实已下线，不要照旧记忆回答。
 > **新会话先读这一页，再回本 README 查细节。**
 >
 > 🔍 **代码审计（2026-11-05）**：[`docs/AUDIT-20261105.md`](docs/AUDIT-20261105.md)
@@ -24,7 +47,7 @@
 | 3 | 跑一次生产链路 | `E:/anaconda3/python.exe scripts/daily_panorama.py` |
 | 4 | 改了代码要过三道闸 | `selftest.py` → `smoke.py` → `gen_scripts_index.py --check` |
 
-**章节必读/可跳过**（共 28 章，4819 行；标 ⏭ 的是历史流水，排查问题时再查）：
+**章节必读/可跳过**（共 29 个二级章节，约 3,400 行；标 ⏭ 的是历史流水，排查问题时再查）：
 
 | 必读 | 章节 |
 |---|---|
@@ -33,7 +56,7 @@
 | ⭐ | §4 目录结构、§6 数据质量闸门、§22 选股层增量研究 |
 | ⏭ 可跳过 | §10–§17、§19–§21、§24–§26、§28（历次审计/清理记录，按日期追加） |
 
-> 📌 **为什么没把正文拆出去**：代码与文档里有 **76 处 `README §x`** 硬引用，
+> 📌 **为什么没把正文拆出去**：代码与文档里有 **100 处 `README §x`** 硬引用，
 > 物理拆分需先建 76 条映射表（约 2–3h），收益（更快上手）已由本表与 `docs/INDEX.md` 覆盖。
 > 真要拆，先 `grep -rn "README §" .` 统计引用面，再一次性迁移。
 
@@ -1166,7 +1189,7 @@ E:/anaconda3/python.exe scripts/build_buy_zone_report.py
 | 层 | 输入 | 输出 |
 |---|---|---|
 | 环境闸门 | 上证 vs MA20（含斜率）+ 涨停梯队 + 休市天数 | 档位（进攻/中性/防守）→ 最多并发笔数 + 总仓位上限 |
-| 选股 | `low_absorb` 七条硬门槛 + 题材阶段 | 候选池 |
+| 选股 | `low_absorb` 七条硬门槛（**题材阶段 2026-11-17 起只展示、不拦截**） | 候选池 |
 | 价位 | `levels.compute_levels`（**与回测同一份代码**） | 买区 / 止损 / 止盈 |
 | 仓位 | 固定分数风险法 | 每只买多少股 |
 
@@ -1583,6 +1606,12 @@ datahub/         数据接入层
                   合成 bar **不落盘、不进回测**；`daily_history` 在返回值尾部叠加
   adapters/      其他数据源适配器
 quant/           研究逻辑（纯计算，尽量无副作用）
+  factors/        ★ 因子构建与评估（2026-11-12，口径见 docs/FACTOR_PIPELINE.md）
+    spec.py         因子注册表 + FEATURES_* 列序 + 分组 + audit()（37 维 V2 的唯一源）
+    price.py        个股量价纯函数（均线/动量/波动/RSI/布林/量比），有单元测试
+    context.py      市场宽度 / 行业中性 / 行业 5 日动量
+    evaluate.py     IC / ICIR / Newey-West t / 分位价差 / 覆盖度 / IC 衰减 / BH-FDR
+    altdata.py      候选面板：技术指标/财务质量/分析师/筹码/两融/预告/估值
   ths_concept/   同花顺概念体系适配层（2026-10-13 新增）
     catalog.py      ★ 官方 type / 段位 / 交易所分类（**只取 A 股**，取代原先自创的段位猜测）
     resolve.py      ★ 题材名 → 唯一可用指数（**新鲜度硬闸门**：指数停更 ⇒ fail-closed 并给出原因）
@@ -1618,6 +1647,57 @@ scripts/         可直接执行的入口脚本
   news_discovery_metrics.py ★ 消息「题材发现能力」指标（**信息类，不参与排序**；离线复用涨停/板块缓存 + 回补消息，含阈值敏感性表）
   backfill_news.py        ★ 历史消息回补（major_news 分页 → data/news/backfill/；`--reclassify` 就地重标 category）
   build_playbook.py       ★ 交易计划书（环境闸门 → 总仓位上限 → 逐只股数）
+  factor_ic.py            ★ 因子体检（IC/ICIR/NW-t/分位/衰减/BH-FDR；`--feature-set research`）
+  factor_ablation.py      因子分组消融（13 维基础上逐组加入）
+  factor_incremental.py   ★ 晋级前组合层增量检验（base13 vs +新因子，三折同撮合）
+  fetch_basic_panel.py    拉 daily_basic 估值面板（PB/PS/股息率/总市值，支持断点续跑）
+  fetch_ts_factors.py     ★ 拉 Tushare factor_value 月度截面（37 因子，断点续跑 + 日限额保护）
+  ts_factor_model_compare.py ★ Tushare 因子库三模型对比（Ridge/LightGBM/MLP + 自选组合 p_save）
+  strategy_oversold_compare.py 全市场「冲高回调 vs 超跌反弹」裸信号对照
+  oversold_vs_current.py  同题材池 / 同 Ridge / 同 3 日持有的严格对照
+  recent_pick_postmortem.py 近期推荐事后核验（买区成交 vs 次日开盘两条路径）
+  chase_filter_test.py    追高/偏离/量比/动量过滤器的同口径回测
+  up_probability_model.py 1–3 日上涨概率模型（Logit/LGBM + 校准 + 否决测试）
+  weekly_review.py        ★ 每周复盘：近20笔胜率/均笔/盈亏比/回撤 + 仓位建议
+  current_strategy_health.py ★ 当前策略 12M 年化/CAGR/MDD + 上证/中证500/1000/公募量化代理
+  compare_execution_variants.py ★ 16 组执行口径网格（stop/exit/range/mom20；2026-11-14 最优切换依据）
+  export_quantbox_rank.py ★ QuantBox 行情本地 EOD 榜单快照（marketx）
+  export_quantbox_indices.py ★ QuantBox 指数本地回退（Tushare index_daily）
+  export_quantbox_concepts.py ★ QuantBox 概念榜补充（Tushare ths_index/ths_daily，172→708）
+  export_quantbox_schemes.py ★ QuantBox 五方案快照（低吸/追涨/打板/舆情/本地系统）
+  backtest_schemes.py     ★ 五方案统一回测（T+1/持3/费用/IC/Top-Bottom）
+  backtest_news_scheme.py ★ 舆情短样本回测（2026-09~11，30 个新闻日）
+  backtest_limit_ic.py    ★ 打板代理的 rank IC/Top-Bottom（快速）
+  research_walkforward.py ★ 低换手 Top1 walk-forward（T+1→T+3，季度 OOS）
+  research_walkforward_v2.py ★ 更长 OOS/2026 holdout/换手与成本情景
+  research_rank_top1_top3.py ★ Top1 vs Top3 排序能力（Ridge/LGBM/Ranker）
+  research_open_auction.py ★ 次日开盘承接/开盘溢价，Top1 vs Top3
+  export_quantbox_first_limit.py ★ 首板概率 v1（次日首次涨停，Top100）
+  research_fillable_rank.py ★ 可成交排序（P(fill)×E(net)，Top1/Top3）
+  export_quantbox_regime.py ★ 稳健低吸研究候选（MA60超跌+regime）
+  research_factor_library.py ★ 因子库横截面检验
+  research_regime_overlay.py ★ dist60 + regime 叠加
+  research_regime_sensitivity.py ★ 阈值/成本/年度敏感性
+  research_regime_filter.py ★ 过滤器网格
+  research_regime_variants.py ★ hold/regime/stop 变体
+  research_candidate_attribution.py ★ 分半年度/容量/滑点/bootstrap 归因
+  research_regime_exit.py ★ regime 关闭强制退出测试
+  research_walkforward_selection.py ★ 逐年因子选择 walk-forward
+  research_fixed_composite.py ★ 固定经济先验因子组合
+  research_data_inventory.py ★ Tushare 数据权限/字段盘点
+  research_first_limit_event.py ★ 首板概率事件策略回测
+  research_new_factors_2026.py ★ moneyflow/cyq/stk_factor 2026 H1→H2
+  research_theme_rotation.py ★ THS 题材动量/反转 2026 H2
+  research_flow_factors_2026.py ★ 融资/北向/龙虎榜/大宗 2026 H1→H2
+  update_stk_factor.py     ★ stk_factor_pro 增量/断点补全（按日 raw）
+  audit_stk_factor_nan.py  ★ stk_factor 面板 NaN 结构审计
+  export_quantbox_preopen.py ★ 开盘前夜刷新/目标日校验/归档
+  audit_quantbox_forward.py ★ 盘后3日高点击中与排名核验
+  tushare_mcp_client.py  ★ Tushare 托管 MCP 辅助客户端
+  tailscale_auth_bridge.py ★ Tailscale 域名 DSH 登录桥
+  export_quantbox_portfolio.py ★ 五方案合并/去重/3仓参考组合
+  export_quantbox_health.py ★ 数据健康快照（日期/来源/stale）
+  export_quantbox_all.py  ★ 一键刷新所有 QuantBox 快照
   panorama/               ★ 生产链路的后三步（2026-11-05 从 artifacts/ 迁入，代码与数据分离）
     panorama_fetch.py       取数：27 个 tushare 接口 + 盘中兜底（数据落 data/panorama/）
     panorama_analyze.py     指标：四条件 + 形态（读 data/panorama/，写 analysis.json）
@@ -1631,11 +1711,16 @@ scripts/         可直接执行的入口脚本
   build_expert_advice_r5_report.py  专家团优化建议清单 Round 5（2026-10-04，运行态取证）
   build_expert_advice_r6_report.py  ★ 专家团优化建议清单 Round 6（2026-10-06，**闸门自审**：AST 静态扫描 + 六个闸门当场重跑）
   build_portfolio_report.py / build_walkforward_report.py / build_news_backtest_report.py  回测报告生成
-  selftest.py             ★ 回归自检（**1065 项**，不联网；项数变化即判据集变了，须同步本行）
+  selftest.py             ★ 回归自检（**1188 项**，不联网；项数变化即判据集变了，须同步本行）
   gen_scripts_index.py    ★ `scripts/` 活性清单生成 + 一致性校验（`--check`）；产物 `scripts/README.md`
+  export_strategy.py      ★ 导出「当前选股策略」快照（12 层链路/参数/模型；DSH 插件「策略」Tab 数据源）
+  backtest_conditions.py  ★ 条件回测（技术面槽位组合；DSH 插件「回测」Tab 数据源）
+  parse_strategy_nl.py    ★ 自然语言策略 → 条件 JSON（LLM；DSH「AI 策略」）
+  screen_conditions.py    ★ 条件选股（最新面板日；DSH「今日选股」）
+  backtest_signal_strategy.py ★ 信号回测（KDJ/MACD 金叉 + 三日量能 + 可选均线共振）
 data/            数据落地（daily/ stages/ levels/ intraday/ live/ backtest/）
   news/backfill/  历史回补消息（与实盘 data/news/ 隔离；回测必须显式指定，避免两套口径混用）
-  backtest/cache/ 回测缓存（2026-11-02 清理后实测 **1692 MB / 372 文件**；清理前 2896 MB / 378；
+  backtest/cache/ 回测缓存（2026-11-14 实测 **5398 MB / 419 文件**；2026-11-02 清理后为 1692 MB / 372；
                   峰值曾 1.8GB，已在 .gitignore；可重建，`scripts/prune_cache.py` 按窗口族治理，
                   只保留每族最新最宽的一份 —— 详见 §28.1）
 reports/         交付物（HTML 报告 + JSON 结果）
@@ -1643,9 +1728,11 @@ reports/         交付物（HTML 报告 + JSON 结果）
   panorama-<date>.html  个股全景报告（daily_panorama：选股 × Tushare 基本面 9 维 + 最终买入结论）
 artifacts/       本地取证区（**不进版本库、不得因「是派生物」而清理** —— 清理范围与事故见 §28）
   panorama/             全景流水线的原始取数（每只一个 JSON，27 个接口）+ context.json + analysis.json
-  panorama_fetch.py     Tushare 27 接口取数（含盘中兜底：实时快照合成 bar + 估值推算）
-  panorama_analyze.py   指标计算（估值分位 / 财务趋势 / 资金 / 事件 / 行业对比）
-  panorama_report.py    自包含 HTML 渲染（决策块 + 9 维全景 + 横向对比）
+  panorama_brief.py     全景摘要（历史取证用）
+  ⚠ panorama_fetch/analyze/report.py 已于 2026-11-05 迁入 `scripts/panorama/`（见上文），
+    artifacts/ 下**不再保留副本**；手工把旧路径当现行入口会 FileNotFound。
+dsh-plugin-v2/  QuantBox 看盘插件（LeekBox v0.19.5 MIT 复刻：大盘/行情/自选/选股/快讯/分析 + 量化 Tab）
+archive/dsh-plugin-20261114/  旧「量化选股」插件归档（入口已移除；host 路由并入 QuantBox）
 requirements.txt 依赖版本锁定（防止 Anaconda 升级静默改变回测数字）
 .archive/        归档（被取代但保留可追溯的历史文件；临时校验产物已清空）
 .workbuddy/      工作日志与项目记忆
@@ -1683,6 +1770,10 @@ E:/anaconda3/python.exe -m scripts.build_playbook --date 20260930
 E:/anaconda3/python.exe -m scripts.build_playbook
 # 数据新鲜度只读体检（★ 出报告前先看这个）
 E:/anaconda3/python.exe -m scripts.check_freshness --date 20260930
+
+# 支撑/压力位阶计算（收盘口径，人工盘前复核用；⚠ 赔率不可作选股闸门，见 docs/V7_STRATEGY.md 二·补2）
+E:/anaconda3/python.exe scripts/sr_levels.py --codes 002916.SZ,600584.SH,159516.SZ
+E:/anaconda3/python.exe scripts/sr_levels.py            # 不传 = 默认 7 只观察池，输出 artifacts/sr_levels_<日期>.json
 
 # 盘中实盘操作建议（用实时快照对照昨日买区）
 E:/anaconda3/python.exe scripts/live_today.py --date 20260929
@@ -2168,7 +2259,7 @@ E:/anaconda3/python.exe scripts/check_data.py --fix
     4 个回测脚本的写盘/读盘已收敛到它。**剩余 9 组函数仍待迁移**，挪动时须逐块回测对齐。
 12. ~~加 `scripts/smoke.py`：用冻结的离线数据跑端到端 `theme_pick`，断无 None 泄漏、
     阶段与候选池不矛盾（自检已到 265 项，但**全是单元级**，抓不到跨模块集成缺陷）。~~
-    ✅ **已完成**：`scripts/smoke.py`（32 项，条件断言会随数据浮动）。除 None 泄漏外，
+    ✅ **已完成**：`scripts/smoke.py`（31 项，条件断言会随数据浮动）。除 None 泄漏外，
     还带**确定性锁**（离线重算 `build_orders` 与冻结产物逐位一致）与 HTML 渲染守卫。
 13. ~~建立每日实盘记录 jsonl（系统建议 vs 次日实际走势）。~~
     ✅ **已完成**：`data/live/settlement.jsonl` + `scripts/settle_playbook.py`
@@ -2223,35 +2314,35 @@ E:/anaconda3/python.exe scripts/check_data.py --fix
 
 ## 10. 历史沿革
 
-> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §10` 引用仍然有效）。
+> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §10` 引用仍然有效）。
 
 ## 11. 审计修复记录（2026-09-30）
 
-> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §11` 引用仍然有效）。
+> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §11` 引用仍然有效）。
 
 ## 12. 架构改造记录：消息驱动选股（2026-09-30 改造 → 2026-10-01 样本外验证）
 
-> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §12` 引用仍然有效）。
+> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §12` 引用仍然有效）。
 
 ## 13. 专家团审计修复记录（Round 2 · 2026-10-01）
 
-> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §13` 引用仍然有效）。
+> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §13` 引用仍然有效）。
 
 ## 14. 第三轮工程审计修复记录（Round 3 · 2026-10-01）
 
-> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §14` 引用仍然有效）。
+> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §14` 引用仍然有效）。
 
 ## 15. 专家团优化落地（Round 4 · 2026-10-03）
 
-> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §15` 引用仍然有效）。
+> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §15` 引用仍然有效）。
 
 ## 16. 运维记录：待办收拢与冗余清理（2026-10-03 晚）
 
-> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §16` 引用仍然有效）。
+> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §16` 引用仍然有效）。
 
 ## 17. 专家团优化建议 Round 5（2026-10-04）
 
-> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §17` 引用仍然有效）。
+> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §17` 引用仍然有效）。
 
 ## 18. 策略冻结期（2026-10-04 起生效）
 
@@ -2315,15 +2406,15 @@ Round 1~5 一共做了 **5 轮优化**，而线上至今 **`n_closed = 0`**
 
 ## 19. 专家团优化建议 Round 6（2026-10-06）
 
-> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §19` 引用仍然有效）。
+> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §19` 引用仍然有效）。
 
 ## 20. 专家团优化建议 Round 7（2026-10-06）—— 缺陷审计
 
-> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §20` 引用仍然有效）。
+> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §20` 引用仍然有效）。
 
 ## 21. 项目梳理与工程卫生（2026-10-14）—— 对照 R7 建议落地
 
-> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §21` 引用仍然有效）。
+> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §21` 引用仍然有效）。
 
 ## 22. 选股层增量研究：因子、口径、抽样噪声（2026-10-20）
 
@@ -3132,15 +3223,15 @@ if len(items) <= k:
 
 ## 23. 系统功能改动汇总（2026-10-23）
 
-> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §23` 引用仍然有效）。
+> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §23` 引用仍然有效）。
 
 ## 24. 代码注释与文档同步（2026-10-23）
 
-> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §24` 引用仍然有效）。
+> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §24` 引用仍然有效）。
 
 ## 25. 全链路实跑验证与缺陷修复（2026-10-24 凌晨）
 
-> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §25` 引用仍然有效）。
+> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §25` 引用仍然有效）。
 
 ## 26. 因子/策略增量研究与执行层修复（2026-10-26 ~ 27）
 
@@ -3193,7 +3284,7 @@ if len(items) <= k:
 > 价格跌穿即**以开盘价/挂单价成交**（且更便宜）。今日实测：永创智能挂 10.74、今开 10.30 成交，
 > 随后 +2.5%。这与历史 P2-H「剔除穿透成交收益 −90pp」是同一机制的现实版。
 
-### 26.5 后续 7 个方向（同日追加，同样全部未获正增量）
+### 26.5 后续方向（同日追加 8 个 + 2026-12-02 追加 1 个，全部未获正增量）
 
 | # | 方向 | 实测 | 结论 |
 |--:|:--|:--|:--|
@@ -3205,6 +3296,7 @@ if len(items) <= k:
 | 15 | 排除「连续启动≥3日」题材 | `--max-theme-streak 2` | **−59.51pp** |
 | 16 | 只砍「持有40天仍浮亏」的票 | `--cut-loser-days 40` | **−57.16pp**、回撤反升 8.47pp、胜率 71%→40% |
 | 17 | 环境档位过滤（排除 down） | `--regimes up,range` | **−34.18pp**（且方向相反：**down 环境反而最好** +18.02%/胜率87.1%） |
+| 18 | **技术赔率闸门 rr≥1.5**（**v7 链路**，2026-12-02 追加） | `topdown_v9.py --min-rr 1.5` | **−703.5pp（换下一只）/ −763.4pp（当日空仓）**；11 组无一胜基线，rr 与收益 ρ=0.045 无单调 ⇒ 赔率不可作选股闸门 |
 
 ### 26.6 ★ 结构性结论（比任何单个因子都重要）
 
@@ -3370,5 +3462,5 @@ prompt 仍要求跑**完整**主流程（不拆步骤），并声明「**今日�
 
 ## 28. 项目清理记录（2026-11-02）
 
-> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §28` 引用仍然有效）。
+> 📦 本节正文已迁至 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)（2026-11-03 拆分；**章节编号未变**，`README §28` 引用仍然有效）。
 

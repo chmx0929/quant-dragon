@@ -1,3 +1,6 @@
+> ⚠ **该文档描述的系统已于 2026-12-01 删除**（归档：`archive/old_quant_system_20261201/`）。
+> 当前线上方案见 [`docs/V7_STRATEGY.md`](V7_STRATEGY.md)。以下内容仅作历史参考。
+
 # quant-dragon 每日选股与推送系统 · 运行手册
 
 > 交付口径：本系统是对**现有已验证生产链路**的运营封装，不是另写一套演示策略。
@@ -11,10 +14,12 @@
 | 行情获取与清洗 | Tushare Pro（`daily`/`daily_basic`/`limit_list_d`/`ths_member`），`datahub` 缓存与冻结 | `data/backtest/cache/marketx_*.pkl`、`data/member_snapshots/` |
 | 题材与因子计算 | 涨停梯队、新闻题材、量价指标（量比、20 日均额、距 MA20、ATR、换手率、流通盘） | `data/limit_up/`、`data/news/` |
 | 策略选股 | 低吸硬门槛 → 每题材 1 只 → Ridge 预测 T+3 相对上证超额 → 每日第 1 名 | `reports/theme_pick_<date>.json` |
-| 风险控制 | 主板/非 ST/上市满 60 日/未涨停；震荡市不推荐；风险预算闸门；−8% 保护止损；失败回退 c_all3 | `action.gate`、`orders.skip_reason` |
+| 风险控制 | 主板/非 ST/上市满 60 日/未涨停；震荡市不推荐；风险预算闸门；**不设保护止损**（12ATR 灾难止损）；失败回退 c_all3 | `action.gate`、`orders.skip_reason` |
 | 历史回测 | `short_horizon.simulate` 真实撮合（整手、最低佣金、税费、滑点、1% ADV 容量）；复权标签 + purge | `artifacts/excess_model_*.json` |
 | 股票池生成与记录 | 订单行、台账、逐日结算 | `data/live/pick_ledger.jsonl`、`settlement.jsonl` |
 | 结果推送 | `quant/notify.py`：file/console/企业微信/Server酱/SMTP | `reports/push/daily_<date>.md`、`.json` |
+| 追踪表刷新 | 推送成功后**立即**执行 `scripts/feishu_track_sheet.py --update`（失败只告警） | 飞书表格（`config/feishu_sheet.json`）+ 本地 XLSX |
+| 并发保护 | 单实例锁 `artifacts/.quant_run.lock`（TTL 30 分钟）：已有实例在跑时直接跳过 | — |
 | 定时与留痕 | `scripts/quant_system.py` + WorkBuddy 自动化 / Windows 计划任务 | `logs/quant_system.jsonl` |
 
 ## 二、快速开始（三条命令）
@@ -114,8 +119,8 @@ to = ["接收邮箱"]
 
 | 时间 | 任务 ID | 内容 |
 |---|---|---|
-| 08:05 每工作日 | `418eaa57` | `quant_system.py run`：选股 → 推送 → 留痕 |
-| 08:25 每工作日 | `f0d20b40` | 补跑守护：产物/推送缺失才补跑一次 |
+| **09:00 每工作日** | DSH `schedule-43727de6` | `quant_system.py run`：选股 → 推送 → 留痕（数据全齐后执行） |
+| **09:20 每工作日** | DSH `schedule-e43c1ffc` | 补跑守护：产物/推送缺失才补跑一次 |
 | 18:30 每工作日 | `9ee626c0` | `track_recommend.py`：建仓 + 结算 + 战绩 |
 
 非交易日由引擎按交易日历自动回退；如需收盘后复盘推送，可再加 16:40 的 `push` 任务。
@@ -151,7 +156,8 @@ E:/anaconda3/python.exe scripts/quant_system.py backtest --quick
 ```
 
 研究扩展（不进生产推送）：
-- `scripts/institutional_model.py`：全市场 PIT 基线（上市/退市/历史 ST/行业/多源特征）。
+- `research/institutional/institutional_model.py`：全市场 PIT 基线（上市/退市/历史 ST/行业/多源特征；
+  2026-11-08 由 `scripts/` 迁入，旧路径已不存在）。
 - `scripts/pit_members.py`、`scripts/pit_theme_tags.py`：可回补的历史成分与题材标签。
 
 ## 八、故障排查
