@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **262** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **146** / C 疑似孤儿 **91**。
+**统计**：共 **263** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **146** / C 疑似孤儿 **92**。
 
 ## 已知局限（必须如实写）
 
@@ -72,7 +72,7 @@
 |:--|:--|:--|:--|:--|
 | `__init__.py` | scripts —— 可直接执行的入口脚本集合。 | <b>强制</b>：包标记：`import scripts.<x>` 依赖它，**不可删**<br><sub>research/selection_lab/deep_lstm_smoke.py、research/selection_lab/deep_right.py</sub> | — |  |
 | `auto_optimize.py` | 自迭代策略优化器 —— 自动跑批量配置、多窗口评估、台账记录、排行榜。 | auto<br><sub>26801bec</sub> | — |  |
-| `backtest_ab_tx.py` | 可交易性约束回测：把「理论收益」压成「实盘可执行收益」。 | live、code、doc<br><sub>datahub/intraday_entry.py、engine/right_side.py、quant/backtest/short_horizon.py</sub> | data/backtest | ✓ |
+| `backtest_ab_tx.py` | 可交易性约束回测：把「理论收益」压成「实盘可执行收益」。 | live、code、doc<br><sub>datahub/auto_source.py、datahub/intraday_entry.py、engine/right_side.py</sub> | data/backtest | ✓ |
 | `backtest_plan_portfolio.py` | 组合层「照着下单」回测 —— 唯一一个把**真实下单规则**和**资金约束**放在一起的模拟。 | live、code、doc<br><sub>engine/pick.py、quant/flow/moneyflow.py、quant/news/llm_theme.py</sub> | data/backtest | ✓ |
 | `build_playbook.py` | 交易计划书生成器 —— 把「研究结论」变成「照着下单的清单」。 | <b>强制</b>：每日流水线：每日计划书（自动化记录：交付 `reports/playbook-<date>.html`）<br><sub>e4f5a7e4、engine/pick.py</sub> | data/backtest、data/limit_up、data/member_snapshots、data/news | ✓ |
 | `check_data.py` | 日线缓存体检与清洗 + ★ 上游内容合理性闸门。 | <b>强制</b>：每日流水线：P1-1 已接入**每日自动化第二步**（上游内容合理性闸门）<br><sub>e4f5a7e4</sub> | data/member_snapshots、data/stages | ✓ |
@@ -249,7 +249,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（91 个）
+## C 档 · 疑似孤儿（92 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -261,6 +261,7 @@
 | `audit_quantbox_forward.py` | Post-close audit of archived pre-open recommendations. | —<br><sub>—</sub> | — |  |
 | `audit_stk_factor_nan.py` | Audit stk_factor_pro panel NaNs: pre-list vs suspension vs actionable gaps. | —<br><sub>—</sub> | — |  |
 | `backfill_limit_detail.py` | 补全涨停明细历史（20240102 起）：`limit_list_d` 全字段逐日落地。 | —<br><sub>—</sub> | — |  |
+| `backfill_limit_list.py` | 涨停池历史备份（Tushare limit_list_d 全量 → data/limit/limit_list.pkl）。 | —<br><sub>—</sub> | — |  |
 | `backfill_minutes.py` | A 股主板非 ST（回测股票池）历史分钟数据全量备份。 | —<br><sub>—</sub> | — |  |
 | `backtest_limit_ic.py` | Compute rank IC / TopK spread for the limit-board proxy without a full rerun. | —<br><sub>—</sub> | — |  |
 | `backtest_news_scheme.py` | Short-window backtest for the news/舆情 scheme (2026-09~2026-11 only). | —<br><sub>—</sub> | — |  |

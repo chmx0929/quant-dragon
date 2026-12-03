@@ -774,6 +774,14 @@
     - README 新增「§十二 数据源与备用方案」；
     - 结论：Tushare 到期后，日线类可每日由备用源积累；分钟/竞价类历史已本地备份。
 
+98. **涨停历史备份 + 统一数据入口（2026-12-03）**
+    - `scripts/backfill_limit_list.py`：全量拉取 `limit_list_d`（2022-01-04 起，约 1190 天），
+      落盘 `data/limit/limit_list.pkl`（含 first_time/last_time/open_times/limit_times），断点续跑；
+    - `datahub/auto_source.py`：统一入口，`V7_SOURCE=tushare|auto|backup` 切换，
+      `auto_daily` / `auto_fund_daily` / `auto_limit_list` 均为「Tushare 优先 → 备用源回退」，
+      实测 Tushare 正常时返回 5576 行、来源=tushare；
+    - 分钟数据备份继续后台运行（已 67 只）。
+
 ## 10. 历史沿革
 
 - 第 1–3 轮：搭系统骨架、题材阶段判定、买卖点方案（详见 `.workbuddy/memory/`）。
