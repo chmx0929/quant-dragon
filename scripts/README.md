@@ -1,6 +1,6 @@
 # `scripts/` 活性清单（自动生成，请勿手改）
 
-> 由 `scripts/gen_scripts_index.py` **机械生成**（生成日 2026-12-03）。
+> 由 `scripts/gen_scripts_index.py` **机械生成**（生成日 2026-12-04）。
 > 手改会在下次生成时被覆盖；要改分类规则请改生成器。
 > 校验一致性：`E:/anaconda3/python.exe scripts/gen_scripts_index.py --check`
 
@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **267** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **151** / C 疑似孤儿 **91**。
+**统计**：共 **268** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **151** / C 疑似孤儿 **92**。
 
 ## 已知局限（必须如实写）
 
@@ -254,7 +254,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（91 个）
+## C 档 · 疑似孤儿（92 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -265,6 +265,7 @@
 | `audit_fundamental_filter.py` | 四条件对回测交易的**事后归因**（2026-11-03，含 PE 三年分位）。 | —<br><sub>—</sub> | — |  |
 | `audit_quantbox_forward.py` | Post-close audit of archived pre-open recommendations. | —<br><sub>—</sub> | — |  |
 | `audit_stk_factor_nan.py` | Audit stk_factor_pro panel NaNs: pre-list vs suspension vs actionable gaps. | —<br><sub>—</sub> | — |  |
+| `backfill_extra.py` | Tushare 高价值数据补拉（VIP 到期前，2026-12-03）。 | —<br><sub>—</sub> | — |  |
 | `backfill_limit_detail.py` | 补全涨停明细历史（20240102 起）：`limit_list_d` 全字段逐日落地。 | —<br><sub>—</sub> | — |  |
 | `backfill_limit_z.py` | 炸板池历史备份（Tushare limit_list_d limit_type='Z' → data/limit/limit_list_z.pkl）。 | —<br><sub>—</sub> | — |  |
 | `backtest_limit_ic.py` | Compute rank IC / TopK spread for the limit-board proxy without a full rerun. | —<br><sub>—</sub> | — |  |
