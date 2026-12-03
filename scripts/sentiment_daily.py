@@ -45,13 +45,14 @@ def score_of(up: int, down: int, limit_up: int, broken: int, max_board: int):
     return int(round(sum(v * w for v, w in parts) / total_w)), comp
 
 
-def compute(d: str, mkt: dict, limits: dict) -> dict:
+def compute(d: str, mkt: dict, limits: dict, brokens: dict | None = None) -> dict:
     row = mkt.get(d) or {}
     up = sum(1 for v in row.values() if float(v.get("pct_chg") or 0) > 0)
     down = sum(1 for v in row.values() if float(v.get("pct_chg") or 0) < 0)
     lim = limits.get(d, []) or []
     limit_up = len(lim)
-    broken = sum(1 for x in lim if int(x.get("open_times") or 0) > 0)
+    # ★ 2026-12-03 修正：炸板取 limit_type='Z' 池（此前误用 U 池里 open_times>0，口径偏小）
+    broken = len((brokens or {}).get(d, []) or [])
     max_board = max((int(x.get("limit_times") or 1) for x in lim), default=0)
     score, comp = score_of(up, down, limit_up, broken, max_board)
     return {"date": d, "score": score, "up": up, "down": down, "limitUp": limit_up,
@@ -69,12 +70,14 @@ def main() -> int:
     days = sorted(str(k) for k in mkt)
     lp = ROOT / "data" / "limit" / "limit_list.pkl"
     limits = pickle.loads(lp.read_bytes()) if lp.exists() else {}
+    zp = ROOT / "data" / "limit" / "limit_list_z.pkl"
+    brokens = pickle.loads(zp.read_bytes()) if zp.exists() else {}
     SERIES.parent.mkdir(parents=True, exist_ok=True)
     series = pickle.loads(SERIES.read_bytes()) if SERIES.exists() else {}
     targets = days if a.all else [a.date or days[-1]]
     last = None
     for d in targets:
-        res = compute(d, mkt, limits)
+        res = compute(d, mkt, limits, brokens)
         series[d] = res["score"]
         last = res
     SERIES.write_bytes(pickle.dumps(series))
