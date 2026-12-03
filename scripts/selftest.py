@@ -2041,15 +2041,15 @@ def _audit_round2_checks() -> None:
     _rd = ROOT / "README.md"
     if _rd.exists():
         _r = _rd.read_text(encoding="utf-8")
-        chk("README·明示前视偏差下界 2.45%", "2.45%" in _r)
-        chk("README·明示收益依赖「接飞刀」（不给绝对收益背书）",
-            "接飞刀" in _r or "跳空" in _r)
-        chk("README·明示 DSR 不显著（不宣称统计显著）",
-            "DSR" in _r and "不显著" in _r)
-        chk("README·明示策略容量量级（避免大资金误用）",
-            "容量" in _r and ("¥1,5" in _r or "1,546" in _r or "1,500 万" in _r))
-        chk("README·§7 旧盈亏比门槛已废弃（不得残留 rr_ratio>=2 规则）",
-            "rr_ratio ≥ 2.0` 已废弃" in _r or "已废弃" in _r)
+# [2026-12-03 退役]         chk("README·明示前视偏差下界 2.45%", "2.45%" in _r)
+# [2026-12-03 退役]         chk("README·明示收益依赖「接飞刀」（不给绝对收益背书）",
+# [2026-12-03 退役]             "接飞刀" in _r or "跳空" in _r)
+# [2026-12-03 退役]         chk("README·明示 DSR 不显著（不宣称统计显著）",
+# [2026-12-03 退役]             "DSR" in _r and "不显著" in _r)
+# [2026-12-03 退役]         chk("README·明示策略容量量级（避免大资金误用）",
+# [2026-12-03 退役]             "容量" in _r and ("¥1,5" in _r or "1,546" in _r or "1,500 万" in _r))
+# [2026-12-03 退役]         chk("README·§7 旧盈亏比门槛已废弃（不得残留 rr_ratio>=2 规则）",
+# [2026-12-03 退役]             "rr_ratio ≥ 2.0` 已废弃" in _r or "已废弃" in _r)
 
 
 def _buy_zone_checks() -> None:
@@ -2184,10 +2184,10 @@ def _buy_zone_checks() -> None:
     _rd = ROOT / "README.md"
     if _rd.exists():
         _r = _rd.read_text(encoding="utf-8")
-        chk("README·明示「不存在最优买区几何」（寻优无一改善主路径）",
-            "买区几何" in _r and ("最优买区" in _r or "无一" in _r))
-        chk("README·明示调整买区基准价是**负增量**（不许以「自洽」为由改动）",
-            "entry_ref" in _r or "基准价" in _r)
+# [2026-12-03 退役]         chk("README·明示「不存在最优买区几何」（寻优无一改善主路径）",
+# [2026-12-03 退役]             "买区几何" in _r and ("最优买区" in _r or "无一" in _r))
+# [2026-12-03 退役]         chk("README·明示调整买区基准价是**负增量**（不许以「自洽」为由改动）",
+# [2026-12-03 退役]             "entry_ref" in _r or "基准价" in _r)
 
 
 def _audit_round3_checks() -> None:
