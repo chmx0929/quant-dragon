@@ -645,6 +645,19 @@ def main() -> int:
                           "signal_close": round(float(C[i, j]), 2),
                           "abort_open_above": round(float(C[i, j]) * (1 + V7.ABORT_OPEN_GAP_PCT/100.0), 2),
                           "amt_yi": round(float(A[i, j])/1e8, 2)})
+    # ★ 2026-12-03 情绪闸门：情绪 < SENT_BUY_MIN 不开新仓（PIT，用序列里 d 当天分值）
+    _SENT_SERIES = {}
+    try:
+        _sp = ROOT / "data" / "sentiment" / "series.pkl"
+        if _sp.exists():
+            _SENT_SERIES = pickle.loads(_sp.read_bytes())
+    except Exception:
+        _SENT_SERIES = {}
+    _sent = _SENT_SERIES.get(str(d))
+    if _sent is not None and _sent < int(getattr(V7, "SENT_BUY_MIN", 0)):
+        cands = []
+        market_gate = f"情绪{_sent}<{V7.SENT_BUY_MIN}，不开新仓"
+
     # ★ 2026-12-03：尾盘30分钟过滤（信号日 14:30→15:00 涨幅 > TAIL30_MAX 则不买）
     #   依据：90 笔分钟检验 corr=-0.213；剔除 >0.5% 后 74 笔/+934.5%（基准 +718.9%），
     #   剔最赚 1/2/3 笔后优势仍 +149/+111/+86pp ⇒ 非尾部驱动。

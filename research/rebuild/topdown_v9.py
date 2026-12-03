@@ -158,6 +158,10 @@ def main() -> int:
     ap.add_argument("--max-hold", type=int, default=0, help="最长持有交易日（0=不限）")
     ap.add_argument("--take-profit", type=float, default=0.0, help="浮盈达到该百分比即卖（0=关闭）")
     ap.add_argument("--trail-give", type=float, default=0.0, help="从持仓期最高收盘回撤该百分比即卖（0=关闭）")
+    ap.add_argument("--sent-min", type=float, default=-1, help="买入：情绪分下限（-1=关闭）")
+    ap.add_argument("--sent-max", type=float, default=101, help="买入：情绪分上限（101=关闭）")
+    ap.add_argument("--sent-hold", type=float, default=-1, help="情绪高于此值时**不卖**（抑制卖点，-1=关闭）")
+    ap.add_argument("--sent-exit", type=float, default=-1, help="卖出：情绪分低于此值则全部清仓（-1=关闭）")
     ap.add_argument("--role", default="none", choices=("none", "leader", "core", "elastic"))
     ap.add_argument("--breakout-mode", default="ma7", choices=("ma7", "high20", "high60"),
                     help="突破定义：ma7=上穿7日线（当前）；high20/high60=突破前N日最高收盘")
@@ -553,6 +557,19 @@ def main() -> int:
     _mkt_amt = {}
     for _d in days:
         _mkt_amt[_d] = sum(float(v.get("amount") or 0) for v in (mkt.get(_d) or {}).values()) / 1e5
+    _SENT = {}
+    try:
+        import pickle as _pk
+        _sp = Path(r"E:/quant-dragon/data/sentiment/series.pkl")   # 生产同源（sentiment_daily.py）
+        if _sp.exists():
+            _SENT = {str(k): int(v) for k, v in _pk.loads(_sp.read_bytes()).items()}
+        else:
+            import json as _js
+            _pj = Path(r"E:/quant-dragon/dsh-plugin-v2/lib/lab/sentiment_hist.json")
+            if _pj.exists():
+                _SENT = {r["date"]: r["score"] for r in _js.loads(_pj.read_text(encoding="utf-8"))["rows"]}
+    except Exception:
+        _SENT = {}
     _CAND_DUMP = []
     _TAIL = {}
     try:
@@ -600,6 +617,9 @@ def main() -> int:
         #   --market-gate entry-off / all-off 文档里写「放开买入」，实际仍被
         #   「上证收盘 > MA7」拦住（实测 entry-off 与 on 的交易笔数完全相同）。
         #   gate=on 保持原口径（含 --market-ma28 收紧）；非 on 时放开买入。
+        _sent = _SENT.get(d)
+        if _sent is not None and not (a.sent_min <= _sent <= a.sent_max):
+            continue
         _entry_gate_ok = market_ok if a.market_gate == "on" else True
         if not _entry_gate_ok and not a.market_off_bull:
             continue
@@ -648,6 +668,11 @@ def main() -> int:
                 bad_sec = ((s in sec_weak and sec_weak[s][i] >= 2)
                            or (s in sec_dump and bool(sec_dump[s][i]))
                            or (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i] < -2.5))
+            if a.sent_exit >= 0 and _SENT.get(d) is not None and _SENT[d] < a.sent_exit:
+                bad_stock = True
+            if a.sent_hold >= 0 and _SENT.get(d) is not None and _SENT[d] > a.sent_hold:
+                bad_stock = False
+                bad_sec = False
             if bad_stock or bad_sec:
                 px = C[i, j] if np.isfinite(C[i, j]) else p["entry"]
                 ret = px/p["entry"] - 1 - COST

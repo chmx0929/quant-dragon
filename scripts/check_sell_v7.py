@@ -100,6 +100,22 @@ def main() -> int:
             vals = vals[-6:] + [float(live)]
         return float(np.mean(vals[-7:])) if len(vals) >= 3 else np.nan
 
+    # ★ 2026-12-03 情绪闸门：情绪 > SENT_HOLD_MAX 时**不卖**（强势日不因卖点下车）
+    _SENT_SERIES = {}
+    try:
+        _sp = ROOT / "data" / "sentiment" / "series.pkl"
+        if _sp.exists():
+            _SENT_SERIES = pickle.loads(_sp.read_bytes())
+    except Exception:  # noqa: BLE001
+        _SENT_SERIES = {}
+    _sent_day = __import__('datetime').datetime.now().strftime('%Y%m%d') if _live_ok else d
+    _sent_now = _SENT_SERIES.get(str(_sent_day))
+    _hold_lock = (_sent_now is not None
+                  and _sent_now > int(getattr(V7, "SENT_HOLD_MAX", 999))
+                  and float(getattr(V7, "SENT_HOLD_MAX", 80)) >= 0)
+    if _hold_lock:
+        print(f"[情绪] 当前温度分 {_sent_now} > {V7.SENT_HOLD_MAX} ⇒ 今日**暂缓卖出**"
+              f"（强势日持有，次日再看）")
     sells = []
     _t1_skip = 0
     today = d
@@ -179,6 +195,9 @@ def main() -> int:
                         reasons.append(f"板块放量下跌(额比{_amt[j]/_base:.1f})")
                 if e["pct"][j] < SEC_DROP_PCT:
                     reasons.append(f"板块大跌{e['pct'][j]:.1f}%")
+        if reasons and _hold_lock:
+            print(f"[暂缓] {p.get('name', c)} 触发卖点（{'、'.join(reasons)}），但情绪高位 → 今日不卖")
+            reasons = []
         if reasons:
             sells.append({"code": c, "name": p.get("name", c), "close": C,
                           "entry": entry, "pnl_pct": round((C/entry - 1)*100, 2) if entry else None,
