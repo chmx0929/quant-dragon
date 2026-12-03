@@ -45,6 +45,8 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 from config.settings import DATA_DIR, resolve_trade_date  # noqa: E402
+from config.strategy import (ENTRY_MODE, ENFORCE_STOP_PCT,  # noqa: E402
+                             MAX_STOP_PCT)
 from datahub.daily_history import load_one  # noqa: E402
 from datahub.freeze import REFUSED_STATUSES, frozen_write_json  # noqa: E402
 LEVEL_DIR = DATA_DIR / "levels"
@@ -64,6 +66,8 @@ class PricePlan:
     name: str = ""
     theme: str = ""
     date: str = ""
+    #: 执行口径：next_open（默认，与回测 entry_at_open 对齐）| pullback（旧回踩买区）
+    entry_mode: str = "next_open"
 
     last_close: float = 0.0
     atr14: float = 0.0
@@ -517,6 +521,7 @@ def plan(ts_code: str, date: str, theme: str = "", name: str = "") -> PricePlan:
         return p
 
     a = lv.atr
+    p.entry_mode = ENTRY_MODE
     p.last_close = round(lv.last, 2)
     p.atr14 = round(a, 3)
     p.atr_pct = lv.atr_pct
@@ -532,14 +537,24 @@ def plan(ts_code: str, date: str, theme: str = "", name: str = "") -> PricePlan:
     p.notes.extend(lv.notes)
 
     if not lv.is_limit_up:
-        p.entry_trigger = (
-            f"① 回踩 {p.buy_low}~{p.buy_high} 区间且分时不破（缩量止跌）→ 买入；"
-            f"② 或放量（>5日均量1.3倍）突破 "
-            f"{p.resistances[0]['price'] if p.resistances else round(lv.last * 1.03, 2)} "
-            f"并站稳 → 突破买入（仓位减半）；"
-            f"③ 【弃单】若开盘价已跌破买区下沿 {p.buy_low} → 当日放弃："
-            f"跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价"
-        )
+        if ENTRY_MODE == "next_open":
+            p.entry_trigger = (
+                f"① 【主路径】T+1 开盘价买入（与回测 entry_at_open 同口径），"
+                f"不挂回踩单；买区 {p.buy_low}~{p.buy_high} 仅作风险参考；"
+                f"② 【备选】若开盘价高于买区上沿 2% 以上，等回踩 {p.buy_high} 附近"
+                f"再买（仓位减半）；"
+                f"③ 【弃单】若开盘价低于买区下沿 {p.buy_low} → 当日放弃："
+                f"跳空穿透买区意味着「趋势未稳」，不接正在下跌的价"
+            )
+        else:
+            p.entry_trigger = (
+                f"① 回踩 {p.buy_low}~{p.buy_high} 区间且分时不破（缩量止跌）→ 买入；"
+                f"② 或放量（>5日均量1.3倍）突破 "
+                f"{p.resistances[0]['price'] if p.resistances else round(lv.last * 1.03, 2)} "
+                f"并站稳 → 突破买入（仓位减半）；"
+                f"③ 【弃单】若开盘价已跌破买区下沿 {p.buy_low} → 当日放弃："
+                f"跳空穿透整个买区意味着「回踩不破」前提已失效，不抄正在崩塌的价"
+            )
     else:
         day_low = float(rows[-1]["low"])
         p.entry_trigger = (
@@ -566,11 +581,20 @@ def plan(ts_code: str, date: str, theme: str = "", name: str = "") -> PricePlan:
     risk_pct = (lv.risk / em * 100) if em > 0 else 0.0
     reward_pct = ((p.take_profit_1 - em) / em * 100) if em > 0 else 0.0
     p.metrics["risk_pct"] = round(risk_pct, 2)
+    p.metrics["stop_distance_pct"] = round(risk_pct, 2)
+    # ★ 2026-11-14 注：字段名沿用历史，含义是「止损距离上限（%）」，不是
+    #   config.RISK_PER_TRADE_PCT 的「单笔风险预算（1%）」—— 同名不同义，勿混用。
+    p.metrics["risk_budget_pct"] = MAX_RISK_PCT
+    p.metrics["stop_band"] = ("正常" if risk_pct <= 10
+                              else "偏宽" if risk_pct <= MAX_STOP_PCT else "过宽")
+    p.metrics["stop_enforced"] = bool(ENFORCE_STOP_PCT)
     p.metrics["reward_pct"] = round(reward_pct, 2)
     p.metrics["rr_note"] = "rr 无正向区分度，仅作展示，不参与筛选"
     p.rr_ratio = lv.rr_ratio
     p.feasible = (lv.risk > 0 and risk_pct <= MAX_RISK_PCT
                   and reward_pct >= MIN_REWARD_PCT)
+    if ENFORCE_STOP_PCT and risk_pct > MAX_STOP_PCT:
+        p.feasible = False
     if not p.feasible:
         why = []
         if lv.risk <= 0:
@@ -581,9 +605,16 @@ def plan(ts_code: str, date: str, theme: str = "", name: str = "") -> PricePlan:
             why.append(f"止盈距离仅 {reward_pct:.1f}%")
         p.verdict = "不建议进场：" + "；".join(why)
     else:
-        p.verdict = (f"可下单：买区 {p.buy_low}~{p.buy_high}，"
-                     f"止损 {p.stop_loss}（风险 {risk_pct:.1f}%），"
+        _entry = ("T+1 开盘买入" if ENTRY_MODE == "next_open"
+                  else f"买区 {p.buy_low}~{p.buy_high}")
+        _prefix = ("可下单（需额外仓位约束）" if risk_pct > MAX_STOP_PCT
+                   else "可下单")
+        p.verdict = (f"{_prefix}：{_entry}；"
+                     f"止损 {p.stop_loss}（止损距离 {risk_pct:.1f}%），"
                      f"止盈 {p.take_profit_1}（{reward_pct:+.1f}%）")
+        if risk_pct > MAX_STOP_PCT:
+            p.verdict += (f"；⚠ 超过 {MAX_STOP_PCT:.0f}% 展示阈值，"
+                          f"属“{p.metrics['stop_band']}”，勿按常规仓位执行")
     return p
 
 

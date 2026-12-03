@@ -978,6 +978,10 @@ def build_map(date: str, use_ths: bool = False, news_dir: "Path | str | None" = 
                不通过的题材**从结果里剔除**并记入 `unresolved`（fail-closed）。
                **只有线上路径（`engine.theme_pick.resolve_themes`）打开它**；
                回测/离线统计保持 False（668 天 × 8 题材 = 5000+ 次调用，不可接受）。
+               ★ 2026-11-14：`llm_only=True` 时**不执行** verify —— 题材名来自 LLM 自由输出，
+               多数不在 `THS_VERIFIED` 静态钉定表内，强制 verify 会把整条 LLM 舆情链路清空。
+               该分支改用 `resolve_ths` 做名称映射，并显式写 `ths_verified=False`，
+               下游（engine.pick / theme_pick）按未校验处理。改这里前先想清楚这条取舍。
     pro      : 可注入的 tushare pro（便于测试）；不传则用 `datahub.rate_limit.get_pro()`。
 
     返回新增字段
@@ -1008,6 +1012,8 @@ def build_map(date: str, use_ths: bool = False, news_dir: "Path | str | None" = 
                 _themes[_k] = {"theme": _k, "count": _v["count"], "strong": _v["strong"],
                                "max_score": 4.0 if _v["strong"] else 2.0,
                                "ths_code": _r["ts_code"], "ths_size": _r["count"],
+                               # 未走 THS_VERIFIED 钉定校验（见函数 docstring 的 ★ 说明）
+                               "ths_verified": False,
                                "samples": _v["samples"][:3], "llm_only": True,
                                "labels": [], "tools": [], "by_label": {}}
         # ★ 2026-11-11：LLM 失败率告警（>20% 说明 API 异常，选股质量会下降）

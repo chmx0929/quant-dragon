@@ -145,3 +145,8 @@ reports/**
 !reports/theme_pick_*.json
 !reports/playbook_*.json
 !data/live/sample_ledger.json
+
+# 研究实验的中间结果（单文件 20~40MB 的 grid JSON / 大 pkl），只留代码
+research/selection_lab/**/*.json
+research/selection_lab/**/*.pkl
+research/selection_lab/**/*.parquet

@@ -1,0 +1,10 @@
+# dev artifacts
+node_modules/
+*.log
+.DS_Store
+
+# npm pack artifacts
+*.tgz
+
+# local agent workspace
+.workbuddy-ai/

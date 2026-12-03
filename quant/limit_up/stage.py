@@ -72,6 +72,9 @@ class StageResult:
 
     ★ `buy_allowed` 是**提示性**结论：题材不在启动/发酵期时不建议买入，
       但它不是硬闸门 —— 真正的可下单判据在 `engine.pick` 的风险预算里。
+    ★ 2026-11-17（用户定）：阶段闸门**默认关闭**（`config.strategy.STAGE_GATE_ENABLED=False`），
+      此字段只用于展示与事后归因，不再阻止题材出候选。关闭依据：
+      `scripts/backtest_stage_gate.py`（有闸门 −9.68% vs 无闸门 −9.13%）。
     """
 
     theme: str

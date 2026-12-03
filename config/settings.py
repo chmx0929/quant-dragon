@@ -154,11 +154,25 @@ def latest_trade_date(as_of: str | None = None, lookback_days: int = 40,
     end = min(as_of or completed.strftime("%Y%m%d"), completed.strftime("%Y%m%d"))
     start = (datetime.strptime(end, "%Y%m%d")
              - timedelta(days=lookback_days)).strftime("%Y%m%d")
+    # ★ 2026-11-15：周末/节假日 15:00 后也会走到「探不到今日日线」这条分支
+    #   （今天本来就没有行情）⇒ 曾把周日误登记成 DATA_PENDING_DATE，让计划书/推送/
+    #   HTML 全挂上「今日日线尚未发布」的假横幅。这里回查「被探测的那天是否真开市」，
+    #   不是交易日就撤掉 pending。
+    _pending = str(globals().get("DATA_PENDING_DATE") or "")
+    _query_end = max(end, _pending) if _pending else end
     try:
         pro = calendar_provider if calendar_provider is not None else _pro_for_cal()
-        cal = pro.trade_cal(exchange="SSE", start_date=start, end_date=end)
+        cal = pro.trade_cal(exchange="SSE", start_date=start, end_date=_query_end)
         opens = sorted(str(x) for x in cal[cal["is_open"] == 1]["cal_date"]
                        if start <= str(x) <= end)
+        if _pending:
+            try:
+                _row = cal[cal["cal_date"].astype(str) == _pending]
+                _is_open = int(str(_row.iloc[0]["is_open"]).strip()) if len(_row) else 1
+            except Exception:  # noqa: BLE001
+                _is_open = 1          # 判不出来就保守保留 pending（宁可多提示）
+            if not _is_open:
+                globals()["DATA_PENDING_DATE"] = None
         return opens[-1] if opens else None
     except Exception:  # noqa: BLE001
         return None
@@ -179,3 +193,16 @@ def resolve_trade_date(user_value: str | None, as_of: str | None = None) -> tupl
             "无法解析最近交易日（交易日历不可用）。请显式传 --date YYYYMMDD，"
             "不要依赖默认值 —— 静默用旧日期会让报告数字看起来自洽但实际过期。")
     return d, "自动=最近已完成交易日"
+
+def data_pending_note() -> str:
+    """「今日日线未发布、本次口径回退到 T-1」的统一提示；无 pending 时返回空串。
+
+    ★ 2026-11-14 补消费端：`DATA_PENDING_DATE` 此前**只写不读**（唯一读取点是自检），
+      产物与报告看不出「这是 T-1，不是今天」。计划书 / 推送 / 题材结果统一调用本函数，
+      避免各处自己拼文案导致口径漂移。
+    """
+    d = str(DATA_PENDING_DATE or "")
+    if not d:
+        return ""
+    return (f"今日（{d}）日线尚未发布：本次口径为 T-1（不是今日）；"
+            f"不要把「0 推荐」读成「今天没有机会」。")

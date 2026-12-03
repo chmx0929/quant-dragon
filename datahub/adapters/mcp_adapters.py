@@ -22,6 +22,10 @@ caihui     ✅ search_news_semantic    语义检索，带企业级情感标签(�
 alphapai   ✅ recall_knowledge        投研 RAG（研报/纪要/社媒/公告）
 dzh        ✅ getNewsTextStockData    个股新闻（近一周）
 efunds     ⚠️ industry_chain_*        产业链温度（政策传导分析用）
+guojin     ✅ block_core_stocks        板块核心个股（实测 5 条，申万 HY/HZ 口径）
+           ✅ stock_realtime           快照级行情（无逐笔/委托队列）
+           ❌ block_ranking            4 次调用均空数组（2026-11-12 实测）
+           ⚠️ block_analysis_data      板块诊断 22 字段；本次未探针
 pandadata  ❌ 业务无权限(200103)    概念/龙虎方法存在但**调不通**（2026-10-24 实测）
 
 ★ 重要口径：本文件里各 `probe()` 返回的 `ok` / `sample_count` 是**声明式**的
@@ -38,6 +42,7 @@ from pathlib import Path
 from typing import Any
 
 from .base import BaseAdapter, ChannelStatus, Record
+from .guojin_adapter import GuojinAdapter
 from .tushare_adapter import TushareAdapter
 
 QUEUE_DIR = Path(__file__).resolve().parent.parent.parent / "logs" / "mcp_queue"
@@ -310,5 +315,5 @@ class EfundsAdapter(BaseAdapter):
 ALL_ADAPTERS: list[BaseAdapter] = [
     TushareAdapter(), WestockAdapter(), IFindAdapter(), TDXAdapter(),
     CaihuiAdapter(), AlphaPaiAdapter(), DZHAdapter(), PandaDataAdapter(),
-    EfundsAdapter(),
+    EfundsAdapter(), GuojinAdapter(),
 ]

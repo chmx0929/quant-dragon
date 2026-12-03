@@ -26,7 +26,12 @@ build-backend = "setuptools.build_meta"
 name = "quant-dragon"
 version = "0.1.0"
 description = "A 股主板题材轮动 + 龙头选股 + 买卖点 + 分时执行的研究系统"
-requires-python = ">=3.10"
+# Python 版本下限 = 3.12，不是「随便写的保守值」：
+# `engine/pick.py` 的 f-string 表达式里用了转义引号（`f'{"<span class=\"x\">"}'`），
+# 该语法自 3.12 才合法；线上解释器为 3.13.9。写成 >=3.10 会让 CI/新机器
+# 在 3.10/3.11 上直接 SyntaxError，属于「声明与实现不一致」。
+# 若要支持 3.10，需先改写该处字符串拼接，再下调此下限。
+requires-python = ">=3.12"
 dependencies = [
     # 版本必须锁定：回测结论对 pandas / numpy 版本敏感（rolling/pct_change 的
     # NaN 边界在 2.x 与 1.x 之间变过；numpy 的 float 累加顺序也会变）。

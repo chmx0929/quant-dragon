@@ -83,7 +83,11 @@ def outflow_ratio(code: str, as_of: str, days: int = 5) -> float | None:
     return v / (mv * 10000.0) * 100          # 万元 / 万元 × 100
 
 
-def is_outflow(code: str, as_of: str, th_pct: float = 0.3, days: int = 5) -> bool:
+#: 一票否决阈值：5 日主力净流出 / 流通市值（%）。engine/pick 与日志文案共用此常量。
+OUTFLOW_TH_PCT = 0.3
+
+
+def is_outflow(code: str, as_of: str, th_pct: float = OUTFLOW_TH_PCT, days: int = 5) -> bool:
     """近 `days` 日主力净流出占流通市值超过 `th_pct`（%）⇒ True。
 
     ★ 2026-11-12 改为**市值相对口径**：一刀切「5000 万」对小盘股过严
@@ -94,3 +98,39 @@ def is_outflow(code: str, as_of: str, th_pct: float = 0.3, days: int = 5) -> boo
     if r is None:
         return False          # 无数据不误杀
     return r < -abs(th_pct)
+
+
+def flow_veto_candidates(res: dict, as_of: str) -> tuple[set[str], dict]:
+    """对「可能进池」的候选做资金流一票否决，返回 `(剔除代码集合, 审计元信息)`。
+
+    ★ 2026-11-14（用户口径）：否决必须发生在 `DAILY_TOP_N` 截断**之前** ——
+      旧实现只检查截断后的 1~3 只，首选被否即当日 0 推荐、不会顺延第 2 名。
+      现在把「可下单候选」全查一遍，交给 `build_orders(exclude=...)` 前置剔除。
+
+    候选来源：`result.themes[*].picks` 中 `feasible=True` 的票 + `result.buy_recommendations`。
+    取数失败（`outflow_ratio` 返回 None）**不误杀**，但计入 `unknown`（旧实现静默放行、无留痕）。
+    """
+    codes: set[str] = set()
+    themes = res.get("themes")
+    if isinstance(themes, dict):
+        for blk in themes.values():
+            for p in (blk.get("picks") or []):
+                if p.get("feasible") and p.get("ts_code"):
+                    codes.add(str(p["ts_code"]))
+    for p in (res.get("buy_recommendations") or []):
+        if p.get("ts_code"):
+            codes.add(str(p["ts_code"]))
+
+    veto: set[str] = set()
+    details: list[dict] = []
+    unknown = 0
+    for code in sorted(codes):
+        ratio = outflow_ratio(code, as_of)
+        if ratio is None:
+            unknown += 1
+        elif ratio < -abs(OUTFLOW_TH_PCT):
+            veto.add(code)
+            details.append({"ts_code": code, "ratio_pct": round(float(ratio), 2)})
+    return veto, {"threshold_pct": OUTFLOW_TH_PCT, "checked": len(codes),
+                  "vetoed": details, "unknown": unknown,
+                  "source": "tushare moneyflow 5d net_mf_amount / circ_mv"}

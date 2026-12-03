@@ -29,8 +29,8 @@
 
 用法
 ----
-  E:/anaconda3/python.exe scripts/workers/universe_quality.py
-  E:/anaconda3/python.exe scripts/workers/universe_quality.py --codes 600557.SH,603102.SH --out artifacts/workers/_smoke.json
+  E:/anaconda3/python.exe research/institutional/workers/universe_quality.py
+  E:/anaconda3/python.exe research/institutional/workers/universe_quality.py --codes 600557.SH,603102.SH --out artifacts/workers/_smoke.json
 """
 from __future__ import annotations
 

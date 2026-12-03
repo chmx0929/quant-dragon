@@ -1,0 +1,191 @@
+{
+  "n_dates": 47,
+  "n_codes": 3487,
+  "factors": {
+    "alpha101_1": {
+      "mean_coverage": 98.58,
+      "min_coverage": 91.16,
+      "dates_lt_50": 0
+    },
+    "alpha101_2": {
+      "mean_coverage": 98.24,
+      "min_coverage": 91.25,
+      "dates_lt_50": 0
+    },
+    "alpha101_5": {
+      "mean_coverage": 98.17,
+      "min_coverage": 91.19,
+      "dates_lt_50": 0
+    },
+    "alpha101_10": {
+      "mean_coverage": 98.7,
+      "min_coverage": 91.62,
+      "dates_lt_50": 0
+    },
+    "alpha101_20": {
+      "mean_coverage": 98.71,
+      "min_coverage": 91.62,
+      "dates_lt_50": 0
+    },
+    "yoy_net_profit": {
+      "mean_coverage": 96.58,
+      "min_coverage": 95.27,
+      "dates_lt_50": 0
+    },
+    "yoy_roe": {
+      "mean_coverage": 96.59,
+      "min_coverage": 95.27,
+      "dates_lt_50": 0
+    },
+    "peg_252d": {
+      "mean_coverage": 95.52,
+      "min_coverage": 89.18,
+      "dates_lt_50": 0
+    },
+    "asset_growth_qoq": {
+      "mean_coverage": 99.03,
+      "min_coverage": 95.81,
+      "dates_lt_50": 0
+    },
+    "avg_turnover_5d": {
+      "mean_coverage": 99.0,
+      "min_coverage": 91.59,
+      "dates_lt_50": 0
+    },
+    "avg_turnover_20d": {
+      "mean_coverage": 99.01,
+      "min_coverage": 91.62,
+      "dates_lt_50": 0
+    },
+    "turnover_ma_20d": {
+      "mean_coverage": 99.01,
+      "min_coverage": 91.62,
+      "dates_lt_50": 0
+    },
+    "return_5d": {
+      "mean_coverage": 98.97,
+      "min_coverage": 91.45,
+      "dates_lt_50": 0
+    },
+    "return_21d": {
+      "mean_coverage": 98.88,
+      "min_coverage": 91.19,
+      "dates_lt_50": 0
+    },
+    "return_63d": {
+      "mean_coverage": 98.66,
+      "min_coverage": 90.91,
+      "dates_lt_50": 0
+    },
+    "return_252d": {
+      "mean_coverage": 97.53,
+      "min_coverage": 90.1,
+      "dates_lt_50": 0
+    },
+    "MACD": {
+      "mean_coverage": 99.01,
+      "min_coverage": 91.71,
+      "dates_lt_50": 0
+    },
+    "rsi": {
+      "mean_coverage": 98.71,
+      "min_coverage": 91.68,
+      "dates_lt_50": 0
+    },
+    "rsrs": {
+      "mean_coverage": 97.69,
+      "min_coverage": 90.28,
+      "dates_lt_50": 0
+    },
+    "roe_ttm": {
+      "mean_coverage": 98.12,
+      "min_coverage": 96.75,
+      "dates_lt_50": 0
+    },
+    "roa_ttm": {
+      "mean_coverage": 98.11,
+      "min_coverage": 96.75,
+      "dates_lt_50": 0
+    },
+    "debt_asset_ratio": {
+      "mean_coverage": 99.28,
+      "min_coverage": 98.49,
+      "dates_lt_50": 0
+    },
+    "gpm_ttm": {
+      "mean_coverage": 95.14,
+      "min_coverage": 93.85,
+      "dates_lt_50": 0
+    },
+    "quality_composite": {
+      "mean_coverage": 99.63,
+      "min_coverage": 99.55,
+      "dates_lt_50": 0
+    },
+    "small_cap_reversal_21d": {
+      "mean_coverage": 98.88,
+      "min_coverage": 91.19,
+      "dates_lt_50": 0
+    },
+    "price_dist": {
+      "mean_coverage": 98.71,
+      "min_coverage": 91.57,
+      "dates_lt_50": 0
+    },
+    "sharpe_60d": {
+      "mean_coverage": 98.68,
+      "min_coverage": 90.91,
+      "dates_lt_50": 0
+    },
+    "beta_60d_000300": {
+      "mean_coverage": 98.68,
+      "min_coverage": 90.91,
+      "dates_lt_50": 0
+    },
+    "return_std_21d": {
+      "mean_coverage": 98.88,
+      "min_coverage": 91.19,
+      "dates_lt_50": 0
+    },
+    "high_low_21d": {
+      "mean_coverage": 98.88,
+      "min_coverage": 91.19,
+      "dates_lt_50": 0
+    },
+    "float_size": {
+      "mean_coverage": 99.0,
+      "min_coverage": 91.57,
+      "dates_lt_50": 0
+    },
+    "size": {
+      "mean_coverage": 99.0,
+      "min_coverage": 91.57,
+      "dates_lt_50": 0
+    },
+    "nl_size": {
+      "mean_coverage": 99.0,
+      "min_coverage": 91.57,
+      "dates_lt_50": 0
+    },
+    "earnings_to_price": {
+      "mean_coverage": 97.78,
+      "min_coverage": 91.42,
+      "dates_lt_50": 0
+    },
+    "book_to_market": {
+      "mean_coverage": 98.69,
+      "min_coverage": 91.57,
+      "dates_lt_50": 0
+    },
+    "fcf_to_market": {
+      "mean_coverage": 94.59,
+      "min_coverage": 60.75,
+      "dates_lt_50": 0
+    },
+    "dividend_yield_3y_avg": {
+      "mean_coverage": 98.84,
+      "min_coverage": 91.08,
+      "dates_lt_50": 0
+    }
+  }
+}

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,7 +32,8 @@ CACHE = ROOT / "data" / "fund" / "fin_cache"
 
 #: 取最近多少个报告期（12 期 ≈ 3 年，覆盖绝大多数 PIT 查询）
 MAX_PERIODS = 12
-END_YEAR = 2026          # 数据窗口止于 2026-10
+# ★ 2026-11-14：原写死 2026 ⇒ 2027 年起新报告期不会被取到（静默）。改为运行时年份。
+END_YEAR = datetime.now().year
 
 #: 单接口失败计数（不应中断整只票，但必须留痕；闸门 P2-H 禁止裸 pass）
 _FALLBACKS = {"fin_failed": 0, "income_failed": 0, "cashflow_failed": 0}
@@ -150,7 +152,9 @@ def conditions(rec: dict | None) -> dict:
 #: PE 序列缓存目录（`daily_basic.pe_ttm`，按小时粒度更新，历史不变 ⇒ 一次取完即可）
 PE_CACHE = ROOT / "data" / "fund" / "pe_cache"
 PE_START = "20200101"      # 取到 2020 起，保证任意成交日都能回溯 3 年（750 交易日）
-PE_END = "20261027"
+# ★ 2026-11-14：原写死 "20261027" ⇒ 新建 PE 缓存永久只到该日、三年分位不再含最新交易日。
+#   改为运行时日期；已落盘的旧缓存仍是旧终点（pe_ttm 历史不变，需要新数据时用 refresh=True）。
+PE_END = datetime.now().strftime("%Y%m%d")
 PE_WINDOW = 750            # 3 年 ≈ 750 交易日
 
 

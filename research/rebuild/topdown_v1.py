@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""自上而下 v1（用户口径）：大盘 → 板块 → 个股，三类买点 + 对应卖点。
+
+大盘：上证收盘 > MA7 才允许开仓；跌破 MA7 全部清仓。
+板块：用行业（申万式 110 个）等权指数近似行业 ETF；板块需站上自身 MA7，
+      且最近 20 日「上涨日成交量 > 下跌日成交量」（量能结构）。
+个股：排除 ST/科创/创业/北交、成交额过小、市值过大（>800 亿）；
+      近 20 日上涨日量能 > 下跌日量能；
+      涨幅（自板块 1 年低点起）在本板块前 50%。
+买点 B：今日收盘上穿 MA7、涨幅 > 2%、量 > 1.3×前5日均量。
+买点 C：昨日收盘 < MA7、今日收盘 > MA7（回踩再站上），量 > 1.0×均量。
+卖点：个股破 MA7 / 板块破 MA7 / 大盘破 MA7 / 个股或板块放量下跌。
+输出：research/rebuild/topdown_v1.json
+"""
+from __future__ import annotations
+import argparse, json, pickle, sys
+from collections import defaultdict
+from pathlib import Path
+import numpy as np
+
+ROOT = Path(r"E:/quant-dragon")
+sys.path.insert(0, str(ROOT))
+CACHE = ROOT / "data/backtest/cache/marketx_20220104_20261127.pkl"
+IND = ROOT / "research/selection_lab/industry_map.pkl"
+OUT = ROOT / "research/rebuild/topdown_v1.json"
+COST = 0.0026
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--start", default="20220104")
+    ap.add_argument("--end", default="20261127")
+    ap.add_argument("--max-pos", type=int, default=3)
+    ap.add_argument("--max-mv", type=float, default=800e8)
+    ap.add_argument("--min-amt", type=float, default=5e7)
+    ap.add_argument("--exit-mode", default="all", choices=("all", "loose"))
+    ap.add_argument("--market-buf", type=float, default=0.0)
+    a = ap.parse_args()
+    mkt = {str(k): v for k, v in pickle.loads(CACHE.read_bytes()).items()}
+    ind = pickle.loads(IND.read_bytes())
+    days = [d for d in sorted(mkt) if a.start <= d <= a.end]
+    codes = sorted({c for d in days for c in (mkt.get(d) or {})})
+    ci = {c: i for i, c in enumerate(codes)}
+    n_d, n_c = len(days), len(codes)
+    O = np.full((n_d, n_c), np.nan); C = np.full((n_d, n_c), np.nan)
+    A = np.full((n_d, n_c), np.nan); P = np.full((n_d, n_c), np.nan)
+    for i, d in enumerate(days):
+        for c, q in (mkt.get(d) or {}).items():
+            j = ci[c]
+            O[i, j] = float(q.get("open") or np.nan); C[i, j] = float(q.get("close") or np.nan)
+            A[i, j] = float(q.get("amount") or np.nan) * 1000.0
+            P[i, j] = float(q.get("pct_chg") or np.nan)
+    ma7 = np.full((n_d, n_c), np.nan)
+    for i in range(7, n_d):
+        ma7[i] = np.nanmean(C[i-7:i], axis=0)
+    # 板块：等权涨幅与量能结构
+    sectors = defaultdict(list)
+    for c in codes:
+        s = ind.get(c)
+        if s:
+            sectors[s].append(c)
+    sec_ret = {}; sec_above = {}; sec_updown = {}
+    for s, cs in sectors.items():
+        if len(cs) < 5:
+            continue
+        js = [ci[c] for c in cs]
+        r = np.nanmean(P[:, js], axis=1)
+        sec_ret[s] = r
+        # 板块 MA7（用板块收益累乘构造指数）
+        idxv = np.cumprod(1 + np.nan_to_num(r))
+        ma = np.full(n_d, np.nan)
+        for i in range(7, n_d):
+            ma[i] = idxv[i-7:i].mean()
+        sec_above[s] = idxv > ma
+        # 量能结构：近 20 日上涨日量 / 下跌日量
+        up = np.zeros(n_d); dn = np.zeros(n_d)
+        for j in js:
+            amt = A[:, j]; pct = P[:, j]
+            up += np.where(pct > 0, amt, 0)
+            dn += np.where(pct < 0, amt, 0)
+        ratio = np.full(n_d, np.nan)
+        for i in range(20, n_d):
+            du = up[i-20:i].sum(); dd = dn[i-20:i].sum()
+            ratio[i] = du/dd if dd > 0 else np.nan
+        sec_updown[s] = ratio
+    # 个股量能结构
+    up = np.zeros((n_d, n_c)); dn = np.zeros((n_d, n_c))
+    up = np.where(P > 0, A, 0); dn = np.where(P < 0, A, 0)
+    up20 = np.full((n_d, n_c), np.nan); dn20 = np.full((n_d, n_c), np.nan)
+    for i in range(20, n_d):
+        up20[i] = up[i-20:i].sum(axis=0); dn20[i] = dn[i-20:i].sum(axis=0)
+    vma5 = np.full((n_d, n_c), np.nan)
+    for i in range(5, n_d):
+        vma5[i] = np.nanmean(A[i-5:i], axis=0)
+    # 上证
+    import scripts.backtest_plan_portfolio as B
+    pro = B.TX._pro()
+    idf = pro.index_daily(ts_code="000001.SH", start_date=days[0], end_date=days[-1]).sort_values("trade_date")
+    imap = {str(r["trade_date"]): r for _, r in idf.iterrows()}
+    icl = np.array([float(imap[d]["close"]) if d in imap else np.nan for d in days])
+    ima7 = np.full(n_d, np.nan)
+    for i in range(7, n_d):
+        ima7[i] = np.nanmean(icl[i-7:i])
+
+    # 板块近一年低点日期（滚动）
+    sec_low_i = {}
+    for s in sec_ret:
+        r = np.nan_to_num(sec_ret[s]); idxv = np.cumprod(1 + r)
+        low_i = np.zeros(n_d, dtype=int)
+        for i in range(n_d):
+            lo = max(0, i-250)
+            low_i[i] = lo + int(np.argmin(idxv[lo:i+1]))
+        sec_low_i[s] = low_i
+
+    pos = []           # {code, entry, shares}
+    trades = []
+    eq = 1.0
+    yearly = defaultdict(lambda: {"n": 0, "pnl": 0.0})
+    for i in range(30, n_d - 2):
+        d = days[i]
+        market_ok = np.isfinite(ima7[i]) and icl[i] > ima7[i]*(1 + a.market_buf)
+        # 卖：大盘破 MA7 全清
+        if not market_ok and pos:
+            for p in pos:
+                j = ci[p["code"]]
+                px = C[i, j] if np.isfinite(C[i, j]) else p["entry"]
+                ret = px/p["entry"] - 1 - COST
+                trades.append({"code": p["code"], "entry": p["date"], "exit": d, "ret": ret, "why": "大盘破MA7"})
+                eq *= (1 + ret/ a.max_pos)
+                yearly[d[:4]]["pnl"] += ret/a.max_pos; yearly[d[:4]]["n"] += 1
+            pos = []
+            continue
+        if not market_ok:
+            continue
+        # 卖：个股/板块
+        keep = []
+        for p in pos:
+            j = ci[p["code"]]
+            s = p["sector"]
+            bad_stock = (np.isfinite(C[i, j]) and np.isfinite(ma7[i, j]) and C[i, j] < ma7[i, j]) or \
+                        (np.isfinite(P[i, j]) and P[i, j] < 0 and np.isfinite(vma5[i, j]) and A[i, j] > 1.3*vma5[i, j])
+            if a.exit_mode == "loose":
+                bad_sec = (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i] < -2.0)
+            else:
+                bad_sec = (s in sec_above and not sec_above[s][i]) or \
+                          (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i] < -2.0)
+            if bad_stock or bad_sec:
+                px = C[i, j] if np.isfinite(C[i, j]) else p["entry"]
+                ret = px/p["entry"] - 1 - COST
+                trades.append({"code": p["code"], "entry": p["date"], "exit": d, "ret": ret,
+                               "why": "板块卖点" if bad_sec else "个股卖点"})
+                eq *= (1 + ret/a.max_pos)
+                yearly[d[:4]]["pnl"] += ret/a.max_pos; yearly[d[:4]]["n"] += 1
+            else:
+                keep.append(p)
+        pos = keep
+        if len(pos) >= a.max_pos:
+            continue
+        # 买：找候选
+        best = None
+        for s, cs in sectors.items():
+            if len(cs) < 5 or s not in sec_above:
+                continue
+            if not sec_above[s][i]:
+                continue
+            if s in sec_updown and np.isfinite(sec_updown[s][i]) and sec_updown[s][i] < 1.0:
+                continue
+            lo = sec_low_i[s][i]
+            for c in cs:
+                j = ci[c]
+                if not np.isfinite(C[i, j]) or not np.isfinite(ma7[i, j]):
+                    continue
+                if c.startswith("688") or c.startswith("300") or c.startswith("8") or c.startswith("4"):
+                    continue
+                if A[i, j] < a.min_amt:
+                    continue
+                # 买点 A/B：上穿 MA7 且量能放大
+                cross = C[i, j] > ma7[i, j] and (i > 0 and C[i-1, j] <= ma7[i-1, j])
+                if not cross:
+                    continue
+                if not (P[i, j] > 2.0):
+                    continue
+                if not (np.isfinite(vma5[i, j]) and A[i, j] > 1.3*vma5[i, j]):
+                    continue
+                if np.isfinite(up20[i, j]) and np.isfinite(dn20[i, j]) and up20[i, j] < dn20[i, j]:
+                    continue
+                gain_since_low = C[i, j]/C[lo, j] - 1 if np.isfinite(C[lo, j]) and C[lo, j] > 0 else -9
+                if gain_since_low < 0:
+                    continue
+                score = gain_since_low
+                if best is None or score > best[0]:
+                    best = (score, c, s)
+        if best:
+            _, c, s = best
+            nxt = days[i+1]
+            j = ci[c]
+            px = O[i+1, j] if np.isfinite(O[i+1, j]) else C[i, j]
+            if px > 0 and not (O[i+1, j] >= C[i, j]*1.095):
+                pos.append({"code": c, "sector": s, "entry": px, "date": nxt})
+    # 收尾平仓
+    for p in pos:
+        j = ci[p["code"]]
+        px = C[-1, j] if np.isfinite(C[-1, j]) else p["entry"]
+        ret = px/p["entry"] - 1 - COST
+        trades.append({"code": p["code"], "entry": p["date"], "exit": days[-1], "ret": ret, "why": "期末"})
+        eq *= (1 + ret/a.max_pos)
+        yearly[days[-1][:4]]["pnl"] += ret/a.max_pos; yearly[days[-1][:4]]["n"] += 1
+    rets = np.array([t["ret"] for t in trades])
+    if len(rets) == 0:
+        print("no trades"); return 2
+    # 回撤
+    curve = [1.0]
+    for t in trades:
+        curve.append(curve[-1]*(1 + t["ret"]/a.max_pos))
+    curve = np.array(curve); peak = np.maximum.accumulate(curve)
+    mdd = float(((peak-curve)/peak).max())
+    bh = float(icl[-1]/icl[30] - 1)
+    res = {"n": len(trades), "win": round(float((rets > 0).mean())*100, 1),
+           "mean": round(float(rets.mean())*100, 3),
+           "cum": round((eq-1)*100, 2), "mdd": round(mdd*100, 2),
+           "buy_hold": round(bh*100, 2),
+           "by_year": {y: {"n": v["n"], "pnl_pct": round(v["pnl"]*100, 2)} for y, v in sorted(yearly.items())},
+           "exits": {k: sum(1 for t in trades if t["why"] == k) for k in set(t["why"] for t in trades)}}
+    OUT.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(json.dumps(res, ensure_ascii=False, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

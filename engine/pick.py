@@ -68,6 +68,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -78,7 +79,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+import config.settings as _settings_mod  # noqa: E402
 from config.settings import LIMIT_UP_DIR, NEWS_DIR, REPORT_DIR, DATA_DIR  # noqa: E402
+from config.strategy import EXEC_STOP_PCT as _ESP  # noqa: E402
+from config.strategy import (MARKET_THEME_MIN_MEMBERS,  # noqa: E402
+                             MARKET_THEME_MIN_PCT, MARKET_THEME_TOP_K)
 from datahub import realtime  # noqa: E402
 from engine.theme_pick import (  # noqa: E402
     _canon, expand_ladder_themes, run as pick_run, split_theme_names,
@@ -211,7 +216,10 @@ def check_theme_freshness(codes: list[str], as_of: str, pro=None) -> tuple[int, 
         stale += 1
         if not latest:
             try:
-                _b = _pro.ths_daily(ts_code=_c, start_date="20260101", end_date=day)
+                import datetime as _dt2
+                _start = (_dt2.datetime.strptime(day, "%Y%m%d")
+                          - _dt2.timedelta(days=120)).strftime("%Y%m%d")
+                _b = _pro.ths_daily(ts_code=_c, start_date=_start, end_date=day)
                 if _b is not None and len(_b):
                     latest = str(_b["trade_date"].max())
             except Exception as _e2:  # noqa: BLE001
@@ -588,6 +596,13 @@ def resolve_themes(as_of: str, *, ladder_top: int = 8, news_top: int = 2,
     for t in (_canon(x) for x in news_lookup):
         if t not in news_themes:
             news_themes.append(t)
+    # ★★ 2026-11-17：**原实现直接取 dict 插入顺序的前 N**（= LLM 并发完成的先后顺序），
+    #   既不是条数、也不是新闻重要性 —— 实测 11-16 21:58 / 22:25 / 22:37 三次跑出三个
+    #   完全不同的题材池头部（集成电路封测… / 粤港澳大湾区… / CPO…），同一天给出三只票。
+    #   这里改为**按 (条数降序, 题材名) 确定性排序**再截断，至少做到可解释、可复现；
+    #   「按 LLM 影响力排序」见 datahub/llm_impact.py 与 scripts/research_news_impact.py，
+    #   需先做 20 日 A/B 再切换，不在此处默认启用。
+    news_themes.sort(key=lambda t: (-int((news_lookup.get(t) or {}).get("count") or 0), t))
     strong_themes = {_canon(t) for t in (nm.get("strong_themes") or [])}
 
     meta: dict[str, dict] = {}
@@ -647,6 +662,52 @@ def resolve_themes(as_of: str, *, ladder_top: int = 8, news_top: int = 2,
         if t not in ordered:
             ordered.append(t)
 
+    # ★ 2026-11-16（用户定）：并入「全市场题材」Top-K。
+    #   背景：线上题材池只有 ~12 个（消息 + 梯队），而全市场有 700+ 同花顺概念；
+    #   用户要求把市场题材接入后再看。这里只**追加**题材名与 ths_code，
+    #   不改已有题材顺序，也不改任何价位几何。
+    _mt_k = int(os.environ.get("MARKET_THEME_TOP_K", MARKET_THEME_TOP_K) or 0)
+    _market_themes: list[dict] = []
+    if _mt_k > 0:
+        try:
+            from quant.theme_market import top_market_themes
+            _market_themes = top_market_themes(
+                Path(__file__).resolve().parent.parent / "data" / "plugin" / "quantbox_concepts.json",
+                _mt_k, exclude=set(meta), min_pct=MARKET_THEME_MIN_PCT,
+                min_members=MARKET_THEME_MIN_MEMBERS)
+        except Exception as _e:  # noqa: BLE001
+            from datahub.degrade import note as _note
+            _note("pick.market_themes", "市场题材并入失败", error=type(_e).__name__)
+        for _x in _market_themes:
+            _t = _canon(_x["theme"])
+            if not _t or _t in meta:
+                continue
+            meta[_t] = {"source": "市场题材", "route": "市场题材",
+                        "news_count": 0, "news_strong": 0,
+                        "ths_code": _x["ths_code"], "ths_verified": False,
+                        "market_pct": _x["pct"], "market_members": _x["members"]}
+            ordered.append(_t)
+        if _market_themes:
+            print("[pick] 并入市场题材 %d 个：%s" % (
+                len(_market_themes),
+                "、".join("%s(%+.1f%%)" % (x["theme"], x["pct"]) for x in _market_themes)),
+                file=sys.stderr)
+
+    # ★ 2026-11-17（研究用，默认不影响生产）：手动注入题材，
+    #   用于验证「如果某条新闻没被条数排序挤掉，会推荐什么」。
+    #   例：PICK_EXTRA_THEMES=光刻机,光刻胶 python -m engine.pick --date 20261116 --print-only
+    _extra_th = [t.strip() for t in str(os.environ.get("PICK_EXTRA_THEMES") or "").split(",") if t.strip()]
+    for _t0 in _extra_th:
+        _t = _canon(_t0)
+        if not _t or _t in meta:
+            continue
+        meta[_t] = {"source": "手动注入", "route": "手动注入",
+                    "news_count": 0, "news_strong": 0,
+                    "ths_code": pinned_ts_code(_t), "ths_verified": False}
+        ordered.append(_t)
+    if _extra_th:
+        print("[pick] 手动注入题材：%s（研究用）" % "、".join(_extra_th), file=sys.stderr)
+
     # 统一补「梯队组序」（消息题材若同时出现在梯队里也标注——双来源可追溯）
     for _t in meta:
         _g0 = _grp.get(_t) or (None, "")
@@ -662,6 +723,7 @@ def resolve_themes(as_of: str, *, ladder_top: int = 8, news_top: int = 2,
         "ladder_themes": ld_themes,
         "live_ladder_themes": _live_th,
         "news_themes": news_themes,
+        "market_themes": _market_themes,
         "news_strong_themes": sorted(strong_themes),
         "news_unresolved": nm.get("unresolved") or [],
         "news_verified": bool(verify_news),
@@ -676,7 +738,11 @@ def resolve_themes(as_of: str, *, ladder_top: int = 8, news_top: int = 2,
         "llm_crosscheck": nm.get("llm_crosscheck") or [],
         "llm_judge": bool(llm_judge),
     }
-    return ordered[:MAX_THEMES_PER_PICK], {"by_theme": meta, **diag}
+    # 市场题材追加在队尾：默认上限 12 会把它整段截掉；实时涨停题材也会占扩展槽，
+    # 因此上限 = 12 + 实时涨停数 + 市场题材数（仅在启用时放宽，默认行为不变）。
+    _cap = (MAX_THEMES_PER_PICK + len(_live_th)
+            + (len(_market_themes) if _mt_k > 0 else 0) + len(_extra_th))
+    return ordered[:_cap], {"by_theme": meta, **diag}
 
 
 # ---------------------------------------------------------------- 挂单池与仓位
@@ -893,8 +959,7 @@ def build_action(pick: dict, *, capital: float = 0.0, per_theme: int = 1) -> dic
       不算股数金额。要股数就传 `--capital 100000`。
     """
     from scripts.build_playbook import (build_orders, compute_budget, env_gate,
-                                        _index_env, _next_trade_gap,
-                                        DEFAULT_PLAN_PER_THEME)
+                                        _index_env, _next_trade_gap)
     res = pick.get("result") or {}
     if not res:
         return {"skipped": "no_result"}
@@ -903,31 +968,56 @@ def build_action(pick: dict, *, capital: float = 0.0, per_theme: int = 1) -> dic
     gap = _next_trade_gap(as_of)
     lad = ladder_stats_for(as_of)
     gate = env_gate(env, lad, gap)
-    orders = build_orders(res, env, capital, per_theme=per_theme, include_strong=False)
 
-    # ★ 2026-11-12：主力资金流一票否决（Tushare moneyflow，5 日净流出 > 5000 万）。
+    # ★ 2026-11-12：主力资金流一票否决（Tushare moneyflow，市值相对口径）。
     #   实测「赛伍技术」量价/超额都排第一，但 5 日主力净流出 6410 万 —— 典型出货。
     #   Ridge 只吃量价，看不到「谁在卖」，这一层补上。
+    # ★ 2026-11-14（用户口径）：否决点从「截断后的 1 只」**前移到候选进池前** ——
+    #   以前首选被否 ⇒ 当日 0 推荐；现在先剔除被否的票，`build_orders` 自然顺延第 2 名。
+    #   代价：要对「可能进池」的候选逐只查一次资金流（约 5~10 只/日），不再只查 1~3 只。
+    _veto: set[str] = set()
+    _flow_meta: dict = {}
     try:
-        from quant.flow.moneyflow import is_outflow
-        _keep, _dropf = [], []
-        for _r in (orders.get("rows") or []):
-            _c = _r.get("ts_code")
-            if _c and is_outflow(_c, as_of):
-                _dropf.append(f"{_r.get('name')}({_r.get('ts_code')})")
-            else:
-                _keep.append(_r)
-        if _dropf:
-            orders["rows"] = _keep
-            print(f"[pick] 资金流剔除（5日主力净流出>5000万）：{'、'.join(_dropf)}",
-                  file=sys.stderr)
-            if not _keep:
-                orders["skip_reason"] = f"候选全部主力净流出：{'、'.join(_dropf)}"
+        from quant.flow.moneyflow import flow_veto_candidates
+        _veto, _flow_meta = flow_veto_candidates(res, as_of)
     except Exception as _e:  # noqa: BLE001
-        print(f"[pick] ⚠ 资金流过滤跳过（{type(_e).__name__}）", file=sys.stderr)
+        print(f"[pick] ⚠ 资金流过滤跳过（{type(_e).__name__}: {str(_e)[:80]}）",
+              file=sys.stderr)
+    if _flow_meta.get("vetoed"):
+        _desc = "、".join(f"{d['ts_code']} {d['ratio_pct']:+.2f}%"
+                          for d in _flow_meta["vetoed"])
+        print(f"[pick] 资金流剔除（5日主力净流出 > 流通市值 "
+              f"{_flow_meta.get('threshold_pct')}%）：{_desc} ⇒ 顺延下一名",
+              file=sys.stderr)
+    if _flow_meta.get("unknown"):
+        print(f"[pick] ⚠ 资金流数据缺失 {_flow_meta['unknown']} 只（未否决，需人工核对）",
+              file=sys.stderr)
+    orders = build_orders(res, env, capital, per_theme=per_theme,
+                          include_strong=False, exclude=_veto)
+    # ★ 2026-11-16（用户口径）：盘中推荐要能用**当下价**成交，而不是只写「次日开盘」。
+    #   注意：回测验证过的执行口径仍是 T+1 开盘；盘中即时买入**未单独回测**，
+    #   所以这里只**追加**字段（不改 entry），让推送/追踪表能按快照价执行并如实标注。
+    _mom = str(((pick.get("regime") or {}).get("moment")) or "")
+    if _mom == "intraday":
+        _qts = str(((pick.get("regime") or {}).get("realtime") or {}).get("quote_ts") or "")
+        for _r in orders.get("rows") or []:
+            _px = _r.get("last_close")
+            if isinstance(_px, (int, float)) and _px > 0:
+                _r["intraday_entry"] = {
+                    "price": float(_px), "quote_ts": _qts,
+                    "note": "盘中即时价（未回测口径；回测执行仍为次日开盘）"}
+    orders["flow_veto"] = _flow_meta
+    if _veto and not orders.get("rows"):
+        orders["skip_reason"] = ((orders.get("skip_reason") or "无候选")
+                                 + f"；其中 {len(_veto)} 只被资金流一票否决")
     budget = compute_budget(gate, orders, capital)
+    from config.production import CONTRACT, CONTRACT_HASH
     return {
         "capital": capital, "per_theme": per_theme,
+        # ★ 2026-11-16：执行层也必须带契约，否则 action 与 result 脱节。
+        "strategy_id": CONTRACT["strategy_id"],
+        "contract_hash": CONTRACT_HASH,
+        "production_contract": CONTRACT,
         "env": env, "gap": gap,
         "ladder_today_source": ((lad.get("today") or {}).get("source")
                                 or lad.get("today_source", "")),
@@ -1028,8 +1118,8 @@ def run(as_of: str | None = None, *, now: datetime | None = None,
         print(f"[pick] ⚠ {as_of} {data_fresh.get('note')}"
               f"（探针 {data_fresh.get('probe')}，最新 {data_fresh.get('latest')}）",
               file=sys.stderr)
-        print(f"[pick] ⚠ 本次结果大概率为 0 推荐，**这不是策略结论**；"
-              f"请 19:30 后重跑（ths_daily 约 19~20 点更新、limit_list_d 更晚）",
+        print("[pick] ⚠ 本次结果大概率为 0 推荐，**这不是策略结论**；"
+              "请 19:30 后重跑（ths_daily 约 19~20 点更新、limit_list_d 更晚）",
               file=sys.stderr)
 
     themes, meta = resolve_themes(as_of, ladder_top=ladder_top, news_top=news_top,
@@ -1131,6 +1221,9 @@ def run(as_of: str | None = None, *, now: datetime | None = None,
         "news_fetch": news_fetch,
         # ★ 数据新鲜度（指数日线是否已更新）；False 时「0 推荐」不代表「没好票」
         "data_freshness": data_fresh,
+        # ★ 2026-11-14：DATA_PENDING_DATE 透传（None/空串 = 未回退）。
+        #   该标志由 latest_trade_date() 在「今日已收盘但日线未发布」时写入。
+        "data_pending_date": str(_settings_mod.DATA_PENDING_DATE or ""),
         # ★ 盘前跑时「今日舆情」的抓取结果与合并事实（历史回跑恒为空）
         "news_fetch_today": news_today,
         "news_dates_used": list((meta or {}).get("news_dates_merged") or []),
@@ -1146,12 +1239,32 @@ def run(as_of: str | None = None, *, now: datetime | None = None,
         "result": result,
         "caveats": CAVEATS,
     }
+    # ★ 2026-11-20：输入指纹（新闻行数/梯队日期/行情缓存/概念快照/题材集合）。
+    #   同一 as_of 两次运行的指纹不同 ⇒ 输入在变，结果不同是必然的；
+    #   指纹相同却结果不同才是 bug。见 datahub/input_fingerprint.py。
+    try:
+        from datahub.input_fingerprint import collect as _fp_collect
+        out["input_fingerprint"] = _fp_collect(
+            as_of=as_of,
+            news_date=str(((meta or {}).get("news_date")) or ""),
+            news_rows=int(((meta or {}).get("news_rows")) or 0),
+            ladder_date=str(((meta or {}).get("ladder_date")) or ""),
+            data_latest=str((data_fresh or {}).get("latest") or ""),
+            themes=themes,
+        )
+    except Exception as _e:  # noqa: BLE001
+        from datahub.degrade import note as _note
+        _note("pick.input_fingerprint", "输入指纹生成失败", error=type(_e).__name__)
     try:
         out["action"] = build_action(out, capital=capital, per_theme=per_theme)
+        out["action_failed"] = False
     except Exception as e:  # noqa: BLE001
         print(f"[pick] ⚠ 挂单池/仓位计算失败（{type(e).__name__}: {str(e)[:80]}）"
               f"—— 推荐清单不受影响", file=sys.stderr)
         out["action"] = {"error": f"{type(e).__name__}: {e}"}
+        # ★ 2026-11-14：必须留显式标记。否则下游读到空 orders 只会以为「今天没票」，
+        #   data_freshness.ok 仍为 True ⇒ 空清单照常播报（与「坏了但看起来正常」同类）。
+        out["action_failed"] = True
     # ★ 2026-11-03：把时点状态固化进产物本身。
     #   此前 `moment`/`overlay` 只存在于 `ctx`，而 `_write()` 是独立函数、由 main() 调用
     #   ⇒ params 侧引用 ctx 直接 NameError，被 except 吞成一行警告，
@@ -1228,6 +1341,10 @@ def brief(pick: dict) -> str:
                      f"⇒ 本次无板块数据可判")
 
     buy = res.get("buy_recommendations") or []
+    try:
+        from config.strategy import SHORT_HOLD_DAYS as _DISPLAY_HOLD
+    except ImportError:
+        _DISPLAY_HOLD = 2
     L.append(f"\n{'—' * 76}")
     # ★ 2026-11-06：降级为「候选」—— 实测每题材 3 只（本清单）远差于每题材 1 只（挂单池）
     L.append(f"★ 可下单候选 {len(buy)} 只（⚠ 候选池，不是买入清单；执行看「挂单池」）：")
@@ -1236,8 +1353,9 @@ def brief(pick: dict) -> str:
     for it in buy:
         L.append(f"  {it['name']}({it['ts_code']})  【{it['theme']}】{it['theme_stage']}"
                  f"  现价 {it['last_close']}")
-        _sp = round(float(it["last_close"]) * 0.92, 2) if it.get("last_close") else None
-        L.append(f"      次日开盘买  持 3 日  止损 {_sp}（−8%）  止盈 不设")
+        _sp = (round(float(it["last_close"]) * (1 - _ESP / 100), 2)
+               if it.get("last_close") and _ESP > 0 else None)
+        L.append(f"      次日开盘买  持 {_DISPLAY_HOLD} 日（第 {_DISPLAY_HOLD} 日开盘卖）  止损 {_sp if _sp is not None else '不设'}  止盈 不设")
         L.append(f"      路径 {it['route']}  ·  {it['verdict']}")
     watch = res.get("watch_only") or []
     L.append(f"\n★ 观望（不可下单 / 阶段不符）{len(watch)} 条 —— 明细见 HTML。")
@@ -1253,9 +1371,10 @@ def brief(pick: dict) -> str:
             L.append("  （空）—— 低吸路径本日无候选（强势股/涨停身位不在回测宇宙内，"
                      "故不进挂单池）。")
         for r in o["rows"]:
-            _sp2 = round(float(r["last_close"]) * 0.92, 2) if r.get("last_close") else None
-            L.append(f"  {r['name']}({r['ts_code']})  次日开盘买  持 3 日  "
-                     f"止损 {_sp2}（−8%）  止盈 不设"
+            _sp2 = (round(float(r["last_close"]) * (1 - _ESP / 100), 2)
+                    if r.get("last_close") and _ESP > 0 else None)
+            L.append(f"  {r['name']}({r['ts_code']})  次日开盘买  持 {_DISPLAY_HOLD} 日  "
+                     f"止损 {_sp2 if _sp2 is not None else '不设'}  止盈 不设（第 {_DISPLAY_HOLD} 日开盘卖）"
                      f"  目标权重 {r['w_target_pct']}%")
         L.append(f"  清单 {b['n_candidates']} 只 → 截断后 {b['keep_n']} 只"
                  f"（超并发上限放弃 {b['drop_n']} 只）；"
@@ -1400,6 +1519,10 @@ def md_tables(pick: dict) -> str:
     rt = rg.get("realtime") or {}
     overlay = rg["data_mode"] == "realtime_overlay"
     buy = res.get("buy_recommendations") or []
+    try:
+        from config.strategy import SHORT_HOLD_DAYS as _DISPLAY_HOLD
+    except ImportError:
+        _DISPLAY_HOLD = 2
     watch = res.get("watch_only") or []
     act = pick.get("action") or {}
     tm = pick.get("theme_meta") or {}
@@ -1749,6 +1872,10 @@ def render(pick: dict) -> str:
     rt = rg.get("realtime") or {}
     trows = _fmt_theme_rows(pick)
     buy = res.get("buy_recommendations") or []
+    try:
+        from config.strategy import SHORT_HOLD_DAYS as _DISPLAY_HOLD
+    except ImportError:
+        _DISPLAY_HOLD = 2
     watch = res.get("watch_only") or []
     tm = pick.get("theme_meta") or {}
     overlay = rg["data_mode"] == "realtime_overlay"
@@ -1780,7 +1907,7 @@ def render(pick: dict) -> str:
               f'行情时间 {rt.get("quote_ts") or "—"}' if overlay
               else "官方日频数据可用，未使用合成 bar")),
             ("可下单标的", f'{len(buy)} 只',
-             f'过「题材阶段 + 风险预算」双闸门；观望 {len(watch)} 条'),
+             f'过「风险预算」（阶段闸门已关闭，阶段只展示）；观望 {len(watch)} 条'),
             ("题材", f'{len(trows)} 个',
              f'梯队 {tm.get("ladder_date") or "—"} ∪ 舆情 {tm.get("news_date") or "—"}'),
         ])
@@ -2044,6 +2171,22 @@ def render(pick: dict) -> str:
 """
 
 
+
+def latest_html_name(moment: str | None) -> str:
+    """按运行时刻返回最新页文件名。
+
+    - preopen：`pick-latest.html` = 当日执行权威版；
+    - intraday/auction/closing：`pick-intraday-latest.html`，不覆盖权威版；
+    - closed/其他：`pick-close-latest.html`（收盘复核版）。
+    """
+    m = str(moment or "")
+    if m == "preopen":
+        return "pick-latest.html"
+    if m in ("auction", "intraday", "closing"):
+        return "pick-intraday-latest.html"
+    return "pick-close-latest.html"
+
+
 def _write(pick: dict, print_only: bool = False,
            per_theme: int = 1, strict_universe: bool = True,
            moment: str | None = None, overlay: bool = False) -> dict:
@@ -2089,10 +2232,13 @@ def _write(pick: dict, print_only: bool = False,
                   f"—— 推送可用，但口径产物仍为首版", file=sys.stderr)
             pick.pop("theme_pick_preopen", None)
 
+    pick["artifact_role"] = ("preopen" if str(moment or "") == "preopen"
+                             else ("intraday" if str(moment or "") in
+                                   ("auction", "intraday", "closing") else "closed"))
     html = render(pick)
     paths = {
         "html": REPORT_DIR / f"pick-{pick['as_of']}.html",
-        "html_latest": REPORT_DIR / "pick-latest.html",
+        "html_latest": REPORT_DIR / latest_html_name(moment),
         "json": LIVE_DIR / f"pick_{pick['as_of']}_{stamp}.json",
         # ★ 同时产出**既有口径产物** `theme_pick_<as_of>.json`：下游
         #   `build_playbook` / `settle_playbook` / `snapshot_members` / `smoke`
@@ -2114,23 +2260,31 @@ def _write(pick: dict, print_only: bool = False,
     _br = (pick.get("result") or {}).get("buy_recommendations") or []
     _ord = ((pick.get("action") or {}).get("orders") or {}).get("rows") or []
     try:
-        from config.strategy import SHORT_HOLD_DAYS as _HD
+        from config.strategy import EXEC_STOP_PCT as _EXEC_STOP, SHORT_HOLD_DAYS as _HD
     except ImportError:
         _HD = 3
+        _EXEC_STOP = 0.0
     for _it in list(_br) + list(_ord):
         _close = _it.get("last_close")
         _it["entry"] = "next_open"
         _it["hold_days"] = _HD
-        _it["stop_pct"] = -8.0
-        _it["stop_price"] = round(float(_close) * 0.92, 2) if _close else None
+        _it["stop_pct"] = -_EXEC_STOP
+        _it["stop_price"] = (round(float(_close) * (1 - _EXEC_STOP / 100), 2)
+                             if _close and _EXEC_STOP > 0 else None)
         _it["take_profit"] = None
         # 注：保留 buy_low/buy_high/stop_loss/take_profit_1 供 build_playbook
         #     与 panorama 内部计算；展示层一律读 entry/hold_days/stop_price。
     if _ord:
         _keep = {str(x.get("ts_code")) for x in _ord}
         _filtered = [x for x in _br if str(x.get("ts_code")) in _keep]
-        if _filtered:
-            pick["result"]["buy_recommendations"] = _filtered
+        pick["result"]["buy_recommendations"] = _filtered
+    # ★ 2026-11-16：funnel 在 theme_pick 里先算（3 条），engine.pick 又按执行
+    #   清单截到 1 条；不回来同步会让报告同时出现“可下单 3 / 执行 1”。
+    _fn = pick["result"].get("funnel")
+    if isinstance(_fn, dict):
+        _fn["buy_recommendations"] = len(pick["result"].get("buy_recommendations") or [])
+        _fn["execution_orders"] = len(_ord)
+        _fn["candidates_pre_execution"] = len(_br)
 
     paths["json"].write_text(json.dumps(pick, ensure_ascii=False, indent=2),
                              encoding="utf-8")

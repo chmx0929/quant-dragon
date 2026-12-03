@@ -21,8 +21,9 @@ from scripts.backtest_ab_tx import la_check
 class ShortConfig:
     """1–3 日持有回测的冻结参数（frozen ⇒ 窗口内不可能被就地改写）。
 
-    `hold_days` 只允许 1/2/3：更长的持有期已由组合层回测覆盖，
-    且「持有 N 日」与「挂单几何」是两套口径，混用会让结论不可比。
+    `hold_days` 1~3 是短线生产口径；10~120 只允许用于**研究扫描**
+    （如价值族持有期试验，见 scripts/backtest_value_hold.py），不得混入生产推送。
+    「持有 N 日」与「挂单几何」仍是两套口径，报告里必须分开写。
     """
 
     hold_days: int = 2
@@ -31,16 +32,23 @@ class ShortConfig:
     per_theme: int = 1
     capacity: float = 0.01
     extra_slippage_bps: float = 0.0
+    stop_pct: float = 0.0          # 0=不设；8=入场价 −8% 保护止损（盘中 low 触发）
+    exit_mode: str = "open"        # open=第 N 日开盘卖；close=第 N 日收盘卖
+    same_day_reentry: bool = False  # 当日开盘卖出后是否允许用回款/空出的仓位再入场（研究口径）
+    forced_exit_dates: tuple[str, ...] = ()  # 这些交易日开盘强制退出（研究口径，如 regime 关闭）
 
     def __post_init__(self):
         """参数校验（构造即报错，不允许非法几何静默跑完再给出结论）。"""
-        if self.hold_days not in (1, 2, 3):
-            raise ValueError("hold_days 只允许 1/2/3；1 表示入场后下一交易日退出")
+        if not (1 <= self.hold_days <= 120):
+            raise ValueError("hold_days 只允许 1~120；1 表示入场后下一交易日退出")
+        if self.exit_mode not in ("open", "close"):
+            raise ValueError("exit_mode 只允许 open/close")
         if (not math.isfinite(self.capital) or self.capital <= 0 or
                 self.max_positions <= 0 or self.per_theme <= 0 or
                 not math.isfinite(self.capacity) or not 0 < self.capacity <= 1 or
-                not math.isfinite(self.extra_slippage_bps) or self.extra_slippage_bps < 0):
-            raise ValueError("本金/仓位/容量/滑点参数无效")
+                not math.isfinite(self.extra_slippage_bps) or self.extra_slippage_bps < 0 or
+                not math.isfinite(self.stop_pct) or not 0 <= self.stop_pct <= 30):
+            raise ValueError("本金/仓位/容量/滑点/止损参数无效")
 
 
 def valid_bar(row: dict | None) -> bool:
@@ -52,10 +60,10 @@ def valid_bar(row: dict | None) -> bool:
     if not row:
         return False
     try:
-        o, h, l, c, pc = (float(row[k]) for k in
-                          ("open", "high", "low", "close", "pre_close"))
-        return (all(math.isfinite(v) and v > 0 for v in (o, h, l, c, pc))
-                and l <= min(o, c) <= max(o, c) <= h)
+        o, h, lo, c, pc = (float(row[k]) for k in
+                           ("open", "high", "low", "close", "pre_close"))
+        return (all(math.isfinite(v) and v > 0 for v in (o, h, lo, c, pc))
+                and lo <= min(o, c) <= max(o, c) <= h)
     except (KeyError, TypeError, ValueError):
         return False
 
@@ -174,6 +182,7 @@ def simulate(days: list[str], market: dict, signals: dict, cfg: ShortConfig,
         raise ValueError("无效模拟窗口")
     cash = cfg.capital
     positions: dict[str, dict] = {}
+    forced = set(cfg.forced_exit_dates)
     curve, trades = [], []
     rejects = Counter()
     for i in range(start, end):
@@ -184,6 +193,20 @@ def simulate(days: list[str], market: dict, signals: dict, cfg: ShortConfig,
         slots = max(0, cfg.max_positions - len(positions))
         prior_themes = Counter(p["theme"] for p in positions.values())
         prior_codes = set(positions)
+        def _sell(code: str, pos: dict, price: float, idx: int, reason: str) -> None:
+            nonlocal cash
+            proceeds = _cost(pos["shares"] * price, code, cfg, False)
+            cash += proceeds
+            trades.append({"code": code, "theme": pos["theme"],
+                           "signal_date": pos["signal_date"], "entry_idx": pos["entry_idx"],
+                           "exit_idx": idx, "entry_date": days[pos["entry_idx"]],
+                           "exit_date": days[idx], "hold_days": idx - pos["entry_idx"],
+                           "entry_price": pos["entry_price"], "exit_price": price,
+                           "exit_reason": reason,
+                           "cost": pos["cost"], "proceeds": proceeds,
+                           "ret": proceeds / pos["cost"] - 1})
+            del positions[code]
+
         for code, pos in list(positions.items()):
             row = quotes.get(code)
             if not valid_open(row):
@@ -195,21 +218,41 @@ def simulate(days: list[str], market: dict, signals: dict, cfg: ShortConfig,
                 pos["shares"] *= pos["mark"] / row["pre_close"]
                 rejects["synthetic_corporate_action"] += 1
             pos["mark"] = row["pre_close"]
+            limit_down = limit_price(row["pre_close"], False)
+            # 止损优先于到期：盘中 low 触发；跳空按开盘价，不在止损价上幻想成交。
+            if cfg.stop_pct > 0 and i > pos["entry_idx"]:
+                stop_px = pos["entry_price"] * (1 - cfg.stop_pct / 100)
+                low = row.get("low")
+                if isinstance(low, (int, float)) and low <= stop_px:
+                    if row["open"] <= limit_down + 1e-8:
+                        rejects["exit_limit_down"] += 1
+                        continue
+                    _sell(code, pos, min(float(row["open"]), stop_px), i, "stop")
+                    continue
+            if days[i] in forced:
+                if row["open"] <= limit_down + 1e-8:
+                    rejects["exit_limit_down"] += 1
+                    continue
+                _sell(code, pos, float(row["open"]), i, "forced_exit")
+                continue
             if i < pos["entry_idx"] + cfg.hold_days:
                 continue
-            if row["open"] <= limit_price(row["pre_close"], False) + 1e-8:
-                rejects["exit_limit_down"] += 1
-                continue
-            proceeds = _cost(pos["shares"] * row["open"], code, cfg, False)
-            cash += proceeds
-            trades.append({"code": code, "theme": pos["theme"],
-                           "signal_date": pos["signal_date"], "entry_idx": pos["entry_idx"],
-                           "exit_idx": i, "entry_date": days[pos["entry_idx"]],
-                           "exit_date": days[i], "hold_days": i - pos["entry_idx"],
-                           "entry_price": pos["entry_price"], "exit_price": row["open"],
-                           "cost": pos["cost"], "proceeds": proceeds,
-                           "ret": proceeds / pos["cost"] - 1})
-            del positions[code]
+            if cfg.exit_mode == "close":
+                close = row.get("close")
+                if not isinstance(close, (int, float)) or not math.isfinite(close):
+                    rejects["held_missing_bar"] += 1
+                    continue
+                _sell(code, pos, float(close), i, "time_close")
+            else:
+                if row["open"] <= limit_down + 1e-8:
+                    rejects["exit_limit_down"] += 1
+                    continue
+                _sell(code, pos, float(row["open"]), i, "time_open")
+        if cfg.same_day_reentry:
+            opening_cash = cash
+            slots = max(0, cfg.max_positions - len(positions))
+            prior_themes = Counter(p["theme"] for p in positions.values())
+            prior_codes = set(positions)
         # 预留完整退出期，避免靠末日新增持仓的未实现收益比较期限。
         if i > start and i + cfg.hold_days < end and slots:
             candidates = {s["code"]: s for s in signals.get(i - 1, [])

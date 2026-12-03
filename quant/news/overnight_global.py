@@ -103,6 +103,7 @@ def overnight_signal(pro=None) -> dict:
 
     # 黄金 / 原油（上期所 AU、上能源 SC）：取最近两根日线算涨跌幅
     gold = oil = None
+    commodity_error = ""
     try:
         _end = date or ""
         for _code, _k in (("AU.SHF", "gold"), ("SC.INE", "oil")):
@@ -120,12 +121,17 @@ def overnight_signal(pro=None) -> dict:
                     gold = _v
                 else:
                     oil = _v
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as e:  # noqa: BLE001
+        # ★ 2026-11-12：原为 `pass`（静默吞掉），违反了项目「全仓 except: pass 清零」的
+        #   P2-H 纪律。黄金/原油只是**可选**上下文，取不到不应中断整个外盘判断，
+        #   但必须**留下痕迹** —— 否则"没取到"和"取到了 0"在结果里完全同形。
+        commodity_error = f"{type(e).__name__}: {str(e)[:120]}"
 
     return {
         "ok": True, "date": date,
         "ixic": ix, "spx": sp, "dji": dj, "hsi": hs, "a50": a50,
         "gold": gold, "oil": oil,
         "alert": bool(note), "note": note,
+        # 空串＝黄金/原油取数正常；非空＝该段失败（不影响指数判断，但可被审计发现）
+        "commodity_error": commodity_error,
     }

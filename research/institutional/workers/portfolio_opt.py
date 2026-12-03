@@ -65,7 +65,7 @@ sklearn 不可用时退化为对角加载 Σ + λ·tr(Σ)/n·I，λ 由平均样
     optimize_portfolio(alpha, cov, industry, w0=None, cfg=None) -> dict
     check_constraints(w, industry, w0, cfg)    -> 违约列表
 
-运行自测：python scripts/workers/portfolio_opt.py
+运行自测：python research/institutional/workers/portfolio_opt.py
 产物：artifacts/workers/portfolio_opt_selftest.txt
 """
 from __future__ import annotations

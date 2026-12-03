@@ -15,15 +15,16 @@ exclude_st = true
 exclude_limit_up = true
 min_list_days = 60
 themes_top_n = 40
-# 如需改为全市场 PIT 研究池，使用 scripts/institutional_model.py（研究链路，非生产推送）。
+# 如需改为全市场 PIT 研究池，使用 research/institutional/institutional_model.py（研究链路，非生产推送；
+# 2026-11-08 由 scripts/ 迁入）。
 notes = "生产股票范围由 config/strategy.py 与题材链路决定；本段为运行期声明与一致性校验"
 
 [strategy]
 # 与 config/strategy.py 的常量一一对应；不一致时系统会提示并拒绝按本文件静默改策略。
 ranking = "ridge_excess"        # POOL_SORT：Ridge 预测 T+3 相对上证超额
 daily_top_n = 1                 # DAILY_TOP_N：每日只推荐第 1 名
-hold_days = 3                   # SHORT_HOLD_DAYS：T+1 开盘买入，T+3 开盘退出
-skip_range_regime = true        # RANGE_SKIP_BUY：震荡市不推荐
+hold_days = 1                   # SHORT_HOLD_DAYS：T+1 开盘买入，T+2 开盘退出（持有 1 日）
+skip_range_regime = false       # RANGE_SKIP_BUY：2026-11-29 胜率方案改由模型 idx/breadth 过滤
 stop_loss_pct = 0.08            # 保护性止损（台账跟踪口径）
 entry = "next_open"
 exit = "t_plus_3_open"

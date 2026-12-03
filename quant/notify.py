@@ -15,7 +15,6 @@ from __future__ import annotations
 import json
 import smtplib
 import ssl
-import sys
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -47,7 +46,7 @@ def _post_json(url: str, payload: dict, timeout: int = 20) -> tuple[bool, str]:
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(url, data=data,
                                  headers={"Content-Type": "application/json"}, method="POST")
-    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310（URL 来自本地配置）
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310  # URL 来自本地配置
         body = resp.read().decode("utf-8", errors="replace")
         return 200 <= resp.status < 300, f"HTTP {resp.status} {body[:200]}"
 

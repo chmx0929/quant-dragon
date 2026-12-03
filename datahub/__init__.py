@@ -20,6 +20,12 @@
 | dzh         | ✅ 个股新闻   | ✅ K线      | 大智慧，个股维度                |
 | pandadata   | ❌ 无新闻     | ❌ 无权限   | 219 方法可列但 `200103`（授权≠数据权限）  |
 | efunds      | ⚠️ 产业链     | ❌         | 易方达，行业温度                |
+| guojin      | ❌ 无新闻     | ❌         | **板块层**：核心个股✅/快照行情✅；申万 HZ/HY，概念不支持 |
+
+★ 2026-11-12 新增 `guojin` 通道。它不是"又一个新闻源"，而是项目里唯一提供
+  **板块这一层**的通道（板块核心个股、板块诊断、板块异动与层级）。口径、覆盖边界
+  与本次实测结论见 `docs/SECTOR_SOURCE.md`；该通道**不接选股链路**。
+
 """
 from .adapters.base import ChannelStatus, Record
 from .registry import REGISTRY, probe_all

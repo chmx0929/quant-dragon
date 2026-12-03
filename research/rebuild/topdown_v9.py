@@ -1,0 +1,1013 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""自上而下 v9 回测引擎（唯一权威回测口径）：大盘 → 板块 → 个股，放量突破买点 + 6 条卖点。
+
+与线上 `pick_v7.py` 的参数、股票池、买点规则**逐位一致**（参数单一源 `config/v7.py`，
+`quant_v7 doctor` 会静态校验两边 argparse 默认值一致）。本脚本只是多了「历史回放」——
+按信号日逐日扫描，用 PIT 名称表（`data/alt/name_pit.pkl`）排除当时的 ST/退，
+用 T+1 开盘价成交、按 6 条卖点规则退出，累计复利。
+
+大盘：上证收盘 > MA7 才允许开仓；跌破 MA7 全部清仓。
+板块：行业 ETF（申万式 110 个，无 ETF 退等权近似）；板块需站上自身 MA7、近 20 日
+      上涨量 > 下跌量、近 5 日涨幅 >= MIN_SEC_RET5（默认 1%，只做上涨行业）。
+个股：**代码段排除走 `V7.is_excluded_code()`**（EXCLUDE_PREFIX 含 688/689/300/301/8/4/920，
+      2026-12-01 深夜补 920 北交所新段）；**ST/退按信号日 PIT 名称排除**（`--st-pit 1` 默认，
+      2026-12-01 深夜补上——此前 docstring 写「排除 ST」但代码零实现，已修，实测 0 笔变化）；
+      成交额 >= MIN_AMT（5000 万）；总市值 <= MAX_MV_YI（800 亿）；近 20 日上涨量 > 下跌量；
+      自板块近 250 交易日低点涨幅 >= 0（与 pick_v7 同规则）。
+买点 B（唯一）：今日收盘上穿 MA7、涨幅 > PCT_B（6%）、量 > VOL_B（1.2）×前 5 日均量、
+      收盘 > MA28（ENTRY_MA28）。
+赔率闸门（`--min-rr` / `--rr-veto`，**默认关闭；2026-12-02 实测后确认不建议启用**）：
+      口径 `rr_tech = (近20日最高 − 现价) / [现价 − max(MA7, MA28, 近20日最低)]`，
+      创新高时分子取 1×ATR20；全程 PIT（不用 i 之后的 K 线）。
+      起因为验证经验规则「赔率 ≥ 1.5 才做」。11 组对照**无一超过基线**：
+      rr≥1.5 换下一只 +67.04%(68 笔)、当日空仓 +7.13%(47 笔)；基线 108 笔 +770.52%。
+      统计上 rr 与收益 Spearman ρ=0.045（p=0.647）⇒ **无单调关系**，最优档反而是 rr∈[0.5,1.0)。
+      机制：B 买点要求「涨>6% + 上穿 MA7」⇒ 分子（上方空间）天然小、分母（下方空间）天然大，
+      **低赔率是买点的结构性产物**，「刚突破」与「高赔率」在定义上互斥。
+      次生结论：「换下一只」在 5 个阈值上全部劣于「当日空仓」（排序键是行业强度而非赔率
+      ⇒ 顶上来的第 2 名赔率往往更低，等于用更差的票替换更好的票）。
+      ⇒ 参数保留仅供**研究复现**，**不要接进线上选股**。完整表 `reports/rr_gate_backtest_20261202.html`。
+卖点（6 条，见 config EXIT_*）：大盘破 MA7 全清 / 个股破 MA7 / 个股放量下跌 /
+      板块连弱 2 日 / 板块放量下跌 / 板块单日跌超阈值；含 T+1（当日买入当日不卖）。
+输出：默认 research/rebuild/topdown_v9.json（`--out` 可改；当前基准产物 `reports/v7_review_data.json`）。
+
+★ 基准（2022-01-04 ~ 2026-12-01，max_pos=1，含成本 0.26%）：
+  **108 笔 / 48.1% / +770.52% / 回撤 42.69%**（排北交所 920 + PIT-ST 后）。
+  旧基准 110 笔 / +807.4% / 49.98%（含 6 笔北交所，2026-12-01 深夜作废）不可与之混算。
+"""
+from __future__ import annotations
+import argparse, json, pickle, sys
+from collections import defaultdict
+from pathlib import Path
+import numpy as np
+
+ROOT = Path(r"E:/quant-dragon")
+sys.path.insert(0, str(ROOT))
+CACHE = ROOT / "data/backtest/cache/marketx_20220104_20261127.pkl"
+IND = ROOT / "research/selection_lab/industry_map.pkl"
+OUT = ROOT / "research/rebuild/topdown_v9.json"
+COST = 0.0026
+PIT_NAME = ROOT / "data" / "alt" / "name_pit.pkl"
+_SEG: dict = {}
+
+
+def _load_pit() -> dict:
+    """PIT 股票名称表：{code: [(start_date, end_date, name), ...]}（按 start 升序）。
+
+    `end_date` 为空串表示「至今」。构建脚本 `artifacts/build_name_pit.py`（tushare
+    `namechange` 全量 14284 段 + `stock_basic` 兜底 5776 只）。
+    """
+    global _SEG
+    if not _SEG:
+        _SEG = pickle.loads(PIT_NAME.read_bytes()) if PIT_NAME.exists() else {}
+    return _SEG
+
+
+def _name_at(code: str, date: str) -> str:
+    """按**信号日当时**的名称取名。缺记录返回空串（不排除；缓存内仅 1 只无名称）。"""
+    for _sd, _ed, _nm in (_load_pit().get(code) or ()):
+        if _sd <= date and (not _ed or date <= _ed):
+            return _nm
+    return ""
+
+
+def _rr_buckets(trades: list) -> dict:
+    """按技术赔率分桶统计（同一批成交样本，用于检验「赔率越高收益越好」是否成立）。
+
+    ⚠ 这里的 mean 是**逐笔算术均值**，不同桶的交易笔数不同、时间分布不同，
+      不可直接把各桶 mean 相加或相乘当成组合收益；它只用于比较「桶间强弱」。
+    """
+    edges = [(0.0, 0.5), (0.5, 1.0), (1.0, 1.5), (1.5, 2.0), (2.0, 3.0), (3.0, 1e9)]
+    out = {}
+    for lo, hi in edges:
+        sel = [t for t in trades if t.get("rr") is not None and lo <= float(t["rr"]) < hi]
+        key = f"[{lo},{hi if hi < 1e8 else 'inf'})"
+        if not sel:
+            out[key] = {"n": 0}
+            continue
+        r = np.array([t["ret"] for t in sel])
+        out[key] = {"n": len(sel), "win": round(float((r > 0).mean()) * 100, 1),
+                    "mean": round(float(r.mean()) * 100, 3),
+                    "median": round(float(np.median(r)) * 100, 3)}
+    return out
+
+
+def main() -> int:
+    from config import v7 as V7  # 参数单一事实源：默认值与线上完全一致
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--start", default=V7.HISTORY_START)
+    ap.add_argument("--end", default="20261127")
+    ap.add_argument("--max-pos", type=int, default=V7.MAX_POS)
+    ap.add_argument("--max-mv", type=float, default=V7.MAX_MV_YI,
+                    help="总市值上限（**亿元**）；面板 total_mv 已换算为亿元")
+    ap.add_argument("--min-amt", type=float, default=V7.MIN_AMT)
+    ap.add_argument("--exit-mode", default="all", choices=("all", "loose"))
+    ap.add_argument("--market-buf", type=float, default=0.0)
+    ap.add_argument("--types", default=V7.TYPES)
+    ap.add_argument("--pct-b", type=float, default=V7.PCT_B)
+    ap.add_argument("--pct-max", type=float, default=V7.PCT_MAX, help="放量突破的涨幅上限")
+    ap.add_argument("--vol-b", type=float, default=V7.VOL_B)
+    ap.add_argument("--stop-loss", type=float, default=V7.BACKTEST_STOP_LOSS,
+                    help="单笔止损（%%），0=不设")
+    ap.add_argument("--market-ma28", type=int, default=0)
+    ap.add_argument("--min-mkt-amt", type=float, default=0.0, help="全市场成交额下限（亿元），0=不限")
+    ap.add_argument("--market-gate", default="on", choices=("on", "entry-off", "all-off"), help="大盘闸门：on=现状；entry-off=只放开买入；all-off=买卖都不看大盘")
+    ap.add_argument("--market-ma", type=int, default=V7.MARKET_MA_BACKTEST,
+                    help="大盘闸门均线周期：上证收盘 ≥ MA_N 才开仓、跌破清仓；0=不看大盘（默认 7）")
+    ap.add_argument("--entry-ma28", type=int, default=V7.ENTRY_MA28)
+    ap.add_argument("--exit-ma56", type=int, default=0)
+    ap.add_argument("--max-per-sec", type=int, default=V7.MAX_PER_SEC)
+    ap.add_argument("--align-mode", type=int, default=V7.ALIGN_MODE)
+    ap.add_argument("--run-mode", default="bull", choices=("bull", "bear"))
+    ap.add_argument("--concept-mode", type=int, default=V7.CONCEPT_MODE)
+    ap.add_argument("--st-pit", type=int, default=1,
+                    help="1=按信号日 PIT 名称排除 ST/退（默认，与实盘同规则）；0=关闭（仅做对照用）")
+    ap.add_argument("--exclude-kcb", type=int, default=1, help="=1 排除科创板 688/689")
+    ap.add_argument("--exclude-cyb", type=int, default=1, help="=1 排除创业板 300/301")
+    ap.add_argument("--exclude-bj", type=int, default=1, help="=1 排除北交所 8x/4x/920")
+    ap.add_argument("--min-list-days", type=int, default=V7.MIN_LIST_DAYS,
+                    help="上市不足 N 个交易日的次新股不做（按面板首个有效收盘估算；0=不限）")
+    ap.add_argument("--market-amt-min-yi", type=float, default=V7.MARKET_AMT_MIN_YI,
+                    help="上证成交额下限（亿元），0=不限；不足的日子不开新仓（持仓卖出不受影响）")
+    ap.add_argument("--bear-mode", default="div", choices=("div", "bull", "both"))
+    ap.add_argument("--market-off-bull", type=int, default=0)
+    ap.add_argument("--mv-min", type=float, default=0.0, help="最小总市值（亿）")
+    ap.add_argument("--concept-pool", default="ge50", choices=("all", "ge30", "ge50", "turn50", "bull30", "top60"))
+    ap.add_argument("--rank", default=V7.RANK, choices=("gain", "conc", "sector", "resonance", "volume", "share", "etfscore", "rel", "turn", "insec"))
+    ap.add_argument("--top-sector", type=int, default=V7.TOP_SECTOR, help="只做最强的 N 个行业（0=不限）")
+    ap.add_argument("--sector-rank", default=V7.SECTOR_RANK, choices=("trend", "ret1", "ret5"))
+    ap.add_argument("--min-sec-ret5", type=float, default=V7.MIN_SEC_RET5, help="行业近5日涨幅下限（%%）")
+    ap.add_argument("--min-resonance", type=int, default=0, help="要求所属概念中至少 N 个 5 日上涨（0=不设）")
+    ap.add_argument("--min-share-chg", type=float, default=-99.0, help="行业ETF份额5日变化率下限（%%），-99=不设")
+    ap.add_argument("--etf-score", type=int, default=0, help="1=启用 ETF 综合评分（趋势+资金流+量能−乖离惩罚）")
+    ap.add_argument("--exit-resistance", type=int, default=0, help="触压卖出：收盘≥前N日最高收盘时卖出（0=不用）")
+    ap.add_argument("--exit-resistance-buf", type=float, default=1.0, help="触压缓冲（%%），1.0=距高点1%%内")
+    ap.add_argument("--entry-mode", default="breakout", choices=("breakout", "support", "pullback"),
+                    help="pullback=突破20日高点后回踩确认")
+    ap.add_argument("--pullback-confirm-days", type=int, default=3)
+    ap.add_argument("--pullback-confirm-band", type=float, default=2.0)
+    ap.add_argument("--exit-false-break", type=int, default=0, help="假突破止损：N日内跌回突破位卖出")
+    ap.add_argument("--support-near", type=float, default=3.0, help="贴支撑：距 MA28 的百分比上限")
+    ap.add_argument("--require-leader-limit", type=int, default=0, help="1=仅当同板块当日有涨停(龙头封板)才买")
+    ap.add_argument("--second-entry-days", type=int, default=0, help="二次上车：突破后 N 日内回踩MA7不破且再放量")
+    ap.add_argument("--tail30-max", type=float, default=getattr(V7, "TAIL30_MAX", 0.5), help="信号日尾盘30分钟涨幅上限（%），-1 关闭")
+    ap.add_argument("--dump-cands", default="")
+    ap.add_argument("--role", default="none", choices=("none", "leader", "core", "elastic"))
+    ap.add_argument("--breakout-mode", default="ma7", choices=("ma7", "high20", "high60"),
+                    help="突破定义：ma7=上穿7日线（当前）；high20/high60=突破前N日最高收盘")
+    ap.add_argument("--pullback-days", type=int, default=0, help="回调缩量：回看 N 日（0=不用）")
+    ap.add_argument("--pullback-vol-ratio", type=float, default=0.7, help="回调日均量/上涨日均量 上限")
+    ap.add_argument("--turn-min", type=float, default=-1.0, help="信号日换手率下限（%%）")
+    ap.add_argument("--turn-max", type=float, default=1e9, help="信号日换手率上限（%%）")
+    ap.add_argument("--turn-ratio-min", type=float, default=0.0, help="换手率/20日均换手 下限")
+    # ★ 技术赔率闸门（2026-12-02）：验证「(R1−现价)/(现价−S1) >= 1.5 才做」
+    #   --min-rr 0 = 不启用（默认，基线逐位不变）
+    #   --rr-veto candidate = 候选层过滤（不满足则换下一只，当日仍可能有交易）
+    #   --rr-veto order     = 下单层否决（当日最优候选不满足则当日空仓）
+    ap.add_argument("--min-rr", type=float, default=0.0,
+                    help="技术赔率下限（上行空间/下行空间），0=不启用")
+    ap.add_argument("--rr-veto", default="candidate", choices=("candidate", "order"),
+                    help="赔率闸门生效位置：candidate=换下一只；order=当日空仓")
+    ap.add_argument("--rr-keep", type=int, default=0, help="仅记录用：强制记录 rr 到 trades，不过滤")
+    ap.add_argument("--cache", default="", help="行情缓存路径；默认用写死的 20261127 快照")
+    ap.add_argument("--out", default="", help="结果 JSON 路径；默认 research/rebuild/topdown_v8.json")
+    a = ap.parse_args()
+    ST_PIT = int(a.st_pit)
+    cache_path = Path(a.cache) if a.cache else CACHE
+    out_path = Path(a.out) if a.out else OUT
+    mkt = {str(k): v for k, v in pickle.loads(cache_path.read_bytes()).items()}
+    ind = pickle.loads(IND.read_bytes())
+    days = [d for d in sorted(mkt) if a.start <= d <= a.end]
+    codes = sorted({c for d in days for c in (mkt.get(d) or {})})
+    ci = {c: i for i, c in enumerate(codes)}
+    # ★ 单位护栏：--max-mv/--mv-min 的单位是「亿元」；误传「元」会静默变成不限制，直接报错。
+    if a.max_mv > 100000 or a.mv_min > 100000:
+        raise SystemExit(f"[参数错误] --max-mv/--mv-min 单位是『亿元』，收到 max={a.max_mv} min={a.mv_min}；800 亿请写 --max-mv 800")
+
+    n_d, n_c = len(days), len(codes)
+    O = np.full((n_d, n_c), np.nan); C = np.full((n_d, n_c), np.nan)
+    A = np.full((n_d, n_c), np.nan); P = np.full((n_d, n_c), np.nan)
+    H = np.full((n_d, n_c), np.nan); L = np.full((n_d, n_c), np.nan)
+    for i, d in enumerate(days):
+        for c, q in (mkt.get(d) or {}).items():
+            j = ci[c]
+            O[i, j] = float(q.get("open") or np.nan); C[i, j] = float(q.get("close") or np.nan)
+            A[i, j] = float(q.get("amount") or np.nan) * 1000.0
+            P[i, j] = float(q.get("pct_chg") or np.nan)
+            H[i, j] = float(q.get("high") or np.nan); L[i, j] = float(q.get("low") or np.nan)
+    ma7 = np.full((n_d, n_c), np.nan)
+    for i in range(7, n_d):
+        ma7[i] = np.nanmean(C[i-7:i], axis=0)
+    ma28 = np.full((n_d, n_c), np.nan)
+    for i in range(28, n_d):
+        ma28[i] = np.nanmean(C[i-28:i], axis=0)
+    ma56 = np.full((n_d, n_c), np.nan)
+    for i in range(56, n_d):
+        ma56[i] = np.nanmean(C[i-56:i], axis=0)
+    # ★ 市场范围（2026-12-02）：板块开关 / 次新股。
+    #   板块前缀仍走 config 的单一源；上市天数用「面板内首个有效收盘」估算：
+    #   面板首日就有数据的一律视为老票（不做限制），只有中途才首次出现（=之后上市）
+    #   的票才参与 --min-list-days 判断，因此不需要额外拉 list_date。
+    _excl = V7.excluded_prefixes(bool(a.exclude_kcb), bool(a.exclude_cyb), bool(a.exclude_bj))
+    _valid = np.isfinite(C)
+    _has_data = _valid.any(axis=0)
+    _first_ok = np.argmax(_valid, axis=0)
+
+    # ★ 技术赔率因子（2026-12-02 新增，默认关闭）。
+    #   动机：验证「(R1−现价)/(现价−S1) >= 1.5 才做」这条经验规则。
+    #   口径**全部 PIT**（只用 i 及之前的 K 线）：
+    #     · 上方空间 up = 近 20 日最高价 − 现价；若已创新高则用 1×ATR20 外推
+    #     · 下方空间 dn = 现价 − 近端支撑，支撑取 max(MA7, MA28, 近20日最低价) 中低于现价者
+    #     · rr_tech = up / dn
+    #   ⚠ 与「滞后期权」无关：hi20 用的是 i-20..i-1，不含当日，因此创新高的票会走 ATR 分支。
+    _pc = np.vstack([np.full((1, n_c), np.nan), C[:-1]])
+    _trmat = np.nanmax(np.stack([H - L, np.abs(H - _pc), np.abs(L - _pc)]), axis=0)
+    atr20 = np.full((n_d, n_c), np.nan)
+    for i in range(20, n_d):
+        atr20[i] = np.nanmean(_trmat[i-19:i+1], axis=0)
+
+    def _rr_tech(i, j):
+        _c = C[i, j]
+        if not np.isfinite(_c) or _c <= 0 or i < 21:
+            return np.nan
+        _hi = np.nanmax(H[i-20:i, j]); _lo = np.nanmin(L[i-20:i, j])
+        _a = atr20[i, j]
+        if np.isfinite(_hi) and _hi > _c:
+            _up = _hi - _c
+        elif np.isfinite(_a) and _a > 0:
+            _up = _a
+        else:
+            return np.nan
+        _cands = [v for v in (ma7[i, j], ma28[i, j], _lo)
+                  if np.isfinite(v) and v < _c]
+        if not _cands:
+            return np.nan
+        _dn = _c - max(_cands)
+        if _dn <= 0:
+            return np.nan
+        return float(_up / _dn)
+    # 总市值面板（按交易日，单位：亿元）
+    MV = {}
+    try:
+        for p in sorted((ROOT / "data" / "alt").glob("basic_*.pkl")):
+            d = pickle.loads(p.read_bytes())
+            for dd, rec in d.items():
+                day = {}
+                for c, v in rec.items():
+                    try:
+                        mv = float(v.get("total_mv") or 0) / 1e4   # 万元 → 亿元
+                    except (TypeError, ValueError):
+                        continue
+                    if mv > 0:
+                        day[c] = mv
+                # 同日多文件并存时取记录数多者，与文件名排序无关（见 pick_v7 同处注释）
+                k = str(dd)
+                if len(day) > len(MV.get(k) or {}):
+                    MV[k] = day
+    except Exception as _e:  # noqa: BLE001
+        print(f"[市值] 面板不可用（{type(_e).__name__}）", file=sys.stderr)
+    # 概念层：同花顺概念指数（60 个）+ 成员表
+    ths_mem = pickle.loads((ROOT / "data" / "backtest" / "cache" / "ths_narrow_739.pkl").read_bytes())
+    ths_day = pickle.loads((ROOT / "data" / "ths" / "concept_daily.pkl").read_bytes())
+    concept_bull = {}
+    concept_ret5 = {}
+    _day_i = {}
+    for nm, v in ths_day.items():
+        cl = np.full(n_d, np.nan)
+        for k, dd in enumerate(v["dates"]):
+            _day_i.setdefault(dd, None)
+        # 对齐到 days
+        m2 = {d: i for i, d in enumerate(v["dates"])}
+        for i, d in enumerate(days):
+            j = m2.get(d)
+            if j is not None:
+                cl[i] = v["close"][j]
+        ma7c = np.full(n_d, np.nan); ma28c = np.full(n_d, np.nan); ma56c = np.full(n_d, np.nan)
+        for i in range(7, n_d):
+            seg = cl[i-7:i]
+            if np.isfinite(seg).all(): ma7c[i] = seg.mean()
+        for i in range(28, n_d):
+            seg = cl[i-28:i]
+            if np.isfinite(seg).all(): ma28c[i] = seg.mean()
+        for i in range(56, n_d):
+            seg = cl[i-56:i]
+            if np.isfinite(seg).all(): ma56c[i] = seg.mean()
+        concept_bull[nm] = np.isfinite(ma7c) & np.isfinite(ma28c) & np.isfinite(ma56c) & (ma7c > ma28c) & (ma28c > ma56c)
+        # 概念 5 日涨幅（用于「共振」：所属多个概念同时上涨）
+        _c5 = np.full(n_d, np.nan)
+        for i in range(5, n_d):
+            if np.isfinite(cl[i]) and np.isfinite(cl[i-5]) and cl[i-5] > 0:
+                _c5[i] = cl[i] / cl[i-5] - 1.0
+        concept_ret5[nm] = _c5
+    # ★ 概念池筛选（作用于 concept_bull 与 code_concepts）
+    _pool = a.concept_pool
+    _keep = set(concept_bull)
+    if _pool == "ge30":
+        _keep = {nm for nm in concept_bull if len(ths_mem.get(nm, ())) >= 30}
+    elif _pool == "ge50":
+        _keep = {nm for nm in concept_bull if len(ths_mem.get(nm, ())) >= 50}
+    elif _pool == "turn50":
+        _amt = []
+        for nm in concept_bull:
+            am = (ths_day.get(nm) or {}).get("amount") or []
+            _amt.append((float(np.mean(am[-20:])) if len(am) >= 20 else 0.0, nm))
+        _amt.sort(reverse=True)
+        _keep = {nm for _, nm in _amt[:50]}
+    elif _pool == "bull30":
+        _ratio = []
+        for nm in concept_bull:
+            arr = np.array((ths_day.get(nm) or {}).get("close") or [], dtype=float)
+            if len(arr) < 60:
+                continue
+            bull = 0; tot = 0
+            for k in range(56, len(arr)):
+                m7 = arr[k-7:k].mean(); m28 = arr[k-28:k].mean(); m56 = arr[k-56:k].mean()
+                tot += 1
+                if m7 > m28 > m56:
+                    bull += 1
+            _ratio.append((bull/max(tot, 1), nm))
+        _ratio.sort(reverse=True)
+        _keep = {nm for _, nm in _ratio[:30]}
+    elif _pool == "top60":
+        _keep = {nm for _, nm in sorted(((len(ths_mem.get(nm, ())), nm) for nm in concept_bull), reverse=True)[:60]}
+    concept_bull = {nm: v for nm, v in concept_bull.items() if nm in _keep}
+    code_concepts = {}
+    for nm, cs in ths_mem.items():
+        if nm not in concept_bull:
+            continue
+        for c in cs:
+            code_concepts.setdefault(c, []).append(nm)
+    # 板块：优先用细分行业 ETF（成交额最大的那只），无 ETF 的行业退回等权
+    etf = pickle.loads((ROOT / "data" / "etf" / "industry_etf.pkl").read_bytes())
+    sectors = defaultdict(list)
+    for c in codes:
+        s = ind.get(c)
+        if s:
+            sectors[s].append(c)
+    day_i = {d: i for i, d in enumerate(days)}
+    sec_ret = {}; sec_above = {}; sec_updown = {}
+    sec_amt = {}; sec_bull = {}; sec_bear = {}; sec_trend = {}
+    sec_vol_ratio = {}; sec_share_chg5 = {}
+    sec_close = {}; sec_ma7 = {}
+    etf_share = {}
+    _shp = ROOT / "data" / "etf" / "industry_etf_share.pkl"
+    if _shp.exists():
+        try:
+            etf_share = pickle.loads(_shp.read_bytes())
+        except Exception as _e:  # noqa: BLE001
+            print(f"[份额] 读取失败（{type(_e).__name__}），资金流指标不可用", file=sys.stderr)
+    for s, cs in sectors.items():
+        if len(cs) < 5:
+            continue
+        e = etf.get(s)
+        if e:
+            cl = np.full(n_d, np.nan); r = np.full(n_d, np.nan); am = np.full(n_d, np.nan)
+            for k, d in enumerate(e["dates"]):
+                i = day_i.get(d)
+                if i is None:
+                    continue
+                cl[i] = e["close"][k]; r[i] = e["pct"][k]/100.0; am[i] = e["amount"][k]
+        else:
+            js = [ci[c] for c in cs]
+            r = np.nanmean(P[:, js], axis=1)
+            cl = np.cumprod(1 + np.nan_to_num(r))
+            am = np.nansum(A[:, js], axis=1)
+        sec_ret[s] = r
+        sec_amt[s] = am
+        ma = np.full(n_d, np.nan)
+        for i in range(7, n_d):
+            seg = cl[i-7:i]
+            if np.isfinite(seg).all():
+                ma[i] = seg.mean()
+        ma28e = np.full(n_d, np.nan); ma56e = np.full(n_d, np.nan)
+        for i in range(28, n_d):
+            seg = cl[i-28:i]
+            if np.isfinite(seg).all():
+                ma28e[i] = seg.mean()
+        for i in range(56, n_d):
+            seg = cl[i-56:i]
+            if np.isfinite(seg).all():
+                ma56e[i] = seg.mean()
+        sec_bull[s] = np.isfinite(ma) & np.isfinite(ma28e) & np.isfinite(ma56e) & (ma > ma28e) & (ma28e > ma56e)
+        sec_bear[s] = np.isfinite(ma) & np.isfinite(ma28e) & np.isfinite(ma56e) & (ma < ma28e) & (ma28e < ma56e)
+        sec_trend[s] = (ma/ma56e - 1)
+        sec_above[s] = np.isfinite(cl) & np.isfinite(ma) & (cl > ma)
+        sec_close[s] = cl; sec_ma7[s] = ma
+        up = np.where(r > 0, am, 0); dn = np.where(r < 0, am, 0)
+        ratio = np.full(n_d, np.nan)
+        for i in range(20, n_d):
+            du = np.nansum(up[i-20:i]); dd = np.nansum(dn[i-20:i])
+            ratio[i] = du/dd if dd > 0 else np.nan
+        sec_updown[s] = ratio
+        # 量能放大：当日成交额 / 前 20 日均额
+        _vr = np.full(n_d, np.nan)
+        for i in range(20, n_d):
+            seg = am[i-20:i]
+            if np.isfinite(seg).all() and seg.mean() > 0:
+                _vr[i] = am[i] / seg.mean()
+        sec_vol_ratio[s] = _vr
+        # 资金流：ETF 份额 5 日变化率（净申购强度）
+        _sh = etf_share.get(s)
+        if _sh:
+            sv = np.full(n_d, np.nan)
+            _m3 = {dd: k for k, dd in enumerate(_sh["dates"])}
+            for i, dd in enumerate(days):
+                k = _m3.get(dd)
+                if k is not None:
+                    sv[i] = _sh["share"][k]
+            _chg = np.full(n_d, np.nan)
+            for i in range(5, n_d):
+                if np.isfinite(sv[i]) and np.isfinite(sv[i-5]) and sv[i-5] > 0:
+                    _chg[i] = sv[i] / sv[i-5] - 1.0
+            sec_share_chg5[s] = _chg
+    # 个股量能结构
+    up = np.zeros((n_d, n_c)); dn = np.zeros((n_d, n_c))
+    up = np.where(P > 0, A, 0); dn = np.where(P < 0, A, 0)
+    up20 = np.full((n_d, n_c), np.nan); dn20 = np.full((n_d, n_c), np.nan)
+    for i in range(20, n_d):
+        up20[i] = up[i-20:i].sum(axis=0); dn20[i] = dn[i-20:i].sum(axis=0)
+    vma5 = np.full((n_d, n_c), np.nan)
+    for i in range(5, n_d):
+        vma5[i] = np.nanmean(A[i-5:i], axis=0)
+    # 上证
+    import scripts.backtest_plan_portfolio as B
+    pro = B.TX._pro()
+    idf = pro.index_daily(ts_code="000001.SH", start_date=days[0], end_date=days[-1]).sort_values("trade_date")
+    imap = {str(r["trade_date"]): r for _, r in idf.iterrows()}
+    icl = np.array([float(imap[d]["close"]) if d in imap else np.nan for d in days])
+    # 上证成交额（亿元）：Tushare index_daily 的 amount 单位是千元 ⇒ /1e5。
+    iamt_yi = np.array([float(imap[d]["amount"]) / 1e5 if d in imap else np.nan for d in days])
+    ima7 = np.full(n_d, np.nan)
+    for i in range(7, n_d):
+        ima7[i] = np.nanmean(icl[i-7:i])
+    ima28 = np.full(n_d, np.nan)
+    for i in range(28, n_d):
+        ima28[i] = np.nanmean(icl[i-28:i])
+    ima56 = np.full(n_d, np.nan)
+    for i in range(56, n_d):
+        ima56[i] = np.nanmean(icl[i-56:i])
+    # ★ 大盘闸门均线（周期可填）：默认 7 = 原来的 MA7 口径。
+    #   0 表示「不看大盘」，由 --market-gate 决定是否真正生效。
+    _mma = int(a.market_ma)
+    ima_gate = np.full(n_d, np.nan)
+    if _mma > 0:
+        for i in range(_mma, n_d):
+            ima_gate[i] = np.nanmean(icl[i-_mma:i])
+    # 换手率矩阵 + 20 日均换手
+    TR = np.full((n_d, n_c), np.nan)
+    for i, d in enumerate(days):
+        row = mkt.get(d) or {}
+        for j, c in enumerate(codes):
+            v = row.get(c) or {}
+            t = v.get("turnover_rate")
+            if t is not None:
+                try:
+                    TR[i, j] = float(t)
+                except (TypeError, ValueError):
+                    pass
+    TR20 = np.full((n_d, n_c), np.nan)
+    for i in range(20, n_d):
+        seg = TR[i-20:i]
+        cnt = np.isfinite(seg).sum(axis=0)
+        _m = np.nanmean(np.where(np.isfinite(seg), seg, np.nan), axis=0)
+        TR20[i] = np.where(cnt >= 10, _m, np.nan)
+
+    mkt_bull = np.isfinite(ima7) & np.isfinite(ima28) & np.isfinite(ima56) & (ima7 > ima28) & (ima28 > ima56)
+    mkt_bear = np.isfinite(ima7) & np.isfinite(ima28) & np.isfinite(ima56) & (ima7 < ima28) & (ima28 < ima56)
+
+    # 板块近一年低点日期（滚动）
+    sec_low_i = {}
+    for s in sec_ret:
+        am = sec_amt[s]
+        r = np.nan_to_num(sec_ret[s])
+        idxv = np.cumprod(1 + r)
+        low_i = np.zeros(n_d, dtype=int)
+        for i in range(n_d):
+            lo = max(0, i-250)
+            low_i[i] = lo + int(np.argmin(idxv[lo:i+1]))
+        sec_low_i[s] = low_i
+
+    # 板块连续走弱计数
+    sec_weak = {k: np.zeros(n_d, dtype=int) for k in sec_above}
+    for k in sec_above:
+        for i in range(1, n_d):
+            sec_weak[k][i] = (sec_weak[k][i-1] + 1) if (not sec_above[k][i]) else 0
+    # 板块放量下跌
+    sec_dump = {}
+    for k in sec_ret:
+        amt = sec_amt[k]
+        vma = np.full(n_d, np.nan)
+        for i in range(5, n_d):
+            seg = amt[i-5:i]
+            if np.isfinite(seg).all():
+                vma[i] = seg.mean()
+        sec_dump[k] = (sec_ret[k] < 0) & np.isfinite(vma) & (amt > 1.3*vma)
+    sec_strength5 = {}
+    for sname in sec_ret:
+        r = sec_ret[sname]
+        v = np.full(n_d, np.nan)
+        for i in range(5, n_d):
+            seg = r[i-5:i]
+            if np.isfinite(seg).all():
+                v[i] = float(np.prod(1 + seg) - 1)
+        sec_strength5[sname] = v
+    # 行业强度（每日）：trend=MA7/MA56-1；ret1=当日涨幅；ret5=近5日涨幅
+    sec_strength = {}
+    for sname in sec_ret:
+        r = sec_ret[sname]
+        if a.sector_rank == "ret1":
+            sec_strength[sname] = r
+        elif a.sector_rank == "ret5":
+            v = np.full(n_d, np.nan)
+            for i in range(5, n_d):
+                seg = r[i-5:i]
+                if np.isfinite(seg).all():
+                    v[i] = float(np.prod(1 + seg) - 1)
+            sec_strength[sname] = v
+        else:
+            sec_strength[sname] = sec_trend.get(sname, np.full(n_d, np.nan))
+    # ★ ETF 综合评分（自上而下第一层）：趋势 + 资金流 + 量能 − 乖离惩罚
+    #   score = z(ret5) + z(share_chg5) + z(vol_ratio) − z(bias7)；bias7=收盘/MA7−1
+    etf_score = {}
+    if a.etf_score:
+        _secs = [s for s in sec_above]
+        def _stack(d):
+            return np.array([d.get(s, np.full(n_d, np.nan)) for s in _secs], dtype=float)
+        _R = _stack(sec_strength); _S = _stack(sec_share_chg5); _V = _stack(sec_vol_ratio)
+        _B = np.array([sec_close[s] / sec_ma7[s] - 1.0 for s in _secs], dtype=float)
+        def _z(mat):
+            mu = np.nanmean(mat, axis=0, keepdims=True)
+            sd = np.nanstd(mat, axis=0, keepdims=True)
+            return (mat - mu) / (sd + 1e-9)
+        _score = _z(_R) + _z(_S) + _z(_V) - _z(_B)
+        for k, s in enumerate(_secs):
+            etf_score[s] = _score[k]
+
+    # 每日全市场成交额（亿元）
+    _mkt_amt = {}
+    for _d in days:
+        _mkt_amt[_d] = sum(float(v.get("amount") or 0) for v in (mkt.get(_d) or {}).values()) / 1e5
+    _CAND_DUMP = []
+    _TAIL = {}
+    try:
+        import pickle as _pk
+        _tp = Path(r"E:/quant-dragon/data/minute/tail30_cache.pkl")
+        if _tp.exists():
+            _TAIL = _pk.loads(_tp.read_bytes())
+    except Exception:
+        _TAIL = {}
+    pos = []
+    trades = []
+    eq = 1.0
+    mv_missing: set[str] = set()   # 市值面板整日缺失的交易日（这些日不筛市值）
+    yearly = defaultdict(lambda: {"n": 0, "pnl": 0.0})
+    for i in range(30, n_d - 2):
+        d = days[i]
+        market_ok = True if _mma <= 0 else (np.isfinite(ima_gate[i]) and icl[i] >= ima_gate[i])
+        if a.min_mkt_amt > 0 and _mkt_amt.get(d, 0.0) < a.min_mkt_amt:
+            market_ok = False
+        if a.market_gate != "on":
+            market_ok_entry = True
+        else:
+            market_ok_entry = market_ok
+        if a.market_ma28:
+            market_ok = market_ok and np.isfinite(ima28[i]) and icl[i] > ima28[i]*(1 + a.market_buf)
+        # 卖：大盘破 MA7 全清（T+1：当日买入的不能当日卖）
+        if a.market_gate != "all-off" and not market_ok and pos:
+            for p in pos:
+                if p.get("date") == d:
+                    continue
+                j = ci[p["code"]]
+                px = C[i, j] if np.isfinite(C[i, j]) else p["entry"]
+                ret = px/p["entry"] - 1 - COST
+                w = 0.5 if p.get("type") == "A" else 1.0
+                trades.append({"code": p["code"], "entry": p["date"], "exit": d, "ret": ret,
+                               "entry_px": p["entry"], "sector": p.get("sector"),
+                               "why": f"大盘破MA{a.market_ma}", "type": p.get("type"), "conc_n": p.get("conc_n", 0),
+                               "rr": p.get("rr")})
+                eq *= (1 + ret*w/a.max_pos)
+                yearly[d[:4]]["pnl"] += ret*w/a.max_pos; yearly[d[:4]]["n"] += 1
+            pos = []
+            continue
+        # ★ 买入闸门（2026-12-02 修）：此前这一行统一用 market_ok，导致
+        #   --market-gate entry-off / all-off 文档里写「放开买入」，实际仍被
+        #   「上证收盘 > MA7」拦住（实测 entry-off 与 on 的交易笔数完全相同）。
+        #   gate=on 保持原口径（含 --market-ma28 收紧）；非 on 时放开买入。
+        _entry_gate_ok = market_ok if a.market_gate == "on" else True
+        if not _entry_gate_ok and not a.market_off_bull:
+            continue
+        # 卖：个股/板块
+        keep = []
+        for p in pos:
+            if p.get("date") == d:      # T+1 约束
+                keep.append(p)
+                continue
+            j = ci[p["code"]]
+            s = p["sector"]
+            bad_stock = (np.isfinite(C[i, j]) and np.isfinite(ma7[i, j]) and C[i, j] < ma7[i, j]) or \
+                        (np.isfinite(P[i, j]) and P[i, j] < 0 and np.isfinite(vma5[i, j]) and A[i, j] > 1.3*vma5[i, j])
+            if a.stop_loss > 0 and np.isfinite(C[i, j]) and C[i, j] < p["entry"]*(1 - a.stop_loss/100):
+                bad_stock = True
+            if a.exit_ma56 and np.isfinite(ma56[i, j]) and np.isfinite(C[i, j]) and C[i, j] < ma56[i, j]:
+                bad_stock = True
+            if a.exit_false_break > 0 and np.isfinite(C[i, j]) and p.get("brk"):
+                _held = sum(1 for _x in days if str(p["date"]) < _x <= d)
+                if _held <= a.exit_false_break and C[i, j] < float(p["brk"]):
+                    bad_stock = True
+            if a.exit_resistance > 0 and np.isfinite(C[i, j]):
+                _n = a.exit_resistance
+                _hi = np.nanmax(C[i-_n:i, j]) if i > _n else np.nan
+                if np.isfinite(_hi) and C[i, j] >= _hi * (1 - a.exit_resistance_buf/100.0):
+                    bad_stock = True
+            if a.exit_mode == "loose":
+                bad_sec = (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i] < -2.0)
+            else:
+                bad_sec = ((s in sec_weak and sec_weak[s][i] >= 2)
+                           or (s in sec_dump and bool(sec_dump[s][i]))
+                           or (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i] < -2.5))
+            if bad_stock or bad_sec:
+                px = C[i, j] if np.isfinite(C[i, j]) else p["entry"]
+                ret = px/p["entry"] - 1 - COST
+                w = 0.5 if p.get("type") == "A" else 1.0
+                trades.append({"code": p["code"], "entry": p["date"], "exit": d, "ret": ret,
+                               "entry_px": p["entry"], "sector": p.get("sector"),
+                               "why": "板块卖点" if bad_sec else "个股卖点", "type": p.get("type"),
+                               "rr": p.get("rr")})
+                eq *= (1 + ret*w/a.max_pos)
+                yearly[d[:4]]["pnl"] += ret*w/a.max_pos; yearly[d[:4]]["n"] += 1
+            else:
+                keep.append(p)
+        pos = keep
+        if len(pos) >= a.max_pos:
+            continue
+        # ★ 大盘量能约束（2026-12-02）：只挡**开仓**，卖出逻辑已在上面跑完。
+        if a.market_amt_min_yi > 0 and not (
+                np.isfinite(iamt_yi[i]) and iamt_yi[i] >= a.market_amt_min_yi):
+            continue
+        _sec_count = defaultdict(int)
+        for _p in pos:
+            _sec_count[_p["sector"]] += 1
+        # 买：找候选
+        _top_secs = None
+        if a.top_sector > 0:
+            _ranked = []
+            _src = etf_score if (a.etf_score and a.rank == "etfscore") else sec_strength
+            for _s2 in sec_ret:
+                _v2 = _src.get(_s2, np.full(n_d, np.nan))
+                if np.isfinite(_v2[i]):
+                    _ranked.append((_v2[i], _s2))
+            _ranked.sort(reverse=True)
+            _top_secs = {_s2 for _, _s2 in _ranked[:a.top_sector]}
+        best = None
+        for s, cs in sectors.items():
+            if _top_secs is not None and s not in _top_secs:
+                continue
+            if _sec_count[s] >= a.max_per_sec:
+                continue
+            if len(cs) < 5 or s not in sec_above:
+                continue
+            if not sec_above[s][i]:
+                continue
+            if not market_ok_entry:
+                # 大盘破 MA7 时只允许做「多头排列」的板块
+                if not (s in sec_bull and bool(sec_bull[s][i])):
+                    continue
+            if s in sec_updown and np.isfinite(sec_updown[s][i]) and sec_updown[s][i] < 1.0:
+                continue
+            if a.align_mode:
+                if a.run_mode == "bull" and mkt_bull[i]:
+                    if not (s in sec_bull and bool(sec_bull[s][i])):
+                        continue
+                elif a.run_mode == "bear" and mkt_bear[i]:
+                    _is_bull = s in sec_bull and bool(sec_bull[s][i])
+                    if a.bear_mode == "div":
+                        if s not in DIVETFS:
+                            continue
+                    elif a.bear_mode == "bull":
+                        if not _is_bull:
+                            continue
+                    else:
+                        if not (_is_bull or s in DIVETFS):
+                            continue
+            lo = sec_low_i[s][i]
+            for c in cs:
+                j = ci[c]
+                if not np.isfinite(C[i, j]) or not np.isfinite(ma7[i, j]):
+                    continue
+                if V7.is_excluded_code(c, _excl):
+                    continue
+                # 次新股：首日就在面板里的老票放行，只挡「中途才出现」的票。
+                if (a.min_list_days > 0 and _has_data[j] and _first_ok[j] > 0
+                        and (i - int(_first_ok[j])) < a.min_list_days):
+                    continue
+                # ★ ST/退 按**信号日 PIT 名称**排除（2026-12-01 深夜补）。
+                #   此前 docstring 写着「排除 ST」但代码**一行都没有** —— 回测可买 ST/退。
+                #   实测补齐后 110 笔 → 110 笔（0 笔变化）、挡掉 7192 个候选「个股-日」
+                #   ⇒ 历史上 ST 从未排到第 1 名，这条是**零成本的保险**。
+                #   ⚠ 但它从 2026-07 起会**真正承重**：主板 ST 涨跌幅限制在 2026-07
+                #   由 ±5% 放宽到 ±10%（逐月 max|pct| 从 5.x% 台阶跳到 10.x%，
+                #   2022-01~2026-06 的 ST 日涨幅 >6% 样本数恒为 0，2026-07 起每月上百笔），
+                #   所以「pct>6%」不再结构性排除 ST，B 买点能打到 ST 票上。
+                if ST_PIT:
+                    _nm = _name_at(c, d)
+                    if ("ST" in _nm) or ("退" in _nm):
+                        continue
+                if A[i, j] < a.min_amt:
+                    continue
+                # ★ 市值上限（亿元）。2026-12-01 修正三处：
+                #   1) 原 `--max-mv` 与 `--mv-max` 重复，代码只读后者且默认 0=不限
+                #      ⇒ 800 亿上限自上线起**从未生效**；
+                #   2) 面板 `total_mv/1e4` 已是亿元，旧默认值 800e8 是元，单位不一致；
+                #   3) 面板只覆盖 2024-01 起，早期交易日整日缺市值 —— 旧逻辑会把这些
+                #      日子的**全部个股**跳过，等于砍掉区间。改为「整日缺失则本日不筛市值」。
+                if a.mv_min > 0 or a.max_mv > 0:
+                    _day_mv = MV.get(d) or {}
+                    if len(_day_mv) >= 1000:
+                        _mv = _day_mv.get(c)
+                        if _mv is None:
+                            continue
+                        if a.mv_min > 0 and _mv < a.mv_min:
+                            continue
+                        if a.max_mv > 0 and _mv > a.max_mv:
+                            continue
+                    else:
+                        mv_missing.add(d)
+                # 三类买点
+                btype = None
+                if a.entry_mode == "support":
+                    _m28 = ma28[i, j]
+                    if (np.isfinite(_m28) and _m28 > 0 and np.isfinite(ma7[i, j])
+                            and ma7[i, j] > _m28 and C[i, j] >= _m28
+                            and (C[i, j] / _m28 - 1) * 100 <= a.support_near):
+                        btype = "B"
+                elif a.entry_mode == "pullback":
+                    for _k in range(1, a.pullback_confirm_days + 1):
+                        _b = i - _k
+                        if _b < 21:
+                            continue
+                        _hi = np.nanmax(C[_b-20:_b, j])
+                        _near = abs(C[i, j]/C[_b, j] - 1)*100 <= a.pullback_confirm_band
+                        if np.isfinite(_hi) and C[_b, j] > _hi and _near:
+                            btype = "B"
+                            break
+                elif np.isfinite(C[i, j]) and np.isfinite(ma7[i, j]) and np.isfinite(vma5[i, j]):
+                    if a.breakout_mode == "ma7":
+                        above = C[i, j] > ma7[i, j]
+                        cross = above and i > 0 and np.isfinite(ma7[i-1, j]) and C[i-1, j] <= ma7[i-1, j]
+                    else:
+                        _n = 20 if a.breakout_mode == "high20" else 60
+                        _hi = np.nanmax(C[i-_n:i, j]) if i > _n else np.nan
+                        cross = np.isfinite(_hi) and C[i, j] > _hi and C[i-1, j] <= _hi
+                    if cross and a.pct_b < P[i, j] <= a.pct_max and A[i, j] > a.vol_b*vma5[i, j]:
+                        btype = "B"
+                    elif (a.second_entry_days > 0 and np.isfinite(ma28[i, j])
+                          and C[i, j] > ma7[i, j] and C[i, j] > ma28[i, j]
+                          and L[i, j] <= ma7[i, j]*1.01
+                          and A[i, j] > a.vol_b*vma5[i, j]
+                          and 0 < P[i, j] <= a.pct_b):
+                        for _k in range(1, a.second_entry_days + 1):
+                            _bk = i - _k
+                            if _bk < 1 or not (np.isfinite(ma7[_bk, j]) and np.isfinite(ma7[_bk-1, j])):
+                                continue
+                            if (C[_bk, j] > ma7[_bk, j] and C[_bk-1, j] <= ma7[_bk-1, j]
+                                    and P[_bk, j] > a.pct_b):
+                                btype = "B"
+                                break
+                    elif cross and A[i, j] > 1.0*vma5[i, j]:
+                        btype = "C"
+                    elif (C[i, j] <= ma7[i, j] and C[i, j] > ma7[i, j]*0.97
+                          and A[i, j] < 0.8*vma5[i, j]):
+                        btype = "A"
+                if btype is None or btype not in a.types:
+                    continue
+                if a.entry_ma28 and not (np.isfinite(ma28[i, j]) and C[i, j] > ma28[i, j]):
+                    continue
+                _cls = code_concepts.get(c, [])
+                _bull_n = sum(1 for nm in _cls if concept_bull[nm][i])
+                # 共振：所属概念中 5 日上涨的个数 + 最强概念 5 日涨幅
+                _strong = [nm for nm in _cls
+                           if nm in concept_ret5 and np.isfinite(concept_ret5[nm][i])
+                           and concept_ret5[nm][i] > 0]
+                _n_strong = len(_strong)
+                _c5max = max((float(concept_ret5[nm][i]) for nm in _cls
+                              if nm in concept_ret5 and np.isfinite(concept_ret5[nm][i])),
+                             default=np.nan)
+                if a.min_resonance > 0 and _n_strong < a.min_resonance:
+                    continue
+                if a.concept_mode and mkt_bull[i] and _bull_n == 0:
+                    continue
+                if np.isfinite(up20[i, j]) and np.isfinite(dn20[i, j]) and up20[i, j] < dn20[i, j]:
+                    continue
+                gain_since_low = C[i, j]/C[lo, j] - 1 if np.isfinite(C[lo, j]) and C[lo, j] > 0 else -9
+                # 个股相对所属行业 ETF 的 5 日超额（「从强 ETF 里选最强个股」）
+                _sr5 = sec_strength.get(s, np.full(n_d, np.nan))[i]
+                _st5 = C[i, j]/C[i-5, j] - 1 if i >= 5 and np.isfinite(C[i-5, j]) and C[i-5, j] > 0 else np.nan
+                rel5 = (_st5 - _sr5) if (np.isfinite(_st5) and np.isfinite(_sr5)) else np.nan
+                if gain_since_low < 0:
+                    continue
+                # ★ 技术赔率（PIT）：上方空间 / 下方空间
+                _rr = _rr_tech(i, j)
+                if a.min_rr > 0 and a.rr_veto == "candidate":
+                    if (not np.isfinite(_rr)) or _rr < a.min_rr:
+                        continue
+                _tr = TR[i, j]
+                if a.turn_min >= 0 and (not np.isfinite(_tr) or _tr < a.turn_min):
+                    continue
+                if np.isfinite(_tr) and _tr > a.turn_max:
+                    continue
+                if a.turn_ratio_min > 0:
+                    _tr20 = TR20[i, j]
+                    if not np.isfinite(_tr) or not np.isfinite(_tr20) or _tr20 <= 0:
+                        continue
+                    if _tr / _tr20 < a.turn_ratio_min:
+                        continue
+                if a.pullback_days > 0:
+                    _pd = a.pullback_days
+                    _dn_v, _up_v = [], []
+                    for _k in range(i - 20, i):
+                        if _k < 1:
+                            continue
+                        _vv = A[_k, j]
+                        if not np.isfinite(_vv):
+                            continue
+                        if C[_k, j] > C[_k-1, j]:
+                            if _k >= i - _pd:
+                                _up_v.append(_vv)
+                        else:
+                            if _k >= i - _pd:
+                                _dn_v.append(_vv)
+                    # 上涨日均量用更长窗口（20日）提高稳定性
+                    _up_v = []
+                    for _k in range(i - 20, i):
+                        if _k < 1:
+                            continue
+                        _vv = A[_k, j]
+                        if np.isfinite(_vv) and C[_k, j] > C[_k-1, j]:
+                            _up_v.append(_vv)
+                    if _dn_v and _up_v:
+                        if float(np.mean(_dn_v)) > a.pullback_vol_ratio * float(np.mean(_up_v)):
+                            continue
+                    elif _dn_v and not _up_v:
+                        continue
+                _r5 = sec_strength5.get(s, np.full(n_d, np.nan))[i]
+                if a.min_sec_ret5 > -90 and (not np.isfinite(_r5) or _r5*100 < a.min_sec_ret5):
+                    continue
+                if a.min_share_chg > -90:
+                    _sf = sec_share_chg5.get(s, np.full(n_d, np.nan))[i]
+                    if not np.isfinite(_sf) or _sf * 100 < a.min_share_chg:
+                        continue
+                if a.require_leader_limit and cs:
+                    _lim = False
+                    for _x in cs:
+                        _jx = ci.get(_x)
+                        if _jx is None or _x == c:
+                            continue
+                        _px = P[i, _jx] if _jx is not None else np.nan
+                        if np.isfinite(_px) and _px >= 9.5:
+                            _lim = True
+                            break
+                    if not _lim:
+                        continue
+                if _TAIL is not None and a.tail30_max >= 0:
+                    _tv = _TAIL.get(f"{d}_{c}")
+                    if _tv is not None and _tv > a.tail30_max:
+                        continue
+                score = gain_since_low
+                if a.rank == "insec":
+                    # 2026-12-03：板块内「当日涨幅最强」优先（板块第一键不变）
+                    _pr = float(P[i, j]) if np.isfinite(P[i, j]) else -9.0
+                    _sv2 = sec_strength.get(s, np.full(n_d, np.nan))[i]
+                    _sv2 = float(_sv2) if np.isfinite(_sv2) else -9.0
+                    _key = (_sv2, -_pr, gain_since_low)
+                elif a.role != "none":
+                    _mvj = (MV.get(d) or {}).get(c)
+                    _sv = sec_strength.get(s, np.full(n_d, np.nan))[i]
+                    _sv = float(_sv) if np.isfinite(_sv) else -9.0
+                    if a.role == "leader":
+                        _rk = -float(A[i, j] or 0)
+                    elif a.role == "elastic":
+                        _rk = float(_mvj) if _mvj else 1e9
+                    else:
+                        _mvlist = sorted(float(x) for x in ((MV.get(d) or {}).get(y) for y in cs) if x)
+                        _med = _mvlist[len(_mvlist)//2] if _mvlist else 0.0
+                        _rk = abs(float(_mvj) - _med) if _mvj else 1e9
+                    _key = (_sv, _rk, gain_since_low)
+                elif a.rank == "conc":
+                    _key = (_bull_n, gain_since_low)
+                elif a.rank == "resonance":
+                    _key = (_n_strong, _bull_n, gain_since_low)
+                elif a.rank == "volume":
+                    _v = sec_vol_ratio.get(s, np.full(n_d, np.nan))[i]
+                    _key = (float(_v) if np.isfinite(_v) else -9.0, gain_since_low)
+                elif a.rank == "share":
+                    _f = sec_share_chg5.get(s, np.full(n_d, np.nan))[i]
+                    _key = (float(_f) if np.isfinite(_f) else -9.0, gain_since_low)
+                elif a.rank == "etfscore":
+                    _es = etf_score.get(s, np.full(n_d, np.nan))[i]
+                    _key = (float(_es) if np.isfinite(_es) else -9.0, gain_since_low)
+                elif a.rank == "rel":
+                    _key = (float(rel5) if np.isfinite(rel5) else -9.0, gain_since_low)
+                elif a.rank == "turn":
+                    _t20 = TR20[i, j]
+                    _trr = (_tr / _t20) if (np.isfinite(_tr) and np.isfinite(_t20) and _t20 > 0) else -9.0
+                    _key = (float(_trr), gain_since_low)
+                elif a.rank == "sector":
+                    _sv = sec_strength.get(s, np.full(n_d, np.nan))[i]
+                    _key = (float(_sv) if np.isfinite(_sv) else -9.0, gain_since_low)
+                else:
+                    _key = (gain_since_low, _bull_n)
+                if a.dump_cands:
+                    _CAND_DUMP.append((d, c))
+                if best is None or _key > best[0]:
+                    best = (_key, c, s, btype, _bull_n, _rr)
+        if best:
+            if a.dump_cands:
+                _CAND_DUMP.append((d, best[1]))
+            _keyv, c, s, btype, _bn, _rrbest = best
+            if a.min_rr > 0 and a.rr_veto == "order":
+                if (not np.isfinite(_rrbest)) or _rrbest < a.min_rr:
+                    continue      # 当日空仓：最优候选不满足赔率要求
+            if __import__("os").environ.get("DUMP_DAY") == d:
+                print(f"[dump] {d} best={c} sector={s} key={_keyv}", file=sys.stderr)
+            nxt = days[i+1]
+            j = ci[c]
+            _em = __import__("os").environ.get("ENTRY_MODE", "open")
+            if _em == "close":          # 仅供对照：用信号日收盘买（未来函数，实盘不可得）
+                px = C[i, j]
+            else:
+                if not np.isfinite(O[i+1, j]) or O[i+1, j] <= 0:
+                    continue      # 次日无开盘价（停牌）→ 放弃该笔，不用信号日收盘价回退（那是未来函数）
+                px = O[i+1, j]
+            if px > 0 and (_em == "close" or not (O[i+1, j] >= C[i, j]*1.095)):
+                pos.append({"code": c, "sector": s, "entry": px, "date": nxt, "type": btype, "brk": float(ma7[i, j]) if np.isfinite(ma7[i, j]) else px,
+                            "conc_n": _bn, "rr": (round(float(_rrbest), 3) if np.isfinite(_rrbest) else None)})
+    # 收尾平仓
+    for p in pos:
+        j = ci[p["code"]]
+        px = C[-1, j] if np.isfinite(C[-1, j]) else p["entry"]
+        ret = px/p["entry"] - 1 - COST
+        w = 0.5 if p.get("type") == "A" else 1.0
+        trades.append({"code": p["code"], "entry": p["date"], "exit": days[-1], "ret": ret,
+                       "entry_px": p["entry"], "sector": p.get("sector"),
+                       "why": "期末", "type": p.get("type"), "rr": p.get("rr")})
+        eq *= (1 + ret*w/a.max_pos)
+        yearly[days[-1][:4]]["pnl"] += ret/a.max_pos; yearly[days[-1][:4]]["n"] += 1
+    rets = np.array([t["ret"] for t in trades])
+    if len(rets) == 0:
+        print("no trades"); return 2
+    # 回撤
+    curve = [1.0]
+    for t in trades:
+        curve.append(curve[-1]*(1 + t["ret"]/a.max_pos))
+    curve = np.array(curve); peak = np.maximum.accumulate(curve)
+    mdd = float(((peak-curve)/peak).max())
+    bh = float(icl[-1]/icl[30] - 1)
+    res = {"universe": {"exclude_prefix": list(_excl),
+                        "st_pit": ST_PIT,
+                        "min_list_days": int(a.min_list_days),
+                        "market_amt_min_yi": float(a.market_amt_min_yi),
+                        "market_ma": int(a.market_ma),
+                        "note": "st_pit=1 时按信号日 PIT 名称排除 ST/退；名称表 data/alt/name_pit.pkl"},
+           "n": len(trades), "win": round(float((rets > 0).mean())*100, 1),
+           "mean": round(float(rets.mean())*100, 3),
+           "cum": round((eq-1)*100, 2), "mdd": round(mdd*100, 2),
+           "buy_hold": round(bh*100, 2),
+           "mv_filter": {"max_mv_yi": a.max_mv, "min_mv_yi": a.mv_min,
+                          "days_without_panel": len(mv_missing),
+                          "note": ("市值面板整日缺失的交易日不筛市值（面板仅覆盖 "
+                                   "2024-01 起），非「无信号」") if mv_missing else "全区间有市值面板"},
+           "by_year": {y: {"n": v["n"], "pnl_pct": round(v["pnl"]*100, 2)} for y, v in sorted(yearly.items())},
+           "exits": {k: sum(1 for t in trades if t["why"] == k) for k in set(t["why"] for t in trades)},
+           "trades": [{"d": t["entry"], "x": t["exit"], "c": t["code"], "ret": round(t["ret"]*100,3),
+                       "t": t.get("type"), "why": t.get("why"), "sector": t.get("sector"),
+                       "rr": t.get("rr"),
+                       "entry_px": round(float(t.get("entry_px") or 0), 3)} for t in trades],
+           "by_rr": _rr_buckets(trades),
+           "rr_gate": {"min_rr": a.min_rr, "veto": a.rr_veto if a.min_rr > 0 else "off"},
+           "last_date": days[-1],
+           "by_conc": {str(k): {"n": len([t for t in trades if int(t.get("conc_n") or 0) == k]),
+                                "win": round(float(np.mean([t["ret"] > 0 for t in trades
+                                                            if int(t.get("conc_n") or 0) == k]))*100, 1) if [t for t in trades if int(t.get("conc_n") or 0) == k] else None,
+                                "mean": round(float(np.mean([t["ret"] for t in trades
+                                                             if int(t.get("conc_n") or 0) == k]))*100, 3) if [t for t in trades if int(t.get("conc_n") or 0) == k] else None}
+                        for k in range(0, 7)},
+           "conc_dist": {str(k): [t["ret"] for t in trades if int(t.get("conc_n") or 0) == k] and len([t for t in trades if int(t.get("conc_n") or 0) == k]) or 0
+                         for k in range(0, 7)},
+           "by_type": {tp: {"n": sum(1 for t in trades if t.get("type") == tp),
+                            "win": round(float(np.mean([t["ret"] > 0 for t in trades if t.get("type") == tp]))*100, 1) if any(t.get("type") == tp for t in trades) else None,
+                            "mean": round(float(np.mean([t["ret"] for t in trades if t.get("type") == tp]))*100, 3) if any(t.get("type") == tp for t in trades) else None}
+                       for tp in ("A", "B", "C")}}
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(json.dumps(res, ensure_ascii=False, indent=1))
+    print(f"\n[backtest] → {out_path}", file=sys.stderr)
+    if a.dump_cands:
+        Path(a.dump_cands).write_text(json.dumps(_CAND_DUMP, ensure_ascii=False), encoding="utf-8")
+        print(f"[dump] 候选对 {len(_CAND_DUMP)} 个 → {a.dump_cands}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

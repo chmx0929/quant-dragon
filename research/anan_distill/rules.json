@@ -1,0 +1,88 @@
+[
+  {
+    "id": "R1",
+    "name": "暴跌试金石",
+    "source": "xq_20221106",
+    "text": "大盘/行业暴跌时标的微跌，可能是行业龙头；大盘恢复时先反弹",
+    "testable": true,
+    "strategy": "crash_rs",
+    "horizon": 5
+  },
+  {
+    "id": "R2",
+    "name": "5日均线试错",
+    "source": "xq_20221106",
+    "text": "顺着5日线暴跌后，站上5日线轻仓；站上20日线加仓",
+    "testable": true,
+    "strategy": "ma5_reclaim",
+    "horizon": 5
+  },
+  {
+    "id": "R3",
+    "name": "20日均线减仓",
+    "source": "xq_20221106",
+    "text": "跌破20日线减仓；流畅上涨后跌破5日线止盈",
+    "testable": true,
+    "strategy": "ma20_reclaim",
+    "horizon": 10
+  },
+  {
+    "id": "R4",
+    "name": "量能持有/离场",
+    "source": "xq_20221106",
+    "text": "缩量上涨/下跌持股；放量下跌破趋势快速减仓",
+    "testable": true,
+    "strategy": "volume_pullback",
+    "horizon": 5
+  },
+  {
+    "id": "R5",
+    "name": "复盘与纪律",
+    "source": "xq_20221106",
+    "text": "分清交易体系赚钱还是运气；按计划执行",
+    "testable": false,
+    "reason": "无法从公开内容映射为横截面信号"
+  },
+  {
+    "id": "R6",
+    "name": "交易为了生活",
+    "source": "xq_20221106",
+    "text": "做好本职工作，陪伴家人",
+    "testable": false,
+    "reason": "非交易信号"
+  },
+  {
+    "id": "R7",
+    "name": "交易的是自己",
+    "source": "xq_20221106",
+    "text": "耐力/心态比天资重要",
+    "testable": false,
+    "reason": "非交易信号"
+  },
+  {
+    "id": "R8",
+    "name": "主流题材+低位+龙头",
+    "source": "zh_20220617",
+    "text": "选主流题材，低位有价值龙头，低吸为主",
+    "testable": true,
+    "strategy": "theme_leader",
+    "horizon": 5
+  },
+  {
+    "id": "R9",
+    "name": "分散仓位/多题材",
+    "source": "wx_week",
+    "text": "分散仓位，攻击多个优质题材，鸡蛋不放一个篮子",
+    "testable": false,
+    "reason": "需要题材分类，当前用行业代理不可靠"
+  },
+  {
+    "id": "R10",
+    "name": "不追高/要信早信",
+    "source": "wx_week",
+    "text": "不要等涨起来才追，提前潜伏",
+    "testable": true,
+    "strategy": "no_chase",
+    "horizon": 3
+  }
+]

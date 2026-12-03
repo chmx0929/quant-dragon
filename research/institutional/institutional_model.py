@@ -22,7 +22,8 @@
   - 两者都说明「维度堆叠 / 线性再合成」不提升，49 维仍是当前最优特征集。
 
 研究离线运行，**不覆盖生产** `quant/excess_ridge.py` 与 `config/strategy.py`。
-运行：python scripts/institutional_model.py --feature-set inst
+运行：python research/institutional/institutional_model.py --feature-set inst
+（2026-11-08 由 scripts/ 整体移入 research/institutional/，本文件不再属于线上 A 链路。）
 """
 from __future__ import annotations
 

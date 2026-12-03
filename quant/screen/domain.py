@@ -59,8 +59,11 @@ class Domain:
             from scripts import backtest_plan_portfolio as B
             pro = B.TX._pro()
             if days is None:
+                # ★ 2026-11-14：end 原写死 20261231，2027 年起日历窗口耗尽 ⇒ ST 采样
+                #   不再增长且缓存命中后不再重取（静默 fail-open）。改为运行时日期。
+                from datetime import datetime as _dt_cls
                 cal = pro.trade_cal(exchange="SSE", start_date="20240101",
-                                    end_date="20261231")
+                                    end_date=_dt_cls.now().strftime("%Y%m%d"))
                 days = sorted(str(d) for d in cal[cal["is_open"] == 1]["cal_date"])
             for d in _month_keys(days):
                 try:

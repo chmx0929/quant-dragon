@@ -42,11 +42,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+import config.settings as _settings_mod  # noqa: E402
 from config.settings import DATA_DIR, REPORT_DIR, resolve_trade_date  # noqa: E402
 from datahub.freeze import REFUSED_STATUSES, frozen_write_json  # noqa: E402
 from quant.limit_up.stage import classify  # noqa: E402
 from quant.screen.candidate import screen  # noqa: E402
 from quant.screen.levels import plan  # noqa: E402
+from config.strategy import (  # noqa: E402
+    STAGE_GATE_ENABLED, THEME_GATE_ENABLED, THEME_GATE_MAX_BROKEN, THEME_GATE_MIN_LIMIT)
+from config.production import CONTRACT, CONTRACT_HASH  # noqa: E402
 from quant.screen.intraday import build_plan as build_intraday_plan  # noqa: E402
 
 # ★ 消息驱动（2026-09-30 新增）：题材来源不再只有涨停梯队。
@@ -305,6 +309,7 @@ def _mk_item(c: dict, pl, th: str, st, route: str,
         "take_profit_2": pl.take_profit_2,
         "rr_ratio": pl.rr_ratio,
         "feasible": _buy_allowed(pl, route),
+        "entry_mode": getattr(pl, "entry_mode", "next_open"),
         "entry_trigger": pl.entry_trigger,
         "exit_trigger": pl.exit_trigger,
         "verdict": pl.verdict,
@@ -354,6 +359,33 @@ def _mk_item(c: dict, pl, th: str, st, route: str,
             "★ 强势股路径仅作观察，不进入可下单清单（追涨停组实测 -1.40%/笔）")
         item.setdefault("buy_blocked_reason", "强势股路径未通过方向验证")
     return item
+
+
+def theme_gate_ok(metrics: dict | None) -> bool:
+    """题材闸门：指数站上 MA20 + 涨停家数 ≥3 + 炸板率 <0.5。"""
+    m = metrics or {}
+    return (bool(m.get("above_ma20"))
+            and int(m.get("limit_count") or 0) >= THEME_GATE_MIN_LIMIT
+            and float(m.get("broken_ratio") or 0.0) < THEME_GATE_MAX_BROKEN)
+
+
+def buy_blocked_layer(*, unbound: bool = False, data_missing: bool = False,
+                      gate_ok: bool = True, stage_ok: bool = True) -> str:
+    """题材没进「可下单」的原因落在哪一层（纯函数，便于断言）。
+
+    ★ 2026-11-14：`data_missing` 单独一档 —— 指数取不到数时 `theme_gate_ok({})`
+      同样返回 False，若不分档，复盘会把「数据问题」读成「策略把票拦了」。
+    优先级：未绑定指数 > 数据缺失 > 题材闸门 > 阶段。
+    """
+    if unbound:
+        return "theme_unbound"
+    if data_missing:
+        return "theme_data_missing"
+    if not gate_ok:
+        return "theme_gate"
+    if not stage_ok:
+        return "theme_stage"
+    return "ok"
 
 
 def summarize_unresolved(theme_index: dict[str, dict]) -> list[dict]:
@@ -414,6 +446,11 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
     out: dict = {
         "date": date,
         "generated_at": datetime.now().isoformat(timespec="seconds"),
+        # ★ 2026-11-14：生产契约指纹（报告/健康/复盘可核对“这是哪套策略”）
+        "strategy_id": CONTRACT["strategy_id"],
+        "contract_hash": CONTRACT_HASH,
+        # ★ 2026-11-14：数据未发布导致日期回退时，把成因写进产物（此前只写不读）。
+        "data_pending_date": str(_settings_mod.DATA_PENDING_DATE or ""),
         "themes": {},
         "buy_recommendations": [],
         "watch_only": [],
@@ -427,6 +464,7 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
         "unresolved_themes": summarize_unresolved(theme_index),
     }
 
+    gate_blocked = stage_blocked = unbound = data_missing = 0
     for th in themes:
         st = classify(th, date, ths_code=theme_index[th]["ths_code"] or None)
         tm = tmeta.get(th, {})
@@ -483,8 +521,53 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
             "ths_verified": bool(tm.get("ths_verified", False)),
         }
 
-        # 放行条件：stage 可买，或（强政策信号）
-        allow = st.buy_allowed or strong_news
+        # ★ 2026-11-13 题材闸门（用户定）：指数在 MA20 下方 / 涨停 <3 / 炸板率 >=0.5
+        #   一律不给「可下单」。近期双良（核电 MA20 下方）、天虹（农业 MA20 下方、
+        #   涨停 1 家）会被这条拦住；这是题材层风险，不是个股问题。
+        _tm = st.metrics or {}
+        _limit_n = int(_tm.get("limit_count") or 0)
+        _broken = float(_tm.get("broken_ratio") or 0.0)
+        # ★ 2026-11-14：把「指数取不到数」与「闸门真的拦住」分开计数。
+        #   `stage.classify()` 取不到指数序列时返回 `metrics={}`（可能带 `resolve_fail`），
+        #   而 `theme_gate_ok({})` 恒为 False ⇒ 旧实现把它计进 `gate_blocked`，
+        #   复盘时会把「数据缺失」读成「策略把票拦了」。
+        _data_missing = not _tm
+        # ★ 2026-11-16：闸门可关。关闭时 _gate_block 恒 True（只记录不拦截），
+        #   因为题材池只有 ~12 个，用它们判断整个市场没有意义（详见 config/strategy.py）。
+        _gate_ok = theme_gate_ok(_tm)
+        _gate_block = bool(_gate_ok or not THEME_GATE_ENABLED)
+        blk["theme_gate"] = {"ok": _gate_ok, "above_ma20": bool(_tm.get("above_ma20")),
+                             "limit_count": _limit_n, "broken_ratio": _broken,
+                             "min_limit": THEME_GATE_MIN_LIMIT,
+                             "max_broken": THEME_GATE_MAX_BROKEN,
+                             "data_missing": _data_missing,
+                             "data_missing_reason": (str(_tm.get("resolve_fail") or "")
+                                                     if _data_missing else "")}
+        # ★ 2026-11-17：阶段闸门可关（STAGE_GATE_ENABLED=False）。
+        #   关闭时阶段只作展示，不再阻止出候选（依据见 config/strategy.py）。
+        _stage_ok = bool(st.buy_allowed or strong_news)
+        _stage_block = bool(_stage_ok or not STAGE_GATE_ENABLED)
+        blk["stage_gate"] = {"ok": _stage_ok, "stage_cn": st.stage_cn,
+                             "enabled": bool(STAGE_GATE_ENABLED)}
+        if not theme_index[th]["ths_code"]:
+            unbound += 1
+        elif _data_missing:
+            data_missing += 1
+        elif not _gate_block:
+            gate_blocked += 1
+        elif not _stage_block:
+            stage_blocked += 1
+        # 放行条件：通过题材闸门（关闭时恒通过）且通过阶段闸门（关闭时恒通过）
+        allow = _stage_block and _gate_block
+        if (st.buy_allowed or strong_news) and _data_missing and not _gate_block:
+            gate_note = ("⚠ 题材指数数据缺失（" + str(_tm.get("resolve_fail") or "无指数序列")
+                         + "）⇒ 无法判定题材闸门，降为观察；这是**数据问题**，不是策略结论")
+        elif _stage_ok and not _stage_block:
+            gate_note = f"⚠ 题材阶段不可买（{st.stage_cn}）⇒ 降为观察"
+        elif (st.buy_allowed or strong_news) and not _gate_block:
+            gate_note = (f"⚠ 题材闸门未过：指数{'在' if not _tm.get('above_ma20') else '站上'}"
+                         f"MA20{'下方' if not _tm.get('above_ma20') else ''}、"
+                         f"涨停 {_limit_n} 家、炸板率 {_broken:.2f} ⇒ 降为观察")
         if allow:
             if strong_news and not has_limit and not st.buy_allowed:
                 blk["evidence"] = list(st.evidence) + [
@@ -501,6 +584,14 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
             la = find_low_absorb(th, date, top_n=top_candidates,
                                  ths_code=theme_index[th]["ths_code"] or None)
             la_cands = la.get("candidates", [])
+            blk["low_absorb"] = {
+                "total_scanned": la.get("total_scanned"),
+                "total_qualified": la.get("total_qualified"),
+                "blocked_count": la.get("blocked_count"),
+                "blocked_by_reason": la.get("blocked_by_reason") or {},
+                "vol_ratio_basis": la.get("vol_ratio_basis"),
+                "condition_roles": la.get("condition_roles") or {},
+            }
             seen = set()
             for c in la_cands:
                 code = c["ts_code"]
@@ -534,6 +625,14 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
                 "theme": th, "theme_stage": st.stage_cn,
                 "theme_source": blk["theme_source"], "confirm_route": route,
                 "reason": blk["note"],
+                # ★ 2026-11-13：watch_only 可能是“阶段不可买”，也可能是“闸门拦住但
+                #   阶段可买”。补两个字段，避免下游把它误读成 buy_allowed=False。
+                "theme_gate_ok": bool(_gate_block),
+                "theme_data_missing": bool(_data_missing),
+                "buy_blocked_layer": buy_blocked_layer(
+                    unbound=not theme_index[th]["ths_code"],
+                    data_missing=(_data_missing and not _gate_block), gate_ok=_gate_block,
+                    stage_ok=_stage_block),
             })
         if allow and gate_note:
             blk["note"] = gate_note
@@ -567,6 +666,26 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
     #   止损越远 rr 越大，而止损远恰恰是风险更大的那些标的。
     #   现按止损距离升序 —— 这是**资金效率**的排序（止损近的同样 1% 账户风险
     #   能放下更大仓位），不是收益预测，不要读成"排名越前越会涨"。
+    # ★ 2026-11-17：同一只票可能在一个题材入选、在另一个题材落选（多题材名）。
+    #   观察池按代码去重，避免同一票同时出现在“推荐”和“观察”；但把
+    #   “还在哪些不可买题材里出现”保留到推荐行，供人工判断。
+    _buy_codes = {str(x.get("ts_code")) for x in out["buy_recommendations"]}
+    _watch_extra: dict[str, list[dict]] = {}
+    for _w in out["watch_only"]:
+        _c = str(_w.get("ts_code") or "")
+        if _c and _c in _buy_codes:
+            _watch_extra.setdefault(_c, []).append({
+                "theme": _w.get("theme", ""),
+                "stage": _w.get("theme_stage") or _w.get("stage_cn") or "",
+                "why": _w.get("watch_reason") or _w.get("reason") or "",
+                "blocked_layer": _w.get("buy_blocked_layer", ""),
+            })
+    out["watch_only"] = [x for x in out["watch_only"]
+                         if not x.get("ts_code") or str(x.get("ts_code")) not in _buy_codes]
+    for _rec in out["buy_recommendations"]:
+        _extra = _watch_extra.get(str(_rec.get("ts_code")))
+        if _extra:
+            _rec["also_in_nonbuyable_themes"] = _extra
     out["buy_recommendations"].sort(
         key=lambda x: (x["metrics"].get("risk_pct", 0.0), x["ts_code"]))
 
@@ -586,6 +705,31 @@ def run(date: str, themes: list[str], top_candidates: int = 3,
         dedup[k] = it
     out["buy_recommendations"] = sorted(
         dedup.values(), key=lambda x: (x["metrics"].get("risk_pct", 0.0), x["ts_code"]))
+    # ★ 2026-11-13 专家建议：把“层”显式化。原来只有一个总数 0，无法判断
+    #   是题材闸门、阶段、还是风险预算把候选挡掉。这里输出可直接核对的漏斗。
+    if gate_blocked:
+        binding = "theme_gate"
+    elif stage_blocked:
+        binding = "theme_stage"
+    elif data_missing:
+        binding = "theme_data_missing"
+    elif unbound:
+        binding = "theme_unbound"
+    elif not out["buy_recommendations"]:
+        binding = "risk_budget_or_no_candidate"
+    else:
+        binding = "ok"
+    out["funnel"] = {
+        "themes": len(themes),
+        "theme_gate_blocked": gate_blocked,
+        "theme_stage_blocked": stage_blocked,
+        "theme_data_missing": data_missing,
+        "theme_unbound": unbound,
+        "picks": sum(len(b.get("picks") or []) for b in out["themes"].values()),
+        "buy_recommendations": len(out["buy_recommendations"]),
+        "watch_only": len(out["watch_only"]),
+        "binding_layer": binding,
+    }
     return out
 
 
@@ -594,6 +738,15 @@ def brief(r: dict) -> str:
     lines = [f"\n{'='*66}",
              f"板块初期选股 + 买卖点方案   基准日 {r['date']}",
              f"{'='*66}"]
+    _f = r.get("funnel") or {}
+    if _f:
+        lines.append(
+            f"漏斗：题材 {_f.get('themes', 0)} → 闸门拦 {_f.get('theme_gate_blocked', 0)} / "
+            f"阶段拦 {_f.get('theme_stage_blocked', 0)} / "
+            f"数据缺失 {_f.get('theme_data_missing', 0)} / "
+            f"未绑定 {_f.get('theme_unbound', 0)} → "
+            f"候选 {_f.get('picks', 0)} → 可下单 {_f.get('buy_recommendations', 0)}"
+            f"（绑定层：{_f.get('binding_layer', '?')}）")
     for th, b in r["themes"].items():
         m = b["metrics"]
         src_tag = b.get("theme_source", "?")

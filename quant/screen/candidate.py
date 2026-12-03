@@ -51,8 +51,21 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 from config.settings import REPORT_DIR, resolve_trade_date  # noqa: E402
+from config.strategy import MIN_PRICE_YUAN  # noqa: E402
 from datahub.daily_history import load_history  # noqa: E402
 from quant.limit_up.theme_ctx import build as build_ctx  # noqa: E402
+
+
+def price_floor_ok(px) -> bool:
+    """价格下限（2026-11-24 用户定硬规则）：收盘价 < MIN_PRICE_YUAN 一律剔除。
+
+    面值退市（连续 20 个交易日收盘 <1 元）/ 0.01 元最小变动 = 1% 的几何失真 / 流动性陷阱。
+    """
+    try:
+        v = float(px)
+    except (TypeError, ValueError):
+        return False
+    return v >= MIN_PRICE_YUAN
 
 
 @dataclass
@@ -226,6 +239,12 @@ def screen(theme: str, date: str, top_n: int = 5,
         above_ma20 = (ma20 is not None and last > ma20)
 
         # ---- 硬过滤 ----
+        # ★ 2026-11-24（用户定）：价格下限 —— 面值退市 / tick 失真 / 流动性陷阱。
+        _px = float(row.get("close") or 0)
+        if _px and not price_floor_ok(_px):
+            blocked.append({"code": code, "name": name,
+                            "why": f"收盘价{_px:.2f}元低于{MIN_PRICE_YUAN:.1f}元（面值/退市风险）"})
+            continue
         if amt_yi < 2:
             blocked.append({"code": code, "name": name, "why": f"成交仅{amt_yi:.1f}亿，资金关注不足"})
             continue
