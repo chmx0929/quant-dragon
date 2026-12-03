@@ -235,7 +235,7 @@ python scripts/gen_scripts_index.py --check   # 脚本索引一致性
 | 概念成员（PIT） | `data/ths/ths_member.pkl` | **2367 个概念**（当前成员快照） | 3.2 MB | 每周 |
 | 龙虎榜 | `data/alt/top_list.pkl` | **1191 天** | 8.3 MB | 每日 |
 | ETF 复权因子 | `data/etf/fund_adj.pkl` | 50 只行业 ETF | 0.7 MB | 每周 |
-| 个股资金流 | `data/alt/moneyflow.pkl` | 2022-01-04 ~ 最新（净流入/大单/超大单） | ~150 MB（备份中） | 每日 |
+| 个股资金流 | `data/alt/moneyflow.pkl` | **1191 天**（2022-01-04~2026-12-03，净流入/大单/超大单净额） | **323 MB** | 每日 |
 | **复权因子** | `data/adj/adj_factor.pkl` | **2022-01-04 ~ 2026-12-03**（5588 只） | **126 MB** | 每日 |
 | 尾盘30分钟特征 | `data/minute/tail30_cache.pkl` | 全部历史候选对 | <1 MB | 选股时自动补 |
 
