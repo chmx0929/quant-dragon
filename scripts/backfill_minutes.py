@@ -44,6 +44,8 @@ def main() -> int:
     ap.add_argument("--end", default="")
     ap.add_argument("--years", type=float, default=1.0)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--universe", default="pool", choices=("pool", "all"),
+                    help="pool=主板非ST池；all=全市场（历史并集，与日线对齐）")
     ap.add_argument("--chunk-days", type=int, default=33)
     ap.add_argument("--shard", default="0/1", help="分片：i/N，例如 0/6")
     a = ap.parse_args()
@@ -55,14 +57,21 @@ def main() -> int:
     else:
         y = int(end[:4]) - int(a.years)
         start = f"{y}{end[4:]}"
-    codes = universe()
+    if a.universe == "all":
+        _mkt = pickle.loads(sorted((ROOT / "data" / "backtest" / "cache").glob("marketx_20220104_*.pkl"))[-1].read_bytes())
+        _set = set()
+        for _d, _row in _mkt.items():
+            _set.update(_row.keys())
+        codes = sorted(_set)
+    else:
+        codes = universe()
     if "/" in a.shard:
         _i, _n = a.shard.split("/")
         codes = codes[int(_i)::int(_n)]
     if a.limit:
         codes = codes[: a.limit]
     import json
-    _shard_tag = a.shard.replace("/", "_")
+    _shard_tag = a.universe + "_" + a.shard.replace("/", "_")
     _prog_path = PROG.with_name(f"backfill_progress_{_shard_tag}.json") if a.shard != "0/1" else PROG
     prog = json.loads(_prog_path.read_text(encoding="utf-8")) if _prog_path.exists() else {}
     OUT.mkdir(parents=True, exist_ok=True)
@@ -71,7 +80,7 @@ def main() -> int:
     ok = fail = skip = 0
     for n, code in enumerate(codes, 1):
         fp = OUT / f"{code.replace('.', '_')}.parquet"
-        if fp.exists() and fp.stat().st_size > 150_000:   # 已有整年数据即跳过（不看进度文件）
+        if fp.exists() and fp.stat().st_size > 2_500_000:   # 已有多年数据即跳过（1191 天约 5MB）
             skip += 1
             continue
         try:
