@@ -76,7 +76,7 @@
 | `backtest_plan_portfolio.py` | 组合层「照着下单」回测 —— 唯一一个把**真实下单规则**和**资金约束**放在一起的模拟。 | live、code、doc<br><sub>engine/pick.py、quant/flow/moneyflow.py、quant/news/llm_theme.py</sub> | data/backtest | ✓ |
 | `build_playbook.py` | 交易计划书生成器 —— 把「研究结论」变成「照着下单的清单」。 | <b>强制</b>：每日流水线：每日计划书（自动化记录：交付 `reports/playbook-<date>.html`）<br><sub>e4f5a7e4、engine/pick.py</sub> | data/backtest、data/limit_up、data/member_snapshots、data/news | ✓ |
 | `check_data.py` | 日线缓存体检与清洗 + ★ 上游内容合理性闸门。 | <b>强制</b>：每日流水线：P1-1 已接入**每日自动化第二步**（上游内容合理性闸门）<br><sub>e4f5a7e4</sub> | data/member_snapshots、data/stages | ✓ |
-| `check_freshness.py` | 数据新鲜度体检 —— 回答「这次 playbook 是基于最新数据跑的吗」。 | <b>强制</b>：每日流水线：出报告前的数据新鲜度门（纪律 13）<br><sub>e4f5a7e4</sub> | data/limit_up |  |
+| `check_freshness.py` | 选股数据新鲜度检查（带重试）。供 20:00 主选股在出错时兜底。 | <b>强制</b>：每日流水线：出报告前的数据新鲜度门（纪律 13）<br><sub>e4f5a7e4</sub> | — |  |
 | `concept_ladder.py` | 概念板块涨停梯队：龙头 / 中军 / 连板结构。 | auto<br><sub>418eaa57</sub> | — |  |
 | `daily_guard.py` | 每日任务心跳与失败告警（P1-E，2026-10-01）。 | <b>强制</b>：每日流水线：每日心跳 + 失败告警；另有**独立看门狗**自动化<br><sub>5ad33aa8、6cd65db2、e4f5a7e4</sub> | data/live | ✓ |
 | `daily_panorama.py` | 一键流水线：项目选股 → Tushare 个股研究 → 最终买卖结论。 | <b>强制</b>：每日流水线：**自动化唯一入口**（2026-11-05 起 08:05）：engine.pick 选股 → Tushare 27 接口取数 → 四硬条件结论 → 交付 `reports/panorama-<date>.html`<br><sub>8c7c5b5e、e4f5a7e4</sub> | reports/panorama-{ctx[/ | ✓ |

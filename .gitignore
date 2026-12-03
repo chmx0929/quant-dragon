@@ -151,3 +151,7 @@ research/selection_lab/**/*.json
 research/selection_lab/**/*.pkl
 research/selection_lab/**/*.parquet
 research/selection_lab/**/*.jsonl
+
+# ---- 2026-12-03：大文件/归档不入库（用户要求：数据缓存、报告不推送）----
+research/selection_lab/*.jsonl
+*.png
