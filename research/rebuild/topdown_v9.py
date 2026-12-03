@@ -154,6 +154,10 @@ def main() -> int:
     ap.add_argument("--second-entry-days", type=int, default=0, help="二次上车：突破后 N 日内回踩MA7不破且再放量")
     ap.add_argument("--tail30-max", type=float, default=getattr(V7, "TAIL30_MAX", 0.5), help="信号日尾盘30分钟涨幅上限（%），-1 关闭")
     ap.add_argument("--dump-cands", default="")
+    ap.add_argument("--exit-ma", type=int, default=7, help="个股卖出用的均线周期（默认7）")
+    ap.add_argument("--max-hold", type=int, default=0, help="最长持有交易日（0=不限）")
+    ap.add_argument("--take-profit", type=float, default=0.0, help="浮盈达到该百分比即卖（0=关闭）")
+    ap.add_argument("--trail-give", type=float, default=0.0, help="从持仓期最高收盘回撤该百分比即卖（0=关闭）")
     ap.add_argument("--role", default="none", choices=("none", "leader", "core", "elastic"))
     ap.add_argument("--breakout-mode", default="ma7", choices=("ma7", "high20", "high60"),
                     help="突破定义：ma7=上穿7日线（当前）；high20/high60=突破前N日最高收盘")
@@ -558,6 +562,7 @@ def main() -> int:
             _TAIL = _pk.loads(_tp.read_bytes())
     except Exception:
         _TAIL = {}
+    idx_day = {dd: _k for _k, dd in enumerate(days)}
     pos = []
     trades = []
     eq = 1.0
@@ -620,6 +625,22 @@ def main() -> int:
                 _n = a.exit_resistance
                 _hi = np.nanmax(C[i-_n:i, j]) if i > _n else np.nan
                 if np.isfinite(_hi) and C[i, j] >= _hi * (1 - a.exit_resistance_buf/100.0):
+                    bad_stock = True
+            # ★ 2026-12-03 卖点实验：均线周期 / 时间止损 / 止盈 / 移动止盈
+            if a.exit_ma != 7 and np.isfinite(C[i, j]):
+                _em = np.nanmean(C[i-a.exit_ma:i, j]) if i > a.exit_ma else np.nan
+                if np.isfinite(_em) and C[i, j] < _em:
+                    bad_stock = True
+            if a.max_hold > 0:
+                _hd = sum(1 for _x in days if p["date"] < _x <= d)
+                if _hd >= a.max_hold:
+                    bad_stock = True
+            if a.take_profit > 0 and np.isfinite(C[i, j]) and (C[i, j]/p["entry"] - 1)*100 >= a.take_profit:
+                bad_stock = True
+            if a.trail_give > 0 and np.isfinite(C[i, j]):
+                _ei = idx_day.get(p["date"], i)
+                _hk = [float(C[_t, j]) for _t in range(_ei, i+1) if np.isfinite(C[_t, j])]
+                if _hk and C[i, j] < max(_hk) * (1 - a.trail_give/100.0):
                     bad_stock = True
             if a.exit_mode == "loose":
                 bad_sec = (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i] < -2.0)

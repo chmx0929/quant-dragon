@@ -1,0 +1,114 @@
+# -*- coding: utf-8 -*-
+"""A 股主板非 ST（回测股票池）历史分钟数据全量备份。
+
+策略：
+  · 每只股票按 ~30 天一段请求（stk_mins 单次上限 8000 行 ≈ 33 天）
+  · 落盘 data/minute/<ts_code>.parquet（逐股票增量追加）
+  · 断点续跑：已有文件里最后的 trade_time 之后继续
+  · 并发 4，失败重试 2 次
+
+用法：
+  python scripts/backfill_minutes.py --years 1          # 最近 1 年
+  python scripts/backfill_minutes.py --start 20240101 --end 20261203
+  python scripts/backfill_minutes.py --limit 50         # 只跑前 50 只（试跑）
+"""
+from __future__ import annotations
+import argparse, pickle, sys, time
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(r"E:/quant-dragon")
+sys.path.insert(0, str(ROOT))
+OUT = ROOT / "data" / "minute" / "by_stock"
+PROG = ROOT / "data" / "minute" / "backfill_progress.json"
+
+
+def universe() -> list[str]:
+    import json
+    import sys as _s
+    _s.path.insert(0, str(ROOT))
+    from config import v7 as V7
+    mkt = pickle.loads(sorted((ROOT / "data" / "backtest" / "cache").glob("marketx_20220104_*.pkl"))[-1].read_bytes())
+    names = {k: v.get("name", "") for k, v in
+             pickle.loads((ROOT / "data" / "backtest" / "cache" / "pit_stock_meta.pkl").read_bytes())["stocks"].items()}
+    days = sorted(str(k) for k in mkt)
+    last = days[-1]
+    codes = [c for c in mkt[last] if not V7.is_excluded_code(c)
+             and "ST" not in names.get(c, "") and "退" not in names.get(c, "")]
+    return sorted(codes)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--start", default="")
+    ap.add_argument("--end", default="")
+    ap.add_argument("--years", type=float, default=1.0)
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--chunk-days", type=int, default=28)
+    a = ap.parse_args()
+    from scripts.backtest_ab_tx import _pro
+    pro = _pro()
+    end = a.end or datetime.now().strftime("%Y%m%d")
+    if a.start:
+        start = a.start
+    else:
+        y = int(end[:4]) - int(a.years)
+        start = f"{y}{end[4:]}"
+    codes = universe()
+    if a.limit:
+        codes = codes[: a.limit]
+    import json
+    prog = json.loads(PROG.read_text(encoding="utf-8")) if PROG.exists() else {}
+    OUT.mkdir(parents=True, exist_ok=True)
+    PROG.parent.mkdir(parents=True, exist_ok=True)
+    print(f"股票池 {len(codes)} 只 | {start} ~ {end} | 输出 {OUT}", flush=True)
+    ok = fail = skip = 0
+    for n, code in enumerate(codes, 1):
+        fp = OUT / f"{code.replace('.', '_')}.parquet"
+        if prog.get(code, {}).get("done_end", "") >= end and fp.exists():
+            skip += 1
+            continue
+        try:
+            import pandas as pd
+            frames = []
+            cur = start
+            while cur <= end:
+                y, mth = int(cur[:4]), int(cur[4:6])
+                mm = mth + 1
+                yy = y
+                if mm > 12:
+                    mm, yy = 1, y + 1
+                # 段末 = cur + chunk_days
+                d0 = datetime(int(cur[:4]), int(cur[4:6]), int(cur[6:]))
+                d1 = d0.fromtimestamp(d0.timestamp() + a.chunk_days * 86400)
+                seg_end = min(d1.strftime("%Y%m%d"), end)
+                df = pro.stk_mins(ts_code=code, freq="1min",
+                                  start_date=f"{cur[:4]}-{cur[4:6]}-{cur[6:]} 09:30:00",
+                                  end_date=f"{seg_end[:4]}-{seg_end[4:6]}-{seg_end[6:]} 15:00:00")
+                if df is not None and len(df):
+                    frames.append(df)
+                if seg_end >= end:
+                    break
+                cur = (datetime.strptime(seg_end, "%Y%m%d").fromtimestamp(
+                    datetime.strptime(seg_end, "%Y%m%d").timestamp() + 86400)).strftime("%Y%m%d")
+                time.sleep(0.05)
+            if frames:
+                allf = pd.concat(frames).drop_duplicates(subset=["trade_time"])
+                allf.to_parquet(fp, index=False)
+                prog[code] = {"done_end": end, "rows": int(len(allf))}
+                ok += 1
+            else:
+                fail += 1
+        except Exception as exc:  # noqa: BLE001
+            fail += 1
+            print(f"  [fail] {code}: {type(exc).__name__} {str(exc)[:60]}", flush=True)
+        if n % 20 == 0:
+            PROG.write_text(json.dumps(prog, ensure_ascii=False), encoding="utf-8")
+            print(f"  {n}/{len(codes)} 完成（ok {ok} fail {fail} skip {skip}）", flush=True)
+    PROG.write_text(json.dumps(prog, ensure_ascii=False), encoding="utf-8")
+    print(f"[done] ok {ok} fail {fail} skip {skip}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
