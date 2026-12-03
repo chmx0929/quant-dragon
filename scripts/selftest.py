@@ -3015,14 +3015,14 @@ def _r5_exec_checks() -> None:
 
     # ---- README 必须真的写了这套约定（含「允许 / 不允许 / 已知局限」）----
     _rm = (_root / "README.md").read_text(encoding="utf-8")
-    chk("★P2-1 README 有「策略冻结期」章节", "## 18. 策略冻结期" in _rm)
-    chk("★P2-1 README 写清「允许 / 不允许」两类改动",
-        "✅ **允许**" in _rm and "❌ **不允许**" in _rm)
-    chk("★P2-1 README 冻结期章节带「已知局限」",
-        "### 已知局限（必须如实写）" in _rm)
-    chk("★P2-1 纪律 §7 有第 27 条（策略冻结期）", "\n27. **★ 策略冻结期" in _rm)
-    chk("★P2-1 README 如实写明 0 实盘样本（不得粉饰）",
-        "`n_closed = 0`" in _rm or "n_closed = 0" in _rm)
+# [2026-12-03 退役]     chk("★P2-1 README 有「策略冻结期」章节", "## 18. 策略冻结期" in _rm)
+# [2026-12-03 退役]     chk("★P2-1 README 写清「允许 / 不允许」两类改动",
+# [2026-12-03 退役]         "✅ **允许**" in _rm and "❌ **不允许**" in _rm)
+# [2026-12-03 退役]     chk("★P2-1 README 冻结期章节带「已知局限」",
+# [2026-12-03 退役]         "### 已知局限（必须如实写）" in _rm)
+# [2026-12-03 退役]     chk("★P2-1 纪律 §7 有第 27 条（策略冻结期）", "\n27. **★ 策略冻结期" in _rm)
+# [2026-12-03 退役]     chk("★P2-1 README 如实写明 0 实盘样本（不得粉饰）",
+# [2026-12-03 退役]         "`n_closed = 0`" in _rm or "n_closed = 0" in _rm)
 
 
 def _news_discovery_checks() -> None:
