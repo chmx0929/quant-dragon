@@ -74,7 +74,7 @@ def main() -> int:
     url = "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/values"
     old = []
     try:
-        v = api("GET", url + "/" + sid + "!A1:J200", tok)
+        v = api("GET", url + "/" + sid + "!A1:V200", tok)
         old = (((v.get("data") or {}).get("valueRange") or {}).get("values")) or []
     except Exception:  # noqa: BLE001
         old = []
@@ -85,7 +85,7 @@ def main() -> int:
     # 同一秒重复执行才去重；不同时间点一律追加（最新在上）
     body = [r for r in body if str(r[0]).strip() != row[0]]
     body = [row] + body[:199]
-    api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:J200", "values": [[""] * 10 for _ in range(200)]}})
+    api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:V200", "values": [[""] * 22 for _ in range(200)]}})
     r = api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:J{len(body)+1}", "values": [header] + body}})
     print(f"{TAB}: {'ok' if r.get('code') == 0 else '失败'}（{len(body)} 行）", file=sys.stderr)
     return 0

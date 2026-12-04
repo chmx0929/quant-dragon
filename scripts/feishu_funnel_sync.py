@@ -89,9 +89,9 @@ def main() -> int:
     rows.append(["", "★ 最终存活（候选）", str(len(surv)),
                  (_fmt(surv, sectors) if surv else "0 只（今日无候选）")])
     url = "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/values"
-    api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:D200",
-                                        "values": [[""] * ncol for _ in range(200)]}})
-    r = api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:D{len(rows)}", "values": rows}})
+    api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:V200",
+                                        "values": [[""] * 22 for _ in range(200)]}})
+    r = api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:V{len(rows)}", "values": rows}})
     print(f"{TAB}: {'ok' if r.get('code') == 0 else '失败'}（{len(rows)-1} 行，基准日 {date}）", file=sys.stderr)
     return 0
 

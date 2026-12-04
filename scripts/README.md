@@ -1,6 +1,6 @@
 # `scripts/` 活性清单（自动生成，请勿手改）
 
-> 由 `scripts/gen_scripts_index.py` **机械生成**（生成日 2026-12-04）。
+> 由 `scripts/gen_scripts_index.py` **机械生成**（生成日 2026-12-05）。
 > 手改会在下次生成时被覆盖；要改分类规则请改生成器。
 > 校验一致性：`E:/anaconda3/python.exe scripts/gen_scripts_index.py --check`
 

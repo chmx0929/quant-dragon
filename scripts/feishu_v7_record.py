@@ -69,10 +69,10 @@ def ensure_tab(token: str, tok: str, title: str) -> str | None:
 def write(token: str, tok: str, sid: str, rows: list) -> bool:
     ncol = max(len(r) for r in rows)
     col = chr(ord("A") + ncol - 1)
-    rng = f"{sid}!A1:{col}{len(rows)}"
+    rng = f"{sid}!A1:V{len(rows)}"
     url = "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/values"
-    blank = [[""] * ncol for _ in range(200)]
-    api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:{col}200", "values": blank}})
+    blank = [[""] * 22 for _ in range(200)]
+    api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:V200", "values": blank}})
     r = api("PUT", url, tok, {"valueRange": {"range": rng, "values": rows}})
     return r.get("code") == 0
 
@@ -91,18 +91,18 @@ def main() -> int:
     p = ROOT / "data" / "live" / "paper_v7.json"
     if p.exists():
         recs = json.loads(p.read_text(encoding="utf-8")).get("records", [])
-        rows = [["基准日", "市场", "股票名称", "代码", "买点", "涨幅%", "成交额(亿)", "行业", "行业ETF", "所属概念", "次日竞价%", "竞价结论"]]
+        rows = [["基准日", "市场", "股票名称", "代码", "买点", "涨幅%", "成交额(亿)", "行业", "板块ETF", "所属概念", "放弃开盘价(≥此价不买)"]]
         recs = sorted(recs, key=lambda x: str(x.get("date", "")), reverse=True)
         for r in recs[:120]:
             cs = r.get("candidates", [])
             if not cs:
-                rows.append([r.get("date"), r.get("market"), "空仓", "", "", "", "", "", "", "", "", ""])
+                rows.append([r.get("date"), r.get("market"), "空仓", "", "", "", "", "", "", "", ""])
                 continue
             for c in cs[:1]:   # 只推最强 ETF 的 1 只（满仓单票）
                 rows.append([r.get("date"), r.get("market"), c.get("name", c.get("code")), c.get("code"),
                              c.get("type"), c.get("pct"), c.get("amt_yi"), c.get("sector", ""),
                              (c.get("sector_etf") or "") + (f"（{c.get('sector_etf_code')}）" if c.get("sector_etf_code") else ""),
-                             "、".join(c.get("concepts") or []), "", ""])
+                             "、".join(c.get("concepts") or []), c.get("abort_open_above", "")])
         sid2 = ensure_tab(token, tok, TAB_SIG)
         if sid2:
             ok2 = write(token, tok, sid2, rows)
