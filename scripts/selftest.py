@@ -5618,8 +5618,8 @@ def _v7_exit_checks() -> None:
     root = _P(__file__).resolve().parent.parent
 
     # 1) config 值
-    chk("★v7卖点 config.EXIT_DUMP_VOL_MULT == 1.3", V7.EXIT_DUMP_VOL_MULT == 1.3,
-        f"实际 {V7.EXIT_DUMP_VOL_MULT}")
+    chk("★v7卖点 config.EXIT_DUMP_VOL_MULT == 1.5", V7.EXIT_DUMP_VOL_MULT == 1.5,
+        f"实际 {V7.EXIT_DUMP_VOL_MULT}（1.45/1.5/1.55 三点同档，取中位 1.5）")
     chk("★v7卖点 config.EXIT_SEC_WEAK_DAYS == 2", V7.EXIT_SEC_WEAK_DAYS == 2,
         f"实际 {V7.EXIT_SEC_WEAK_DAYS}")
     chk("★v7卖点 config.EXIT_SEC_DROP_PCT == -2.5", V7.EXIT_SEC_DROP_PCT == -2.5,
@@ -5670,11 +5670,16 @@ def _v7_exit_checks() -> None:
     chk("★v7卖点 两个实盘脚本里无裸阈值字面量（一律走 config）", not bad,
         f"发现硬编码：{bad[:4]}" if bad else None)
 
-    # 4) 回测硬编码值与 config 一致
-    chk("★v7卖点 回测 topdown_v9.py 的放量倍数 1.3 与 config 一致",
-        bool(re.search(r"1\.3\s*\*\s*vma", bt_src)) and V7.EXIT_DUMP_VOL_MULT == 1.3)
-    chk("★v7卖点 回测 topdown_v9.py 的板块跌幅 -2.5 与 config 一致",
-        bool(re.search(r"<\s*-2\.5\b", bt_src)) and V7.EXIT_SEC_DROP_PCT == -2.5)
+    # 4) 回测必须**读 config**，不得再硬编码（2026-12-04 起）
+    chk("★v7卖点 回测 topdown_v9.py 读 config 的放量倍数（不再硬编码 1.3）",
+        "EXIT_DUMP_VOL_MULT" in bt_src and not re.search(r"1\.3\s*\*\s*vma", bt_src))
+    # ★ 单位 bug 守卫（2026-12-04 发现）：`sec_ret` 是**小数**（-0.0426），旧代码写
+    #   `sec_ret[s][i] < -2.5` ⇒ 该条件**永远为假**，第 6 条卖点「板块单日跌>2.5%」
+    #   在 2022-2026 的回测里从未生效（也解释了「-3.0 与 -2.5 逐笔完全相同」的假象）。
+    chk("★v7卖点 板块跌幅按百分数比较（sec_ret 是小数，必须 ×100）",
+        "sec_ret[s][i]*100 < EXIT_SEC_DROP_PCT" in bt_src
+        and not re.search(r"sec_ret\[s\]\[i\]\s*<\s*-2\.5", bt_src),
+        "缺 ×100 ⇒ 第 6 条卖点恒不触发")
     chk("★v7卖点 回测 topdown_v9.py 的板块连弱 2 日与 config 一致",
         bool(re.search(r"sec_weak\[s\]\[i\]\s*>=\s*2", bt_src)) and V7.EXIT_SEC_WEAK_DAYS == 2)
 
@@ -5688,6 +5693,18 @@ def _v7_exit_checks() -> None:
         "topdown_v9" in exit_src)
     chk("★v7卖点 exit_v7.py 支持指定判定日（离线可复现）",
         '"--date"' in exit_src)
+
+    # ★ 2026-12-04 补（规则集而非阈值）：情绪抑制此前**回测有、实盘无**，
+    #   而本函数只校验 4 个阈值三方一致 ⇒ 完全看不见。现在锁死「实盘必须实现」。
+    chk("★v7卖点 config.SENT_HOLD_MAX == 85（情绪抑制不得被静默关闭）",
+        V7.SENT_HOLD_MAX == 85 and V7.SENT_LAG == 1,
+        f"实际 SENT_HOLD_MAX={V7.SENT_HOLD_MAX} SENT_LAG={V7.SENT_LAG}")
+    chk("★v7卖点 exit_v7.py 真正实现了情绪抑制（读 SENT_HOLD_MAX/SENT_LAG）",
+        "SENT_HOLD_MAX" in exit_src and "SENT_LAG" in exit_src and "_hold_lock" in exit_src,
+        "实盘缺这条 ⇒ 对外基准的规则集跑不出来")
+    chk("★v7卖点 情绪抑制必须**不抑制**大盘全清（与回测同优先级）",
+        "market_ok is True and _hold_lock" in exit_src,
+        "抑制条件必须显式要求「大盘明确站上」")
 
 
 def _v7_entry_checks() -> None:

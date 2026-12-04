@@ -394,15 +394,8 @@ def main() -> int:
         for i in range(1, n_d):
             sec_weak[k][i] = (sec_weak[k][i-1] + 1) if (not sec_above[k][i]) else 0
     # 板块放量下跌
-    sec_dump = {}
-    for k in sec_ret:
-        amt = sec_amt[k]
-        vma = np.full(n_d, np.nan)
-        for i in range(5, n_d):
-            seg = amt[i-5:i]
-            if np.isfinite(seg).all():
-                vma[i] = seg.mean()
-        sec_dump[k] = (sec_ret[k] < 0) & np.isfinite(vma) & (amt > 1.3*vma)
+    # ★ 2026-12-04：删除未使用的 sec_dump（选股不使用板块卖点，且其硬编码 1.3
+    #   与 config.EXIT_DUMP_VOL_MULT=1.5 不一致，留着会误导）。卖点口径只在 exit_v7/check_sell_v7。
     # ---- 单日选股：取最后一个交易日 ----
     target = a.date or days[-1]
     if target not in day_i:
@@ -527,7 +520,12 @@ def main() -> int:
             #   「当日无行情」已在 S1 记过，这里不再重复计。
             if j is None or not np.isfinite(C[i, j]):
                 continue
-            if not np.isfinite(ma7[i, j]):
+            _ma_win = max(int(getattr(V7, "MIN_MA_VALID", 7)),
+                          int(getattr(a, "entry_ma", 7) or 7))
+            if (not np.isfinite(ma7[i, j])
+                    or int(np.isfinite(C[max(0, i - _ma_win):i, j]).sum()) < _ma_win):
+                # ★ 2026-12-04：不再只看「ma7 非 NaN」。nanmean 只要窗口内 1 天有值就非 NaN
+                #   ⇒ 复牌股/次新股会用「1 个收盘价」当 MA7 通过本层（见 config.MIN_MA_VALID）
                 _fn("S9", c)
                 continue
             if V7.is_excluded_code(c, _excl):

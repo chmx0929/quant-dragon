@@ -47,7 +47,7 @@ sys.path.insert(0, str(ROOT))
 CACHE = ROOT / "data/backtest/cache/marketx_20220104_20261127.pkl"
 IND = ROOT / "research/selection_lab/industry_map.pkl"
 OUT = ROOT / "research/rebuild/topdown_v9.json"
-from config.v7 import COST   # 单一源：项目按毛收益研究，config.COST = 0（2026-12-03 用户定）
+from config.v7 import COST, EXIT_DUMP_VOL_MULT, EXIT_SEC_DROP_PCT   # 单一源：项目按毛收益研究，config.COST = 0（2026-12-03 用户定）
 PIT_NAME = ROOT / "data" / "alt" / "name_pit.pkl"
 _SEG: dict = {}
 
@@ -556,7 +556,7 @@ def main() -> int:
             seg = amt[i-5:i]
             if np.isfinite(seg).all():
                 vma[i] = seg.mean()
-        sec_dump[k] = (sec_ret[k] < 0) & np.isfinite(vma) & (amt > 1.3*vma)
+        sec_dump[k] = (sec_ret[k] < 0) & np.isfinite(vma) & (amt > EXIT_DUMP_VOL_MULT*vma)
     sec_strength5 = {}
     for sname in sec_ret:
         r = sec_ret[sname]
@@ -646,8 +646,17 @@ def main() -> int:
                 if _s and _m > 0:
                     _by_sec.setdefault((_d, _s), []).append(_m)
         _mv_sec_med = {k: float(np.median(v)) for k, v in _by_sec.items() if v}
-    yearly = defaultdict(lambda: {"n": 0, "pnl": 0.0})
-    for i in range(30, n_d - 2):
+    # ★ 2026-12-04 修（P0-4）：分年同时记两种口径。
+    #   此前只记 `pnl`（逐笔算术累加）却对外称「年内累计」，导致 5 个分年数串联只有
+    #   +1169%，与总收益 +1831% 差 662pp —— 一张成绩单里并存两套口径。
+    #   现在：`mult` 累乘（= 真实年内复利，与 cum 同口径）、`pnl` 保留算术和仅作对照。
+    yearly = defaultdict(lambda: {"n": 0, "pnl": 0.0, "mult": 1.0})
+    # ★ 2026-12-04 修：原先 `range(30, n_d-2)` 让**最后 2 个交易日不判卖出**，持仓到期末
+    #   就只能按最后收盘「期末平仓」——把浮盈当成已实现成交。实盘样本 002947 恒铭达即是：
+    #   12-04 元器件 −4.26% 触发「板块单日跌>2.5%」卖点，但窗口止于 12-02 时它被记成
+    #   「期末 +10.58%」。现改为遍历到最后一个交易日；**买入**仍要求存在 i+1（下面加守卫），
+    #   因此只影响「最后一个持仓的退出方式」，不改任何历史已平仓交易。
+    for i in range(30, n_d):
         d = days[i]
         market_ok = True if _mma <= 0 else (np.isfinite(ima_gate[i]) and icl[i] >= ima_gate[i])
         if a.min_mkt_amt > 0 and _mkt_amt.get(d, 0.0) < a.min_mkt_amt:
@@ -673,18 +682,30 @@ def main() -> int:
                                "rr": p.get("rr")})
                 eq *= (1 + ret*w/a.max_pos)
                 yearly[d[:4]]["pnl"] += ret*w/a.max_pos; yearly[d[:4]]["n"] += 1
+                yearly[d[:4]]["mult"] *= (1 + ret*w/a.max_pos)
             pos = []
             continue
         # ★ 买入闸门（2026-12-02 修）：此前这一行统一用 market_ok，导致
         #   --market-gate entry-off / all-off 文档里写「放开买入」，实际仍被
         #   「上证收盘 > MA7」拦住（实测 entry-off 与 on 的交易笔数完全相同）。
         #   gate=on 保持原口径（含 --market-ma28 收紧）；非 on 时放开买入。
+        # ★★ 2026-12-04 修（顺序 bug，实盘样本 002947 暴露）：
+        #   规则设计是「情绪<35 不开新仓、>85 暂缓卖出」，**买入闸门与卖出互不相干**。
+        #   但代码把买入闸门写成了**整天 `continue`，且位置在个股/板块卖出之前** ⇒
+        #   弱势日（情绪<35）连卖出也被跳过。这不是「设计如此」，是实现 bug。
+        #   影响量级（A/B，其余全同：vol=1.5 / 单位已修 / end=20261204）：
+        #     旧顺序（continue 在卖出前）→ 89 笔 / +1549.47% / 回撤 12.75%，恒铭达记「期末」
+        #     新顺序（只挡买入）        → 91 笔 / +2478.80% / 回撤 15.76%，恒铭达记「板块卖点」
+        #   ⇒ **不是「只影响末日一笔」**：弱势日解锁卖出会改变资金回收时点，进而改变后续
+        #     整条持仓路径（89→91 笔、−929pp）。早先「该闸门在样本内未影响任何一笔」的
+        #     判断是错的——那是用「退出日情绪都≥35」反推的循环论证（被推迟的卖出必然
+        #     落在 ≥35 的日子）。
+        #   ⇒ 改为**只拦买入**：先记标志、卖出照跑、再在买入段之前 continue。
         _sent = _SENT.get(d)
-        if _sent is not None and not (a.sent_min <= _sent <= a.sent_max):
-            continue
+        _sent_block_buy = (_sent is not None
+                           and not (a.sent_min <= _sent <= a.sent_max))
         _entry_gate_ok = market_ok if a.market_gate == "on" else True
-        if not _entry_gate_ok and not a.market_off_bull:
-            continue
+        _block_buy = _sent_block_buy or (not _entry_gate_ok and not a.market_off_bull)
         # 卖：个股/板块
         keep = []
         for p in pos:
@@ -694,7 +715,7 @@ def main() -> int:
             j = ci[p["code"]]
             s = p["sector"]
             bad_stock = (np.isfinite(C[i, j]) and np.isfinite(ma7[i, j]) and C[i, j] < ma7[i, j]) or \
-                        (np.isfinite(P[i, j]) and P[i, j] < 0 and np.isfinite(vma5[i, j]) and A[i, j] > 1.3*vma5[i, j])
+                        (np.isfinite(P[i, j]) and P[i, j] < 0 and np.isfinite(vma5[i, j]) and A[i, j] > EXIT_DUMP_VOL_MULT*vma5[i, j])
             if a.stop_loss > 0 and np.isfinite(C[i, j]) and C[i, j] < p["entry"]*(1 - a.stop_loss/100):
                 bad_stock = True
             if a.exit_ma56 and np.isfinite(ma56[i, j]) and np.isfinite(C[i, j]) and C[i, j] < ma56[i, j]:
@@ -725,11 +746,11 @@ def main() -> int:
                 if _hk and C[i, j] < max(_hk) * (1 - a.trail_give/100.0):
                     bad_stock = True
             if a.exit_mode == "loose":
-                bad_sec = (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i] < -2.0)
+                bad_sec = (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i]*100 < -2.0)
             else:
                 bad_sec = ((s in sec_weak and sec_weak[s][i] >= 2)
                            or (s in sec_dump and bool(sec_dump[s][i]))
-                           or (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i] < -2.5))
+                           or (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i]*100 < EXIT_SEC_DROP_PCT))
             if a.sent_exit >= 0 and _SENT.get(d) is not None and _SENT[d] < a.sent_exit:
                 bad_stock = True
             _sd = days[i - a.sent_lag] if i - a.sent_lag >= 0 else d
@@ -738,7 +759,7 @@ def main() -> int:
                 bad_sec = False
             if a.no_sec_weak and (s in sec_weak):
                 bad_sec = ((s in sec_dump and bool(sec_dump[s][i]))
-                           or (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i] < -2.5))
+                           or (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i]*100 < EXIT_SEC_DROP_PCT))
             if a.no_sector_exit:
                 bad_sec = False
             if bad_stock or bad_sec:
@@ -751,9 +772,14 @@ def main() -> int:
                                "rr": p.get("rr")})
                 eq *= (1 + ret*w/a.max_pos)
                 yearly[d[:4]]["pnl"] += ret*w/a.max_pos; yearly[d[:4]]["n"] += 1
+                yearly[d[:4]]["mult"] *= (1 + ret*w/a.max_pos)
             else:
                 keep.append(p)
         pos = keep
+        # ★ 2026-12-04：买入闸门在此生效（卖出已在上方跑完）。
+        #   同时：最后一个交易日没有「次日开盘」可成交 ⇒ 也只判卖出、不开新仓。
+        if _block_buy or i + 1 >= n_d:
+            continue
         if len(pos) >= a.max_pos:
             continue
         # ★ 大盘量能约束（2026-12-02）：只挡**开仓**，卖出逻辑已在上面跑完。
@@ -809,6 +835,11 @@ def main() -> int:
             for c in cs:
                 j = ci[c]
                 if not np.isfinite(C[i, j]) or not np.isfinite(ma7[i, j]):
+                    continue
+                # ★ 2026-12-04：MA7 必须由 7 个真实收盘价算出（与 pick_v7 同口径）。
+                #   此前 nanmean 只要 1 天有值就非 NaN ⇒ 复牌/次新股可用「1 个收盘价」当 MA7。
+                #   实测现行 89 笔中受影响 0 笔，故收紧后基准不变（config.MIN_MA_VALID）。
+                if int(np.isfinite(C[max(0, i - V7.MIN_MA_VALID):i, j]).sum()) < V7.MIN_MA_VALID:
                     continue
                 if V7.is_excluded_code(c, _excl):
                     continue
@@ -1084,6 +1115,7 @@ def main() -> int:
                        "why": "期末", "type": p.get("type"), "rr": p.get("rr")})
         eq *= (1 + ret*w/a.max_pos)
         yearly[days[-1][:4]]["pnl"] += ret/a.max_pos; yearly[days[-1][:4]]["n"] += 1
+        yearly[days[-1][:4]]["mult"] *= (1 + ret/a.max_pos)
     rets = np.array([t["ret"] for t in trades])
     if len(rets) == 0:
         print("no trades"); return 2
@@ -1108,7 +1140,12 @@ def main() -> int:
                           "days_without_panel": len(mv_missing),
                           "note": ("市值面板整日缺失的交易日不筛市值（面板仅覆盖 "
                                    "2024-01 起），非「无信号」") if mv_missing else "全区间有市值面板"},
-           "by_year": {y: {"n": v["n"], "pnl_pct": round(v["pnl"]*100, 2)} for y, v in sorted(yearly.items())},
+           # ★ 2026-12-04：`ret_pct` = 年内复利（与 cum 同口径，可串联回总收益）；
+           #   `sum_pct` = 逐笔算术累加（旧 `pnl_pct`，仅作对照，**不可串联**）。
+           "by_year": {y: {"n": v["n"],
+                           "ret_pct": round((v["mult"]-1)*100, 3),
+                           "sum_pct": round(v["pnl"]*100, 3)}
+                       for y, v in sorted(yearly.items())},
            "exits": {k: sum(1 for t in trades if t["why"] == k) for k in set(t["why"] for t in trades)},
            "trades": [{"d": t["entry"], "x": t["exit"], "c": t["code"], "ret": round(t["ret"]*100,3),
                        "t": t.get("type"), "why": t.get("why"), "sector": t.get("sector"),

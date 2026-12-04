@@ -17,10 +17,16 @@
 --------------------------------------------------------------
 1. 大盘（上证 000001.SH）收盘 ≤ MA7 ⇒ **全部清仓**（最高优先级，直接 short-circuit）
 2. 个股收盘 < 个股 MA7
-3. 个股放量下跌：当日跌幅 < 0 且 成交额 > 1.3 × 前 5 日均额
+3. 个股放量下跌：当日跌幅 < 0 且 成交额 > EXIT_DUMP_VOL_MULT × 前 5 日均额（现值 1.5）
 4. 所属板块连续走弱 ≥ 2 个交易日（连续不在板块 MA7 之上）
-5. 所属板块放量下跌：板块当日下跌 且 板块成交额 > 1.3 × 前 5 日均额
+5. 所属板块放量下跌：板块当日下跌 且 板块成交额 > EXIT_DUMP_VOL_MULT × 前 5 日均额（现值 1.5）
 6. 所属板块当日跌幅 < −2.5%
+
+7. ★ 情绪抑制（2026-12-04 补，此前只有盘中 `check_sell_v7.py` 有）：
+   滞后 `SENT_LAG`(=1) 个交易日的温度分 > `SENT_HOLD_MAX`(=85) ⇒ **暂缓卖出**
+   （规则 2~6 被抑制，reason 里回显「本会触发」；**规则 1 大盘全清不受影响**）。
+   对应回测 `topdown_v9.py` 的 `if a.sent_hold >= 0 and _SENT[_sd] > a.sent_hold:
+   bad_stock = False; bad_sec = False`。缺情绪序列时**不抑制**（宁可卖，不赌）。
 
 T+1：买入当日不判定卖出（回测 `if p.get("date") == d: continue`）。
 不设固定止损：`EXEC_STOP_LOSS = 0`（用户 2026-12-01 定），本脚本不引入价格止损。
@@ -78,10 +84,12 @@ OUT = ROOT / "reports" / "exit_v7.json"
 # 卖出阈值 —— 唯一源在 config/v7.py（回测 topdown_v9.py 里是硬编码常数，改前两者对齐）
 from config import v7 as _V7
 
-DUMP_VOL_MULT = _V7.EXIT_DUMP_VOL_MULT    # 放量倍数：成交额 > 1.3 × 前5日均额
+DUMP_VOL_MULT = _V7.EXIT_DUMP_VOL_MULT    # 放量倍数（config 单一源，2026-12-04 起 1.5）
 SEC_WEAK_DAYS = _V7.EXIT_SEC_WEAK_DAYS    # 板块连续走弱天数
 SEC_DROP_PCT = _V7.EXIT_SEC_DROP_PCT      # 板块单日跌幅阈值（%）
 MA_WIN = _V7.EXIT_MA_WINDOW               # 破 MA 判定的均线窗口
+SENT_HOLD_MAX = _V7.SENT_HOLD_MAX         # 情绪 > 此值 ⇒ 暂缓卖出（<0 = 关闭）
+SENT_LAG = _V7.SENT_LAG                   # 用滞后几天的分数（1 = 前一交易日，无前视）
 
 
 def _resolve_cache() -> Path:
@@ -144,6 +152,19 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
     if not days or days[-1] != target:
         return {"date": target, "error": f"判定日 {target} 不在日线数据内（最新 {days[-1] if days else '—'}）"}
     i = len(days) - 1
+
+    # ★ 2026-12-04：情绪抑制输入（滞后 SENT_LAG 天，与回测 `_sd = days[i-a.sent_lag]` 同口径）。
+    #   缺序列时 `_hold_lock=False` ⇒ 不抑制（fail-safe：宁可卖，不赌）。
+    _SENT: dict[str, int] = {}
+    try:
+        _sp = ROOT / "data" / "sentiment" / "series.pkl"
+        if _sp.exists():
+            _SENT = {str(k): int(v) for k, v in pickle.loads(_sp.read_bytes()).items()}
+    except Exception as _e:  # noqa: BLE001
+        print(f"[情绪] 序列读取失败（{type(_e).__name__}），本次不抑制卖出", file=sys.stderr)
+    _sd = days[i - SENT_LAG] if i - SENT_LAG >= 0 else target
+    _sent_lag = _SENT.get(str(_sd))
+    _hold_lock = (_sent_lag is not None and SENT_HOLD_MAX >= 0 and _sent_lag > SENT_HOLD_MAX)
 
     codes = sorted({c for d in all_days for c in (mkt.get(d) or {})})
     ci = {c: k for k, c in enumerate(codes)}
@@ -294,28 +315,41 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             out_pos.append(rec)
             continue
 
-        reasons = []
+        reasons: list[str] = []
+        trig: list[str] = []      # 规则「本会触发」的条目，供情绪抑制时回显（不丢信息）
         # 1) 大盘破 MA7 —— 全清（回测里直接 short-circuit，不再看个股）
         if market_ok is False:
             reasons.append(f"大盘破 MA7（上证 {market_close:.2f} ≤ MA7 {market_ma7:.2f}）→ 全部清仓")
         else:
             # 2) 个股破 MA7
             if np.isfinite(ma7[i, j]) and C[i, j] < ma7[i, j]:
-                reasons.append(f"个股收盘 {C[i, j]:.2f} < MA7 {ma7[i, j]:.2f}")
+                trig.append(f"个股收盘 {C[i, j]:.2f} < MA7 {ma7[i, j]:.2f}")
             # 3) 个股放量下跌
             if (np.isfinite(P[i, j]) and P[i, j] < 0 and np.isfinite(vma5[i, j])
                     and A[i, j] > DUMP_VOL_MULT * vma5[i, j]):
-                reasons.append(f"个股放量下跌：跌 {abs(P[i, j]):.2f}%，"
-                               f"成交额 {A[i, j] / max(vma5[i, j], 1e-9):.1f}× 前 5 日均额")
+                trig.append(f"个股放量下跌：跌 {abs(P[i, j]):.2f}%，"
+                            f"成交额 {A[i, j] / max(vma5[i, j], 1e-9):.1f}× 前 5 日均额")
             # 4-6) 板块
             if sector and sector in sec_weak:
                 if sec_weak[sector][i] >= SEC_WEAK_DAYS:
-                    reasons.append(f"板块「{sector}」连续 {sec_weak[sector][i]} 日走弱（跌出 MA7）")
+                    trig.append(f"板块「{sector}」连续 {sec_weak[sector][i]} 日走弱（跌出 MA7）")
                 if bool(sec_dump[sector][i]):
-                    reasons.append(f"板块「{sector}」放量下跌")
+                    trig.append(f"板块「{sector}」放量下跌")
                 _sr = sec_ret[sector][i] if np.isfinite(sec_ret[sector][i]) else None
                 if _sr is not None and _sr * 100 < SEC_DROP_PCT:
-                    reasons.append(f"板块「{sector}」单日跌 {_sr * 100:.2f}%（< {SEC_DROP_PCT}%）")
+                    trig.append(f"板块「{sector}」单日跌 {_sr * 100:.2f}%（< {SEC_DROP_PCT}%）")
+
+        # ★ 2026-12-04（补齐实盘缺口）：情绪抑制「强势日不卖」。
+        #   回测 topdown_v9 里是 `if a.sent_hold >= 0 and _SENT[_sd] > a.sent_hold:
+        #   bad_stock = False; bad_sec = False`，只抑制个股/板块，**不抑制大盘破 MA7**。
+        #   这里逐条对齐：只在 `market_ok is True`（大盘明确站上）时抑制；
+        #   大盘判定不可用（None）时**不抑制**（宁可卖，不赌）。
+        if market_ok is True and _hold_lock and trig:
+            reasons = [f"情绪温度分 {_sent_lag}（{_sd}，lag={SENT_LAG}）> {SENT_HOLD_MAX}"
+                       f" ⇒ **暂缓卖出**（强势日不因卖点下车）"]
+            reasons.append("本次本会触发（明日再看）：" + "；".join(trig))
+        else:
+            reasons.extend(trig)
 
         rec["reasons"] = reasons
         rec["action"] = "sell" if reasons else "hold"
@@ -332,6 +366,8 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             "ma7": round(market_ma7, 2) if market_ma7 else None,
             "error": market_err,
         },
+        "sentiment": {"score": _sent_lag, "date": _sd, "lag": SENT_LAG,
+                      "hold_max": SENT_HOLD_MAX, "hold_lock": bool(_hold_lock)},
         "rules": {
             "market_break_ma7": "上证收盘 ≤ MA7 → 全部清仓",
             "stock_break_ma7": True,
@@ -339,6 +375,8 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             "sector_weak_days": SEC_WEAK_DAYS,
             "sector_dump": f"板块跌 + 成交额 > {DUMP_VOL_MULT}× 前5日均额",
             "sector_drop_pct": SEC_DROP_PCT,
+            "sent_hold": (f"> {SENT_HOLD_MAX} 暂缓卖出（lag={SENT_LAG}，不抑制大盘全清）"
+                          if SENT_HOLD_MAX >= 0 else "关闭"),
             "stop_loss": V7.EXEC_STOP_LOSS or "不设",
             "time_stop": "无（用户 2026-12-01 定）",
             "t_plus_1": True,
@@ -388,6 +426,13 @@ def main() -> int:
             "⚠ 大盘已跌破 MA7 → 按规则全部清仓" if mk["ok"] is False else
             f"大盘判定不可用（{mk['error']}）")
     print(f"【v7 卖点判定 · {res['date']}】{gate}")
+    _se = res.get("sentiment") or {}
+    if _se.get("score") is not None:
+        print(f"情绪温度分 {_se['score']}（{_se['date']}，lag={_se['lag']}）"
+              + (f" > {_se['hold_max']} ⇒ **强势日暂缓卖出**（个股/板块卖点被抑制，大盘全清不受影响）"
+                 if _se.get("hold_lock") else f" ≤ {_se['hold_max']} ⇒ 卖点正常执行"))
+    else:
+        print(f"情绪温度分缺失（{_se.get('date')}）⇒ 不做抑制，卖点照常执行")
     if mk["close"]:
         print(f"上证 {mk['close']} / MA7 {mk['ma7']}")
     if not res["positions"]:
