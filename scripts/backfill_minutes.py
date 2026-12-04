@@ -13,7 +13,7 @@
   python scripts/backfill_minutes.py --limit 50         # 只跑前 50 只（试跑）
 """
 from __future__ import annotations
-import argparse, pickle, sys, time
+import argparse, gc, pickle, sys, time
 from datetime import datetime
 from pathlib import Path
 
@@ -44,6 +44,7 @@ def main() -> int:
     ap.add_argument("--end", default="")
     ap.add_argument("--years", type=float, default=1.0)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--max-stocks", type=int, default=0, help="本次最多处理 N 只（0=不限；用于分批重启避免句柄耗尽）")
     ap.add_argument("--universe", default="pool", choices=("pool", "all"),
                     help="pool=主板非ST池；all=全市场（历史并集，与日线对齐）")
     ap.add_argument("--chunk-days", type=int, default=33)

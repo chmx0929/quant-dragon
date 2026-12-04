@@ -230,7 +230,7 @@ python scripts/gen_scripts_index.py --check   # 脚本索引一致性
 | 市值/换手 | `data/alt/basic_*.pkl` | 2022-01-04 ~ 最新 | ~520 MB | 每日 |
 | 集合竞价 | `data/auction/auction_o.pkl` | 1190 个交易日 | ~552 MB | 每日 |
 | 涨停池 | `data/limit/limit_list.pkl` | 1191 天（含首封时间/开板次数/连板数） | 7.1 MB | 每日 |
-| **分钟数据** | `data/minute/by_stock/<code>.parquet` | **2022-01-04 ~ 2026-12-03（1191 天，全市场 5778 只，进行中）**；已完成 2025-12 起 1 年（3051 只） | 已 3.4 GB，预计 ~30 GB | 全量补齐中 |
+| **分钟数据** | `data/minute/by_stock/<code>.parquet` | **2022-01-04 ~ 2026-12-03**（1191 天/只，全市场 5778 只）；**已完成 1886 只全区间**，其余为 1 年 | 已 **10.4 GB**，预计 ~30 GB | 全量补齐中（3 分片） |
 | 涨停池/炸板池/跌停池 | `data/limit/limit_list.pkl` / `_z.pkl` / `_d.pkl` | 各 **1191 天**（2022-01-04~2026-12-03） | 共 ~10 MB | 每日 |
 | 概念成员（PIT） | `data/ths/ths_member.pkl` | **2367 个概念**（当前成员快照） | 3.2 MB | 每周 |
 | 龙虎榜 | `data/alt/top_list.pkl` | **1191 天** | 8.3 MB | 每日 |
