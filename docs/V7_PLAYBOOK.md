@@ -198,3 +198,15 @@ stop_loss=0, **不计交易成本**（config.COST=0，收益率为毛收益）
 | **可选闸门单一源** | `market_ma` / `market_amt_min_yi` / `min_list_days` 默认值引用 `config`，非裸字面量 | ✅ `selftest._v7_param_source_checks`（11 项） |
 
 > 仅为量化研究参考，不构成投资建议。
+
+## 附：实盘链路时的真实执行（2026-12-04 更新）
+
+| 环节 | 时间 | 脚本 | 关键点 |
+|---|---|---|---|
+| 情绪分（日频） | 20:00 | `sentiment_daily.py` | Tushare U/Z 池，PIT，写 series.pkl |
+| 主选股 | 20:00 | `pick_v7.py` | 情绪<35 不开新仓；产物含 `sent_score`/`sent_blocked` |
+| 晨间提醒 | 09:00 | 读产物 | 不重跑选股；基准日不是上一交易日才补跑 |
+| 盘中扫描 | 10:00~14:30 | `sector_hourly.py` | 算**盘中情绪**→写飞书表→概念→卖点→快照选股 |
+| 卖点判定 | 每次扫描 | `check_sell_v7.py` | 大盘用实时价、板块用实时 ETF 价；情绪>85 暂缓卖出 |
+
+⚠ 已知差异：回测用收盘价判定、实盘用实时价；回测情绪用 lag=1、实盘用盘中实时分（详见 README）。
