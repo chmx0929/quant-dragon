@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(r"E:/quant-dragon")
 sys.path.insert(0, str(ROOT))
-SRC = ROOT / "research" / "rebuild" / "sent4_lag1.json"
+SRC = ROOT / "research" / "rebuild" / "base_entryoff.json"
 OUT = ROOT / "docs" / "BACKTEST_DETAIL.md"
 
 

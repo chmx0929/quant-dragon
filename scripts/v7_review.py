@@ -64,6 +64,11 @@ def run_backtest(end: str, cache: Path, log) -> dict:
            # ★ 2026-12-02：三个可选闸门显式传，不再依赖 topdown_v9 的 argparse 默认值
            #   （值与原默认一致：market_ma=7 / 0.0 / 0 ⇒ 复盘数字不变）
            "--market-ma", str(a["market_ma"]),
+            "--market-gate", str(a["market_gate"]),
+            "--sent-min", str(a["sent_min"]),
+            "--sent-hold", str(a["sent_hold"]),
+            "--sent-lag", str(a["sent_lag"]),
+            "--mv-mode", str(a["mv_mode"]),
            "--market-amt-min-yi", str(a["market_amt_min_yi"]),
            "--min-list-days", str(a["min_list_days"]),
            "--stop-loss", str(a["stop_loss"]),

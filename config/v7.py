@@ -245,6 +245,8 @@ MIN_REL5 = -99.0        # 个股相对行业 ETF 的 5 日超额下限（-99=不
 #   情绪分由 scripts/sentiment_daily.py 计算（PIT，回测与实盘同源 data/sentiment/series.pkl）
 SENT_BUY_MIN = 35
 SENT_HOLD_MAX = 85
+SENT_LAG = 1               # 卖出侧情绪分滞后天数（1=前一交易日，无前视；实盘用盘中实时分）
+MV_MODE = "fixed"          # 市值约束口径（fixed=绝对 800 亿；实验见 CHANGELOG 127/128）
 TAIL30_MAX = 0.5          # 信号日尾盘30分钟涨幅上限（%），超过则不买（2026-12-03 分钟检验：+216pp）
 SECOND_ENTRY_DAYS = 0    # 2026-12-03 回退：二次上车证据不足（尾部依赖），关闭；改回 10 即重新启用   # 二次上车：突破后 N 日内回踩MA7不破且再放量（2026-12-03 采纳 A 方案）
 MAX_POS = 1          # 同时持有上限（用户 2026-12-01 定：只做最强，1 仓）
@@ -264,7 +266,15 @@ MARKET_MA = 0             # 大盘均线周期（**实盘口径**）：上证收
 #     ★ 为什么实盘是 0 而不是文档写的 7：见下面的 MARKET_MA_BACKTEST。
 #       实盘默认关闭是为了「不改动既有生产链路」（quant_v7 / 飞书推送），
 #       策略面板要更保守时显式传 7。**这不是「文档错了」**，而是两个口径分开记。
-MARKET_MA_BACKTEST = 7    # 大盘均线周期（**回测口径**）= 文档「硬性条件：上证收盘 > MA7」
+MARKET_GATE = "entry-off"  # ★ 2026-12-04 统一口径：**买入侧不看大盘**（与实盘一致），卖出侧「大盘破MA7全清」始终生效
+#     决策依据（现行完整口径：insec + 尾盘过滤 + 情绪闸门 + mv800，end=20261202）：
+#       A 买+卖都看大盘：78 笔 / +1400.51% / 回撤 14.59% / 胜率 55.1%
+#       B 买不看、卖看（**实盘真实行为**）：86 笔 / **+1831.05%** / **回撤 13.12%** / **胜率 60.5%**
+#       C 买卖都不看（--market-ma 0）：132 笔 / +357.21% / 回撤 63.68% / 胜率 43.9%（灾难）
+#     ⇒ B 在收益/回撤/胜率三方面全面优于 A，且与实盘完全一致 ⇒ 回测与实盘统一为 B。
+#     尾部检验 B：剔最赚 1/2/3 笔 1232/836/632%（A 为 935/628/464%）。
+#     ⚠ 卖点侧的大盘破 MA7 **绝不能关**（C 即反证）。
+MARKET_MA_BACKTEST = 7    # 卖出侧大盘均线周期（买侧由 MARKET_GATE 控制）
 #     `docs/V7_STRATEGY.md:74` 把它写成硬性开仓条件，卖点分布里「大盘破 MA7」占 51 笔
 #     （最大的一类）⇒ 回测必须保持 7，否则复现不出 +770.52% 基线。
 #     ⚠ 已知不对称：回测 7 / 实盘 0。
@@ -399,6 +409,13 @@ def as_backtest_args() -> dict:
         #   值与原默认完全一致（7 / 0.0 / 0）⇒ 基线数字不变，只是把「隐式默认」变成
         #   「显式传递」，避免将来有人改了 `topdown_v9` 的默认值后复盘口径悄悄漂移。
         "market_ma": MARKET_MA_BACKTEST,
+        "market_gate": MARKET_GATE,
+        # ★ 2026-12-04 补：情绪闸门此前**没进 as_command**（生成命令缺 --sent-*，跑出来是旧口径 95 笔），
+        #   违返本函数「生成与当前配置等价的回测参数」承诺，已修。
+        "sent_min": SENT_BUY_MIN,
+        "sent_hold": SENT_HOLD_MAX,
+        "sent_lag": SENT_LAG,
+        "mv_mode": MV_MODE,
         "market_amt_min_yi": MARKET_AMT_MIN_YI,
         "min_list_days": MIN_LIST_DAYS,
         # ★ 2026-12-03 补：`SECOND_ENTRY_DAYS` 此前**只写在 config、没进 as_command**，
@@ -428,7 +445,9 @@ def as_command(cache: str, out: str, end: str) -> str:
         f"--min-share-chg {a['min_share_chg']} --min-resonance {a['min_resonance']} "
         f"--max-pos {a['max_pos']} --max-per-sec {a['max_per_sec']} "
         f"--min-amt {a['min_amt']:.0f} --max-mv {a['max_mv']:.0f} "
-        f"--market-ma {a['market_ma']:.0f} "
+        f"--market-ma {a['market_ma']:.0f} --market-gate {a['market_gate']} "
+        f"--sent-min {a['sent_min']:.0f} --sent-hold {a['sent_hold']:.0f} --sent-lag {a['sent_lag']} "
+        f"--mv-mode {a['mv_mode']} "
         f"--market-amt-min-yi {a['market_amt_min_yi']:g} "
         f"--min-list-days {a['min_list_days']} "
         f"--stop-loss {a['stop_loss']} --second-entry-days {a['second_entry_days']} --tail30-max {a['tail30_max']} "

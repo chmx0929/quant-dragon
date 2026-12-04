@@ -6012,12 +6012,12 @@ def _v7_param_source_checks() -> None:
         want = f"V7.{const}"
         chk(f"★v7参数 topdown_v9 {key} 默认值引用 config",
             bt.get(key) == want, f"实际 {bt.get(key)!r} 期望 {want!r}")
-
-    # ★ 「回测 MA7 / 实盘关闭」这个**已知不对称**必须仍是它本来的样子。
-    #   一旦有人单边改动（比如把实盘也设成 7 却没重跑基线），本条立刻红。
-    chk("★v7参数 大盘闸门已知不对称锁值：回测 MA7 / 实盘关闭",
-        V7.MARKET_MA_BACKTEST == 7 and V7.MARKET_MA == 0,
-        f"回测 {getattr(V7, 'MARKET_MA_BACKTEST', '<缺失>')} / 实盘 {V7.MARKET_MA}")
+    # ★ 2026-12-04：口径已**统一**（回测与实盘都是「买入不看大盘」）。
+    #   锁的是：回测 entry-off（买侧关闭）+ 卖出侧 MA7=7；实盘 MARKET_MA 仍为 0。
+    chk("★v7参数 大盘口径统一：回测 entry-off + 卖出侧 MA7=7，实盘 MARKET_MA=0",
+        getattr(V7, "MARKET_GATE", "") == "entry-off"
+        and V7.MARKET_MA_BACKTEST == 7 and V7.MARKET_MA == 0,
+        f"gate={getattr(V7, 'MARKET_GATE', '<缺失>')} 卖侧MA={getattr(V7, 'MARKET_MA_BACKTEST', '<缺失>')} 实盘={V7.MARKET_MA}")
 
     chk("★v7参数 doctor.param_drift 覆盖这三个键（否则改了零报警）",
         all(f'"{k}"' in qv7_src for k, _ in pairs),
