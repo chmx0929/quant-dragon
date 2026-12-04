@@ -5645,6 +5645,7 @@ def _v7_exit_checks() -> None:
     exit_src = _src("scripts/exit_v7.py")
     sell_src = _src("scripts/check_sell_v7.py")
     bt_src = _src("research/rebuild/topdown_v9.py")
+    eng = _src("engine/v7_exit.py")
 
     chk("★v7卖点 两个实盘脚本都存在", bool(exit_src) and bool(sell_src),
         f"exit_v7.py={bool(exit_src)} check_sell_v7.py={bool(sell_src)}")
@@ -5703,8 +5704,34 @@ def _v7_exit_checks() -> None:
         "SENT_HOLD_MAX" in exit_src and "SENT_LAG" in exit_src and "_hold_lock" in exit_src,
         "实盘缺这条 ⇒ 对外基准的规则集跑不出来")
     chk("★v7卖点 情绪抑制必须**不抑制**大盘全清（与回测同优先级）",
-        "market_ok is True and _hold_lock" in exit_src,
-        "抑制条件必须显式要求「大盘明确站上」")
+        "st.market_ok is True" in eng and "hold_max >= 0" in eng,
+        "抑制条件必须显式要求「大盘明确站上」（规则在 engine/v7_exit.py）")
+
+    # ---- 2026-12-05：卖点规则收进 engine/v7_exit.py（唯一实现）----
+    chk("★v7卖点 engine/v7_exit.py 存在且定义 decide()",
+        bool(eng) and "def decide(" in eng and "class ExitState" in eng)
+    chk("★v7卖点 exit_v7.py 调用 decide()，不再自己写规则",
+        "from engine.v7_exit import ExitState, decide" in exit_src
+        and "decide(_st)" in exit_src
+        and 'f"个股放量下跌' not in exit_src
+        and "reasons.extend(trig)" not in exit_src,
+        "仍在本地拼规则字符串")
+    chk("★v7卖点 check_sell_v7.py 调用 decide()，不再自己写规则",
+        "from engine.v7_exit import ExitState, decide" in sell_src
+        and "decide(_st)" in sell_src
+        and "reasons.append(\"破MA7\")" not in sell_src,
+        "仍在本地拼规则")
+    chk("★v7卖点 三条输入口径统一（情绪 lag / MA 有效性 / 大盘 >=）",
+        "_sent_lag_score" in sell_src and "ma_cnt" in exit_src
+        and "market_close >= market_ma7" in exit_src,
+        "情绪分/MA7有效性/比较符未统一")
+    chk("★v7卖点 盘中大盘 MA7 以**数据日**为界（不用 now()）",
+        'if t_ < d]' in sell_src and "_today = __import__" not in sell_src,
+        "仍用墙钟日期，收盘后跑会多算一天")
+    chk("★v7卖点 卖出成交时点口径 EXIT_AT_NEXT_OPEN 已接进内核",
+        V7.EXIT_AT_NEXT_OPEN is True and "EXIT_AT_NEXT_OPEN" in bt_src
+        and "_exit_fill(" in bt_src,
+        "内核未按次日开盘成交")
 
 
 def _v7_entry_checks() -> None:

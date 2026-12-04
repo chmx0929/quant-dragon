@@ -47,7 +47,8 @@ sys.path.insert(0, str(ROOT))
 CACHE = ROOT / "data/backtest/cache/marketx_20220104_20261127.pkl"
 IND = ROOT / "research/selection_lab/industry_map.pkl"
 OUT = ROOT / "research/rebuild/topdown_v9.json"
-from config.v7 import COST, EXIT_DUMP_VOL_MULT, EXIT_SEC_DROP_PCT   # 单一源：项目按毛收益研究，config.COST = 0（2026-12-03 用户定）
+from config.v7 import (COST, EXIT_DUMP_VOL_MULT, EXIT_SEC_DROP_PCT,
+                       EXIT_AT_NEXT_OPEN, MIN_MA_VALID)   # 单一源：项目按毛收益研究，config.COST = 0（2026-12-03 用户定）
 PIT_NAME = ROOT / "data" / "alt" / "name_pit.pkl"
 _SEG: dict = {}
 
@@ -219,8 +220,10 @@ def main() -> int:
             P[i, j] = float(q.get("pct_chg") or np.nan)
             H[i, j] = float(q.get("high") or np.nan); L[i, j] = float(q.get("low") or np.nan)
     ma7 = np.full((n_d, n_c), np.nan)
+    ma7_cnt = np.zeros((n_d, n_c), dtype=int)
     for i in range(7, n_d):
         ma7[i] = np.nanmean(C[i-7:i], axis=0)
+        ma7_cnt[i] = np.isfinite(C[i-7:i]).sum(axis=0)
     ma28 = np.full((n_d, n_c), np.nan)
     for i in range(28, n_d):
         ma28[i] = np.nanmean(C[i-28:i], axis=0)
@@ -650,6 +653,17 @@ def main() -> int:
     #   此前只记 `pnl`（逐笔算术累加）却对外称「年内累计」，导致 5 个分年数串联只有
     #   +1169%，与总收益 +1831% 差 662pp —— 一张成绩单里并存两套口径。
     #   现在：`mult` 累乘（= 真实年内复利，与 cum 同口径）、`pnl` 保留算术和仅作对照。
+    def _exit_fill(i: int, j: int):
+        """卖出成交价与成交日。
+
+        ★ 2026-12-05：`EXIT_AT_NEXT_OPEN=True` ⇒ **次日开盘价**。旧口径卖在触发日收盘，
+        而触发条件正是用这根收盘算的，属于不可执行的同 bar 前视。实盘 exit_v7 就是
+        收盘后判定、次日开盘执行。边界：最后一个交易日无次日开盘 ⇒ 退回当日收盘。
+        """
+        if EXIT_AT_NEXT_OPEN and i + 1 < n_d and np.isfinite(O[i + 1, j]) and O[i + 1, j] > 0:
+            return float(O[i + 1, j]), days[i + 1]
+        return (float(C[i, j]) if np.isfinite(C[i, j]) else None), days[i]
+
     yearly = defaultdict(lambda: {"n": 0, "pnl": 0.0, "mult": 1.0})
     # ★ 2026-12-04 修：原先 `range(30, n_d-2)` 让**最后 2 个交易日不判卖出**，持仓到期末
     #   就只能按最后收盘「期末平仓」——把浮盈当成已实现成交。实盘样本 002947 恒铭达即是：
@@ -673,16 +687,18 @@ def main() -> int:
                 if p.get("date") == d:
                     continue
                 j = ci[p["code"]]
-                px = C[i, j] if np.isfinite(C[i, j]) else p["entry"]
+                px, xd = _exit_fill(i, j)
+                if px is None:
+                    px = p["entry"]
                 ret = px/p["entry"] - 1 - COST
                 w = 0.5 if p.get("type") == "A" else 1.0
-                trades.append({"code": p["code"], "entry": p["date"], "exit": d, "ret": ret,
+                trades.append({"code": p["code"], "entry": p["date"], "exit": xd, "ret": ret,
                                "entry_px": p["entry"], "sector": p.get("sector"),
                                "why": f"大盘破MA{a.market_ma}", "type": p.get("type"), "conc_n": p.get("conc_n", 0),
                                "rr": p.get("rr")})
                 eq *= (1 + ret*w/a.max_pos)
-                yearly[d[:4]]["pnl"] += ret*w/a.max_pos; yearly[d[:4]]["n"] += 1
-                yearly[d[:4]]["mult"] *= (1 + ret*w/a.max_pos)
+                yearly[xd[:4]]["pnl"] += ret*w/a.max_pos; yearly[xd[:4]]["n"] += 1
+                yearly[xd[:4]]["mult"] *= (1 + ret*w/a.max_pos)
             pos = []
             continue
         # ★ 买入闸门（2026-12-02 修）：此前这一行统一用 market_ok，导致
@@ -714,7 +730,8 @@ def main() -> int:
                 continue
             j = ci[p["code"]]
             s = p["sector"]
-            bad_stock = (np.isfinite(C[i, j]) and np.isfinite(ma7[i, j]) and C[i, j] < ma7[i, j]) or \
+            bad_stock = (np.isfinite(C[i, j]) and np.isfinite(ma7[i, j])
+                         and ma7_cnt[i, j] >= MIN_MA_VALID and C[i, j] < ma7[i, j]) or \
                         (np.isfinite(P[i, j]) and P[i, j] < 0 and np.isfinite(vma5[i, j]) and A[i, j] > EXIT_DUMP_VOL_MULT*vma5[i, j])
             if a.stop_loss > 0 and np.isfinite(C[i, j]) and C[i, j] < p["entry"]*(1 - a.stop_loss/100):
                 bad_stock = True
@@ -763,16 +780,18 @@ def main() -> int:
             if a.no_sector_exit:
                 bad_sec = False
             if bad_stock or bad_sec:
-                px = C[i, j] if np.isfinite(C[i, j]) else p["entry"]
+                px, xd = _exit_fill(i, j)
+                if px is None:
+                    px = p["entry"]
                 ret = px/p["entry"] - 1 - COST
                 w = 0.5 if p.get("type") == "A" else 1.0
-                trades.append({"code": p["code"], "entry": p["date"], "exit": d, "ret": ret,
+                trades.append({"code": p["code"], "entry": p["date"], "exit": xd, "ret": ret,
                                "entry_px": p["entry"], "sector": p.get("sector"),
                                "why": "板块卖点" if bad_sec else "个股卖点", "type": p.get("type"),
                                "rr": p.get("rr")})
                 eq *= (1 + ret*w/a.max_pos)
-                yearly[d[:4]]["pnl"] += ret*w/a.max_pos; yearly[d[:4]]["n"] += 1
-                yearly[d[:4]]["mult"] *= (1 + ret*w/a.max_pos)
+                yearly[xd[:4]]["pnl"] += ret*w/a.max_pos; yearly[xd[:4]]["n"] += 1
+                yearly[xd[:4]]["mult"] *= (1 + ret*w/a.max_pos)
             else:
                 keep.append(p)
         pos = keep

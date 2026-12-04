@@ -83,6 +83,10 @@ OUT = ROOT / "reports" / "exit_v7.json"
 
 # 卖出阈值 —— 唯一源在 config/v7.py（回测 topdown_v9.py 里是硬编码常数，改前两者对齐）
 from config import v7 as _V7
+# ★ 2026-12-05：卖点规则收进 `engine.v7_exit.decide()`（唯一实现）。
+#   本文件只负责「准备数据 → 调 decide → 拼输出」，不再自己写规则，
+#   避免与 check_sell_v7 / 回测内核再次分叉（2026-12-04 已因分叉出过三次事故）。
+from engine.v7_exit import ExitState, decide
 
 DUMP_VOL_MULT = _V7.EXIT_DUMP_VOL_MULT    # 放量倍数（config 单一源，2026-12-04 起 1.5）
 SEC_WEAK_DAYS = _V7.EXIT_SEC_WEAK_DAYS    # 板块连续走弱天数
@@ -164,6 +168,7 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
         print(f"[情绪] 序列读取失败（{type(_e).__name__}），本次不抑制卖出", file=sys.stderr)
     _sd = days[i - SENT_LAG] if i - SENT_LAG >= 0 else target
     _sent_lag = _SENT.get(str(_sd))
+    # 抑制与否交给 `decide()`（同一处逻辑）；这里只保留输入，供输出展示
     _hold_lock = (_sent_lag is not None and SENT_HOLD_MAX >= 0 and _sent_lag > SENT_HOLD_MAX)
 
     codes = sorted({c for d in all_days for c in (mkt.get(d) or {})})
@@ -179,9 +184,15 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             A[t, j] = float(q.get("amount") or np.nan) * 1000.0
             P[t, j] = float(q.get("pct_chg") or np.nan)
 
+    # ★ 2026-12-05 统一口径：MA7 用 nanmean，同时记「前 7 日有效收盘个数」。
+    #   旧实现要求 `seg` 全有值（.all()），停牌复牌股会算不出 MA7 ⇒ 与内核不一致；
+    #   现在两边都按 `ma_valid >= config.MIN_MA_VALID` 判「可判定」。
     ma7 = np.full((n_d, n_c), np.nan)
+    ma_cnt = np.zeros((n_d, n_c), dtype=int)
     for t in range(MA_WIN, n_d):
-        ma7[t] = np.nanmean(C[t - MA_WIN:t], axis=0)
+        _seg = C[t - MA_WIN:t]
+        ma7[t] = np.nanmean(_seg, axis=0)
+        ma_cnt[t] = np.isfinite(_seg).sum(axis=0)
     vma5 = np.full((n_d, n_c), np.nan)
     for t in range(5, n_d):
         vma5[t] = np.nanmean(A[t - 5:t], axis=0)
@@ -206,7 +217,7 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
 
     market_ok = None
     if market_close is not None and market_ma7 is not None:
-        market_ok = market_close > market_ma7
+        market_ok = market_close >= market_ma7   # ★ 与内核一致：等于 MA7 视为站上
 
     # 板块序列：与 pick_v7 / topdown_v9 完全相同的构造（ETF 优先，无 ETF 退等权）
     ind = pickle.loads(IND.read_bytes())
@@ -315,44 +326,35 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             out_pos.append(rec)
             continue
 
-        reasons: list[str] = []
-        trig: list[str] = []      # 规则「本会触发」的条目，供情绪抑制时回显（不丢信息）
-        # 1) 大盘破 MA7 —— 全清（回测里直接 short-circuit，不再看个股）
-        if market_ok is False:
-            reasons.append(f"大盘破 MA7（上证 {market_close:.2f} ≤ MA7 {market_ma7:.2f}）→ 全部清仓")
-        else:
-            # 2) 个股破 MA7
-            if np.isfinite(ma7[i, j]) and C[i, j] < ma7[i, j]:
-                trig.append(f"个股收盘 {C[i, j]:.2f} < MA7 {ma7[i, j]:.2f}")
-            # 3) 个股放量下跌
-            if (np.isfinite(P[i, j]) and P[i, j] < 0 and np.isfinite(vma5[i, j])
-                    and A[i, j] > DUMP_VOL_MULT * vma5[i, j]):
-                trig.append(f"个股放量下跌：跌 {abs(P[i, j]):.2f}%，"
-                            f"成交额 {A[i, j] / max(vma5[i, j], 1e-9):.1f}× 前 5 日均额")
-            # 4-6) 板块
-            if sector and sector in sec_weak:
-                if sec_weak[sector][i] >= SEC_WEAK_DAYS:
-                    trig.append(f"板块「{sector}」连续 {sec_weak[sector][i]} 日走弱（跌出 MA7）")
-                if bool(sec_dump[sector][i]):
-                    trig.append(f"板块「{sector}」放量下跌")
-                _sr = sec_ret[sector][i] if np.isfinite(sec_ret[sector][i]) else None
-                if _sr is not None and _sr * 100 < SEC_DROP_PCT:
-                    trig.append(f"板块「{sector}」单日跌 {_sr * 100:.2f}%（< {SEC_DROP_PCT}%）")
-
-        # ★ 2026-12-04（补齐实盘缺口）：情绪抑制「强势日不卖」。
-        #   回测 topdown_v9 里是 `if a.sent_hold >= 0 and _SENT[_sd] > a.sent_hold:
-        #   bad_stock = False; bad_sec = False`，只抑制个股/板块，**不抑制大盘破 MA7**。
-        #   这里逐条对齐：只在 `market_ok is True`（大盘明确站上）时抑制；
-        #   大盘判定不可用（None）时**不抑制**（宁可卖，不赌）。
-        if market_ok is True and _hold_lock and trig:
-            reasons = [f"情绪温度分 {_sent_lag}（{_sd}，lag={SENT_LAG}）> {SENT_HOLD_MAX}"
-                       f" ⇒ **暂缓卖出**（强势日不因卖点下车）"]
-            reasons.append("本次本会触发（明日再看）：" + "；".join(trig))
-        else:
-            reasons.extend(trig)
-
-        rec["reasons"] = reasons
-        rec["action"] = "sell" if reasons else "hold"
+        # ★ 2026-12-05：规则判定统一走 `engine.v7_exit.decide()`。
+        #   本文件只负责把当日数据装成 ExitState —— 规则、优先级、情绪抑制都在公共函数里，
+        #   与 check_sell_v7、回测内核同源。三处曾分叉的输入口径在此固定：
+        #     · MA7 有效性：ma_valid >= MIN_MA_VALID（与内核一致）
+        #     · 大盘比较符：>= （在 market_ok 计算处）
+        #     · 情绪分：lag=SENT_LAG 的日频分（与内核一致）
+        _sec_ret = None
+        _sec_weak = 0
+        _sec_dump = False
+        if sector and sector in sec_ret:
+            _sr = sec_ret[sector][i]
+            _sec_ret = float(_sr) if np.isfinite(_sr) else None
+            _sec_weak = int(sec_weak[sector][i]) if sector in sec_weak else 0
+            _sec_dump = bool(sec_dump[sector][i]) if sector in sec_dump else False
+        _st = ExitState(
+            code=code, sector=sector,
+            close=float(C[i, j]), pct=(float(P[i, j]) if np.isfinite(P[i, j]) else None),
+            ma7=(float(ma7[i, j]) if np.isfinite(ma7[i, j]) else None),
+            ma_valid=int(ma_cnt[i, j]), entry=p.get("entry"),
+            amt=(float(A[i, j]) if np.isfinite(A[i, j]) else None),
+            vma5=(float(vma5[i, j]) if np.isfinite(vma5[i, j]) else None),
+            sec_ret=_sec_ret, sec_weak=_sec_weak, sec_dump=_sec_dump,
+            market_ok=market_ok, market_close=market_close, market_ma7=market_ma7,
+            sent_score=_sent_lag,
+        )
+        _res = decide(_st)
+        rec["reasons"] = _res["reasons"]
+        rec["rule"] = _res["rule"]
+        rec["action"] = "sell" if _res["action"] == "sell" else "hold"
         out_pos.append(rec)
 
     return {

@@ -64,37 +64,50 @@ def build_nav(trades: list[dict], mkt: dict) -> dict:
         v = q.get("close")
         return float(v) if v else None
 
-    # 每个交易日归属：是否有持仓、当日用哪个价格结算
-    by_day: dict[str, list[tuple]] = {}
+    # 每个交易日归属：MAX_POS=1 时，一天内最多「卖 A + 买 B」各一笔。
+    # ★ 2026-12-05：旧实现把当天所有持仓（含卖出那笔与买入那笔）的收益做**算术平均**，
+    #   在「同日换仓」时把两笔收益混在一起（实测累计多算 32pp）。现按日内时序链式相乘：
+    #   开盘卖 A（吃隔夜跳空）→ 开盘买 B（吃 A 开盘到 B 收盘）。
+    ent, ext, hold = {}, {}, {}
     for (din, dout, code, pin, pout) in rows:
-        # 入场日 → 出场日之间的每个交易日都算持仓
+        if din == dout:
+            ent.setdefault(din, (code, pin, pout, din, dout))
+            continue
+        ent.setdefault(din, (code, pin, pout, din, dout))
+        ext.setdefault(dout, (code, pin, pout, din, dout))
         for d in all_days:
-            if din <= d <= dout:
-                by_day.setdefault(d, []).append((code, pin, pout, din, dout))
+            if din < d < dout:
+                hold.setdefault(d, (code, pin, pout, din, dout))
 
     rets, prev_close = [], {}
     for d in all_days:
-        held = by_day.get(d) or []
-        if not held:
-            rets.append(0.0)
-            continue
-        # max_pos=1：正常只有一笔；若有多笔（max_pos>1）按等权近似
-        rs = []
-        for (code, pin, pout, din, dout) in held:
-            c = close_of(d, code)
-            if d == din:
-                # 入场日：开盘买入 → 收盘估值
-                rs.append((c / pin - 1) if c else 0.0)
-            elif d == dout:
-                # 出场日：按卖出价结算（回测口径：触发日收盘）
-                pc = prev_close.get(code) or pin
-                rs.append(pout / pc - 1 if pc else 0.0)
-            else:
-                pc = prev_close.get(code)
-                rs.append((c / pc - 1) if (c and pc) else 0.0)
-            if c:
-                prev_close[code] = c
-        rets.append(float(np.mean(rs)) if rs else 0.0)
+        e = ent.get(d)
+        x = ext.get(d)
+        h = hold.get(d)
+        r = 0.0
+        if e and x and (e[0] != x[0] or e[3] != x[3]):
+            c_new = close_of(d, e[0])
+            pa = prev_close.get(x[0]) or x[1]
+            leg1 = (x[2] / pa) if pa else 1.0          # 开盘卖：隔夜跳空
+            leg2 = (c_new / e[1]) if c_new else 1.0    # 开盘买：到收盘
+            r = leg1 * leg2 - 1
+            if c_new:
+                prev_close[e[0]] = c_new
+        elif e:
+            c_new = close_of(d, e[0])
+            r = (c_new / e[1] - 1) if c_new else 0.0
+            if c_new:
+                prev_close[e[0]] = c_new
+        elif x:
+            pa = prev_close.get(x[0]) or x[1]
+            r = (x[2] / pa - 1) if pa else 0.0
+        elif h:
+            c_new = close_of(d, h[0])
+            pc = prev_close.get(h[0])
+            r = (c_new / pc - 1) if (c_new and pc) else 0.0
+            if c_new:
+                prev_close[h[0]] = c_new
+        rets.append(float(r))
 
     nav = np.cumprod(1 + np.array(rets))
     peak = np.maximum.accumulate(nav)
