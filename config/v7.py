@@ -244,7 +244,7 @@ MIN_REL5 = -99.0        # 个股相对行业 ETF 的 5 日超额下限（-99=不
 #   < SENT_BUY_MIN 不买（弱势日不开新仓）；> SENT_HOLD_MAX 不卖（强势日不因卖点下车）
 #   情绪分由 scripts/sentiment_daily.py 计算（PIT，回测与实盘同源 data/sentiment/series.pkl）
 SENT_BUY_MIN = 35
-SENT_HOLD_MAX = 85
+SENT_HOLD_MAX = 80
 TAIL30_MAX = 0.5          # 信号日尾盘30分钟涨幅上限（%），超过则不买（2026-12-03 分钟检验：+216pp）
 SECOND_ENTRY_DAYS = 0    # 2026-12-03 回退：二次上车证据不足（尾部依赖），关闭；改回 10 即重新启用   # 二次上车：突破后 N 日内回踩MA7不破且再放量（2026-12-03 采纳 A 方案）
 MAX_POS = 1          # 同时持有上限（用户 2026-12-01 定：只做最强，1 仓）
