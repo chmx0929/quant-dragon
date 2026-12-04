@@ -1168,6 +1168,15 @@
       · 策略说明 ⚠ 两处过时：**状态行仍写 2026-12-03**、**回测行缺笔数**；
     - 已修：状态行改 2026-12-04 并补「买入不看大盘」；回测行补「86 笔 / 胜率 60.5% / 回撤 13.12%」。
 
+138. **20:00 定时任务改为「先无条件拉数据」+ 修阈值文案（2026-12-04）**
+    - 用户指出：任务本应先拉最新数据。核对原 prompt：第 2 步只做 `check_freshness` 校验，
+      仅当退出码 3 才补拉 ⇒ **顺序反了**（校验依赖数据已拉）；
+    - 实测复现：19:45 跑 refresh_market_daily 后，日线已 20261204，但**行业ETF/概念/市值仍是 20261203**，
+      `check_freshness` 报 FAIL；补跑三个 fetch 后才 `[OK] 四类数据均已就绪`；
+    - 已改 prompt：第 2 步**无条件先跑** refresh_market_daily / fetch_industry_etf / fetch_ths_concepts /
+      fetch_alt_basic / backfill_limit_list / backfill_adj_factor，**再** check_freshness（带重试）；
+    - 同时修 2.5 步过时阈值文案「>80 暂缓卖出」→ **>85**（config 早已是 85）。
+
 ## 18. 策略冻结期`、允许/不允许、已知局限标题、
       第 27 条、n_closed=0）；selftest 由 1222 → **1217 项**，全部通过；
     - `SAMPLE_TARGET` / `sample_progress()` 仍在 `daily_guard.py` 中保留（用于统计已平仓样本进度），
