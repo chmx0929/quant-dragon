@@ -45,6 +45,15 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001
             print(f"[warn] 概念监控读取失败：{exc}", file=sys.stderr)
             cw = []
+    _sent = ""
+    try:
+        _sp = ROOT / "reports" / "sentiment_intraday.json"
+        if _sp.exists():
+            _sj = json.loads(_sp.read_text(encoding="utf-8"))
+            _sent = f'{_sj.get("score")}（{("盘中" if _sj.get("session") == "盘中" else "收盘后")}）'
+    except Exception as exc:  # noqa: BLE001
+        print(f"[warn] 情绪分读取失败：{exc}", file=sys.stderr)
+        _sent = ""
     rows = sec.get("rows") or []
     top = rows[:3]
     bot = rows[-1:] if rows else []
@@ -58,25 +67,26 @@ def main() -> int:
            vol.get("today_amt_yi"), vol.get("projected_amt_yi"),
            vol.get("ratio_vs_avg20"), vol.get("verdict", ""),
            "; ".join(fcon(r) for r in cw[:3]),
-           "; ".join(fcon(r) for r in cw[-2:])]
+           "; ".join(fcon(r) for r in cw[-2:]),
+           _sent]
     header = ["时间", "最强3行业", "最弱1行业", "累计成交额(亿)", "折算全天(亿)", "vs20日均量", "判定",
-              "最强3概念(5日)", "最弱2概念(5日)"]
+              "最强3概念(5日)", "最弱2概念(5日)", "情绪分"]
     url = "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/values"
     old = []
     try:
-        v = api("GET", url + "/" + sid + "!A1:I200", tok)
+        v = api("GET", url + "/" + sid + "!A1:J200", tok)
         old = (((v.get("data") or {}).get("valueRange") or {}).get("values")) or []
     except Exception:  # noqa: BLE001
         old = []
-    body = [r for r in old[1:] if r and any(str(x).strip() for x in r)]
+    body = [r for r in old[1:] if r and any(c not in (None, "", "None") for c in r)]
     # ★ 每个交易日清零：表里已有行都不是今天的 → 全部丢弃，从今天第一条开始记
     if body and not str(body[0][0]).startswith(today_md):
         body = []
     # 同一秒重复执行才去重；不同时间点一律追加（最新在上）
     body = [r for r in body if str(r[0]).strip() != row[0]]
     body = [row] + body[:199]
-    api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:I200", "values": [[""] * 9 for _ in range(200)]}})
-    r = api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:I{len(body)+1}", "values": [header] + body}})
+    api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:J200", "values": [[""] * 10 for _ in range(200)]}})
+    r = api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:J{len(body)+1}", "values": [header] + body}})
     print(f"{TAB}: {'ok' if r.get('code') == 0 else '失败'}（{len(body)} 行）", file=sys.stderr)
     return 0
 

@@ -241,7 +241,7 @@
 | `screen_v7.py` | 本地 v7 选股（供 DSH 「量化看盘」插件调用）。 | doc<br><sub>—</sub> | — |  |
 | `sector_hourly.py` | 盘中每小时（10:30/11:30/13:30/14:30）：扫描 50 个行业 ETF 的实时强弱。 | code、doc<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl4.py、archive/cleanup_20261203/artifacts_tmp/_cl5.py</sub> | — |  |
 | `sentiment_daily.py` | 每日市场情绪温度分（PIT，无前视）。生产与回测**同一份口径/同一份数据**。 | code、doc<br><sub>scripts/feishu_v7_record.py</sub> | — |  |
-| `sentiment_intraday.py` | 盘中实时情绪温度分（用腾讯快照算，供 30 分钟扫描 / 盘中卖点使用）。 | code<br><sub>scripts/check_sell_v7.py、scripts/sector_hourly.py</sub> | — |  |
+| `sentiment_intraday.py` | 盘中实时情绪温度分（用腾讯快照算，供 30 分钟扫描 / 盘中卖点使用）。 | code<br><sub>scripts/check_sell_v7.py、scripts/feishu_intraday_sync.py</sub> | — |  |
 | `settle_pick.py` | 把 `engine.pick` 的推荐结算进**独立台账**（与 playbook 台账分开）。 | code<br><sub>scripts/daily_panorama.py</sub> | — |  |
 | `shape_scan_domain.py` | 在**可成交域内**系统扫描 K 线/量价形态，IS/OOS 双窗口筛选。 | doc<br><sub>—</sub> | — |  |
 | `short_optimize.py` | 短打优化实验：题材强度/新鲜度/个股短线形态 + 出场规则（开盘价买入）。 | code、doc<br><sub>research/institutional/institutional_model.py、scripts/excess_model.py</sub> | — |  |

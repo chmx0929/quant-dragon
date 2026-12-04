@@ -964,6 +964,12 @@
     - 全文与 `config/v7.py` 对齐：PCT_B=6 / VOL_B=1.2 / MIN_SEC_RET5=3 / TAIL30_MAX=0.5 /
       SENT_BUY_MIN=35 / SENT_HOLD_MAX=85 / RANK=insec / MAX_POS=1 / 无止损。
 
+120. **「盘中监控」新增情绪分列（2026-12-04）**
+    - `feishu_intraday_sync.py`：新增第 10 列「情绪分」（读 `reports/sentiment_intraday.json`，
+      标注盘中/收盘后），范围 I→J；
+    - 顺手修：读旧行时 `None` 被当作有效值导致写成 200 行空行（过滤条件改为排除 None/"None"）；
+    - 历史行该列为空属正常（当时代码尚无此列）。
+
 ## 18. 策略冻结期`、允许/不允许、已知局限标题、
       第 27 条、n_closed=0）；selftest 由 1222 → **1217 项**，全部通过；
     - `SAMPLE_TARGET` / `sample_progress()` 仍在 `daily_guard.py` 中保留（用于统计已平仓样本进度），
