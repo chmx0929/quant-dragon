@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""把选股漏斗写入飞书「选股漏斗」页签（最新基准日在上）。"""
+"""把选股漏斗写入飞书「选股漏斗」页签（最新基准日在上）。
+
+列：基准日 | 层级 | 剩余 | 剩余个股（剩余 ≤ 9 只时列出，附所属板块）
+
+★ 2026-12-05 按用户要求改版：**不再列出「本层剔除了什么」**（不关心），
+  改为在「剩余只剩个位数」的层级列出**剩余个股明细 + 板块**，便于直接看是谁走到最后。
+"""
 from __future__ import annotations
-import json, sys, urllib.request
+import json, pickle, sys, urllib.request
 from pathlib import Path
 
 ROOT = Path(r"E:/quant-dragon")
@@ -10,6 +16,8 @@ sys.path.insert(0, str(ROOT))
 from scripts.feishu_track_sheet import tenant_token  # noqa: E402
 
 TAB = "选股漏斗"
+SHOW_WHEN_LEFT_LE = 9      # 剩余 ≤ 9 只时列出明细
+COLS = ["基准日", "层级", "剩余", "剩余个股（≤9 只时列出，含板块）"]
 
 
 def api(method, url, tok, body=None):
@@ -23,6 +31,24 @@ def api(method, url, tok, body=None):
 
 def _s(v):
     return "" if v is None else v
+
+
+def _sector_map() -> dict:
+    try:
+        return pickle.loads((ROOT / "research" / "selection_lab" / "industry_map.pkl").read_bytes())
+    except Exception as exc:  # noqa: BLE001
+        print(f"[warn] 行业表读取失败，板块列将为空：{exc}", file=sys.stderr)
+        return {}
+
+
+def _fmt(codes: list[str], sectors: dict) -> str:
+    """'名称(000001.SZ)' -> '名称(000001.SZ)·银行'"""
+    out = []
+    for c in codes:
+        code = c.split("(")[-1].rstrip(")") if "(" in c else c
+        sec = sectors.get(code) or sectors.get(code + "") or ""
+        out.append(f"{c}·{sec}" if sec else c)
+    return "；".join(out)
 
 
 def main() -> int:
@@ -45,21 +71,28 @@ def main() -> int:
         return 2
     d = json.loads(fp.read_text(encoding="utf-8"))
     layers = d.get("layers") or []
-    rows = [["基准日", "层级", "剩余", "本层剔除", "剩余个股（个位数时列出）"]]
-    _c0 = ("；".join((layers[0].get("codes") or [])[:10])
-           if layers and (layers[0].get("cut") or 0) <= 10 else "")
-    rows.append([_s(d.get("date", "")), "① 主板非ST", _s(layers[0]["left"]) if layers else "", "—", _s(_c0)])
-    for L in layers[1:]:
-        _left = L.get("left") or 0
-        _cut = L.get("cut")
-        _cs = L.get("codes") or []
-        rows.append([str(d.get("date", "")), str(L.get("name", "")), str(_left),
-                     "" if _cut is None else str(_cut),
-                     "；".join(_cs[:10]) if (_cut or 0) <= 10 else ""])
+    sectors = _sector_map()
+    date = str(d.get("date", ""))
+    ncol = len(COLS)
+    rows = [COLS]
+    prev_name = ""
+    for L in layers:
+        left = L.get("left") or 0
+        name = str(L.get("name", ""))
+        cells = ""
+        if 0 < left <= SHOW_WHEN_LEFT_LE:
+            cells = _fmt((L.get("codes") or [])[:left], sectors)
+        rows.append([date if name != prev_name else "", name, str(left), cells])
+        prev_name = name
+    # 末行：最终存活（始终列出，没有就写 0 只）
+    surv = d.get("survivors") or []
+    rows.append(["", "★ 最终存活（候选）", str(len(surv)),
+                 (_fmt(surv, sectors) if surv else "0 只（今日无候选）")])
     url = "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/values"
-    api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:E200", "values": [[""] * 5 for _ in range(200)]}})
-    r = api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:E{len(rows)}", "values": rows}})
-    print(f"{TAB}: {'ok' if r.get('code') == 0 else '失败'}（{len(rows)-1} 行，基准日 {d.get('date')}）", file=sys.stderr)
+    api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:D200",
+                                        "values": [[""] * ncol for _ in range(200)]}})
+    r = api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:D{len(rows)}", "values": rows}})
+    print(f"{TAB}: {'ok' if r.get('code') == 0 else '失败'}（{len(rows)-1} 行，基准日 {date}）", file=sys.stderr)
     return 0
 
 
