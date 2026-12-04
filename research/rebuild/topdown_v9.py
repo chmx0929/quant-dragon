@@ -143,6 +143,8 @@ def main() -> int:
     ap.add_argument("--top-sector", type=int, default=V7.TOP_SECTOR, help="只做最强的 N 个行业（0=不限）")
     ap.add_argument("--sector-rank", default=V7.SECTOR_RANK, choices=("trend", "ret1", "ret5"))
     ap.add_argument("--min-sec-ret5", type=float, default=V7.MIN_SEC_RET5, help="行业近5日涨幅下限（%%）")
+    ap.add_argument("--strong-gate", default="off", choices=("off", "ma7", "ret5"),
+                    help="近期强势指数(883409.TI)闸门：ma7=站上MA7 / ret5=5日涨幅>0 / off=关闭")
     ap.add_argument("--min-c5max", type=float, default=-99, help="要求所属概念中最强概念的 5 日涨幅 ≥ 该值（%%）")
     ap.add_argument("--min-resonance", type=int, default=0, help="要求所属概念中至少 N 个 5 日上涨（0=不设）")
     ap.add_argument("--min-share-chg", type=float, default=-99.0, help="行业ETF份额5日变化率下限（%%），-99=不设")
@@ -363,6 +365,28 @@ def main() -> int:
         if s:
             sectors[s].append(c)
     day_i = {d: i for i, d in enumerate(days)}
+    # ★ 2026-12-04：THS「近期强势」指数 883409.TI（仅 2023-06-20 起有数据）
+    _strong = {}
+    try:
+        _sp = ROOT / "data" / "ths" / "strong_index.pkl"
+        if _sp.exists():
+            _strong = pickle.loads(_sp.read_bytes())
+    except Exception:  # noqa: BLE001
+        _strong = {}
+    _strong_days = sorted(_strong)
+    _strong_close = [float(_strong[k]["close"]) for k in _strong_days]
+    _strong_ma7 = {}
+    for _ii, _dd in enumerate(_strong_days):
+        if _ii >= 7:
+            _strong_ma7[_dd] = float(np.mean(_strong_close[_ii-7:_ii]))
+    _strong_ok = {}
+    for _ii, _dd in enumerate(_strong_days):
+        if a.strong_gate == "ma7":
+            _strong_ok[_dd] = (_dd in _strong_ma7 and _strong_close[_ii] > _strong_ma7[_dd])
+        elif a.strong_gate == "ret5":
+            _strong_ok[_dd] = (_ii >= 5 and _strong_close[_ii] > _strong_close[_ii-5])
+    if a.strong_gate != "off" and not _strong_ok:
+        raise SystemExit("[错误] 近期强势指数数据缺失，请先拉 data/ths/strong_index.pkl")
     sec_ret = {}; sec_above = {}; sec_updown = {}
     sec_amt = {}; sec_bull = {}; sec_bear = {}; sec_trend = {}
     sec_vol_ratio = {}; sec_share_chg5 = {}
@@ -881,6 +905,8 @@ def main() -> int:
                 _c5max = max((float(concept_ret5[nm][i]) for nm in _cls
                               if nm in concept_ret5 and np.isfinite(concept_ret5[nm][i])),
                              default=np.nan)
+                if a.strong_gate != "off" and _strong_ok.get(str(d)) is False:
+                    continue
                 if a.min_c5max > -99:
                     _c5pct = _c5max * 100.0 if np.isfinite(_c5max) else np.nan
                     if not (np.isfinite(_c5pct) and _c5pct >= a.min_c5max):
