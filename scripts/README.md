@@ -88,7 +88,7 @@
 | `pick_table.py` | 个股推荐总表（唯一展示口径）——把「舆情推导 + 梯队信息 + 四条硬条件」压进同一张 Markdown 表。 | auto、code<br><sub>8c7c5b5e、e4f5a7e4、f0d20b40</sub> | data/live/ | ✓ |
 | `pit_theme_tags.py` | 回补历史「每日活跃题材 → 成分股」PIT 面板（kpl_list.theme，按月切分）。 | live、code、doc<br><sub>quant/theme_pit.py</sub> | — | ✓ |
 | `preopen_guard.py` | 盘前自愈检查（2026-11-03，对冲客户端调度抖动）。 | auto<br><sub>7466e09a</sub> | — |  |
-| `quant_v7.py` | v7 自上而下选股 · 每日运营入口（唯一）。 | auto、code、doc<br><sub>418eaa57</sub> | — | ✓ |
+| `quant_v7.py` | v7 自上而下选股 · 每日运营入口（唯一）。 | auto、code、doc<br><sub>418eaa57、f0d20b40</sub> | — | ✓ |
 | `selftest.py` | 回归自检 —— 全项目单元级 + 行为级断言，不联网。 | auto、live、code、doc<br><sub>e4f5a7e4、datahub/freeze.py</sub> | data/backtest、data/levels、data/live、data/news/backfill/ | ✓ |
 | `settle_playbook.py` | 实盘结算闭环（P1-D，2026-10-01）—— 把「建议」变成「可检验的记录」。 | <b>强制</b>：每日流水线：实盘结算闭环（每日推进 pending→closed）<br><sub>scripts/build_expert_advice_r5_report.py、scripts/build_sample_report.py</sub> | — | ✓ |
 | `smoke.py` | 端到端冒烟测试（P1-F，2026-10-01）—— 补上「单元级自检」抓不到的跨模块缺陷。 | <b>强制</b>：每日流水线：端到端冒烟（自动化记录：`smoke 33/33`）<br><sub>e4f5a7e4</sub> | — | ✓ |
