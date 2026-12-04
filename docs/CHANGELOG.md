@@ -1130,6 +1130,20 @@
     - README（含 §一/§二/§十一/执行差异表）/STATUS/V7_STRATEGY/PLAYBOOK/飞书全部改为新基准；
       `docs/BACKTEST_DETAIL.md` 从 `base_entryoff.json` 重新生成。
 
+134. **全项目复测 + 文档去旧（2026-12-04）**
+    - 复测：编译通过、selftest **1217/1217**、pytest 全绿、脚本索引一致；
+      **回测确定性**：用 `config.as_command()` 连跑两次，86 笔逐笔完全一致，且与 `base_entryoff.json` 相同；
+    - 实盘脚本冒烟 8 个全部 rc=0（sentiment_daily/intraday、pick_v7、check_sell_v7、funnel_v7、
+      market_volume、feishu_v7_record、export_backtest_detail）；
+    - **文档去旧**（旧口径 78 笔/+1400.51%/14.59%/55.1%、84 笔/+1226.85%、1445.64% 等一律清理或标注为历史）：
+      · STATUS：首行、回测基准行、大盘闸门整段（17 行旧记录压缩为 7 行现行对照）；
+      · V7_PLAYBOOK：大盘行为「买入不看 / 卖出破MA7全清」两行，回测数字更新；
+      · V7_STRATEGY：§1 口径行、基准行、历史实验段落标注；
+      · `config/v7.py`：3 处过时注释（基线数字/情绪闸门数字）更新；
+      · 飞书「策略说明」：大盘闸门行、情绪闸门行、尾盘过滤行；
+      · README：删除与「毛收益/成本」说明重复的第 7 条已知局限，执行差异表去掉旧口径数字；
+    - 未改动：`CHANGELOG` 历史条目（审计留痕，不改写）。
+
 ## 18. 策略冻结期`、允许/不允许、已知局限标题、
       第 27 条、n_closed=0）；selftest 由 1222 → **1217 项**，全部通过；
     - `SAMPLE_TARGET` / `sample_progress()` 仍在 `daily_guard.py` 中保留（用于统计已平仓样本进度），
