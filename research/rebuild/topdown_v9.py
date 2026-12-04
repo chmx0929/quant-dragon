@@ -160,6 +160,8 @@ def main() -> int:
     ap.add_argument("--trail-give", type=float, default=0.0, help="从持仓期最高收盘回撤该百分比即卖（0=关闭）")
     ap.add_argument("--sent-min", type=float, default=-1, help="买入：情绪分下限（-1=关闭）")
     ap.add_argument("--sent-max", type=float, default=101, help="买入：情绪分上限（101=关闭）")
+    ap.add_argument("--no-sec-weak", type=int, default=0, help="1=去掉「板块连弱2日」子规则（保留放量跌/大跌）")
+    ap.add_argument("--no-sector-exit", type=int, default=0, help="1=去掉板块卖点（只看个股与大盘）")
     ap.add_argument("--sent-lag", type=int, default=1, help="卖出用滞后几天的情绪分（0=当日收盘分，1=前一日；避免前视）")
     ap.add_argument("--sent-hold", type=float, default=-1, help="情绪高于此值时**不卖**（抑制卖点，-1=关闭）")
     ap.add_argument("--sent-exit", type=float, default=-1, help="卖出：情绪分低于此值则全部清仓（-1=关闭）")
@@ -674,6 +676,11 @@ def main() -> int:
             _sd = days[i - a.sent_lag] if i - a.sent_lag >= 0 else d
             if a.sent_hold >= 0 and _SENT.get(_sd) is not None and _SENT[_sd] > a.sent_hold:
                 bad_stock = False
+                bad_sec = False
+            if a.no_sec_weak and (s in sec_weak):
+                bad_sec = ((s in sec_dump and bool(sec_dump[s][i]))
+                           or (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i] < -2.5))
+            if a.no_sector_exit:
                 bad_sec = False
             if bad_stock or bad_sec:
                 px = C[i, j] if np.isfinite(C[i, j]) else p["entry"]
