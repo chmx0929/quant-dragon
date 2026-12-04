@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **268** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **151** / C 疑似孤儿 **92**。
+**统计**：共 **269** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **151** / C 疑似孤儿 **93**。
 
 ## 已知局限（必须如实写）
 
@@ -254,7 +254,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（92 个）
+## C 档 · 疑似孤儿（93 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -286,6 +286,7 @@
 | `cont_rate.py` | 次日续板率探针（**只读**）—— R9 全会唯一「有统计功效」的外生状态变量。 | —<br><sub>—</sub> | — |  |
 | `dl_nextday.py` | 次日选股模型（滚动训练 + 每日 top1 + 次日回填）—— 支撑「每 24 小时一版最优」。 | —<br><sub>—</sub> | — |  |
 | `ensemble_stability.py` | Ridge+HGB 双模型集成的种子稳健性检验。 | —<br><sub>—</sub> | — |  |
+| `export_backtest_detail.py` | 生成回测逐笔明细 docs/BACKTEST_DETAIL.md（数据源 sent4_lag1.json）。 | —<br><sub>—</sub> | — |  |
 | `export_quantbox_preopen.py` | Pre-open refresh for QuantBox: run at ~21:00 on a trading day. | —<br><sub>—</sub> | — |  |
 | `factor_incremental.py` | 晋级前的组合层增量检验：base(13) vs base+新因子，同一套三折/撮合/持仓规则。 | —<br><sub>—</sub> | — |  |
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |

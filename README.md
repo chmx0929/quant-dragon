@@ -163,6 +163,7 @@ python scripts/gen_scripts_index.py --check   # 脚本索引一致性
 - [docs/V7_STRATEGY.md](docs/V7_STRATEGY.md) — 策略与实证结论（含已否证方向）
 - [docs/V7_PLAYBOOK.md](docs/V7_PLAYBOOK.md) — 实盘操作手册
 - [docs/STATUS.md](docs/STATUS.md) — 系统当前状态
+- [docs/BACKTEST_DETAIL.md](docs/BACKTEST_DETAIL.md) — **回测逐笔明细**（买入/卖出/持仓天数/卖出触发条件，脚本生成）
 - [docs/CHANGELOG.md](docs/CHANGELOG.md) — 全部变更与实验记录
 - [docs/INDEX.md](docs/INDEX.md) — 文档索引
 
