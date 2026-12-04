@@ -1177,6 +1177,16 @@
       fetch_alt_basic / backfill_limit_list / backfill_adj_factor，**再** check_freshness（带重试）；
     - 同时修 2.5 步过时阈值文案「>80 暂缓卖出」→ **>85**（config 早已是 85）。
 
+139. **修「炸板池未更新导致情绪分虚高」+ 任务补拉 Z/D（2026-12-04）**
+    - 20:00 跑出情绪分 31（涨停37、**炸板0**、封板率100%）→ 异常；核查发现 `limit_list_z.pkl` 与
+      `limit_list_d.pkl` 只到 20261203，而 `backfill_limit_list.py` **只更新 U 池**；
+    - 影响：炸板缺失被当成 0 ⇒ 封板率 100% ⇒ 情绪分**虚高约 12 分**（31 → 真实 **19**）；
+      今天恰好两者都 <35 结论不变，但若落在 35 附近会**误判开仓**；
+    - 修 1：20:00 任务补两条 `backfill_limit_z.py` / `backfill_extra.py --only d`；
+    - 修 2：`sentiment_daily.py` 增加缺池告警（`warn` 字段 + stderr 提示「炸板缺失会被当成 0，封板率虚高」），
+      并把 `warn` 写进 `reports/sentiment.json`；
+    - 已补拉 Z/D 至 1192 天并重建情绪序列；今日（12-04）重算 = **19 分**（涨停37/炸板27/封板率58%）。
+
 ## 18. 策略冻结期`、允许/不允许、已知局限标题、
       第 27 条、n_closed=0）；selftest 由 1222 → **1217 项**，全部通过；
     - `SAMPLE_TARGET` / `sample_progress()` 仍在 `daily_guard.py` 中保留（用于统计已平仓样本进度），

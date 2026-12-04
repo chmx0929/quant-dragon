@@ -46,6 +46,11 @@ def score_of(up: int, down: int, limit_up: int, broken: int, max_board: int):
 
 
 def compute(d: str, mkt: dict, limits: dict, brokens: dict | None = None) -> dict:
+    _warn = []
+    if d not in (limits or {}):
+        _warn.append("涨停池缺失")
+    if brokens is not None and d not in brokens:
+        _warn.append("炸板池缺失")
     row = mkt.get(d) or {}
     up = sum(1 for v in row.values() if float(v.get("pct_chg") or 0) > 0)
     down = sum(1 for v in row.values() if float(v.get("pct_chg") or 0) < 0)
@@ -55,7 +60,7 @@ def compute(d: str, mkt: dict, limits: dict, brokens: dict | None = None) -> dic
     broken = len((brokens or {}).get(d, []) or [])
     max_board = max((int(x.get("limit_times") or 1) for x in lim), default=0)
     score, comp = score_of(up, down, limit_up, broken, max_board)
-    return {"date": d, "score": score, "up": up, "down": down, "limitUp": limit_up,
+    return {"date": d, "score": score, "warn": _warn, "up": up, "down": down, "limitUp": limit_up,
             "broken": broken, "sealRate": round(limit_up / (limit_up + broken), 4) if limit_up + broken else 0,
             "maxBoard": max_board, "components": comp}
 
@@ -85,6 +90,9 @@ def main() -> int:
         OUT.parent.mkdir(parents=True, exist_ok=True)
         OUT.write_text(json.dumps(last, ensure_ascii=False, indent=1), encoding="utf-8")
         if not a.quiet:
+            if last.get("warn"):
+                print(f"[warn] {last['date']} 情绪分数据不全：{'、'.join(last['warn'])}"
+                      f"（炸板缺失会被当成 0，封板率虚高；请先补 backfill_limit_z.py）", file=sys.stderr)
             print(f"情绪温度分 {last['date']} = **{last['score']}**（涨{last['up']}/跌{last['down']}，"
                   f"涨停{last['limitUp']}，炸板{last['broken']}，封板率{last['sealRate']:.0%}，最高{last['maxBoard']}板）")
     if a.all:
