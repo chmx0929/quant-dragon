@@ -656,10 +656,23 @@ def main() -> int:
             _SENT_SERIES = pickle.loads(_sp.read_bytes())
     except Exception:
         _SENT_SERIES = {}
-    _sent = _SENT_SERIES.get(str(d))
+    # ★ 2026-12-04 修：原来写 str(d)，d 是循环残留变量（可能不是信号日）→ 必须用 target
+    _sent = _SENT_SERIES.get(str(target))
+    if _sent is None:
+        # ★ 2026-12-04：当日分还没生成（盘中快照/当日 20:00 前）→ 用盘中实时分兜底，
+        #   否则盘中快照选股会绕过情绪闸门（sentiment_intraday.json 由 30 分钟扫描写）
+        try:
+            _ij = json.loads((ROOT / "reports" / "sentiment_intraday.json").read_text(encoding="utf-8"))
+            if str(_ij.get("date")) == str(target):
+                _sent = int(_ij.get("score"))
+        except Exception as _e:  # noqa: BLE001
+            print(f"[warn] 盘中情绪兜底读取失败：{_e}", file=sys.stderr)
+    _sent_blocked = False
     if _sent is not None and _sent < int(getattr(V7, "SENT_BUY_MIN", 0)):
         cands = []
-        market_gate = f"情绪{_sent}<{V7.SENT_BUY_MIN}，不开新仓"
+        _sent_blocked = True
+        # ★ 2026-12-04 修：情绪闸门结果单独输出（原先只写局部变量，产物里看不到）
+        print(f"[情绪闸门] 温度分 {_sent} < {V7.SENT_BUY_MIN} ⇒ 今日不开新仓", file=sys.stderr)
 
     # ★ 2026-12-03：尾盘30分钟过滤（信号日 14:30→15:00 涨幅 > TAIL30_MAX 则不买）
     #   依据：90 笔分钟检验 corr=-0.213；剔除 >0.5% 后 74 笔/+934.5%（基准 +718.9%），
@@ -669,13 +682,13 @@ def main() -> int:
         _tc = pickle.loads(_tc_path.read_bytes()) if _tc_path.exists() else {}
         _kept = []
         for _c in cands:
-            _k = f"{d}_{_c['code']}"
+            _k = f"{target}_{_c['code']}"
             _v = _tc.get(_k)
             if _v is None and getattr(a, "tail30_online", 1):
                 # 2026-12-03：缓存缺失时现场抓（信号日 14:30→15:00），抓到即写缓存
                 try:
                     from scripts.fetch_tail30 import fetch_one as _f30
-                    _v = _f30(d, _c["code"])
+                    _v = _f30(target, _c["code"])
                     if _v is not None:
                         _tc[_k] = _v
                         _tc_path.parent.mkdir(parents=True, exist_ok=True)
@@ -826,6 +839,7 @@ def main() -> int:
                   f"未评估 {n_c - _n_acct} 只；已写 {a.funnel_out}", file=sys.stderr)
 
     res = {"date": target, "market": market_state,
+           "sent_score": _sent, "sent_blocked": bool(_sent_blocked),
            "market_gate": _mkt_gate,
            "market_gates": _mkt_gates,
            "market_pass": bool(_mkt_pass),

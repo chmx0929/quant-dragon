@@ -83,6 +83,17 @@ def main() -> int:
             print(_l)
     except Exception as _e:  # noqa: BLE001
         print(f"[warn] 概念监控失败：{_e}", file=sys.stderr)
+    # 盘中情绪温度分（实时快照，供卖点闸门用）
+    try:
+        _sr_sent = _sp.run([sys.executable, str(ROOT / "scripts" / "sentiment_intraday.py")],
+                                cwd=ROOT, timeout=180, capture_output=True, text=True,
+                                encoding="utf-8", errors="replace")
+        for _l in (_sr_sent.stdout or "").splitlines():
+            if "情绪" in _l:
+                print(_l)
+    except Exception as _e:  # noqa: BLE001
+        print(f"[warn] 盘中情绪计算失败：{_e}", file=sys.stderr)
+
     try:
         _sp.run([sys.executable, str(ROOT / "scripts" / "feishu_intraday_sync.py")], cwd=ROOT, timeout=120)
     except Exception as _e:  # noqa: BLE001
@@ -93,16 +104,6 @@ def main() -> int:
                 cwd=ROOT, timeout=120)
     except Exception as _e:  # noqa: BLE001
         print(f"[warn] 快照信号写表失败：{_e}", file=sys.stderr)
-    # 盘中情绪温度分（实时快照，供卖点闸门用）
-    try:
-        _sr_sent = _sp.run([sys.executable, str(ROOT / "scripts" / "sentiment_intraday.py")],
-                                cwd=ROOT, timeout=180, capture_output=True, text=True,
-                                encoding="utf-8", errors="replace")
-        for _l in (_sr_sent.stdout or "").splitlines():
-            if "盘中情绪" in _l:
-                print(_l)
-    except Exception as _e:  # noqa: BLE001
-        print(f"[warn] 盘中情绪计算失败：{_e}", file=sys.stderr)
     # 每 30 分钟顺带做一次卖点判定（盘中实时价），触发即提示
     try:
         _sr = _sp.run([sys.executable, str(ROOT / "scripts" / "check_sell_v7.py")],

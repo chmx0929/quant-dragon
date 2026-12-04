@@ -51,24 +51,33 @@ def main() -> int:
     cmd = [sys.executable, str(ROOT / "scripts" / "pick_v7.py"), "--cache", str(TMP), "--end", today]
     ofc = ROOT / "reports" / "pick_v7.json"
     bak = ofc.read_bytes() if ofc.exists() else None
-    r = subprocess.run(cmd, cwd=ROOT, text=True, encoding="utf-8", errors="replace",
-                       capture_output=True)
-    # 快照结果单独存档，绝不覆盖正式信号（09:00 的产物）
     snap_out = ROOT / "reports" / "pick_snapshot.json"
     n = 0
     names = []
-    if ofc.exists():
+    rc = 1
+    try:
+        r = subprocess.run(cmd, cwd=ROOT, text=True, encoding="utf-8", errors="replace",
+                           capture_output=True)
+        rc = r.returncode
+        if ofc.exists():
+            try:
+                d = json.loads(ofc.read_text(encoding="utf-8"))
+                snap_out.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+                n = d.get("n_candidates") or 0
+                names = [f"{c.get('name')}({c.get('code')}) {c.get('type')}" for c in (d.get("candidates") or [])]
+            except Exception as exc:  # noqa: BLE001
+                print(f"[warn] 快照结果读取失败：{exc}", file=sys.stderr)
+    finally:
+        # ★ 2026-12-04 修：无论成功/异常都必须还原正式信号，否则盘中快照会覆盖 09:00/20:00 产物
         try:
-            d = json.loads(ofc.read_text(encoding="utf-8"))
-            snap_out.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
-            n = d.get("n_candidates") or 0
-            names = [f"{c.get('name')}({c.get('code')}) {c.get('type')}" for c in (d.get("candidates") or [])]
+            if bak is not None:
+                ofc.write_bytes(bak)
+            elif ofc.exists():
+                ofc.unlink()
         except Exception as exc:  # noqa: BLE001
-            print(f"[warn] 快照结果读取失败：{exc}", file=sys.stderr)
-    if bak is not None:
-        ofc.write_bytes(bak)
+            print(f"[warn] 正式信号还原失败：{exc}", file=sys.stderr)
     print(f"[快照选股] 基准日 {today} 候选 {n} 只" + ("：" + "、".join(names) if names else ""))
-    return r.returncode
+    return rc
 
 
 if __name__ == "__main__":
