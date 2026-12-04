@@ -59,11 +59,22 @@ def main() -> int:
         y = int(end[:4]) - int(a.years)
         start = f"{y}{end[4:]}"
     if a.universe == "all":
-        _mkt = pickle.loads(sorted((ROOT / "data" / "backtest" / "cache").glob("marketx_20220104_*.pkl"))[-1].read_bytes())
-        _set = set()
-        for _d, _row in _mkt.items():
-            _set.update(_row.keys())
-        codes = sorted(_set)
+        # ★ 2026-12-04 优化：原来每次都要 unpickle 690MB 的 marketx 求全市场并集（单进程占 4GB+），
+        #   3 分片并发时把系统内存打爆（WinError 1450）。改为缓存代码清单（<1MB）。
+        _uc = ROOT / "data" / "minute" / "_universe_all.json"
+        if _uc.exists():
+            import json as _js2
+            codes = _js2.loads(_uc.read_text(encoding="utf-8"))
+        else:
+            _mkt = pickle.loads(sorted((ROOT / "data" / "backtest" / "cache").glob("marketx_20220104_*.pkl"))[-1].read_bytes())
+            _set = set()
+            for _d, _row in _mkt.items():
+                _set.update(_row.keys())
+            codes = sorted(_set)
+            _uc.parent.mkdir(parents=True, exist_ok=True)
+            import json as _js2
+            _uc.write_text(_js2.dumps(codes), encoding="utf-8")
+            del _mkt
     else:
         codes = universe()
     if "/" in a.shard:
@@ -81,7 +92,11 @@ def main() -> int:
     ok = fail = skip = 0
     for n, code in enumerate(codes, 1):
         fp = OUT / f"{code.replace('.', '_')}.parquet"
-        if fp.exists() and fp.stat().st_size > 2_500_000:   # 已有多年数据即跳过（1191 天约 5MB）
+        # ★ 2026-12-04 修：原判定只看文件体积（>2.5MB），而退市/长期停牌股即使拉满全区间也只有 0.3~2MB
+        #   ⇒ 永远被重复拉取（每只 36 次 API），分批驱动下会原地打转（进度不增、白烧调用）。
+        #   改为「进度表 done_end 已到 end 即跳过」；体积兜底保留。
+        if (prog.get(code) or {}).get("done_end") == end or (
+                fp.exists() and fp.stat().st_size > 2_500_000):
             skip += 1
             continue
         try:

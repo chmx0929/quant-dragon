@@ -6109,6 +6109,42 @@ def _v7_funnel_checks() -> None:
     chk("★v7漏斗 空漏斗也有文案（不静默省略）",
         "本次未生成漏斗产物" in qv7)
 
+    # ---- 2026-12-04 新增（P0-1 / P0-2 回归）-------------------------------
+    # 背景（两次真实翻车，均已实测复现）：
+    #   · `--date 20260525 --tail30-max -99` → 尾盘过滤剔掉候选时调 `_fn("S26")`，
+    #     但 `_LABELS`/`_order` 只到 S25 ⇒ `未知层=['S26']` ⇒ **退码 6**；
+    #   · `--date 20261120`（情绪 27）→ 闸门 `cands = []` 却没记账 ⇒
+    #     `各层合计 5777 ≠ 全库 5778` ⇒ **退码 6**。
+    #   两条都会让整条 run 报错、当日不出信号。判据：源码里出现的所有
+    #   `_fn("Sxx")` 字面量，必须同时登记在 `_LABELS` 与 `_order` 中。
+    import re as _re
+
+    _used = set(_re.findall(r'_fn\(\s*"(S\d+)"', pick))
+    _i_lab = pick.find("_LABELS = {")
+    _i_ord = pick.find("_order = [")
+    _lab_blk = pick[_i_lab:_i_ord] if (_i_lab >= 0 and _i_ord > _i_lab) else ""
+    _ord_blk = pick[_i_ord:_i_ord + 700] if _i_ord >= 0 else ""
+    _in_lab = set(_re.findall(r'"(S\d+)"', _lab_blk))
+    _in_ord = set(_re.findall(r'"(S\d+)"', _ord_blk))
+
+    chk('★v7漏斗 所有 _fn("Sxx") 都已登记在 _LABELS（否则自校验必失败、退码 6）',
+        bool(_used) and _used <= _in_lab,
+        f"已用 {len(_used)} 层；未登记：{sorted(_used - _in_lab)}")
+    chk("★v7漏斗 _LABELS 与 _order 完全一致，且含 S26/S27",
+        _in_lab == _in_ord and {"S26", "S27"} <= _in_lab,
+        f"labels={len(_in_lab)} order={len(_in_ord)} 差集={sorted(_in_lab ^ _in_ord)}")
+    _i27 = pick.find('_fn("S27"')
+    _i_clr = pick.find("cands = []", _i27) if _i27 >= 0 else -1
+    chk("★v7漏斗 情绪闸门必须「先逐票记 S27、再清空 cands」",
+        _i27 >= 0 and _i_clr > _i27,
+        "顺序反了：先清空后记账，自校验必失败")
+
+    # ---- 2026-12-04 新增（P1-1 / P1-2 回归）------------------------------
+    chk("★v7推送 卖点判定失败必须显式报出（不得静默省略整段）",
+        '_exit_status == "failed"' in qv7 and "判定未完成" in qv7)
+    chk("★v7推送 满仓时不得仍标「今日新增」",
+        "_full" in qv7 and "已满仓，不新增" in qv7)
+
     chk("★v7漏斗 当日档案写入漏斗字段（守护任务可程序判定，不靠猜文件名）",
         '"funnel_file": funnel_file' in qv7 and "**_fn_meta" in qv7)
 

@@ -153,3 +153,10 @@
 - 数据口径三者对齐 20261201（daily/etf/concept），`data_dates.aligned=true`；日线缓存 marketx_live.pkl。
 - 产物：`data/live/v7/pick_20261201_0814.json`、`data/live/daily_20261202.json`、`reports/push/daily_20261201.md|json`、`reports/exit_v7.json`、`data/live/paper_v7.json`。
 - exit_v7 有 `Mean of empty slice` RuntimeWarning（MA7/量比窗口含 nan），不影响结论，但值得查持仓上市时长不足时的窗口裁剪。
+
+## 2026-12-04 21:15 执行（基准日 20261204 · 收盘口径）
+- `scripts/quant_v7.py run` exit 0，46.3s；运行日=基准日=20261204（当日收盘后跑，非盘前）。
+- 候选 0 只 → 今日不买。熊市，多头板块 23 个；漏斗 12 层，全库 5778，主因为 **S18「今日上穿 MA7」50 只全被剔除（0.0%）**，末层前存活 50 只，属市场未突破而非参数过严。
+- 持仓为空（`[exit] 持仓为空 → 无卖点`），无卖点、无浮盈。
+- 数据口径 daily/etf/concept 均 20261204，aligned=true；日线当日补 2 天缺口（20261203~20261204，5578 只），marketx_live.pkl 1192 天。
+- 产物：`data/live/v7/pick_20261204_2115.json`、`data/live/daily_20261204.json`、`reports/push/daily_20261204.md|json`、`reports/v7_funnel_20261204.json`；push sent(2/0/0)。本次无 HTML 漏斗页生成（只有 json），故未 present_files。

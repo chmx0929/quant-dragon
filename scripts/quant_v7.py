@@ -359,27 +359,37 @@ def run_exit_check(cache: Path, target: str, log) -> dict | None:
     2026-12-01 之前 v7 只有买入没有卖出：持仓卖点靠人记，回测却假设「一定按
     规则卖出」。这里把回测的 6 条卖点接到实盘，失败不阻断选股（卖出判定失败
     不应该让「今天买什么」也一起丢失），但会显式记录。
+
+    ★ 2026-12-04 修（P1-1）：返回值统一带 `status`，**失败不再与「无持仓」混为一谈**。
+    此前四处 `return None` 语义完全不同（无文件 / 空仓 / 判定出错 / 异常），
+    而 `build_push` 用 `if exit_res:` 一刀切 —— 判定失败时推送**整段消失**，
+    读者会把它读成「今天没有卖点」，这正是本项目最忌讳的「看起来正常，其实没做」。
+      status=ok      判定完成（结构同 exit_v7.judge 输出）
+      status=empty   持仓文件存在但为空
+      status=missing 持仓文件不存在
+      status=failed  判定失败/异常，`error` 给原因
     """
     if not POS_FILE.exists():
         log("[exit] 无持仓文件 → 跳过卖点判定")
-        return None
+        return {"status": "missing"}
     try:
         from scripts.exit_v7 import judge
         pos = (json.loads(POS_FILE.read_text(encoding="utf-8")) or {}).get("positions") or []
         if not pos:
             log("[exit] 持仓为空 → 无卖点")
-            return None
+            return {"status": "empty"}
         res = judge(target, pos, cache)
         if res.get("error"):
             log(f"[exit] ⚠ 判定失败：{res['error']}")
-            return None
+            return {"status": "failed", "error": res["error"]}
         EXIT_OUT.parent.mkdir(parents=True, exist_ok=True)
+        res["status"] = "ok"
         EXIT_OUT.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
         log(f"[exit] 持仓 {len(pos)} 只，触发卖点 {res['n_sell']} 只 → {EXIT_OUT.name}")
         return res
     except Exception as e:  # noqa: BLE001
         log(f"[exit] ⚠ 卖点判定异常（{type(e).__name__}: {e}），不影响选股")
-        return None
+        return {"status": "failed", "error": f"{type(e).__name__}: {e}"}
 
 
 def _pos_desc() -> str:
@@ -454,7 +464,18 @@ def build_push(rec: dict, ctx: dict, run_date: str, max_show: int = 3,
         f"市场状态：**{rec.get('market')}**｜多头板块：{rec.get('sectors_bull')} 个",
     ]
     # ★ 持仓卖点优先展示：先决定「手上的怎么办」，再谈「要不要买新的」
-    if exit_res:
+    # ★ 2026-12-04 修（P1-1）：`if exit_res:` 一刀切会把「判定失败」渲染成「没有卖点」。
+    #   现在按 status 区分：failed 必须显式喊出来；empty/missing 说明台账为空（本身也是隐患）。
+    _exit_status = (exit_res or {}).get("status")
+    if _exit_status == "failed":
+        lines += ["", "## ⚠ 持仓卖点（**判定未完成**）",
+                  f"- **判定失败**：{exit_res.get('error') or '原因未知'}",
+                  "- ⚠ 不要把本节读成「今天没有卖点」：卖点根本没跑成，请手动核对持仓后再决定"]
+    elif _exit_status in ("missing", "empty"):
+        lines += ["", "## ⚠ 持仓卖点",
+                  "- 当前**无持仓记录** → 无卖点（`data/live/v7_positions.json` 为空）",
+                  "- 若实际有持仓但未登记，卖点不会被判定 —— 请先补台账"]
+    elif exit_res:
         lines += ["", "## ⚠ 持仓卖点（与回测同规则）"]
         mk = exit_res.get("market") or {}
         if mk.get("ok") is False:
@@ -473,12 +494,23 @@ def build_push(rec: dict, ctx: dict, run_date: str, max_show: int = 3,
                 lines.append(f"    - {r}")
         if exit_res.get("n_sell"):
             lines.append("- 执行：**次一交易日开盘卖出**（T+1）；卖点不设价格止损，只看规则")
+    # ★ 2026-12-04（P1-2）：先看仓位再谈买。MAX_POS=1 时满仓仍推「今日新增」= 靠人自己想起来不买。
+    _n_hold = len((exit_res or {}).get("positions") or []) if _exit_status == "ok" else 0
+    _full = _n_hold >= int(getattr(V7, "MAX_POS", 1))
     lines += [
         "",
-        f"## ★ 今日新增（按回测口径每日 1 只 · 开盘价买入 · {_pos_desc()}）",
+        (f"## ★ 今日新增（**已满仓，不新增** · 当前持有 {_n_hold}/{V7.MAX_POS}）"
+         if _full else
+         f"## ★ 今日新增（按回测口径每日 1 只 · 开盘价买入 · {_pos_desc()}）"),
     ]
+    if _full:
+        lines += ["", f"**当前已持有 {_n_hold} 只、上限 {V7.MAX_POS} 只 → 今日不新开仓**；"
+                      "下列信号仅供观察（先按卖点处理持仓，再考虑换仓）。"]
     if not top:
-        lines += ["", "**今日无符合条件标的 → 空仓 / 不新增**（0 只是有效信号，不是漏报）。"]
+        if not _full:   # 满仓时不能说「空仓」（手上有票），只报「今日无新增候选」
+            lines += ["", "**今日无符合条件标的 → 空仓 / 不新增**（0 只是有效信号，不是漏报）。"]
+        else:
+            lines += ["", "**今日无新增候选**（0 只是有效信号，不是漏报）。"]
     else:
         for k, c in enumerate(top, 1):
             nm = c.get("name") or ""
@@ -811,7 +843,8 @@ def cmd_push(args) -> int:
     ctx = payload.get("context") or {}
     run_date = payload.get("run_date") or datetime.now().strftime("%Y%m%d")
     # 重推也要带卖点：否则同一天「完整跑」和「补推」两版内容不一致
-    exit_res = None
+    # ★ 2026-12-04：失败不再折成 None（否则推送里整段消失、被读成「无卖点」）
+    exit_res: dict | None = {"status": "missing"}
     try:
         if POS_FILE.exists():
             from scripts.exit_v7 import judge
@@ -820,9 +853,14 @@ def cmd_push(args) -> int:
             if _pos and _cache:
                 exit_res = judge(target, _pos, _cache)
                 if exit_res.get("error"):
-                    exit_res = None
+                    exit_res = {"status": "failed", "error": exit_res["error"]}
+                else:
+                    exit_res["status"] = "ok"
+            else:
+                exit_res = {"status": "empty"}
     except Exception as e:  # noqa: BLE001
-        print(f"[push] 卖点判定不可用（{type(e).__name__}），按无卖点推送", file=sys.stderr)
+        exit_res = {"status": "failed", "error": f"{type(e).__name__}: {e}"}
+        print(f"[push] 卖点判定失败（{type(e).__name__}），推送将显式标注", file=sys.stderr)
     # 重推也要带漏斗：否则同一天「完整跑」和「补推」两版内容不一致
     funnel = _load_funnel(funnel_path(payload["date"]),
                           lambda m: print(m, file=sys.stderr))
