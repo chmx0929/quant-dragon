@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **273** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **148** / C 疑似孤儿 **100**。
+**统计**：共 **273** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **156** / C 疑似孤儿 **92**。
 
 ## 已知局限（必须如实写）
 
@@ -96,7 +96,7 @@
 | `track_recommend.py` | 每日推荐跟踪台账：跟踪**顶部推荐**（`action.orders.rows`，与 3 仓等权线上执行同口径）。 | auto<br><sub>9ee626c0、d4a63508</sub> | — |  |
 | `weekly_review.py` | 每周复盘：把“感觉”换成可核对的近 20 笔成绩单。 | auto、code<br><sub>32a182cd</sub> | — |  |
 
-## B 档 · 工具活跃（148 个）
+## B 档 · 工具活跃（156 个）
 
 被脚本互引 / 当前口径文档收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -107,7 +107,11 @@
 | `alpha_rank.py` | 次日 top1 选股 v2：Alpha101 风格特征集（~45 个）+ LightGBM **LambdaRank**。 | code、doc<br><sub>scripts/portfolio_h.py</sub> | — |  |
 | `auction_check.py` | 9:25 竞价确认（买入前最后一道门）。 | code、doc<br><sub>scripts/feishu_auction_sync.py</sub> | — |  |
 | `audit_label_sources.py` | 股票标签来源审计 —— 系统里到底有「几套标签」，统一到同花顺意味什么。 | <b>强制</b>：★ 股票标签来源审计（2026-10-13 新增，回应「排查全部股票标签/行业/概念，统一采用同花顺题材概念标签，一股多标签」）：**只读、离线**（输入为已落盘产物，不联网、不写线上），产出 `data/backtest/label_audit.json` + `reports/label-audit-<date>.html`。盘点 5 套标签体系（kpl 题材 / Tushare 行业 / 消息词典 / 同花顺指数成分 / 新增信息层）并**现算**其冲突与多标签分布。改标签口径后应重跑<br><sub>scripts/gen_scripts_index.py、scripts/selftest.py</sub> | — | ✓ |
+| `backfill_adj_factor.py` | 复权因子全量备份（Tushare adj_factor，按日拉全市场）。 | doc<br><sub>—</sub> | — |  |
+| `backfill_extra.py` | Tushare 高价值数据补拉（VIP 到期前，2026-12-03）。 | doc<br><sub>—</sub> | — |  |
+| `backfill_limit_list.py` | 涨停池历史备份（Tushare limit_list_d 全量 → data/limit/limit_list.pkl）。 | doc<br><sub>—</sub> | — |  |
 | `backfill_limit_z.py` | 炸板池历史备份（Tushare limit_list_d limit_type='Z' → data/limit/limit_list_z.pkl）。 | code<br><sub>scripts/sentiment_daily.py</sub> | — |  |
+| `backfill_minutes.py` | A 股主板非 ST（回测股票池）历史分钟数据全量备份。 | doc<br><sub>—</sub> | — |  |
 | `backfill_news.py` | 历史政策消息回补 —— 把 tushare `major_news` 拉成本项目 `news_<date>.jsonl` 格式。 | code、doc<br><sub>scripts/backtest_news_driven.py、scripts/build_news_backtest_report.py</sub> | data/news | ✓ |
 | `backtest_ab_v2.py` | P0 全板块全时段复核（高效版）：追涨停 vs 低吸放量。 | code<br><sub>scripts/build_audit_report.py、scripts/build_intraday_report.py</sub> | data/backtest | ✓ |
 | `backtest_conditions.py` | 条件回测：用户给定技术面条件，在本地日线面板上做槽位组合回测。 | code<br><sub>scripts/backtest_signal_strategy.py、scripts/parse_strategy_nl.py</sub> | — |  |
@@ -153,7 +157,7 @@
 | `build_sample_ledger.py` | 实盘样本台账 + 偏差追踪（A-1，2026-10-11）—— 把结算事实变成**看得见**的东西。 | code、doc<br><sub>scripts/build_sample_report.py、scripts/selftest.py</sub> | data/backtest、data/live | ✓ |
 | `build_sample_report.py` | 交付报告：实盘样本台账与偏差追踪（A-1，2026-10-11）。 | code、doc<br><sub>scripts/selftest.py</sub> | data/live | ✓ |
 | `build_stock_taxonomy.py` | Build stock <-> industry/THS board/concept taxonomy for the detail window. | code<br><sub>scripts/export_quantbox_all.py</sub> | — |  |
-| `build_tail30_cache.py` | 补齐 tail30 缓存：为所有候选 (信号日, 代码) 抓信号日分钟数据。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl11.py、archive/cleanup_20261203/artifacts_tmp/_cl12.py</sub> | — |  |
+| `build_tail30_cache.py` | 补齐 tail30 缓存：为所有候选 (信号日, 代码) 抓信号日分钟数据。 | code、doc<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl11.py、archive/cleanup_20261203/artifacts_tmp/_cl12.py</sub> | — |  |
 | `build_theme_geometry_report.py` | 题材池几何敏感性报告 —— reports/theme-geometry-<date>.html。 | <b>强制</b>：题材池几何敏感性报告构建器（读 `data/backtest/theme_geometry_ab.json`，数字现算、不手抄）。与 `build_theme_source_report.py` 同档：**手动运行**，不进每日流水线<br><sub>scripts/gen_scripts_index.py</sub> | — |  |
 | `build_theme_multilabel_report.py` | 题材**多标签** A/B 报告 —— reports/theme-multilabel-<date>.html。 | <b>强制</b>：题材多标签 A/B 报告构建器（读 `data/backtest/theme_multilabel_<s>_<e>.json`，数字现算、不手抄）。与 `build_theme_geometry_report.py` 同档：**手动运行**，不进每日流水线。★ 必须交代「代价（回撤变差）+ 差值未越 1 个标准误 + 两池非独立样本」（纪律 18；selftest 有对应断言）<br><sub>scripts/gen_scripts_index.py</sub> | — |  |
 | `build_theme_source_report.py` | 题材来源 A/B 报告 —— reports/theme-source-<date>.html。 | <b>强制</b>：题材来源 A/B 报告构建器（读 `data/backtest/theme_source_ab.json`，数字现算、不手抄）。与 `build_audit_round3_report.py` 同档：**手动运行**，不进每日流水线<br><sub>scripts/gen_scripts_index.py</sub> | — |  |
@@ -164,6 +168,7 @@
 | `deep_alpha158.py` | AlphaNet 式残差 MLP 模型（162 因子输入）—— 深挖版。 | doc<br><sub>—</sub> | — |  |
 | `dynamic_position.py` | 组合层动态仓位回测（P2-6）—— 把「固定仓位上限」改为「随市场状态动态调整」。 | code、doc<br><sub>scripts/selftest.py</sub> | data/backtest、data/news/backfill/ | ✓ |
 | `excess_model.py` | 每日 1 只 · T+3 相对上证超额：规则 c_all3 vs Ridge vs LightGBM，滚动样本外。 | code、doc<br><sub>research/compare_system_kdj.py、research/selection_lab/build_rows.py</sub> | data/backtest/cache/ | ✓ |
+| `export_backtest_detail.py` | 生成回测逐笔明细 docs/BACKTEST_DETAIL.md（数据源 research/rebuild/base_entryoff.json）。 | doc<br><sub>—</sub> | — |  |
 | `export_panel_v7.py` | v7 版插件面板数据导出（替代旧引擎的 export_quantbox_*）。 | doc<br><sub>—</sub> | data/backtest/cache/ |  |
 | `export_quantbox_all.py` | Refresh every QuantBox snapshot (rank/concepts/indices/schemes/health). | code<br><sub>scripts/export_quantbox_preopen.py、scripts/quantbox_refresh.py</sub> | — |  |
 | `export_quantbox_concepts.py` | Build the THS concept-board supplement for QuantBox's 板块榜. | code<br><sub>scripts/build_stock_taxonomy.py、scripts/export_quantbox_all.py</sub> | — |  |
@@ -189,6 +194,7 @@
 | `feishu_snapshot_signal.py` | 把盘中快照选股命中的标的写进飞书「每日信号」（基准日 = 扫描时间）。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl5.py、archive/cleanup_20261203/artifacts_tmp/_ss.py</sub> | — |  |
 | `feishu_track_sheet.py` | 推荐追踪表 v2：按「盘前/盘中」区分买入价语义，写本地 XLSX + 飞书表格。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_chk3.py、archive/cleanup_20261203/artifacts_tmp/_clean.py</sub> | — |  |
 | `feishu_v7_record.py` | 把 v7 策略口径与每日信号写入飞书表格页签（策略说明 / 每日信号）。幂等。 | code、doc<br><sub>archive/cleanup_20261203/artifacts_tmp/_bp2.py、archive/cleanup_20261203/artifacts_tmp/_docs3.py</sub> | — |  |
+| `fetch_alt_basic.py` | 拉取 daily_basic 逐日全市场：{date: {code: {total_mv, circ_mv, turnover, vol_ratio, pe, pb}}}。 | doc<br><sub>—</sub> | — |  |
 | `fetch_alt_flow.py` | 拉取非量价数据：个股资金流(moneyflow) / 龙虎榜(top_list) / 大宗交易(block_trade)。 | code、doc<br><sub>scripts/daily_panorama.py、scripts/excess_model.py</sub> | — |  |
 | `fetch_anns.py` | 拉取公告（anns_d）逐日全市场：{date: {code: [title,...]}}，增量、单日不足跳过。 | code<br><sub>scripts/selftest.py</sub> | — | ✓ |
 | `fetch_events.py` | 拉取财报事件：业绩预告(forecast) / 业绩快报(express)。 | doc<br><sub>—</sub> | — |  |
@@ -243,15 +249,17 @@
 | `shape_scan_domain.py` | 在**可成交域内**系统扫描 K 线/量价形态，IS/OOS 双窗口筛选。 | doc<br><sub>—</sub> | — |  |
 | `short_optimize.py` | 短打优化实验：题材强度/新鲜度/个股短线形态 + 出场规则（开盘价买入）。 | code、doc<br><sub>research/institutional/institutional_model.py、scripts/excess_model.py</sub> | — |  |
 | `snapshot_block_features.py` | 板块特征面板 —— 把已落盘的国金板块诊断整理成「每板块一行」的数据表。 | code<br><sub>scripts/selftest.py</sub> | — | ✓ |
-| `snapshot_pick.py` | 盘中快照选股（端到端验证）：用实时行情合成"今天已收盘"的一根日线，跑正版 pick_v7。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl4.py、archive/cleanup_20261203/artifacts_tmp/_sh.py</sub> | — |  |
+| `snapshot_pick.py` | 盘中快照选股（端到端验证）：用实时行情合成"今天已收盘"的一根日线，跑正版 pick_v7。 | code、doc<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl4.py、archive/cleanup_20261203/artifacts_tmp/_sh.py</sub> | — |  |
 | `stop_stress.py` | 止损压力测试 —— 算持有期内「最大不利偏移」(MAE) 分布，判断 6×ATR 止损是否形同虚设。 | code、doc<br><sub>scripts/selftest.py</sub> | data/backtest、data/news/backfill/ | ✓ |
 | `strategy_health.py` | 策略失效监控（P1-1，README 长期遗留项）。 | code<br><sub>scripts/backtest_plan_portfolio.py、scripts/build_expert_advice_r4_report.py</sub> | — | ✓ |
+| `v7_fill.py` | v7 实盘成交台账（append-only JSONL）。**记录真实成交，不参与任何策略计算。** | doc<br><sub>—</sub> | — |  |
+| `v7_nav.py` | 按日 mark-to-market 计算 v7 的净值曲线与**真实净值回撤**（区别于逐笔已实现回撤）。 | doc<br><sub>—</sub> | — |  |
 | `v7_position_add.py` | 维护 v7 持仓台账（data/live/v7_positions.json）。 | doc<br><sub>—</sub> | — |  |
 | `v7_review.py` | v7 每周复盘：把「感觉」换成可核对的成绩单。 | code、doc<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl14.py、archive/cleanup_20261203/artifacts_tmp/_cl7.py</sub> | — | ✓ |
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（100 个）
+## C 档 · 疑似孤儿（92 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -262,11 +270,7 @@
 | `audit_fundamental_filter.py` | 四条件对回测交易的**事后归因**（2026-11-03，含 PE 三年分位）。 | —<br><sub>—</sub> | — |  |
 | `audit_quantbox_forward.py` | Post-close audit of archived pre-open recommendations. | —<br><sub>—</sub> | — |  |
 | `audit_stk_factor_nan.py` | Audit stk_factor_pro panel NaNs: pre-list vs suspension vs actionable gaps. | —<br><sub>—</sub> | — |  |
-| `backfill_adj_factor.py` | 复权因子全量备份（Tushare adj_factor，按日拉全市场）。 | —<br><sub>—</sub> | — |  |
-| `backfill_extra.py` | Tushare 高价值数据补拉（VIP 到期前，2026-12-03）。 | —<br><sub>—</sub> | — |  |
 | `backfill_limit_detail.py` | 补全涨停明细历史（20240102 起）：`limit_list_d` 全字段逐日落地。 | —<br><sub>—</sub> | — |  |
-| `backfill_limit_list.py` | 涨停池历史备份（Tushare limit_list_d 全量 → data/limit/limit_list.pkl）。 | —<br><sub>—</sub> | — |  |
-| `backfill_minutes.py` | A 股主板非 ST（回测股票池）历史分钟数据全量备份。 | —<br><sub>—</sub> | — |  |
 | `backtest_limit_ic.py` | Compute rank IC / TopK spread for the limit-board proxy without a full rerun. | —<br><sub>—</sub> | — |  |
 | `backtest_news_scheme.py` | Short-window backtest for the news/舆情 scheme (2026-09~2026-11 only). | —<br><sub>—</sub> | — |  |
 | `backtest_value_hold.py` | 价值族持有期扫描：3 / 10 / 20 / 60 个交易日（2026-11-16）。 | —<br><sub>—</sub> | — |  |
@@ -286,12 +290,10 @@
 | `cont_rate.py` | 次日续板率探针（**只读**）—— R9 全会唯一「有统计功效」的外生状态变量。 | —<br><sub>—</sub> | — |  |
 | `dl_nextday.py` | 次日选股模型（滚动训练 + 每日 top1 + 次日回填）—— 支撑「每 24 小时一版最优」。 | —<br><sub>—</sub> | — |  |
 | `ensemble_stability.py` | Ridge+HGB 双模型集成的种子稳健性检验。 | —<br><sub>—</sub> | — |  |
-| `export_backtest_detail.py` | 生成回测逐笔明细 docs/BACKTEST_DETAIL.md（数据源 research/rebuild/base_entryoff.json）。 | —<br><sub>—</sub> | — |  |
 | `export_quantbox_preopen.py` | Pre-open refresh for QuantBox: run at ~21:00 on a trading day. | —<br><sub>—</sub> | — |  |
 | `factor_incremental.py` | 晋级前的组合层增量检验：base(13) vs base+新因子，同一套三折/撮合/持仓规则。 | —<br><sub>—</sub> | — |  |
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |
 | `feishu_auction_sync.py` | 把 9:25 竞价确认结果回填到飞书「每日信号」对应行（K/L 列）。 | —<br><sub>—</sub> | — |  |
-| `fetch_alt_basic.py` | 拉取 daily_basic 逐日全市场：{date: {code: {total_mv, circ_mv, turnover, vol_ratio, pe, pb}}}。 | —<br><sub>—</sub> | — |  |
 | `fetch_alt_daily.py` | 拉取逐日全市场 alt 面板：筹码(cyq_perf) / 两融(margin_detail)。 | —<br><sub>—</sub> | — |  |
 | `fetch_alt_lhb.py` | 拉取龙虎榜（top_list）逐日全市场：{date: {code: {...}}}。 | —<br><sub>—</sub> | — |  |
 | `fetch_auction.py` | 拉取开盘集合竞价数据（Tushare stk_auction_o），覆盖回测区间。 | —<br><sub>—</sub> | — |  |
@@ -354,6 +356,4 @@
 | `tushare_mcp_client.py` | Auxiliary Tushare MCP client (HTTP Streamable MCP). | —<br><sub>—</sub> | — |  |
 | `up_probability_model.py` | 1–3 日上涨概率模型：从“预测收益”改成“预测会不会涨”。 | —<br><sub>—</sub> | — |  |
 | `update_stk_factor.py` | Incremental/resumable update for the Tushare stk_factor_pro panel. | —<br><sub>—</sub> | — |  |
-| `v7_fill.py` | v7 实盘成交台账（append-only JSONL）。**记录真实成交，不参与任何策略计算。** | —<br><sub>—</sub> | — |  |
-| `v7_nav.py` | 按日 mark-to-market 计算 v7 的净值曲线与**真实净值回撤**（区别于逐笔已实现回撤）。 | —<br><sub>—</sub> | — |  |
 | `vol20_pullup_study.py` | 波动率分组：推荐后 1–5 天内「拉升」概率。 | —<br><sub>—</sub> | — |  |
