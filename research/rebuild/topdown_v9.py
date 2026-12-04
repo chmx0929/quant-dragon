@@ -100,6 +100,10 @@ def main() -> int:
     ap.add_argument("--start", default=V7.HISTORY_START)
     ap.add_argument("--end", default="20261127")
     ap.add_argument("--max-pos", type=int, default=V7.MAX_POS)
+    ap.add_argument("--mv-mode", default="fixed", choices=("fixed", "pct", "sec", "off"),
+                    help="市值约束口径：fixed=绝对上限(亿元) / pct=当日分位 / sec=行业中位数倍数 / off=不约束")
+    ap.add_argument("--mv-pct", type=float, default=90, help="pct 模式：保留市值低于该分位的股票（90=剔除最大10%%）")
+    ap.add_argument("--mv-sec-mult", type=float, default=8, help="sec 模式：市值 > 倍数×行业中位数 则剔除")
     ap.add_argument("--max-mv", type=float, default=V7.MAX_MV_YI,
                     help="总市值上限（**亿元**）；面板 total_mv 已换算为亿元")
     ap.add_argument("--min-amt", type=float, default=V7.MIN_AMT)
@@ -587,6 +591,23 @@ def main() -> int:
     trades = []
     eq = 1.0
     mv_missing: set[str] = set()   # 市值面板整日缺失的交易日（这些日不筛市值）
+    # ★ 2026-12-04：市值约束可选口径（fixed/pct/sec/off）
+    _mv_pct_lim: dict[str, float] = {}
+    _mv_sec_med: dict[tuple[str, str], float] = {}
+    if a.mv_mode == "pct":
+        for _d, _row in MV.items():
+            _vals = [float(v) for v in _row.values() if v and float(v) > 0]
+            if _vals:
+                _mv_pct_lim[_d] = float(np.percentile(_vals, a.mv_pct))
+    elif a.mv_mode == "sec":
+        _by_sec: dict[tuple[str, str], list[float]] = {}
+        for _d, _row in MV.items():
+            for _c, _v in _row.items():
+                _s = ind.get(_c)
+                _m = float(_v) if _v else 0.0
+                if _s and _m > 0:
+                    _by_sec.setdefault((_d, _s), []).append(_m)
+        _mv_sec_med = {k: float(np.median(v)) for k, v in _by_sec.items() if v}
     yearly = defaultdict(lambda: {"n": 0, "pnl": 0.0})
     for i in range(30, n_d - 2):
         d = days[i]
@@ -777,16 +798,26 @@ def main() -> int:
                 #   2) 面板 `total_mv/1e4` 已是亿元，旧默认值 800e8 是元，单位不一致；
                 #   3) 面板只覆盖 2024-01 起，早期交易日整日缺市值 —— 旧逻辑会把这些
                 #      日子的**全部个股**跳过，等于砍掉区间。改为「整日缺失则本日不筛市值」。
-                if a.mv_min > 0 or a.max_mv > 0:
+                if a.mv_mode != "off" and (a.mv_min > 0 or a.max_mv > 0 or a.mv_mode in ("pct", "sec")):
                     _day_mv = MV.get(d) or {}
                     if len(_day_mv) >= 1000:
-                        _mv = _day_mv.get(c)
+                        _mvv = _day_mv.get(c)
+                        _mv = float(_mvv) if _mvv else None
                         if _mv is None:
                             continue
                         if a.mv_min > 0 and _mv < a.mv_min:
                             continue
-                        if a.max_mv > 0 and _mv > a.max_mv:
-                            continue
+                        if a.mv_mode == "fixed":
+                            if a.max_mv > 0 and _mv > a.max_mv:
+                                continue
+                        elif a.mv_mode == "pct":
+                            _lim = _mv_pct_lim.get(d)
+                            if _lim and _mv > _lim:
+                                continue
+                        elif a.mv_mode == "sec":
+                            _sm = _mv_sec_med.get((d, ind.get(c) or ""))
+                            if _sm and _mv > a.mv_sec_mult * _sm:
+                                continue
                     else:
                         mv_missing.add(d)
                 # 三类买点
