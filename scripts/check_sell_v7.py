@@ -74,23 +74,33 @@ def main() -> int:
         vals = [float(((mkt.get(days[k]) or {}).get(c) or {}).get("amount") or np.nan) for k in range(i-w, i)]
         return float(np.nanmean(vals)) if len(vals) == w else np.nan
 
-    # 大盘
-    import scripts.backtest_plan_portfolio as B
-    pro = B.TX._pro()
-    idf = pro.index_daily(ts_code="000001.SH", start_date=days[max(0, i-60)], end_date=d).sort_values("trade_date")
-    icl = idf["close"].astype(float).values
-    mkt_ma7 = float(np.mean(icl[-8:-1])) if len(icl) >= 8 else np.nan
-    market_bad = np.isfinite(mkt_ma7) and icl[-1] < mkt_ma7
-
-    # ★ 盘中实时判定（优先）：用最新日线算 MA7，再把最后一根换成实时价
+    # ★ 先把实时行情取回来：大盘判定必须用实时价，不能用昨收
     try:
         from datahub.realtime import fetch_quotes
-        from datetime import datetime as _dt
         _codes = [p["code"] for p in pos] + ["000001.SH"] + [v["code"] for v in etf.values() if v.get("code")]
         _q, _ = fetch_quotes(_codes)
         _live_ok = bool(_q)
-    except Exception:  # noqa: BLE001
+    except Exception as _e:  # noqa: BLE001
+        print(f"[warn] 实时行情获取失败：{_e}", file=sys.stderr)
         _q, _live_ok = {}, False
+    # 大盘：MA7 只取「今天之前」的 7 个收盘；价格优先用实时价（盘中）
+    import scripts.backtest_plan_portfolio as B
+    pro = B.TX._pro()
+    idf = pro.index_daily(ts_code="000001.SH", start_date=days[max(0, i-60)], end_date=d).sort_values("trade_date")
+    _today = __import__("datetime").datetime.now().strftime("%Y%m%d")
+    _dates = idf["trade_date"].astype(str).tolist()
+    _closes = idf["close"].astype(float).tolist()
+    _prior = [c for t_, c in zip(_dates, _closes) if t_ < _today]
+    mkt_ma7 = float(np.mean(_prior[-7:])) if len(_prior) >= 7 else np.nan
+    _live_idx = (_q.get("000001.SH") or {}).get("price")
+    if _live_idx and float(_live_idx) > 0:
+        _idx_px = float(_live_idx)
+    else:
+        _idx_px = float(_closes[-1]) if _dates and _dates[-1] == _today else np.nan
+    market_bad = bool(np.isfinite(mkt_ma7) and np.isfinite(_idx_px) and _idx_px < mkt_ma7)
+    print(f"[大盘] 上证 {_idx_px:.2f} vs MA7 {mkt_ma7:.2f} ⇒ "
+          + ("**跌破，触发全清**" if market_bad else "站上，正常"), file=sys.stderr)
+
 
     def _ma7_live(code):
         vals = [float(((mkt.get(days[k]) or {}).get(code) or {}).get("close") or np.nan) for k in range(i-6, i+1)]
@@ -197,26 +207,36 @@ def main() -> int:
             m2 = {dd: k for k, dd in enumerate(e["dates"])}
             j = m2.get(d)
             if j is not None and j >= SEC_WEAK_DAYS:
-                cl = e["close"][:j+1]
-                # 板块连续走弱：连续 SEC_WEAK_DAYS 日收盘都不在自身 MA_WIN 之上
-                if len(cl) >= MA_WIN + SEC_WEAK_DAYS:
+                # ★ 2026-12-04 修：板块卖点也要用实时 ETF 价，否则盘中用的是**昨收**
+                _cl = [float(x) for x in e["close"][:j+1]]
+                _pct_now = float(e["pct"][j])
+                _amt_now = float((e.get("amount") or [0]*(j+1))[j])
+                _eq = _q.get(e.get("code") or "") or {}
+                _epx = _eq.get("price"); _epre = _eq.get("pre_close")
+                if _live_ok and _epx and float(_epx) > 0:
+                    _cl = _cl + [float(_epx)]
+                    if _epre and float(_epre) > 0:
+                        _pct_now = (float(_epx)/float(_epre) - 1) * 100
+                    _eamt = _eq.get("amount_wan")
+                    if _eamt:
+                        _amt_now = float(_eamt) * 10.0
+                if len(_cl) >= MA_WIN + SEC_WEAK_DAYS:
                     weak = True
                     for _k in range(SEC_WEAK_DAYS):
-                        _seg = cl[:len(cl) - _k]
+                        _seg = _cl[:len(_cl) - _k]
                         _ma = np.mean(_seg[-MA_WIN-1:-1])
                         if not (_seg[-1] < _ma):
                             weak = False
                             break
                     if weak:
                         reasons.append(f"板块连弱{SEC_WEAK_DAYS}日")
-                # ★ 板块放量下跌（2026-12-01 补齐：原实现缺这一条，与回测/exit_v7 口径不一致）
-                _amt = e.get("amount")
-                if _amt and j >= 5 and e["pct"][j] < 0:
-                    _base = float(np.mean(_amt[j-5:j]))
-                    if _base > 0 and _amt[j] > DUMP_VOL_MULT * _base:
-                        reasons.append(f"板块放量下跌(额比{_amt[j]/_base:.1f})")
-                if e["pct"][j] < SEC_DROP_PCT:
-                    reasons.append(f"板块大跌{e['pct'][j]:.1f}%")
+                _amt_hist = [float(x) for x in (e.get("amount") or [])[:j]]
+                if len(_amt_hist) >= 5 and _pct_now < 0:
+                    _base = float(np.mean(_amt_hist[-5:]))
+                    if _base > 0 and _amt_now > DUMP_VOL_MULT * _base:
+                        reasons.append(f"板块放量下跌(额比{_amt_now/_base:.1f})")
+                if _pct_now < SEC_DROP_PCT:
+                    reasons.append(f"板块大跌{_pct_now:.1f}%")
         if reasons and _hold_lock:
             print(f"[暂缓] {p.get('name', c)} 触发卖点（{'、'.join(reasons)}），但情绪高位 → 今日不卖")
             reasons = []

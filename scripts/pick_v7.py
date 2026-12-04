@@ -37,7 +37,10 @@ v7 选股核心（自上而下：大盘 → 行业/概念 → 个股）。通常
 口径：回看窗口 START_TDAYS=262 个交易日，不足 252 天 fail-closed 退出码 4（不出假信号）。
 """
 from __future__ import annotations
-import argparse, json, pickle, sys
+import argparse
+import warnings
+warnings.filterwarnings('ignore', message='Mean of empty slice')  # 忽略 nanmean 空切片告警
+import warnings as _w2, json, pickle, sys
 from collections import defaultdict
 from pathlib import Path
 import numpy as np
