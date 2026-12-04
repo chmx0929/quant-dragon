@@ -138,11 +138,14 @@ def main() -> int:
     ap.add_argument("--bear-mode", default="div", choices=("div", "bull", "both"))
     ap.add_argument("--market-off-bull", type=int, default=0)
     ap.add_argument("--mv-min", type=float, default=0.0, help="最小总市值（亿）")
+    ap.add_argument("--concept-src", default="narrow", choices=("narrow", "pool_n", "pool_th", "pool_s", "pool_i"),
+                    help="概念数据源：narrow=现行68个 / pool_n=394概念 / pool_th=250主题 / pool_s=106特色 / pool_i=665行业")
     ap.add_argument("--concept-pool", default="ge50", choices=("all", "ge30", "ge50", "turn50", "bull30", "top60"))
     ap.add_argument("--rank", default=V7.RANK, choices=("gain", "conc", "sector", "resonance", "volume", "share", "etfscore", "rel", "turn", "insec"))
     ap.add_argument("--top-sector", type=int, default=V7.TOP_SECTOR, help="只做最强的 N 个行业（0=不限）")
     ap.add_argument("--sector-rank", default=V7.SECTOR_RANK, choices=("trend", "ret1", "ret5"))
     ap.add_argument("--min-sec-ret5", type=float, default=V7.MIN_SEC_RET5, help="行业近5日涨幅下限（%%）")
+    ap.add_argument("--strong-code", default="883409.TI", help="强势指数代码（默认近期强势）")
     ap.add_argument("--strong-gate", default="off", choices=("off", "ma7", "ret5"),
                     help="近期强势指数(883409.TI)闸门：ma7=站上MA7 / ret5=5日涨幅>0 / off=关闭")
     ap.add_argument("--min-c5max", type=float, default=-99, help="要求所属概念中最强概念的 5 日涨幅 ≥ 该值（%%）")
@@ -287,8 +290,14 @@ def main() -> int:
     except Exception as _e:  # noqa: BLE001
         print(f"[市值] 面板不可用（{type(_e).__name__}）", file=sys.stderr)
     # 概念层：同花顺概念指数（60 个）+ 成员表
-    ths_mem = pickle.loads((ROOT / "data" / "backtest" / "cache" / "ths_narrow_739.pkl").read_bytes())
-    ths_day = pickle.loads((ROOT / "data" / "ths" / "concept_daily.pkl").read_bytes())
+    if a.concept_src == "narrow":
+        ths_mem = pickle.loads((ROOT / "data" / "backtest" / "cache" / "ths_narrow_739.pkl").read_bytes())
+        ths_day = pickle.loads((ROOT / "data" / "ths" / "concept_daily.pkl").read_bytes())
+    else:
+        _poolp = ROOT / "data" / "backtest" / "cache" / f"ths_pool_{a.concept_src.replace('pool_', '')}.pkl"
+        _blob = pickle.loads(_poolp.read_bytes())
+        ths_mem = _blob["concepts"]
+        ths_day = _blob["daily"]
     concept_bull = {}
     concept_ret5 = {}
     _day_i = {}
@@ -368,8 +377,12 @@ def main() -> int:
     # ★ 2026-12-04：THS「近期强势」指数 883409.TI（仅 2023-06-20 起有数据）
     _strong = {}
     try:
+        _pool_all = ROOT / "data" / "ths" / "idx_daily.pkl"
+        if a.strong_code != "883409.TI" and _pool_all.exists():
+            _all = pickle.loads(_pool_all.read_bytes())
+            _strong = _all.get(a.strong_code) or {}
         _sp = ROOT / "data" / "ths" / "strong_index.pkl"
-        if _sp.exists():
+        if not _strong and _sp.exists():
             _strong = pickle.loads(_sp.read_bytes())
     except Exception:  # noqa: BLE001
         _strong = {}

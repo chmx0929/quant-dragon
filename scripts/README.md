@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **269** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **153** / C 疑似孤儿 **91**。
+**统计**：共 **271** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **153** / C 疑似孤儿 **93**。
 
 ## 已知局限（必须如实写）
 
@@ -256,7 +256,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（91 个）
+## C 档 · 疑似孤儿（93 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -280,6 +280,7 @@
 | `build_pd_consult_report.py` | 按「会诊过程与最终输出协议」生成专家团会诊结论报告（HTML）。 | —<br><sub>—</sub> | — |  |
 | `build_pd_evidence.py` | 把 PD 专家团各成员的交接 JSON 合并为事实闸门可校验的证据包。 | —<br><sub>—</sub> | — |  |
 | `build_theme_hhi.py` | 生成「题材 → 成分股行业集中度(HHI)」缓存，供排除闸门使用。 | —<br><sub>—</sub> | — |  |
+| `build_ths_pool.py` | 把 THS 全量数据整理成回测可用的概念池（N 概念 + TH 主题 + S 特色）。 | —<br><sub>—</sub> | — |  |
 | `build_walkforward_report.py` | 滚动窗口样本外检验报告。 | —<br><sub>—</sub> | data/backtest |  |
 | `capacity_study.py` | 容量与成本敏感性：这套策略能装多少钱、滑点翻倍后还剩多少。 | —<br><sub>—</sub> | — |  |
 | `chase_filter_test.py` | “不追高”过滤器回测：在同一 Ridge 选股上，加入候选层硬过滤后效果如何。 | —<br><sub>—</sub> | — |  |
@@ -299,6 +300,7 @@
 | `fetch_sw_l1.py` | 拉取申万一级行业：成员（index_member_all）+ 日线（sw_daily），供板块层使用。 | —<br><sub>—</sub> | — |  |
 | `fetch_theme_data.py` | 拉取精选主题的 ETF 日线 + 成分股（概念成员），供主题层回测使用。 | —<br><sub>—</sub> | — |  |
 | `fetch_theme_etf.py` | 生成精选主题 → 最大 ETF 映射（config/theme_etfs.py 的自动候选）。 | —<br><sub>—</sub> | — |  |
+| `fetch_ths_all.py` | 全量拉取 THS 指数（四类：N概念/I行业/S特色/TH主题）的日线与成分。 | —<br><sub>—</sub> | — |  |
 | `health_equity_ridge.py` | 「每日 1 只 + 次日开盘买 + T+3 收盘卖」净值序列（持仓槽位 + 现金账户）。 | —<br><sub>—</sub> | — |  |
 | `holding_period.py` | 持有期扫描：同一批 Ridge Top1 信号，只改退出时间。 | —<br><sub>—</sub> | — |  |
 | `llm_pick_compare.py` | 三方同口径对比：c_all3 / 直接 LLM / 上证指数（T+1 开盘买、T+3 开盘卖）。 | —<br><sub>—</sub> | — |  |
