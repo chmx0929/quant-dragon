@@ -143,6 +143,7 @@ def main() -> int:
     ap.add_argument("--top-sector", type=int, default=V7.TOP_SECTOR, help="只做最强的 N 个行业（0=不限）")
     ap.add_argument("--sector-rank", default=V7.SECTOR_RANK, choices=("trend", "ret1", "ret5"))
     ap.add_argument("--min-sec-ret5", type=float, default=V7.MIN_SEC_RET5, help="行业近5日涨幅下限（%%）")
+    ap.add_argument("--min-c5max", type=float, default=-99, help="要求所属概念中最强概念的 5 日涨幅 ≥ 该值（%%）")
     ap.add_argument("--min-resonance", type=int, default=0, help="要求所属概念中至少 N 个 5 日上涨（0=不设）")
     ap.add_argument("--min-share-chg", type=float, default=-99.0, help="行业ETF份额5日变化率下限（%%），-99=不设")
     ap.add_argument("--etf-score", type=int, default=0, help="1=启用 ETF 综合评分（趋势+资金流+量能−乖离惩罚）")
@@ -880,6 +881,10 @@ def main() -> int:
                 _c5max = max((float(concept_ret5[nm][i]) for nm in _cls
                               if nm in concept_ret5 and np.isfinite(concept_ret5[nm][i])),
                              default=np.nan)
+                if a.min_c5max > -99:
+                    _c5pct = _c5max * 100.0 if np.isfinite(_c5max) else np.nan
+                    if not (np.isfinite(_c5pct) and _c5pct >= a.min_c5max):
+                        continue
                 if a.min_resonance > 0 and _n_strong < a.min_resonance:
                     continue
                 if a.concept_mode and mkt_bull[i] and _bull_n == 0:
