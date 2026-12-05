@@ -97,6 +97,7 @@ def main() -> int:
     add("概念成员（旧口径）", "data/ths/ths_member.pkl", "pkl")
     add("情绪分序列", "data/sentiment/series.pkl", "pkl")
     add("尾盘30分钟缓存", "data/minute/tail30_cache.pkl", "pkl")
+    add("空仓替代 ETF 日线", "data/etf/cash_alt.pkl", "pkl", "513300/159509/513100/511010/511880")
 
     mdir = ROOT / "data" / "minute" / "by_stock"
     files = list(mdir.glob("*.parquet"))

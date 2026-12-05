@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **285** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **160** / C 疑似孤儿 **100**。
+**统计**：共 **289** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **160** / C 疑似孤儿 **104**。
 
 ## 已知局限（必须如实写）
 
@@ -257,13 +257,13 @@
 | `strategy_health.py` | 策略失效监控（P1-1，README 长期遗留项）。 | code<br><sub>scripts/backtest_plan_portfolio.py、scripts/build_expert_advice_r4_report.py</sub> | — | ✓ |
 | `tail30_sweep.py` | 尾盘 30 分钟过滤阈值全区间扫描（0.3 ~ 3.0，含「关闭」对照）。 | code<br><sub>scripts/tail30_sweep_report.py</sub> | — |  |
 | `v7_fill.py` | v7 实盘成交台账（append-only JSONL）。**记录真实成交，不参与任何策略计算。** | doc<br><sub>—</sub> | — |  |
-| `v7_nav.py` | 按日 mark-to-market 计算 v7 的净值曲线与**真实净值回撤**（区别于逐笔已实现回撤）。 | code、doc<br><sub>scripts/feishu_nav_sync.py</sub> | — |  |
+| `v7_nav.py` | 按日 mark-to-market 计算 v7 的净值曲线与**真实净值回撤**（区别于逐笔已实现回撤）。 | code、doc<br><sub>scripts/etf_premium_corr.py、scripts/feishu_nav_sync.py</sub> | — |  |
 | `v7_position_add.py` | 维护 v7 持仓台账（data/live/v7_positions.json）。 | doc<br><sub>—</sub> | — |  |
 | `v7_review.py` | v7 每周复盘：把「感觉」换成可核对的成绩单。 | code、doc<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl14.py、archive/cleanup_20261203/artifacts_tmp/_cl7.py</sub> | — | ✓ |
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（100 个）
+## C 档 · 疑似孤儿（104 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -294,6 +294,7 @@
 | `cont_rate.py` | 次日续板率探针（**只读**）—— R9 全会唯一「有统计功效」的外生状态变量。 | —<br><sub>—</sub> | — |  |
 | `dl_nextday.py` | 次日选股模型（滚动训练 + 每日 top1 + 次日回填）—— 支撑「每 24 小时一版最优」。 | —<br><sub>—</sub> | — |  |
 | `ensemble_stability.py` | Ridge+HGB 双模型集成的种子稳健性检验。 | —<br><sub>—</sub> | — |  |
+| `etf_premium_corr.py` | 纳指 ETF 溢价率与相关性检验。 | —<br><sub>—</sub> | — |  |
 | `export_quantbox_preopen.py` | Pre-open refresh for QuantBox: run at ~21:00 on a trading day. | —<br><sub>—</sub> | — |  |
 | `factor_incremental.py` | 晋级前的组合层增量检验：base(13) vs base+新因子，同一套三折/撮合/持仓规则。 | —<br><sub>—</sub> | — |  |
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |
@@ -303,6 +304,7 @@
 | `fetch_alt_lhb.py` | 拉取龙虎榜（top_list）逐日全市场：{date: {code: {...}}}。 | —<br><sub>—</sub> | — |  |
 | `fetch_auction.py` | 拉取开盘集合竞价数据（Tushare stk_auction_o），覆盖回测区间。 | —<br><sub>—</sub> | — |  |
 | `fetch_basic_panel.py` | 拉取 `daily_basic` 的估值/股息/总市值面板（2022 起全历史）。 | —<br><sub>—</sub> | — |  |
+| `fetch_cash_alt.py` | 抓取空仓资金替代工具的日线（ETF）：纳指100 / 纳指科技 / 国债 / 货币。 | —<br><sub>—</sub> | — |  |
 | `fetch_concept_etf.py` | 概念 → 对应 ETF 映射（同名/近名，取规模最大=近40日成交额最大）。 | —<br><sub>—</sub> | — |  |
 | `fetch_sw_l1.py` | 拉取申万一级行业：成员（index_member_all）+ 日线（sw_daily），供板块层使用。 | —<br><sub>—</sub> | — |  |
 | `fetch_theme_data.py` | 拉取精选主题的 ETF 日线 + 成分股（概念成员），供主题层回测使用。 | —<br><sub>—</sub> | — |  |
@@ -310,6 +312,8 @@
 | `fetch_ths_all.py` | 全量拉取 THS 指数（四类：N概念/I行业/S特色/TH主题）的日线与成分。 | —<br><sub>—</sub> | — |  |
 | `health_equity_ridge.py` | 「每日 1 只 + 次日开盘买 + T+3 收盘卖」净值序列（持仓槽位 + 现金账户）。 | —<br><sub>—</sub> | — |  |
 | `holding_period.py` | 持有期扫描：同一批 Ridge Top1 信号，只改退出时间。 | —<br><sub>—</sub> | — |  |
+| `idle_cash_detail.py` | 空仓资金利用：情景细化（分年 / 溢价与摩擦敏感性 / 半仓纳指）。 | —<br><sub>—</sub> | — |  |
+| `idle_cash_etf_test.py` | 空仓资金利用测试：空仓日改持 ETF（纳指100 / 纳指科技 / 国债 / 货币）vs 现金。 | —<br><sub>—</sub> | — |  |
 | `llm_pick_compare.py` | 三方同口径对比：c_all3 / 直接 LLM / 上证指数（T+1 开盘买、T+3 开盘卖）。 | —<br><sub>—</sub> | — |  |
 | `oversold_vs_current.py` | 同一题材候选池内：Ridge 强势股 vs 超跌股，3 日持有的同口径对照。 | —<br><sub>—</sub> | — |  |
 | `param_plateau_test.py` | 参数平台检验（预注册判据），防止「扫参选单点峰」当成优化。 | —<br><sub>—</sub> | — |  |
