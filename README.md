@@ -289,6 +289,7 @@ python scripts/gen_scripts_index.py --check   # 脚本索引一致性
 - `scripts/v7_nav.py` — **净值回撤**（日频估值，实盘账户口径）；`scripts/v7_fill.py` — 实盘成交台账（append-only）
 - [docs/BACKTEST_DETAIL.md](docs/BACKTEST_DETAIL.md) — **回测逐笔明细**（买入/卖出/持仓天数/卖出触发条件，脚本生成）
 - [docs/CHANGELOG.md](docs/CHANGELOG.md) — 全部变更与实验记录
+- [docs/DATA_MANIFEST.md](docs/DATA_MANIFEST.md) — **数据资产清单（自动生成）**：每项的条数/日期范围/体积/更新时间
 - [docs/INDEX.md](docs/INDEX.md) — 文档索引
 
 ---
@@ -376,7 +377,9 @@ python scripts/gen_scripts_index.py --check   # 脚本索引一致性
 | **复权因子** | `data/adj/adj_factor.pkl` | **2022-01-04 ~ 2026-12-03**（5588 只） | **126 MB** | 每日 |
 | 尾盘30分钟特征 | `data/minute/tail30_cache.pkl` | 全部历史候选对 | <1 MB | 选股时自动补 |
 
-**备份脚本**：`backfill_minutes.py`（分钟）、`backfill_limit_list.py`（涨停/炸板/跌停池）、
+**自动清单**：`python scripts/gen_data_manifest.py` → `data/MANIFEST.json` + `docs/DATA_MANIFEST.md`（逐项条数/日期/体积/更新时间）。
+
+**备份脚本**：`backfill_minutes.py`（分钟）、`backfill_minutes_bj.py`（北交所分钟）、`backfill_limit_list.py`（涨停/炸板/跌停池）、
 `backfill_adj_factor.py`（复权因子）、`backfill_extra.py`（概念成员/龙虎榜/ETF复权/资金流）、
 `build_tail30_cache.py`（尾盘特征）。
 全部支持断点续跑。
