@@ -68,10 +68,8 @@ def main() -> int:
     ind = pickle.loads((ROOT / "research" / "selection_lab" / "industry_map.pkl").read_bytes())
     etf = pickle.loads((ROOT / "data" / "etf" / "industry_etf.pkl").read_bytes())
 
-    def ma(c, w):
-        vals = [float(((mkt.get(days[k]) or {}).get(c) or {}).get("close") or np.nan) for k in range(i-w, i)]
-        return float(np.nanmean(vals)) if len(vals) == w else np.nan
-
+    # ★ 2026-12-05（D4）：旧的 `ma(c, w)` 已删除 —— 它返回 nil 判断用「窗口长度」而非
+    #   「有效收盘数」，且被 `_ma7_live`（含当日）取代。个股 MA7 只有 `_ma7_live` 一处实现。
     def vma(c, w=5):
         vals = [float(((mkt.get(days[k]) or {}).get(c) or {}).get("amount") or np.nan) for k in range(i-w, i)]
         return float(np.nanmean(vals)) if len(vals) == w else np.nan
@@ -108,12 +106,22 @@ def main() -> int:
 
 
     def _ma7_live(code):
-        vals = [float(((mkt.get(days[k]) or {}).get(code) or {}).get("close") or np.nan) for k in range(i-6, i+1)]
+        """个股 MA7 = **数据日之前** 7 个收盘的均值（不含当日），返回 (ma7, 有效收盘数)。
+
+        ★ 2026-12-05（D4）两处修复：
+          1. 旧写法 `range(i-6, i+1)` **包含数据日**，且在实时价存在时又把它拼成
+             `vals[-6:] + [live]` ⇒ 相当于把「今天」算了两次，MA7 被今日价格拖向自己；
+             exit_v7 / 回测内核用的都是**前 7 日不含当日**（`C[i-7:i]`），三处曾不一致。
+          2. 旧调用方传 `ma_valid = 7 if 有值 else 0`（硬灌 7），绕过了 `MIN_MA_VALID`
+             ⇒ 停牌复牌股只要 3 个收盘就能凑出 MA7 并触发「破位卖出」。
+             现在返回**真实有效收盘数**，由 `decide()` 按 config.MIN_MA_VALID 判可判定。
+        """
+        vals = [float(((mkt.get(days[k]) or {}).get(code) or {}).get("close") or np.nan)
+                for k in range(max(0, i - MA_WIN), i)]
         vals = [v for v in vals if np.isfinite(v)]
-        live = (_q.get(code) or {}).get("price")
-        if live:
-            vals = vals[-6:] + [float(live)]
-        return float(np.mean(vals[-7:])) if len(vals) >= 3 else np.nan
+        if not vals:
+            return np.nan, 0
+        return float(np.mean(vals[-MA_WIN:])), len(vals[-MA_WIN:])
 
     # ★ 2026-12-03 情绪闸门：情绪 > SENT_HOLD_MAX 时**不卖**（强势日不因卖点下车）
     _SENT_SERIES = {}
@@ -193,7 +201,9 @@ def main() -> int:
                         _vol_ratio_live = _v_now / _v5
                 except (TypeError, ValueError):
                     _vol_ratio_live = None
-        m7 = _ma7_live(c) if _live_ok else ma(c, MA_WIN)
+        # ★ 2026-12-05（D4）：盘中/离线**同一套算法**（前 7 日不含当日 + 真实有效数），
+        #   避免「有实时价走一条路、没有走另一条路」再次产生两个口径。
+        m7, m7_cnt = _ma7_live(c)
         v5 = vma(c)
         entry = float(p.get("entry") or 0)
         s = ind.get(c) or p.get("sector")
@@ -254,7 +264,8 @@ def main() -> int:
         _st = ExitState(
             code=c, sector=(s or ""), close=C, pct=pct,
             ma7=(float(m7) if np.isfinite(m7) else None),
-            ma_valid=(MA_WIN if np.isfinite(m7) else 0),
+            # ★ 2026-12-05（D4）：传**真实**有效收盘数（旧写法硬灌 7，绕过 MIN_MA_VALID）
+            ma_valid=int(m7_cnt),
             entry=(entry or None),
             amt=(float(_amt_eff) if np.isfinite(_amt_eff) else None),
             vma5=(float(v5) if np.isfinite(v5) else None),

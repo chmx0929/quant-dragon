@@ -1,7 +1,7 @@
 {
  "meta": {
-  "generated_at": "2026-12-05T12:03:01",
-  "git_sha": "7dc1b05",
+  "generated_at": "2026-12-05T14:40:52",
+  "git_sha": "c16e065",
   "kernel": "research/rebuild/topdown_v9.py",
   "cache": "data/backtest/cache/marketx_20220104_20261204.pkl",
   "cache_mtime": "2026-12-04T19:43:04",
@@ -9,6 +9,13 @@
   "end": "20261204",
   "cost": 0.0,
   "exit_at_next_open": 1,
+  "auction": {
+   "max_gain_pct": -1.0,
+   "cache_loaded": false,
+   "blocked": 0,
+   "missing_passthrough": 0,
+   "note": "规则关闭（--auction-max-gain -1）或缓存缺失 ⇒ 未生效"
+  },
   "params": {
    "start": "20220104",
    "end": "20261204",
@@ -65,6 +72,7 @@
    "support_near": 3.0,
    "require_leader_limit": 0,
    "second_entry_days": 0,
+   "tail30_local": 1,
    "tail30_max": 2.0,
    "dump_cands": "",
    "exit_ma": 7,
@@ -88,7 +96,9 @@
    "turn_ratio_min": 0.0,
    "min_rr": 0.0,
    "rr_veto": "candidate",
-   "rr_keep": 0
+   "rr_keep": 0,
+   "auction_max_gain": -1.0,
+   "auction_data": "E:\\quant-dragon\\data\\auction\\auction_o.pkl"
   }
  },
  "universe": {
@@ -146,10 +156,11 @@
    "sum_pct": 123.739
   }
  },
+ "auction_blocked": [],
  "exits": {
   "板块卖点": 39,
-  "大盘破MA7": 40,
-  "个股卖点": 15
+  "个股卖点": 15,
+  "大盘破MA7": 40
  },
  "trades": [
   {

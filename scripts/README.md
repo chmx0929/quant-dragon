@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **292** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **160** / C 疑似孤儿 **107**。
+**统计**：共 **293** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **161** / C 疑似孤儿 **107**。
 
 ## 已知局限（必须如实写）
 
@@ -96,7 +96,7 @@
 | `track_recommend.py` | 每日推荐跟踪台账：跟踪**顶部推荐**（`action.orders.rows`，与 3 仓等权线上执行同口径）。 | auto<br><sub>9ee626c0、d4a63508</sub> | — |  |
 | `weekly_review.py` | 每周复盘：把“感觉”换成可核对的近 20 笔成绩单。 | auto、code<br><sub>32a182cd</sub> | — |  |
 
-## B 档 · 工具活跃（160 个）
+## B 档 · 工具活跃（161 个）
 
 被脚本互引 / 当前口径文档收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -105,7 +105,7 @@
 | `ab_ths_index.py` | 同花顺题材指数匹配的 A/B 验证器（2026-10-13 新增）。 | <b>强制</b>：同花顺题材指数匹配的 A/B 验证器（2026-10-13 修 P0「用海外指数判 A 股板块」时新增）。**需联网**、手动运行，不进每日流水线；但改 `quant/ths_concept/` 或 `quant/limit_up/ths_index.py` 后必须跑一次（等价于 `scripts/backtest_*.py` 那一档工具）<br><sub>scripts/audit_label_sources.py、scripts/gen_scripts_index.py</sub> | — |  |
 | `alpha158.py` | Alpha158 规格因子库（156 个量价因子 + 6 个资金/筹码因子 = 162）。 | code、doc<br><sub>scripts/deep_alpha158.py</sub> | — |  |
 | `alpha_rank.py` | 次日 top1 选股 v2：Alpha101 风格特征集（~45 个）+ LightGBM **LambdaRank**。 | code、doc<br><sub>scripts/portfolio_h.py</sub> | — |  |
-| `auction_check.py` | 9:25 竞价确认（买入前最后一道门）。 | code、doc<br><sub>scripts/feishu_auction_sync.py</sub> | — |  |
+| `auction_check.py` | 9:25 竞价确认（**仅信息展示**：默认 AUCTION_FILTER=0 不拦截；开启后作为买入前最后一道门）。 | code、doc<br><sub>scripts/selftest.py</sub> | — | ✓ |
 | `audit_label_sources.py` | 股票标签来源审计 —— 系统里到底有「几套标签」，统一到同花顺意味什么。 | <b>强制</b>：★ 股票标签来源审计（2026-10-13 新增，回应「排查全部股票标签/行业/概念，统一采用同花顺题材概念标签，一股多标签」）：**只读、离线**（输入为已落盘产物，不联网、不写线上），产出 `data/backtest/label_audit.json` + `reports/label-audit-<date>.html`。盘点 5 套标签体系（kpl 题材 / Tushare 行业 / 消息词典 / 同花顺指数成分 / 新增信息层）并**现算**其冲突与多标签分布。改标签口径后应重跑<br><sub>scripts/gen_scripts_index.py、scripts/selftest.py</sub> | — | ✓ |
 | `backfill_adj_factor.py` | 复权因子全量备份（Tushare adj_factor，按日拉全市场）。 | doc<br><sub>—</sub> | — |  |
 | `backfill_extra.py` | Tushare 高价值数据补拉（VIP 到期前，2026-12-03）。 | doc<br><sub>—</sub> | — |  |
@@ -256,9 +256,10 @@
 | `stop_stress.py` | 止损压力测试 —— 算持有期内「最大不利偏移」(MAE) 分布，判断 6×ATR 止损是否形同虚设。 | code、doc<br><sub>scripts/selftest.py</sub> | data/backtest、data/news/backfill/ | ✓ |
 | `strategy_health.py` | 策略失效监控（P1-1，README 长期遗留项）。 | code<br><sub>scripts/backtest_plan_portfolio.py、scripts/build_expert_advice_r4_report.py</sub> | — | ✓ |
 | `tail30_sweep.py` | 尾盘 30 分钟过滤阈值全区间扫描（0.3 ~ 3.0，含「关闭」对照）。 | code<br><sub>scripts/tail30_sweep_report.py</sub> | — |  |
-| `v7_fill.py` | v7 实盘成交台账（append-only JSONL）。**记录真实成交，不参与任何策略计算。** | doc<br><sub>—</sub> | — |  |
+| `v7_fill.py` | v7 实盘成交台账（append-only JSONL）。**记录真实成交，不参与任何策略计算。** | code、doc<br><sub>scripts/quant_v7.py、scripts/v7_reconcile.py</sub> | — |  |
 | `v7_nav.py` | 按日 mark-to-market 计算 v7 的净值曲线与**真实净值回撤**（区别于逐笔已实现回撤）。 | code、doc<br><sub>scripts/etf_premium_corr.py、scripts/feishu_nav_sync.py</sub> | — |  |
 | `v7_position_add.py` | 维护 v7 持仓台账（data/live/v7_positions.json）。 | doc<br><sub>—</sub> | — |  |
+| `v7_reconcile.py` | v7 持仓台账对账：**从成交流水推导持仓**，再与 `v7_positions.json` 比对。 | code<br><sub>scripts/quant_v7.py、scripts/selftest.py</sub> | — | ✓ |
 | `v7_review.py` | v7 每周复盘：把「感觉」换成可核对的成绩单。 | code、doc<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl14.py、archive/cleanup_20261203/artifacts_tmp/_cl7.py</sub> | — | ✓ |
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
@@ -298,7 +299,6 @@
 | `export_quantbox_preopen.py` | Pre-open refresh for QuantBox: run at ~21:00 on a trading day. | —<br><sub>—</sub> | — |  |
 | `factor_incremental.py` | 晋级前的组合层增量检验：base(13) vs base+新因子，同一套三折/撮合/持仓规则。 | —<br><sub>—</sub> | — |  |
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |
-| `feishu_auction_sync.py` | 把 9:25 竞价确认结果回填到飞书「每日信号」对应行（K/L 列）。 | —<br><sub>—</sub> | — |  |
 | `feishu_nav_sync.py` | 把「实盘已实现 + 回测基准净值」写到飞书「持仓监控」页签末尾（每日闭环）。 | —<br><sub>—</sub> | — |  |
 | `fetch_alt_daily.py` | 拉取逐日全市场 alt 面板：筹码(cyq_perf) / 两融(margin_detail)。 | —<br><sub>—</sub> | — |  |
 | `fetch_alt_lhb.py` | 拉取龙虎榜（top_list）逐日全市场：{date: {code: {...}}}。 | —<br><sub>—</sub> | — |  |
@@ -325,6 +325,7 @@
 | `portfolio_h.py` | 把「每日 1 个信号 + 持有 H 天」按**真实组合**口径重算（资金分 H 份）。 | —<br><sub>—</sub> | — |  |
 | `rank_ability.py` | 测「挂单池内的排序能力」—— 排第 1 的票，真的比排第 4 的票更好吗？ | —<br><sub>—</sub> | — |  |
 | `rank_mfe_study.py` | 在**现有策略的推荐名单内**做排序研究：哪些特征能识别「推荐后 1–5 天就会拉升」的票。 | —<br><sub>—</sub> | — |  |
+| `rebuild_tail30_cache.py` | 用本地分钟 parquet 重建 tail30 缓存（不再依赖 Tushare 抓取）。 | —<br><sub>—</sub> | — |  |
 | `recent_pick_postmortem.py` | 近期推荐事后核验：推荐后到底有没有“继续下跌”，以及是买区问题还是选股问题。 | —<br><sub>—</sub> | — |  |
 | `regime_test.py` | 按「环境档位」分组，看不同市场环境下的实际收益 —— 择时是否比选股更有效。 | —<br><sub>—</sub> | — |  |
 | `research_candidate_attribution.py` | Attribution/capacity/rolling audit for the positive regime-dist60 candidate. | —<br><sub>—</sub> | — |  |

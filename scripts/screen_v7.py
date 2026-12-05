@@ -54,7 +54,7 @@ def build_args(p: dict) -> list[str]:
         "--rank", rank,
         "--sector-rank", str(V7.SECTOR_RANK),
         "--top-sector", str(V7.TOP_SECTOR),
-        "--stop-loss", "0",
+        # ★ 2026-12-05（D3）：`--stop-loss` 已从 pick_v7 删除（选股层不使用，纯空转参数）
     ]
     if p.get("as_of"):
         args += ["--end", str(p["as_of"])]

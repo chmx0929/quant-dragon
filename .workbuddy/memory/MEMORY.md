@@ -22,6 +22,8 @@
 - ★★ 代码段排除唯一源 `config.EXCLUDE_PREFIX` + `V7.is_excluded_code()`，现值 `("688","689","300","301","8","4","920")`。曾漏 301（回撤美化 7.4pp）、漏 920（6 笔北交所撑起 2025）。改后同跑两处调用方 + `_v7_universe_checks`。
 - 主板 ST 涨跌幅 2026-07 由 ±5%→±10%（此前「pct>6% 结构性排 ST」只对 2026-06 前成立）；创业板 ST ±20%。
 - PIT 名称表 `data/alt/name_pit.pkl`；回测 `--st-pit 1` 实测 0 笔变化。
+- 竞价确认 `AUCTION_FILTER=0`（默认关，2026-12-05 进内核后 A/B 关 93/+3169.07 vs 开 91/+2308.77，仅 4 笔不同 ⇒ <1σ 不可分辨 + 原证据是事后剔除有缺陷）；`AUCTION_MAX_GAIN_PCT=0.5` 仅作对照开关，参数已进 `as_backtest_args`/`as_command`/`v7_review` 三消费方。
+- 排序键唯一实现 `engine/v7_rank.py::rank_key()`（返回越大越好元组）；**insec 第二键 = 板块内当日涨幅「最弱」**（不是最强）：A/B 最弱 93/+3169 vs 最强 95/+2289。引用旧「insec +2.2pp」证据须注明是「选最弱」口径。
 
 ## 4. 选股漏斗
 - 每天必产出（0 候选也出）：`reports/v7_funnel_<as_of>.json/.html` + 推送「## 漏斗」段；两种 mode `full`／`gate_blocked`（拦下就给 unevaluated，**不伪造链路**）；自校验「各层剔除和+存活==全库」否则退码 6。
@@ -34,7 +36,8 @@
 - 产物：`data/live/v7/pick_<as_of>_<HHMM>.json`、`data/live/daily_<date>.json`、`reports/exit_v7.json`、`reports/push/daily_*`、`reports/v7_funnel_*`、`logs/quant_v7.jsonl`、`data/live/paper_v7.json`。v7 快照**不得**写回 `data/live/pick_*.json` 根目录（旧工具会崩）。
 - 仓位 `MAX_POS=1`＝单只满仓（不是 1/3）；`EXEC_STOP_LOSS=0`、无时间止损，卖点全交 6 条规则。
 - 买点两条：`gain_since_low>=0` 必须在**策略层** `pick_v7`（删掉 +770→+298pp）；次日高开放弃线 `ABORT_OPEN_GAP_PCT=9.5`（推送印「开盘价≥XX.XX 则放弃」）。
-- 卖点两入口、阈值单一源 `EXIT_*`：`exit_v7.py`（收盘权威）＋`check_sell_v7.py`（盘中巡检）。建新脚本前先 grep 现有实现。
+- 卖点两入口、阈值单一源 `EXIT_*`：`exit_v7.py`（收盘权威）＋`check_sell_v7.py`（盘中巡检）。建新脚本前先 grep 现有实现。盘中巡检个股 MA7 用「前 7 日不含当日」（曾误用含当日，D4 已修）。
+- 持仓台账唯一事实源 `v7_fills.jsonl`，`scripts/v7_reconcile.py` 推导持仓并对账 `v7_positions.json`；`quant_v7` 判卖点**前**对账，不一致退码 6 + 横幅（D5）。
 - 定时任务两套别混：WorkBuddy 本机 3 个（08:05 run／08:25 守护／周五 16:00 review）；deepseek harness 侧（09:00 选股、10:30~14:30 sector_hourly、11:00/14:30 check_sell、21:00 quantbox_refresh）。对照表 `V7_PLAYBOOK.md` §4。
 - 改模块后三件套：`selftest.py` + `smoke.py` + `gen_scripts_index.py --check`；改 `scripts/*.py` docstring 必须重跑索引器。
 - 索引器 `DOC_FILES` 7 份（**刻意排除 CHANGELOG**，否则 `doc` 信号恒真）；判据「只收今天仍成立的文档」。仓库外有消费者的脚本（`screen_v7`/`export_panel_v7`/`feishu_*`）查不到引用，只能人工登记。

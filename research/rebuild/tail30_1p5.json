@@ -1,7 +1,7 @@
 {
  "meta": {
-  "generated_at": "2026-12-05T12:02:12",
-  "git_sha": "7dc1b05",
+  "generated_at": "2026-12-05T14:39:30",
+  "git_sha": "c16e065",
   "kernel": "research/rebuild/topdown_v9.py",
   "cache": "data/backtest/cache/marketx_20220104_20261204.pkl",
   "cache_mtime": "2026-12-04T19:43:04",
@@ -9,6 +9,13 @@
   "end": "20261204",
   "cost": 0.0,
   "exit_at_next_open": 1,
+  "auction": {
+   "max_gain_pct": -1.0,
+   "cache_loaded": false,
+   "blocked": 0,
+   "missing_passthrough": 0,
+   "note": "规则关闭（--auction-max-gain -1）或缓存缺失 ⇒ 未生效"
+  },
   "params": {
    "start": "20220104",
    "end": "20261204",
@@ -65,6 +72,7 @@
    "support_near": 3.0,
    "require_leader_limit": 0,
    "second_entry_days": 0,
+   "tail30_local": 1,
    "tail30_max": 1.5,
    "dump_cands": "",
    "exit_ma": 7,
@@ -88,7 +96,9 @@
    "turn_ratio_min": 0.0,
    "min_rr": 0.0,
    "rr_veto": "candidate",
-   "rr_keep": 0
+   "rr_keep": 0,
+   "auction_max_gain": -1.0,
+   "auction_data": "E:\\quant-dragon\\data\\auction\\auction_o.pkl"
   }
  },
  "universe": {
@@ -107,10 +117,10 @@
   "market_ma": 7,
   "note": "st_pit=1 时按信号日 PIT 名称排除 ST/退；名称表 data/alt/name_pit.pkl"
  },
- "n": 93,
- "win": 60.2,
- "mean": 4.086,
- "cum": 2656.38,
+ "n": 92,
+ "win": 60.9,
+ "mean": 4.142,
+ "cum": 2685.52,
  "mdd": 17.49,
  "buy_hold": 4.67,
  "mv_filter": {
@@ -141,15 +151,16 @@
    "sum_pct": 67.39
   },
   "2026": {
-   "n": 23,
-   "ret_pct": 196.271,
-   "sum_pct": 123.739
+   "n": 22,
+   "ret_pct": 199.402,
+   "sum_pct": 124.785
   }
  },
+ "auction_blocked": [],
  "exits": {
-  "板块卖点": 37,
   "个股卖点": 16,
-  "大盘破MA7": 40
+  "大盘破MA7": 39,
+  "板块卖点": 37
  },
  "trades": [
   {
@@ -1099,17 +1110,6 @@
    "entry_px": 37.44
   },
   {
-   "d": "20260813",
-   "x": "20260817",
-   "c": "600572.SH",
-   "ret": -1.046,
-   "t": "B",
-   "why": "大盘破MA7",
-   "sector": "中成药",
-   "rr": 0.309,
-   "entry_px": 4.78
-  },
-  {
    "d": "20260818",
    "x": "20260820",
    "c": "000737.SZ",
@@ -1178,10 +1178,10 @@
  ],
  "by_rr": {
   "[0.0,0.5)": {
-   "n": 27,
-   "win": 48.1,
-   "mean": 0.582,
-   "median": -0.314
+   "n": 26,
+   "win": 50.0,
+   "mean": 0.645,
+   "median": 0.283
   },
   "[0.5,1.0)": {
    "n": 35,
@@ -1231,9 +1231,9 @@
    "mean": 4.743
   },
   "2": {
-   "n": 3,
-   "win": 33.3,
-   "mean": -0.592
+   "n": 2,
+   "win": 50.0,
+   "mean": -0.366
   },
   "3": {
    "n": 0,
@@ -1259,7 +1259,7 @@
  "conc_dist": {
   "0": 79,
   "1": 11,
-  "2": 3,
+  "2": 2,
   "3": 0,
   "4": 0,
   "5": 0,
@@ -1272,9 +1272,9 @@
    "mean": null
   },
   "B": {
-   "n": 93,
-   "win": 60.2,
-   "mean": 4.086
+   "n": 92,
+   "win": 60.9,
+   "mean": 4.142
   },
   "C": {
    "n": 0,

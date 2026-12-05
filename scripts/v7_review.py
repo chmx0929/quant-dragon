@@ -78,6 +78,9 @@ def run_backtest(end: str, cache: Path, log) -> dict:
            "--second-entry-days", str(a["second_entry_days"]),
         "--tail30-max", str(a["tail30_max"]),
            "--exit-at-next-open", str(a["exit_at_next_open"]),
+           # ★ 2026-12-05（D1）：竞价确认进回测内核。此处曾漏传 ⇒ 复盘跑成「竞价关」，
+           #   与实盘（AUCTION_FILTER）口径不一致。已由 selftest 键全覆盖检查锁死。
+           "--auction-max-gain", str(a["auction_max_gain"]),
            "--exit-mode", "all",
            "--cache", str(cache), "--out", str(DATA_OUT)]
     log(f"[review] 回测：{' '.join(cmd[1:])}")

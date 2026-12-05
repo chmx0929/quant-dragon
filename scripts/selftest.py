@@ -6205,6 +6205,140 @@ def _v7_funnel_checks() -> None:
         '"funnel_file": funnel_file' in qv7 and "**_fn_meta" in qv7)
 
 
+def _v7_consistency_checks() -> None:
+    """★ 实盘 ↔ 回测「同一套规则」的守卫（2026-12-05 D1~D5）。
+
+    背景：2026-12-05 的全链路体检查出 5 处「文档/回测/实盘三方不一致」。
+    这 5 处有共同点 —— **代码本身都没报错，跑起来一切正常，只是口径悄悄分叉**。
+    所以这里不校验「跑得通」，只校验「说的是同一件事」：
+
+      D1 竞价确认：此前只有实盘 `auction_check.py` 有（阈值写死 0.5），回测**没有这条规则**；
+      D2 排序键：`insec` 第二键在实盘/回测里**方向相反**（一个取最强、一个取最弱）；
+      D3 空转参数：`pick_v7` 有 8 个声明参数零引用（最危险的是 `--sector-rank`）；
+      D4 盘中 MA7：`check_sell_v7` 用「含当日」窗口，且把 `ma_valid` 硬灌成 7；
+      D5 持仓台账：`v7_positions.json` 手工维护、与成交流水无对账、空台账不阻断。
+
+    判据（任一不过即 FAIL）：每条规则都必须有**单一源**、两侧都**引用**它、
+    且**不再存在**旧写法的痕迹（字面量 / 方向相反的键 / 零引用参数）。
+    """
+    import re
+    from pathlib import Path as _P
+
+    from config import v7 as V7
+
+    root = _P(__file__).resolve().parent.parent
+
+    def _src(rel: str) -> str:
+        p = root / rel
+        return p.read_text(encoding="utf-8") if p.exists() else ""
+
+    def _code(txt: str) -> str:
+        """去掉 docstring 与行注释，只留**可执行代码**。
+
+        为什么：本轮 5 处修复的注释里都要写「旧写法是 xxx」，
+        而检查项正是「不得再出现 xxx」—— 不剥注释就会把说明文字判成回归。
+        """
+        t = re.sub(r'"""[\s\S]*?"""', "", txt)
+        t = re.sub(r"'''[\s\S]*?'''", "", t)
+        return "\n".join(ln.split("#", 1)[0].rstrip()
+                         for ln in t.splitlines() if ln.split("#", 1)[0].strip())
+
+    pick = _src("scripts/pick_v7.py")
+    bt = _src("research/rebuild/topdown_v9.py")
+    auc = _src("scripts/auction_check.py")
+    sell = _src("scripts/check_sell_v7.py")
+    qv7 = _src("scripts/quant_v7.py")
+    rank = _src("engine/v7_rank.py")
+    pick_c, bt_c = _code(pick), _code(bt)
+    sell_c, auc_c = _code(sell), _code(auc)
+
+    # ---------------- D1 集合竞价 ----------------
+    chk("★v7一致 D1 config 有 AUCTION_MAX_GAIN_PCT / AUCTION_FILTER",
+        hasattr(V7, "AUCTION_MAX_GAIN_PCT") and hasattr(V7, "AUCTION_FILTER"),
+        f"{getattr(V7, 'AUCTION_MAX_GAIN_PCT', '<缺>')} / {getattr(V7, 'AUCTION_FILTER', '<缺>')}")
+    chk("★v7一致 D1 auction_check.py 不再自己写阈值（读 config）",
+        "V7.AUCTION_MAX_GAIN_PCT" in auc and not re.search(r"^\s*TH\s*=\s*0\.5\b", auc, re.M))
+    chk("★v7一致 D1 回测内核有 --auction-max-gain 且默认值取自 config",
+        '"--auction-max-gain"' in bt_c and "V7.AUCTION_MAX_GAIN_PCT" in bt_c)
+    chk("★v7一致 D1 回测内核真的执行竞价拦截（不是只解析参数）",
+        "_AUCTION.get(nxt)" in bt_c and "auction_gain_pct" in bt_c)
+    chk("★v7一致 D1 pick_v7 产物下发 auction_max_gain（推送印同一个数）",
+        '"auction_max_gain"' in pick)
+    chk("★v7一致 D1 config 参数表与命令都带竞价阈值（as_backtest_args/as_command）",
+        "auction_max_gain" in _src("config/v7.py")
+        and "--auction-max-gain" in _src("config/v7.py"))
+
+    # ---------------- D2 排序键 ----------------
+    chk("★v7一致 D2 engine/v7_rank.py 存在且 rank_key 只此一处",
+        bool(rank) and "def rank_key(" in rank)
+    chk("★v7一致 D2 pick_v7 与回测都**引用**同一个 rank_key（不再各写一份）",
+        "from engine.v7_rank import rank_key" in pick_c
+        and "from engine.v7_rank import rank_key" in bt_c
+        and "rank_key(" in pick_c and "rank_key(" in bt_c)
+    chk("★v7一致 D2 两侧都没有旧的「取反 pct」写法（方向相反 bug 的痕迹）",
+        not re.search(r"-\s*_pr\b", bt_c) and '-x["pct"]' not in pick_c)
+    # 行为断言：insec 第二键必须是「当日涨幅**最弱**」优先（2026-12-05 实测方向）
+    try:
+        from engine.v7_rank import rank_key
+        _lo = rank_key("insec", sector_strength=1.0, in_sec_pct=2.0, gain_since_low=0.1)
+        _hi = rank_key("insec", sector_strength=1.0, in_sec_pct=8.0, gain_since_low=0.1)
+        chk("★v7一致 D2 insec 第二键 = 板块内当日涨幅**最弱**优先", _lo > _hi,
+            f"低涨幅键 {_lo} 应 > 高涨幅键 {_hi}（实测 93/+3169.07 vs 95/+2289.82）")
+        _na = rank_key("insec", sector_strength=1.0, in_sec_pct=None, gain_since_low=0.1)
+        chk("★v7一致 D2 涨幅缺失不得被排到最前（缺值=最差）", _na < _lo,
+            f"缺值键 {_na} 应 < 有值键 {_lo}")
+        _s1 = rank_key("sector", sector_strength=5.0, gain_since_low=0.0)
+        _s2 = rank_key("sector", sector_strength=3.0, gain_since_low=9.0)
+        chk("★v7一致 D2 sector 第一键仍是板块强度（不被个股涨幅顶掉）", _s1 > _s2)
+    except Exception as e:  # noqa: BLE001
+        chk("★v7一致 D2 rank_key 行为断言", False, f"{type(e).__name__}: {e}")
+
+    # ---------------- D3 空转参数 ----------------
+    _decl = re.findall(r'ap\.add_argument\("(--[a-z0-9-]+)"', pick)
+    _dead = []
+    for _a in _decl:
+        _k = _a[2:].replace("-", "_")
+        _n = (len(re.findall(r"\ba\." + re.escape(_k) + r"\b", pick))
+              + len(re.findall(r'getattr\(\s*a\s*,\s*"' + re.escape(_k) + r'"', pick)))
+        if _n == 0:
+            _dead.append(_a)
+    chk("★v7一致 D3 pick_v7 无零引用参数（声明了就必须消费）", not _dead, f"空转：{_dead}")
+    chk("★v7一致 D3 --sector-rank 真的参与排序强度计算",
+        "a.sector_rank" in pick_c and "sec_strength[s]" in pick_c)
+    chk("★v7一致 D3 --max-per-sec 真的截断候选（不是只解析）",
+        "a.max_per_sec" in pick_c and "_per.get(_s0, 0) >= a.max_per_sec" in pick_c)
+    chk("★v7一致 D3 --max-per-sec 触发时登记漏斗层 S28（否则自校验失败）",
+        '_fn("S28"' in pick_c and '"S28"' in pick_c)
+    chk("★v7一致 D3 已删除的卖点侧镜像参数不得回来",
+        not any(x in pick_c for x in ('"--exit-mode"', '"--exit-ma56"', '"--stop-loss"',
+                                      '"--ma-period"')))
+
+    # ---------------- D4 盘中巡检的 MA7 口径 ----------------
+    chk("★v7一致 D4 check_sell_v7 的 MA7 不含当日（无 range(i-6, i+1)）",
+        "range(i-6, i+1)" not in sell_c and "range(i - 6, i + 1)" not in sell_c)
+    chk("★v7一致 D4 个股 MA7 用「数据日之前 MA_WIN 个收盘」",
+        "range(max(0, i - MA_WIN), i)" in sell_c)
+    chk("★v7一致 D4 ma_valid 传真实有效收盘数（不得硬灌 MA_WIN）",
+        "ma_valid=int(m7_cnt)" in sell_c
+        and "ma_valid=(MA_WIN if" not in sell_c)
+    chk("★v7一致 D4 盘中不再把实时价拼进 MA7（避免把今天算两次）",
+        "vals[-6:] + [float(live)]" not in sell_c)
+
+    # ---------------- D5 持仓对账 ----------------
+    _rec = _src("scripts/v7_reconcile.py")
+    chk("★v7一致 D5 v7_reconcile.py 存在且以流水为唯一事实源",
+        bool(_rec) and "v7_fills.jsonl" in _rec and "def derive_positions(" in _rec)
+    chk("★v7一致 D5 quant_v7 在判卖点**之前**对账（顺序错了等于没对账）",
+        qv7.find("recon_res = run_reconcile(log)") >= 0
+        and qv7.find("recon_res = run_reconcile(log)") < qv7.find("exit_res = run_exit_check("))
+    chk("★v7一致 D5 对账不一致 ⇒ 退码 6（不再只是打印一句话）",
+        "return _rc" in qv7 and "_rc = 6" in qv7 and '"mismatch", "failed", "no_ledger"' in qv7)
+    chk("★v7一致 D5 推送里有台账不可信的显式横幅",
+        "持仓台账对账（**本次不可信**）" in qv7)
+    chk("★v7一致 D5 空台账/无流水不再静默当作「无卖点」",
+        '"no_ledger"' in qv7 and "无法验证" in qv7)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     # ★ R7-8（专家报告 Round 7）：此前**任何**参数（含 `--help`）都被静默忽略，
@@ -6244,7 +6378,8 @@ def main() -> int:
                _v7_universe_checks,
                _v7_exit_checks,
                _v7_param_source_checks,
-               _v7_funnel_checks):
+               _v7_funnel_checks,
+               _v7_consistency_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

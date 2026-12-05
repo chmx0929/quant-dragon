@@ -51,6 +51,8 @@ IND = ROOT / "research/selection_lab/industry_map.pkl"
 OUT = ROOT / "research/rebuild/topdown_v9.json"
 from config.v7 import (COST, EXIT_DUMP_VOL_MULT, EXIT_SEC_DROP_PCT,
                        EXIT_AT_NEXT_OPEN, MIN_MA_VALID)   # 单一源：项目按毛收益研究，config.COST = 0（2026-12-03 用户定）
+# ★ 2026-12-05（D2）：排序键唯一实现（与 pick_v7 共用，杜绝「一侧取最强、一侧取最弱」）
+from engine.v7_rank import rank_key
 PIT_NAME = ROOT / "data" / "alt" / "name_pit.pkl"
 _SEG: dict = {}
 
@@ -175,8 +177,8 @@ def main() -> int:
     ap.add_argument("--support-near", type=float, default=3.0, help="贴支撑：距 MA28 的百分比上限")
     ap.add_argument("--require-leader-limit", type=int, default=0, help="1=仅当同板块当日有涨停(龙头封板)才买")
     ap.add_argument("--second-entry-days", type=int, default=0, help="二次上车：突破后 N 日内回踩MA7不破且再放量")
-    ap.add_argument("--tail30-local", type=int, default=0, choices=(0, 1),
-                    help="1=缓存未命中时用本地分钟 parquet 现算 tail30（扩池实验必需，否则新板块候选会被当作无过滤）")
+    ap.add_argument("--tail30-local", type=int, default=1, choices=(0, 1),
+                    help="1=缓存未命中时用本地分钟 parquet 现算 tail30（默认开）。2026-12-05 发现：旧默认 0 + 缓存缺口 ⇒ 缺缓存候选被无过滤放行，而实盘会在线抓取并拦截 ⇒ 回测虚高（3169.07 → 2562.22）")
     ap.add_argument("--tail30-max", type=float, default=getattr(V7, "TAIL30_MAX", 0.5), help="信号日尾盘30分钟涨幅上限（%），-1 关闭")
     ap.add_argument("--dump-cands", default="")
     ap.add_argument("--exit-ma", type=int, default=7, help="个股卖出用的均线周期（默认7）")
@@ -212,6 +214,14 @@ def main() -> int:
     ap.add_argument("--rr-keep", type=int, default=0, help="仅记录用：强制记录 rr 到 trades，不过滤")
     ap.add_argument("--cache", default="", help="行情缓存路径；默认用写死的 20261127 快照")
     ap.add_argument("--out", default="", help="结果 JSON 路径；默认 research/rebuild/topdown_v8.json")
+    # ★ 2026-12-05（D1）：集合竞价确认。此前这条规则**只存在于实盘 auction_check.py**
+    #   （里面写死 0.5），回测完全不知道 ⇒ 研究口径与实盘口径静默分叉。
+    #   现在默认值取自 config（单一源），-1 = 关闭（仅供 A/B 对照）。
+    ap.add_argument("--auction-max-gain", type=float,
+                    default=(V7.AUCTION_MAX_GAIN_PCT if getattr(V7, "AUCTION_FILTER", 1) else -1.0),
+                    help="买入日竞价内涨幅上限（%%）：超过则当日不买；-1=关闭")
+    ap.add_argument("--auction-data", default=str(ROOT / "data" / "auction" / "auction_o.pkl"),
+                    help="集合竞价 K 线缓存（{date: {code: {o,c,...}}}）")
     a = ap.parse_args()
     ST_PIT = int(a.st_pit)
     cache_path = Path(a.cache) if a.cache else CACHE
@@ -226,6 +236,19 @@ def main() -> int:
         raise SystemExit(f"[参数错误] --max-mv/--mv-min 单位是『亿元』，收到 max={a.max_mv} min={a.mv_min}；800 亿请写 --max-mv 800")
 
     n_d, n_c = len(days), len(codes)
+    # ---- 集合竞价（D1）：只有开启时才加载，避免每次回测白读 580MB ----
+    _AUCTION: dict = {}
+    if a.auction_max_gain is not None and a.auction_max_gain >= 0:
+        _ap = Path(a.auction_data)
+        if _ap.exists():
+            _AUCTION = pickle.loads(_ap.read_bytes())
+            print(f"[auction] 已加载竞价缓存 {_ap.name}（{len(_AUCTION)} 个交易日）"
+                  f"，阈值 {a.auction_max_gain:g}%", file=sys.stderr)
+        else:
+            print(f"[auction] ⚠ 竞价缓存缺失（{_ap}）⇒ 本规则**未生效**，"
+                  f"结果等同 --auction-max-gain -1（必须在产物里标注）", file=sys.stderr)
+    _auc_blocked: list[dict] = []      # 被竞价规则拦掉的候选（可审计）
+    _auc_missing = 0                   # 竞价数据缺失 ⇒ 放行的次数
     O = np.full((n_d, n_c), np.nan); C = np.full((n_d, n_c), np.nan)
     A = np.full((n_d, n_c), np.nan); P = np.full((n_d, n_c), np.nan)
     H = np.full((n_d, n_c), np.nan); L = np.full((n_d, n_c), np.nan)
@@ -1100,11 +1123,15 @@ def main() -> int:
                         continue
                 score = gain_since_low
                 if a.rank == "insec":
-                    # 2026-12-03：板块内「当日涨幅最强」优先（板块第一键不变）
-                    _pr = float(P[i, j]) if np.isfinite(P[i, j]) else -9.0
+                    # ★ 2026-12-05（D2）：排序键改走 `engine.v7_rank.rank_key()`（唯一实现）。
+                    #   旧写法是 `_key = (_sv2, -_pr, gain)` 后 `max()`
+                    #   ⇒ 取「-pct 最大」= 板块内当日涨幅**最弱**的那只，
+                    #   而实盘 `pick_v7` 用 `-pct` 升序 = 取**最强**。两处注释都写「取最强」，
+                    #   回测这边实现反了 ⇒ 文档那条 +2.2pp/−3.91pp 证据描述的是「选最弱」。
+                    _pr = float(P[i, j]) if np.isfinite(P[i, j]) else None
                     _sv2 = sec_strength.get(s, np.full(n_d, np.nan))[i]
-                    _sv2 = float(_sv2) if np.isfinite(_sv2) else -9.0
-                    _key = (_sv2, -_pr, gain_since_low)
+                    _key = rank_key("insec", sector_strength=_sv2, in_sec_pct=_pr,
+                                    gain_since_low=gain_since_low)
                 elif a.role != "none":
                     _mvj = (MV.get(d) or {}).get(c)
                     _sv = sec_strength.get(s, np.full(n_d, np.nan))[i]
@@ -1119,7 +1146,7 @@ def main() -> int:
                         _rk = abs(float(_mvj) - _med) if _mvj else 1e9
                     _key = (_sv, _rk, gain_since_low)
                 elif a.rank == "conc":
-                    _key = (_bull_n, gain_since_low)
+                    _key = rank_key("conc", bull_concepts=_bull_n, gain_since_low=gain_since_low)
                 elif a.rank == "resonance":
                     _key = (_n_strong, _bull_n, gain_since_low)
                 elif a.rank == "volume":
@@ -1139,9 +1166,9 @@ def main() -> int:
                     _key = (float(_trr), gain_since_low)
                 elif a.rank == "sector":
                     _sv = sec_strength.get(s, np.full(n_d, np.nan))[i]
-                    _key = (float(_sv) if np.isfinite(_sv) else -9.0, gain_since_low)
+                    _key = rank_key("sector", sector_strength=_sv, gain_since_low=gain_since_low)
                 else:
-                    _key = (gain_since_low, _bull_n)
+                    _key = rank_key("gain", gain_since_low=gain_since_low)
                 if a.dump_cands:
                     _CAND_DUMP.append((d, c))
                 if best is None or _key > best[0]:
@@ -1165,6 +1192,23 @@ def main() -> int:
                     continue      # 次日无开盘价（停牌）→ 放弃该笔，不用信号日收盘价回退（那是未来函数）
                 px = O[i+1, j]
             if px > 0 and (_em == "close" or not (O[i+1, j] >= C[i, j]*1.095)):
+                # ★ 2026-12-05（D1）：集合竞价确认 —— 与实盘 `auction_check.py` 同一条规则，
+                #   口径来自 config.AUCTION_MAX_GAIN_PCT（唯一源）。
+                #   判定数据是**买入日**的 09:15–09:25 竞价 K（PIT，不用信号日或未来数据）：
+                #   竞价内涨幅 = 竞价收盘/竞价开盘 − 1（%）；> 阈值 ⇒ 当日放弃该笔（不换票），
+                #   后续交易日按正常流程继续找信号（等价于实盘「今天不买、等下一个信号」）。
+                #   ⚠ 竞价数据缺失 ⇒ **放行**并计数，不 fail-closed：缺数据日若一律砍掉，
+                #     等于用「缓存覆盖不全」伪造一段空仓历史。缺失数写进产物。
+                if _AUCTION and a.auction_max_gain is not None and a.auction_max_gain >= 0:
+                    _rec = (_AUCTION.get(nxt) or {}).get(c)
+                    if _rec and float(_rec.get("o") or 0) > 0:
+                        _auc_gain = (float(_rec["c"]) / float(_rec["o"]) - 1) * 100
+                        if _auc_gain > a.auction_max_gain:
+                            _auc_blocked.append({"signal_day": d, "buy_day": nxt, "code": c,
+                                                 "auction_gain_pct": round(_auc_gain, 3)})
+                            continue
+                    else:
+                        _auc_missing += 1
                 pos.append({"code": c, "sector": s, "entry": px, "date": nxt, "type": btype, "brk": float(ma7[i, j]) if np.isfinite(ma7[i, j]) else px,
                             "conc_n": _bn, "rr": (round(float(_rrbest), 3) if np.isfinite(_rrbest) else None)})
     # 收尾平仓
@@ -1202,6 +1246,15 @@ def main() -> int:
         "cache": str(a.cache), "cache_mtime": _cm,
         "start": a.start, "end": a.end,
         "cost": COST, "exit_at_next_open": int(a.exit_at_next_open),
+        # ★ 2026-12-05（D1）：竞价规则是否真的生效，必须在产物里能看出来
+        #   （否则「缓存缺失 ⇒ 规则空转」会再次变成静默降级）。
+        "auction": {"max_gain_pct": a.auction_max_gain,
+                    "cache_loaded": bool(_AUCTION),
+                    "blocked": len(_auc_blocked),
+                    "missing_passthrough": _auc_missing,
+                    "note": ("规则已生效" if _AUCTION and a.auction_max_gain is not None
+                             and a.auction_max_gain >= 0
+                             else "规则关闭（--auction-max-gain -1）或缓存缺失 ⇒ 未生效")},
         "params": {k: v for k, v in vars(a).items() if k not in ("cache", "out")},
     }
     res = {"meta": _meta,
@@ -1225,6 +1278,7 @@ def main() -> int:
                            "ret_pct": round((v["mult"]-1)*100, 3),
                            "sum_pct": round(v["pnl"]*100, 3)}
                        for y, v in sorted(yearly.items())},
+           "auction_blocked": _auc_blocked,
            "exits": {k: sum(1 for t in trades if t["why"] == k) for k in set(t["why"] for t in trades)},
            "trades": [{"d": t["entry"], "x": t["exit"], "c": t["code"], "ret": round(t["ret"]*100,3),
                        "t": t.get("type"), "why": t.get("why"), "sector": t.get("sector"),

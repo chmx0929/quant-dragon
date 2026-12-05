@@ -4,7 +4,11 @@
 v7 选股核心（自上而下：大盘 → 行业/概念 → 个股）。通常由 `quant_v7.py run` 调用。
 
 规则：大盘 MA7 → 约 50 个行业 ETF + 概念多头排列 → 个股放量突破（涨幅 > 6%）
-排序：板块 5 日强度优先（做最强板块），同板块内按自板块低点涨幅。
+排序：**唯一实现 `engine/v7_rank.py::rank_key()`**（与回测内核共用同一把尺子）。
+      默认 `RANK=insec`：板块强度（口径由 `--sector-rank` 定：ret5/ret1/trend）第一键，
+      同板块内按**当日涨幅最弱**裁决（2026-12-05 实测：93 笔/+3169.07% vs 取最强 95 笔/+2289.82%，
+      中位 +1.549% vs +0.880%），再按自板块低点涨幅。
+      ⚠ 2026-12-05 前这里与回测方向相反（实盘取最强、回测取最弱），已按「实盘向回测对齐」修正。
 
 大盘：文档口径「上证收盘 > MA7 才允许开仓；跌破 MA7 全部清仓（总闸）」。
       ⚠ 实现上分两侧：**开仓**闸门由 `--market-ma` 控制，**实盘默认 0=关闭**、
@@ -27,6 +31,12 @@ v7 选股核心（自上而下：大盘 → 行业/概念 → 个股）。通常
 执行：每个候选输出 `signal_close` 与 `abort_open_above`（= 信号日收盘 × (1+ABORT_OPEN_GAP_PCT/100)）。
       次日**开盘价 ≥ abort_open_above 即放弃**——对应回测中「次日开盘 ≥ 信号日收盘×(1+9.5%)」跳过该笔，
       此前这条规则只写在推送文案里、无代码判定。
+      ★ 2026-12-05（D1）：09:25 竞价确认（`config.AUCTION_MAX_GAIN_PCT`）现已三处同源：
+      产物字段 `auction_max_gain` 供推送/看板展示，`scripts/auction_check.py` 执行判定，
+      回测内核 `--auction-max-gain` 做同一件事（此前回测完全没有这条规则）。
+次要开关（真实生效，勿当装饰）：`--sector-rank` 排序强度口径｜`--top-sector` 只做最强 N 个行业
+      （实测全负）｜`--max-per-sec` 同板块候选上限（多仓/换池才改变结果）｜
+      `--market-buf` / `--market-ma28` 大盘闸门的缓冲与多头排列加严。
 卖点：**不在本脚本内**。6 条卖点见 `scripts/exit_v7.py`（阈值读 config/v7.py 的 EXIT_*）。
 漏斗：`--funnel-out <path>`（诊断开关，**默认关闭**）在真实判定的每个 `continue` 处记一笔，
       产出逐层「进入 / 通过 / 剔除 / 通过率」。**只记账、不改判定**（带/不带输出 JSON 逐字节相同）。
@@ -55,6 +65,8 @@ DIVETFS = {"银行", "保险", "煤炭开采", "火力发电", "水力发电", "
 
 def main() -> int:
     from config import v7 as V7  # 参数单一事实源（禁止在本文件另写一份默认值）
+    # ★ 2026-12-05（D2）：排序键唯一实现（与回测 topdown_v9 共用，防两侧方向相反）
+    from engine.v7_rank import rank_key
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default=None)
@@ -71,22 +83,24 @@ def main() -> int:
                     help="总市值上限（亿元）；面板 total_mv 已是亿元，与回测同单位")
     ap.add_argument("--mv-min", type=float, default=0.0, help="总市值下限（亿元），0=不设")
     ap.add_argument("--min-amt", type=float, default=V7.MIN_AMT)
-    ap.add_argument("--exit-mode", default="all", choices=("all", "loose"))
-    ap.add_argument("--market-buf", type=float, default=0.0)
+    # ★ 2026-12-05（D3）：`--exit-mode` / `--exit-ma56` / `--stop-loss` 已删除。
+    #   三者都是「卖点/执行端」的参数，被从回测里镜像过来却在本文件零引用
+    #   （`--stop-loss` 的 help 甚至写着「选股层不使用」）⇒ 传了也不会生效，
+    #   属最容易误导人的一类空转参数。卖点参数只在 exit_v7 / check_sell_v7 / 回测里存在。
+    ap.add_argument("--market-buf", type=float, default=0.0,
+                    help="大盘闸门缓冲（%%）：上证收盘 ≥ MA_N×(1+buf%%) 才算站上；0=不设")
     ap.add_argument("--types", default=V7.TYPES,
                     help="★ 只接受 B（放量突破）。C/A 两个形态分支已于 2026-12-02 删除，"
                          "传其它值直接 fail-closed（不再静默当作 B 处理）")
-    ap.add_argument("--ma-period", type=int, default=7, help="突破用的短均线周期（默认7）")
     ap.add_argument("--pct-b", type=float, default=V7.PCT_B)
     ap.add_argument("--pct-max", type=float, default=V7.PCT_MAX, help="放量突破的涨幅上限（%%）")
     ap.add_argument("--vol-b", type=float, default=V7.VOL_B)
-    ap.add_argument("--stop-loss", type=float, default=V7.BACKTEST_STOP_LOSS,
-                    help="选股层不使用；仅供回测对照")
-    ap.add_argument("--market-ma28", type=int, default=0)
+    ap.add_argument("--market-ma28", type=int, default=0,
+                    help="大盘闸门加严：=1 要求上证 MA7 > MA28 才出信号（默认 0=关闭）")
     ap.add_argument("--entry-ma28", type=int, default=V7.ENTRY_MA28,
                     help="要求收盘 > MA28；=1 与回测口径一致")
-    ap.add_argument("--exit-ma56", type=int, default=0)
-    ap.add_argument("--max-per-sec", type=int, default=V7.MAX_PER_SEC)
+    ap.add_argument("--max-per-sec", type=int, default=V7.MAX_PER_SEC,
+                    help="同一板块最多保留 N 只候选（0=不限）；多仓/换池场景才会改变结果")
     ap.add_argument("--align-mode", type=int, default=V7.ALIGN_MODE,
                     help="=1：牛市要求行业 ETF 多头排列、熊市只做红利类")
     ap.add_argument("--run-mode", default="bull", choices=("bull", "bear"))
@@ -295,8 +309,13 @@ def main() -> int:
         if s:
             sectors[s].append(c)
     day_i = {d: i for i, d in enumerate(days)}
-    # 行业 5 日强度（用于排序：做最强板块）
+    # 行业 5 日强度（**只用于 S6 的「板块近5日涨幅」门槛**，语义固定为 5 日，不受 --sector-rank 影响）
     sec_strength5 = {}
+    # 行业强度（**排序用**）：口径由 `--sector-rank` 决定 —— ret5(默认)/ret1/trend。
+    # ★ 2026-12-05（D3）：`--sector-rank` 此前是**空转参数**——声明了、`quant_v7 doctor`
+    #   还在比对它的默认值，但本文件零引用 ⇒ 改 config 只影响回测，实盘恒按 ret5 排序。
+    #   现按参数分档构造，与 `topdown_v9.py` 的 `sec_strength` 完全同口径。
+    sec_strength = {}
     sec_ret = {}; sec_above = {}; sec_updown = {}
     sec_amt = {}; sec_bull = {}; sec_bear = {}; sec_trend = {}
     for s, cs in sectors.items():
@@ -322,6 +341,13 @@ def main() -> int:
             if np.isfinite(_seg).all():
                 _v5[_i] = float(np.prod(1 + _seg) - 1)
         sec_strength5[s] = _v5
+        # 排序强度：ret1=当日涨幅；trend=MA7/MA56−1；ret5=近5日累计（默认）
+        if a.sector_rank == "ret1":
+            sec_strength[s] = r
+        elif a.sector_rank == "ret5":
+            sec_strength[s] = _v5
+        else:
+            sec_strength[s] = np.full(n_d, np.nan)   # trend 在下面算出 ma/ma56 后填
         sec_amt[s] = am
         ma = np.full(n_d, np.nan)
         for i in range(7, n_d):
@@ -340,6 +366,8 @@ def main() -> int:
         sec_bull[s] = np.isfinite(ma) & np.isfinite(ma28e) & np.isfinite(ma56e) & (ma > ma28e) & (ma28e > ma56e)
         sec_bear[s] = np.isfinite(ma) & np.isfinite(ma28e) & np.isfinite(ma56e) & (ma < ma28e) & (ma28e < ma56e)
         sec_trend[s] = (ma/ma56e - 1)
+        if a.sector_rank == "trend":
+            sec_strength[s] = sec_trend[s]
         sec_above[s] = np.isfinite(cl) & np.isfinite(ma) & (cl > ma)
         up = np.where(r > 0, am, 0); dn = np.where(r < 0, am, 0)
         ratio = np.full(n_d, np.nan)
@@ -407,6 +435,15 @@ def main() -> int:
     _mkt_amt = float(iamt_yi[i]) if np.isfinite(iamt_yi[i]) else None
     _mkt_ma = int(a.market_ma)
     _ma_val = float(np.nanmean(icl[i-_mkt_ma:i])) if (_mkt_ma > 0 and i >= _mkt_ma) else None
+    # ★ 2026-12-05（D3）：`--market-buf` / `--market-ma28` 此前零引用（空转）。
+    #   buf = 要求「上证收盘 ≥ MA×(1+buf%)」才算站上（留安全垫）；
+    #   ma28 = 追加「MA7 > MA28」的多头排列条件（对应回测里同一开关）。
+    _buf = float(getattr(a, "market_buf", 0.0) or 0.0) / 100.0
+    _ma_thr = (_ma_val * (1 + _buf)) if _ma_val is not None else None
+    _ma28_ok, _ma28_val = True, None
+    if int(getattr(a, "market_ma28", 0) or 0) and _mkt_ma > 0 and i >= max(_mkt_ma, 28):
+        _ma28_val = float(np.nanmean(icl[i-28:i]))
+        _ma28_ok = bool(np.isfinite(_ma28_val) and np.isfinite(_ma_val) and _ma_val > _ma28_val)
     _gate_amt = {
         "key": "amt",
         "label": f"上证成交额 ≥ {a.market_amt_min_yi:g} 亿" if a.market_amt_min_yi > 0 else "成交额闸门（关闭）",
@@ -419,16 +456,23 @@ def main() -> int:
         _gate_amt["pass"] = False
     _gate_ma = {
         "key": "ma",
-        "label": f"上证收盘 ≥ MA{_mkt_ma}" if _mkt_ma > 0 else "大盘闸门（关闭）",
+        "label": (f"上证收盘 ≥ MA{_mkt_ma}" + (f"×{1 + _buf:.3f}" if _buf else "")
+                  + (f" 且 MA{_mkt_ma} > MA28" if int(getattr(a, "market_ma28", 0) or 0) else ""))
+                 if _mkt_ma > 0 else "大盘闸门（关闭）",
         "value": (round(float(icl[i]), 2) if np.isfinite(icl[i]) else None),
-        "ma": (round(_ma_val, 2) if _ma_val is not None else None),
+        "ma": (round(_ma_thr, 2) if _ma_thr is not None else None),
         "detail": (f"上证 {round(float(icl[i]), 2)} / MA{_mkt_ma} {round(_ma_val, 2)}"
+                   + (f"（含缓冲 → 门槛 {round(_ma_thr, 2)}）" if _buf and _ma_thr else "")
+                   + (f"；MA{_mkt_ma} {round(_ma_val, 2)} vs MA28 {round(_ma28_val, 2)}"
+                      if _ma28_val is not None else "")
                    if (_ma_val is not None and np.isfinite(icl[i])) else "无数据"),
         "threshold": _mkt_ma,
         "pass": True,
     }
-    if _mkt_ma > 0 and (_ma_val is None or not np.isfinite(icl[i])
-                        or float(icl[i]) < _ma_val):
+    if _mkt_ma > 0 and (_ma_thr is None or not np.isfinite(icl[i])
+                        or float(icl[i]) < _ma_thr):
+        _gate_ma["pass"] = False
+    if not _ma28_ok:
         _gate_ma["pass"] = False
     _mkt_gates = ([_gate_amt] if a.market_amt_min_yi > 0 else []) + ([_gate_ma] if _mkt_ma > 0 else [])
     _mkt_pass = all(g["pass"] for g in _mkt_gates)
@@ -445,10 +489,11 @@ def main() -> int:
             "trend": round(float(sec_trend[s][i]), 4) if s in sec_trend and np.isfinite(sec_trend[s][i]) else None,
         })
     # 只做最强：按当日行业强度排名（top_sector 默认 0=不启用；N<=5 实测全负）
+    # ★ 2026-12-05（D3）：强度口径跟随 `--sector-rank`（此前恒用 5 日强度 ⇒ 参数空转）
     _ranked_secs: set[str] | None = None
     if a.top_sector > 0:
-        _sv_now = {s: (float(sec_strength5[s][i]) if s in sec_strength5
-                       and np.isfinite(sec_strength5[s][i]) else -9.0) for s in sec_above}
+        _sv_now = {s: (float(sec_strength[s][i]) if s in sec_strength
+                       and np.isfinite(sec_strength[s][i]) else -9.0) for s in sec_above}
         _ranked_secs = {s for s, _ in sorted(_sv_now.items(), key=lambda kv: -kv[1])[:a.top_sector]}
 
     cands = []
@@ -631,8 +676,14 @@ def main() -> int:
             _bull_c = [nm for nm in _all_c if nm in concept_bull and bool(concept_bull[nm][i])]
             _conc = _bull_c[:3] if _bull_c else _all_c[:3]
             _sv = sec_strength5.get(s, np.full(n_d, np.nan))
+            _svr = sec_strength.get(s, np.full(n_d, np.nan))
             cands.append({"code": c, "name": names.get(c, c), "sector": s,
+                          # `sector_5d` 语义固定 = 板块近 5 日涨幅（展示/推送沿用，勿改成排序口径）
                           "sector_5d": round(float(_sv[i])*100, 2) if np.isfinite(_sv[i]) else None,
+                          # `sector_strength` = **排序实际用的强度**（随 --sector-rank 变化）
+                          "sector_strength": (round(float(_svr[i])*100, 3)
+                                              if np.isfinite(_svr[i]) else None),
+                          "sector_rank_mode": a.sector_rank,
                           "sector_etf": _etf_nm, "sector_etf_code": _etf_cd,
                           "concepts": _conc[:3],
                           "n_bull_concepts": len(_bull_c),
@@ -711,18 +762,33 @@ def main() -> int:
             _kept.append(_c)
         cands = _kept
 
-    # 排序：只做最强。默认按行业 5 日强度（sector），同强度按自板块低点涨幅
-    if a.rank == "conc":
-        cands.sort(key=lambda x: (-(x.get("n_bull_concepts") or 0), -x["gain_since_low"]))
-    elif a.rank == "insec":
-        # 2026-12-03 E1：板块第一键不变，板块内按**当日涨幅**取最强（Pareto：胜率+2.2pp/回撤-3.9pp）
-        cands.sort(key=lambda x: (-(x.get("sector_5d") if x.get("sector_5d") is not None else -99),
-                                  -(x.get("pct") or -99), -x["gain_since_low"]))
-    elif a.rank == "gain":
-        cands.sort(key=lambda x: -x["gain_since_low"])
-    else:
-        cands.sort(key=lambda x: (-(x.get("sector_5d") if x.get("sector_5d") is not None else -99),
-                                  -x["gain_since_low"]))
+    # 排序：只做最强。板块强度第一键（口径随 --sector-rank），同强度按 rank 决定的次键。
+    # ★ 2026-12-05（D2）：排序键改走 `engine.v7_rank.rank_key()` —— 与回测内核同一实现。
+    #   此前本文件按升序排 `-pct`（=板块内取当日涨幅**最强**），而回测取 `max(-pct)`
+    #   （=取**最弱**），两处注释却都写「取最强」⇒ 证据与实盘行为不一致。
+    #   现在两侧都调同一个函数，函数返回「越大越好」的键，这里只需 reverse=True。
+    cands.sort(key=lambda x: rank_key(
+        a.rank,
+        sector_strength=x.get("sector_strength"),
+        in_sec_pct=x.get("pct"),
+        gain_since_low=x.get("gain_since_low"),
+        bull_concepts=int(x.get("n_bull_concepts") or 0),
+    ), reverse=True)
+    # ★ 2026-12-05（D3）：`--max-per-sec` 此前零引用。含义是「同一板块最多保留 N 只候选」，
+    #   在 MAX_POS=1 的单票口径下不改变今天买谁，但换池/多仓场景（策略页 --max-pos>1）
+    #   必须真的生效，否则又是一个「声明了但不起作用」的参数。
+    if a.max_per_sec and a.max_per_sec > 0:
+        _per: dict[str, int] = {}
+        _kept = []
+        for _c in cands:
+            _s0 = _c.get("sector") or ""
+            if _per.get(_s0, 0) >= a.max_per_sec:
+                if FN is not None:
+                    _fn("S28", _c["code"])
+                continue
+            _per[_s0] = _per.get(_s0, 0) + 1
+            _kept.append(_c)
+        cands = _kept
     # ------------------------------------------------------------------
     # 漏斗落盘 + 自校验（仅 --funnel-out）
     # ------------------------------------------------------------------
@@ -768,10 +834,13 @@ def main() -> int:
                     if getattr(a, "tail30_max", None) not in (None, -1)
                     else "信号日尾盘30分钟涨幅 ≤ 不限"),
             "S27": f"情绪温度分 ≥ {int(getattr(V7, 'SENT_BUY_MIN', 0))}（弱势日不开新仓）",
+            # ★ 2026-12-05（D3）：`--max-per-sec` 落地后新增的剔除层（同板块候选上限）
+            "S28": (f"同板块候选 ≤ {int(a.max_per_sec)} 只（MAX_PER_SEC）"
+                    if a.max_per_sec and a.max_per_sec > 0 else "同板块候选数不限"),
         }
         _order = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10",
                   "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18", "S19",
-                  "S20", "S21", "S22", "S23", "S24", "S25", "S26", "S27"]
+                  "S20", "S21", "S22", "S23", "S24", "S25", "S26", "S27", "S28"]
         # ★ 自校验 A：标签表必须与层级顺序表**一一对应**。
         #   2026-12-02 实测踩过：改编号时旧的 `"S24": "自板块低点…"` 残留下来，
         #   dict 字面量重复键会被 Python **静默吞掉后者覆盖前者**，于是「量能」层
@@ -854,6 +923,10 @@ def main() -> int:
 
     res = {"date": target, "market": market_state,
            "sent_score": _sent, "sent_blocked": bool(_sent_blocked),
+           # ★ 2026-12-05（D1）：竞价确认阈值随产物下发，让推送/看板显示的是**同一条规则**
+           #   （此前 0.5 只写在 auction_check.py 里，选股产物完全没有这个字段）。
+           "auction_max_gain": (float(V7.AUCTION_MAX_GAIN_PCT)
+                                if int(getattr(V7, "AUCTION_FILTER", 1)) else None),
            "market_gate": _mkt_gate,
            "market_gates": _mkt_gates,
            "market_pass": bool(_mkt_pass),

@@ -33,7 +33,8 @@
 退出码
 ------
   0 正常；1 运行失败（选股/推送异常）；2 参数错误；3 数据未就绪（已 fail-closed）；
-  4 回看窗口不足 252 个交易日（不出假信号）；5 市值面板缺失（不伪装成「今日 0 候选」）
+  4 回看窗口不足 252 个交易日（不出假信号）；5 市值面板缺失（不伪装成「今日 0 候选」）；
+  6 持仓台账与成交流水对不上（★ 2026-12-05 D5：推送已发出，但卖点判定不可信）
 """
 from __future__ import annotations
 
@@ -63,6 +64,7 @@ LOG_PATH = ROOT / "logs" / "quant_v7.jsonl"
 LOCK = ROOT / "artifacts" / ".v7_run.lock"
 POS_FILE = LIVE / "v7_positions.json"
 EXIT_OUT = ROOT / "reports" / "exit_v7.json"
+RECON_OUT = ROOT / "reports" / "v7_reconcile.json"   # ★ 2026-12-05（D5）持仓对账产物
 FUNNEL_DIR = ROOT / "reports"          # 漏斗产物：reports/v7_funnel_<as_of>.json
 RISK_LINE = "风险提示：以上内容仅供研究参考，不构成投资建议。市场有风险，投资需谨慎。"
 CHILD_ENV = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
@@ -353,6 +355,45 @@ def _stop_desc() -> str:
     return f"单笔止损 −{V7.EXEC_STOP_LOSS:.0f}%（按买入价）"
 
 
+def run_reconcile(log) -> dict:
+    """★ 2026-12-05（D5）：持仓台账对账 —— **在卖点判定之前**跑。
+
+    为什么必须在这里卡一道：`exit_v7` 的唯一输入是 `v7_positions.json`，
+    该文件此前只能手工维护。2026-12-01 实际买过恒铭达但文件是空的，12-04 的
+    「今日无卖点」其实是「没有任何东西被判定」——而 `run` 只打印一句「持仓为空」，
+    不阻断、不退码 ⇒ 零持仓假象可以连续多日成立。
+
+    现在：用 append-only 的成交流水（`v7_fills.jsonl`）推导持仓，与文件比对；
+    不一致就把差异写进产物 + 推送，并让 `run` 退码 6（推送仍会发出，
+    因为「今天买什么」不该被台账问题连带丢掉，但这次运行必须被标成失败）。
+
+    status: consistent | empty | no_ledger(有持仓文件但无流水) | mismatch | failed
+    """
+    try:
+        from scripts.v7_reconcile import reconcile, FILLS as _F, POS as _P
+        res = reconcile(_F, _P, check_signals=True)
+        RECON_OUT.parent.mkdir(parents=True, exist_ok=True)
+        RECON_OUT.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+        st = res.get("status")
+        if st == "mismatch":
+            log(f"[对账] ✗ 持仓与成交流水不一致（{res['n_diff']} 条）→ {RECON_OUT.name}")
+            for d in res["diffs"][:4]:
+                log(f"        · [{d['kind']}] {d.get('code') or ''} {d['detail']}")
+        elif st == "no_ledger":
+            log(f"[对账] ⚠ 无成交流水（{_F.name} 缺失），但有 {len(res.get('file') or [])} 只持仓记录"
+                f" ⇒ 持仓无法验证")
+        else:
+            log(f"[对账] ✓ {st}（推导未平仓 {len(res.get('derived') or [])} 只 / "
+                f"文件 {len(res.get('file') or [])} 只）")
+        if res.get("signals_unfilled"):
+            log(f"[对账] ~ 有 {len(res['signals_unfilled'])} 条「信号日首选未成交」"
+                f"（可能正常放弃，也可能漏执行 —— 清单见 {RECON_OUT.name}）")
+        return res
+    except Exception as e:  # noqa: BLE001
+        log(f"[对账] ⚠ 对账异常（{type(e).__name__}: {e}），按「未验证」处理")
+        return {"status": "failed", "error": f"{type(e).__name__}: {e}"}
+
+
 def run_exit_check(cache: Path, target: str, log) -> dict | None:
     """判定持仓卖点（规则与回测 topdown_v9 完全一致）。
 
@@ -453,7 +494,8 @@ def render_funnel(fn: dict | None) -> list[str]:
 
 
 def build_push(rec: dict, ctx: dict, run_date: str, max_show: int = 3,
-               exit_res: dict | None = None, funnel: dict | None = None) -> tuple[str, dict]:
+               exit_res: dict | None = None, funnel: dict | None = None,
+               recon_res: dict | None = None) -> tuple[str, dict]:
     rows = _pickable(rec)
     top = rows[:1]
     watch = rows[1:max_show]
@@ -467,6 +509,28 @@ def build_push(rec: dict, ctx: dict, run_date: str, max_show: int = 3,
     # ★ 2026-12-04 修（P1-1）：`if exit_res:` 一刀切会把「判定失败」渲染成「没有卖点」。
     #   现在按 status 区分：failed 必须显式喊出来；empty/missing 说明台账为空（本身也是隐患）。
     _exit_status = (exit_res or {}).get("status")
+    # ★ 2026-12-05（D5）：对账结论**放在卖点段之前**，因为「卖点是否可信」取决于台账。
+    #   不一致时用⚠横幅，并说明「下面的『无卖点』可能只是没被判定到」。
+    _recon = recon_res or {}
+    _rst = _recon.get("status")
+    if _rst in ("mismatch", "failed", "no_ledger"):
+        lines += ["", "## ⚠ 持仓台账对账（**本次不可信**）"]
+        if _rst == "mismatch":
+            lines.append(f"- 成交流水推导的持仓与 `v7_positions.json` **不一致**"
+                         f"（{_recon.get('n_diff')} 条差异）")
+            for d in (_recon.get("diffs") or [])[:3]:
+                lines.append(f"    - [{d.get('kind')}] {d.get('code') or ''} {d.get('detail')}")
+            lines.append("- 先跑 `python scripts/v7_reconcile.py --fix` 用流水重建持仓，再重跑本日判定")
+            lines.append("- **下面的卖点结论请勿直接采信**：卖出层只认得台账，漏登记的持仓不会被判定")
+        elif _rst == "no_ledger":
+            lines.append("- 有成交流水缺失（`data/live/v7_fills.jsonl`）：当前持仓无法验证")
+            lines.append("- 若确实有持仓，请先用 `scripts/v7_fill.py add` 补记买入成交")
+        else:
+            lines.append(f"- 对账本身失败：{_recon.get('error') or '原因未知'}")
+    elif _rst == "empty":
+        lines.append("")
+        lines.append("## 持仓台账")
+        lines.append("- 成交流水与持仓文件**均为空**（当前确实无持仓）")
     if _exit_status == "failed":
         lines += ["", "## ⚠ 持仓卖点（**判定未完成**）",
                   f"- **判定失败**：{exit_res.get('error') or '原因未知'}",
@@ -765,6 +829,9 @@ def cmd_run(args) -> int:
                 f"→ {_fn_p.relative_to(ROOT)}")
 
         # 2.5) 持仓卖点判定（与回测 topdown_v9 同规则；失败不阻断选股）
+        # ★ 2026-12-05（D5）：**先对账再判卖** —— 空台账/漏登记会让「无卖点」变成假象，
+        #   因此对账必须发生在 exit 之前，且结果要进推送与退出码。
+        recon_res = run_reconcile(log)
         exit_res = run_exit_check(cache, rec["date"], log)
 
         # 3) 产物
@@ -774,7 +841,8 @@ def cmd_run(args) -> int:
 
         # 4) 推送
         push_summary = None
-        text, meta = build_push(rec, ctx, run_date, exit_res=exit_res, funnel=funnel)
+        text, meta = build_push(rec, ctx, run_date, exit_res=exit_res, funnel=funnel,
+                                recon_res=recon_res)
         if not args.no_push:
             from quant.notify import load_config, send_report
             cfg = load_config()
@@ -784,13 +852,20 @@ def cmd_run(args) -> int:
                 f"failed={push_summary['n_failed']} skipped={push_summary['n_skipped']}）")
 
         # 5) 台账 + 留痕
-        rec_log = {"date": rec["date"], "run_date": run_date, "exit_code": 0,
+        # ★ 2026-12-05（D5）：对账不一致 ⇒ 本次运行退码 6。推送照发（信息不该连带丢失），
+        #   但退出码必须让守护/自动化能看到「这次的卖点判定是建在一份不可信的台账上」。
+        _recon_bad = (recon_res or {}).get("status") in ("mismatch", "failed", "no_ledger")
+        _rc = 6 if _recon_bad else 0
+        rec_log = {"date": rec["date"], "run_date": run_date, "exit_code": _rc,
                    "n_candidates": rec.get("n_candidates"), "n_recommend": meta["n_recommend"],
                    "market": rec.get("market"), "elapsed_sec": round(time.time() - t0, 1),
                    "pick_file": paths["snapshot"],
                    "push_overall": (push_summary or {}).get("overall"),
                    "funnel_file": (f"reports/{_fn_p.name}" if funnel else None),
                    "funnel_mode": meta.get("funnel_mode"),
+                   "reconcile": {"status": (recon_res or {}).get("status"),
+                                 "n_diff": (recon_res or {}).get("n_diff"),
+                                 "n_holdings": len((recon_res or {}).get("derived") or [])},
                    "data_dates": ctx["data_dates"]}
         log_event("run", rec_log)
         try:
@@ -801,7 +876,7 @@ def cmd_run(args) -> int:
             log(f"[paper] ⚠ 台账写入失败（不影响推送）：{type(e).__name__}: {e}")
 
         print(json.dumps({"ok": True, **rec_log}, ensure_ascii=False, indent=1), flush=True)
-        return 0
+        return _rc
     except Exception as e:  # noqa: BLE001
         msg = f"{type(e).__name__}: {e}"
         log(f"[run] ✗ {msg}")
