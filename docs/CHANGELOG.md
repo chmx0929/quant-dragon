@@ -1810,6 +1810,53 @@
 七、**产物**：`reports/gap_validation_20261205.json`（15 组）、`reports/abort_gap_20261205.json`（5 组）、
   脚本 `scripts/gap_param_validation.py` / `abort_gap_test.py`；`config`/`topdown_v9`/`selftest` 同步。
 
+163. **数据统一前复权（qfq）+ 剩余参数补齐验证 + 代码/文档全面重写（2026-12-06 凌晨）**
+
+一、**数据：全项目统一前复权（用户要求：最新价保持真实）**
+  · 口径：`qfq = raw × f_t / f_ref`（f_ref = 该股最后可用复权因子）⇒ 最新交易日价格 = 原始真实价；
+  · 新增 `scripts/build_qfq_cache.py`：raw 母版 → qfq canonical；`scripts/refresh_market_daily.py` 与
+    `quant_v7.refresh_marketx` 改为「先写 raw 母版，再生成 qfq canonical」⇒ 引擎/选股/退出/净值全读同一份 qfq；
+  · 校验：600519 除权日抽检 qfq 环比 == Tushare pct_chg（含分红）；最新日 qfq 价 == 原始价（全市场 0 不符）；
+    190 只退市/停牌无因子按 scale=1（0.77% 日×股单元）；日线 1192 天、市值面板 1192/1192 全覆盖、分钟 241bar/日零重复；
+  · **基准因此变更**：raw 77/+860.63%/22.62%/55.8% → **qfq 78/+796.92%/23.45%/25.40%/53.8%**（收益含分红）。
+
+二、**补齐剩余参数验证（qfq 基座）**
+  · 卖出侧：EXIT_SEC_DROP_PCT −1.5→+557%/20.7%、−2.0→+858%/21.4%、−2.5→796.9%/23.45%、−3.0/−4.0→+746% ⇒ **维持 −2.5**；
+    板块连弱 1 日→+402%/25.7%、**2 日→796.9%**、3 日→+692%/29.6% ⇒ 维持 2；MIN_MA_VALID 5 无约束、7→796.9%、9→+463% ⇒ 维持 7；
+  · 概念层：CONCEPT_MODE=0 → 85 笔/+536%/回撤 51.3%（确认不可关）；CONCEPT_POOL ge30/all 逐笔同、top60→+610% ⇒ 维持 ge50；
+  · 买点变体：二次上车 SECOND_ENTRY_DAYS=10 → 110 笔/+478%/41.3% ⇒ 维持关闭；
+  · 结构性：固定止损 10/12/15 一笔不触发（最差单笔 −10.0%）⇒ 无效；扩池/盘中扫描按用户要求不做新实验（此前 D7 前证据方向仍为负）；
+  · 14 组扰动：中位 +648%、p05 +282%、p95 +879%，基准 87% 分位（仅 TURN 2.5→+935%、SENT_HOLD 97→+879% 略高，均 1~3 笔差异不采纳）；
+  · 新增参数入口并验收等价：`--sec-weak-days` / `--min-ma-valid` / `--exit-sec-drop`（默认取 config；复跑 78/796.92 逐笔不变）。
+
+三、**空仓资金：黄金/银行/白酒 vs 国债（qfq 净值口径）**
+  · 现金 +819.8%/25.40%/Calmar 2.45；国债511010 +893.6%/25.48%/2.55；
+  · **黄金 159934 +1383.3%/29.36%/2.73**（ETF 自身 +104.6%/回撤 39.8%）、黄金518880 +1293.5%/29.50%/2.63；
+  · 银行 512800 +619.6%/**58.51%**/0.92（自身 −23.3%）、白酒 512690 +454.0%/40.10%/1.13（自身 −45.5%）、消费 −35.1% ⇒ **不可用**；
+  · 纳指 513300 +1571.1%/28.65%/2.96（QDII 溢价风险）；国债511090 +1069.8%/29.59%/2.40；
+  · 结论：黄金风险调整略优于国债（Calmar 2.73 vs 2.55）但回撤 +4pp 且收益靠 2024-26 金价；银行/白酒五年负收益不可用。
+    用户已决定**不落地**空仓资金配置。
+
+四、**代码整理**
+  · 归档 `research/rebuild/` 旧内容到 `archive/legacy_20261206/research_rebuild/`：topdown_v1~v8/v10、topdown_1000、
+    旧研究脚本 20+、历史 JSON 产物 190+；`research/rebuild/` 只留**唯一内核 topdown_v9.py**（+ 3 个研究辅助）；
+  · 归档 v7 前历史文档到 `archive/legacy_20261206/docs_prev7/`（AUDIT-20261105 / SYSTEM_COMPARISON / MODEL_STACK /
+    OPTIMIZATION / QUANT_SYSTEM / OPEN_AUCTION / ARTIFACT_IDENTITY / SECTOR_SOURCE / FACTOR_LIBRARY / CONCEPT_ROLE / SECOND_ENTRY）；
+  · 修复 selftest 暴露的 3 处（except pass / 板块连弱断言 / v7_review 漏接三参数）；新增 `--sec-weak-days`、`--min-ma-valid`、
+    `--exit-sec-drop` 参数入口并入 config 参数表与命令。
+
+五、**文档全面重写**
+  · `README.md`：从 400+ 行历史混杂版重写为 185 行现行版（数据口径/策略/基准/参数验证状态/实盘流程/目录/快速开始/文档/局限）；
+    旧版归档 `archive/legacy_20261206/README_prev.md`；
+  · `docs/STATUS.md`、`docs/V7_STRATEGY.md`、`docs/V7_PLAYBOOK.md`、`docs/INDEX.md` 全部重写为本轮口径；
+  · `docs/BACKTEST_DETAIL.md` 重生成（78 笔）、`docs/DATA_MANIFEST.md` 重生成；飞书「策略说明」同步 qfq 基准、参数验证、
+    空仓资金（含黄金/银行/白酒）与预期行；「持仓监控」净值行 +796.92%/25.40%。
+
+六、**验证**：selftest **1274/1274**、pytest 全绿、脚本索引一致、基准复跑逐笔不变（78/+796.92%/23.45%/53.8）。
+
+七、**产物**：`reports/v7_base_latest.json`（qfq）、`reports/v7_nav.json`（25.40%）、`reports/qfq_validation_20261205.json`、
+  `reports/qfq_sweep_robust_20261205.json`、`reports/idle_cash_qfq_20261205.json`、`data/backtest/cache/marketx_raw_*.pkl`（raw 母版）。
+
 ## 18. 策略冻结期`、允许/不允许、已知局限标题、
       第 27 条、n_closed=0）；selftest 由 1222 → **1217 项**，全部通过；
     - `SAMPLE_TARGET` / `sample_progress()` 仍在 `daily_guard.py` 中保留（用于统计已平仓样本进度），

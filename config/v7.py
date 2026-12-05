@@ -657,6 +657,7 @@ def as_backtest_args() -> dict:
         "max_pos": MAX_POS, "max_per_sec": MAX_PER_SEC,
         "min_amt": MIN_AMT, "max_mv": MAX_MV_YI, "stop_loss": BACKTEST_STOP_LOSS,
         "abort_open_gap": ABORT_OPEN_GAP_PCT,
+        "sec_weak_days": 2, "min_ma_valid": MIN_MA_VALID, "exit_sec_drop": EXIT_SEC_DROP_PCT,
         # ★ 2026-12-02：三个可选闸门**显式**进回测参数，不再依赖 argparse 默认值。
         #   值与原默认完全一致（7 / 0.0 / 0）⇒ 基线数字不变，只是把「隐式默认」变成
         #   「显式传递」，避免将来有人改了 `topdown_v9` 的默认值后复盘口径悄悄漂移。
@@ -711,6 +712,7 @@ def as_command(cache: str, out: str, end: str) -> str:
         f"--min-share-chg {a['min_share_chg']} --min-resonance {a['min_resonance']} "
         f"--max-pos {a['max_pos']} --max-per-sec {a['max_per_sec']} "
         f"--min-amt {a['min_amt']:.0f} --max-mv {a['max_mv']:.0f} --abort-open-gap {a['abort_open_gap']:g} "
+        f"--sec-weak-days {a['sec_weak_days']} --min-ma-valid {a['min_ma_valid']} --exit-sec-drop {a['exit_sec_drop']:g} "
         f"--market-ma {a['market_ma']:.0f} --market-gate {a['market_gate']} "
         f"--sent-min {a['sent_min']:.0f} --sent-hold {a['sent_hold']:.0f} --sent-lag {a['sent_lag']} "
         f"--mv-mode {a['mv_mode']} "

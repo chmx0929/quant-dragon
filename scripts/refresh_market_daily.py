@@ -19,7 +19,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=10, help="最多补多少个自然日")
     a = ap.parse_args()
-    files = sorted(CACHE.glob("marketx_20220104_*.pkl"))
+    files = sorted(CACHE.glob("marketx_raw_20220104_*.pkl")) or sorted(CACHE.glob("marketx_20220104_*.pkl"))
     if not files:
         print("找不到 marketx 缓存", file=sys.stderr)
         return 2
@@ -70,9 +70,13 @@ def main() -> int:
         print("[market] 没有新增成功", file=sys.stderr)
         return 3
     new_end = max(mkt)
-    out = CACHE / f"marketx_{start_s}_{new_end}.pkl"
-    out.write_bytes(pickle.dumps(mkt))
-    print(f"[market] +{added} 天 → {out.name}（{len(mkt)} 天）", flush=True)
+    # QFQ: 原始数据写 raw 母版，再生成前复权 canonical（最新价保持真实）
+    raw_out = CACHE / f"marketx_raw_{start_s}_{new_end}.pkl"
+    raw_out.write_bytes(pickle.dumps(mkt))
+    canon = CACHE / f"marketx_{start_s}_{new_end}.pkl"
+    from scripts.build_qfq_cache import build
+    build(raw_out, canon)
+    print(f"[market] +{added} 天 → raw={raw_out.name} / canonical={canon.name}（前复权，{len(mkt)} 天）", flush=True)
     return 0
 
 

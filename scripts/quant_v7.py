@@ -135,7 +135,8 @@ def _pkl_latest_date(path: Path) -> str:
 
 def refresh_marketx(target: str, log) -> tuple[Path, dict]:
     """把全市场日线增量补到 target，写固定路径 marketx_live.pkl（不每日新增快照）。"""
-    base = LIVE_CACHE if LIVE_CACHE.exists() else _latest_marketx()
+    RAW_LIVE = CACHE_DIR / "marketx_live_raw.pkl"
+    base = RAW_LIVE if RAW_LIVE.exists() else LIVE_CACHE
     if base is None:
         raise RuntimeError("没有可用的 marketx 行情缓存；先运行 scripts/extend_history.py 建库")
     mkt = {str(k): v for k, v in pickle.loads(base.read_bytes()).items()}
@@ -176,11 +177,15 @@ def refresh_marketx(target: str, log) -> tuple[Path, dict]:
         mkt[d] = m
         log(f"[data] 日线 {i}/{len(need)} {d}（{len(m)} 只）")
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = LIVE_CACHE.with_suffix(".pkl.tmp")
+    # QFQ: raw 母版先行，再生成前复权 canonical（引擎/实盘统一读 canonical）
+    tmp = RAW_LIVE.with_suffix(".pkl.tmp")
     tmp.write_bytes(pickle.dumps(mkt))
-    os.replace(tmp, LIVE_CACHE)
-    log(f"[data] → {LIVE_CACHE.relative_to(ROOT)}（{len(mkt)} 天，最新 {max(mkt)}）")
-    return LIVE_CACHE, mkt
+    os.replace(tmp, RAW_LIVE)
+    from scripts.build_qfq_cache import build as _build_qfq
+    _build_qfq(RAW_LIVE, LIVE_CACHE)
+    qfq = pickle.loads(LIVE_CACHE.read_bytes())
+    log(f"[data] → {LIVE_CACHE.relative_to(ROOT)}（前复权，{len(qfq)} 天，最新 {max(qfq)}）")
+    return LIVE_CACHE, qfq
 
 
 def _run_fetch(script: str, timeout: int, log) -> int:
@@ -709,7 +714,8 @@ def cmd_doctor() -> int:
     except Exception as e:  # noqa: BLE001
         print(f"[基准日] ✗ {e}", flush=True)
         return 2
-    base = LIVE_CACHE if LIVE_CACHE.exists() else _latest_marketx()
+    RAW_LIVE = CACHE_DIR / "marketx_live_raw.pkl"
+    base = RAW_LIVE if RAW_LIVE.exists() else LIVE_CACHE
     if base is None:
         print("[行情] ✗ 无 marketx 缓存", flush=True)
         ok = False

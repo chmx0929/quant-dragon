@@ -62,6 +62,9 @@ def run_backtest(end: str, cache: Path, log) -> dict:
            "--max-pos", str(a["max_pos"]), "--max-per-sec", str(a["max_per_sec"]),
            "--min-amt", str(a["min_amt"]), "--max-mv", str(a["max_mv"]),
            "--abort-open-gap", str(a["abort_open_gap"]),
+           "--sec-weak-days", str(a["sec_weak_days"]),
+           "--min-ma-valid", str(a["min_ma_valid"]),
+           "--exit-sec-drop", str(a["exit_sec_drop"]),
            # ★ 2026-12-02：三个可选闸门显式传，不再依赖 topdown_v9 的 argparse 默认值
            #   （值与原默认一致：market_ma=7 / 0.0 / 0 ⇒ 复盘数字不变）
            "--market-ma", str(a["market_ma"]),

@@ -206,6 +206,15 @@ def main() -> int:
                     help="卖出成交价：1=次日开盘（实盘口径，默认），0=触发日收盘（不可执行，仅作对照）")
     # ★ 2026-12-05（D10）：放量定义参数化。此前直接 import config 常量、无 CLI 入口，
     #   ⇒ 个股/板块两条「放量下跌」卖点从未被 A/B（D9 重验时只能打探针副本）。
+    # ★ 2026-12-05（G2）：板块「连弱 N 日」此前固定 >=2、无参数入口；现参数化便于验证。
+    # ★ 2026-12-05（G3）：板块单日跌幅阈值参数化（原直接 import config，无 CLI 入口）。
+    ap.add_argument("--exit-sec-drop", type=float, default=V7.EXIT_SEC_DROP_PCT,
+                    help="板块单日跌幅卖出阈值（%%），默认取 config.EXIT_SEC_DROP_PCT=-2.5")
+    ap.add_argument("--sec-weak-days", type=int, default=V7.EXIT_SEC_WEAK_DAYS,
+                    help="板块连续不在 MA7 之上 N 日 ⇒ 卖出（默认 2）")
+    # ★ 2026-12-05（G2）：ma_valid 门槛此前直接用 config.MIN_MA_VALID，无参数入口。
+    ap.add_argument("--min-ma-valid", type=int, default=MIN_MA_VALID,
+                    help="破 MA7 判定要求的最少有效收盘数（默认 7）")
     ap.add_argument("--dump-vol-mult", type=float, default=V7.EXIT_DUMP_VOL_MULT,
                     help="「放量」定义：成交额 > N × 前5日均额（个股与板块共用）；1.5=当前")
     ap.add_argument("--sent-exit", type=float, default=-1, help="卖出：情绪分低于此值则全部清仓（-1=关闭）")
@@ -826,7 +835,7 @@ def main() -> int:
             j = ci[p["code"]]
             s = p["sector"]
             bad_stock = (np.isfinite(C[i, j]) and np.isfinite(ma7[i, j])
-                         and ma7_cnt[i, j] >= MIN_MA_VALID and C[i, j] < ma7[i, j]) or \
+                         and ma7_cnt[i, j] >= a.min_ma_valid and C[i, j] < ma7[i, j]) or \
                         (np.isfinite(P[i, j]) and P[i, j] < 0 and np.isfinite(vma5[i, j]) and A[i, j] > a.dump_vol_mult*vma5[i, j])
             if a.stop_loss > 0 and np.isfinite(C[i, j]) and C[i, j] < p["entry"]*(1 - a.stop_loss/100):
                 bad_stock = True
@@ -860,9 +869,9 @@ def main() -> int:
             if a.exit_mode == "loose":
                 bad_sec = (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i]*100 < -2.0)
             else:
-                bad_sec = ((s in sec_weak and sec_weak[s][i] >= 2)
+                bad_sec = ((s in sec_weak and sec_weak[s][i] >= a.sec_weak_days)
                            or (s in sec_dump and bool(sec_dump[s][i]))
-                           or (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i]*100 < EXIT_SEC_DROP_PCT))
+                           or (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i]*100 < a.exit_sec_drop))
             if a.sent_exit >= 0 and _SENT.get(d) is not None and _SENT[d] < a.sent_exit:
                 bad_stock = True
             _sd = days[i - a.sent_lag] if i - a.sent_lag >= 0 else d

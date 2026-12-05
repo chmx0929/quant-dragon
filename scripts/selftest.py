@@ -5681,8 +5681,9 @@ def _v7_exit_checks() -> None:
         "sec_ret[s][i]*100 < EXIT_SEC_DROP_PCT" in bt_src
         and not re.search(r"sec_ret\[s\]\[i\]\s*<\s*-2\.5", bt_src),
         "缺 ×100 ⇒ 第 6 条卖点恒不触发")
-    chk("★v7卖点 回测 topdown_v9.py 的板块连弱 2 日与 config 一致",
-        bool(re.search(r"sec_weak\[s\]\[i\]\s*>=\s*2", bt_src)) and V7.EXIT_SEC_WEAK_DAYS == 2)
+    chk("★v7卖点 板块连弱日数参数化且与 config 一致",
+        "--sec-weak-days" in bt_src and "default=V7.EXIT_SEC_WEAK_DAYS" in bt_src
+        and "a.sec_weak_days" in bt_src and V7.EXIT_SEC_WEAK_DAYS == 2)
 
     # 5) 职责与产物不互相覆盖 + 声明同源
     chk("★v7卖点 两个脚本产物路径不同（不互相覆盖）",
