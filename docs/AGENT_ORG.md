@@ -134,7 +134,7 @@
 > ⚠ **2026-12-01 19:50 澄清：两套调度并存，不要混着核对。**
 > - **WorkBuddy automation（本机平台，`automation list` 实测）**：只有 3 个 ID —— `418eaa57` / `f0d20b40` / `32a182cd`。
 >   旧的 `schedule-43727de6`（09:00 pick_v7）、`9ee626c0`（18:30 台账）确实不存在了。
-> - **deepseek harness（用户侧环境）**：另有 09:00 / 09:20 / 10:00~14:30 每 30 分钟 / 每 30 分钟（含卖点）
+> - **deepseek harness（用户侧环境）**：09:00 晨间提醒 / 20:00 主选股；~~盘中每 30 分钟~~ 已于 2026-12-05 停用
 >   共 7 个时间点，**没在本机自动化平台注册**，所以 `automation list` 查不到 ≠ 写错。
 > 两套对照表见 `docs/V7_PLAYBOOK.md` 第四节、`docs/STATUS.md` 第二节。
 
@@ -142,7 +142,7 @@
 |---|---|---|
 | 每交易日 **08:05** | 数据守卫 → 刷新 → 选股 → 卖点 → 推送 → 留痕 | 自动化 `418eaa57`（`quant_v7.py run`）｜deepseek harness 另有 **09:00** 同链 |
 | 每交易日 **08:25** | 补跑守护（判据 `daily_<今天>.json` + `push/daily_<as_of>.md`） | 自动化 `f0d20b40`｜deepseek harness 另有 **09:20** 同职责 |
-| 盘中 **每 30 分钟（含卖点）** | 卖点巡检 + 持仓同步 | **仅 deepseek harness**（`check_sell_v7` → `feishu_position_sync`） |
+| ~~盘中每 30 分钟~~ | 已停用（2026-12-05）：回测证明盘中提前卖更差；卖出统一 20:00 收盘判定 | — |
 | 盘中 **10:30 / 11:30 / 13:30 / 14:30** | 板块强弱扫描 | **仅 deepseek harness**（`sector_hourly.py`） |
 | ~~每交易日 21:00~~ | 数据刷新（**已删除**，2026-12-01） | 原 deepseek harness（`quantbox_refresh.py`） |
 | 每周五 **16:00** | 策略复盘（近 20 笔 / 持仓 / 卖出原因分布） | 自动化 `32a182cd`（`v7_review.py`） |
