@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **284** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **160** / C 疑似孤儿 **99**。
+**统计**：共 **285** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **160** / C 疑似孤儿 **100**。
 
 ## 已知局限（必须如实写）
 
@@ -263,7 +263,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（99 个）
+## C 档 · 疑似孤儿（100 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -356,6 +356,7 @@
 | `sentiment_component_study.py` | 情绪分「分项升级」可行性检验：现有 4 分项 vs THS 特色指数。 | —<br><sub>—</sub> | — |  |
 | `short_hold_eval.py` | 兼容入口：短打评估唯一实现已迁到 `scripts/short_optimize.py`。 | —<br><sub>—</sub> | — |  |
 | `sr_levels.py` | 支撑/压力位阶计算器（收盘口径，可复现）。 | —<br><sub>—</sub> | — |  |
+| `stop_loss_test.py` | 灾难性止损测试：--stop-loss 10 / 12 / 15（收盘价触发，次日开盘卖）。 | —<br><sub>—</sub> | — |  |
 | `strategy_oversold_compare.py` | 冲高回调 vs 超跌反弹：同一行情、同一费用、同一仓位的对照回测。 | —<br><sub>—</sub> | — |  |
 | `tail30_sweep_report.py` | 汇总尾盘30分钟阈值扫描结果（读取 research/rebuild/tail30_*.json，生成合并报告）。 | —<br><sub>—</sub> | — |  |
 | `tailscale_auth_bridge.py` | Tailnet login bridge: set DSH auth cookie for the Tailscale hostname. | —<br><sub>—</sub> | — |  |
