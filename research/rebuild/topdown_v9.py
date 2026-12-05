@@ -130,6 +130,11 @@ def main() -> int:
     ap.add_argument("--exit-mode", default="all", choices=("all", "loose"))
     ap.add_argument("--market-buf", type=float, default=0.0)
     ap.add_argument("--types", default=V7.TYPES)
+    # ★ 2026-12-05（G1）：次日高开放弃线参数化。此前内核硬编码 `O[i+1] >= C[i]*1.095`，
+    #   `config.ABORT_OPEN_GAP_PCT` 只影响实盘 pick_v7 / 文案 ⇒ 改 config 不会改回测，
+    #   是「改了参数但回测不动」的暗坑。现默认取 config，可 A/B。
+    ap.add_argument("--abort-open-gap", type=float, default=V7.ABORT_OPEN_GAP_PCT,
+                    help="次日开盘涨幅 ≥ 此值（%%）则放弃该笔（默认 9.5，取 config）")
     ap.add_argument("--pct-b", type=float, default=V7.PCT_B)
     ap.add_argument("--pct-max", type=float, default=V7.PCT_MAX, help="放量突破的涨幅上限")
     ap.add_argument("--vol-b", type=float, default=V7.VOL_B)
@@ -1218,7 +1223,7 @@ def main() -> int:
                 if not np.isfinite(O[i+1, j]) or O[i+1, j] <= 0:
                     continue      # 次日无开盘价（停牌）→ 放弃该笔，不用信号日收盘价回退（那是未来函数）
                 px = O[i+1, j]
-            if px > 0 and (_em == "close" or not (O[i+1, j] >= C[i, j]*1.095)):
+            if px > 0 and (_em == "close" or not (O[i+1, j] >= C[i, j] * (1 + a.abort_open_gap / 100.0))):
                 # ★ 2026-12-05（D1）：集合竞价确认 —— 与实盘 `auction_check.py` 同一条规则，
                 #   口径来自 config.AUCTION_MAX_GAIN_PCT（唯一源）。
                 #   判定数据是**买入日**的 09:15–09:25 竞价 K（PIT，不用信号日或未来数据）：

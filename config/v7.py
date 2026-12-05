@@ -114,7 +114,7 @@ TURN_RATIO_MAX = 3.0  # ★ 换手率 / 20 日均换手 的上限（倍）；3.0
 #     （D7 修单位后、未加上限时为 80 笔 / 53.8% / +430.29% / 41.60% ⇒ 收益 +229.6pp、回撤 −14.5pp）。
 
 # ★ 入场执行：次日高开放弃线（2026-12-01 审计后从「推送文案」变成「代码常量」）
-# 回测 `topdown_v9.py` 买点处硬编码 `O[i+1] >= C[i]*1.095` 即放弃该笔（次日开盘接近涨停 ⇒
+# 回测 `topdown_v9.py` 2026-12-05 起已参数化（`--abort-open-gap`，默认取本常量）；此前硬编码 `O[i+1] >= C[i]*1.095` 即放弃该笔（次日开盘接近涨停 ⇒
 # 实盘买不到，按「不追高」处理）。实盘此前**只把这句话写在推送文案里**，没有任何代码判定，
 # 是否执行取决于人有没有看清那行字 ⇒ 与回测再次错配。
 # 现收到这里：`pick_v7` 输出 `abort_open_above = 信号日收盘 × (1 + 本值/100)`，
@@ -656,6 +656,7 @@ def as_backtest_args() -> dict:
         "min_share_chg": MIN_SHARE_CHG, "min_resonance": MIN_RESONANCE,
         "max_pos": MAX_POS, "max_per_sec": MAX_PER_SEC,
         "min_amt": MIN_AMT, "max_mv": MAX_MV_YI, "stop_loss": BACKTEST_STOP_LOSS,
+        "abort_open_gap": ABORT_OPEN_GAP_PCT,
         # ★ 2026-12-02：三个可选闸门**显式**进回测参数，不再依赖 argparse 默认值。
         #   值与原默认完全一致（7 / 0.0 / 0）⇒ 基线数字不变，只是把「隐式默认」变成
         #   「显式传递」，避免将来有人改了 `topdown_v9` 的默认值后复盘口径悄悄漂移。
@@ -709,7 +710,7 @@ def as_command(cache: str, out: str, end: str) -> str:
         f"--min-sec-ret5 {a['min_sec_ret5']} "
         f"--min-share-chg {a['min_share_chg']} --min-resonance {a['min_resonance']} "
         f"--max-pos {a['max_pos']} --max-per-sec {a['max_per_sec']} "
-        f"--min-amt {a['min_amt']:.0f} --max-mv {a['max_mv']:.0f} "
+        f"--min-amt {a['min_amt']:.0f} --max-mv {a['max_mv']:.0f} --abort-open-gap {a['abort_open_gap']:g} "
         f"--market-ma {a['market_ma']:.0f} --market-gate {a['market_gate']} "
         f"--sent-min {a['sent_min']:.0f} --sent-hold {a['sent_hold']:.0f} --sent-lag {a['sent_lag']} "
         f"--mv-mode {a['mv_mode']} "

@@ -5789,9 +5789,19 @@ def _v7_entry_checks() -> None:
     chk("★v7买点 config.ABORT_OPEN_GAP_PCT == 9.5", V7.ABORT_OPEN_GAP_PCT == 9.5,
         f"实际 {V7.ABORT_OPEN_GAP_PCT}")
     _mult = 1 + V7.ABORT_OPEN_GAP_PCT / 100.0
-    chk("★v7买点 回测硬编码 1.095 与 config 一致",
-        abs(_mult - 1.095) < 1e-9 and "C[i, j]*1.095" in bt_src,
-        f"config→{_mult:.3f}")
+    # ★ 2026-12-05（G1）：硬编码 1.095 已参数化 —— 断言内核有 CLI 参数且默认取 config，
+    #   并断言裸 1.095 已消失（否则改 config 仍不会改回测）。
+    chk("★v7买点 回测 --abort-open-gap 参数存在且默认取 config",
+        "--abort-open-gap" in bt_src and "default=V7.ABORT_OPEN_GAP_PCT" in bt_src
+        and "1 + a.abort_open_gap / 100.0" in bt_src,
+        "内核未参数化 ⇒ 改 config 不影响回测")
+    chk("★v7买点 回测已无裸 1.095（硬编码残留）",
+        "C[i, j]*1.095" not in bt_src,
+        "仍存在硬编码 1.095")
+    chk("★v7买点 as_backtest_args/as_command 均带 abort_open_gap",
+        "abort_open_gap" in V7.as_backtest_args()
+        and "--abort-open-gap" in V7.as_command("c.pkl", "o.json", "20261204"),
+        "参数表/命令未覆盖")
 
     # 2) 策略层真的有 gain<0 过滤（去掉模块 docstring 与行注释后仍能匹配到可执行语句）
     _body = re.sub(r'^"""[\s\S]*?"""', "", pick_src, count=1)
