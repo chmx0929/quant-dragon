@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **281** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **159** / C 疑似孤儿 **97**。
+**统计**：共 **283** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **160** / C 疑似孤儿 **98**。
 
 ## 已知局限（必须如实写）
 
@@ -96,7 +96,7 @@
 | `track_recommend.py` | 每日推荐跟踪台账：跟踪**顶部推荐**（`action.orders.rows`，与 3 仓等权线上执行同口径）。 | auto<br><sub>9ee626c0、d4a63508</sub> | — |  |
 | `weekly_review.py` | 每周复盘：把“感觉”换成可核对的近 20 笔成绩单。 | auto、code<br><sub>32a182cd</sub> | — |  |
 
-## B 档 · 工具活跃（159 个）
+## B 档 · 工具活跃（160 个）
 
 被脚本互引 / 当前口径文档收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -255,6 +255,7 @@
 | `snapshot_pick.py` | 盘中快照选股（端到端验证）：用实时行情合成"今天已收盘"的一根日线，跑正版 pick_v7。 | code、doc<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl4.py、archive/cleanup_20261203/artifacts_tmp/_sh.py</sub> | — |  |
 | `stop_stress.py` | 止损压力测试 —— 算持有期内「最大不利偏移」(MAE) 分布，判断 6×ATR 止损是否形同虚设。 | code、doc<br><sub>scripts/selftest.py</sub> | data/backtest、data/news/backfill/ | ✓ |
 | `strategy_health.py` | 策略失效监控（P1-1，README 长期遗留项）。 | code<br><sub>scripts/backtest_plan_portfolio.py、scripts/build_expert_advice_r4_report.py</sub> | — | ✓ |
+| `tail30_sweep.py` | 尾盘 30 分钟过滤阈值全区间扫描（0.3 ~ 3.0，含「关闭」对照）。 | code<br><sub>scripts/tail30_sweep_report.py</sub> | — |  |
 | `v7_fill.py` | v7 实盘成交台账（append-only JSONL）。**记录真实成交，不参与任何策略计算。** | doc<br><sub>—</sub> | — |  |
 | `v7_nav.py` | 按日 mark-to-market 计算 v7 的净值曲线与**真实净值回撤**（区别于逐笔已实现回撤）。 | code、doc<br><sub>scripts/feishu_nav_sync.py</sub> | — |  |
 | `v7_position_add.py` | 维护 v7 持仓台账（data/live/v7_positions.json）。 | doc<br><sub>—</sub> | — |  |
@@ -262,7 +263,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（97 个）
+## C 档 · 疑似孤儿（98 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -355,6 +356,7 @@
 | `short_hold_eval.py` | 兼容入口：短打评估唯一实现已迁到 `scripts/short_optimize.py`。 | —<br><sub>—</sub> | — |  |
 | `sr_levels.py` | 支撑/压力位阶计算器（收盘口径，可复现）。 | —<br><sub>—</sub> | — |  |
 | `strategy_oversold_compare.py` | 冲高回调 vs 超跌反弹：同一行情、同一费用、同一仓位的对照回测。 | —<br><sub>—</sub> | — |  |
+| `tail30_sweep_report.py` | 汇总尾盘30分钟阈值扫描结果（读取 research/rebuild/tail30_*.json，生成合并报告）。 | —<br><sub>—</sub> | — |  |
 | `tailscale_auth_bridge.py` | Tailnet login bridge: set DSH auth cookie for the Tailscale hostname. | —<br><sub>—</sub> | — |  |
 | `test_gap_fillrate.py` | 测「外盘大涨日 → 低吸单成交率」。 | —<br><sub>—</sub> | — |  |
 | `theme_etf_watch.py` | （无 docstring） | —<br><sub>—</sub> | — |  |
