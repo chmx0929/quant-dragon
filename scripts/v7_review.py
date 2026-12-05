@@ -77,6 +77,7 @@ def run_backtest(end: str, cache: Path, log) -> dict:
            #   已由 selftest 的「as_backtest_args 键全覆盖」检查锁死。
            "--second-entry-days", str(a["second_entry_days"]),
         "--tail30-max", str(a["tail30_max"]),
+           "--exit-at-next-open", str(a["exit_at_next_open"]),
            "--exit-mode", "all",
            "--cache", str(cache), "--out", str(DATA_OUT)]
     log(f"[review] 回测：{' '.join(cmd[1:])}")

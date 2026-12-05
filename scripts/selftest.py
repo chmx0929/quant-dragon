@@ -5732,6 +5732,18 @@ def _v7_exit_checks() -> None:
         V7.EXIT_AT_NEXT_OPEN is True and "EXIT_AT_NEXT_OPEN" in bt_src
         and "_exit_fill(" in bt_src,
         "内核未按次日开盘成交")
+    # ---- 2026-12-05：结果自描述 + 成交口径进参数表 ----
+    chk("★v7回测 结果 JSON 自描述（meta 含 cost / 成交口径 / git sha / 全参数）",
+        '"meta": _meta' in bt_src and '"exit_at_next_open": int(a.exit_at_next_open)' in bt_src
+        and '"params": {k: v for k, v in vars(a).items()' in bt_src,
+        "缺少 meta ⇒ 33 个结果文件无法区分口径")
+    chk("★v7回测 --exit-at-next-open 是显式 CLI（默认跟随 config）",
+        '"--exit-at-next-open"' in bt_src and "default=int(EXIT_AT_NEXT_OPEN)" in bt_src,
+        "只能改 config 才能切口径 ⇒ 无法一键对照")
+    chk("★v7回测 成交口径进了 as_backtest_args 与 as_command",
+        "exit_at_next_open" in V7.as_backtest_args()
+        and "--exit-at-next-open" in V7.as_command("c.pkl", "o.json", "20261204"),
+        "参数表未覆盖 ⇒ v7_review 复盘口径会漂移")
 
 
 def _v7_entry_checks() -> None:

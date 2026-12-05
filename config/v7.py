@@ -440,7 +440,6 @@ EXIT_AT_NEXT_OPEN = True
 #   ⚠ 边界：最后一个交易日没有「次日开盘」⇒ 该笔按当日收盘结算（仅影响期末持仓）。
 #   ⚠ 与盘中路径的关系：`check_sell_v7` 若当日盘中就触发，可以当日实时价卖，**优于**本口径；
 #     本口径是「收盘后才发现」时的保底执行方式。
-EXIT_MA_WINDOW = 7         # 所有「破 MA」判定用 7 日均线
 
 # ---------------------------------------------------------------- 数据
 
@@ -490,7 +489,10 @@ def as_backtest_args() -> dict:
         #   ⚠ 仍存在已知不对称：`pick_v7` 默认取 config(10)、`topdown_v9` 默认 0。
         #      不动 topdown_v9 默认值，避免改动既有回测基线；一律显式传参。
         "second_entry_days": SECOND_ENTRY_DAYS,
-    "tail30_max": TAIL30_MAX,
+        "tail30_max": TAIL30_MAX,
+        # ★ 2026-12-05：成交口径也进参数表。此前它只是模块常量 ⇒ 命令里看不出来、
+        #   结果文件里也没有 ⇒ 一晚换四次口径后无法区分文件。现与其它参数同等对待。
+        "exit_at_next_open": int(EXIT_AT_NEXT_OPEN),
     }
 
 
@@ -515,5 +517,6 @@ def as_command(cache: str, out: str, end: str) -> str:
         f"--market-amt-min-yi {a['market_amt_min_yi']:g} "
         f"--min-list-days {a['min_list_days']} "
         f"--stop-loss {a['stop_loss']} --second-entry-days {a['second_entry_days']} --tail30-max {a['tail30_max']} "
+        f"--exit-at-next-open {a['exit_at_next_open']} "
         f"--cache {cache} --out {out}"
     )

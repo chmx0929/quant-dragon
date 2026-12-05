@@ -38,6 +38,8 @@
 """
 from __future__ import annotations
 import argparse, json, pickle, sys
+import datetime as _dt
+import subprocess
 from collections import defaultdict
 from pathlib import Path
 import numpy as np
@@ -63,6 +65,16 @@ def _load_pit() -> dict:
     if not _SEG:
         _SEG = pickle.loads(PIT_NAME.read_bytes()) if PIT_NAME.exists() else {}
     return _SEG
+
+
+def _git_sha() -> str:
+    """当前代码版本（短 sha）。取不到返回空串，不阻断回测。"""
+    try:
+        r = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT),
+                           capture_output=True, text=True, timeout=5)
+        return r.stdout.strip()
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def _name_at(code: str, date: str) -> str:
@@ -175,6 +187,9 @@ def main() -> int:
     ap.add_argument("--no-sector-exit", type=int, default=0, help="1=去掉板块卖点（只看个股与大盘）")
     ap.add_argument("--sent-lag", type=int, default=1, help="卖出用滞后几天的情绪分（0=当日收盘分，1=前一日；避免前视）")
     ap.add_argument("--sent-hold", type=float, default=-1, help="情绪高于此值时**不卖**（抑制卖点，-1=关闭）")
+    # ★ 2026-12-05：成交口径成为显式参数（默认跟随 config，避免「裸跑=旧口径」的暗坑）。
+    ap.add_argument("--exit-at-next-open", type=int, default=int(EXIT_AT_NEXT_OPEN), choices=(0, 1),
+                    help="卖出成交价：1=次日开盘（实盘口径，默认），0=触发日收盘（不可执行，仅作对照）")
     ap.add_argument("--sent-exit", type=float, default=-1, help="卖出：情绪分低于此值则全部清仓（-1=关闭）")
     ap.add_argument("--role", default="none", choices=("none", "leader", "core", "elastic"))
     ap.add_argument("--breakout-mode", default="ma7", choices=("ma7", "high20", "high60"),
@@ -660,7 +675,7 @@ def main() -> int:
         而触发条件正是用这根收盘算的，属于不可执行的同 bar 前视。实盘 exit_v7 就是
         收盘后判定、次日开盘执行。边界：最后一个交易日无次日开盘 ⇒ 退回当日收盘。
         """
-        if EXIT_AT_NEXT_OPEN and i + 1 < n_d and np.isfinite(O[i + 1, j]) and O[i + 1, j] > 0:
+        if a.exit_at_next_open and i + 1 < n_d and np.isfinite(O[i + 1, j]) and O[i + 1, j] > 0:
             return float(O[i + 1, j]), days[i + 1]
         return (float(C[i, j]) if np.isfinite(C[i, j]) else None), days[i]
 
@@ -1145,7 +1160,23 @@ def main() -> int:
     curve = np.array(curve); peak = np.maximum.accumulate(curve)
     mdd = float(((peak-curve)/peak).max())
     bh = float(icl[-1]/icl[30] - 1)
-    res = {"universe": {"exclude_prefix": list(_excl),
+    # ★ 2026-12-05：结果自描述。此前 33 个 v7_*.json 里**没有成本、没有成交口径、没有 git sha**，
+    #   一晚换四次口径后只能靠文件名猜「哪个文件是什么」。这里把决定结论的全部前提写进产物。
+    try:
+        _cm = _dt.datetime.fromtimestamp(Path(a.cache).stat().st_mtime).isoformat(timespec="seconds")
+    except Exception:  # noqa: BLE001
+        _cm = ""
+    _meta = {
+        "generated_at": _dt.datetime.now().isoformat(timespec="seconds"),
+        "git_sha": _git_sha(),
+        "kernel": "research/rebuild/topdown_v9.py",
+        "cache": str(a.cache), "cache_mtime": _cm,
+        "start": a.start, "end": a.end,
+        "cost": COST, "exit_at_next_open": int(a.exit_at_next_open),
+        "params": {k: v for k, v in vars(a).items() if k not in ("cache", "out")},
+    }
+    res = {"meta": _meta,
+           "universe": {"exclude_prefix": list(_excl),
                         "st_pit": ST_PIT,
                         "min_list_days": int(a.min_list_days),
                         "market_amt_min_yi": float(a.market_amt_min_yi),
