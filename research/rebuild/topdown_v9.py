@@ -175,6 +175,8 @@ def main() -> int:
     ap.add_argument("--support-near", type=float, default=3.0, help="贴支撑：距 MA28 的百分比上限")
     ap.add_argument("--require-leader-limit", type=int, default=0, help="1=仅当同板块当日有涨停(龙头封板)才买")
     ap.add_argument("--second-entry-days", type=int, default=0, help="二次上车：突破后 N 日内回踩MA7不破且再放量")
+    ap.add_argument("--tail30-local", type=int, default=0, choices=(0, 1),
+                    help="1=缓存未命中时用本地分钟 parquet 现算 tail30（扩池实验必需，否则新板块候选会被当作无过滤）")
     ap.add_argument("--tail30-max", type=float, default=getattr(V7, "TAIL30_MAX", 0.5), help="信号日尾盘30分钟涨幅上限（%），-1 关闭")
     ap.add_argument("--dump-cands", default="")
     ap.add_argument("--exit-ma", type=int, default=7, help="个股卖出用的均线周期（默认7）")
@@ -635,6 +637,31 @@ def main() -> int:
         _SENT = {}
     _CAND_DUMP = []
     _TAIL = {}
+    _min_cache: dict = {}
+
+    def _tail30_from_local(day: str, code: str):
+        """从本地分钟 parquet 现算 tail30（与 build_tail30_cache 同口径：收盘/第30根收盘 − 1）。"""
+        try:
+            import pandas as _pd
+            if code not in _min_cache:
+                _p = Path(r"E:/quant-dragon/data/minute/by_stock") / (code.replace(".", "_") + ".parquet")
+                if not _p.exists():
+                    _min_cache[code] = None
+                else:
+                    _df = _pd.read_parquet(_p, columns=["trade_time", "close"])
+                    _df["trade_time"] = _pd.to_datetime(_df["trade_time"])
+                    _min_cache[code] = _df.sort_values("trade_time")
+            _df = _min_cache.get(code)
+            if _df is None or len(_df) == 0:
+                return None
+            _sub = _df[_df["trade_time"].dt.strftime("%Y%m%d") == day]
+            if len(_sub) < 200:
+                return None
+            _px = _sub["close"].astype(float).values
+            return float((_px[-1] / _px[-30] - 1) * 100)
+        except Exception:  # noqa: BLE001
+            return None
+
     try:
         import pickle as _pk
         _tp = Path(r"E:/quant-dragon/data/minute/tail30_cache.pkl")
@@ -1067,6 +1094,8 @@ def main() -> int:
                         continue
                 if _TAIL is not None and a.tail30_max >= 0:
                     _tv = _TAIL.get(f"{d}_{c}")
+                    if _tv is None and a.tail30_local:
+                        _tv = _tail30_from_local(d, c)
                     if _tv is not None and _tv > a.tail30_max:
                         continue
                 score = gain_since_low
