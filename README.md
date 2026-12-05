@@ -358,9 +358,9 @@ python scripts/gen_scripts_index.py --check   # 脚本索引一致性
 > 所有数据均落在 `data/` 下，**不入版本库**（体积大且可重建）。分钟数据是**原始价**，
 > 配套 `data/adj/adj_factor.pkl` 复权因子做前复权，避免分红送股的价格跳空被误判。
 
-> ⚠ **分钟 parquet 的存储顺序**：按 33 天分块追加，**每个交易日内是 15:00→09:30 倒序**、块间按日期升序
-> ⇒ 整体**不是时间升序**。读取请用 `datahub/minute_io.py::load_bars()`（自动排序/去重/可选前复权），
-> 不要用 `iloc[0]` / `iloc[-1]` 推断时点（2026-12-05 曾因此得出错误结论）。
+> ✅ **分钟 parquet 已于 2026-12-05 统一为时间升序**（`scripts/normalize_minutes.py`，全部 5778 只）。
+> 读取仍建议用 `datahub/minute_io.py::load_bars()`（自动去重/可选前复权/防未来再次乱序）；
+> 逐文件行数/首末时间见 `data/minute/MANIFEST.json`。
 | 数据 | 路径 | 覆盖区间 | 体积 | 更新方式 |
 |---|---|---|---|---|
 | 日线（全市场） | `data/backtest/cache/marketx_live.pkl` | 2022-01-04 ~ 最新 | ~690 MB | 每日增量 |
@@ -368,7 +368,7 @@ python scripts/gen_scripts_index.py --check   # 脚本索引一致性
 | 概念指数（68 个） | `data/ths/concept_daily.pkl` | 同上 | 1.0 MB | 每日 |
 | 市值/换手 | `data/alt/basic_*.pkl` | 2022-01-04 ~ 最新 | ~520 MB | 每日 |
 | 集合竞价 | `data/auction/auction_o.pkl` | 1190 个交易日 | ~552 MB | 每日 |
-| **分钟数据** | `data/minute/by_stock/<code>.parquet` | **2022-01-04 ~ 2026-12-03**（1191 天/只）：**5701 只**已落盘，**5699 只行数达标（98.6%）**；北交所 920 段 77 只已实测**可拉**、正在补（此前误判为不提供）；302132.SZ（Tushare 分钟自 2025 起）/688845.SH（科创，策略不做）为已知缺口 | **24.69 GB** | 已完成 |
+| **分钟数据** | `data/minute/by_stock/<code>.parquet` | **2022-01-04 ~ 2026-12-03**（1191 天/只）：**5778 只全部有文件**，**5776 只行数达标（99.9%）**；仅 `302132.SZ`（Tushare 分钟自 2025 起）与 `688845.SH`（科创，策略不做）有缺口；已统一为**时间升序**并生成 `data/minute/MANIFEST.json` | **30.0 GB** | 已完成 |
 | 涨停池/炸板池/跌停池 | `data/limit/limit_list.pkl` / `_z.pkl` / `_d.pkl` | 各 **1191 天**（含首封时间/开板次数/连板数） | 共 ~9 MB | 每日 |
 | 概念成员（PIT） | `data/ths/ths_member.pkl` | **2367 个概念**（当前成员快照） | 3.2 MB | 每周 |
 | 龙虎榜 | `data/alt/top_list.pkl` | **1191 天** | 8.3 MB | 每日 |
