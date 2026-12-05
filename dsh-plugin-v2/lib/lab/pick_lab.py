@@ -340,7 +340,10 @@ def main() -> int:
                 cl[i] = e["close"][k]; r[i] = e["pct"][k]/100.0; am[i] = e["amount"][k]
         else:
             js = [ci[c] for c in cs]
-            r = np.nanmean(P[:, js], axis=1)
+            # ★★ 2026-12-05（D7）：与 `scripts/pick_v7.py` 同步修单位分叉 ——
+            #   `P` 是 pct_chg（百分数），ETF 分支用 pct/100（小数），此前漏 /100
+            #   ⇒ 61 个无 ETF 板块的 sec_ret 放 100 倍（负价格 / 5 日强度乱数）。
+            r = np.nanmean(P[:, js], axis=1) / 100.0
             cl = np.cumprod(1 + np.nan_to_num(r))
             am = np.nansum(A[:, js], axis=1)
         sec_ret[s] = r

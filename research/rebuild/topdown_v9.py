@@ -49,8 +49,13 @@ sys.path.insert(0, str(ROOT))
 CACHE = ROOT / "data/backtest/cache/marketx_20220104_20261127.pkl"
 IND = ROOT / "research/selection_lab/industry_map.pkl"
 OUT = ROOT / "research/rebuild/topdown_v9.json"
-from config.v7 import (COST, EXIT_DUMP_VOL_MULT, EXIT_SEC_DROP_PCT,
+from config.v7 import (COST, EXIT_SEC_DROP_PCT,
                        EXIT_AT_NEXT_OPEN, MIN_MA_VALID)   # 单一源：项目按毛收益研究，config.COST = 0（2026-12-03 用户定）
+# ★ 2026-12-05（D10）：`EXIT_DUMP_VOL_MULT` 从「直接 import 常量」改为 **CLI 参数**
+#   （`--dump-vol-mult`，默认取 `V7.EXIT_DUMP_VOL_MULT`）。原因：此前这个常量被本文件
+#   **6 处直接引用、没有任何 argparse 入口** ⇒ 这条风控规则从上线至今一次 A/B 都没做过，
+#   想测只能打字节级探针副本。参数化之后 `as_backtest_args`/`as_command`/`v7_review`
+#   三处都能消费，selftest 也能断言「参数确实被内核读取」。
 # ★ 2026-12-05（D2）：排序键唯一实现（与 pick_v7 共用，杜绝「一侧取最强、一侧取最弱」）
 from engine.v7_rank import rank_key
 PIT_NAME = ROOT / "data" / "alt" / "name_pit.pkl"
@@ -194,6 +199,10 @@ def main() -> int:
     # ★ 2026-12-05：成交口径成为显式参数（默认跟随 config，避免「裸跑=旧口径」的暗坑）。
     ap.add_argument("--exit-at-next-open", type=int, default=int(EXIT_AT_NEXT_OPEN), choices=(0, 1),
                     help="卖出成交价：1=次日开盘（实盘口径，默认），0=触发日收盘（不可执行，仅作对照）")
+    # ★ 2026-12-05（D10）：放量定义参数化。此前直接 import config 常量、无 CLI 入口，
+    #   ⇒ 个股/板块两条「放量下跌」卖点从未被 A/B（D9 重验时只能打探针副本）。
+    ap.add_argument("--dump-vol-mult", type=float, default=V7.EXIT_DUMP_VOL_MULT,
+                    help="「放量」定义：成交额 > N × 前5日均额（个股与板块共用）；1.5=当前")
     ap.add_argument("--sent-exit", type=float, default=-1, help="卖出：情绪分低于此值则全部清仓（-1=关闭）")
     ap.add_argument("--role", default="none", choices=("none", "leader", "core", "elastic"))
     ap.add_argument("--breakout-mode", default="ma7", choices=("ma7", "high20", "high60"),
@@ -203,6 +212,10 @@ def main() -> int:
     ap.add_argument("--turn-min", type=float, default=-1.0, help="信号日换手率下限（%%）")
     ap.add_argument("--turn-max", type=float, default=1e9, help="信号日换手率上限（%%）")
     ap.add_argument("--turn-ratio-min", type=float, default=0.0, help="换手率/20日均换手 下限")
+    # ★ 2026-12-05 采纳：换手率/20日均换手 **上限**（默认取 config.TURN_RATIO_MAX=3.0）。
+    #   与 `pick_v7` 同规则；证据与邻域见 config 该常量注释。`< 1e8` 视为关闭。
+    ap.add_argument("--turn-ratio-max", type=float, default=V7.TURN_RATIO_MAX,
+                    help="换手率/20日均换手 上限（倍）；3.0=超过 3 倍不买")
     # ★ 技术赔率闸门（2026-12-02）：验证「(R1−现价)/(现价−S1) >= 1.5 才做」
     #   --min-rr 0 = 不启用（默认，基线逐位不变）
     #   --rr-veto candidate = 候选层过滤（不满足则换下一只，当日仍可能有交易）
@@ -211,7 +224,8 @@ def main() -> int:
                     help="技术赔率下限（上行空间/下行空间），0=不启用")
     ap.add_argument("--rr-veto", default="candidate", choices=("candidate", "order"),
                     help="赔率闸门生效位置：candidate=换下一只；order=当日空仓")
-    ap.add_argument("--rr-keep", type=int, default=0, help="仅记录用：强制记录 rr 到 trades，不过滤")
+    # ★ 2026-12-05 删除 `--rr-keep`：84 个参数里唯一零引用（rr 本就无条件写入 trades，
+    #   该开关的「仅记录」功能被默认行为覆盖）⇒ 留着会让人误以为是个有效开关。
     ap.add_argument("--cache", default="", help="行情缓存路径；默认用写死的 20261127 快照")
     ap.add_argument("--out", default="", help="结果 JSON 路径；默认 research/rebuild/topdown_v8.json")
     # ★ 2026-12-05（D1）：集合竞价确认。此前这条规则**只存在于实盘 auction_check.py**
@@ -467,7 +481,18 @@ def main() -> int:
                 cl[i] = e["close"][k]; r[i] = e["pct"][k]/100.0; am[i] = e["amount"][k]
         else:
             js = [ci[c] for c in cs]
-            r = np.nanmean(P[:, js], axis=1)
+            # ★★ 2026-12-05（D7）修单位分叉：`P` 存的是 `pct_chg`（**百分数**，−4.26 表示 −4.26%），
+            #   而上面 ETF 分支 `r[i] = e["pct"][k]/100.0` 是**小数**。此前本行漏了 /100
+            #   ⇒ 61 个无 ETF 板块（110 个板块里的 55%）的 sec_ret 量级是正确值的 100 倍：
+            #     · `cl = cumprod(1+r)` 因 1+r 常为负 ⇒ 综合类/铜/矿物制品等板块有 **500+ 天负价格**
+            #       ⇒ 板块 MA7 / sec_above / sec_bull / sec_trend 全部失真；
+            #     · 5 日强度 `prod(1+seg)-1` 中位 **−0.95**（正常应 ±0.05）⇒ 排序键与
+            #       `MIN_SEC_RET5` 门槛对这些板块完全失效（等于随机放行/拦截）；
+            #     · 卖点「板块单日跌 > 2.5%」写成 `sec_ret*100 < -2.5` ⇒ 对这些板块
+            #       −1.8% 被算成 −180 ⇒ **只要板块跌就触发**，把「板块崩了才砍」变成「板块跌就砍」。
+            #   `pick_v7.py` / `exit_v7.py` 是同一分支、同一个错 ⇒ 实盘与回测**同错**，
+            #   因此两侧一致性检查从未发现它。取证：`artifacts/_chk_secunit.py`。
+            r = np.nanmean(P[:, js], axis=1) / 100.0
             cl = np.cumprod(1 + np.nan_to_num(r))
             am = np.nansum(A[:, js], axis=1)
         sec_ret[s] = r
@@ -599,7 +624,7 @@ def main() -> int:
             seg = amt[i-5:i]
             if np.isfinite(seg).all():
                 vma[i] = seg.mean()
-        sec_dump[k] = (sec_ret[k] < 0) & np.isfinite(vma) & (amt > EXIT_DUMP_VOL_MULT*vma)
+        sec_dump[k] = (sec_ret[k] < 0) & np.isfinite(vma) & (amt > a.dump_vol_mult*vma)
     sec_strength5 = {}
     for sname in sec_ret:
         r = sec_ret[sname]
@@ -797,7 +822,7 @@ def main() -> int:
             s = p["sector"]
             bad_stock = (np.isfinite(C[i, j]) and np.isfinite(ma7[i, j])
                          and ma7_cnt[i, j] >= MIN_MA_VALID and C[i, j] < ma7[i, j]) or \
-                        (np.isfinite(P[i, j]) and P[i, j] < 0 and np.isfinite(vma5[i, j]) and A[i, j] > EXIT_DUMP_VOL_MULT*vma5[i, j])
+                        (np.isfinite(P[i, j]) and P[i, j] < 0 and np.isfinite(vma5[i, j]) and A[i, j] > a.dump_vol_mult*vma5[i, j])
             if a.stop_loss > 0 and np.isfinite(C[i, j]) and C[i, j] < p["entry"]*(1 - a.stop_loss/100):
                 bad_stock = True
             if a.exit_ma56 and np.isfinite(ma56[i, j]) and np.isfinite(C[i, j]) and C[i, j] < ma56[i, j]:
@@ -1062,11 +1087,13 @@ def main() -> int:
                     continue
                 if np.isfinite(_tr) and _tr > a.turn_max:
                     continue
-                if a.turn_ratio_min > 0:
+                if a.turn_ratio_min > 0 or a.turn_ratio_max < 1e8:
                     _tr20 = TR20[i, j]
                     if not np.isfinite(_tr) or not np.isfinite(_tr20) or _tr20 <= 0:
                         continue
-                    if _tr / _tr20 < a.turn_ratio_min:
+                    if a.turn_ratio_min > 0 and _tr / _tr20 < a.turn_ratio_min:
+                        continue
+                    if _tr / _tr20 > a.turn_ratio_max:
                         continue
                 if a.pullback_days > 0:
                     _pd = a.pullback_days

@@ -77,6 +77,13 @@ def run_backtest(end: str, cache: Path, log) -> dict:
            #   已由 selftest 的「as_backtest_args 键全覆盖」检查锁死。
            "--second-entry-days", str(a["second_entry_days"]),
         "--tail30-max", str(a["tail30_max"]),
+           # ★ 2026-12-05 采纳：换手率/20日均换手上限（买点规则，默认为 3.0）。
+           #   这是本文件第 4 次「加了参数忘接下游」的高危位 —— as_backtest_args 一旦
+           #   多出键，此处与 as_command 都必须同改，否则 selftest 的键全覆盖检查会红。
+           "--turn-ratio-max", str(a["turn_ratio_max"]),
+           # ★ 2026-12-05（D10）：放量倍数参数化后必须在这里传 —— 否则复盘跑的是
+           #   「config 默认值」而非「本次参数表」，与 as_command 静默分叉。
+           "--dump-vol-mult", str(a["dump_vol_mult"]),
            "--exit-at-next-open", str(a["exit_at_next_open"]),
            # ★ 2026-12-05（D1）：竞价确认进回测内核。此处曾漏传 ⇒ 复盘跑成「竞价关」，
            #   与实盘（AUCTION_FILTER）口径不一致。已由 selftest 键全覆盖检查锁死。

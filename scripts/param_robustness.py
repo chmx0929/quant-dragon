@@ -1,18 +1,27 @@
 # -*- coding: utf-8 -*-
 """参数扰动稳健性重跑（新口径 tail30_local=1）。10 组单参数 ±1 步 + 6 组联合。
 
-输出 reports/v7_robust_new.json / .md
+★ 2026-12-05（D10）：这份脚本产出的旧结果（`reports/v7_robust_new_20261205.md`）**整段作废** ——
+  它跑在 D7 修板块单位之前的坏数据上。本次同步做了三处修正才允许重跑：
+
+  1. **缓存改用 `marketx_live.pkl`** —— 旧脚本用 `marketx_20220104_20261204.pkl`，
+     与现行基准（75 笔 / +659.87%）不是同一个文件 ⇒ 就算数字对得上也不能当同口径比较；
+  2. **串行执行** —— 原本 `ThreadPoolExecutor(max_workers=2)`，两个回测各占 ~8.8 GB
+     会互相拖到几乎零推进（本项目已知坑）；16 组并行更不可能；
+  3. **产物改名为 `v7_robust_d10.json/.md`** —— 不再覆盖那份已作废的 `v7_robust_new`，
+     避免「新旧同文件名、看不出是哪一代」。
+
+输出 reports/v7_robust_d10.json
 """
 from __future__ import annotations
 import json, subprocess, sys
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, r"E:/quant-dragon")
 from config import v7 as V
 
 ROOT = Path(r"E:/quant-dragon")
-CACHE = "data/backtest/cache/marketx_20220104_20261204.pkl"
+CACHE = "data/backtest/cache/marketx_live.pkl"   # ★ 与现行基准同一文件（D10 修）
 END = "20261204"
 GROUPS = [
     ("base", []),
@@ -47,16 +56,18 @@ def run(item):
     return tag, {"n": d["n"], "cum": round(d["cum"], 2), "mdd": round(d["mdd"], 2), "win": round(d["win"], 1)}
 def main() -> int:
     rows = []
-    with ThreadPoolExecutor(max_workers=2) as ex:
-        for tag, res in ex.map(run, GROUPS):
-            rows.append({"tag": tag, **res})
-            print(tag, res, flush=True)
+    # ★ D10：串行。原 `ThreadPoolExecutor(max_workers=2)` 会让两个回测各占 ~8.8 GB
+    #   互拖到几乎零推进；16 组跑下来比串行更慢，且容易把机器拖死。
+    for item in GROUPS:
+        tag, res = run(item)
+        rows.append({"tag": tag, **res})
+        print(tag, res, flush=True)
     rows = [r for r in rows if "cum" in r]
     base = next((r for r in rows if r["tag"] == "base"), None)
     cums = sorted(r["cum"] for r in rows)
     pct = lambda x: cums[int((len(cums)-1)*x)]
     base_rank = sorted([r["cum"] for r in rows]).index(base["cum"]) / (len(rows)-1) * 100 if base else None
-    out = ROOT / "reports" / "v7_robust_new.json"
+    out = ROOT / "reports" / "v7_robust_d10.json"
     out.write_text(json.dumps({"rows": rows, "median": pct(0.5), "p05": pct(0.05), "p95": pct(0.95),
                                "base_rank_pct": round(base_rank, 1) if base_rank is not None else None},
                               ensure_ascii=False, indent=1), encoding="utf-8")

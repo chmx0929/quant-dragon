@@ -51,8 +51,20 @@ def main() -> int:
     L.append("> 数据源 " + str(SRC.relative_to(ROOT)).replace(chr(92), "/")
              + "，由 scripts/export_backtest_detail.py 自动生成，请勿手改。")
     L.append(">")
-    L.append("> 买点：板块近5日≥3% → 上穿MA7 + 涨幅>6% + 量>1.2×5日均量 + 收盘>MA28 → 板块强度/板块内当日涨幅最弱(insec) → 尾盘30分钟涨幅≤0.5% → 情绪分≥35 → 1仓满仓，次日开盘买入。")
-    L.append("> 卖点：6 条（大盘破MA7 / 个股破MA7 / 放量下跌 1.5× / 板块连弱2日 / 板块放量下跌 1.5× / 板块跌>2.5%）+ 情绪抑制（滞后1日 >85 暂缓，不抑制大盘全清），无固定止损，T+1，毛收益不计成本；**卖出成交价 = 触发日次日开盘**。")
+    # ★ 2026-12-05：买点文案与 config 对齐 —— 此前写「尾盘≤0.5%」而 config 已是 0.95，
+    #   且漏了新采纳的「换手率 ≤3× 20日均换手」。参数一律从 config 取，避免再次漂移。
+    from config import v7 as _V7
+    L.append(f"> 买点：板块近5日≥{_V7.MIN_SEC_RET5:g}% → 上穿MA7 + 涨幅>{_V7.PCT_B:g}% + "
+             f"量>{_V7.VOL_B:g}×5日均量 + 收盘>MA28 + **换手率 ≤{_V7.TURN_RATIO_MAX:g}× 20日均换手** "
+             f"→ 板块强度/板块内当日涨幅最弱(insec) → 尾盘30分钟涨幅≤{_V7.TAIL30_MAX:g}% "
+             f"→ 情绪分≥{_V7.SENT_BUY_MIN} → 1仓满仓，次日开盘买入。")
+    # ★ 2026-12-05（D10）：卖点文案原来把「1.5× 放量 / 板块跌>2.5% / 情绪 >85」三个数字
+    #   全写死了 —— D10 把 `SENT_HOLD_MAX` 改成 95 后，这里仍印 85，正是最典型的「文档漂移」。
+    #   现一律从 config 取。
+    L.append(f"> 卖点：6 条（大盘破MA7 / 个股破MA7 / 放量下跌 {_V7.EXIT_DUMP_VOL_MULT:g}× / "
+             f"板块连弱2日 / 板块放量下跌 {_V7.EXIT_DUMP_VOL_MULT:g}× / 板块跌>{abs(_V7.EXIT_SEC_DROP_PCT):g}%）"
+             f"+ 情绪抑制（滞后1日 >{_V7.SENT_HOLD_MAX} 暂缓，不抑制大盘全清），无固定止损，T+1，"
+             f"毛收益不计成本；**卖出成交价 = 触发日次日开盘**。")
     L.append("")
     L.append("## 总览")
     L.append("")

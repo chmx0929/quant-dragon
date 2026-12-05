@@ -5697,8 +5697,11 @@ def _v7_exit_checks() -> None:
 
     # ★ 2026-12-04 补（规则集而非阈值）：情绪抑制此前**回测有、实盘无**，
     #   而本函数只校验 4 个阈值三方一致 ⇒ 完全看不见。现在锁死「实盘必须实现」。
-    chk("★v7卖点 config.SENT_HOLD_MAX == 85（情绪抑制不得被静默关闭）",
-        V7.SENT_HOLD_MAX == 85 and V7.SENT_LAG == 1,
+    # ★ 2026-12-05 D10：85 → 95。档案 75/80/85/88/92/95/97/关闭 全扫，
+    #   85 是**局部谷底**（两侧都比它好），95 与 92 等价、比 97/关闭少依赖 1 笔。
+    #   这里仍钉死字面值：既要防「静默关闭」，也要防「悄悄改回 85」。
+    chk("★v7卖点 config.SENT_HOLD_MAX == 95（情绪抑制不得被静默关闭，也不得回退到 85 谷底）",
+        V7.SENT_HOLD_MAX == 95 and V7.SENT_LAG == 1,
         f"实际 SENT_HOLD_MAX={V7.SENT_HOLD_MAX} SENT_LAG={V7.SENT_LAG}")
     chk("★v7卖点 exit_v7.py 真正实现了情绪抑制（读 SENT_HOLD_MAX/SENT_LAG）",
         "SENT_HOLD_MAX" in exit_src and "SENT_LAG" in exit_src and "_hold_lock" in exit_src,
@@ -6337,6 +6340,49 @@ def _v7_consistency_checks() -> None:
         "持仓台账对账（**本次不可信**）" in qv7)
     chk("★v7一致 D5 空台账/无流水不再静默当作「无卖点」",
         '"no_ledger"' in qv7 and "无法验证" in qv7)
+
+    # ---------------- D7 板块收益率单位（无 ETF 分支） ----------------
+    # 背景（2026-12-05）：`P` 存的是 `pct_chg`（**百分数**），而有 ETF 的分支用
+    # `e["pct"][k]/100.0`（**小数**）。三处「无 ETF 板块」的 else 分支都漏了 /100
+    # ⇒ 61/110 个板块的 sec_ret 放大 100 倍：`cumprod(1+r)` 出现负价格 500+ 天、
+    # 5 日强度中位 −0.97（正常 ±0.05）、卖点「板块单日跌>2.5%」变成「板块跌就卖」。
+    # 实盘与回测**同一个错** ⇒ 两侧一致性检查查不出来，只能靠单位守卫。
+    # 判据：三处都必须「除以 100」且不得残留旧写法；`sec_ret` 一律小数口径。
+    _exv7_c = _code(_src("scripts/exit_v7.py"))
+    for _rel, _c in (("scripts/pick_v7.py", pick_c),
+                     ("scripts/exit_v7.py", _exv7_c),
+                     ("research/rebuild/topdown_v9.py", bt_c)):
+        chk(f"★v7一致 D7 {_rel} 无 ETF 板块收益率除以 100（与 ETF 分支同口径）",
+            re.search(r"np\.nanmean\(P\[:,\s*js\],\s*axis=1\)\s*/\s*100\.0", _c) is not None,
+            "缺 /100 ⇒ sec_ret 会放大 100 倍")
+        chk(f"★v7一致 D7 {_rel} 不存在漏除 100 的旧写法",
+            re.search(r"np\.nanmean\(P\[:,\s*js\],\s*axis=1\)(?!\s*/)", _c) is None)
+    chk("★v7一致 D7 sec_ret 一律小数口径（卖点用 ×100 与 % 阈值比）",
+        "sec_ret[s][i]*100 <" in bt_c and "sec_ret[sector][i]" in _code(_src("scripts/exit_v7.py")))
+    chk("★v7一致 D7 engine/v7_exit 的第 6 条规则按小数 ×100 比较",
+        re.search(r"\*\s*100\s*<\s*drop_pct",
+                  _code(_src("engine/v7_exit.py"))) is not None)
+
+    # ---------------- D10 放量倍数参数化（2026-12-05 晚） ----------------
+    # 背景：`EXIT_DUMP_VOL_MULT` 原被内核**直接 import 常量、没有任何 argparse 入口**
+    # ⇒ 个股/板块两条「放量下跌」卖点从上线至今**一次 A/B 都没做过**（D9 重验时只能
+    #   临时打字节级探针副本才测出来）。参数化之后它必须：
+    #   ① 内核有 `--dump-vol-mult` 且默认引用 config（不能是裸 1.5）；
+    #   ② 两处判定都走 `a.dump_vol_mult`，不再直引常量；
+    #   ③ 参数表 / 命令 / 复盘三个消费方都带上它。
+    chk("★v7一致 D10 内核有 --dump-vol-mult 且默认引用 config（不是裸字面量）",
+        re.search(r'"--dump-vol-mult",\s*type=float,\s*default=V7\.EXIT_DUMP_VOL_MULT',
+                  bt_c) is not None)
+    chk("★v7一致 D10 内核两处放量判定都走 a.dump_vol_mult，无残留直引常量",
+        "a.dump_vol_mult*vma)" in bt_c
+        and "a.dump_vol_mult*vma5[i, j]" in bt_c
+        and re.search(r"EXIT_DUMP_VOL_MULT\s*\*", bt_c) is None)
+    chk("★v7一致 D10 参数表 dump_vol_mult 值等于 config（单一源）",
+        V7.as_backtest_args().get("dump_vol_mult") == V7.EXIT_DUMP_VOL_MULT,
+        f"表内={V7.as_backtest_args().get('dump_vol_mult')} config={V7.EXIT_DUMP_VOL_MULT}")
+    chk("★v7一致 D10 as_command 与 v7_review 都传 --dump-vol-mult",
+        "--dump-vol-mult" in V7.as_command("c.pkl", "o.json", "20261204")
+        and 'a["dump_vol_mult"]' in _src("scripts/v7_review.py"))
 
 
 def main() -> int:

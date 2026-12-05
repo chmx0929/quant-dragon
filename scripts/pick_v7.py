@@ -73,7 +73,7 @@ def main() -> int:
     ap.add_argument("--entry-ma", type=int, default=7, help="突破用的均线周期（默认 7；5 为更敏感口径）")
     ap.add_argument("--tail30-online", type=int, default=1, help="缓存缺失时是否现场抓分钟数据")
     ap.add_argument("--tail30-max", type=float, default=getattr(V7, "TAIL30_MAX", 0.5),
-                help="信号日尾盘30分钟涨幅上限（%），-1 关闭")
+                help="信号日尾盘30分钟涨幅上限（%%），-1 关闭")
     ap.add_argument("--second-entry-days", type=int,
                 default=int(getattr(V7, "SECOND_ENTRY_DAYS", 10)),
                 help="二次上车窗口（0=关闭）：突破后 N 日内回踩 MA7 不破且再放量")
@@ -95,6 +95,10 @@ def main() -> int:
     ap.add_argument("--pct-b", type=float, default=V7.PCT_B)
     ap.add_argument("--pct-max", type=float, default=V7.PCT_MAX, help="放量突破的涨幅上限（%%）")
     ap.add_argument("--vol-b", type=float, default=V7.VOL_B)
+    # ★ 2026-12-05 采纳：换手率 / 20日均换手 上限（<1e8 视为关闭）。
+    #   证据与邻域（2.0 崩 / 2.5~5.0 单调 / 3.0 取中段非峰值）见 config.TURN_RATIO_MAX 注释。
+    ap.add_argument("--turn-ratio-max", type=float, default=V7.TURN_RATIO_MAX,
+                    help="换手率/20日均换手 上限（倍）；3.0=超过 3 倍不买")
     ap.add_argument("--market-ma28", type=int, default=0,
                     help="大盘闸门加严：=1 要求上证 MA7 > MA28 才出信号（默认 0=关闭）")
     ap.add_argument("--entry-ma28", type=int, default=V7.ENTRY_MA28,
@@ -228,6 +232,35 @@ def main() -> int:
             LO[i, j] = float(q.get("low") or np.nan)
             A[i, j] = float(q.get("amount") or np.nan) * 1000.0
             P[i, j] = float(q.get("pct_chg") or np.nan)
+    # ★ 2026-12-05 采纳「换手率 / 20 日均换手上限」（与回测 `topdown_v9` 同口径）：
+    #   TR = 信号日换手率（%）；TR20 = **之前** 20 个交易日的均换手（不含当日，与内核 `TR[i-20:i]` 一致）。
+    #   此前本文件**完全没有换手率面板**（`--turn-*` 三个参数只在回测里存在、默认全关）
+    #   ⇒ 「换手率维度」是唯一备而未测的口子，本次一并接上线。
+    TR = np.full((n_d, n_c), np.nan)
+    for i, d in enumerate(days):
+        for c, q in (mkt.get(d) or {}).items():
+            j = ci.get(c)
+            if j is None:
+                continue
+            t = q.get("turnover_rate")
+            if t is not None:
+                # ⚠ 这里不能写 `except ...: pass`（selftest P2-H 明令禁止静默降级）：
+                #   非法值一律当「缺失」，由下面的 `isfinite` 判断统一处理。
+                try:
+                    _tv = float(t)
+                except (TypeError, ValueError):
+                    _tv = np.nan
+                if np.isfinite(_tv):
+                    TR[i, j] = _tv
+    TR20 = np.full((n_d, n_c), np.nan)
+    for i in range(20, n_d):
+        seg = TR[i-20:i]
+        _ok = np.isfinite(seg)
+        _cnt = _ok.sum(axis=0)
+        _sum = np.where(_ok, seg, 0.0).sum(axis=0)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            _avg = np.where(_cnt > 0, _sum / np.maximum(_cnt, 1), np.nan)
+        TR20[i] = np.where(_cnt >= 10, _avg, np.nan)   # 有效样本 ≥10 天（与内核一致）
     def _maN(n):
         _m = np.full((n_d, n_c), np.nan)
         for _i in range(n, n_d):
@@ -331,7 +364,11 @@ def main() -> int:
                 cl[i] = e["close"][k]; r[i] = e["pct"][k]/100.0; am[i] = e["amount"][k]
         else:
             js = [ci[c] for c in cs]
-            r = np.nanmean(P[:, js], axis=1)
+            # ★★ 2026-12-05（D7）：与 `topdown_v9.py` 同步修单位分叉 ——
+            #   `P` 是 `pct_chg`（百分数），上一分支 ETF 用 `pct/100`（小数），此前这里漏 /100
+            #   ⇒ 61 个无 ETF 板块的 sec_ret 放 100 倍，板块层判定与排序全部失真。
+            #   两侧同错 ⇒ 一致性检查查不出来；单一源修正见 `docs/STATUS.md` §D7。
+            r = np.nanmean(P[:, js], axis=1) / 100.0
             cl = np.cumprod(1 + np.nan_to_num(r))
             am = np.nansum(A[:, js], axis=1)
         sec_ret[s] = r
@@ -643,6 +680,17 @@ def main() -> int:
             if a.pct_max < 90 and P[i, j] > a.pct_max:
                 _fn("S21", c)
                 continue
+            # ★ 2026-12-05（S29）：换手率相对自身 20 日均换手放大超上限 ⇒ 不买。
+            #   与回测同一规则（`topdown_v9` 的 `_tr / _tr20 > a.turn_ratio_max`）；
+            #   缺数据时**fail-closed**（与内核一致，缓存实测 100% 覆盖 ⇒ 不影响正常日）。
+            if getattr(a, "turn_ratio_max", 1e9) < 1e8:
+                _tr_now, _tr20 = TR[i, j], TR20[i, j]
+                if not (np.isfinite(_tr_now) and np.isfinite(_tr20) and _tr20 > 0):
+                    _fn("S29", c)
+                    continue
+                if _tr_now / _tr20 > a.turn_ratio_max:
+                    _fn("S29", c)
+                    continue
             if a.entry_ma28 and not (np.isfinite(ma28[i, j]) and C[i, j] > ma28[i, j]):
                 _fn("S22", c)
                 continue
@@ -696,7 +744,13 @@ def main() -> int:
                           # 推送据此印出「开盘价 ≥ XX.XX 元则放弃」（见 config.ABORT_OPEN_GAP_PCT）
                           "signal_close": round(float(C[i, j]), 2),
                           "abort_open_above": round(float(C[i, j]) * (1 + V7.ABORT_OPEN_GAP_PCT/100.0), 2),
-                          "amt_yi": round(float(A[i, j])/1e8, 2)})
+                          "amt_yi": round(float(A[i, j])/1e8, 2),
+                          # ★ 2026-12-05：换手率与「相对 20 日均换手倍数」（供复核该票是否贴上限）
+                          "turnover_rate": (round(float(TR[i, j]), 2)
+                                            if np.isfinite(TR[i, j]) else None),
+                          "turn_ratio_20d": (round(float(TR[i, j]/TR20[i, j]), 2)
+                                             if (np.isfinite(TR[i, j]) and np.isfinite(TR20[i, j])
+                                                 and TR20[i, j] > 0) else None)})
     # ★ 2026-12-03 情绪闸门：情绪 < SENT_BUY_MIN 不开新仓（PIT，用序列里 d 当天分值）
     _SENT_SERIES = {}
     try:
@@ -820,6 +874,9 @@ def main() -> int:
             "S18": "今日上穿 MA7（昨收 ≤ MA7、今收 > MA7）",
             "S19": f"涨幅 > {a.pct_b}%",
             "S20": f"量能 > {a.vol_b}× 前5日均量",
+            # ★ 2026-12-05 新增层（编号 S29 但逻辑上紧跟 S20；显示顺序由下方 `_order` 决定）
+            "S29": (f"换手率 ≤ {a.turn_ratio_max:g}× 20日均换手"
+                    if getattr(a, "turn_ratio_max", 1e9) < 1e8 else "换手率上限（关闭）"),
             "S21": f"涨幅 ≤ {a.pct_max}%（不追高）",
             "S22": "收盘 > MA28",
             "S23": "概念有多头排列（牛市校验）",
@@ -840,7 +897,7 @@ def main() -> int:
         }
         _order = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10",
                   "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18", "S19",
-                  "S20", "S21", "S22", "S23", "S24", "S25", "S26", "S27", "S28"]
+                  "S20", "S29", "S21", "S22", "S23", "S24", "S25", "S26", "S27", "S28"]
         # ★ 自校验 A：标签表必须与层级顺序表**一一对应**。
         #   2026-12-02 实测踩过：改编号时旧的 `"S24": "自板块低点…"` 残留下来，
         #   dict 字面量重复键会被 Python **静默吞掉后者覆盖前者**，于是「量能」层
@@ -900,7 +957,10 @@ def main() -> int:
             "survivors": [{"code": c["code"], "name": c.get("name"), "sector": c.get("sector"),
                            "pct": c.get("pct"), "sector_5d": c.get("sector_5d"),
                            "gain_since_low": c.get("gain_since_low"),
-                           "amt_yi": c.get("amt_yi")} for c in cands],
+                           "amt_yi": c.get("amt_yi"),
+                           # ★ 2026-12-05：换手率维度（复核该票离 S29 上限有多远）
+                           "turnover_rate": c.get("turnover_rate"),
+                           "turn_ratio_20d": c.get("turn_ratio_20d")} for c in cands],
             # ★ 往下三个字段是 2026-12-02 晚新增，供推送/看板判断这张漏斗是否「完整」
             "mode": _mode,
             "gates": _mkt_gates,

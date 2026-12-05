@@ -23,7 +23,7 @@
 6. 所属板块当日跌幅 < −2.5%
 
 7. ★ 情绪抑制（2026-12-04 补，此前只有盘中 `check_sell_v7.py` 有）：
-   滞后 `SENT_LAG`(=1) 个交易日的温度分 > `SENT_HOLD_MAX`(=85) ⇒ **暂缓卖出**
+   滞后 `SENT_LAG`(=1) 个交易日的温度分 > `SENT_HOLD_MAX`(=95，D10) ⇒ **暂缓卖出**
    （规则 2~6 被抑制，reason 里回显「本会触发」；**规则 1 大盘全清不受影响**）。
    对应回测 `topdown_v9.py` 的 `if a.sent_hold >= 0 and _SENT[_sd] > a.sent_hold:
    bad_stock = False; bad_sec = False`。缺情绪序列时**不抑制**（宁可卖，不赌）。
@@ -246,7 +246,10 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
                 am[t] = e["amount"][k]
         else:
             js = [ci[c] for c in cs]
-            r = np.nanmean(P[:, js], axis=1)
+            # ★★ 2026-12-05（D7）：与 `topdown_v9.py` / `pick_v7.py` 同步修单位分叉 ——
+            #   `P` 是 `pct_chg`（百分数），ETF 分支用 `pct/100`（小数），此前这里漏 /100
+            #   ⇒ 无 ETF 板块的「板块单日跌 > 2.5%」被放大成「板块跌就卖」。
+            r = np.nanmean(P[:, js], axis=1) / 100.0
             cl = np.cumprod(1 + np.nan_to_num(r))
             am = np.nansum(A[:, js], axis=1)
         sec_ret[s] = r
