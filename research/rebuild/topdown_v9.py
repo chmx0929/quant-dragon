@@ -129,6 +129,12 @@ def main() -> int:
     ap.add_argument("--min-amt", type=float, default=V7.MIN_AMT)
     # ★ 2026-12-06：成交额门槛口径（fixed=绝对 5000 万；adaptive=按市场活跃度缩放；
     #   ratio=按个股自身 250 日均额倍数）。默认 fixed ⇒ 既有基准逐位不变。
+    # 2026-12-06 涨停梯队门（市场级）：数据 data/limit/limit_list{,_z}.pkl
+    # 2026-12-06 PIT 敏感性：THS 成员无 in/out 日期，无法构造真 PIT；用随机置换成员界定静态分类偏差量级
+    ap.add_argument("--concept-shuffle", type=int, default=0, help=">0 时按种子随机置换概念成员")
+    ap.add_argument("--sector-shuffle", type=int, default=0, help=">0 时按种子随机置换行业归属")
+    ap.add_argument("--min-limit-up", type=int, default=V7.MIN_LIMIT_UP, help="涨停家数下限（默认取 config，0=不设）")
+    ap.add_argument("--min-board-height", type=int, default=0, help="最高连板高度下限（0=不设）")
     ap.add_argument("--min-amt-mode", default="fixed", choices=("fixed", "adaptive", "ratio"),
                     help="成交额门槛口径：fixed 绝对值 / adaptive 按上证成交额相对 250 日中位数缩放 / ratio 按个股自身 250 日均额")
     ap.add_argument("--min-amt-ratio", type=float, default=1.0,
@@ -287,6 +293,16 @@ def main() -> int:
     out_path = Path(a.out) if a.out else OUT
     mkt = {str(k): v for k, v in pickle.loads(cache_path.read_bytes()).items()}
     ind = pickle.loads(IND.read_bytes())
+
+    # 2026-12-06 PIT 敏感性：行业归属随机置换（保板块规模，破对应关系）
+    if a.sector_shuffle > 0:
+        import random as _rnd
+        _rng = _rnd.Random(a.sector_shuffle)
+        _codes_all = sorted(ind.keys())
+        _sec_vals = [ind[c] for c in _codes_all]
+        _rng.shuffle(_sec_vals)
+        ind = {c: sec for c, sec in zip(_codes_all, _sec_vals)}
+        print("[pit] 行业归属已随机置换（seed=%d）" % a.sector_shuffle, file=sys.stderr)
     days = [d for d in sorted(mkt) if a.start <= d <= a.end]
     codes = sorted({c for d in days for c in (mkt.get(d) or {})})
     ci = {c: i for i, c in enumerate(codes)}
@@ -391,6 +407,34 @@ def main() -> int:
                     MV[k] = day
     except Exception as _e:  # noqa: BLE001
         print(f"[市值] 面板不可用（{type(_e).__name__}）", file=sys.stderr)
+    # ★ 2026-12-06：涨停梯队面板（市场级）。Tushare limit_list_d 的 limit_times 不是连板数，
+    #   故「最高连板高度」= 连续出现在涨停池的天数（按交易日计，断档即重置）。
+    ladder_day: dict[str, dict] = {}
+    try:
+        _lim = pickle.loads((ROOT / "data" / "limit" / "limit_list.pkl").read_bytes())
+        _zl = pickle.loads((ROOT / "data" / "limit" / "limit_list_z.pkl").read_bytes())
+        _dl = sorted(_lim)
+        _prev_idx = {}
+        _height: dict[str, int] = {}
+        _pos = {d: k for k, d in enumerate(_dl)}
+        for _d in _dl:
+            _codes = {str(r.get("ts_code") or "") for r in (_lim.get(_d) or [])}
+            _codes.discard("")
+            for _c in _codes:
+                _pi = _prev_idx.get(_c)
+                if _pi is not None and _pos[_d] - _pi == 1:
+                    _height[_c] = _height.get(_c, 1) + 1
+                else:
+                    _height[_c] = 1
+                _prev_idx[_c] = _pos[_d]
+            _hs = [_height[_c] for _c in _codes]
+            ladder_day[_d] = {"limit_up": len(_codes),
+                              "max_height": int(max(_hs)) if _hs else 0,
+                              "broken": len(_zl.get(_d) or [])}
+    except Exception as _e:  # noqa: BLE001
+        print(f"[ladder] 读取失败（{type(_e).__name__}）⇒ 梯队门不生效", file=sys.stderr)
+        ladder_day = {}
+
     # 概念层：同花顺概念指数（60 个）+ 成员表
     if a.concept_src == "narrow":
         ths_mem = pickle.loads((ROOT / "data" / "backtest" / "cache" / "ths_narrow_739.pkl").read_bytes())
@@ -462,6 +506,20 @@ def main() -> int:
     elif _pool == "top60":
         _keep = {nm for _, nm in sorted(((len(ths_mem.get(nm, ())), nm) for nm in concept_bull), reverse=True)[:60]}
     concept_bull = {nm: v for nm, v in concept_bull.items() if nm in _keep}
+    # 2026-12-06 PIT 敏感性: concept membership random permutation (keep count distribution)
+    if a.concept_shuffle > 0:
+        import random as _rnd
+        _rng = _rnd.Random(a.concept_shuffle)
+        _c2m = {nm: list(cs) for nm, cs in ths_mem.items() if nm in concept_bull}
+        _all_codes = sorted({c for cs in _c2m.values() for c in cs})
+        _rng.shuffle(_all_codes)
+        _newmem = {}
+        _k = 0
+        for nm, cs in _c2m.items():
+            _newmem[nm] = set(_all_codes[_k:_k + len(cs)])
+            _k = (_k + len(cs)) % max(len(_all_codes) - 1, 1)
+        ths_mem = _newmem
+        print("[pit] concept members shuffled (seed=%d)" % a.concept_shuffle, file=sys.stderr)
     code_concepts = {}
     for nm, cs in ths_mem.items():
         if nm not in concept_bull:
@@ -898,8 +956,16 @@ def main() -> int:
         _sent = _SENT.get(d)
         _sent_block_buy = (_sent is not None
                            and not (a.sent_min <= _sent <= a.sent_max))
+        # ★ 2026-12-06：涨停梯队门（只挡买入，不挡卖出）
+        _ladder = ladder_day.get(d)
+        _ladder_block = False
+        if _ladder is not None:
+            if a.min_limit_up > 0 and _ladder["limit_up"] < a.min_limit_up:
+                _ladder_block = True
+            if a.min_board_height > 0 and _ladder["max_height"] < a.min_board_height:
+                _ladder_block = True
         _entry_gate_ok = market_ok if a.market_gate == "on" else True
-        _block_buy = _sent_block_buy or (not _entry_gate_ok and not a.market_off_bull)
+        _block_buy = _sent_block_buy or _ladder_block or (not _entry_gate_ok and not a.market_off_bull)
         # 卖：个股/板块
         keep = []
         for p in pos:
@@ -1402,8 +1468,9 @@ def main() -> int:
     except Exception:  # noqa: BLE001
         _cost_all_in = 0.00369                     # 兜底：2026-09 费率实算值
     _eq_net = 1.0
+    # 2026-12-06 净额复利精确化：严格 (1+r)*(1-c)（原 1+r-c 差 ≈ r*c，112 笔复利后可测）
     for _t in trades:
-        _eq_net *= (1 + float(_t["ret"]) - _cost_all_in)
+        _eq_net *= (1 + float(_t["ret"])) * (1 - _cost_all_in)
     try:
         _yrs = max((_dt.datetime.strptime(days[-1], "%Y%m%d")
                     - _dt.datetime.strptime(days[0], "%Y%m%d")).days / 365.25, 1e-9)

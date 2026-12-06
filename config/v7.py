@@ -397,6 +397,12 @@ MAX_PER_SEC = 9      # 单行业最多持有数
 #     机制（薄票的放量突破多为噪声、次日开盘成交差）与用户「成交额随年份漂移」的观察同向。
 #   ⚠ 时间归一化（`--min-amt-mode adaptive/ratio`）实测更差（738/394/222），**不采纳**：
 #     地板的真正作用是**横截面流动性筛选**，不是"把年份缩放掉"。
+# ★ 2026-12-06 采纳：涨停家数门（市场级）—— 信号日全市场涨停家数 < 40 则不买。
+#   依据 docs/V7_STRATEGY.md 新维度测试：不设 112/+886.63%（净 552.08）；
+#   40 → 107/+1047.82%（净 672.76），回撤 26.37% 不变，剔最赚 10 笔 +5.9%→+18.2%；
+#   邻域 36/38/40/42/44/46 全部 > 基准（+28~+301pp）⇒ 平台而非尖峰；50 起回落。
+#   机制：涨停家数 < 40 表示市场无主线/无赚钱效应，放量突破多为孤立噪声。
+MIN_LIMIT_UP = 40
 MIN_AMT = 1e8        # 单日成交额下限（元），**个股级**：逐票判断
 
 # ★ 以下三个是「可选闸门」，默认 0 = **全部关闭**，不参与当前口径的回测与实盘。
@@ -672,6 +678,7 @@ def as_backtest_args() -> dict:
         "min_share_chg": MIN_SHARE_CHG, "min_resonance": MIN_RESONANCE,
         "max_pos": MAX_POS, "max_per_sec": MAX_PER_SEC,
         "min_amt": MIN_AMT, "max_mv": MAX_MV_YI, "stop_loss": BACKTEST_STOP_LOSS,
+        "min_limit_up": MIN_LIMIT_UP,
         "abort_open_gap": ABORT_OPEN_GAP_PCT,
         "sec_weak_days": 2, "min_ma_valid": MIN_MA_VALID, "exit_sec_drop": EXIT_SEC_DROP_PCT,
         # ★ 2026-12-02：三个可选闸门**显式**进回测参数，不再依赖 argparse 默认值。
@@ -728,6 +735,7 @@ def as_command(cache: str, out: str, end: str) -> str:
         f"--min-share-chg {a['min_share_chg']} --min-resonance {a['min_resonance']} "
         f"--max-pos {a['max_pos']} --max-per-sec {a['max_per_sec']} "
         f"--min-amt {a['min_amt']:.0f} --max-mv {a['max_mv']:.0f} --abort-open-gap {a['abort_open_gap']:g} "
+        f"--min-limit-up {a['min_limit_up']} "
         f"--sec-weak-days {a['sec_weak_days']} --min-ma-valid {a['min_ma_valid']} --exit-sec-drop {a['exit_sec_drop']:g} "
         f"--market-ma {a['market_ma']:.0f} --market-gate {a['market_gate']} "
         f"--sent-min {a['sent_min']:.0f} --sent-hold {a['sent_hold']:.0f} --sent-lag {a['sent_lag']} "

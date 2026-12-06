@@ -61,6 +61,7 @@ def run_backtest(end: str, cache: Path, log) -> dict:
            "--min-share-chg", str(a["min_share_chg"]), "--min-resonance", str(a["min_resonance"]),
            "--max-pos", str(a["max_pos"]), "--max-per-sec", str(a["max_per_sec"]),
            "--min-amt", str(a["min_amt"]), "--max-mv", str(a["max_mv"]),
+           "--min-limit-up", str(a["min_limit_up"]),
            "--abort-open-gap", str(a["abort_open_gap"]),
            "--sec-weak-days", str(a["sec_weak_days"]),
            "--min-ma-valid", str(a["min_ma_valid"]),

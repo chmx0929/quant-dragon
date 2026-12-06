@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **310** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **139** / C 疑似孤儿 **146**。
+**统计**：共 **317** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **139** / C 疑似孤儿 **153**。
 
 ## 已知局限（必须如实写）
 
@@ -86,7 +86,7 @@
 | `merge_news.py` | 消息面归一化 / 去重 / 追加落盘工具。 | live、code<br><sub>quant/news/pipeline.py</sub> | — |  |
 | `org_status.py` | 六环节状态扫描：把「和机构的差距」变成可跟踪的指标。 | auto<br><sub>e777f2e7</sub> | — |  |
 | `pick_table.py` | 个股推荐总表（唯一展示口径）——把「舆情推导 + 梯队信息 + 四条硬条件」压进同一张 Markdown 表。 | auto、code<br><sub>8c7c5b5e、e4f5a7e4、f0d20b40</sub> | data/live/ | ✓ |
-| `pit_theme_tags.py` | 回补历史「每日活跃题材 → 成分股」PIT 面板（kpl_list.theme，按月切分）。 | live、code<br><sub>quant/theme_pit.py</sub> | — | ✓ |
+| `pit_theme_tags.py` | 回补历史「每日活跃题材 → 成分股」PIT 面板（kpl_list.theme，按月切分）。 | live、code、doc<br><sub>quant/theme_pit.py</sub> | — | ✓ |
 | `preopen_guard.py` | 盘前自愈检查（2026-11-03，对冲客户端调度抖动）。 | auto<br><sub>7466e09a</sub> | — |  |
 | `quant_v7.py` | v7 自上而下选股 · 每日运营入口（唯一）。 | auto、code、doc<br><sub>418eaa57、f0d20b40</sub> | — | ✓ |
 | `selftest.py` | 回归自检 —— 全项目单元级 + 行为级断言，不联网。 | auto、live、code、doc<br><sub>e4f5a7e4、datahub/freeze.py</sub> | data/backtest、data/levels、data/live、data/news/backfill/ | ✓ |
@@ -242,7 +242,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（146 个）
+## C 档 · 疑似孤儿（153 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -321,6 +321,11 @@
 | `llm_pick_compare.py` | 三方同口径对比：c_all3 / 直接 LLM / 上证指数（T+1 开盘买、T+3 开盘卖）。 | —<br><sub>—</sub> | — |  |
 | `mkt_amt_sweep.py` | 市场成交额门槛扫描：--market-amt-min-yi 0/10000/12000/15000/16000/17000/18000/20000 亿。 | —<br><sub>—</sub> | — |  |
 | `mkt_amt_sweep_low.py` | 市场成交额门槛：低档位扫描（2000~6000 亿）+ 各年上证成交额分布。 | —<br><sub>—</sub> | data/backtest/cache/ |  |
+| `new_dims4_placebo.py` | 涨停家数门 38/42 邻域 + 安慰剂扩样（种子 11~20）。 | —<br><sub>—</sub> | — |  |
+| `new_dims5_lu.py` | 涨停家数门：36/44/46 邻域。 | —<br><sub>—</sub> | — |  |
+| `new_dims_test.py` | 新维度测试：涨停梯队门（涨停家数/最高板）+ 概念扩散（min-resonance / rank conc）+ 净额精确化校验。 | —<br><sub>—</sub> | — |  |
+| `new_dims_test2.py` | 补齐：涨停梯队门 / 概念扩散 / PIT 置换 / 净额精确化基准。 | —<br><sub>—</sub> | — |  |
+| `new_dims_test3.py` | 涨停梯队门平台 + PIT 敏感性扩样。 | —<br><sub>—</sub> | — |  |
 | `nextday_pick.py` | 次日收益选股：T 日收盘出信号 → T+1 开盘买入 → T+2 开盘卖出（T+1 制度约束）。 | —<br><sub>—</sub> | — |  |
 | `normalize_minutes.py` | 分钟 parquet 规范化：全局时间升序 + 去重 + float32 + 生成 MANIFEST。 | —<br><sub>—</sub> | — |  |
 | `oversold_vs_current.py` | 同一题材候选池内：Ridge 强势股 vs 超跌股，3 日持有的同口径对照。 | —<br><sub>—</sub> | — |  |
@@ -328,6 +333,8 @@
 | `param_plateau_test.py` | 参数平台检验（预注册判据），防止「扫参选单点峰」当成优化。 | —<br><sub>—</sub> | — |  |
 | `param_robustness.py` | 参数扰动稳健性重跑（新口径 tail30_local=1）。10 组单参数 ±1 步 + 6 组联合。 | —<br><sub>—</sub> | — |  |
 | `pit_lookahead.py` | 严格同池对照：只把「成分时点」从当前快照换成 PIT，量化前视值多少收益。 | —<br><sub>—</sub> | — |  |
+| `pit_sensitivity_test.py` | PIT 敏感性 + 净额精确化基准。 | —<br><sub>—</sub> | — |  |
+| `placebo_seeds.py` | 安慰剂扩样：--rank random 种子 11~25（WorkBuddy 已跑 1~10），对比策略 112/+886.63%。 | —<br><sub>—</sub> | — |  |
 | `pool_universe_test.py` | 验证：选股池放宽到「主板+创业板+科创板（只排除 ST 与北交所）」是否仍适用。 | —<br><sub>—</sub> | — |  |
 | `portfolio_h.py` | 把「每日 1 个信号 + 持有 H 天」按**真实组合**口径重算（资金分 H 份）。 | —<br><sub>—</sub> | — |  |
 | `prefetch_intraday.py` | 预取盘中扫描所需分钟数据：上证指数 + 持仓期各行业 ETF（按 (code, day) 抓，跳过已有缓存）。 | —<br><sub>—</sub> | data/backtest/cache/ |  |

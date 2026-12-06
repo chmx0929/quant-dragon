@@ -5753,6 +5753,26 @@ def _v7_exit_checks() -> None:
         "参数表未覆盖 ⇒ v7_review 复盘口径会漂移")
 
 
+def _ladder_gate_checks() -> None:
+    """2026-12-06 采纳：涨停家数门（市场级）单一源 + 回测/实盘同规则。"""
+    bt = (ROOT / "research" / "rebuild" / "topdown_v9.py").read_text(encoding="utf-8")
+    pick = (ROOT / "scripts" / "pick_v7.py").read_text(encoding="utf-8")
+    cfg = (ROOT / "config" / "v7.py").read_text(encoding="utf-8")
+    import config.v7 as V7
+    chk("★涨停家数门 config 单一源 + 回测默认取 config",
+        "MIN_LIMIT_UP = 40" in cfg and "default=V7.MIN_LIMIT_UP" in bt,
+        "内核默认 0 或未接线 ⇒ 采纳的规则不生效")
+    chk("★涨停家数门 实盘 pick_v7 同规则（涨停池计数 + 拦截）",
+        "limit_up_count" in pick and "_lu_blocked" in pick and "MIN_LIMIT_UP" in pick,
+        "实盘缺门 ⇒ 回测/实盘分叉")
+    chk("★涨停家数门 as_backtest_args/as_command 均带",
+        "min_limit_up" in V7.as_backtest_args()
+        and "--min-limit-up" in V7.as_command("c.pkl", "o.json", "20261204"),
+        "参数表/命令未覆盖 ⇒ v7_review 复盘口径漂移")
+    chk("★涨停家数门 漏斗层 S30 已在 LABELS 注册",
+        "S30" in pick and pick.count("S30") >= 3,
+        "_fn(S30) 未登记或 _order 缺层 ⇒ 漏斗自校验退码 6")
+
 def _after_t1_fix_checks() -> None:
     """2026-12-06 P0-1 账本 / P0-2 净额 / P0-3 指数本地化 / P1-2 DIVETFS 守卫。"""
     bt = (ROOT / "research" / "rebuild" / "topdown_v9.py").read_text(encoding="utf-8")
@@ -6462,6 +6482,7 @@ def main() -> int:
                _institutional_pipeline_checks, _pit_history_checks,
  _guojin_sector_checks,
                _after_t1_fix_checks,
+               _ladder_gate_checks,
                _v7_entry_checks,
                _v7_universe_checks,
                _v7_exit_checks,

@@ -790,6 +790,24 @@ def main() -> int:
         # ★ 2026-12-04 修：情绪闸门结果单独输出（原先只写局部变量，产物里看不到）
         print(f"[情绪闸门] 温度分 {_sent} < {V7.SENT_BUY_MIN} ⇒ 今日不开新仓", file=sys.stderr)
 
+    # 2026-12-06 涨停家数门（市场级，与回测内核同规则）：信号日全市场涨停家数 < MIN_LIMIT_UP
+    #   => 不开新仓。数据 data/limit/limit_list.pkl（Tushare 涨停池，按日）。
+    _lu_blocked = False
+    _lu_count = None
+    try:
+        _ll = pickle.loads((ROOT / "data" / "limit" / "limit_list.pkl").read_bytes())
+        _lu_count = len(_ll.get(str(target)) or [])
+    except Exception as _e:  # noqa: BLE001
+        print(f"[warn] 涨停池读取失败：{_e}", file=sys.stderr)
+    _lu_min = int(getattr(V7, "MIN_LIMIT_UP", 0) or 0)
+    if _lu_min > 0 and _lu_count is not None and _lu_count < _lu_min:
+        if cands:
+            for _c in cands:
+                _fn("S30", _c["code"])
+        cands = []
+        _lu_blocked = True
+        print(f"[涨停家数门] 涨停 {_lu_count} < {_lu_min} => 今日不开新仓", file=sys.stderr)
+
     # ★ 2026-12-03：尾盘30分钟过滤（信号日 14:30→15:00 涨幅 > TAIL30_MAX 则不买）
     #   依据：90 笔分钟检验 corr=-0.213；剔除 >0.5% 后 74 笔/+934.5%（基准 +718.9%），
     #   剔最赚 1/2/3 笔后优势仍 +149/+111/+86pp ⇒ 非尾部驱动。
@@ -883,6 +901,7 @@ def main() -> int:
             # ★ 2026-12-05 新增层（编号 S29 但逻辑上紧跟 S20；显示顺序由下方 `_order` 决定）
             "S29": (f"换手率 ≤ {a.turn_ratio_max:g}× 20日均换手"
                     if getattr(a, "turn_ratio_max", 1e9) < 1e8 else "换手率上限（关闭）"),
+            "S30": f"涨停家数 ≥ {int(getattr(V7, 'MIN_LIMIT_UP', 0) or 0)}（市场赚钱效应；数据 data/limit/limit_list.pkl）",
             "S21": f"涨幅 ≤ {a.pct_max}%（不追高）",
             "S22": "收盘 > MA28",
             "S23": "概念有多头排列（牛市校验）",
@@ -903,7 +922,7 @@ def main() -> int:
         }
         _order = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10",
                   "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18", "S19",
-                  "S20", "S29", "S21", "S22", "S23", "S24", "S25", "S26", "S27", "S28"]
+                  "S20", "S29", "S30", "S21", "S22", "S23", "S24", "S25", "S26", "S27", "S28"]
         # ★ 自校验 A：标签表必须与层级顺序表**一一对应**。
         #   2026-12-02 实测踩过：改编号时旧的 `"S24": "自板块低点…"` 残留下来，
         #   dict 字面量重复键会被 Python **静默吞掉后者覆盖前者**，于是「量能」层
@@ -989,6 +1008,9 @@ def main() -> int:
 
     res = {"date": target, "market": market_state,
            "sent_score": _sent, "sent_blocked": bool(_sent_blocked),
+           # 2026-12-06 涨停家数门（市场级，与回测同规则）
+           "limit_up_count": _lu_count, "limit_up_min": _lu_min,
+           "limit_up_blocked": bool(_lu_blocked),
            # ★ 2026-12-05（D1）：竞价确认阈值随产物下发，让推送/看板显示的是**同一条规则**
            #   （此前 0.5 只写在 auction_check.py 里，选股产物完全没有这个字段）。
            "auction_max_gain": (float(V7.AUCTION_MAX_GAIN_PCT)
