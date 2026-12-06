@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **308** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **142** / C 疑似孤儿 **141**。
+**统计**：共 **309** 个脚本 —— A 线上活跃 **28** / B 工具活跃 **140** / C 疑似孤儿 **141**。
 
 ## 已知局限（必须如实写）
 
@@ -64,7 +64,7 @@
 
 ---
 
-## A 档 · 线上活跃（25 个）
+## A 档 · 线上活跃（28 个）
 
 每日流水线明列 / 执行记录提及 / 选股链路代码引用 —— **删了线上会坏**
 
@@ -81,7 +81,9 @@
 | `daily_guard.py` | 每日任务心跳与失败告警（P1-E，2026-10-01）。 | <b>强制</b>：每日流水线：每日心跳 + 失败告警；另有**独立看门狗**自动化<br><sub>5ad33aa8、6cd65db2、e4f5a7e4</sub> | data/live | ✓ |
 | `daily_panorama.py` | 一键流水线：项目选股 → Tushare 个股研究 → 最终买卖结论。 | <b>强制</b>：每日流水线：**自动化唯一入口**（2026-11-05 起 08:05）：engine.pick 选股 → Tushare 27 接口取数 → 四硬条件结论 → 交付 `reports/panorama-<date>.html`<br><sub>8c7c5b5e、e4f5a7e4</sub> | reports/panorama-{ctx[/ | ✓ |
 | `exit_v7.py` | v7 持仓卖点判定（实盘执行端）。 | auto、code、doc<br><sub>418eaa57</sub> | — | ✓ |
+| `feishu_v7_record.py` | 把 v7 策略口径与每日信号写入飞书表格页签（策略说明 / 每日信号）。幂等。 | live、code<br><sub>engine/v7_feishu_rows.py</sub> | — |  |
 | `gen_scripts_index.py` | P2-3 `scripts/` 活性清单生成器（2026-10-04）。 | auto、code、doc<br><sub>8c7c5b5e、e4f5a7e4、f0d20b40</sub> | — | ✓ |
+| `intraday_10min_fixed.py` | 修复单位后：10/30 分钟盘中卖出 overlay + 缓冲变体。 | live、code<br><sub>engine/v7_feishu_rows.py</sub> | — |  |
 | `low_absorb.py` | 板块「初期低吸」候选人 —— 买还没涨停的，而不是追已经涨停的。 | live、code、doc<br><sub>engine/theme_pick.py</sub> | data/levels | ✓ |
 | `merge_news.py` | 消息面归一化 / 去重 / 追加落盘工具。 | live、code<br><sub>quant/news/pipeline.py</sub> | — |  |
 | `org_status.py` | 六环节状态扫描：把「和机构的差距」变成可跟踪的指标。 | auto<br><sub>e777f2e7</sub> | — |  |
@@ -94,9 +96,10 @@
 | `smoke.py` | 端到端冒烟测试（P1-F，2026-10-01）—— 补上「单元级自检」抓不到的跨模块缺陷。 | <b>强制</b>：每日流水线：端到端冒烟（自动化记录：`smoke 33/33`）<br><sub>e4f5a7e4</sub> | — | ✓ |
 | `snapshot_members.py` | 成分股快照（P0-A 治本路径）—— 为未来的 point-in-time 回测攒历史。 | <b>强制</b>：每日流水线：每日成分快照（P0-A 前视偏差的治本路径）<br><sub>scripts/build_audit_round2_report.py、scripts/daily_panorama.py</sub> | — | ✓ |
 | `track_recommend.py` | 每日推荐跟踪台账：跟踪**顶部推荐**（`action.orders.rows`，与 3 仓等权线上执行同口径）。 | auto<br><sub>9ee626c0、d4a63508</sub> | — |  |
+| `v7_nav.py` | 按日 mark-to-market 计算 v7 的净值曲线与**真实净值回撤**（区别于逐笔已实现回撤）。 | live、code<br><sub>engine/v7_feishu_rows.py</sub> | — |  |
 | `weekly_review.py` | 每周复盘：把“感觉”换成可核对的近 20 笔成绩单。 | auto、code<br><sub>32a182cd</sub> | — |  |
 
-## B 档 · 工具活跃（142 个）
+## B 档 · 工具活跃（140 个）
 
 被脚本互引 / 当前口径文档收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -181,7 +184,6 @@
 | `feishu_runlog_sync.py` | 把所有定时任务的运行结果写入飞书「运行日志」页签（最新在上）。 | code<br><sub>scripts/sector_hourly.py</sub> | — |  |
 | `feishu_snapshot_signal.py` | 把盘中快照选股命中的标的写进飞书「每日信号」（基准日 = 扫描时间）。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl5.py、archive/cleanup_20261203/artifacts_tmp/_ss.py</sub> | — |  |
 | `feishu_track_sheet.py` | 推荐追踪表 v2：按「盘前/盘中」区分买入价语义，写本地 XLSX + 飞书表格。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_chk3.py、archive/cleanup_20261203/artifacts_tmp/_clean.py</sub> | — |  |
-| `feishu_v7_record.py` | 把 v7 策略口径与每日信号写入飞书表格页签（策略说明 / 每日信号）。幂等。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_bp2.py、archive/cleanup_20261203/artifacts_tmp/_docs3.py</sub> | reports/ 只有 4 个文件是现行口径；其余为历史实验快照，数字已作废/ |  |
 | `fetch_alt_flow.py` | 拉取非量价数据：个股资金流(moneyflow) / 龙虎榜(top_list) / 大宗交易(block_trade)。 | code<br><sub>scripts/daily_panorama.py、scripts/excess_model.py</sub> | — |  |
 | `fetch_anns.py` | 拉取公告（anns_d）逐日全市场：{date: {code: [title,...]}}，增量、单日不足跳过。 | code<br><sub>scripts/selftest.py</sub> | — | ✓ |
 | `fetch_fina_ext.py` | 拉取财务质量与业绩预告因子（按公告日 PIT），供 PIT 池模型使用。 | code<br><sub>research/institutional/institutional_model.py</sub> | — |  |
@@ -228,7 +230,7 @@
 | `research_value_filters.py` | 价值族过滤条件试验：低波 / 中盘 / 大盘趋势闸门，各配 20 日持有（2026-11-16）。 | code<br><sub>scripts/research_value_diversify.py、scripts/research_value_gate_robust.py</sub> | — |  |
 | `research_walkforward_v2.py` | Walk-forward v2: longer OOS (2024-2026), 2026 holdout, turnover/cost scenarios. | code<br><sub>scripts/research_fillable_rank.py、scripts/research_open_auction.py</sub> | — |  |
 | `sector_hourly.py` | 盘中每小时（10:30/11:30/13:30/14:30）：扫描 50 个行业 ETF 的实时强弱。 | code、doc<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl4.py、archive/cleanup_20261203/artifacts_tmp/_cl5.py</sub> | — | ✓ |
-| `sentiment_daily.py` | 每日市场情绪温度分（PIT，无前视）。生产与回测**同一份口径/同一份数据**。 | code、doc<br><sub>scripts/feishu_v7_record.py</sub> | — |  |
+| `sentiment_daily.py` | 每日市场情绪温度分（PIT，无前视）。生产与回测**同一份口径/同一份数据**。 | doc<br><sub>—</sub> | — |  |
 | `sentiment_intraday.py` | 盘中实时情绪温度分（用腾讯快照算，供 30 分钟扫描 / 盘中卖点使用）。 | code<br><sub>archive/legacy_20261206/scripts/feishu_intraday_sync.py、scripts/check_sell_v7.py</sub> | — |  |
 | `settle_pick.py` | 把 `engine.pick` 的推荐结算进**独立台账**（与 playbook 台账分开）。 | code<br><sub>scripts/daily_panorama.py</sub> | — |  |
 | `short_optimize.py` | 短打优化实验：题材强度/新鲜度/个股短线形态 + 出场规则（开盘价买入）。 | code<br><sub>research/institutional/institutional_model.py、scripts/excess_model.py</sub> | — |  |
@@ -239,7 +241,6 @@
 | `strategy_health.py` | 策略失效监控（P1-1，README 长期遗留项）。 | code<br><sub>scripts/backtest_plan_portfolio.py、scripts/build_expert_advice_r4_report.py</sub> | — | ✓ |
 | `tail30_sweep.py` | 尾盘 30 分钟过滤阈值全区间扫描（0.3 ~ 3.0，含「关闭」对照）。 | code<br><sub>scripts/tail30_sweep_report.py</sub> | — |  |
 | `v7_fill.py` | v7 实盘成交台账（append-only JSONL）。**记录真实成交，不参与任何策略计算。** | code<br><sub>scripts/quant_v7.py、scripts/v7_reconcile.py</sub> | — |  |
-| `v7_nav.py` | 按日 mark-to-market 计算 v7 的净值曲线与**真实净值回撤**（区别于逐笔已实现回撤）。 | code<br><sub>scripts/etf_premium_corr.py、scripts/feishu_nav_sync.py</sub> | — |  |
 | `v7_reconcile.py` | v7 持仓台账对账：**从成交流水推导持仓**，再与 `v7_positions.json` 比对。 | code、doc<br><sub>scripts/quant_v7.py、scripts/selftest.py</sub> | — | ✓ |
 | `v7_review.py` | v7 每周复盘：把「感觉」换成可核对的成绩单。 | code、doc<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl14.py、archive/cleanup_20261203/artifacts_tmp/_cl7.py</sub> | — | ✓ |
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
@@ -265,6 +266,7 @@
 | `backfill_minutes_bj.py` | 补拉北交所 920/8x/4x 段分钟数据（此前误判「Tushare 不提供」，实测有）。 | —<br><sub>—</sub> | — |  |
 | `backtest_tops.py` | 首选池 / 非首选 / 挂单池∩首选 的对照回测。 | —<br><sub>—</sub> | — |  |
 | `backtest_value_hold.py` | 价值族持有期扫描：3 / 10 / 20 / 60 个交易日（2026-11-16）。 | —<br><sub>—</sub> | — |  |
+| `bbd_vs_sentiment.py` | 修正 AUC 后重算 BBD vs 情绪分；并比较组合。 | —<br><sub>—</sub> | data/alt/ |  |
 | `breakout_ma_sweep.py` | 突破均线窗口 MA3~MA10 + 量能阈值对照（现行 107 笔基准）。 | —<br><sub>—</sub> | — |  |
 | `build_audit_report.py` | 生成「项目扫描 + 专家团会诊」HTML 报告。 | —<br><sub>—</sub> | — |  |
 | `build_intraday_features.py` | 从 1 分钟线提取「每日日内特征」表（边拉边降维，不保留原始分钟数据）。 | —<br><sub>—</sub> | — |  |
@@ -318,7 +320,6 @@
 | `idle_bond_risk.py` | 国债 ETF 风险细节：自身回撤区间、与策略相关性、最差单日、2022-2026 年度收益。 | —<br><sub>—</sub> | — |  |
 | `idle_cash_detail.py` | 空仓资金利用：情景细化（分年 / 溢价与摩擦敏感性 / 半仓纳指）。 | —<br><sub>—</sub> | — |  |
 | `idle_cash_etf_test.py` | 空仓资金利用测试：空仓日改持 ETF（纳指100 / 纳指科技 / 国债 / 货币）vs 现金。 | —<br><sub>—</sub> | — |  |
-| `intraday_10min_fixed.py` | 修复单位后：10/30 分钟盘中卖出 overlay + 缓冲变体。 | —<br><sub>—</sub> | — |  |
 | `llm_factor_miner.py` | LLM 驱动的因子挖掘：由模型（LLM）提出公式，程序严格检验。 | —<br><sub>—</sub> | — |  |
 | `llm_pick_compare.py` | 三方同口径对比：c_all3 / 直接 LLM / 上证指数（T+1 开盘买、T+3 开盘卖）。 | —<br><sub>—</sub> | — |  |
 | `mkt_amt_sweep.py` | 市场成交额门槛扫描：--market-amt-min-yi 0/10000/12000/15000/16000/17000/18000/20000 亿。 | —<br><sub>—</sub> | — |  |
