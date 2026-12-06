@@ -80,7 +80,7 @@
 | `concept_ladder.py` | 概念板块涨停梯队：龙头 / 中军 / 连板结构。 | auto<br><sub>418eaa57</sub> | — |  |
 | `daily_guard.py` | 每日任务心跳与失败告警（P1-E，2026-10-01）。 | <b>强制</b>：每日流水线：每日心跳 + 失败告警；另有**独立看门狗**自动化<br><sub>5ad33aa8、6cd65db2、e4f5a7e4</sub> | data/live | ✓ |
 | `daily_panorama.py` | 一键流水线：项目选股 → Tushare 个股研究 → 最终买卖结论。 | <b>强制</b>：每日流水线：**自动化唯一入口**（2026-11-05 起 08:05）：engine.pick 选股 → Tushare 27 接口取数 → 四硬条件结论 → 交付 `reports/panorama-<date>.html`<br><sub>8c7c5b5e、e4f5a7e4</sub> | reports/panorama-{ctx[/ | ✓ |
-| `exit_v7.py` | v7 持仓卖点判定（实盘执行端）。 | auto、live、code、doc<br><sub>418eaa57、engine/v7_layers.py</sub> | — | ✓ |
+| `exit_v7.py` | v7 持仓卖点判定（实盘执行端）。 | auto、code、doc<br><sub>418eaa57</sub> | — | ✓ |
 | `gen_scripts_index.py` | P2-3 `scripts/` 活性清单生成器（2026-10-04）。 | auto、code、doc<br><sub>8c7c5b5e、e4f5a7e4、f0d20b40</sub> | — | ✓ |
 | `low_absorb.py` | 板块「初期低吸」候选人 —— 买还没涨停的，而不是追已经涨停的。 | live、code、doc<br><sub>engine/theme_pick.py</sub> | data/levels | ✓ |
 | `merge_news.py` | 消息面归一化 / 去重 / 追加落盘工具。 | live、code<br><sub>quant/news/pipeline.py</sub> | — |  |
@@ -291,7 +291,7 @@
 | `feishu_layers_sync.py` | 把「各层买卖点」写入飞书新页签「策略分层」（5 列），内容取 engine/v7_layers（与 config 同源）。幂等。 | —<br><sub>—</sub> | — |  |
 | `feishu_live_start.py` | 把「实盘启动口径」写进飞书表格的新页签（幂等：已存在则覆盖内容）。 | —<br><sub>—</sub> | — |  |
 | `feishu_nav_sync.py` | 把「实盘已实现 + 回测基准净值」写到飞书「持仓监控」页签末尾（每日闭环）。 | —<br><sub>—</sub> | — |  |
-| `feishu_sell_sync.py` | 把 14:45 盘中卖点扫描结果写入飞书「盘中卖点」页签（幂等：每次覆盖为最新一次）。 | —<br><sub>—</sub> | — |  |
+| `feishu_sell_sync.py` | 把 14:45 盘中卖点扫描结果写入飞书「盘中卖点」页签（幂等）。 | —<br><sub>—</sub> | — |  |
 | `feishu_sheet_rebuild.py` | 重建飞书表格（v7 唯一口径）： | —<br><sub>—</sub> | — |  |
 | `feishu_sheet_tidy.py` | 整理飞书表格（历史工具，已由 feishu_sheet_rebuild.py 取代）。 | —<br><sub>—</sub> | — |  |
 | `fetch_alt_basic.py` | 拉取 daily_basic 逐日全市场：{date: {code: {total_mv, circ_mv, turnover, vol_ratio, pe, pb}}}。 | —<br><sub>—</sub> | — |  |

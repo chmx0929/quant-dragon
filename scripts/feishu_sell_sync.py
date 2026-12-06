@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""把 14:45 盘中卖点扫描结果写入飞书「盘中卖点」页签（幂等：每次覆盖为最新一次）。"""
+"""把 14:45 盘中卖点扫描结果写入飞书「盘中卖点」页签（幂等）。
+
+★ 2026-12-06：对应定时任务已删除，页签保留历史记录。"""
 from __future__ import annotations
 import json, sys
 from pathlib import Path
@@ -37,7 +39,8 @@ def main() -> int:
         print("[sell-sync] 无 token", file=sys.stderr); return 2
     sid = ensure_tab(tok)
     d = json.loads(SRC.read_text(encoding="utf-8")) if SRC.exists() else {}
-    values = [["时间", "代码", "名称", "板块", "触发规则", "现价", "涨幅%", "动作", "备注"]]
+    values = [["时间", "代码", "名称", "板块", "触发规则", "现价", "涨幅%", "动作", "备注"],
+              ["说明", "", "", "", "14:45 盘中卖点任务已于 2026-12-06 删除（回测不提升：994.6 vs 1047.8，−53pp）", "", "", "", "保留页签仅作历史记录"]]
     if not d:
         values.append(["—", "—", "—", "—", "无扫描结果", "", "", "", "先运行 scripts/intraday_sell_1445.py"])
     else:
