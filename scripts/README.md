@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **305** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **142** / C 疑似孤儿 **138**。
+**统计**：共 **306** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **142** / C 疑似孤儿 **139**。
 
 ## 已知局限（必须如实写）
 
@@ -245,7 +245,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（138 个）
+## C 档 · 疑似孤儿（139 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -310,6 +310,7 @@
 | `fetch_ths_all.py` | 全量拉取 THS 指数（四类：N概念/I行业/S特色/TH主题）的日线与成分。 | —<br><sub>—</sub> | — |  |
 | `gap_param_validation.py` | 补齐：D7 后尚未验证的参数（买点阈值 / 过滤 / 执行）在当前基准 77/+860.63% 上跑单因素 A/B。 | —<br><sub>—</sub> | — |  |
 | `gen_data_manifest.py` | 生成本地数据资产清单：data/MANIFEST.json + docs/DATA_MANIFEST.md。 | —<br><sub>—</sub> | data/minute/by_stock/ |  |
+| `grid_ma_vol2.py` | 补齐 MA(3~10)×VOL(1.0/1.5) 缺失组合（此前误用 MA7 结果填充），再出完整网格。 | —<br><sub>—</sub> | — |  |
 | `health_equity_ridge.py` | 「每日 1 只 + 次日开盘买 + T+3 收盘卖」净值序列（持仓槽位 + 现金账户）。 | —<br><sub>—</sub> | — |  |
 | `holding_period.py` | 持有期扫描：同一批 Ridge Top1 信号，只改退出时间。 | —<br><sub>—</sub> | — |  |
 | `idle_bond_etf_test.py` | 空仓资金：国债类 ETF 对比（511010 / 511090 / 511260 / 511880 / 现金）。 | —<br><sub>—</sub> | — |  |
