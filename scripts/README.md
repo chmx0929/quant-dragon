@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **308** 个脚本 —— A 线上活跃 **27** / B 工具活跃 **146** / C 疑似孤儿 **135**。
+**统计**：共 **309** 个脚本 —— A 线上活跃 **27** / B 工具活跃 **146** / C 疑似孤儿 **136**。
 
 ## 已知局限（必须如实写）
 
@@ -251,7 +251,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（135 个）
+## C 档 · 疑似孤儿（136 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -385,6 +385,7 @@
 | `tushare_mcp_client.py` | Auxiliary Tushare MCP client (HTTP Streamable MCP). | —<br><sub>—</sub> | — |  |
 | `update_stk_factor.py` | Incremental/resumable update for the Tushare stk_factor_pro panel. | —<br><sub>—</sub> | — |  |
 | `update_ths_index.py` | 把 THS 指数日线（idx_daily / strong_index）增量更新到最新交易日。 | —<br><sub>—</sub> | — |  |
+| `v7_annual_benchmark.py` | （无 docstring） | —<br><sub>—</sub> | — |  |
 | `v7_entry_exec.py` | 买入执行价实验：开盘市价 vs 10:00 市价 vs 限价(-δ)→10:00 兜底。 | —<br><sub>—</sub> | — |  |
 | `v7_etf_adjustment.py` | ETF corporate-action sensitivity for the two sector variants that substitute ETF proxies. | —<br><sub>—</sub> | reports/v7_sector_comparison/ |  |
 | `v7_frontier_regime.py` | Replay the preregistered, one-parameter market and sector filters against a v7 baseline. | —<br><sub>—</sub> | reports/v7_frontier/regime/ |  |

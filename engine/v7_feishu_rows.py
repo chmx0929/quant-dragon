@@ -14,6 +14,45 @@ sys.path.insert(0, str(ROOT))
 from config import v7 as V  # noqa: E402
 
 
+def _bench_by_year(root, end):
+    """上证价格指数年度涨跌（%），最后一年截至 end。"""
+    import pickle
+    p = root / "data" / "index" / "sse_daily.pkl"
+    try:
+        sse = pickle.loads(p.read_bytes())
+    except Exception:
+        return {}
+    days = sorted(d for d in sse if isinstance(sse.get(d), dict) and "close" in sse[d])
+    close = {d: float(sse[d]["close"]) for d in days}
+    years = sorted({d[:4] for d in days})
+    ends = {y: [d for d in days if d[:4] == y][-1] for y in years if [d for d in days if d[:4] == y]}
+    out = {}
+    for i, y in enumerate(years):
+        if i == 0 or y not in ends:
+            continue
+        prev = ends[years[i - 1]]
+        out[y] = (close[ends[y]] / close[prev] - 1) * 100
+    return out
+
+
+def _win_by_year(base):
+    """已平仓按退出年份的扣费胜率（%）。"""
+    cost = float(base.get("cost_all_in_pct_exact") or base.get("cost_all_in_pct") or 0.0) / 100.0
+    hits, cnt = {}, {}
+    for t in base.get("trades") or []:
+        y = str(t.get("x") or t.get("exit") or "")[:4]
+        if not y:
+            continue
+        net = (1 + float(t.get("ret") or 0.0) / 100.0) * (1 - cost) - 1
+        hits[y] = hits.get(y, 0) + (1 if net > 0 else 0)
+        cnt[y] = cnt.get(y, 0) + 1
+    return {y: hits[y] / cnt[y] * 100 for y in hits}
+
+
+def _n_year(base, y):
+    return sum(1 for t in (base.get("trades") or []) if str(t.get("x") or t.get("exit") or "")[:4] == y)
+
+
 def rows() -> list[list[str]]:
     gap = getattr(V, "ABORT_OPEN_GAP_PCT", 9.5)
     stop_loss = float(getattr(V, "EXEC_STOP_LOSS", 0.0) or 0.0)
@@ -50,8 +89,20 @@ def rows() -> list[list[str]]:
             r.append(["回测（样本内）", f"{nav['start']}～{nav['end']}，已平仓 {len(base['trades'])} 笔，"
                       f"期末持仓 {len(base.get('open_positions', []))} 笔",
                       f"逐日盯市扣费累计 {nav['net_cum_pct']:+.2f}%，扣费净值最大回撤 {nav['mdd_net_nav_pct']:.2f}%"])
-            r.append(["分年（扣费盯市）", " / ".join(f"{y} {v:+.2f}%" for y,v in nav["net_by_year_pct"].items()),
-                      f"含持仓浮盈亏，最后一年截至 {nav['end']}。"])
+            _bench = _bench_by_year(ROOT, nav["end"])
+            _win = _win_by_year(base)
+
+            def _year_cell(y):  # noqa: ANN001
+                parts = [f"{y} {nav['net_by_year_pct'][y]:+.2f}%"]
+                if y in _bench:
+                    parts.append(f"上证 {_bench[y]:+.2f}%")
+                    parts.append(f"超额 {nav['net_by_year_pct'][y] - _bench[y]:+.2f}pp")
+                if y in _win:
+                    parts.append(f"净胜率 {_win[y]:.1f}%({_n_year(base, y)}笔)")
+                return "，".join(parts)
+
+            r.append(["分年（扣费盯市 vs 上证）", "；".join(_year_cell(y) for y in nav["net_by_year_pct"]),
+                      f"含持仓浮盈亏；超额=策略净−上证价格指数涨跌（不含分红）；最后一年截至 {nav['end']}。"])
             r.append(["已平仓", f"已平仓净累计 {base['net_cum']:+.2f}%，扣费盈利比例 {nav['closed_net_win_pct']:.2f}%",
                       "已平仓交易计入胜率，期末未平仓另按收盘估值。"])
             drop = nav["closed_net_drop_best_pct"].get("10")
