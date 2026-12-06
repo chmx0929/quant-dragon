@@ -2,14 +2,14 @@
 # -*- coding: utf-8 -*-
 """v7 版插件面板数据导出（替代旧引擎的 export_quantbox_*）。
 
-生成/覆盖 data/plugin 下 6 个文件，保持原有顶层字段名，内容全部来自 v7 本地数据：
+生成/覆盖 data/plugin 下 7 个文件，保持原有顶层字段名：
   quantbox_indices.json      大盘 4 指数 + MA 状态
   quantbox_concepts.json     多头概念（成员≥50）按 5 日强度排序
   quantbox_schemes.json      v7 策略清单（规则即「方案」）
   quantbox_first_limit.json  涨停/跌停家数与炸板估计（用日线近似）
   quantbox_portfolio.json    当前持仓 + 浮盈
   quantbox_health.json       数据新鲜度 + 最近信号
-  quantbox_regime.json       市场状态（牛/熊/震荡）+ 全市场量能
+  quantbox_regime.json       市场状态（牛/熊/震荡/未知）+ 全市场量能
 所有文件带 "engine": "v7-local" 标记，便于区分旧数据。
 """
 from __future__ import annotations
@@ -23,12 +23,15 @@ sys.path.insert(0, str(ROOT))
 DATA = ROOT / "data" / "plugin"
 sys.path.insert(0, str(ROOT / "scripts"))
 from config import v7 as V7  # noqa: E402
+from engine.v7_exit import prior_stock_ma  # noqa: E402
+from engine.v7_index import load_sse  # noqa: E402
 
 NOW = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def _mkt():
-    f = sorted((ROOT / "data/backtest/cache").glob("marketx_20220104_*.pkl"))[-1]
+    from scripts.pick_v7 import _default_cache
+    f = _default_cache()
     return {str(k): v for k, v in pickle.loads(f.read_bytes()).items()}
 
 
@@ -41,39 +44,103 @@ def _ma(vals, n):
     return float(np.mean(vals[-n:])) if len(vals) >= n else None
 
 
+def write_schemes(market_date: str) -> None:
+    """更新本地策略说明。行情日期与采用这组规则的首个收盘日期分别记录。"""
+    schemes = [
+        {"key": "v7_breakout", "name": "v7 放量突破", "desc": (
+            f"市场涨停至少{V7.MIN_LIMIT_UP}家，情绪分≥{V7.SENT_BUY_MIN}。个股上穿MA7且收盘>MA28，"
+            f"涨幅>{V7.PCT_B:g}%，成交额≥{V7.MIN_AMT/1e8:g}亿元且>前五日均额的{V7.VOL_B:g}倍，"
+            f"尾盘涨幅≤{V7.TAIL30_MAX:g}%"), "slots": V7.MAX_POS, "enabled": True},
+        {"key": "v7_sector", "name": "行业五日强度排序", "desc": (
+            f"行业ETF优先，无覆盖时用行业等权代理。站上MA7，信号日前五日累计涨幅≥{V7.MIN_SEC_RET5:g}%。"
+            "优先强行业，同一行业取当日涨幅较低的合格股票"), "enabled": True},
+        {"key": "v7_concept", "name": "概念多头排列", "desc": "牛市中须属于至少一个成员数≥50且多头排列的概念", "enabled": bool(V7.CONCEPT_MODE)},
+        {"key": "v7_exit", "name": "规则卖点", "desc": (
+            f"个股收盘低于此前{V7.STOCK_EXIT_MA}个交易日有效收盘均值、大盘破MA{V7.EXIT_MA_WINDOW}、"
+            f"个股或行业放量下跌、行业连弱{V7.EXIT_SEC_WEAK_DAYS}日或当日涨幅<{V7.EXIT_SEC_DROP_PCT:g}%。"
+            "收盘确认，次一可成交开盘卖出"), "enabled": True},
+    ]
+    _write("quantbox_schemes.json", {"generated_at": NOW, "market_date": market_date,
+                                     "target_trade_date": max(market_date, V7.RULE_EFFECTIVE_DATE),
+                                     "rule_profile": V7.RULE_PROFILE, "rule_effective_date": V7.RULE_EFFECTIVE_DATE,
+                                     "engine": "v7-local", "schemes": schemes})
+
+
+def _index_metrics(closes):
+    """按交易日对齐，均线只使用判定日之前的固定窗口。"""
+    prior = closes[:-1]
+    m7, m28, m56 = (prior_stock_ma(prior, n) for n in (7, 28, 56))
+    cur = prior_stock_ma(closes, 1)
+    prev = prior_stock_ma(prior, 1)
+    if None in (cur, m7, m28, m56):
+        regime = "unknown"
+    elif m7 > m28 > m56:
+        regime = "bull"
+    elif m7 < m28 < m56:
+        regime = "bear"
+    else:
+        regime = "range"
+    def rounded(value):
+        return round(value, 2) if value is not None else None
+
+    return {"price": rounded(cur), "prevClose": rounded(prev),
+            "changePct": rounded((cur / prev - 1) * 100) if cur and prev else None,
+            "ma7": rounded(m7), "ma28": rounded(m28), "ma56": rounded(m56),
+            "aboveMa7": cur >= m7 if cur is not None and m7 is not None else None,
+            "regime": regime}
+
+
+def write_market_panels(days, mkt):
+    """仅更新四指数与市场状态面板，共用同一份上证行情。"""
+    d = days[-1]
+    window = days[-57:]
+    try:
+        closes, _, source = load_sse(window)
+    except (ValueError, TypeError, RuntimeError, OSError):
+        closes, source = [], {"source": "unavailable"}
+    sse = _index_metrics(closes)
+    indices = [{"code": "sh000001", "name": "上证指数", "market": "SH", **sse}]
+    from scripts.backtest_ab_tx import _pro
+    try:
+        pro = _pro()
+    except Exception:  # noqa: BLE001
+        pro = None
+    for code, sym, name in (("399001.SZ", "sz399001", "深证成指"),
+                            ("399006.SZ", "sz399006", "创业板指"),
+                            ("000688.SH", "sh000688", "科创50")):
+        series = []
+        if pro is not None:
+            try:
+                df = pro.index_daily(ts_code=code, start_date=window[0], end_date=d)
+                by_date = dict(zip(df["trade_date"].astype(str), df["close"]))
+                series = [by_date.get(day, np.nan) for day in window]
+            except Exception:  # noqa: BLE001
+                series = []
+        indices.append({"code": sym, "name": name, "market": code[-2:], **_index_metrics(series)})
+    _write("quantbox_indices.json", {"generated_at": NOW, "date": d, "source": "上证 load_sse，其他指数 Tushare",
+                                     "sse_source": source["source"], "engine": "v7-local", "indices": indices})
+
+    amt = sum(float(v.get("amount") or 0) for v in mkt[d].values()) / 1e5
+    avg = np.mean([sum(float(v.get("amount") or 0) for v in mkt[x].values()) / 1e5
+                   for x in days[-21:-1]]) if len(days) >= 21 else None
+    trade = {None: "指数清仓条件未知", True: "指数清仓条件未触发",
+             False: "指数清仓条件触发，按持仓卖出规则执行"}[sse["aboveMa7"]]
+    _write("quantbox_regime.json", {"generated_at": NOW, "date": d, "target_trade_date": d,
+                                    "engine": "v7-local", "sse_source": source["source"],
+                                    "regime": sse["regime"], "trade": trade,
+                                    "stats": {"indexAboveMa7": sse["aboveMa7"],
+                                              "amountYi": round(amt, 1),
+                                              "amountVs20d": round(amt / avg, 2) if avg else None},
+                                    "note": "此前7/28/56日上证均线排列判定牛熊，供行业及概念筛选。"
+                                            "上证收盘严格低于此前7日均线触发大盘清仓。"})
+    return len(indices), sse["regime"]
+
+
 def main() -> int:
     mkt = _mkt()
     days = sorted(mkt)
     d = days[-1]
-    idx_code = {"000001.SH": ("sh000001", "上证指数"), "399001.SZ": ("sz399001", "深证成指"),
-                "399006.SZ": ("sz399006", "创业板指"), "000688.SH": ("sh000688", "科创50")}
-    indices = []
-    try:
-        from scripts.backtest_ab_tx import _pro
-        pro = _pro()
-        idx_df = pro.index_daily(ts_code="000001.SH", start_date=days[-60], end_date=d)
-    except Exception:  # noqa: BLE001
-        idx_df = None
-    for code, (sym, nm) in idx_code.items():
-        ser = []
-        if idx_df is not None and len(idx_df):
-            try:
-                df = pro.index_daily(ts_code=code, start_date=days[-60], end_date=d)
-                if df is not None and len(df):
-                    ser = [float(x) for x in df.sort_values("trade_date")["close"].tolist()]
-            except Exception:  # noqa: BLE001
-                ser = []
-        if not ser:
-            continue
-        cur = ser[-1]
-        indices.append({"code": sym, "name": nm, "market": "SH" if code.endswith("SH") else "SZ",
-                        "price": round(cur, 2),
-                        "prevClose": round(ser[-2], 2) if len(ser) > 1 else None,
-                        "changePct": round((cur / ser[-2] - 1) * 100, 2) if len(ser) > 1 else None,
-                        "ma7": round(_ma(ser, 7), 2) if _ma(ser, 7) else None,
-                        "ma28": round(_ma(ser, 28), 2) if _ma(ser, 28) else None,
-                        "aboveMa7": bool(cur > _ma(ser, 7)) if _ma(ser, 7) else None})
-    _write("quantbox_indices.json", {"generated_at": NOW, "source": "v7 marketx", "engine": "v7-local", "indices": indices})
+    index_count, regime = write_market_panels(days, mkt)
 
     # 概念：多头排列 + 5 日强度
     conc_path = ROOT / "data" / "ths" / "concept_daily.pkl"
@@ -98,16 +165,7 @@ def main() -> int:
     _write("quantbox_concepts.json", {"generated_at": NOW, "trade_date": d, "source": "v7 concept_daily",
                                       "engine": "v7-local", "rows": rows[:80]})
 
-    # 方案 = v7 规则
-    schemes = [
-        {"key": "v7_breakout", "name": "v7 放量突破", "desc": f"上穿MA7 + 涨幅>{V7.PCT_B}% + 成交额>{V7.VOL_B}×前5日均成交额 + 收盘>MA28",
-         "slots": int(V7.MAX_POS), "enabled": True},
-        {"key": "v7_sector", "name": "板块5日强度排序", "desc": "行业ETF站上MA7 且 近5日涨幅≥1%，按强度降序取第一", "enabled": True},
-        {"key": "v7_concept", "name": "概念多头排列", "desc": "属于≥1个成员≥50且多头排列的概念", "enabled": bool(V7.CONCEPT_MODE)},
-        {"key": "v7_exit", "name": "规则卖点", "desc": "破MA7/放量下跌/板块连弱2日/大盘破MA7；T+1；不设固定止损", "enabled": True},
-    ]
-    _write("quantbox_schemes.json", {"generated_at": NOW, "market_date": d, "target_trade_date": d,
-                                     "engine": "v7-local", "schemes": schemes})
+    write_schemes(d)
 
     # 涨停统计（用日线涨幅近似）
     up = down = 0
@@ -160,26 +218,7 @@ def main() -> int:
                                     "engine": "v7-local", "items": items,
                                     "stale": [i["name"] for i in items if i["latest"] != d]})
 
-    # regime
-    iser = [float((mkt.get(x) or {}).get("000001.SH", {}).get("close") or np.nan) for x in days[-80:]]
-    iser = [x for x in iser if np.isfinite(x)]
-    m7, m28, m56 = _ma(iser, 7), _ma(iser, 28), _ma(iser, 56)
-    if m7 and m28 and m56 and m7 > m28 > m56:
-        regime, trade = "bull", "允许开仓"
-    elif m7 and m28 and m56 and m7 < m28 < m56:
-        regime, trade = "bear", "仅规则允许时开仓"
-    else:
-        regime, trade = "range", "谨慎"
-    amt = sum(float(v.get("amount") or 0) for v in (mkt.get(d) or {}).values()) / 1e5
-    avg = float(np.mean([sum(float(v.get("amount") or 0) for v in (mkt.get(x) or {}).values()) / 1e5
-                         for x in days[-21:-1]])) if len(days) > 21 else None
-    _write("quantbox_regime.json", {"generated_at": NOW, "date": d, "target_trade_date": d,
-                                    "engine": "v7-local", "regime": regime, "trade": trade,
-                                    "stats": {"indexAboveMa7": bool(iser and m7 and iser[-1] > m7),
-                                              "amountYi": round(amt, 1),
-                                              "amountVs20d": round(amt / avg, 2) if avg else None},
-                                    "note": "v7 口径：仅用上证 MA7/28/56 与全市场成交额"})
-    print(f"[panel] v7 导出完成 date={d} 指数{len(indices)} 概念{len(rows)} 持仓{len(picks)} 涨停{up} 状态{regime}")
+    print(f"[panel] v7 导出完成 date={d} 指数{index_count} 概念{len(rows)} 持仓{len(picks)} 涨停{up} 状态{regime}")
     return 0
 
 

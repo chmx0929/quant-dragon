@@ -1,16 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""v7 每周复盘：把「感觉」换成可核对的成绩单。
+"""按生产参数回放 v7 交易并汇总最近五个信号日的纸面台账。
 
-与 `scripts/weekly_review.py`（旧系统口径）的区别
---------------------------------------------------
-- 数据源：`data/live/paper_v7.json`（v7 信号台账）+ `research/rebuild/topdown_v9.py` 回测（与实盘同参数，
-  命令行由 `config/v7.py::as_command()` 生成——**改参数只改 config，不要手改本文件里的命令**）
-- 结算口径：B 类买点、每日最多 1 只、**满仓 100%**、次日开盘买、按 v7 卖点逐日退出、
-  成本：**不计**（`config.COST=0`，毛收益；含成本对照见报告）
-- 明确标注：这是**按规则的模拟盘**，不是实盘成交；不构成投资建议
-
-产物：`reports/v7-review-<date>.md`
+回测参数来自 config.v7.as_backtest_args()。已平仓交易同时列示毛收益与扣除
+往返交易成本、双边滑点后的净收益。日频净值按收盘估值并包含期末持仓。
+纸面台账仅用于统计历史信号发布情况。报告写入 reports/v7-review-<date>.md。
 """
 from __future__ import annotations
 
@@ -66,6 +60,7 @@ def run_backtest(end: str, cache: Path, log) -> dict:
            "--sec-weak-days", str(a["sec_weak_days"]),
            "--min-ma-valid", str(a["min_ma_valid"]),
            "--exit-sec-drop", str(a["exit_sec_drop"]),
+           "--exit-ma", str(a["exit_ma"]),
            # ★ 2026-12-02：三个可选闸门显式传，不再依赖 topdown_v9 的 argparse 默认值
            #   （值与原默认一致：market_ma=7 / 0.0 / 0 ⇒ 复盘数字不变）
            "--market-ma", str(a["market_ma"]),
@@ -112,7 +107,7 @@ def run_backtest(end: str, cache: Path, log) -> dict:
 
 def funnel(days: int = 5) -> dict:
     if not PAPER.exists():
-        return {"files": 0, "signals": 0, "empty": 0, "candidates": 0}
+        return {"files": 0, "signals": 0, "empty": 0, "candidates": 0, "markets": []}
     recs = json.loads(PAPER.read_text(encoding="utf-8")).get("records") or []
     recs = sorted(recs, key=lambda x: str(x.get("date")))[-days:]
     return {
@@ -150,21 +145,36 @@ def main() -> int:
     trades = res.get("trades") or []
     closed = [{"ret": float(t["ret"]) / 100.0, "exit_date": t.get("x"),
                "code": t.get("c"), "why": t.get("why"), "type": t.get("t")}
-              for t in trades]
+              for t in trades if t.get("why") != "期末"]
     s = summarize_closed(closed, a.n)
     f = funnel()
-    open_pos = [t for t in trades if t.get("why") == "期末"]
+    if "open_positions" in res:
+        open_pos = [{**t, "ret": (t["mark_px"] / t["entry_px"] - 1) * 100}
+                    for t in res["open_positions"]]
+    else:
+        open_pos = [t for t in trades if t.get("why") == "期末"]
     floats = [float(t["ret"]) for t in open_pos]
     fl = round(statistics.fmean(floats), 2) if floats else None
 
+    from config.fees import report_roundtrip_pct
+    from scripts.v7_nav import _load_mkt, build_nav
+    meta = res.get("meta") or {}
+    cost = report_roundtrip_pct(res)
+    fee_note = f"往返成本 {cost:.5f}%，含双边滑点。" if cost is not None else "历史报告缺少往返成本记录。"
     lines = [f"# v7 每周复盘 {day}", "",
-             "> 口径：B 类买点、每日最多 1 只、满仓 100%、次日开盘买、按 v7 卖点退出；"
-             "表内为**毛收益（COST=0）**，头部并列**净额**（全成本往返含双边滑点）。"
-             "**模拟盘，不是实盘成交。**", "",
-             f"回测区间：20220104 ~ {res.get('last_date')}｜样本 {res.get('n')} 笔｜"
-             f"累计 {res.get('cum')}%（毛） / {(str(round(float(res['net_cum']), 2)) + '%（净）') if res.get('net_cum') is not None else '—'}｜"
-             f"回撤 {res.get('mdd')}%｜同期上证 {res.get('buy_hold')}%", "",
-             f"## 近 {a.n} 笔已结算", ""]
+             "> 收益与期末持仓来自当期策略参数的历史回测。B 类信号次日开盘买入，"
+             "最多满仓持有一只。毛收益按成交价格计算，净收益计入交易成本。" + fee_note,
+             "> 最近五个信号日的候选数来自当时的纸面信号台账。", "",
+             f"回测区间 {meta.get('start') or '20220104'} ~ {res.get('last_date')}｜已平仓 {len(closed)} 笔｜"
+             f"已平仓累计 {res.get('cum')}%（毛） / {(str(round(float(res['net_cum']), 2)) + '%（净）') if res.get('net_cum') is not None else '—'}｜"
+             f"已平仓毛回撤 {res.get('mdd')}%｜同期上证 {res.get('buy_hold')}%"]
+    if "open_positions" in res and meta.get("cache") and cost is not None:
+        nav = build_nav(trades, _load_mkt(ROOT / meta["cache"]), open_positions=res["open_positions"],
+                        cost_pct=cost, start=meta.get("start"), end=meta.get("end"))
+        if "error" not in nav:
+            lines += ["", f"计入期末 {len(open_pos)} 笔持仓收盘估值，"
+                       f"累计净收益 {nav['net_cum_pct']:+.2f}%，日频净值最大回撤 {nav['mdd_net_nav_pct']:.2f}%。"]
+    lines += ["", f"## 最近 {a.n} 笔回测平仓交易（毛收益）", ""]
     if s.get("n", 0) == 0:
         lines += ["暂无已结算交易。", ""]
     else:
@@ -174,24 +184,24 @@ def main() -> int:
                   f"| 平均每笔 | {s['mean']:+.3f}% |",
                   f"| 中位数 | {s['median']:+.3f}% |",
                   f"| 盈亏比 | {s['profit_factor'] if s['profit_factor'] is not None else '—'} |",
-                  f"| 逐笔净值回撤 | {s['mdd']:+.2f}% |",
+                  f"| 逐笔毛收益曲线最大回撤 | {abs(s['mdd']):.2f}% |",
                   f"| 最大连续亏损 | {s['worst_streak']} 笔 |",
                   f"| 最好/最差 | {s['best']:+.2f}% / {s['worst']:+.2f}% |", ""]
-    lines += [f"**仓位建议**：{advice(s)}", "",
-              "## 当前持仓（期末未平仓）", ""]
+    lines += [f"按近 {s.get('n', 0)} 笔回测毛收益计算的仓位提示（未纳入上述回测）：{advice(s)}", "",
+              "## 回测期末未平仓", ""]
     if open_pos:
-        lines += ["| 代码 | 行业 | 类型 | 建仓日 | 建仓价 | 期末收益 |", "|:--|:--|:--|:--|--:|--:|"]
+        lines += ["| 代码 | 行业 | 类型 | 建仓日 | 复权建仓价 | 期末浮动毛收益 |", "|:--|:--|:--|:--|--:|--:|"]
         for t in open_pos:
             lines.append(f"| {t.get('c')} | {t.get('sector') or '—'} | {t.get('t') or '—'} | "
                          f"{t.get('d')} | {t.get('entry_px')} | {float(t.get('ret') or 0):+.2f}% |")
         lines += ["", f"- 数量：{len(open_pos)} 只；等权浮动：{fl if fl is not None else '—'}%"]
     else:
         lines += ["- 空仓（期末无未平仓头寸）"]
-    lines += ["", "## 推荐漏斗（最近 5 个信号日）", "",
-              f"- 信号日 {f['files']} 个：有候选 {f['signals']} 天 / 空仓 {f['empty']} 天；"
+    lines += ["", "## 纸面信号台账（最近 5 个信号日）", "",
+              f"- 信号日 {f['files']} 个：有候选 {f['signals']} 天 / 无候选 {f['empty']} 天；"
               f"候选合计 {f['candidates']} 只",
               f"- 市场状态：{' / '.join(str(x) for x in f['markets']) if f['markets'] else '—'}",
-              "", "## 卖出原因分布", ""]
+              "", "## 回测平仓主因", ""]
     exits = res.get("exits") or {}
     if exits:
         lines += ["| 原因 | 笔数 |", "|:--|--:|"]
@@ -199,7 +209,7 @@ def main() -> int:
             lines.append(f"| {k} | {v} |")
     else:
         lines.append("—")
-    lines += ["", "## 分年", ""]
+    lines += ["", "## 回测分年（已平仓毛收益，按卖出年）", ""]
     by_year = res.get("by_year") or {}
     if by_year:
         # ★ 2026-12-06：`by_year` 自 2026-12-04 起输出的是 `ret_pct`（年内复利，可串联）

@@ -1,11 +1,9 @@
 # -*- coding: utf-8 -*-
 """真实费率模型（用户实际券商费率，2026-09-30）
 
-⚠ **定位（2026-12-03 用户定）：本项目只研究买点与卖点，v7 回测按毛收益计，不扣交易成本**
-   （`config/v7.py: COST = 0`）。本文件**不参与 v7 回测链路**，只服务两件事：
-   ① 实盘台账结算（`settle_playbook` / `track_recommend` 等，记录真实现金流）；
-   ② 容量与冲击成本测算（`analyze_capacity`，回答「这个策略能装多少钱」）。
-   ⇒ 读回测结论时**不需要**看这个文件；要做资金规划或对账时才看。
+v7 同时报告毛收益及参考净收益。回测用 round_trip_pct(1_000_000, "600000.SH")
+估算往返费用与双边滑点，并在逐笔及日净值中扣除。此为统一名义金额下的成本模型；
+实际成交可按证券、金额、买卖方向逐边核算。费率和最低佣金用于台账与容量研究。
 
 - 佣金：万分之 0.854（0.00854%），**买卖双向**，**最低 5 元/笔**
 - 佣金已含交易所规费；**深市过户费**也已含在佣金里
@@ -18,6 +16,8 @@
    —— 单笔低于 5.86 万，实际费率就高于名义费率，越小越贵。
 """
 from __future__ import annotations
+
+import math
 
 COMMISSION_RATE = 0.0000854    # 万分之 0.854
 COMMISSION_MIN = 5.0           # 最低 5 元/笔（买卖各收一次）
@@ -57,6 +57,19 @@ def round_trip_pct(notional: float, code: str = "600000.SH") -> float:
     p = sell_cash(notional, code)
     return (c - p) / notional * 100
 
+
+def report_roundtrip_pct(report: dict) -> float | None:
+    """读取回测实际往返成本（百分点）；兼容只保存四位小数的历史报告。"""
+    exact = report.get("cost_all_in_pct_exact")
+    if exact is not None:
+        return float(exact)
+    rounded = report.get("cost_all_in_pct")
+    if rounded is None:
+        return None
+    configured = round_trip_pct(1_000_000, "600000.SH")
+    return configured if round(configured, 4) == float(rounded) else float(rounded)
+
+
 # ============================================================ 平方根市场冲击模型
 # 为什么要单独建模
 # ----------------
@@ -73,7 +86,6 @@ def round_trip_pct(notional: float, code: str = "600000.SH") -> float:
 #
 # k 取 1.0（股票类资产的常用中值，文献区间 0.5~1.5）。
 # ★ 本模型**默认不参与**既有回测（保历史数字可比），需显式调用。
-import math
 
 IMPACT_K = 1.0          # 平方根定律系数
 TICK = 0.01             # A 股最小变动价位（元）

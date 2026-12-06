@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from math import prod, sqrt
 import sys
 from pathlib import Path
 
@@ -94,10 +95,26 @@ def main() -> int:
         f"index_missing={(_m.get('index_missing') or {}).get('n')} "
         f"fallback={(_m.get('exit_close_fallback') or {}).get('n')}")
 
+    chk("★每笔卖出均满足 T+1，首次收盘信号早于成交日",
+        all(t["d"] <= str(t.get("exit_signal_date") or "") < t["x"] for t in tr))
+    open_pos = base.get("open_positions") or []
+    next_lots = tr[1:] + open_pos
+    chk("★单仓仅在旧仓成交后换仓，允许同日开盘轮换",
+        len(open_pos) <= 1 and all(old["x"] <= new["d"] for old,new in zip(tr, next_lots)))
+    net_file = BASE.parent / "v7_nav.json"
+    nav = json.loads(net_file.read_text(encoding="utf8")) if net_file.exists() else {}
+    from config.fees import report_roundtrip_pct
+    roundtrip = 1 - report_roundtrip_pct(base)/100
+    closed_factor = prod(t["exit_px"]/t["entry_px"] * roundtrip for t in tr)
+    open_factor = prod(p["mark_px"]/p["entry_px"] * sqrt(roundtrip) for p in open_pos)
+    chk("★收盘净值与逐笔成交、期末浮盈及各边费用相符",
+        nav.get("end") == _m.get("end")
+        and abs(nav.get("net_cum_pct", float("inf")) - (closed_factor*open_factor - 1)*100) < .02)
+
     # ---------- 2) 基准参数 == config（改 config 必须重跑基准） ----------
     cfg = V7.as_backtest_args()
     bp = _m.get("params") or {}
-    diff = {k: (bp[k], v) for k, v in cfg.items() if k in bp and bp[k] != v}
+    diff = {k: (bp.get(k), v) for k, v in cfg.items() if k not in bp or bp[k] != v}
     chk("★基准参数与 config.as_backtest_args() 逐项一致", not diff,
         f"不一致：{diff}" if diff else f"{len(cfg)} 项")
 
@@ -139,6 +156,12 @@ def main() -> int:
     st4 = ExitState(code="T", close=10.2, pct=1.0, ma7=10.0, ma_valid=7, entry=10.0,
                     amt=1e9, vma5=1e8, market_ok=True, sent_score=50)
     chk("★卖点 无触发时持有", decide(st4)["action"] == "hold")
+    slow_only = ExitState(close=9., ma7=10., ma_valid=7, stock_exit_ma=8.,
+                          stock_exit_ma_period=V7.STOCK_EXIT_MA, market_ok=True)
+    fast_only = ExitState(close=9., ma7=8., ma_valid=7, stock_exit_ma=10.,
+                          stock_exit_ma_period=V7.STOCK_EXIT_MA, market_ok=True)
+    chk("★仅跌破旧 MA7 时持有，单独跌破现行 MA5 时标明卖点",
+        decide(slow_only)["action"] == "hold" and decide(fast_only)["rule"] == "stock_break_ma5")
 
     print(f"\n合计 {N_PASS + N_FAIL} 项，通过 {N_PASS}，失败 {N_FAIL}")
     return 0 if N_FAIL == 0 else 1

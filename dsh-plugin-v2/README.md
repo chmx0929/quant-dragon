@@ -23,15 +23,14 @@ LeekBox 标签（「选股」已并入「策略」实验室，不再单独占一
 
 | Tab | 功能 |
 |---|---|
-| 策略 | 大盘（闸门：上证收盘 ≥ MA_N，N 可填、0=不看；市场范围：排除 ST/创业板/科创板/北交所 + 上市天数 + 上证成交额下限）/ 板块 / 个股三层约束，默认/宽松/严格预设一屏切换；一屏内跑 `scripts/pick_v7.py` 选股与 `research/rebuild/topdown_v9.py` 回测，结果直接出表（点击行看 K 线），0 只时显示逐层漏斗（按「通过多少只进入下一层」读，条件写成正向）。接口 `/api/quantdragon/lab/screen`、`/api/quantdragon/lab/backtest` |
+| 策略 | 默认展示本地 V7 规则、启用日期、行情日期和市场状态。切换到「实验室」可调整研究预设并运行实验选股或回测，查看候选与筛选漏斗。实验接口为 `/api/quantdragon/lab/screen`、`/api/quantdragon/lab/backtest`。 |
 | 量化（暂未挂在标签栏） | 今日 / 低吸 / 策略 / 健康 / 台账 / 回测 / 计划书；代码与渲染分支保留，可在 `panel.js` 的 TABS 里加回来 |
 
 ## 实验能力（插件内，不动本地选股/回测引擎）
 
-策略 Tab 跑的是**插件内副本**：`lib/lab/pick_lab.py` + `lib/lab/backtest_lab.py`
-（本地 `scripts/pick_v7.py` / `research/rebuild/topdown_v9.py` 的快照，只多了实验开关；
-不传实验参数时与本地引擎逐位一致）。生产链路（quant_v7 / 飞书 / 每日自动选股）仍然
-调用本地脚本，不经过这里。详见 `lib/lab/README.md`。
+「当前策略」从本地配置生成快照。2026-12-07 收盘信号起，默认规则为 `full_net`。
+「实验室」调用插件内的 `lib/lab/pick_lab.py` 与 `lib/lab/backtest_lab.py`，保留其历史预设及实验开关。
+生产选股、收盘计划和周复盘使用项目根目录下的代码。口径与复现实验见[主策略说明](../docs/V7_STRATEGY.md)和[实验室说明](lib/lab/README.md)。
 
 - **个股层新增**：换手率区间（信号日 turnover_rate）；最小赔率（压力空间/支撑空间，
   压力=近20日最高、创新高用 1×ATR20 外推，支撑=MA7/MA28/近20日最低中低于现价者）。
@@ -44,7 +43,7 @@ LeekBox 标签（「选股」已并入「策略」实验室，不再单独占一
 ## 数据源
 
 - Phase 1 沿用 LeekBox 的公开适配器：腾讯行情、东方财富榜单/F10、新浪/东财/金十快讯。
-- 策略 Tab：直接起本地 python（`E:/anaconda3/python.exe`，可用 `QUANT_DRAGON_PY` 覆盖）跑 quant-dragon 的 v7 选股 / v9 回测，读本地行情缓存；不联网、不下单。
+- 策略 Tab 的「当前策略」读取本地 V7 面板快照，「实验室」通过本地 Python 运行插件研究代码。
   股票池口径（板块前缀 / ST / 次新股）全部走 `config/v7.py` 的 `BOARD_PREFIXES` + `excluded_prefixes()` 单一源，
   UI 的「市场范围」只是开关，不在前端另写一份代码段。
   子进程固定 `PYTHONIOENCODING=utf-8`：Windows 的 Python 默认按 cp936 写管道，中文会变成 `���`。

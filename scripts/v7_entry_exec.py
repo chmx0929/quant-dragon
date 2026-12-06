@@ -2,19 +2,16 @@
 # -*- coding: utf-8 -*-
 """买入执行价实验：开盘市价 vs 10:00 市价 vs 限价(-δ)→10:00 兜底。
 
-为什么可以「事后重算」而不必重跑内核
-------------------------------------
-`MAX_POS=1`、仓位固定 100%，内核的复利只作用于收益本身，**不参与任何选股/退出判断**。
-因此换一个买价只会改变该笔的收益率，不会改变「买哪只、哪几天持有、何时卖」——
-在同一信号集上做执行价 overlay 是**精确**的，不是近似。
+固定入场证券与日期、卖出条件和原策略卖出日，只在已平仓样本内比较买价。
+改变实际成交时点、数量或放弃一笔交易所引起的后续选股变化，须由组合回测评估。
 
 口径
 ----
-· 入场日 = 回测的 `d`（信号次日）；出场价由 `entry_px×(1+ret)` 反推（= 内核的成交价）；
+· 入场日 = 回测的 `d`（信号次日）；用未复权分钟开盘价/模拟成交价缩放原逐笔总收益倍数；
 · `p1000` = 09:59 那根 1 分钟 bar 的收盘（即 10:00 前的最后成交价）；
 · 限价 = `open×(1-δ%)`：若 [09:30,10:00) 的最低价触及该价 ⇒ 按限价成交（视为已成交），
   否则 10:00 市价兜底。**未建模排队/部分成交**，属于乐观假设，需在结论里标注。
-· 不含成本（与主口径一致，`COST=0`）。
+· 表内累计与回撤为毛额。输入账本带往返成本时，输出 JSON 同时列出每种方案的净累计。
 
 用法
 ----
@@ -40,7 +37,10 @@ def _bars(code: str, day: str):
     p = MIN_DIR / f"{code.replace('.', '_')}.parquet"
     if not p.exists():
         return None
-    df = pd.read_parquet(p, columns=["trade_time", "open", "close", "low", "high", "vol"])
+    start = pd.Timestamp(day)
+    df = pd.read_parquet(p, columns=["trade_time", "open", "close", "low", "amount", "vol"],
+                         filters=[("trade_time", ">=", start),
+                                  ("trade_time", "<", start + pd.Timedelta(days=1))])
     tt = pd.to_datetime(df["trade_time"])
     m = (tt.dt.strftime("%Y%m%d") == day).to_numpy()
     if not m.any():
@@ -52,7 +52,7 @@ def _bars(code: str, day: str):
 
 def _stats(rets: np.ndarray) -> dict:
     p = np.cumprod(1 + rets)
-    peak = np.maximum.accumulate(p)
+    peak = np.maximum.accumulate(np.r_[1.0, p])[1:]
     return {"n": int(len(rets)), "cum": round(float(p[-1] - 1) * 100, 2),
             "mdd": round(float(((peak - p) / peak).max()) * 100, 2),
             "mean": round(float(rets.mean()) * 100, 3),
@@ -79,18 +79,23 @@ def main() -> int:
         bar = _bars(t["c"], str(t["d"]))
         if bar is None or bar.empty:
             continue
-        op = float(bar["open"].to_numpy(float)[0])
         t0 = bar["t"].iloc[0].normalize()
-        m30 = (bar["t"] < t0 + pd.Timedelta(minutes=600)).to_numpy()
-        if not m30.any():
+        first = t0 + pd.Timedelta(hours=9, minutes=30)
+        bar = bar.loc[(bar["t"] >= first) & (bar["t"] < first + pd.Timedelta(minutes=30))]
+        if len(bar) != 30 or bar["t"].nunique() != 30 or not (bar["vol"].iloc[0] > 0):
             continue
-        cl = bar["close"].to_numpy(float)
-        vl = bar["vol"].to_numpy(float)
-        lo = bar["low"].to_numpy(float)
-        p1000 = float(cl[m30][-1])
-        vw = float((cl[m30] * vl[m30]).sum() / vl[m30].sum()) if vl[m30].sum() > 0 else np.nan
-        low30 = float(lo[m30].min())
-        exit_px = float(t["entry_px"]) * (1 + float(t["ret"]) / 100.0)
+        op = float(bar["open"].iloc[0])
+        p1000 = float(bar["close"].iloc[-1])
+        vw = float(bar["amount"].sum() / bar["vol"].sum())
+        low30 = float(bar.loc[bar["vol"] > 0, "low"].min())
+        # 所有模拟入场价均为买入日原始价。用相同尺度还原持有期总回报，
+        # 使开盘对照逐笔等于基准，并保留持仓跨除权日的复权收益。
+        if t.get("entry_px") and t.get("exit_px") is not None:
+            gross_multiple = float(t["exit_px"]) / float(t["entry_px"])
+        else:
+            # 早期归档只保留四舍五入后的涨跌幅。
+            gross_multiple = 1 + float(t["ret"]) / 100.0
+        exit_px = op * gross_multiple
         rows.append({"d": str(t["d"]), "c": t["c"], "why": t.get("why"),
                      "open": op, "p1000": p1000, "vwap30": vw, "low30": low30,
                      "exit_px": exit_px})
@@ -113,12 +118,19 @@ def main() -> int:
 
     base = _stats(scen["open"])
     print(f"{'方案':<14}{'笔数':>4}{'胜率':>7}{'累计':>11}{'已实现回撤':>10}{'均值':>8}{'中位':>8}{'成交率':>8}")
-    out = {"src": str(a.src), "n": len(r), "base": base, "scenarios": {}}
+    sys.path.insert(0, str(ROOT))
+    from config.fees import report_roundtrip_pct
+    cost_pct = report_roundtrip_pct(d)
+    out = {"src": str(a.src), "n": len(r), "source_trades": len(trades),
+           "path": "固定已平仓交易与出场日；限价触及假设足额成交，分钟VWAP为成交额/股数",
+           "cost_all_in_pct": cost_pct, "base": base, "scenarios": {}}
     for k, v in scen.items():
         rate = None
         if isinstance(v, tuple):
             v, rate = v
         st = _stats(v)
+        if cost_pct is not None:
+            st["net_cum"] = round(float((np.prod((1 + v) * (1-cost_pct/100)) - 1)*100), 2)
         out["scenarios"][k] = {**st, "filled_pct": rate}
         tag = "开盘市价" if k == "open" else ("10:00市价" if k == "mkt_1000" else
                                              ("30分VWAP" if k == "vwap30" else f"限价-{k.split('_')[1]}%"))

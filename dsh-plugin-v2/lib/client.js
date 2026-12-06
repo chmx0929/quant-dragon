@@ -3264,6 +3264,28 @@ function Backtest() {
     ]) : null
   ]);
 }
+function V7SchemePanel({ data, regime, portfolio, health, firstLimit, refresh, refreshing, onOpen }) {
+  const regimeName = { bull: "牛市", bear: "熊市", range: "震荡", unknown: "指数数据不足" };
+  const positions = Array.isArray(portfolio?.picks) ? portfolio.picks : [];
+  const stale = health?.stale || [];
+  return h("div", { className: "lkb-card" }, [
+    h("div", { key: "header", style: { display: "flex", alignItems: "center", justifyContent: "space-between" } }, [
+      h("strong", { key: "name" }, "V7 策略 · " + (data.rule_profile || "本地配置")),
+      h("button", { key: "refresh", type: "button", disabled: refreshing, onClick: refresh }, refreshing ? "正在刷新…" : "刷新本地面板")
+    ]),
+    h("div", { key: "date", className: "lkb-status" }, "行情日期 " + (data.market_date || "—") + (data.rule_effective_date ? " · 规则自 " + data.rule_effective_date + " 收盘起生效" : "")),
+    ...data.schemes.filter((s) => s.enabled !== false).map((s) => h("div", { key: s.key, style: { marginTop: 8 } }, [
+      h("strong", { key: "name" }, s.name), h("div", { key: "desc" }, s.desc)
+    ])),
+    regime?.engine === "v7-local" ? h("div", { key: "regime", className: "lkb-status" }, "上证状态 · " + (regimeName[regime.regime] || "未知") + " · " + (regime.trade || "—")) : null,
+    firstLimit?.engine === "v7-local" ? h("div", { key: "breadth", className: "lkb-status" }, "按日线涨跌幅近似 · 涨停 " + firstLimit.limit_up + " 家，跌停 " + firstLimit.limit_down + " 家") : null,
+    portfolio?.engine === "v7-local" ? h("div", { key: "positions" }, [
+      h("strong", { key: "label" }, "账面持仓 · " + positions.length + " 只"),
+      ...positions.map((p) => h("button", { key: p.code, type: "button", onClick: () => onOpen && onOpen(p.code, p.name) }, (p.name || "") + " " + p.code))
+    ]) : null,
+    stale.length ? h("div", { key: "health", className: "lkb-status" }, "待更新数据 · " + stale.join("、")) : null
+  ]);
+}
 function Schemes({ onOpen }) {
   const [data, setData] = useState2(null);
   const [health, setHealth] = useState2(null);
@@ -3344,8 +3366,14 @@ function Schemes({ onOpen }) {
       setRefreshStep("");
     }
   };
-  if (error) return h("div", { className: "lkb-error" }, error);
-  if (!data) return h("div", { className: "lkb-status" }, "读取五方案快照…");
+  if (error) return h("div", { className: "lkb-error" }, [
+    h("span", { key: "reason" }, error),
+    h("button", { key: "retry", type: "button", disabled: refreshing, onClick: refresh }, "重新生成本地面板")
+  ]);
+  if (!data) return h("div", { className: "lkb-status" }, refreshing ? "正在生成策略快照…" : "读取策略快照…");
+  if (data.engine === "v7-local" && Array.isArray(data.schemes)) {
+    return h(V7SchemePanel, { data, regime, portfolio, health, firstLimit, refresh, refreshing, onOpen });
+  }
   const schemes = data.schemes || {};
   const keys = Object.keys(schemes);
   const cur = schemes[active] || schemes[keys[0]] || {};
@@ -3549,7 +3577,7 @@ var DEFAULT_FORM = {
   as_of: ""
 };
 var PRESETS = [
-  { key: "default", label: "默认", desc: "v7 收盘信号原口径：只做最强、1 仓", patch: {} },
+  { key: "default", label: "默认", desc: "实验室历史预设，按强度选取一只股票", patch: {} },
   {
     key: "loose",
     label: "宽松",
@@ -3793,6 +3821,17 @@ function FunnelCard({ funnel, gates }) {
   ]);
 }
 function StrategyTab({ onOpen }) {
+  const [view, setView] = useState2("current");
+  const [labOpened, setLabOpened] = useState2(false);
+  return h("div", null, [
+    h("div", { key: "views", className: "lkb-chipRow" }, [["current", "当前策略"], ["lab", "实验室"]].map(([key, label]) =>
+      h("button", { key, type: "button", className: "lkb-chip", "data-active": String(view === key),
+        onClick: () => { setView(key); if (key === "lab") setLabOpened(true); } }, label))),
+    h("div", { key: "current", hidden: view !== "current" }, h(Schemes, { onOpen })),
+    labOpened ? h("div", { key: "lab", hidden: view !== "lab" }, h(StrategyLab, { onOpen })) : null
+  ]);
+}
+function StrategyLab({ onOpen }) {
   const [form, setForm] = useState2(DEFAULT_FORM);
   const [job, setJob] = useState2(null);
   const [elapsed, setElapsed] = useState2(0);
@@ -4038,7 +4077,7 @@ function StrategyTab({ onOpen }) {
       !picks.length && !result.funnel && !gates.length ? h("div", { key: "hint", style: { fontSize: 11.5, lineHeight: 1.7, color: "var(--dsw-alias-label-tertiary,#a2a7b3)", padding: "0 2px 6px" } }, [
         h("div", { key: "a" }, "0 只通常卡在数值之外的固定条件（调低涨幅/量比也放不出来）："),
         h("div", { key: "b" }, "① 行业要站上自身 MA7，且近 20 日上涨日成交量 > 下跌日；"),
-        h("div", { key: "c" }, "② 个股当日要上穿 MA7（默认涨 >6%、量 >1.2×5 日均量）且收盘 > MA28；"),
+        h("div", { key: "c" }, "② 个股当日要上穿 MA7 且收盘 > MA28，并通过实验面板设置的涨幅与成交额倍数门槛。"),
         h("div", { key: "d" }, "③ 自板块近一年低点的涨幅 ≥ 0（不能是还在下跌趋势里的反弹）。")
       ]) : null
     ]) : null,

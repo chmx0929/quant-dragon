@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""细分行业 ETF 层：为每个行业挑选「成交额最大的 ETF」，拉日线。
+"""刷新冻结的行业 ETF 映射及其基金前复权日线。
 
-挑选：ETF 名称含行业关键词 → 取近 40 日平均成交额最大者。
+显式研究重选按选择日可得的最近 40 条成交额排序。
 输出：data/etf/industry_etf.pkl {industry: {code,name,avg_amt,dates,close,pct,amount}}
 """
 from __future__ import annotations
-import pickle, sys, time
+import argparse
+import pickle
+import sys
 from datetime import datetime
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from datahub.fund_prices import adjust_fund_prices
+from datahub.pickle_io import write_pickle
+
 OUT = ROOT / "data" / "etf"
 
 # 行业 → ETF 名称关键词（按覆盖股票数排序的前 40 个行业）
@@ -36,65 +44,98 @@ MAP = {
 }
 
 
-def main() -> int:
-    OUT.mkdir(parents=True, exist_ok=True)
-    from scripts.backtest_ab_tx import _pro
-    pro = _pro()
-    fb = pro.fund_basic(market="E")
-    names = [(str(r["ts_code"]), str(r["name"]), str(r.get("list_date") or "")) for _, r in fb.iterrows()]
-    BAD = ("港股", "港", "恒生", "纳斯达克", "标普", "美国", "日经", "德国", "法国", "非银", "科创板", "科创",
-           "QDII", "韩", "中韩", "日", "东南亚", "增强", "主动", "联接", "LOF",
-           "期货", "债", "货币", "商品")
-    result = {}
-    for ind, kws in MAP.items():
-        cands = []
-        for code, nm, ld in names:
-            if "ETF" not in nm and "LOF" not in nm:
+def select_mapping(pro, as_of):
+    basic = pd.concat([pro.fund_basic(market="E", status=status) for status in ("L", "D")])
+    exclude = ("港", "恒生", "纳斯达克", "标普", "美国", "日经", "德国", "法国", "非银", "科创",
+               "QDII", "韩", "日", "东南亚", "增强", "主动", "联接", "LOF", "期货", "债", "货币", "商品")
+    funds = {}
+    for r in basic.itertuples():
+        name, listed = str(r.name), str(r.list_date)
+        retired = str(getattr(r, "delist_date", ""))
+        if (listed.isdigit() and listed <= as_of and (not retired.isdigit() or retired > as_of)
+                and "ETF" in name and not any(w in name for w in exclude)):
+            funds[str(r.ts_code)] = name
+    amounts, result = {}, {}
+    for sector, keywords in MAP.items():
+        ranked = []
+        for code, name in sorted(funds.items()):
+            if not any(k in name for k in keywords):
                 continue
-            if any(b in nm for b in BAD):
-                continue
-            if ld and ld > "20231231":
-                continue
-            if any(k in nm for k in kws):
-                cands.append((code, nm, ld))
-        if not cands:
-            print(f"  {ind}: 无匹配 ETF", flush=True)
-            continue
-        # 近 40 日成交额最大的候选
-        best = None
-        for code, nm, ld in cands[:12]:
-            try:
-                _end = datetime.now().strftime("%Y%m%d")
-                df = pro.fund_daily(ts_code=code, start_date="20260901", end_date=_end)
-                time.sleep(0.06)
-            except Exception:  # noqa: BLE001
-                continue
-            if df is None or len(df) < 20:
-                continue
-            avg = float(df["amount"].astype(float).mean())
-            if best is None or avg > best[0]:
-                best = (avg, code, nm)
-        if best is None:
-            print(f"  {ind}: 候选无成交数据", flush=True)
-            continue
-        avg, code, nm = best
-        try:
-            _end = datetime.now().strftime("%Y%m%d")
-            df = pro.fund_daily(ts_code=code, start_date="20220104", end_date=_end)
-            time.sleep(0.06)
-        except Exception:  # noqa: BLE001
-            continue
-        if df is None or len(df) < 100:
-            continue
-        df = df.sort_values("trade_date")
-        result[ind] = {"code": code, "name": nm, "avg_amt": avg,
-                       "dates": [str(x) for x in df["trade_date"]],
-                       "close": [float(x) for x in df["close"]],
-                       "pct": [float(x) for x in df["pct_chg"]],
-                       "amount": [float(x or 0) for x in df["amount"]]}
-        print(f"  {ind} → {nm}（{code}，近40日均额 {avg/1e4:.0f} 万）", flush=True)
-    (OUT / "industry_etf.pkl").write_bytes(pickle.dumps(result))
-    print(f"[done] {len(result)} 个行业 ETF", flush=True)
+            if code not in amounts:
+                df = pro.fund_daily(ts_code=code, end_date=as_of, limit=40)
+                recent = df[df.trade_date <= as_of].sort_values("trade_date").tail(40) if len(df) else df
+                amounts[code] = (float(recent.amount.mean()) if len(recent) == 40
+                                 and not recent.amount.isna().any() else None)
+            if amounts[code] is not None:
+                ranked.append((-amounts[code], code, name))
+        if ranked:
+            amount, code, name = min(ranked)
+            result[sector] = {"code": code, "name": name, "avg_amt": -amount,
+                              "mapping_selected_on": as_of}
+    if not result:
+        raise ValueError("没有满足 40 条已公布日线的行业基金")
+    return result
+
+
+def fund_history(pro, code, start, end):
+    """按四年取数，保持每次返回小于接口单次行数上限。"""
+    chunks, factors = [], []
+    begin = pd.Timestamp(start)
+    while begin <= pd.Timestamp(end):
+        last = min(begin + pd.DateOffset(years=4) - pd.Timedelta(days=1), pd.Timestamp(end))
+        kw = dict(ts_code=code, start_date=begin.strftime("%Y%m%d"), end_date=last.strftime("%Y%m%d"))
+        chunks.append(pro.fund_daily(**kw))
+        factors.append(pro.fund_adj(**kw))
+        begin = last + pd.Timedelta(days=1)
+    raw = pd.concat(chunks).set_index("trade_date").sort_index()
+    factor = pd.concat(factors).set_index("trade_date").sort_index()["adj_factor"].astype(float)
+    if raw[["amount", "pct_chg"]].isna().any().any():
+        raise ValueError(f"{code} 成交额或官方涨跌幅缺失")
+    priced = adjust_fund_prices(raw, factor)
+    quote = {field: priced[field].astype(float).tolist() for field in ("open", "high", "low", "close", "amount")}
+    quote.update(dates=priced.index.astype(str).tolist(), pct=priced["pct_chg"].astype(float).tolist(),
+                 adj_factor=factor.reindex(priced.index).tolist(), price_basis="fund_adj_qfq")
+    return quote, raw
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--mapping", type=Path, default=OUT / "industry_etf.pkl")
+    ap.add_argument("--out", type=Path, default=OUT / "industry_etf.pkl")
+    ap.add_argument("--end", default=datetime.now().strftime("%Y%m%d"))
+    ap.add_argument("--reselect", metavar="YYYYMMDD", help="研究用途：按该日期重选代理并写独立输出")
+    ap.add_argument("--verify-raw", action="store_true", help="要求每个原始日收盘、涨跌幅和成交额与未复权输入一致")
+    a = ap.parse_args()
+    from datahub.rate_limit import get_pro
+    pro = get_pro()
+    if a.reselect:
+        if a.out.resolve() == (OUT / "industry_etf.pkl").resolve() or a.reselect > a.end:
+            ap.error("重选需写独立输出且选择日不晚于行情截止日")
+        mapping = select_mapping(pro, a.reselect)
+    else:
+        mapping = pickle.loads(a.mapping.read_bytes())
+    histories, result = {}, {}
+    for name, info in mapping.items():
+        code = info["code"]
+        if code not in histories:
+            histories[code] = fund_history(pro, code, "20220104", a.end)
+        quote, raw = histories[code]
+        if a.verify_raw:
+            if info["dates"] != quote["dates"]:
+                raise ValueError(f"{code} 历史报价日期与冻结原表不一致")
+            for old_key, field in (("close", "close"), ("amount", "amount"), ("pct", "pct_chg")):
+                if not np.allclose(raw[field], info[old_key], rtol=0, atol=1e-7):
+                    raise ValueError(f"{code} {field} 与冻结原表不一致")
+        if info.get("dates") and not a.verify_raw and a.out.resolve() == a.mapping.resolve():
+            if not set(info["dates"]).issubset(quote["dates"]):
+                raise ValueError(f"{code} 更新结果缺少原缓存交易日")
+        result[name] = {k: info[k] for k in ("code", "name", "avg_amt", "mapping_selected_on") if k in info}
+        result[name].update(quote)
+    if not result:
+        raise ValueError("缺少行业ETF映射")
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    write_pickle(a.out, result)
+    print(f"{len(result)} 行业，{len(histories)} 只基金；{a.out}")
     return 0
 
 

@@ -26,11 +26,11 @@ export const SIGNAL_META = {
 	upStreak: { label: "连涨", weight: 8, group: "trend", desc: "连续 3 日及以上收涨" },
 	newHigh60: { label: "创60日新高", weight: 12, group: "trend", desc: "收盘价创 60 日新高" },
 	// —— 本地 v7 策略条件（由 quant-dragon 引擎判定，非本地 K 线计算）——
-	v7Breakout: { label: "放量突破MA7", weight: 20, group: "v7", desc: "收盘上穿 MA7 且涨幅>6%、量>1.2×5日均量" },
+	v7Breakout: { label: "放量突破MA7", weight: 20, group: "v7", desc: "收盘上穿 MA7，涨幅和成交额相对前五日均额的倍数均须超过策略门槛" },
 	v7AboveMa28: { label: "站上MA28", weight: 10, group: "v7", desc: "收盘价高于 28 日均线（v7 前置条件）" },
 	v7SectorMa7: { label: "所属ETF站上MA7", weight: 12, group: "v7", desc: "个股所属行业 ETF 收盘 > MA7" },
 	v7SectorBull: { label: "所属ETF多头排列", weight: 15, group: "v7", desc: "行业 ETF MA7>MA28>MA56（牛市口径）" },
-	v7Sector5d: { label: "板块5日涨≥1%", weight: 10, group: "v7", desc: "行业 ETF 近 5 日涨幅 ≥ 1%" },
+	v7Sector5d: { label: "板块5日强度", weight: 10, group: "v7", desc: "行业代理此前五个交易日的累计涨幅达到策略下限" },
 	v7ConceptBull: { label: "概念多头排列", weight: 8, group: "v7", desc: "个股属于至少一个多头排列概念" },
 	v7Mainboard: { label: "主板非ST", weight: 0, group: "v7", desc: "60/00 开头，排除 ST/科创/创业/北交" },
 };

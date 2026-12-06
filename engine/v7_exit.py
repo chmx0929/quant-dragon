@@ -26,7 +26,7 @@
    现收到本模块，三处（回测 / exit_v7 / check_sell_v7）共用。
    ⚠ 灾难止损与「情绪 > SENT_HOLD_MAX 暂缓卖出」冲突时，**止损优先**：情绪抑制的语义是
    「强势日不因常规卖点下车」，不适用于灾难保护。回测内核已同步（`_sl_hit` 在情绪抑制之后重置）。
-2. 个股收盘 < 个股 MA7
+2. 个股收盘严格低于此前 STOCK_EXIT_MA 个交易日的平均收盘。旧 MA7 可独立开启。
 3. 个股放量下跌：跌 且 成交额 > `EXIT_DUMP_VOL_MULT` × 前 5 日均额
 4. 板块连续走弱 ≥ `EXIT_SEC_WEAK_DAYS` 个交易日（连续不在板块 MA7 之上）
 5. 板块放量下跌：板块跌 且 成交额 > `EXIT_DUMP_VOL_MULT` × 前 5 日均额
@@ -40,13 +40,16 @@
 口径约定（全部在此固定，调用方不得各自解释）
 ------------------------------------------
 · `sec_ret` 是**小数**（−4.26% = −0.0426），规则 6 内部 ×100 与百分比阈值比较；
-· 个股 MA7 必须由 `MIN_MA_VALID` 个有效收盘算出，不足则视为「不可判定」，不触发规则 2；
+· 替代均线使用此前固定交易日窗口中的有限收盘，至少一根有效；旧 MA7 单独要求 MIN_MA_VALID 根。
 · 大盘比较用 `>=`（等于 MA7 视为站上）；
 · T+1 由调用方在外层处理（本模块不判）。
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from math import isfinite
+
+import numpy as np
 
 from config import v7 as V7
 
@@ -74,6 +77,8 @@ class ExitState:
     sent_score: int | None = None      # 滞后 SENT_LAG 天的温度分
     stop_loss_pct: float = 0.0         # 灾难止损阈值（%）；0=不设。2026-12-06 补
     meta: dict = field(default_factory=dict)
+    stock_exit_ma: float | None = None
+    stock_exit_ma_period: int = V7.STOCK_EXIT_MA
 
 
 def _f(x) -> float:
@@ -84,42 +89,40 @@ def _f(x) -> float:
 
 
 def _finite(x) -> bool:
-    return x is not None and _f(x) == _f(x)
+    return isfinite(_f(x))
 
 
-def decide(st: ExitState) -> dict:
-    """返回 {"action", "rule", "reasons", "suppressed"}。
+def quote_price(quote, field="close") -> float:
+    """个股实际报价。缺行情、停牌或无有效价格时不可判断个股均线。"""
+    if not quote or quote.get("is_suspended") or quote.get("trade_status") in ("停牌", "暂停交易"):
+        return float("nan")
+    px = _f(quote.get(field))
+    return px if isfinite(px) and px > 0 else float("nan")
 
-    rule ∈ {market_break, stock_break, stock_dump, sector_weak, sector_dump,
-            sector_drop, sentiment_hold, none}
-    """
-    vol_mult = V7.EXIT_DUMP_VOL_MULT
-    weak_days = V7.EXIT_SEC_WEAK_DAYS
-    drop_pct = V7.EXIT_SEC_DROP_PCT
-    ma_valid_need = int(getattr(V7, "MIN_MA_VALID", 7))
 
-    # ---- 1) 大盘破 MA7：全清，且不受情绪抑制 ----
-    if st.market_ok is False:
-        return {"action": SELL, "rule": "market_break",
-                "reasons": [f"大盘破 MA7（上证 {st.market_close:.2f} < MA7 {st.market_ma7:.2f}）→ 全部清仓"],
-                "suppressed": []}
+def prior_stock_ma(prior_closes, period):
+    """固定交易日窗口，不含判定日，不向前补足缺失收盘。"""
+    if period <= 0 or len(prior_closes) < period:
+        return None
+    values = np.asarray(prior_closes[-period:], dtype=float)
+    valid = np.isfinite(values) & (values > 0)
+    return float(np.nanmean(np.where(valid, values, np.nan))) if valid.any() else None
 
-    # ---- 1.5) 灾难止损：不受情绪抑制（灾难保护优先于「强势日不下车」）----
-    #   ★ 2026-12-06 审计补：本模块此前无止损分支，导致 exit_v7（收盘权威）永不止损。
-    _sl = float(st.stop_loss_pct or 0.0)
-    if _sl > 0 and _finite(st.close) and _finite(st.entry) and _f(st.entry) > 0:
-        _pnl = (_f(st.close) / _f(st.entry) - 1) * 100
-        if _pnl <= -_sl:
-            return {"action": SELL, "rule": "stop_loss",
-                    "reasons": [f"灾难止损：浮亏 {_pnl:.2f}% ≤ −{_sl:.0f}%（成本 {_f(st.entry):.2f}）"],
-                    "suppressed": []}
 
+def regular_triggers(st: ExitState, *, vol_mult: float, weak_days: int, drop_pct: float,
+                     ma_valid_need: int) -> list[tuple[str, str]]:
+    """收盘与回测共用的个股、板块五条规则，按展示优先级返回命中清单。"""
     trig: list[tuple[str, str]] = []
 
-    # ---- 2) 个股破 MA7（要求 MA7 由足够的有效收盘算出）----
+    # ---- 2) 个股破均线：现行 STOCK_EXIT_MA=5（此前固定窗口的有限收盘均值）；
+    #      旧 MA7 规则保留为可独立开启的兼容分支（要求 MIN_MA_VALID 根有效收盘）。----
     if (_finite(st.close) and _finite(st.ma7) and st.ma_valid >= ma_valid_need
             and _f(st.close) < _f(st.ma7)):
         trig.append(("stock_break", f"个股收盘 {_f(st.close):.2f} < MA7 {_f(st.ma7):.2f}"))
+    if (st.stock_exit_ma_period > 0 and st.stock_exit_ma_period != 7
+            and _finite(st.close) and _finite(st.stock_exit_ma) and _f(st.close) < _f(st.stock_exit_ma)):
+        trig.append((f"stock_break_ma{st.stock_exit_ma_period}",
+                     f"个股收盘 {_f(st.close):.2f} < MA{st.stock_exit_ma_period} {_f(st.stock_exit_ma):.2f}"))
 
     # ---- 3) 个股放量下跌 ----
     if (_finite(st.pct) and _finite(st.amt) and _finite(st.vma5)
@@ -137,8 +140,46 @@ def decide(st: ExitState) -> dict:
         trig.append(("sector_drop",
                      f"板块「{st.sector}」单日跌 {_f(st.sec_ret) * 100:.2f}%（< {drop_pct}%）"))
 
+    return trig
+
+
+def decide(st: ExitState) -> dict:
+    """返回 {"action", "rule", "reasons", "suppressed"}。
+
+    rule ∈ {market_break, stock_break, stock_dump, sector_weak, sector_dump,
+            sector_drop, sentiment_hold, none}
+    """
+    vol_mult = V7.EXIT_DUMP_VOL_MULT
+    weak_days = V7.EXIT_SEC_WEAK_DAYS
+    drop_pct = V7.EXIT_SEC_DROP_PCT
+    ma_valid_need = int(getattr(V7, "MIN_MA_VALID", 7))
+
+    trig = regular_triggers(st, vol_mult=vol_mult, weak_days=weak_days, drop_pct=drop_pct,
+                            ma_valid_need=ma_valid_need)
+    disabled = {rule.strip() for rule in V7.DISABLE_SELL_RULES.split(",")}
+    # ★ 2026-12-07 审查（B1）：若把 STOCK_EXIT_MA 改回 7（回退用 MA7），而 config 仍禁用
+    #   `stock_break`，则**没有任何个股均线卖点**（替代规则只在 period != 7 时生成）。
+    #   这里显式恢复，避免「参数回退 = 静默删掉一条核心卖点」。回测内核已同步。
+    if int(getattr(V7, "STOCK_EXIT_MA", 7)) == 7 and "stock_break" in disabled:
+        disabled.discard("stock_break")
+    trig = [(rule, reason) for rule, reason in trig if rule not in disabled]
+    sl = float(st.stop_loss_pct or 0.0)
+    stop = (sl > 0 and _finite(st.close) and _finite(st.entry) and _f(st.entry) > 0
+            and _f(st.close) <= _f(st.entry) * (1 - sl / 100))
+    ordinary = [rule for rule, _ in trig]
+    if st.market_ok is False and "market_break" not in disabled:
+        rules = ["market_break"] + (["stop_loss"] if stop else []) + ordinary
+        return {"action": SELL, "rule": "market_break", "exit_rules": rules,
+                "reasons": [f"大盘破 MA7（上证 {st.market_close:.2f} < MA7 {st.market_ma7:.2f}）→ 全部清仓"],
+                "suppressed": []}
+    if stop:
+        pnl = (_f(st.close) / _f(st.entry) - 1) * 100
+        return {"action": SELL, "rule": "stop_loss", "exit_rules": ["stop_loss"] + ordinary,
+                "reasons": [f"灾难止损：浮亏 {pnl:.2f}% ≤ −{sl:.0f}%（成本 {_f(st.entry):.2f}）"],
+                "suppressed": []}
+
     if not trig:
-        return {"action": HOLD, "rule": "none", "reasons": [], "suppressed": []}
+        return {"action": HOLD, "rule": "none", "exit_rules": [], "reasons": [], "suppressed": []}
 
     # ---- 7) 情绪抑制：只抑制个股/板块，不抑制大盘（上面已 short-circuit）----
     #   `market_ok is True` 是刻意的：只有「大盘明确站上」才允许用「强势日不下车」豁免；
@@ -148,10 +189,10 @@ def decide(st: ExitState) -> dict:
     if (st.market_ok is True and hold_max >= 0 and st.sent_score is not None
             and int(st.sent_score) > int(hold_max)):
         suppressed = [msg for _, msg in trig]
-        return {"action": HOLD, "rule": "sentiment_hold",
+        return {"action": HOLD, "rule": "sentiment_hold", "exit_rules": [],
                 "reasons": [f"情绪温度分 {st.sent_score} > {hold_max}"
                             f"（lag={V7.SENT_LAG}）⇒ **暂缓卖出**（强势日不因卖点下车）",
                             "本次本会触发（明日再看）：" + "；".join(suppressed)],
                 "suppressed": suppressed}
 
-    return {"action": SELL, "rule": trig[0][0], "reasons": [m for _, m in trig], "suppressed": []}
+    return {"action": SELL, "rule": trig[0][0], "exit_rules": [rule for rule, _ in trig], "reasons": [m for _, m in trig], "suppressed": []}

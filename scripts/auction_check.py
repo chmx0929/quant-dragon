@@ -1,36 +1,84 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""9:25 竞价确认（**仅信息展示**：默认 AUCTION_FILTER=0 不拦截；开启后作为买入前最后一道门）。
+"""09:25 竞价与买入资格复核。
 
-★ 2026-12-05（D1）：这条规则**过去只存在于本脚本**（阈值写死 `TH = 0.5`），
-回测内核完全不知道 ⇒ 研究口径（"不看竞价直接开盘买"）与实盘口径（"竞价走强就放弃"）
-静默分叉。现在：
-  · 阈值唯一源 = `config/v7.py::AUCTION_MAX_GAIN_PCT`（`AUCTION_FILTER=0` 时本脚本直接放行）；
-  · 回测 `topdown_v9.py --auction-max-gain` 执行**同一条规则**，用买入日竞价 K 按 PIT 判定；
-  · `pick_v7` 产物带 `auction_max_gain` 字段，推送与看板印的是同一个数。
-
-原结论依据（2026-12-03，**事后剔除口径**，不可直接当规则收益）：
-买入日竞价期内「竞价收盘/竞价开盘−1」越大，该笔越差；剔除竞价涨超 0.5% 的 14 笔后
-累计 +770.5% → +1017.9%（阈值 0.3/0.8 同样改善）。⚠ 那是「事后删掉几笔」的测算，
-不改持仓路径、不允许空仓期换票；接进内核后「买入前拦截 + 等待下一个信号」的真实
-数字见 `docs/V7_STRATEGY.md` 的 2026-12-05 记录。
-
-用法：
-  python scripts/auction_check.py             # 查今日竞价 + 给出买/不买
-  python scripts/auction_check.py --code 002947.SZ
+默认按上一交易日已归档的账户计划输出新仓、条件换仓或观察。
+指定 --code 只查看行情。集合竞价涨幅门由 config.AUCTION_FILTER 控制。
 输出：reports/auction_check.json
 """
 from __future__ import annotations
 import argparse, json, sys
 from datetime import datetime
+from decimal import Decimal
+from math import isfinite
 from pathlib import Path
 
 ROOT = Path(r"E:/quant-dragon")
 sys.path.insert(0, str(ROOT))
 OUT = ROOT / "reports" / "auction_check.json"
 from config import v7 as V7  # noqa: E402  阈值单一源
+from engine.v7_execution import high_open_cutoff
+from engine.v7_universe import eligible, load_master
+from engine.v7_limits import halted_at
 TH = float(V7.AUCTION_MAX_GAIN_PCT)      # 竞价内涨幅上限（%），与回测同一常量
 FILTER_ON = bool(int(getattr(V7, "AUCTION_FILTER", 1)))
+
+
+def opening_checks(pro, code, day, signal_day):
+    cal = pro.trade_cal(exchange="SSE", start_date=day, end_date=day)
+    if cal.empty or not int(cal.iloc[0]["is_open"]):
+        return "skip", "当日非交易日"
+    if signal_day is not None and str(cal.iloc[0]["pretrade_date"]) != signal_day:
+        return "skip", "信号日期不对应上一交易日"
+    if not eligible(load_master(day), code, day):
+        return "skip", "买入日主板、上市或风险资格不符"
+    halts = pro.suspend_d(ts_code=code, trade_date=day, suspend_type="S",
+                          fields="ts_code,trade_date,suspend_type,suspend_timing")
+    if halts is None:
+        return "pending", "买入日停牌状态未就绪"
+    if not halts.empty:
+        if set(halts["trade_date"].astype(str)) != {day} or set(halts["ts_code"]) != {code}:
+            return "pending", "停牌记录日期或证券不匹配"
+        if halted_at(halts[halts["suspend_type"] == "S"]["suspend_timing"].fillna("").tolist(), "09:30"):
+            return "skip", "买入日开盘停牌"
+    # stock_st 当日上午 09:20 更新；空返回不能作为全市场无人被 ST 的证据。
+    frame = pro.stock_st(trade_date=day, fields="trade_date,ts_code")
+    if frame is None or frame.empty or set(frame["trade_date"].astype(str)) != {day} or len(frame) >= 1000:
+        return "pending", "买入日风险警示名单不完整"
+    if code in set(frame["ts_code"]):
+        return "skip", "买入日风险警示名单命中"
+    return "", ""
+
+
+def archived_candidate(day, now):
+    """读取盘前可见的最新生产快照；旧快照和单独选股产物只能用于行情观察。"""
+    cutoff = min(now, now.replace(hour=9, minute=25, second=0, microsecond=0))
+    directory = ROOT / "data/live/v7"
+    latest = None
+    last_time = None
+    for path in sorted(directory.glob(f"pick_{day}_*.json")):
+        row = json.loads(path.read_text(encoding="utf-8"))
+        if row.get("system") != "v7" or row.get("date") != day:
+            continue
+        stamp = datetime.fromisoformat(row["generated_at"])
+        if stamp <= cutoff and (last_time is None or stamp >= last_time):
+            latest, last_time = row, stamp
+    if latest is not None:
+        picks = latest.get("candidates") or []
+        first = picks[0]["code"] if picks else ""
+        plan = (latest.get("context") or {}).get("entry_plan") or {}
+        mode = plan.get("mode")
+        if first and plan.get("buy_code") == first and mode in ("buy", "rotate"):
+            if mode != "rotate" or plan.get("sell_codes"):
+                return first, mode, plan.get("sell_codes", [])
+        return first, "quote_only", []
+    raw = ROOT / "reports/pick_v7.json"
+    if raw.exists():
+        row = json.loads(raw.read_text(encoding="utf-8"))
+        picks = row.get("candidates") or []
+        if row.get("date") == day and picks:
+            return picks[0]["code"], "quote_only", []
+    return "", "quote_only", []
 
 
 def main() -> int:
@@ -39,39 +87,76 @@ def main() -> int:
     ap.add_argument("--threshold", type=float, default=TH,
                     help=f"竞价内涨幅上限（%%），默认取 config.AUCTION_MAX_GAIN_PCT={TH:g}")
     a = ap.parse_args()
-    code = a.code
-    if not code:
-        p = ROOT / "reports" / "pick_v7.json"
-        if p.exists():
-            try:
-                d = json.loads(p.read_text(encoding="utf-8"))
-                cands = d.get("candidates") or []
-                code = (cands[0] or {}).get("code", "") if cands else ""
-            except Exception as exc:  # noqa: BLE001
-                print(f"[warn] 读 pick_v7 失败：{exc}", file=sys.stderr)
-    if not code:
-        print("今日无候选，无需竞价确认")
-        OUT.write_text(json.dumps({"date": datetime.now().strftime("%Y%m%d"), "code": None,
-                                   "verdict": "no_candidate"}, ensure_ascii=False), encoding="utf-8")
-        return 0
     from scripts.backtest_ab_tx import _pro
-    pro = _pro()
-    d = datetime.now().strftime("%Y%m%d")
-    df = pro.stk_auction_o(trade_date=d, ts_code=code)
-    if df is None or not len(df):
-        print(f"{code} 今日竞价数据未就绪（{d}）")
-        return 2
+    now = datetime.now()
+    d = now.strftime("%Y%m%d")
+    code, mode, sell_codes = a.code, "quote_only", []
+    try:
+        pro = _pro()
+        cal = pro.trade_cal(exchange="SSE", start_date=d, end_date=d)
+        if cal.empty or not int(cal.iloc[0]["is_open"]):
+            status, reason = "skip", "当日非交易日"
+        else:
+            signal_day = str(cal.iloc[0]["pretrade_date"])
+            if not code:
+                code, mode, sell_codes = archived_candidate(signal_day, now)
+            if not "09:25" <= now.strftime("%H:%M") < "09:30":
+                mode = "quote_only"
+            if code:
+                status, reason = opening_checks(pro, code, d, signal_day)
+            else:
+                status, reason = "no_candidate", "上一交易日没有可核对的候选"
+        if not status:
+            df = pro.stk_auction_o(trade_date=d, ts_code=code)
+            limits = pro.stk_limit(trade_date=d, ts_code=code, fields="trade_date,pre_close,up_limit")
+            if (df is None or df.empty or limits is None or limits.empty
+                    or str(df.iloc[0].get("trade_date")) != d
+                    or str(limits.iloc[0].get("trade_date")) != d):
+                status, reason = "pending", "开盘竞价或当日除权参考价未就绪"
+    except Exception as exc:
+        status, reason = "pending", f"开盘资格查询失败（{type(exc).__name__}）"
+    if status:
+        OUT.write_text(json.dumps({"date": d, "code": code, "verdict": status, "reason": reason},
+                                  ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"{code} {reason}")
+        return 2 if status == "pending" else 0
     r = df.iloc[0]
     o, c = float(r["open"]), float(r["close"])
     auc = (c / o - 1) * 100 if o > 0 else 0.0
     # config.AUCTION_FILTER=0 ⇒ 闸门关闭（仍打印竞价涨幅，避免"看不见发生了什么"）
-    verdict = ("buy" if (not FILTER_ON or auc <= a.threshold) else "skip")
-    res = {"date": d, "code": code, "auctionOpen": o, "auctionClose": c,
+    prev = float(limits.iloc[0]["pre_close"])
+    upper = float(limits.iloc[0]["up_limit"])
+    if not (all(isfinite(v) and v > 0 for v in (upper, prev, c)) and
+            (not FILTER_ON or (isfinite(o) and o > 0))):
+        OUT.write_text(json.dumps({"date": d, "code": code, "verdict": "pending",
+                                   "reason": "竞价或除权参考价无效"}, ensure_ascii=False), encoding="utf-8")
+        return 2
+    # 除权日使用买入日官方参考价。整分报价恰等于门槛时也要放弃。
+    cutoff = high_open_cutoff(prev, V7.ABORT_OPEN_GAP_PCT)
+    high_open = Decimal(str(c)) >= cutoff
+    locked = c >= upper
+    verdict = "skip" if high_open or locked or (FILTER_ON and auc > a.threshold) else "buy"
+    if mode == "quote_only":
+        verdict = "quote_only"
+    elif verdict == "buy" and mode == "rotate":
+        verdict = "conditional"
+    res = {"date": d, "code": code, "plan_mode": mode, "sell_codes": sell_codes,
+           "auctionOpen": o, "auctionClose": c,
            "auctionRet": round(auc, 3), "threshold": a.threshold,
-           "filter_on": FILTER_ON, "verdict": verdict}
+           "filter_on": FILTER_ON, "open_gap_pct": round((c / prev - 1) * 100, 3),
+           "reference_price": prev, "abort_open_above": float(cutoff),
+           "high_open": high_open, "at_upper_limit": locked, "verdict": verdict}
     OUT.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{code} 竞价：开 {o:.2f} → 收 {c:.2f}（{auc:+.2f}%）")
-    if not FILTER_ON:
+    if verdict == "quote_only":
+        print("仅展示竞价行情。可执行提示仅适用于盘前确认窗口内已核对的账户计划。")
+    elif verdict == "conditional":
+        print(f"条件换仓：{', '.join(sell_codes)} 同一开盘实际卖出释放资金后，方可按计划换入。")
+    elif locked:
+        print(f"结论：开盘达到当日涨停价 {upper:.2f} 元，今日放弃买入")
+    elif high_open:
+        print(f"结论：高开达到 {V7.ABORT_OPEN_GAP_PCT:g}% 放弃线，今日放弃买入")
+    elif not FILTER_ON:
         print(f"结论：竞价闸门已关闭（config.AUCTION_FILTER=0）→ **按计划开盘买入**；"
               f"仅记录竞价涨幅 {auc:+.2f}%")
     elif verdict == "buy":

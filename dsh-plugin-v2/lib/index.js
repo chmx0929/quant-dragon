@@ -9,6 +9,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { fetchText, fetchJson, decodeGbk, fetchJsonAcrossHosts, feedError, errorDetail, userMessage } from "./fetch-utils.js";
 import { fetchEmRankPage, fetchEmDailyKline, fetchEmSectorPage, fetchBoardConstituents, fetchEmLimitPools, fetchEmFflowKline, fetchEmLonghu, fetchEmSentimentDetail, fetchEmBreadth, fetchEmF10Main, parseDateOnly } from "./emrank.js";
 import { runScreener, screenerProgress, screenerMeta } from "./screener.js";
@@ -21,12 +22,12 @@ import quantBackend from "./quant-backend.js";
 const V7_ROOT = process.env.QUANT_DRAGON_ROOT || "E:/quant-dragon";
 const V7_PY = process.env.QUANT_DRAGON_PY || "E:/anaconda3/python.exe";
 const V7_SIGNAL_MAP = {
-	v7Breakout: { pct_min: 6, vol_ratio_min: 1.2 },
+	v7Breakout: { use_breakout_default: true },
 	v7AboveMa28: { require_ma28: true },
 	v7SectorBattle: {},
 	v7SectorMa7: { require_sector_ma7: true },
 	v7SectorBull: { require_sector_bull: true },
-	v7Sector5d: { sector_gate_pct: 1 },
+	v7Sector5d: { use_sector_default: true },
 	v7ConceptBull: { require_concept: true },
 	v7Mainboard: { mainboard_only: true },
 };
@@ -42,25 +43,25 @@ async function runLocalV7(body) {
 		const extra = V7_SIGNAL_MAP[sig];
 		if (extra) Object.assign(map, extra);
 	}
-		for (const [k, v] of Object.entries(map)) {
+	for (const [k, v] of Object.entries(map)) {
 		if (v !== void 0 && v !== null && v !== "") params[k] = v;
 	}
 	const dir = join(V7_ROOT, "artifacts");
 	mkdirSync(dir, { recursive: true });
-	const stamp = Date.now();
+	const stamp = randomUUID();
 	const inPath = join(dir, "v7_screen_in_" + stamp + ".json");
 	const outPath = join(dir, "v7_screen_out_" + stamp + ".json");
 	writeFileSync(inPath, JSON.stringify(params));
-	await new Promise((resolve, reject) => {
-		const child = spawn(V7_PY, [join(V7_ROOT, "scripts", "screen_v7.py"), "--input", inPath, "--output", outPath], { cwd: V7_ROOT, windowsHide: true });
-		let err = "";
-		child.stderr.on("data", (d) => { err += String(d); });
-		child.on("error", reject);
-		child.on("close", (code) => code === 0 ? resolve() : reject(new Error((err || "").slice(-400) || "screen_v7 exit " + code)));
-	});
 	try {
+		await new Promise((resolve, reject) => {
+			const child = spawn(V7_PY, [join(V7_ROOT, "scripts", "screen_v7.py"), "--input", inPath, "--output", outPath], { cwd: V7_ROOT, windowsHide: true });
+			let err = "";
+			child.stderr.on("data", (d) => { err += String(d); });
+			child.on("error", reject);
+			child.on("close", (code) => code === 0 || (code === 2 && existsSync(outPath)) ? resolve() : reject(new Error(err.slice(-400) || "screen_v7 exit " + code)));
+		});
 		const out = JSON.parse(readFileSync(outPath, "utf8"));
-		try { unlinkSync(inPath); unlinkSync(outPath); } catch {}
+		if (!out.ok) return { ...out, engine: "v7-local" };
 		// 同时给出 LeekBox 面板期待的 rows 形状，旧 UI 无需改动即可渲染
 		const rows = (out.picks || []).map((x) => ({
 			code: String(x.ts_code || "").split(".")[0],
@@ -83,6 +84,10 @@ async function runLocalV7(body) {
 		};
 	} catch (error) {
 		return { ok: false, engine: "v7-local", error: String((error && error.message) || error) };
+	} finally {
+		for (const path of [inPath, outPath]) {
+			if (existsSync(path)) unlinkSync(path);
+		}
 	}
 }
 
@@ -2219,23 +2224,29 @@ function makeRoutes(ctx, deps) {
 			handler: async (req, res) => {
 				if (!guard(req, res, "POST")) return;
 				try {
-					const statusPath = join(QUANT_ROOT, "data", "plugin", "quantbox_refresh_status.json");
-					let old = null;
-					try { if (existsSync(statusPath)) old = JSON.parse(readFileSync(statusPath, "utf8")); } catch {}
-					if (old && old.state === "running") {
-						writeJson(res, 202, { ok: true, already_running: true,
-							status: ROUTES.quantSchemesRefreshStatus });
-						return;
-					}
-					try { if (existsSync(statusPath)) unlinkSync(statusPath); } catch {}
 					const script = join(QUANT_ROOT, "scripts", "quantbox_refresh.py");
-					const child = spawn(process.env.QUANT_DRAGON_PYTHON || "E:/anaconda3/python.exe", [script], {
-						cwd: QUANT_ROOT, windowsHide: true, detached: true, stdio: "ignore",
+					const child = spawn(process.env.QUANT_DRAGON_PYTHON || "E:/anaconda3/python.exe", [script, "--ack-start"], {
+						cwd: QUANT_ROOT, windowsHide: true, detached: true, stdio: ["ignore", "pipe", "ignore"],
 					});
-					child.on("error", () => {});
-					child.unref();
-					writeJson(res, 202, { ok: true, started: true,
-						status: ROUTES.quantSchemesRefreshStatus });
+					try {
+						// The worker selects the snapshot engine and reports whether it owns the shared lock.
+						const line = await new Promise((resolve, reject) => {
+							let receipt = "";
+							child.once("error", reject);
+							child.stdout.on("data", chunk => {
+								receipt += chunk.toString("utf8");
+								if (receipt.includes("\n")) resolve(receipt.split("\n", 1)[0]);
+							});
+							child.stdout.once("error", reject);
+							child.stdout.once("end", () => reject(new Error("刷新进程启动失败，请查看刷新状态")));
+						});
+						const receipt = JSON.parse(line);
+						if (!receipt.started && !receipt.already_running) throw new Error(receipt.error || "刷新进程启动失败");
+						writeJson(res, 202, { ok: true, ...receipt, status: ROUTES.quantSchemesRefreshStatus });
+					} finally {
+						child.stdout.destroy();
+						child.unref();
+					}
 				} catch (error) {
 					fail(res, error);
 				}
@@ -2263,7 +2274,7 @@ function makeRoutes(ctx, deps) {
 				try {
 					const path = join(QUANT_ROOT, "data", "plugin", "quantbox_schemes.json");
 					if (!existsSync(path)) {
-						writeJson(res, 404, { error: "未生成五方案快照：先跑 python scripts/export_quantbox_schemes.py" });
+						writeJson(res, 404, { error: "未生成 V7 策略说明，请运行 python scripts/export_panel_v7.py" });
 						return;
 					}
 					writeJson(res, 200, JSON.parse(readFileSync(path, "utf8")));

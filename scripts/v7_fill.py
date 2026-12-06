@@ -38,11 +38,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import os
+
+from filelock import FileLock
 import sys
 from datetime import datetime
 from pathlib import Path
 
-ROOT = Path(r"E:/quant-dragon")
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from scripts.v7_reconcile import replay_fills, write_json_atomic  # noqa: E402
 FILLS = ROOT / "data" / "live" / "v7_fills.jsonl"
 POS = ROOT / "data" / "live" / "v7_positions.json"
 
@@ -63,87 +69,66 @@ def _read(path: Path) -> list[dict]:
 
 
 def _round_trips(rows: list[dict]) -> list[dict]:
-    """按 FIFO 把 sell 与买入配对。MAX_POS=1 时等价于逐笔配对；多仓也正确。"""
-    open_lots: dict[str, list[dict]] = {}
-    trips: list[dict] = []
-    for r in sorted(rows, key=lambda x: (x.get("date") or "", x.get("ts") or "")):
-        c = r.get("code") or ""
-        if (r.get("side") or "").lower() == "buy":
-            open_lots.setdefault(c, []).append(r)
-            continue
-        if (r.get("side") or "").lower() != "sell":
-            continue
-        lots = open_lots.get(c) or []
-        if not lots:
-            trips.append({"code": c, "name": r.get("name"), "entry_date": "无对应买入",
-                          "exit_date": r.get("date"), "entry": None, "exit": r.get("price"),
-                          "ret_pct": None, "reason": r.get("reason"), "note": "裸卖（缺买入记录）"})
-            continue
-        b = lots.pop(0)
-        try:
-            ret = (float(r["price"]) / float(b["price"]) - 1) * 100
-        except (TypeError, ValueError, ZeroDivisionError):
-            ret = None
-        trips.append({"code": c, "name": b.get("name") or r.get("name"),
-                      "entry_date": b.get("date"), "exit_date": r.get("date"),
-                      "entry": b.get("price"), "exit": r.get("price"),
-                      "shares": r.get("shares") or b.get("shares"),
-                      "ret_pct": ret, "reason": r.get("reason"), "note": r.get("note") or ""})
-    return trips
+    _, closed, errors = replay_fills(rows)
+    if errors:
+        raise ValueError(errors[0]["detail"])
+    return closed
 
 
-def _sync_position(rec: dict) -> str:
-    """买卖成交后同步 `data/live/v7_positions.json`，让「台账」与「持仓」同源。
-
-    背景：2026-12-04 之前持仓文件全靠手工维护，12-01 买过恒铭达但文件是空的，
-    导致 12-04 的卖点判定没有对象可判。这里把「记一笔成交」和「改持仓」绑成一件事。
-    """
-    data = {}
-    if POS.exists():
-        try:
-            data = json.loads(POS.read_text(encoding="utf-8")) or {}
-        except Exception:  # noqa: BLE001
-            data = {}
-    pos = data.get("positions") or []
-    code = rec["code"]
-    if rec["side"] == "buy":
-        if any(p.get("code") == code for p in pos):
-            return f"持仓已存在 {code}（未重复添加）"
-        pos.append({"code": code, "name": rec.get("name") or "", "sector": "",
-                    "entry": rec["price"], "entry_date": rec["date"],
-                    "shares": rec["shares"]})
-        act = f"持仓 +{code}"
-    else:
-        before = len(pos)
-        pos = [p for p in pos if p.get("code") != code]
-        act = (f"持仓 -{code}" if len(pos) < before
-               else f"持仓里没有 {code}（只记了流水）")
-    data["positions"] = pos
+def _sync_position(positions: list[dict], affected_code: str) -> None:
+    # 未记入流水的其他人工持仓保持原状，由 reconcile 单独提示差异。
+    data = json.loads(POS.read_text(encoding="utf-8")) if POS.exists() else {}
+    existing = data.get("positions") or []
+    sector = next((p.get("sector") for p in existing if p["code"] == affected_code), "") or ""
+    data["positions"] = [p for p in existing if p["code"] != affected_code] + [
+        {**p, "sector": sector} for p in positions if p["code"] == affected_code]
     data["updated_at"] = datetime.now().isoformat(timespec="seconds")
-    POS.parent.mkdir(parents=True, exist_ok=True)
-    POS.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    return act
+    write_json_atomic(POS, data)
 
 
 def cmd_add(a) -> int:
-    if a.side not in ("buy", "sell"):
-        print("[fills] side 必须是 buy 或 sell", file=sys.stderr)
+    if a.side not in ("buy", "sell") or a.shares <= 0 or not math.isfinite(a.price) or a.price <= 0:
+        print("[fills] 成交方向、价格或股数无效", file=sys.stderr)
         return 2
-    if a.price <= 0:
-        print("[fills] price 必须 > 0", file=sys.stderr)
+    try:
+        if datetime.strptime(a.date, "%Y%m%d").strftime("%Y%m%d") != a.date:
+            raise ValueError
+    except ValueError:
+        print("[fills] 成交日期需为 YYYYMMDD", file=sys.stderr)
         return 2
-    rec = {"ts": datetime.now().isoformat(timespec="seconds"),
-           "side": a.side, "date": a.date, "code": a.code, "name": a.name or "",
+    rec = {"ts": datetime.now().isoformat(timespec="microseconds"), "side": a.side,
+           "date": a.date, "code": a.code, "name": a.name or "",
            "price": round(float(a.price), 3), "shares": int(a.shares),
            "amount": round(float(a.price) * int(a.shares), 2),
            "reason": a.reason or "", "note": a.note or ""}
+    fill_id = getattr(a, "fill_id", None)
+    if fill_id:
+        rec["fill_id"] = fill_id
     FILLS.parent.mkdir(parents=True, exist_ok=True)
-    with FILLS.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-    msg = f"[fills] + {a.side} {a.code} {a.name or ''} {a.date} @{rec['price']} × {rec['shares']}"
-    if not a.no_sync:
-        msg += "｜" + _sync_position(rec)
-    print(msg + f" → {FILLS.relative_to(ROOT)}")
+    with FileLock(str(FILLS) + ".lock", timeout=15):
+        rows = _read(FILLS)
+        duplicate = next((r for r in rows if fill_id and r.get("fill_id") == fill_id), None)
+        if duplicate and any(duplicate[k] != rec[k] for k in ("side", "code", "date", "shares", "price")):
+            print("[fills] 同一成交编号的成交要素不一致", file=sys.stderr)
+            return 2
+        positions, _, errors = replay_fills(rows if duplicate else [*rows, rec])
+        if errors:
+            print(errors[0]["detail"], file=sys.stderr)
+            return 2
+        if not a.no_sync and not duplicate and POS.exists():
+            file_pos = json.loads(POS.read_text(encoding="utf-8")).get("positions") or []
+            previously_open = {lot["code"] for lot in replay_fills(rows)[0]}
+            if any(p["code"] == a.code for p in file_pos) and a.code not in previously_open:
+                print("[fills] 该股已有人工持仓且缺少历史流水。请先补录历史成交（--no-sync），再对账。", file=sys.stderr)
+                return 2
+        if not duplicate:
+            with FILLS.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                f.flush()
+                os.fsync(f.fileno())
+        if not a.no_sync:
+            _sync_position(positions, a.code)
+    print(f"[fills] {a.date} {a.side} {a.code} @{rec['price']} × {rec['shares']}")
     return 0
 
 
@@ -159,13 +144,12 @@ def cmd_list(a) -> int:
           f"{'买价':>8}{'卖价':>8}{'收益%':>8}{'净收益%':>9}  卖出原因")
     net_sum = 1.0
     for t in closed:
-        net = t["ret_pct"] - cost * 100
+        net = ((1 + t["ret_pct"] / 100) * (1 - cost) - 1) * 100
         net_sum *= (1 + net / 100)
         print(f"{t['entry_date']:<10}{t['exit_date']:<10}{t['code']:<12}{(t['name'] or ''):<10}"
               f"{float(t['entry']):>8.2f}{float(t['exit']):>8.2f}{t['ret_pct']:>+8.2f}{net:>+9.2f}  "
               f"{(t['reason'] or '')[:40]}")
     rets = [t["ret_pct"] for t in closed]
-    nets = [r - cost * 100 for r in rets]
     n = len(closed)
     print()
     print(f"回合 {n} 笔｜胜率 {sum(1 for r in rets if r > 0) / n * 100:.1f}%"
@@ -191,6 +175,7 @@ def main() -> int:
     a1.add_argument("--shares", type=int, required=True)
     a1.add_argument("--reason", default="", help="卖出触发原因（抄 exit_v7 的输出）")
     a1.add_argument("--note", default="")
+    a1.add_argument("--fill-id", default="", help="券商成交编号，用于重复提交去重")
     a1.add_argument("--no-sync", action="store_true",
                     help="只记流水，不改 v7_positions.json")
     a1.set_defaults(fn=cmd_add)

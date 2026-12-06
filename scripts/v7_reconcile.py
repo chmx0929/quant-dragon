@@ -45,6 +45,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import tempfile
+from filelock import FileLock
 import sys
 from collections import defaultdict
 from datetime import datetime
@@ -59,6 +62,17 @@ PAPER = ROOT / "data" / "live" / "paper_v7.json"
 OUT = ROOT / "reports" / "v7_reconcile.json"
 IND = ROOT / "research" / "selection_lab" / "industry_map.pkl"
 CACHE_GLOB = "marketx_20220104_*.pkl"
+
+
+def write_json_atomic(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as f:
+        tmp = Path(f.name)
+    try:
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def _read_fills(path: Path) -> list[dict]:
@@ -86,41 +100,67 @@ def _read_positions(path: Path) -> list[dict] | None:
     return list(d.get("positions") or [])
 
 
-def derive_positions(rows: list[dict]) -> list[dict]:
-    """FIFO 配对，返回**未平仓**批次。同一代码多批次时逐批保留（不只保留一只）。"""
-    open_lots: dict[str, list[dict]] = defaultdict(list)
-    for r in sorted(rows, key=lambda x: (str(x.get("date") or ""), str(x.get("ts") or ""))):
-        c = str(r.get("code") or "")
-        side = str(r.get("side") or "").lower()
-        if not c:
+def replay_fills(rows: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
+    """按成交日期和流水顺序回放。卖出仅消耗上一交易日及更早的 FIFO 批次。"""
+    lots = defaultdict(list)
+    cycles, closed, errors = {}, [], []
+    ordered = sorted(rows, key=lambda r: (str(r.get("date") or ""), str(r.get("ts") or ""))
+                     if isinstance(r, dict) else ("", ""))
+    for r in ordered:
+        try:
+            code, date = str(r["code"]), str(r["date"])
+            qty, price = int(r["shares"]), float(r["price"])
+            if not code or not r.get("side") or float(r["shares"]) != qty:
+                raise ValueError
+            if datetime.strptime(date, "%Y%m%d").strftime("%Y%m%d") != date:
+                raise ValueError
+        except (KeyError, TypeError, ValueError, OverflowError):
+            errors.append({"kind": "invalid_fill", "detail": "成交记录的证券、日期、方向、股数或价格无效"})
             continue
-        if side == "buy":
-            open_lots[c].append({"code": c, "name": r.get("name") or "",
-                                 "entry": r.get("price"), "entry_date": str(r.get("date") or ""),
-                                 "shares": r.get("shares")})
-        elif side == "sell":
-            lots = open_lots.get(c) or []
-            try:
-                sold = float(r.get("shares") or 0)
-            except (TypeError, ValueError):
-                sold = 0.0
-            while sold > 0 and lots:
-                lot = lots[0]
-                try:
-                    have = float(lot.get("shares") or 0)
-                except (TypeError, ValueError):
-                    have = 0.0
-                if have <= 0:
-                    lots.pop(0)
-                    continue
-                if sold >= have:
-                    sold -= have
-                    lots.pop(0)
-                else:
-                    lot["shares"] = have - sold
-                    sold = 0.0
-    out = [lot for lots in open_lots.values() for lot in lots if float(lot.get("shares") or 0) > 0]
-    return sorted(out, key=lambda x: (x["code"], str(x.get("entry_date") or "")))
+        if qty <= 0 or not (0 < price < float("inf")):
+            errors.append({"kind": "invalid_fill", "code": code, "detail": f"{date} 成交数量或价格无效"})
+            continue
+        if r["side"] == "buy":
+            lots[code].append({"entry_date": date, "entry": price, "shares": qty})
+            cycle = cycles.setdefault(code, {"code": code, "name": r.get("name") or "",
+                                             "entry_date": date, "shares": 0, "cost": 0., "proceeds": 0.})
+            cycle["shares"] += qty
+            cycle["cost"] += qty * price
+            continue
+        available = sum(lot["shares"] for lot in lots[code] if lot["entry_date"] < date)
+        if r["side"] != "sell" or qty > available:
+            errors.append({"kind": "invalid_fill", "code": code,
+                           "detail": f"{date} 申报卖出 {qty} 股，流水中 T+1 可卖 {available} 股"})
+            continue
+        remain = qty
+        while remain:
+            lot = lots[code][0]
+            take = min(remain, lot["shares"])
+            lot["shares"] -= take
+            remain -= take
+            if not lot["shares"]:
+                lots[code].pop(0)
+        cycle = cycles[code]
+        cycle["proceeds"] += qty * price
+        if not lots[code]:
+            avg_in = cycle["cost"] / cycle["shares"]
+            avg_out = cycle["proceeds"] / cycle["shares"]
+            closed.append({**cycle, "exit_date": date, "entry": avg_in, "exit": avg_out,
+                           "reason": r.get("reason"), "note": r.get("note") or "",
+                           "ret_pct": (avg_out / avg_in - 1) * 100})
+            del cycles[code]
+    positions = []
+    for code in sorted(cycles):
+        remaining = lots[code]
+        qty = sum(lot["shares"] for lot in remaining)
+        positions.append({"code": code, "name": cycles[code]["name"],
+                          "entry_date": remaining[0]["entry_date"], "shares": qty,
+                          "entry": sum(lot["shares"] * lot["entry"] for lot in remaining) / qty})
+    return positions, closed, errors
+
+
+def derive_positions(rows: list[dict]) -> list[dict]:
+    return replay_fills(rows)[0]
 
 
 def _sectors() -> dict[str, str]:
@@ -162,7 +202,7 @@ def signal_gaps(days: list[str], fills: list[dict]) -> list[dict]:
     gaps = []
     for r in recs:
         cands = r.get("candidates") or []
-        if not cands or r.get("sent_blocked"):
+        if not cands or r.get("sent_blocked") or (r.get("entry_plan") or {}).get("mode") in ("full", "unverified"):
             continue
         d0 = str(r.get("date") or "")
         i = idx.get(d0)
@@ -201,12 +241,12 @@ def _rel(p: Path) -> str:
 def reconcile(fills_path: Path, pos_path: Path, check_signals: bool = False) -> dict:
     rows = _read_fills(fills_path)
     file_pos = _read_positions(pos_path)
-    derived = derive_positions(rows)
+    derived, _, ledger_errors = replay_fills(rows)
     sec = _sectors()
     for lot in derived:
         lot["sector"] = sec.get(lot["code"], "")
 
-    diffs = []
+    diffs = list(ledger_errors)
     if file_pos is None:
         if derived:
             diffs.append({"kind": "file_missing", "detail": "持仓文件不存在，但流水里有未平仓批次"})
@@ -220,6 +260,9 @@ def reconcile(fills_path: Path, pos_path: Path, check_signals: bool = False) -> 
                           "detail": f"流水显示持有（{lot.get('entry_date')} @{lot.get('entry')}），"
                                     f"持仓文件里没有 ⇒ 卖出层不会判定它"})
             continue
+        if not _cmp(p.get("shares"), lot.get("shares")):
+            diffs.append({"kind": "shares", "code": c,
+                          "detail": f"股数不一致：文件 {p.get('shares')} vs 流水 {lot.get('shares')}"})
         if not _cmp(p.get("entry"), lot.get("entry")):
             diffs.append({"kind": "entry_price", "code": c,
                           "detail": f"成本不一致：文件 {p.get('entry')} vs 流水 {lot.get('entry')}"})
@@ -266,19 +309,28 @@ def main() -> int:
     ap.add_argument("--out", default=str(OUT))
     a = ap.parse_args()
 
+    if a.fix:
+        Path(a.fills).parent.mkdir(parents=True, exist_ok=True)
+        with FileLock(str(a.fills) + ".lock", timeout=15):
+            return _run_cli(a)
+    return _run_cli(a)
+
+
+def _run_cli(a) -> int:
     res = reconcile(Path(a.fills), Path(a.positions), check_signals=a.check_signals)
     op = Path(a.out)
     op.parent.mkdir(parents=True, exist_ok=True)
-    op.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_json_atomic(op, res)
 
     # ★★ 2026-12-06 审计（A6）：`no_ledger`（有持仓、无流水）**禁止 --fix**。
     #   原实现把它和 mismatch 一样处理 ⇒ 用一份**空的**流水重建持仓，把仅存的持仓记录
     #   直接清空，并返回 0。这与本模块的核心不变量（「无流水 ≠ 无持仓」）正面冲突：
     #   流水文件丢失/改名/被清空时，一条 `--fix` 就能把唯一的事实源抹掉。
     #   现在：no_ledger 时拒绝写入、退码 6，并提示先恢复流水或手工确认持仓。
-    _fix_ok = res["status"] in ("mismatch", "consistent", "empty")
+    _fix_ok = res["status"] in ("mismatch", "consistent", "empty") and not any(
+        d["kind"] == "invalid_fill" for d in res["diffs"])
     if a.fix and not _fix_ok:
-        print(f"\n✗ 拒绝 --fix：status={res['status']}（无成交流水 ≠ 无持仓）。\n"
+        print(f"\n✗ 拒绝 --fix：status={res['status']}（流水缺失或有无效成交）。\n"
               f"  请先恢复 data/live/v7_fills.jsonl，或手工确认持仓后再对账。", file=sys.stderr)
     if a.fix and _fix_ok:
         data = {}
@@ -295,9 +347,9 @@ def main() -> int:
         data["updated_at"] = datetime.now().isoformat(timespec="seconds")
         data["source"] = "v7_reconcile.py（由 v7_fills.jsonl 重建）"
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        write_json_atomic(p, data)
         res["fixed"] = True
-        op.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+        write_json_atomic(op, res)
 
     if a.json:
         print(json.dumps(res, ensure_ascii=False, indent=1))

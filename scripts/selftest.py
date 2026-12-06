@@ -5629,6 +5629,8 @@ def _v7_exit_checks() -> None:
         f"实际 {V7.EXIT_SEC_DROP_PCT}")
     chk("★v7卖点 config.EXIT_MA_WINDOW == 7", V7.EXIT_MA_WINDOW == 7,
         f"实际 {V7.EXIT_MA_WINDOW}")
+    chk("★v7正式参数冻结日期为 20261207，同日收盘起采用新参数生成信号",
+        V7.RULE_FREEZE_DATE == "20261207" and V7.RULE_EFFECTIVE_DATE == "20261207")
 
     def _src(rel: str) -> str:
         p = root / rel
@@ -5669,8 +5671,8 @@ def _v7_exit_checks() -> None:
         for i, ln in enumerate(_code_lines(_src(name)), 1):
             if re.search(r"[\s(]1\.3\s*[*]", ln) or re.search(r"[*]\s*1\.3\b", ln):
                 bad.append(f"{name}:{i}(1.3 硬编码)")
-            if re.search(r"<\s*-2\.5\b", ln) or re.search(r">\s*-2\.5\b", ln):
-                bad.append(f"{name}:{i}(-2.5 硬编码)")
+            if re.search(r"[<>]\s*-2(?:\.0+|\.5)?(?![\d.])", ln):
+                bad.append(f"{name}:{i}(板块跌幅阈值硬编码)")
     chk("★v7卖点 两个实盘脚本里无裸阈值字面量（一律走 config）", not bad,
         f"发现硬编码：{bad[:4]}" if bad else None)
 
@@ -5681,8 +5683,8 @@ def _v7_exit_checks() -> None:
     #   `sec_ret[s][i] < -2.5` ⇒ 该条件**永远为假**，第 6 条卖点「板块单日跌>2.5%」
     #   在 2022-2026 的回测里从未生效（也解释了「-3.0 与 -2.5 逐笔完全相同」的假象）。
     chk("★v7卖点 板块跌幅按百分数比较（sec_ret 是小数，必须 ×100）",
-        ("sec_ret[s][i]*100 < a.exit_sec_drop" in bt_src or "sec_ret[s][i]*100 < EXIT_SEC_DROP_PCT" in bt_src)
-        and not re.search(r"sec_ret\[s\]\[i\]\s*<\s*-2\.5", bt_src),
+        ("regular_triggers(" in bt_src and "drop_pct=a.exit_sec_drop" in bt_src)
+        and not re.search(r"sec_ret\[s\]\[i\]\s*<\s*-[1-9]", bt_src),
         "缺 ×100 ⇒ 第 6 条卖点恒不触发")
     chk("★v7卖点 板块连弱日数参数化且与 config 一致",
         "--sec-weak-days" in bt_src and "default=V7.EXIT_SEC_WEAK_DAYS" in bt_src
@@ -5736,8 +5738,9 @@ def _v7_exit_checks() -> None:
         "_ = vma" not in _exit_code and "sec_ret[s] = r" in _exit_code,
         "死代码会被下一次改动照抄")
     chk("★v7卖点 卖出遇次日无开盘时不得静默按当日收盘结算（须顺延并计数）",
-        "_fill_fallback" in bt_src and '"exit_close_fallback"' in bt_src,
-        "顺延不超过 5 天，仍无开盘价才退回收盘并计入 meta")
+        "match_exit_orders(" in bt_src and '"sell_blocked_attempts"' in bt_src
+        and '"open_positions": open_positions' in bt_src,
+        "延续未成交持仓并披露期末估值")
 
     # ---- 2026-12-05：卖点规则收进 engine/v7_exit.py（唯一实现）----
     chk("★v7卖点 engine/v7_exit.py 存在且定义 decide()",
@@ -5758,11 +5761,12 @@ def _v7_exit_checks() -> None:
         and "market_close >= market_ma7" in exit_src,
         "情绪分/MA7有效性/比较符未统一")
     chk("★v7卖点 盘中大盘 MA7 以**数据日**为界（不用 now()）",
-        'if t_ < d]' in sell_src and "_today = __import__" not in sell_src,
+        'if t_ < _judge_day]' in sell_src and 'day < _judge_day' in sell_src
+        and "_today = __import__" not in sell_src,
         "仍用墙钟日期，收盘后跑会多算一天")
     chk("★v7卖点 卖出成交时点口径 EXIT_AT_NEXT_OPEN 已接进内核",
         V7.EXIT_AT_NEXT_OPEN is True and "EXIT_AT_NEXT_OPEN" in bt_src
-        and "_exit_fill(" in bt_src,
+        and '_settle_exits(d, "open")' in bt_src,
         "内核未按次日开盘成交")
     # ---- 2026-12-05：结果自描述 + 成交口径进参数表 ----
     chk("★v7回测 结果 JSON 自描述（meta 含 cost / 成交口径 / git sha / 全参数）",
@@ -5784,6 +5788,17 @@ def _intraday_units_checks() -> None:
     chk("★分钟回测 价格已对齐前复权（_px_qfq）", "def _px_qfq" in src and "_px_qfq(px, code, d)" in src,
         "分钟原始价 vs qfq MA7 ⇒ 结果不可信（曾出现 +149373% 假象）")
 
+def _script_import_checks() -> None:
+    """2026-12-07 端到端演练：脚本正文引用 V7.* 但只导入 _V7 ⇒ NameError。"""
+    import re as _re
+    src = (ROOT / "scripts" / "exit_v7.py").read_text(encoding="utf-8")
+    body = _re.sub(r"#[^\n]*", "", src)
+    chk("★exit_v7 的 V7.* 引用有别名导入（20:00 收盘卖点 NameError 回归）",
+        ("from config import v7 as V7" in src)
+        or not _re.search(r"(?<![\w_])V7\.", body),
+        "正文用 V7.* 但只导入 _V7 ⇒ 20:00 链路收盘卖点立即崩")
+
+
 def _feishu_pos_layout_checks() -> None:
     """2026-12-06：飞书持仓监控列布局回归（防止净值块再次写进 K/L）。"""
     pos = (ROOT / "scripts" / "feishu_position_sync.py").read_text(encoding="utf-8")
@@ -5792,7 +5807,7 @@ def _feishu_pos_layout_checks() -> None:
         "卖点状态" in pos and "更新时间" in pos and "NCOL = 12" in pos,
         "位置列数变更后净值块会再次错列") 
     chk("★飞书净值块写 A/B 列、不再写 K/L 的【净值】行",
-        "【净值】实盘已实现" in nav and 'row = ["", "", "", "", "", "", "", "", "", "",' not in nav,
+        '["【净值】实盘已平仓' in nav and 'row = ["", "", "", "", "", "", "", "", "", "",' not in nav,
         "净值块写错列会把收益显示在更新时间下") 
     chk("★飞书卖点状态取自收盘权威 exit_v7（不用 sell_v7）",
         "exit_v7.json" in pos and "sell_v7.json" not in pos.split("def _exit_map")[1][:800],
@@ -5802,10 +5817,9 @@ def _ladder_gate_checks() -> None:
     """2026-12-06 采纳：涨停家数门（市场级）单一源 + 回测/实盘同规则。"""
     bt = (ROOT / "research" / "rebuild" / "topdown_v9.py").read_text(encoding="utf-8")
     pick = (ROOT / "scripts" / "pick_v7.py").read_text(encoding="utf-8")
-    cfg = (ROOT / "config" / "v7.py").read_text(encoding="utf-8")
     import config.v7 as V7
     chk("★涨停家数门 config 单一源 + 回测默认取 config",
-        "MIN_LIMIT_UP = 40" in cfg and "default=V7.MIN_LIMIT_UP" in bt,
+        V7.MIN_LIMIT_UP == 50 and "default=V7.MIN_LIMIT_UP" in bt,
         "内核默认 0 或未接线 ⇒ 采纳的规则不生效")
     chk("★涨停家数门 实盘 pick_v7 同规则（涨停池计数 + 拦截）",
         "limit_up_count" in pick and "_lu_blocked" in pick and "--min-limit-up" in pick,
@@ -5829,9 +5843,10 @@ def _after_t1_fix_checks() -> None:
     cfg = (ROOT / "config" / "v7.py").read_text(encoding="utf-8")
     pick = (ROOT / "scripts" / "pick_v7.py").read_text(encoding="utf-8")
     sell = (ROOT / "scripts" / "exit_v7.py").read_text(encoding="utf-8")
-    chk("★P0-1 大盘破位清仓保留 T+1 当日新仓（_keep_t1）",
-        "_keep_t1" in bt and "pos = _keep_t1" in bt,
-        "总清仓写法会把当日新仓静默抹掉（账本泄漏）")
+    from engine.v7_execution import match_exit_orders
+    buy = {"date": "20261201", "exit_signal_date": "20261201"}
+    keep, fills = match_exit_orders([buy], "20261201", lambda p: 10.)
+    chk("★P0-1 买入日确认大盘卖点，T+1 前保留持仓", keep == [buy] and not fills)
     chk("★P0-2 回测产物并列输出毛/净（net_cum / cost_all_in_pct）",
         '"net_cum"' in bt and '"cost_all_in_pct"' in bt and "round_trip_pct" in bt,
         "只报毛收益会高估")
@@ -5923,8 +5938,10 @@ def _v7_entry_checks() -> None:
         "found" if re.search(r"if gain < 0:", _code) else "missing")
 
     # 3) 运营壳双保险仍在
-    chk("★v7买点 quant_v7._pickable 保留同规则（双保险不得被清理）",
-        'float(c.get("gain_since_low") or -9) >= 0' in qv7_src)
+    from scripts.quant_v7 import _pickable
+    values = [{"gain_since_low": g} for g in (None, -1, 0, 1)]
+    chk("★v7买点 quant_v7._pickable 拦截负值和缺值，允许零值",
+        _pickable({"candidates": values}) == values[2:])
 
     # 4) 产物字段 + 系数取自 config（无裸 1.095）
     chk("★v7买点 pick_v7 输出 signal_close 与 abort_open_above",
@@ -5992,9 +6009,13 @@ def _v7_universe_checks() -> None:
     chk("★v7池 topdown_v9 改调 V7.is_excluded_code（不再写死元组）",
         "V7.is_excluded_code" in bt_src and bare not in bt_src)
 
-    # 3) 回测有 PIT ST 过滤，且默认开启
-    chk("★v7池 topdown_v9 含 PIT ST 过滤（docstring 曾写「排除 ST」但代码零实现）",
-        "_name_at(c, d)" in bt_src and '"退" in _nm' in bt_src)
+    # 3) 同一只票次日戴帽时，信号日仍可参与排序，买入日须放弃。
+    from engine.v7_universe import eligible
+    master = {"stocks": {"000001.SZ": ("主板", "19910403", "")},
+              "names": {"000001.SZ": [("20261204", "", "*ST测试"), ("19910403", "20261203", "测试")]}}
+    chk("★v7池 信号日与次日开盘均验证有效身份",
+        eligible(master, "000001.SZ", "20261203") and not eligible(master, "000001.SZ", "20261204")
+        and "eligible(master, c, d," in bt_src and "eligible(master, code, day," in bt_src)
     chk("★v7池 topdown_v9 --st-pit 默认 1（与实盘同规则）",
         'ap.add_argument("--st-pit", type=int, default=1' in bt_src)
 
@@ -6382,7 +6403,7 @@ def _v7_consistency_checks() -> None:
     chk("★v7一致 D1 回测内核有 --auction-max-gain 且默认值取自 config",
         '"--auction-max-gain"' in bt_c and "V7.AUCTION_MAX_GAIN_PCT" in bt_c)
     chk("★v7一致 D1 回测内核真的执行竞价拦截（不是只解析参数）",
-        "_AUCTION.get(nxt)" in bt_c and "auction_gain_pct" in bt_c)
+        "_AUCTION.get(day)" in bt_c and "auction_gain_pct" in bt_c)
     chk("★v7一致 D1 pick_v7 产物下发 auction_max_gain（推送印同一个数）",
         '"auction_max_gain"' in pick)
     chk("★v7一致 D1 config 参数表与命令都带竞价阈值（as_backtest_args/as_command）",
@@ -6437,10 +6458,11 @@ def _v7_consistency_checks() -> None:
     # ---------------- D4 盘中巡检的 MA7 口径 ----------------
     chk("★v7一致 D4 check_sell_v7 的 MA7 不含当日（无 range(i-6, i+1)）",
         "range(i-6, i+1)" not in sell_c and "range(i - 6, i + 1)" not in sell_c)
-    chk("★v7一致 D4 个股 MA7 用「数据日之前 MA_WIN 个收盘」",
-        "range(max(0, i - MA_WIN), i)" in sell_c)
+    chk("★v7一致 D4 个股 MA7 / 卖点 MA5 使用判断日以前的收盘",
+        "day < _judge_day" in sell_c and "refs = prior_days[" in sell_c
+        and "prior_stock_ma(closes, MA_WIN)" in sell_c and "prior_stock_ma(closes, V7.STOCK_EXIT_MA)" in sell_c)
     chk("★v7一致 D4 ma_valid 传真实有效收盘数（不得硬灌 MA_WIN）",
-        "ma_valid=int(m7_cnt)" in sell_c
+        "ma_valid=int(sum(np.isfinite(v) for v in closes[-MA_WIN:]))" in sell_c
         and "ma_valid=(MA_WIN if" not in sell_c)
     chk("★v7一致 D4 盘中不再把实时价拼进 MA7（避免把今天算两次）",
         "vals[-6:] + [float(live)]" not in sell_c)
@@ -6476,7 +6498,7 @@ def _v7_consistency_checks() -> None:
         chk(f"★v7一致 D7 {_rel} 不存在漏除 100 的旧写法",
             re.search(r"np\.nanmean\(P\[:,\s*js\],\s*axis=1\)(?!\s*/)", _c) is None)
     chk("★v7一致 D7 sec_ret 一律小数口径（卖点用 ×100 与 % 阈值比）",
-        "sec_ret[s][i]*100 <" in bt_c and "sec_ret[sector][i]" in _code(_src("scripts/exit_v7.py")))
+        "regular_triggers(" in bt_c and "sec_ret[sector][i]" in _code(_src("scripts/exit_v7.py")))
     chk("★v7一致 D7 engine/v7_exit 的第 6 条规则按小数 ×100 比较",
         re.search(r"\*\s*100\s*<\s*drop_pct",
                   _code(_src("engine/v7_exit.py"))) is not None)
@@ -6493,7 +6515,7 @@ def _v7_consistency_checks() -> None:
                   bt_c) is not None)
     chk("★v7一致 D10 内核两处放量判定都走 a.dump_vol_mult，无残留直引常量",
         "a.dump_vol_mult*vma)" in bt_c
-        and "a.dump_vol_mult*vma5[i, j]" in bt_c
+        and "vol_mult=a.dump_vol_mult" in bt_c
         and re.search(r"EXIT_DUMP_VOL_MULT\s*\*", bt_c) is None)
     chk("★v7一致 D10 参数表 dump_vol_mult 值等于 config（单一源）",
         V7.as_backtest_args().get("dump_vol_mult") == V7.EXIT_DUMP_VOL_MULT,
@@ -6546,7 +6568,8 @@ def _v7_audit_fix_checks() -> None:
     # A1：涨停池「缺当日记录」必须能与「有记录但 0 家」区分
     chk("★v7审查 A1 pick_v7 涨停池缺日返回 None（不再是 0 家）",
         "_lu_rows = _ll.get(str(target))" in pick
-        and "_lu_count = len(_lu_rows) if _lu_rows is not None else None" in pick,
+        and 'len({r["ts_code"] for r in _lu_rows if r.get("ts_code")})' in pick
+        and "if _lu_rows is not None else None" in pick,
         "`len(... or [])` 会把缺日算成 0 家 ⇒ 实盘静默全拦、回测放行")
     chk("★v7审查 A1 产物必须能区分「放行」与「没数据」",
         '"limit_up_missing"' in pick)
@@ -6600,8 +6623,9 @@ def _v7_audit_fix_checks() -> None:
     chk("★v7实验 S1 默认 abs（分位口径不得成为默认）",
         _V.PCT_B_MODE == "abs" and 0 < _V.PCT_B_PCTILE < 100,
         f"mode={_V.PCT_B_MODE} pctile={_V.PCT_B_PCTILE}")
-    chk("★v7实验 S4/S5 默认全关（空串 / 负值）",
-        _V.DISABLE_SELL_RULES == "" and _V.HOLD_IF_PROFIT_ABOVE < 0,
+    chk("★v7现行个股卖点使用 MA5，关闭旧 MA7 触发及浮盈抑制",
+        _V.DISABLE_SELL_RULES == "stock_break" and _V.STOCK_EXIT_MA == 5
+        and _V.as_backtest_args()["exit_ma"] == _V.STOCK_EXIT_MA and _V.HOLD_IF_PROFIT_ABOVE < 0,
         f"disable={_V.DISABLE_SELL_RULES!r} hold={_V.HOLD_IF_PROFIT_ABOVE}")
     chk("★v7实验 四个研究参数都进了 as_backtest_args（否则复盘漏传）",
         all(k in _V.as_backtest_args() for k in
@@ -6619,6 +6643,46 @@ def _v7_audit_fix_checks() -> None:
     exit_src = _src("scripts/exit_v7.py")
     chk("★v7实验 S6 exit_v7 输出可成交性提示（不改 action）",
         "_fill_hint(" in exit_src and '"fill_hint"' in exit_src)
+
+    # ---- 2026-12-07 审查（B1~B3）：规则回退与研究开关的接线陷阱 ----
+    eng = _src("engine/v7_exit.py")
+    pick_src = _src("scripts/pick_v7.py")
+    exit_src = _src("scripts/exit_v7.py")
+    sell_src = _src("scripts/check_sell_v7.py")
+    chk("★v7审查 B1 个股均线回退到 7 时不得同时关掉唯一均线卖点（实盘）",
+        "STOCK_EXIT_MA" in eng and 'disabled.discard("stock_break")' in eng,
+        "period==7 且 config 禁用 stock_break ⇒ 个股没有任何均线卖点")
+    chk("★v7审查 B1 回测同口径（--exit-ma 7 时恢复 stock_break）",
+        'if a.exit_ma == 7 and "stock_break" in _DIS' in bt and "_DIS.discard(\"stock_break\")" in bt)
+    chk("★v7审查 B2 --disable-sell-rules 是替换而非叠加，必须告警",
+        "**替换**（不是叠加）" in bt)
+    chk("★v7审查 B3 实盘入口拒绝「仅回测实现」的研究开关",
+        hasattr(_V, "live_unimplemented_switches")
+        and "live_unimplemented_switches()" in pick_src
+        and "live_unimplemented_switches()" in exit_src
+        and "live_unimplemented_switches()" in sell_src,
+        "PCT_B_MODE / HOLD_IF_PROFIT_ABOVE 若被改成非默认，实盘必须拒绝而不是静默分叉")
+    chk("★v7审查 B4 现行默认下没有「仅回测实现」的开关开启",
+        not _V.live_unimplemented_switches(), _V.live_unimplemented_switches())
+    # C1：短窗口回测不得因写死的 icl[30] 崩掉
+    chk("★v7审查 C1 内核 buy&hold 基线不再写死 icl[30]（短窗口可跑）",
+        "float(icl[-1]/icl[30]" not in bt and "_bh_i" in bt,
+        "只跑最近一个月做验证时会 IndexError")
+
+    # ---- 2026-12-07 落地 train_net（训练期冠军）----
+    chk("★v7落地 档案名与情绪下限已切到 train_net（40）",
+        _V.RULE_PROFILE == "train_net" and int(_V.SENT_BUY_MIN) == 40,
+        f"profile={_V.RULE_PROFILE} sent_min={_V.SENT_BUY_MIN}")
+    chk("★v7落地 飞书口径从 config 取情绪值（不得再写死 35）",
+        "SENT_BUY_MIN=35" not in _src("engine/v7_feishu_rows.py")
+        and "V.SENT_BUY_MIN" in _src("engine/v7_feishu_rows.py"))
+    _base = ROOT / "reports" / "v7_base_latest.json"
+    if _base.exists():
+        _bj = json.loads(_base.read_text(encoding="utf-8"))
+        chk("★v7落地 基准产物与现行档案一致（136 笔 / 参数同源）",
+            _bj.get("n") == 136 and len(_bj.get("trades") or []) == 136
+            and _bj.get("meta", {}).get("params", {}).get("sent_min") == _V.SENT_BUY_MIN,
+            f"n={_bj.get('n')} sent={_bj.get('meta', {}).get('params', {}).get('sent_min')}")
 
 
 def main() -> int:
@@ -6659,6 +6723,7 @@ def main() -> int:
                _after_t1_fix_checks,
                _ladder_gate_checks,
                _feishu_pos_layout_checks,
+               _script_import_checks,
                _intraday_units_checks,
                _v7_entry_checks,
                _v7_universe_checks,

@@ -108,7 +108,7 @@ function labBacktestArgs(b) {
     "--concept-mode", String(b.concept ? 1 : 0), "--concept-pool", "ge50",
     "--rank", "sector", "--sector-rank", "ret5", "--max-pos", String(b.max_pick || 1),
     "--max-mv", String(b.mkt_max_yi || 800),
-    // 前端收的是「万元」，topdown_v9 的 --min-amt 是「元」（V7.MIN_AMT = 5e7）；
+    // 实验面板用「万元」，topdown_v9 的 --min-amt 用「元」。
     // 直接透传 5000 等于把 5000 万的门槛变成 5000 元，等于没筛（2026-12-02 修）。
     "--min-amt", String(Number(b.amt_min_wan || 5000) * 1e4),
     "--min-sec-ret5", String(b.sector_gate_pct === undefined ? 1 : b.sector_gate_pct),

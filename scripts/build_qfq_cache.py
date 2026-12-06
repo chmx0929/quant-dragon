@@ -11,22 +11,35 @@
 · 因子缺失处理：先按该股历史最近一次可用因子前向填充；仍无 ⇒ scale=1（并在产物里计数）。
 
 用法：python scripts/build_qfq_cache.py <raw_cache.pkl> [out.pkl]
-      python scripts/build_qfq_cache.py --all   # 原地升级 marketx_live.pkl 与最新回测缓存（保留 .raw 备份）
+      python scripts/build_qfq_cache.py --all   # 从 live / 日期原始母版重新生成对应复权行情
 """
 from __future__ import annotations
 import argparse, pickle, sys, time
 from pathlib import Path
 
-ROOT = Path(r"E:/quant-dragon")
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 ADJ = ROOT / "data" / "adj" / "adj_factor.pkl"
+from datahub.pickle_io import write_pickle
 
 
-def build(raw_path: Path, out_path: Path) -> dict:
+def build(raw_path: Path, out_path: Path, *, refresh_factors=False) -> dict:
     t0 = time.time()
     raw = pickle.loads(raw_path.read_bytes())
     adj = pickle.loads(ADJ.read_bytes())
     days = sorted(raw)
+    if refresh_factors:
+        missing = [day for day in days if not adj.get(day)]
+        if missing:
+            from datahub.rate_limit import get_pro
+            pro = get_pro()
+            for day in missing:
+                frame = pro.adj_factor(trade_date=day)
+                if (frame is None or frame.empty or set(frame["trade_date"].astype(str)) != {day}
+                        or len(frame) < len(raw[day]) * 0.9):
+                    raise RuntimeError(f"{day} 复权因子截面不完整，暂停发布复权行情")
+                adj[day] = dict(zip(frame["ts_code"], frame["adj_factor"].astype(float)))
+            write_pickle(ADJ, adj)
     # 反转为 code -> {date: factor}
     code_f: dict[str, dict[str, float]] = {}
     for d, row in adj.items():
@@ -80,7 +93,7 @@ def build(raw_path: Path, out_path: Path) -> dict:
             continue
         if abs(float(q["close"]) - float(rq["close"])) > 1e-6 * max(1.0, abs(float(rq["close"]))):
             bad += 1
-    out_path.write_bytes(pickle.dumps(out))
+    write_pickle(out_path, out)
     print(f"[done] {out_path.name}: {len(out)} 天，{out_path.stat().st_size/1048576:.0f} MB，"
           f"无因子 scale=1 的 日×股 次数 {missing_scale}，最新日与原始价不一致 {bad} 只 "
           f"（{time.time()-t0:.0f}s）", flush=True)
@@ -95,15 +108,17 @@ def main() -> int:
     a = ap.parse_args()
     if a.all:
         cache_dir = ROOT / "data" / "backtest" / "cache"
-        targets = [p for p in [cache_dir / "marketx_live.pkl"] if p.exists()]
-        latest = sorted(cache_dir.glob("marketx_20220104_*.pkl"))[-1]
-        targets.append(latest)
-        for p in targets:
-            bak = p.with_suffix(".raw.pkl")
-            if not bak.exists():
-                bak.write_bytes(p.read_bytes())
-                print("原始备份:", bak.name)
-            build(p, p)
+        targets = []
+        if (cache_dir / "marketx_live_raw.pkl").exists():
+            targets.append((cache_dir / "marketx_live_raw.pkl", cache_dir / "marketx_live.pkl"))
+        history = sorted(cache_dir.glob("marketx_raw_20220104_*.pkl"))
+        if history:
+            raw = history[-1]
+            targets.append((raw, raw.with_name(raw.name.replace("marketx_raw_", "marketx_", 1))))
+        if not targets:
+            raise SystemExit("缺少原始行情母版，无法重新生成复权缓存")
+        for source, target in targets:
+            build(source, target)
         return 0
     raw = Path(a.raw)
     out = Path(a.out) if a.out else raw.with_name(raw.stem + "_qfq.pkl")

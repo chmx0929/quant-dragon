@@ -82,18 +82,21 @@ def main() -> int:
     if p.exists():
         recs = json.loads(p.read_text(encoding="utf-8")).get("records", [])
         sig = [["基准日", "市场", "股票名称", "代码", "买点", "涨幅%", "成交额(亿)", "行业",
-                "板块ETF", "所属概念", "放弃开盘价(≥此价不买)"]]
+                "板块ETF", "所属概念", "放弃开盘价(≥此价不买)", "开盘计划"]]
         recs = sorted(recs, key=lambda x: str(x.get("date", "")), reverse=True)
         for r in recs[:120]:
             cs = r.get("candidates", [])
+            mode = (r.get("entry_plan") or {}).get("mode")
+            plan = {"full": "持仓中，仅观察", "unverified": "仓位待核对，仅观察",
+                    "rotate": "旧仓卖成后同开盘换仓", "buy": "可新开仓"}.get(mode, "历史候选")
             if not cs:
-                sig.append([r.get("date"), r.get("market"), "空仓", "", "", "", "", "", "", "", ""])
+                sig.append([r.get("date"), r.get("market"), "无新增候选", "", "", "", "", "", "", "", "", plan])
                 continue
             for c in cs[:1]:
                 sig.append([r.get("date"), r.get("market"), c.get("name", c.get("code")), c.get("code"),
                             c.get("type"), c.get("pct"), c.get("amt_yi"), c.get("sector", ""),
                             (c.get("sector_etf") or "") + (f"（{c.get('sector_etf_code')}）" if c.get("sector_etf_code") else ""),
-                            "、".join(c.get("concepts") or []), c.get("abort_open_above", "")])
+                            "、".join(c.get("concepts") or []), c.get("abort_open_above", ""), plan])
         from scripts import feishu_merged as fm
         sid2 = fm.ensure_tab(token, tok, TAB_SIG, index=1)
         cur = fm.read(sid2, token, tok)

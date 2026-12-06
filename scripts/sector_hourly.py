@@ -110,8 +110,11 @@ def main() -> int:
         _sr = _sp.run([sys.executable, str(ROOT / "scripts" / "check_sell_v7.py")],
                       cwd=ROOT, timeout=180, capture_output=True, text=True,
                       encoding="utf-8", errors="replace")
-        _lines = [x for x in (_sr.stdout or "").splitlines() if "触发卖点" in x or "卖出" in x]
-        if _lines:
+        _lines = [x for x in (_sr.stdout or "").splitlines()
+                  if x.startswith(("盘中卖出预警", "既有待卖", "盘中指数", "[暂缓]"))]
+        if _sr.returncode != 0:
+            print(f"[卖点] 巡检未完成（退出码 {_sr.returncode}）", file=sys.stderr)
+        elif _lines:
             print("[卖点] " + " / ".join(x.strip() for x in _lines))
         else:
             print("[卖点] 未触发")

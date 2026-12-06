@@ -46,12 +46,13 @@ def _exit_map() -> tuple[dict, str]:
             upd = datetime.fromisoformat(gen).strftime("%Y-%m-%d %H:%M")
         except ValueError:
             upd = gen[:16].replace("T", " ")
-    return {r.get("code"): r for r in (d.get("positions") or [])}, upd
+    return {(r["code"], str(r["entry_date"])): r for r in (d.get("positions") or [])
+            if r.get("entry_date") and r.get("code")}, upd
 
 
 def status_of(rec: dict | None) -> str:
     if not rec:
-        return "无卖点数据（先跑 exit_v7）"
+        return "该持仓批次尚无收盘卖点判定"
     action = str(rec.get("action") or "hold")
     reasons = [str(x) for x in (rec.get("reasons") or [])]
     if action == "sell":
@@ -96,19 +97,18 @@ def main() -> int:
             q, _ = fetch_quotes(codes)
         except Exception:  # noqa: BLE001
             q = {}
-    now = datetime.now().strftime("%Y-%m-%d %H:%M")
     rows = [HEAD]
     for p in pos:
         c = p["code"]
         v = q.get(c) or {}
-        rec = ex.get(c) or {}
+        d0 = str(p.get("entry_date") or p.get("date") or "")
+        rec = ex.get((c, d0)) or {}
         price = float(v.get("price") or rec.get("close") or 0)
         entry = float(p.get("entry") or p.get("entry_px") or 0)
         pct = (price / entry - 1) * 100 if price and entry else None
         shares = int(p.get("shares") or 0)
         mv = price * shares if price else 0
         pnl = (price - entry) * shares if price and entry else 0
-        d0 = str(p.get("entry_date") or p.get("date") or "")
         days = None
         if len(d0) == 8:
             try:
@@ -119,7 +119,7 @@ def main() -> int:
                      round(pct, 2) if pct is not None else "",
                      days if days is not None else "", shares,
                      round(mv, 0) if mv else "", round(pnl, 0) if pnl else "",
-                     status_of(rec), upd0 or now])
+                     status_of(rec), upd0 if rec else ""])
     out_rows = rows + [[""] * NCOL]
     for nr in nav_rows:
         out_rows.append(nr)

@@ -2,61 +2,13 @@
 # -*- coding: utf-8 -*-
 """v7 持仓卖点判定（实盘执行端）。
 
-背景
-----
-2026-12-01 之前，v7 链路**只有买入没有卖出**：`pick_v7.py` 每个交易日输出候选，
-但 `data/live/v7_positions.json` 里的持仓从来没有任何脚本去判定「该不该卖」。
-`topdown_v9.py` 回测里那 6 条卖点只活在回测里 ⇒ 回测的收益（现行基准 107 笔 / 毛 +1047.82% / 净 +672.76%，见 docs/STATUS.md；旧口径已作废）
-建立在「一定会按规则卖出」的假设上，实盘却把这个假设交给了人的记性。
+收盘时使用指定交易日可见的行情、板块数据和持仓，判断大盘破位、个股破均线或放量跌、
+板块连弱、板块放量跌和板块大跌。规则及阈值取自 config/v7.py 和 engine/v7_exit.py。
+买入当天允许生成卖单，最早下一交易日卖出。情绪抑制只影响新发生的常规个股、板块信号。
+尚未成交的卖单保留其首次触发日和全部触发原因；以实际成交流水确认平仓和新仓资金。
 
-本脚本把回测的卖出判定原样搬到实盘，规则、阈值、优先级、T+1 约束全部一致。
-阈值不写死在本地：从 `config/v7.py` 的 `EXIT_*` 读（与 `check_sell_v7.py` 同一源）。
-
-卖出规则（与 `research/rebuild/topdown_v9.py:383-435` 逐条对应）
---------------------------------------------------------------
-1. 大盘（上证 000001.SH）收盘 < MA7 ⇒ **全部清仓**（最高优先级，直接 short-circuit）
-2. 个股收盘 < 个股 MA7
-3. 个股放量下跌：当日跌幅 < 0 且 成交额 > EXIT_DUMP_VOL_MULT × 前 5 日均额（现值 1.5）
-4. 所属板块连续走弱 ≥ 2 个交易日（连续不在板块 MA7 之上）
-5. 所属板块放量下跌：板块当日下跌 且 板块成交额 > EXIT_DUMP_VOL_MULT × 前 5 日均额（现值 1.5）
-6. 所属板块当日跌幅 < −2.5%
-
-7. ★ 情绪抑制（2026-12-04 补，此前只有盘中 `check_sell_v7.py` 有）：
-   滞后 `SENT_LAG`(=1) 个交易日的温度分 > `SENT_HOLD_MAX`(=95，D10) ⇒ **暂缓卖出**
-   （规则 2~6 被抑制，reason 里回显「本会触发」；**规则 1 大盘全清不受影响**）。
-   对应回测 `topdown_v9.py` 的 `if a.sent_hold >= 0 and _SENT[_sd] > a.sent_hold:
-   bad_stock = False; bad_sec = False`。缺情绪序列时**不抑制**（宁可卖，不赌）。
-
-T+1：买入当日不判定卖出（回测 `if p.get("date") == d: continue`）。
-灾难止损：由 `engine.v7_exit.decide()` 统一判定，阈值取 `config.EXEC_STOP_LOSS`（默认 0=关闭）。
-  ★ 2026-12-06 审计修：此前本脚本**不传** `stop_loss_pct`、`decide()` 也没有止损分支
-  ⇒ 「设了 EXEC_STOP_LOSS>0 只有盘中 `check_sell_v7` 会止损，收盘权威路径永不止损」。
-  现三处同源，且止损**不被情绪抑制**（灾难保护优先于「强势日不下车」）。
-  ⚠ 但 10%/12% 经实测为负（`docs/AUDIT_BUYSELL_20261206.md` §3），默认仍为 0。
-
-★ 执行时点：**这 6 条规则的「拖一天代价」差得非常远**（2026-12-03 实测，`CHANGELOG` 第 96 条）
-------------------------------------------------------------------------------
-回测卖价用的是「触发当日收盘」，属同 bar 前视。把成交价换成**次日开盘**后逐笔比较：
-
-    卖点类型              笔数   触发日个股涨幅   次日跳空    前视代价
-    1 大盘破 MA7           56      −0.15%        +0.15%     ≈ 0（低开率 48%，等于抛硬币）
-    4/5/6 板块卖点         35      −0.76%        −0.91%     **−0.91%/笔**（低开率 63%）
-    2/3 个股卖点           27      −2.14%        −0.24%※    −0.62%/笔（※单笔主导）
-
-⇒ **原因不是「哪个卖点有前视」，而是「触发那天个股有没有在跌」**：大盘破位时跌的是指数、
-  个股几乎没动（当日 −0.15%），晚一天卖不吃亏；个股/板块卖点触发时个股正在跌，
-  等收盘才判定 = 让股价先跌了一整天，次日开盘还在继续低开。
-
-⇒ **实盘执行含义**：规则 2/3/4/5/6（个股与板块类）触发当日就该走，**不要拖到次日开盘**；
-  规则 1（大盘破 MA7）晚一天基本没差，不必为它专门盯盘。
-  ⚠ 但规则 1 是**全部清仓**的最高优先级信号，「没差」指成交价、不指要不要执行。
-
-⚠ 已知偏差：回测**未建模**「一字板/跌停封死卖不出」。历史口径里出现过 1 笔（000722.SZ 2022-06-01），
-  该笔已不在现行 107 笔样本内，但风险本身仍在。
-  本脚本只输出信号，实际能否成交取决于盘口 —— 一字跌停时该信号**执行不了**，不是脚本能解决的。
-★ S6（2026-12-06）：为把这条风险「说出来」，每只持仓新增 `fill_hint` 字段：
-  当日**收盘跌停**（跌幅接近该板限制且收盘=最低价）时标注「次日开盘可能无法成交」。
-  它**不改变** action，只影响推送/人工执行时的预期管理。
+每日结果分别归档，供次日开盘和历史回放使用。fill_hint 是根据当日收盘条件给出的提示，
+下一开盘成交资格及成交价在撮合时确认。逐笔和卖后诊断见 docs/BACKTEST_DETAIL.md。
 
 用法
 ----
@@ -72,6 +24,9 @@ from __future__ import annotations
 import argparse
 import json
 import pickle
+import os
+import tempfile
+from filelock import FileLock
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -82,18 +37,27 @@ ROOT = Path(r"E:/quant-dragon")
 sys.path.insert(0, str(ROOT))
 
 CACHE_GLOB = "marketx_20220104_*.pkl"
+
+
+def _quiet_nanmean(arr, axis=0):
+    """静默 nanmean：新股/停牌列整段 NaN 时 numpy 会发 RuntimeWarning，属预期。"""
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        return np.nanmean(arr, axis=axis)
 LIVE_CACHE = ROOT / "data" / "backtest" / "cache" / "marketx_live.pkl"
 IND = ROOT / "research" / "selection_lab" / "industry_map.pkl"
 ETF_PKL = ROOT / "data" / "etf" / "industry_etf.pkl"
 POS_FILE = ROOT / "data" / "live" / "v7_positions.json"
 OUT = ROOT / "reports" / "exit_v7.json"
 
-# 卖出阈值 —— 唯一源在 config/v7.py（回测 topdown_v9.py 里是硬编码常数，改前两者对齐）
+# 卖出阈值取自 config/v7.py，正式回测使用相同默认值。
 from config import v7 as _V7
+from config import v7 as V7  # noqa: F401  ← 2026-12-07 端到端演练发现：正文用 V7.* 但只导入了 _V7
 # ★ 2026-12-05：卖点规则收进 `engine.v7_exit.decide()`（唯一实现）。
 #   本文件只负责「准备数据 → 调 decide → 拼输出」，不再自己写规则，
 #   避免与 check_sell_v7 / 回测内核再次分叉（2026-12-04 已因分叉出过三次事故）。
-from engine.v7_exit import ExitState, decide
+from engine.v7_exit import ExitState, decide, prior_stock_ma, quote_price
 
 DUMP_VOL_MULT = _V7.EXIT_DUMP_VOL_MULT    # 放量倍数（config 单一源，2026-12-04 起 1.5）
 SEC_WEAK_DAYS = _V7.EXIT_SEC_WEAK_DAYS    # 板块连续走弱天数
@@ -165,8 +129,9 @@ def _ma7(arr: np.ndarray) -> np.ndarray:
     out = np.full(n, np.nan)
     for i in range(MA_WIN, n):
         seg = arr[i - MA_WIN:i]
-        if np.isfinite(seg).all():
-            out[i] = seg.mean()
+        avg = prior_stock_ma(seg, MA_WIN)
+        if avg is not None:
+            out[i] = avg
     return out
 
 
@@ -190,13 +155,78 @@ def _fill_hint(code: str, close, pct, low) -> str | None:
     return None
 
 
-def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = True) -> dict:
+def _atomic_json(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as f:
+        tmp = Path(f.name)
+        try:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        except BaseException:
+            f.close()
+            tmp.unlink(missing_ok=True)
+            raise
+    try:
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def load_previous_exit(target: str, *, archive_dir=None, latest=None) -> dict | None:
+    """取目标日前最近的成功快照。读兼容旧文件，历史回跑不读未来决策。"""
+    archive = Path(archive_dir or OUT.parent / "exit_v7_history")
+    last = Path(latest or OUT)
+    choices = []
+    archived = max((p for p in archive.glob("????????.json") if p.stem < target), default=None)
+    if archived:
+        choices.append(json.loads(archived.read_text(encoding="utf-8")))
+    if last.exists():
+        choices.append(json.loads(last.read_text(encoding="utf-8")))
+    valid = [r for r in choices if r.get("status", "ok") in ("ok", "empty")
+             and str(r.get("date") or "") < target and r.get("date") and not r.get("error")]
+    return max(valid, key=lambda r: r["date"], default=None)
+
+
+def save_exit_result(res: dict, *, archive_dir=None, latest=None) -> None:
+    """成功与空仓快照按日保存，兼容最新文件不倒退。"""
+    date = str(res.get("date") or "")
+    if (len(date) != 8 or not date.isdigit() or res.get("error")
+            or res.get("status", "ok") not in ("ok", "empty")):
+        raise ValueError("仅可归档有效交易日的成功或空仓卖点判定")
+    archive = Path(archive_dir or OUT.parent / "exit_v7_history")
+    last = Path(latest or OUT)
+    archive.mkdir(parents=True, exist_ok=True)
+    with FileLock(str(archive / ".write.lock"), timeout=10):
+        _atomic_json(archive / f"{date}.json", res)
+        if not last.exists() or date >= str(json.loads(last.read_text(encoding="utf-8")).get("date") or ""):
+            _atomic_json(last, res)
+
+
+def carry_pending_exits(rows, previous_exit, target):
+    """按当前仍有余额的持仓批次续挂；新买入与已平仓批次不继承。"""
+    previous = previous_exit or {}
+    date = str(previous.get("date") or "")
+    if not date or date >= target or previous.get("error"):
+        return
+    pending = {(r["code"], str(r["entry_date"])): r for r in previous.get("positions", [])
+               if r.get("action") == "sell" and r.get("entry_date") and r.get("code")}
+    for row in rows:
+        old = pending.get((row["code"], row["entry_date"]))
+        if old and row["entry_date"] <= date:
+            row.update(action="sell", rule=old.get("rule"), exit_rules=old.get("exit_rules") or [old.get("rule")],
+                       exit_signal_date=old.get("exit_signal_date") or date, pending_exit=True,
+                       reasons=old.get("reasons") or ["原卖单尚有未成交持仓"])
+
+
+def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = True,
+          previous_exit: dict | None = None) -> dict:
     from config import v7 as V7
 
     mkt = {str(k): v for k, v in pickle.loads(cache.read_bytes()).items()}
     all_days = sorted(d for d in mkt if d <= target)
     # 窗口与 pick_v7 同一口径，避免「选股用近一年、卖点用近四月」这种新的错配
     _need = V7.START_TDAYS
+    if not all_days:
+        return {"date": target, "error": f"截至 {target} 无交易日数据"}
     start = all_days[-min(_need, len(all_days))]
     days = [d for d in all_days if d >= start]
     if not days or days[-1] != target:
@@ -229,7 +259,7 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             j = ci[c]
             C[t, j] = float(q.get("close") or np.nan)
             A[t, j] = float(q.get("amount") or np.nan) * 1000.0
-            P[t, j] = float(q.get("pct_chg") or np.nan)
+            P[t, j] = q.get("pct_chg")
             L[t, j] = float(q.get("low") or np.nan)
 
     # ★ 2026-12-05 统一口径：MA7 用 nanmean，同时记「前 7 日有效收盘个数」。
@@ -239,11 +269,11 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
     ma_cnt = np.zeros((n_d, n_c), dtype=int)
     for t in range(MA_WIN, n_d):
         _seg = C[t - MA_WIN:t]
-        ma7[t] = np.nanmean(_seg, axis=0)
+        ma7[t] = _quiet_nanmean(_seg, axis=0)
         ma_cnt[t] = np.isfinite(_seg).sum(axis=0)
     vma5 = np.full((n_d, n_c), np.nan)
     for t in range(5, n_d):
-        vma5[t] = np.nanmean(A[t - 5:t], axis=0)
+        vma5[t] = _quiet_nanmean(A[t - 5:t], axis=0)
 
     # 大盘：上证 MA7 是「全体清仓」的总闸
     # ★ 2026-12-06（P0-3）：改为**本地优先**取指数；`--no-tushare` 现在表示
@@ -345,6 +375,8 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
     for p in positions:
         code = p.get("code") or ""
         entry_date = str(p.get("entry_date") or "")
+        if entry_date > target:
+            continue
         sector = p.get("sector") or ind.get(code) or ""
         j = ci.get(code)
         rec = {
@@ -352,34 +384,29 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             "entry": p.get("entry"), "entry_date": entry_date,
             "shares": p.get("shares"),
             "close": None, "pct": None, "ma7": None,
-            "pnl_pct": None, "action": "hold", "reasons": [], "t1_locked": False,
+            "stock_exit_ma_period": V7.STOCK_EXIT_MA, "stock_exit_ma": None,
+            "pnl_pct": None, "action": "hold", "reasons": [], "t1_locked": entry_date == target,
+            "exit_signal_date": None, "exit_rules": [], "pending_exit": False,
             # ★ S6：可成交性提示（不是卖点，不改变 action）
             "fill_hint": None,
         }
-        if j is None or not np.isfinite(C[i, j]):
-            rec["reasons"] = ["当日无行情（停牌或代码不在缓存）"]
-            rec["action"] = "nodata"
-            out_pos.append(rec)
-            continue
-        rec["close"] = round(float(C[i, j]), 3)
-        rec["pct"] = round(float(P[i, j]), 2) if np.isfinite(P[i, j]) else None
-        rec["ma7"] = round(float(ma7[i, j]), 3) if np.isfinite(ma7[i, j]) else None
-        # ★ S6：当日收盘是否跌停 —— 只影响「能不能按次日开盘成交」的披露。
-        rec["fill_hint"] = _fill_hint(code, C[i, j], P[i, j], L[i, j])
-        if p.get("entry"):
-            try:
-                rec["pnl_pct"] = round((float(C[i, j]) / float(p["entry"]) - 1) * 100, 2)
-            except (TypeError, ValueError) as e:
-                # 入场价缺失/非法时浮盈显示「—」，但要留痕，不能静默当成 0%
-                print(f"[持仓] {code} 入场价 {p.get('entry')!r} 非法（{type(e).__name__}），"
-                      f"浮盈记为未知", file=sys.stderr)
-
-        # T+1：买入当日不可卖（回测同一约束）
-        if entry_date == target:
-            rec["t1_locked"] = True
-            rec["reasons"] = ["买入当日 T+1 锁定，不可卖出（次日开始判定）"]
-            out_pos.append(rec)
-            continue
+        stock_ma = prior_stock_ma([quote_price(mkt[dd].get(code)) for dd in days[max(0, i - V7.STOCK_EXIT_MA):i]],
+                                  V7.STOCK_EXIT_MA)
+        rec["stock_exit_ma"] = round(stock_ma, 3) if stock_ma is not None else None
+        quoted = j is not None and np.isfinite(quote_price(mkt[target].get(code)))
+        if quoted:
+            rec["close"] = round(float(C[i, j]), 3)
+            rec["pct"] = round(float(P[i, j]), 2) if np.isfinite(P[i, j]) else None
+            rec["ma7"] = round(float(ma7[i, j]), 3) if np.isfinite(ma7[i, j]) else None
+            # ★ S6：当日收盘是否跌停 —— 只影响「能不能按次日开盘成交」的披露。
+            rec["fill_hint"] = _fill_hint(code, C[i, j], P[i, j], L[i, j])
+            if p.get("entry"):
+                try:
+                    rec["pnl_pct"] = round((float(C[i, j]) / float(p["entry"]) - 1) * 100, 2)
+                except (TypeError, ValueError) as e:
+                    # 入场价缺失/非法时浮盈显示「—」，但要留痕，不能静默当成 0%
+                    print(f"[持仓] {code} 入场价 {p.get('entry')!r} 非法（{type(e).__name__}），"
+                          f"浮盈记为未知", file=sys.stderr)
 
         # ★ 2026-12-05：规则判定统一走 `engine.v7_exit.decide()`。
         #   本文件只负责把当日数据装成 ExitState —— 规则、优先级、情绪抑制都在公共函数里，
@@ -397,11 +424,12 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             _sec_dump = bool(sec_dump[sector][i]) if sector in sec_dump else False
         _st = ExitState(
             code=code, sector=sector,
-            close=float(C[i, j]), pct=(float(P[i, j]) if np.isfinite(P[i, j]) else None),
-            ma7=(float(ma7[i, j]) if np.isfinite(ma7[i, j]) else None),
-            ma_valid=int(ma_cnt[i, j]), entry=p.get("entry"),
-            amt=(float(A[i, j]) if np.isfinite(A[i, j]) else None),
-            vma5=(float(vma5[i, j]) if np.isfinite(vma5[i, j]) else None),
+            close=float(C[i, j]) if quoted else None, pct=(float(P[i, j]) if quoted and np.isfinite(P[i, j]) else None),
+            ma7=(float(ma7[i, j]) if quoted and np.isfinite(ma7[i, j]) else None),
+            ma_valid=int(ma_cnt[i, j]) if quoted else 0, entry=p.get("entry"),
+            stock_exit_ma=stock_ma, stock_exit_ma_period=V7.STOCK_EXIT_MA,
+            amt=(float(A[i, j]) if quoted and np.isfinite(A[i, j]) else None),
+            vma5=(float(vma5[i, j]) if quoted and np.isfinite(vma5[i, j]) else None),
             sec_ret=_sec_ret, sec_weak=_sec_weak, sec_dump=_sec_dump,
             market_ok=market_ok, market_close=market_close, market_ma7=market_ma7,
             sent_score=_sent_lag,
@@ -414,8 +442,13 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
         rec["reasons"] = _res["reasons"]
         rec["rule"] = _res["rule"]
         rec["action"] = "sell" if _res["action"] == "sell" else "hold"
+        if rec["action"] == "sell":
+            rec.update(exit_signal_date=target, exit_rules=_res["exit_rules"], pending_exit=True)
+        elif not quoted:
+            rec.update(action="nodata", reasons=["当日无行情（停牌或代码不在缓存）"])
         out_pos.append(rec)
 
+    carry_pending_exits(out_pos, previous_exit, target)
     return {
         "date": target,
         "generated_at": __import__("datetime").datetime.now().isoformat(timespec="seconds"),
@@ -430,8 +463,15 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
         "sentiment": {"score": _sent_lag, "date": _sd, "lag": SENT_LAG,
                       "hold_max": SENT_HOLD_MAX, "hold_lock": bool(_hold_lock)},
         "rules": {
+            "rule_profile": V7.RULE_PROFILE,
+            "rule_freeze_date": V7.RULE_FREEZE_DATE,
+            "rule_effective_date": V7.RULE_EFFECTIVE_DATE,
             "market_break_ma7": "上证收盘 < MA7 → 全部清仓",
-            "stock_break_ma7": True,
+            # ★ 2026-12-07 审查（B1）：若已把个股卖点均线改回 MA7，则这条**必然生效**
+            #   （decide() 会强制恢复），不能再按 DISABLE_SELL_RULES 的字面值报告。
+            "stock_break_ma7": (int(getattr(V7, "STOCK_EXIT_MA", 7)) == 7
+                                or "stock_break" not in {r.strip() for r in V7.DISABLE_SELL_RULES.split(",")}),
+            "stock_exit_ma_period": V7.STOCK_EXIT_MA,
             "stock_dump": f"跌 + 成交额 > {DUMP_VOL_MULT}× 前5日均额",
             "sector_weak_days": SEC_WEAK_DAYS,
             "sector_dump": f"板块跌 + 成交额 > {DUMP_VOL_MULT}× 前5日均额",
@@ -459,6 +499,13 @@ def main() -> int:
     ap.add_argument("--out", default=str(OUT))
     a = ap.parse_args()
 
+    # ★ 2026-12-07 审查（B3）：只在回测内核实现的研究开关，实盘必须拒绝（fail-closed）。
+    _unimpl = V7.live_unimplemented_switches()
+    if _unimpl:
+        print(f"[参数] ✗ 以下研究开关只在回测内核实现、实盘未实现：{_unimpl} ⇒ 拒绝判定",
+              file=sys.stderr)
+        return 7
+
     pf = Path(a.positions)
     if not pf.exists():
         print(f"[持仓] ✗ 找不到 {pf}", file=sys.stderr)
@@ -471,14 +518,21 @@ def main() -> int:
         return 3
     cache = Path(a.cache) if a.cache else _resolve_cache()
 
-    res = judge(target, pos, cache, use_tushare=not a.no_tushare)
+    live = (target >= V7.RULE_EFFECTIVE_DATE and not a.date and not a.cache and pf.resolve() == POS_FILE.resolve()
+            and Path(a.out).resolve() == OUT.resolve())
+    res = judge(target, pos, cache, use_tushare=not a.no_tushare,
+                previous_exit=load_previous_exit(target) if live else None)
     if res.get("error"):
         print(f"[判定] ✗ {res['error']}", file=sys.stderr)
         return 2
 
     op = Path(a.out)
-    op.parent.mkdir(parents=True, exist_ok=True)
-    op.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    if live:
+        save_exit_result(res)
+    else:
+        if op.resolve() == OUT.resolve():
+            op = OUT.parent / "exit_v7_replay" / f"{target}.json"
+        _atomic_json(op, res)
 
     if a.json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
@@ -504,7 +558,7 @@ def main() -> int:
         tag = {"sell": "★ 卖出", "hold": "继续持有", "nodata": "无行情"}.get(p["action"], p["action"])
         pnl = f"{p['pnl_pct']:+.2f}%" if p["pnl_pct"] is not None else "—"
         print(f"\n{p['name']}（{p['code']}｜{p['sector']}）→ {tag}｜浮盈 {pnl}"
-              f"｜收 {p['close']} / MA7 {p['ma7']}")
+              f"｜收 {p['close']} / MA{p['stock_exit_ma_period']} {p['stock_exit_ma']}")
         for r in p["reasons"]:
             print(f"   · {r}")
         if p.get("fill_hint"):

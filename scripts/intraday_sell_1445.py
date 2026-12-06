@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""14:45 盘中卖点扫描（个股/板块规则）—— 预警与可选提前执行。
+"""14:45 盘中卖点扫描（个股/板块规则），作为收盘确认之前的预警。
 
 ★ 2026-12-06：该定时任务已删除（回测不提升：994.6 vs 1047.8，−53pp），脚本保留为研究工具。
 
@@ -8,9 +8,9 @@
   · 只判个股 2/3 与板块 4/5/6；**大盘破 MA7 规则不在此执行**（维持收盘判定 → 次日开盘）；
   · 回测（107 笔基准）显示把个股/板块卖点提前到 14:45 累计约 −53pp（994.6 vs 1047.8），
     拖一天并不更亏（大盘 mean −0.06%、个股 −0.006%、板块 mean +0.29%）⇒ 本脚本定位为
-    「盘中风险预警 + 可选提前执行」，20:00 exit_v7 仍是权威判定；用户可据此在 14:45 手动卖。
+    「盘中风险预警」，20:00 exit_v7 按收盘数据确认正式卖点。
 
-数据：实时价/量（腾讯） + 前复权日线缓存（MA7/5日均额） + 行业 ETF 日线（板块规则）。
+数据：实时价/量（腾讯） + 前复权日线缓存（个股 STOCK_EXIT_MA / 板块及指数 MA7 / 5 日均额） + 行业 ETF 日线（板块规则）。
 输出：reports/sell_v7_1445.json；写飞书「盘中卖点」页签 + 运行日志；有触发时推送飞书。
 """
 from __future__ import annotations
@@ -22,17 +22,15 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from config import v7 as V7  # noqa: E402
+from engine.v7_exit import decide, prior_stock_ma, quote_price
+from engine.v7_index import load_sse
+from scripts.check_sell_v7 import intraday_sector_inputs, intraday_stock_state
 
 POS = ROOT / "data" / "live" / "v7_positions.json"
 CACHE = ROOT / "data" / "backtest" / "cache" / "marketx_live.pkl"
 ETF_PKL = ROOT / "data" / "etf" / "industry_etf.pkl"
 IND = ROOT / "research" / "selection_lab" / "industry_map.pkl"
 OUT = ROOT / "reports" / "sell_v7_1445.json"
-
-
-def _amount_proj(cum_wan: float, frac: float) -> float:
-    """实时累计成交额（万元）→ 全天预估（千元，与日线 amount 同单位）。"""
-    return cum_wan * 10.0 / max(frac, 0.05)
 
 
 def main() -> int:
@@ -54,17 +52,15 @@ def main() -> int:
         print("[14:45] 无持仓台账，跳过")
         return 0
     pos = json.loads(Path(a.positions).read_text(encoding="utf-8")).get("positions", [])
-    # 只判「今天之前买入」的持仓（T+1）
-    pos = [p for p in pos if str(p.get("date") or "") < today]
+    pos = [p for p in pos if str(p.get("entry_date") or p.get("date") or "") <= today]
     if not pos:
-        res["note"] = "无持仓或均为今日新仓（T+1）"
+        res["note"] = "本判定日无持仓"
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         Path(a.out).write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
-        print("[14:45] 无持仓/均为 T+1 新仓，跳过")
+        print("[14:45] 本判定日无持仓，跳过")
         return 0
     mkt = {str(k): v for k, v in pickle.loads(CACHE.read_bytes()).items()}
-    days = sorted(mkt)
-    i = len(days) - 1
+    prior_days = sorted(d for d in mkt if d < today)
     etf = pickle.loads(ETF_PKL.read_bytes())
     ind = pickle.loads(IND.read_bytes())
     # 取实时行情：持仓股 + 其板块 ETF
@@ -73,64 +69,52 @@ def main() -> int:
     etf_codes = [etf[s]["code"] for s in set(secs.values()) if s in etf and etf[s].get("code")]
     try:
         from datahub.realtime import fetch_quotes
-        q, _ = fetch_quotes(sorted(set(codes + etf_codes)))
+        q, _ = fetch_quotes(sorted(set(codes + etf_codes + ["000001.SH"])))
+        q = {code: bar for code, bar in q.items() if str(bar.get("quote_ts") or "")[:8] == today}
     except Exception as e:  # noqa: BLE001
         print(f"[14:45] 实时行情失败：{e}", file=sys.stderr)
         return 3
-    def ma7(c):
-        vals = [float((mkt.get(days[k]) or {}).get(c, {}).get("close") or np.nan) for k in range(i-7, i)]
-        return float(np.nanmean(vals)) if np.isfinite(vals).sum() >= V7.MIN_MA_VALID else np.nan
-    def vma5(c):
-        vals = [float((mkt.get(days[k]) or {}).get(c, {}).get("amount") or np.nan) for k in range(i-5, i)]
-        return float(np.nanmean(vals)) * 1000.0 if np.isfinite(vals).all() else np.nan  # 千元→元
-    def sec_stats(s):
-        e = etf.get(s)
-        if not e or not e.get("code"):
-            return None
-        cl = e["close"]; am = e["amount"]; ds = e["dates"]
-        prev = cl[-1]; m7 = float(np.mean(cl[-7:])); v5 = float(np.mean(am[-5:]))
-        weak = 0
-        for k in range(len(ds)-1, max(0, len(ds)-10), -1):
-            prior = cl[max(0, k-7):k]
-            if not prior: break
-            if cl[k] < float(np.mean(prior)): weak += 1
-            else: break
-        return {"prev": prev, "ma7": m7, "vma5": v5, "weak": weak, "code": e["code"]}
+    sse_price = quote_price(q.get("000001.SH"), "price")
+    market_above = None
+    if np.isfinite(sse_price):
+        closes, _, _ = load_sse(prior_days[-V7.EXIT_MA_WINDOW:], allow_tushare=False)
+        sse_ma = prior_stock_ma(closes, V7.EXIT_MA_WINDOW)
+        if sse_ma is not None and sse_price >= sse_ma:
+            market_above = True  # 本工具仅用指数判断情绪抑制，不发布大盘清仓信号。
+    sent_file = ROOT / "data/sentiment/series.pkl"
+    sent = pickle.loads(sent_file.read_bytes()) if sent_file.exists() else {}
+    lag = int(V7.SENT_LAG)
+    sent_day = today if lag == 0 else (prior_days[-lag] if len(prior_days) >= lag else None)
+    refs = prior_days[-max(V7.STOCK_EXIT_MA, V7.EXIT_MA_WINDOW, 5):]
+    res.update(rule_profile=V7.RULE_PROFILE, rule_effective_date=V7.RULE_EFFECTIVE_DATE)
     for p in pos:
-        c = p["code"]; s = secs.get(c) or ""
-        rec = {"code": c, "name": p.get("name") or c, "sector": s, "rules": [], "action": "hold"}
-        qc = q.get(c) or {}
-        px = float(qc.get("price") or 0); pct = float(qc.get("pct_chg") or 0)
-        p7 = ma7(c); v5 = vma5(c)
-        amt_proj = _amount_proj(float(qc.get("amount_wan") or 0), frac)
-        if np.isfinite(p7) and px > 0 and px < p7:
-            rec["rules"].append(f"个股破MA7（现价 {px:.2f} < MA7 {p7:.2f}）")
-        if pct < 0 and np.isfinite(v5) and amt_proj > V7.EXIT_DUMP_VOL_MULT * v5:
-            rec["rules"].append(f"个股放量下跌（预估额 {amt_proj/1e8:.2f} 亿 > {V7.EXIT_DUMP_VOL_MULT}×5日均）")
-        if getattr(V7, "EXEC_STOP_LOSS", 0) > 0 and float(p.get("entry") or p.get("entry_px") or 0) > 0:
-            ep = float(p.get("entry") or p.get("entry_px"))
-            if px > 0 and (px / ep - 1) * 100 <= -float(V7.EXEC_STOP_LOSS):
-                rec["rules"].append(f"灾难止损（浮亏 {(px/ep-1)*100:.2f}%）")
-        st = sec_stats(s)
-        if st:
-            eq = q.get(st["code"]) or {}
-            spx = float(eq.get("price") or 0); spct = float(eq.get("pct_chg") or 0)
-            samp = _amount_proj(float(eq.get("amount_wan") or 0), frac)
-            if st["weak"] >= V7.EXIT_SEC_WEAK_DAYS:
-                rec["rules"].append(f"板块连弱（{st['weak']} 日不在 MA7 上）")
-            if spct < 0 and np.isfinite(st["vma5"]) and st["vma5"] > 0 and samp > V7.EXIT_DUMP_VOL_MULT * st["vma5"]:
-                rec["rules"].append(f"板块放量下跌（板块 {spct:+.2f}%）")
-            if spct < V7.EXIT_SEC_DROP_PCT:
-                rec["rules"].append(f"板块单日大跌（{spct:+.2f}% < {V7.EXIT_SEC_DROP_PCT}%）")
-            rec["sector_pct"] = round(spct, 2)
-        else:
-            rec["rules"].append("（板块无 ETF，盘中不做板块判定）")
-        rec["price"] = round(px, 2); rec["pct"] = round(pct, 2)
-        if rec["rules"] and not any("无 ETF" in r for r in rec["rules"]):
-            rec["action"] = "sell_1445"
-            res["sells"].append(rec["code"])
+        c = p["code"]
+        sector = secs[c]
+        e = etf.get(sector) or {}
+        history = [(mkt[d] or {}).get(c) or {} for d in refs]
+        state = intraday_stock_state(history, q.get(c), fraction=frac)
+        state.code, state.sector = c, sector
+        state.sec_ret, state.sec_weak, state.sec_dump = intraday_sector_inputs(
+            e, q.get(e.get("code")), today, fraction=frac, allow_day_close=False)
+        state.entry = p.get("entry") or p.get("entry_px")
+        state.stop_loss_pct = V7.EXEC_STOP_LOSS
+        state.sent_score, state.market_ok = sent.get(sent_day), market_above
+        decision = decide(state)
+        triggers = decision["action"] == "sell"
+        rec = {"code": c, "name": p.get("name") or c, "sector": sector,
+               "rules": decision["reasons"], "exit_rules": decision["exit_rules"],
+               "stock_exit_ma_period": state.stock_exit_ma_period, "stock_exit_ma": state.stock_exit_ma,
+               "action": "sell_1445" if triggers else "hold",
+               "t1_locked": str(p.get("entry_date") or p.get("date") or "") == today,
+               "price": round(state.close, 2) if np.isfinite(state.close) else None,
+               "pct": round(state.pct, 2) if state.pct is not None else None}
+        if not e:
+            rec["sector_note"] = "没有行业 ETF 盘口，未评估盘中行业卖点"
+        if state.sec_ret is not None:
+            rec["sector_pct"] = round(state.sec_ret * 100, 2)
+        if triggers:
+            res["sells"].append(c)
         res["positions"].append(rec)
-    OUT.parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"[14:45] 持仓 {len(res['positions'])} 只，触发 {len(res['sells'])} 只" + (f"：{res['sells']}" if res["sells"] else ""))
@@ -141,8 +125,8 @@ def main() -> int:
             lines = [f"【14:45 盘中卖点】{today}"]
             for r in res["positions"]:
                 if r["action"] == "sell_1445":
-                    lines.append(f"- {r['name']}（{r['code']}）{'；'.join(r['rules'])}，现价 {r['price']}（{r['pct']:+.2f}%）→ 建议 14:45 卖出")
-            lines.append("注：大盘卖点仍按收盘判定、次日开盘执行；20:00 会再给权威结论。")
+                    lines.append(f"- {r['name']}（{r['code']}）{'；'.join(r['rules'])}，盘中价 {r['price']}，待收盘确认")
+            lines.append("正式卖点按收盘数据确认，最早在次一可成交开盘执行。")
             send_report(f"14:45 盘中卖点（{len(res['sells'])} 只）", chr(10).join(lines), cfg, today)
         except Exception as e:  # noqa: BLE001
             print(f"[14:45] 推送失败：{e}", file=sys.stderr)

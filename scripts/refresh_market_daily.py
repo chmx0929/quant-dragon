@@ -19,7 +19,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=10, help="最多补多少个自然日")
     a = ap.parse_args()
-    files = sorted(CACHE.glob("marketx_raw_20220104_*.pkl")) or sorted(CACHE.glob("marketx_20220104_*.pkl"))
+    files = sorted(CACHE.glob("marketx_raw_20220104_*.pkl"))
     if not files:
         print("找不到 marketx 缓存", file=sys.stderr)
         return 2
@@ -44,6 +44,10 @@ def main() -> int:
     _incl_today = _dt.now().hour >= 16
     missing = [d for d in opens if end_s < d and (d <= today if _incl_today else d < today)]
     if not missing:
+        canon = CACHE / f"marketx_{start_s}_{end_s}.pkl"
+        if not canon.exists() or canon.stat().st_mtime_ns < src.stat().st_mtime_ns:
+            from scripts.build_qfq_cache import build
+            build(src, canon, refresh_factors=True)
         print(f"[market] 已是最新（{end_s}），无需刷新")
         return 0
     print(f"[market] 补 {len(missing)} 天：{missing[0]}..{missing[-1]}", flush=True)
@@ -56,7 +60,7 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             print(f"  {d} 失败 {type(e).__name__}", flush=True)
             continue
-        if dl is None or not len(dl):
+        if dl is None or dl.empty or bs is None or bs.empty:
             continue
         row = {}
         for _, r in dl.iterrows():
@@ -74,16 +78,17 @@ def main() -> int:
                     row[c]["circ_mv"] = float(r.get("circ_mv") or 0)
         mkt[d] = row
         added += 1
-    if not added:
-        print("[market] 没有新增成功", file=sys.stderr)
+    if added != len(missing):
+        print("[market] 日线或换手率仍有缺日，补齐后再发布", file=sys.stderr)
         return 3
     new_end = max(mkt)
     # QFQ: 原始数据写 raw 母版，再生成前复权 canonical（最新价保持真实）
     raw_out = CACHE / f"marketx_raw_{start_s}_{new_end}.pkl"
-    raw_out.write_bytes(pickle.dumps(mkt))
+    from datahub.pickle_io import write_pickle
+    write_pickle(raw_out, mkt)
     canon = CACHE / f"marketx_{start_s}_{new_end}.pkl"
     from scripts.build_qfq_cache import build
-    build(raw_out, canon)
+    build(raw_out, canon, refresh_factors=True)
     print(f"[market] +{added} 天 → raw={raw_out.name} / canonical={canon.name}（前复权，{len(mkt)} 天）", flush=True)
     return 0
 
