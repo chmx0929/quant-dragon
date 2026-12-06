@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **317** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **139** / C 疑似孤儿 **153**。
+**统计**：共 **319** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **140** / C 疑似孤儿 **154**。
 
 ## 已知局限（必须如实写）
 
@@ -96,7 +96,7 @@
 | `track_recommend.py` | 每日推荐跟踪台账：跟踪**顶部推荐**（`action.orders.rows`，与 3 仓等权线上执行同口径）。 | auto<br><sub>9ee626c0、d4a63508</sub> | — |  |
 | `weekly_review.py` | 每周复盘：把“感觉”换成可核对的近 20 笔成绩单。 | auto、code<br><sub>32a182cd</sub> | — |  |
 
-## B 档 · 工具活跃（139 个）
+## B 档 · 工具活跃（140 个）
 
 被脚本互引 / 当前口径文档收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -198,6 +198,7 @@
 | `fetch_ths_concepts.py` | 拉取同花顺概念指数日线（用于概念层板块判断）。 | code<br><sub>scripts/quant_v7.py</sub> | — |  |
 | `fetch_ts_factors.py` | 拉取 Tushare 因子库的月度截面（factor_value），供模型对比与组合回测。 | code<br><sub>tests/test_fetch_audit.py、tests/test_fetch_partial_guard.py</sub> | — |  |
 | `funnel_v7.py` | v7 选股漏斗（**直接复用 pick_v7 的内置打点**，保证与生产完全一致）。 | code<br><sub>archive/legacy_20261206/research_rebuild/_f3.py、archive/legacy_20261206/research_rebuild/_patch_funnel.py</sub> | — |  |
+| `gen_strategy_tables.py` | 生成「各层买卖点」表格（README / V7_STRATEGY 共用），并校验与 config 一致。 | code、doc<br><sub>scripts/selftest.py</sub> | — | ✓ |
 | `harvest_ths_labels.py` | 拉取同花顺全量标签成分（1579 个有区分度的指数），供回测 universe 使用。 | code<br><sub>scripts/backtest_portfolio.py</sub> | — |  |
 | `hot_picks.py` | 补充观察池：从「未进题材池的强势概念」里筛出**符合低吸条件**的票。 | code<br><sub>scripts/daily_panorama.py</sub> | — |  |
 | `hot_themes.py` | 概念指数强度扫描 —— 补上「题材池漏掉普涨型赛道」的盲区。 | code<br><sub>archive/legacy_20261206/research_rebuild/zhongjun_rules.py、scripts/daily_panorama.py</sub> | — |  |
@@ -242,7 +243,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（153 个）
+## C 档 · 疑似孤儿（154 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -290,6 +291,7 @@
 | `factor_incremental.py` | 晋级前的组合层增量检验：base(13) vs base+新因子，同一套三折/撮合/持仓规则。 | —<br><sub>—</sub> | — |  |
 | `factor_pair_scan.py` | 双因子交互扫描：在**可成交域内**检验「融资余额 × 筹码」等组合是否有条件效应。 | —<br><sub>—</sub> | — |  |
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |
+| `feishu_layers_sync.py` | 把「各层买卖点」写入飞书新页签「策略分层」（5 列），内容取 engine/v7_layers（与 config 同源）。幂等。 | —<br><sub>—</sub> | — |  |
 | `feishu_live_start.py` | 把「实盘启动口径」写进飞书表格的新页签（幂等：已存在则覆盖内容）。 | —<br><sub>—</sub> | — |  |
 | `feishu_nav_sync.py` | 把「实盘已实现 + 回测基准净值」写到飞书「持仓监控」页签末尾（每日闭环）。 | —<br><sub>—</sub> | — |  |
 | `feishu_sheet_rebuild.py` | 重建飞书表格（v7 唯一口径）： | —<br><sub>—</sub> | — |  |

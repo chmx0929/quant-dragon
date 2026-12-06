@@ -86,8 +86,11 @@ def rank_key(mode: str, *, sector_strength=None, in_sec_pct=None,
         # ★ 第二键 = **当日涨幅取负**（越大越好 ⇒ 实际选「涨幅最弱」）。
         #   历史 bug 是实盘把这一键也写成「越大越好」（取最强），与回测相反；
         #   2026-12-05 实测以**最弱**那侧胜出（见模块 docstring 的 93 vs 95 笔对照）。
-        #   缺值时给 MISSING（= 最差），不能给「−MISSING」= 最好。
+        #   ★ 2026-12-06 审计修：缺值必须给**下界** `-1e9`，不能给 `MISSING(-9)`。
+        #     因为这一键是「-涨幅」，真实值域约 [-21, +21]，`-9` 会**高于**「涨幅 >9%」的票
+        #     ⇒ 缺当日涨幅的候选反而排到前面，与「有值永远优于缺值」相反。
+        #     （`P` 缺失但 `C`/`ma7` 有效的情形很少，实测基准 0 笔变化。）
         ip = _v(in_sec_pct)
-        term = MISSING if ip == MISSING else -ip
+        term = -1e9 if ip == MISSING else -ip
         return (sv, term, g)
     return (sv, g)

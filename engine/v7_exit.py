@@ -19,6 +19,13 @@
 规则（与 `docs/V7_STRATEGY.md` 一致）
 -----------------------------------
 1. 大盘（上证）收盘 **< MA7** ⇒ 全部清仓（最高优先级，short-circuit，**不受情绪抑制影响**）
+1.5 灾难止损：浮亏 ≤ `-stop_loss_pct` ⇒ 卖出（**不受情绪抑制影响**）。
+   ⚠ 2026-12-06 审计补：此前本模块**没有任何止损分支**，`ExitState.entry` 字段存在但从未被读；
+   而 `check_sell_v7.py` 在模块外自己叠加了一段止损 ⇒ 收盘权威路径（`exit_v7`）与盘中路径
+   对「止损」的行为不一致：设了 `EXEC_STOP_LOSS>0` 时只有盘中会卖，收盘判定仍说「持有」。
+   现收到本模块，三处（回测 / exit_v7 / check_sell_v7）共用。
+   ⚠ 灾难止损与「情绪 > SENT_HOLD_MAX 暂缓卖出」冲突时，**止损优先**：情绪抑制的语义是
+   「强势日不因常规卖点下车」，不适用于灾难保护。回测内核已同步（`_sl_hit` 在情绪抑制之后重置）。
 2. 个股收盘 < 个股 MA7
 3. 个股放量下跌：跌 且 成交额 > `EXIT_DUMP_VOL_MULT` × 前 5 日均额
 4. 板块连续走弱 ≥ `EXIT_SEC_WEAK_DAYS` 个交易日（连续不在板块 MA7 之上）
@@ -62,6 +69,7 @@ class ExitState:
     market_close: float | None = None
     market_ma7: float | None = None
     sent_score: int | None = None      # 滞后 SENT_LAG 天的温度分
+    stop_loss_pct: float = 0.0         # 灾难止损阈值（%）；0=不设。2026-12-06 补
     meta: dict = field(default_factory=dict)
 
 
@@ -92,6 +100,16 @@ def decide(st: ExitState) -> dict:
         return {"action": SELL, "rule": "market_break",
                 "reasons": [f"大盘破 MA7（上证 {st.market_close:.2f} < MA7 {st.market_ma7:.2f}）→ 全部清仓"],
                 "suppressed": []}
+
+    # ---- 1.5) 灾难止损：不受情绪抑制（灾难保护优先于「强势日不下车」）----
+    #   ★ 2026-12-06 审计补：本模块此前无止损分支，导致 exit_v7（收盘权威）永不止损。
+    _sl = float(st.stop_loss_pct or 0.0)
+    if _sl > 0 and _finite(st.close) and _finite(st.entry) and _f(st.entry) > 0:
+        _pnl = (_f(st.close) / _f(st.entry) - 1) * 100
+        if _pnl <= -_sl:
+            return {"action": SELL, "rule": "stop_loss",
+                    "reasons": [f"灾难止损：浮亏 {_pnl:.2f}% ≤ −{_sl:.0f}%（成本 {_f(st.entry):.2f}）"],
+                    "suppressed": []}
 
     trig: list[tuple[str, str]] = []
 

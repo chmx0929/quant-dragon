@@ -38,6 +38,7 @@
 """
 from __future__ import annotations
 import argparse, json, pickle, sys
+from collections import OrderedDict as _OD
 import datetime as _dt
 import subprocess
 from collections import defaultdict
@@ -140,6 +141,9 @@ def main() -> int:
     ap.add_argument("--min-amt-ratio", type=float, default=1.0,
                     help="ratio 口径：信号日成交额 ≥ 该倍数 × 个股近 250 日均额（默认 1.0）")
     ap.add_argument("--exit-mode", default="all", choices=("all", "loose"))
+    # 2026-12-06 审计 P2-3：loose 分支原先硬编码 -2.0，现参数化（默认 -2.0，行为不变）
+    ap.add_argument("--loose-stock-drop", type=float, default=-2.0,
+                    help="exit-mode=loose 时个股跌幅阈值（%%），默认 -2.0")
     ap.add_argument("--market-buf", type=float, default=0.0)
     ap.add_argument("--types", default=V7.TYPES)
     # ★ 2026-12-05（G1）：次日高开放弃线参数化。此前内核硬编码 `O[i+1] >= C[i]*1.095`，
@@ -183,6 +187,18 @@ def main() -> int:
     ap.add_argument("--concept-src", default="narrow", choices=("narrow", "pool_n", "pool_th", "pool_s", "pool_i"),
                     help="概念数据源：narrow=现行68个 / pool_n=394概念 / pool_th=250主题 / pool_s=106特色 / pool_i=665行业")
     ap.add_argument("--concept-pool", default="ge50", choices=("all", "ge30", "ge50", "turn50", "bull30", "top60"))
+    # ★ 2026-12-06 审计新增：概念层三种用法（此前只有「门槛」一种）。
+    #   · min_bull_concepts：要求所属概念中**多头排列**的个数 ≥ N（门槛加严，N=1 等价现行）
+    #   · sector_source：板块单元口径
+    #       etf     = 现状（有 ETF 用 ETF，无 ETF 等权合成）
+    #       equal   = **全部等权合成**（消除 ETF 代理的 PIT 违规与混合口径）
+    #       concept = **纯概念层**（把 68 个概念当板块；一只票可属多个概念 ⇒ 候选会重复评估）
+    #   ⚠ concept 模式下概念没有成交额（concept_daily.amount 为空）⇒「概念放量下跌」卖点失效，
+    #     只剩「概念连弱」「概念单日跌 > 阈值」两条；产物里 meta.params.sector_source 可区分。
+    ap.add_argument("--min-bull-concepts", type=int, default=0,
+                    help="要求所属概念中多头排列个数 ≥ N（0=不设，等价现行 _bull_n>=1）")
+    ap.add_argument("--sector-source", default="etf", choices=("etf", "equal", "concept"),
+                    help="板块单元口径：etf=现状 / equal=全部等权合成 / concept=纯概念层")
     ap.add_argument("--rank", default=V7.RANK,
                     choices=("gain", "conc", "sector", "resonance", "volume", "share",
                              "etfscore", "rel", "turn", "insec", "random"))
@@ -203,10 +219,22 @@ def main() -> int:
     ap.add_argument("--etf-score", type=int, default=0, help="1=启用 ETF 综合评分（趋势+资金流+量能−乖离惩罚）")
     ap.add_argument("--exit-resistance", type=int, default=0, help="触压卖出：收盘≥前N日最高收盘时卖出（0=不用）")
     ap.add_argument("--exit-resistance-buf", type=float, default=1.0, help="触压缓冲（%%），1.0=距高点1%%内")
-    ap.add_argument("--entry-mode", default="breakout", choices=("breakout", "support", "pullback"),
-                    help="pullback=突破20日高点后回踩确认")
+    ap.add_argument("--entry-mode", default="breakout",
+                    choices=("breakout", "support", "pullback", "ma7_pullback"),
+                    help="pullback=突破20日高点后回踩确认；ma7_pullback=突破MA7后回踩不破再放量")
     ap.add_argument("--pullback-confirm-days", type=int, default=3)
     ap.add_argument("--pullback-confirm-band", type=float, default=2.0)
+    # ★ 2026-12-06 审计新增：人工经验第三档买点「回调后重新站上 MA7」。
+    #   与 `--second-entry-days`（附加在 breakout 上的第二信号）不同，本模式**替代** breakout，
+    #   用于单独评估「回踩买点」这一档的期望，而不是「突破 + 回踩」的叠加效应。
+    ap.add_argument("--pullback-lookback", type=int, default=10,
+                    help="ma7_pullback：突破日必须落在过去 N 个交易日内（默认 10）")
+    ap.add_argument("--pullback-min-gap", type=int, default=2,
+                    help="ma7_pullback：突破日与信号日的最小间隔（默认 2，留出回踩空间）")
+    ap.add_argument("--pullback-touch-band", type=float, default=1.0,
+                    help="ma7_pullback：当日最低价必须触及 MA7*(1+该%%) 以内（默认 1.0）")
+    ap.add_argument("--pullback-break-band", type=float, default=0.0,
+                    help="ma7_pullback：回踩期间允许收盘跌破 MA7 的幅度（%%），0=严格不破")
     ap.add_argument("--exit-false-break", type=int, default=0, help="假突破止损：N日内跌回突破位卖出")
     ap.add_argument("--support-near", type=float, default=3.0, help="贴支撑：距 MA28 的百分比上限")
     ap.add_argument("--require-leader-limit", type=int, default=0, help="1=仅当同板块当日有涨停(龙头封板)才买")
@@ -529,10 +557,25 @@ def main() -> int:
     # 板块：优先用细分行业 ETF（成交额最大的那只），无 ETF 的行业退回等权
     etf = pickle.loads((ROOT / "data" / "etf" / "industry_etf.pkl").read_bytes())
     sectors = defaultdict(list)
-    for c in codes:
-        s = ind.get(c)
-        if s:
-            sectors[s].append(c)
+    if a.sector_source == "concept":
+        # ★ 2026-12-06 审计新增：**纯概念层** —— 用 68 个概念（成员 ≥ concept_pool 门槛）
+        #   直接当板块单元。个股可属多个概念 ⇒ 同一只票会被多个概念各评估一次
+        #   （取 best 时只保留一个，不影响结果，只影响耗时）。
+        #   ⚠ 概念自身没有成交额字段（concept_daily.amount 为空），但下面的 else 分支
+        #     用「成员个股成交额之和」合成 `sec_amt` ⇒ 概念放量下跌/量能比仍可计算，
+        #     只是口径变成「概念内全部成员的成交额」，与 ETF 板块口径不完全可比。
+        for _nm, _cs in ths_mem.items():
+            if _nm not in concept_bull:
+                continue
+            for _c in _cs:
+                if _c in ci:
+                    sectors[_nm].append(_c)
+        print(f"[sector] 纯概念层：{len(sectors)} 个概念单元", file=sys.stderr)
+    else:
+        for c in codes:
+            s = ind.get(c)
+            if s:
+                sectors[s].append(c)
     day_i = {d: i for i, d in enumerate(days)}
     # ★ 2026-12-04：THS「近期强势」指数 883409.TI（仅 2023-06-20 起有数据）
     _strong = {}
@@ -574,7 +617,7 @@ def main() -> int:
     for s, cs in sectors.items():
         if len(cs) < 5:
             continue
-        e = etf.get(s)
+        e = etf.get(s) if a.sector_source == "etf" else None
         if e:
             cl = np.full(n_d, np.nan); r = np.full(n_d, np.nan); am = np.full(n_d, np.nan)
             for k, d in enumerate(e["dates"]):
@@ -821,8 +864,20 @@ def main() -> int:
     _CAND_DUMP = []
     _TAIL = {}
     _min_cache: dict = {}
+    _ta_cache: dict = {}      # P1-6：tail30 本地现算缓存，限长防内存膨胀
+    _TA_CACHE_MAX = 20000
 
     def _tail30_from_local(day: str, code: str):
+        _ck = (day, code)
+        if _ck in _ta_cache:
+            return _ta_cache[_ck]
+        _v = _tail30_from_local_impl(day, code)
+        if len(_ta_cache) >= _TA_CACHE_MAX:
+            _ta_cache.pop(next(iter(_ta_cache)))
+        _ta_cache[_ck] = _v
+        return _v
+
+    def _tail30_from_local_impl(day: str, code: str):
         """从本地分钟 parquet 现算 tail30（与 build_tail30_cache 同口径：收盘/第30根收盘 − 1）。"""
         try:
             import pandas as _pd
@@ -977,7 +1032,12 @@ def main() -> int:
             bad_stock = (np.isfinite(C[i, j]) and np.isfinite(ma7[i, j])
                          and ma7_cnt[i, j] >= a.min_ma_valid and C[i, j] < ma7[i, j]) or \
                         (np.isfinite(P[i, j]) and P[i, j] < 0 and np.isfinite(vma5[i, j]) and A[i, j] > a.dump_vol_mult*vma5[i, j])
-            if a.stop_loss > 0 and np.isfinite(C[i, j]) and C[i, j] < p["entry"]*(1 - a.stop_loss/100):
+            # ★ 2026-12-06 审计：止损单独记标志，因为它**不受情绪抑制**。
+            #   原实现把止损写进 bad_stock，随后被 `sent_hold` 抑制置回 False
+            #   ⇒ 「情绪 > 95 的强势日」灾难止损会失效。与 engine/v7_exit.py 的修复同步。
+            _sl_hit = (a.stop_loss > 0 and np.isfinite(C[i, j])
+                       and C[i, j] < p["entry"] * (1 - a.stop_loss / 100))
+            if _sl_hit:
                 bad_stock = True
             if a.exit_ma56 and np.isfinite(ma56[i, j]) and np.isfinite(C[i, j]) and C[i, j] < ma56[i, j]:
                 bad_stock = True
@@ -1007,7 +1067,7 @@ def main() -> int:
                 if _hk and C[i, j] < max(_hk) * (1 - a.trail_give/100.0):
                     bad_stock = True
             if a.exit_mode == "loose":
-                bad_sec = (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i]*100 < -2.0)
+                bad_sec = (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i]*100 < a.loose_stock_drop)
             else:
                 bad_sec = ((s in sec_weak and sec_weak[s][i] >= a.sec_weak_days)
                            or (s in sec_dump and bool(sec_dump[s][i]))
@@ -1018,9 +1078,13 @@ def main() -> int:
             if a.sent_hold >= 0 and _SENT.get(_sd) is not None and _SENT[_sd] > a.sent_hold:
                 bad_stock = False
                 bad_sec = False
+            # ★ 灾难止损不被情绪抑制：情绪抑制的语义是「强势日不因常规卖点下车」，
+            #   不适用于灾难保护。与 engine/v7_exit.decide() 的 short-circuit 一致。
+            if _sl_hit:
+                bad_stock = True
             if a.no_sec_weak and (s in sec_weak):
                 bad_sec = ((s in sec_dump and bool(sec_dump[s][i]))
-                           or (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i]*100 < EXIT_SEC_DROP_PCT))
+                           or (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i]*100 < a.exit_sec_drop))
             if a.no_sector_exit:
                 bad_sec = False
             if bad_stock or bad_sec:
@@ -1031,8 +1095,8 @@ def main() -> int:
                 w = 0.5 if p.get("type") == "A" else 1.0
                 trades.append({"code": p["code"], "entry": p["date"], "exit": xd, "ret": ret,
                                "entry_px": p["entry"], "sector": p.get("sector"),
-                               "why": "板块卖点" if bad_sec else "个股卖点", "type": p.get("type"),
-                               "rr": p.get("rr")})
+                               "why": ("止损" if _sl_hit else ("板块卖点" if bad_sec else "个股卖点")),
+                               "type": p.get("type"), "rr": p.get("rr")})
                 eq *= (1 + ret*w/a.max_pos)
                 yearly[xd[:4]]["pnl"] += ret*w/a.max_pos; yearly[xd[:4]]["n"] += 1
                 yearly[xd[:4]]["mult"] *= (1 + ret*w/a.max_pos)
@@ -1182,6 +1246,40 @@ def main() -> int:
                         if np.isfinite(_hi) and C[_b, j] > _hi and _near:
                             btype = "B"
                             break
+                elif a.entry_mode == "ma7_pullback":
+                    # ★ 2026-12-06 审计新增（研究口径，实盘未接）：人工经验第三档买点。
+                    #   条件全部 PIT（只用 i 及之前的 K 线）：
+                    #     ① 过去 `--pullback-lookback` 日内存在突破日 b：
+                    #        C[b] > MA7[b] 且 C[b-1] <= MA7[b-1]（上穿）且 P[b] > pct_b；
+                    #     ② b+1 ~ i-1 日收盘不得跌破 MA7*(1-break_band%)（回踩不破）；
+                    #     ③ 当日最低价触及 MA7*(1+touch_band%) 以内（确实回踩到均线）；
+                    #     ④ 当日收盘 > MA7 且 0 < 涨幅 <= pct_b（重新站上，不追高）；
+                    #     ⑤ 当日放量 A > vol_b × vma5（重新获得量能确认）。
+                    #   ⚠ 与 `--second-entry-days` 的区别：后者是 breakout 的**附加**信号，
+                    #     本模式**替代** breakout ⇒ 两者不可混为「回踩买点」的同一证据。
+                    if (np.isfinite(ma7[i, j]) and np.isfinite(vma5[i, j])
+                            and C[i, j] > ma7[i, j]
+                            and 0 < P[i, j] <= a.pct_b
+                            and A[i, j] > a.vol_b * vma5[i, j]
+                            and L[i, j] <= ma7[i, j] * (1 + a.pullback_touch_band / 100.0)):
+                        for _k in range(max(1, int(a.pullback_min_gap)), int(a.pullback_lookback) + 1):
+                            _b = i - _k
+                            if _b < 8:
+                                continue
+                            if not (np.isfinite(ma7[_b, j]) and np.isfinite(ma7[_b-1, j])):
+                                continue
+                            if not (C[_b, j] > ma7[_b, j] and C[_b-1, j] <= ma7[_b-1, j]
+                                    and P[_b, j] > a.pct_b):
+                                continue
+                            _ok = True
+                            for _t in range(_b + 1, i):
+                                if (np.isfinite(ma7[_t, j]) and np.isfinite(C[_t, j])
+                                        and C[_t, j] < ma7[_t, j] * (1 - a.pullback_break_band / 100.0)):
+                                    _ok = False
+                                    break
+                            if _ok:
+                                btype = "B"
+                                break
                 elif np.isfinite(C[i, j]) and np.isfinite(ma7[i, j]) and np.isfinite(vma5[i, j]):
                     if a.breakout_mode == "ma7":
                         above = C[i, j] > ma7[i, j]
@@ -1217,10 +1315,10 @@ def main() -> int:
                 _cls = code_concepts.get(c, [])
                 _bull_n = sum(1 for nm in _cls if concept_bull[nm][i])
                 # 共振：所属概念中 5 日上涨的个数 + 最强概念 5 日涨幅
-                _strong = [nm for nm in _cls
+                _strong_cs = [nm for nm in _cls
                            if nm in concept_ret5 and np.isfinite(concept_ret5[nm][i])
                            and concept_ret5[nm][i] > 0]
-                _n_strong = len(_strong)
+                _n_strong = len(_strong_cs)
                 _c5max = max((float(concept_ret5[nm][i]) for nm in _cls
                               if nm in concept_ret5 and np.isfinite(concept_ret5[nm][i])),
                              default=np.nan)
@@ -1233,6 +1331,9 @@ def main() -> int:
                 if a.min_resonance > 0 and _n_strong < a.min_resonance:
                     continue
                 if a.concept_mode and mkt_bull[i] and _bull_n == 0:
+                    continue
+                # ★ 2026-12-06 审计新增：概念门槛加严（N=1 等价现行，N≥2 才是加严）
+                if a.min_bull_concepts > 0 and _bull_n < a.min_bull_concepts:
                     continue
                 if np.isfinite(up20[i, j]) and np.isfinite(dn20[i, j]) and up20[i, j] < dn20[i, j]:
                     continue

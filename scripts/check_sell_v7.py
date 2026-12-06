@@ -274,13 +274,13 @@ def main() -> int:
             market_close=(float(_idx_px) if np.isfinite(_idx_px) else None),
             market_ma7=(float(mkt_ma7) if np.isfinite(mkt_ma7) else None),
             sent_score=_sent_lag_score,
+            # ★ 2026-12-06 审计修：止损改由 decide() 统一判定（与 exit_v7 / 回测同源）。
+            #   此前本文件在 decide() 之外自己叠加了一段 `C/entry-1 <= -sl` 的 reason，
+            #   而 exit_v7（收盘权威路径）没有 ⇒ 设了止损时两条路径结论不一致。
+            stop_loss_pct=float(getattr(V7, "EXEC_STOP_LOSS", 0.0) or 0.0),
         )
         _res = decide(_st)
         reasons = list(_res["reasons"])
-        # 灾难止损不属于 6 条规则（config.EXEC_STOP_LOSS 默认 0=关闭），单独叠加
-        _sl = float(V7.EXEC_STOP_LOSS) / 100.0
-        if entry > 0 and _sl > 0 and C / entry - 1 <= -_sl:
-            reasons.append(f"止损-{V7.EXEC_STOP_LOSS:.0f}%")
         if _res["action"] == "hold" and _res["suppressed"]:
             print(f"[暂缓] {p.get('name', c)} 触发卖点（{'、'.join(_res['suppressed'])}），"
                   f"但情绪高位 → 今日不卖")

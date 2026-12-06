@@ -73,10 +73,10 @@ def main() -> int:
     ap.add_argument("--start", default=None)
     ap.add_argument("--entry-ma", type=int, default=7, help="突破用的均线周期（默认 7；5 为更敏感口径）")
     ap.add_argument("--tail30-online", type=int, default=1, help="缓存缺失时是否现场抓分钟数据")
-    ap.add_argument("--tail30-max", type=float, default=getattr(V7, "TAIL30_MAX", 0.5),
+    ap.add_argument("--tail30-max", type=float, default=float(getattr(V7, "TAIL30_MAX", 0.95)),
                 help="信号日尾盘30分钟涨幅上限（%%），-1 关闭")
     ap.add_argument("--second-entry-days", type=int,
-                default=int(getattr(V7, "SECOND_ENTRY_DAYS", 10)),
+                default=int(getattr(V7, "SECOND_ENTRY_DAYS", 0)),
                 help="二次上车窗口（0=关闭）：突破后 N 日内回踩 MA7 不破且再放量")
     ap.add_argument("--end", default=None)
     ap.add_argument("--max-pos", type=int, default=V7.MAX_POS)
@@ -115,6 +115,9 @@ def main() -> int:
     ap.add_argument("--sector-rank", default=V7.SECTOR_RANK, choices=("ret5", "ret1", "trend"))
     ap.add_argument("--top-sector", type=int, default=V7.TOP_SECTOR,
                     help="只做最强 N 个行业（0=不限）。实测 N<=5 全负，勿启用")
+    # 2026-12-06 审计 P1-2：涨停家数门进 argparse（此前直接读 V7.MIN_LIMIT_UP，无法 A/B、doctor 无法比对）
+    ap.add_argument("--min-limit-up", type=int, default=int(getattr(V7, "MIN_LIMIT_UP", 0)),
+                    help="信号日全市场涨停家数下限（默认取 config.MIN_LIMIT_UP；0=不设）")
     ap.add_argument("--min-sec-ret5", type=float, default=V7.MIN_SEC_RET5,
                     help="行业近5日涨幅下限（%%），默认取 config.MIN_SEC_RET5=3.0；邻域锯齿，勿单点调参")
     ap.add_argument("--exclude-st", type=int, default=1,
@@ -799,8 +802,11 @@ def main() -> int:
         _lu_count = len(_ll.get(str(target)) or [])
     except Exception as _e:  # noqa: BLE001
         print(f"[warn] 涨停池读取失败：{_e}", file=sys.stderr)
-    _lu_min = int(getattr(V7, "MIN_LIMIT_UP", 0) or 0)
-    if _lu_min > 0 and _lu_count is not None and _lu_count < _lu_min:
+    _lu_min = int(getattr(a, "min_limit_up", 0) or 0)
+    # P1-1（2026-12-06 审计）：缺当日记录（Tushare 延迟/停牌日）⇒ **放行**并与回测一致；
+    #   只有「有记录且家数不足」才拦。原实现 len([])=0 ⇒ 静默全拦、与回测 fail-open 分叉。
+    _lu_missing = _lu_count is None
+    if _lu_min > 0 and (not _lu_missing) and _lu_count < _lu_min:
         if cands:
             for _c in cands:
                 _fn("S30", _c["code"])

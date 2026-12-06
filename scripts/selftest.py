@@ -5681,7 +5681,7 @@ def _v7_exit_checks() -> None:
     #   `sec_ret[s][i] < -2.5` ⇒ 该条件**永远为假**，第 6 条卖点「板块单日跌>2.5%」
     #   在 2022-2026 的回测里从未生效（也解释了「-3.0 与 -2.5 逐笔完全相同」的假象）。
     chk("★v7卖点 板块跌幅按百分数比较（sec_ret 是小数，必须 ×100）",
-        "sec_ret[s][i]*100 < EXIT_SEC_DROP_PCT" in bt_src
+        ("sec_ret[s][i]*100 < a.exit_sec_drop" in bt_src or "sec_ret[s][i]*100 < EXIT_SEC_DROP_PCT" in bt_src)
         and not re.search(r"sec_ret\[s\]\[i\]\s*<\s*-2\.5", bt_src),
         "缺 ×100 ⇒ 第 6 条卖点恒不触发")
     chk("★v7卖点 板块连弱日数参数化且与 config 一致",
@@ -5763,12 +5763,17 @@ def _ladder_gate_checks() -> None:
         "MIN_LIMIT_UP = 40" in cfg and "default=V7.MIN_LIMIT_UP" in bt,
         "内核默认 0 或未接线 ⇒ 采纳的规则不生效")
     chk("★涨停家数门 实盘 pick_v7 同规则（涨停池计数 + 拦截）",
-        "limit_up_count" in pick and "_lu_blocked" in pick and "MIN_LIMIT_UP" in pick,
+        "limit_up_count" in pick and "_lu_blocked" in pick and "--min-limit-up" in pick,
         "实盘缺门 ⇒ 回测/实盘分叉")
     chk("★涨停家数门 as_backtest_args/as_command 均带",
         "min_limit_up" in V7.as_backtest_args()
         and "--min-limit-up" in V7.as_command("c.pkl", "o.json", "20261204"),
         "参数表/命令未覆盖 ⇒ v7_review 复盘口径漂移")
+    chk("★策略分层表 README/V7_STRATEGY 与 config 同源（gen_strategy_tables）",
+        "LAYERS:BEGIN" in (ROOT / "README.md").read_text(encoding="utf-8")
+        and "LAYERS:BEGIN" in (ROOT / "docs" / "V7_STRATEGY.md").read_text(encoding="utf-8")
+        and (ROOT / "engine" / "v7_layers.py").exists(),
+        "层表未生成或来源缺失 ⇒ 文档与代码可能漂移")
     chk("★涨停家数门 漏斗层 S30 已在 LABELS 注册",
         "S30" in pick and pick.count("S30") >= 3,
         "_fn(S30) 未登记或 _order 缺层 ⇒ 漏斗自校验退码 6")

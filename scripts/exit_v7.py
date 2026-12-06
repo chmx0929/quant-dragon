@@ -29,7 +29,11 @@
    bad_stock = False; bad_sec = False`。缺情绪序列时**不抑制**（宁可卖，不赌）。
 
 T+1：买入当日不判定卖出（回测 `if p.get("date") == d: continue`）。
-不设固定止损：`EXEC_STOP_LOSS = 0`（用户 2026-12-01 定），本脚本不引入价格止损。
+灾难止损：由 `engine.v7_exit.decide()` 统一判定，阈值取 `config.EXEC_STOP_LOSS`（默认 0=关闭）。
+  ★ 2026-12-06 审计修：此前本脚本**不传** `stop_loss_pct`、`decide()` 也没有止损分支
+  ⇒ 「设了 EXEC_STOP_LOSS>0 只有盘中 `check_sell_v7` 会止损，收盘权威路径永不止损」。
+  现三处同源，且止损**不被情绪抑制**（灾难保护优先于「强势日不下车」）。
+  ⚠ 但 10%/12% 经实测为负（`docs/AUDIT_BUYSELL_20261206.md` §3），默认仍为 0。
 
 ★ 执行时点：**这 6 条规则的「拖一天代价」差得非常远**（2026-12-03 实测，`CHANGELOG` 第 96 条）
 ------------------------------------------------------------------------------
@@ -357,6 +361,10 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             sec_ret=_sec_ret, sec_weak=_sec_weak, sec_dump=_sec_dump,
             market_ok=market_ok, market_close=market_close, market_ma7=market_ma7,
             sent_score=_sent_lag,
+            # ★ 2026-12-06 审计修：此前 `rules.stop_loss` 会显示 EXEC_STOP_LOSS，
+            #   但 ExitState 根本没传这个字段、decide() 也没有止损分支
+            #   ⇒ 「显示有、实际永不触发」。现传入并由 decide() 统一判定。
+            stop_loss_pct=float(getattr(V7, "EXEC_STOP_LOSS", 0.0) or 0.0),
         )
         _res = decide(_st)
         rec["reasons"] = _res["reasons"]
