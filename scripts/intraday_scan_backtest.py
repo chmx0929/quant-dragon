@@ -5,6 +5,7 @@
   · 个股分钟数据本地全量（5778 只、241 bar/日、无缺口、与日线收盘一致）；
   · 上证指数分钟已预取 1192 天（全区间）；
   · 行业 ETF 分钟接口过慢（8/391 已放弃）⇒ 板块三条规则仍按收盘价判定（等效于「盘中不提前」）。
+单位警示（2026-12-06）：分钟 bar 是**原始价**，日线 MA7/entry 是**前复权价**；必须先 _px_qfq() 换算再比较（此前脚本未换算 ⇒ 结果出现 +149373% 的假象，已修）。
 口径：
   · 交易集合 = 现行基准 91 笔，入场不变，只改退出时点；
   · 触发价 = 该 bar 收盘价（fill=bar）或下一根 bar 收盘（fill=next），用来衡量「看到信号后能否真成交」；
@@ -28,6 +29,9 @@ SENT = ROOT / "data/sentiment/series.pkl"
 SSE = ROOT / "data/index/sse_daily.pkl"
 ETF = ROOT / "data/etf/industry_etf.pkl"
 BASE = ROOT / "reports/v7_base_latest.json"
+ADJ = ROOT / "data/adj/adj_factor.pkl"
+_ADJ = pickle.loads(ADJ.read_bytes()) if ADJ.exists() else {}
+_adj_ref: dict = {}
 MIN_VALID = int(getattr(V, "MIN_MA_VALID", 7))
 VOL_MULT = float(V.EXIT_DUMP_VOL_MULT)
 SEC_DROP = float(V.EXIT_SEC_DROP_PCT)
@@ -48,6 +52,21 @@ def load_bars(code: str, day: str):
     return sub["close"].to_numpy(float), sub["amount"].fillna(0).to_numpy(float)
 
 
+def _px_qfq(px, code: str, day: str):
+    """分钟原始价 → 前复权价（与日线缓存同口径；等价缩放，仅影响跨日比较）。"""
+    if not _ADJ:
+        return px
+    p = _ADJ.get(day) or {}
+    f = p.get(code)
+    if f is None:
+        return px
+    if code not in _adj_ref:
+        ks = [d for d in sorted(_ADJ) if code in (_ADJ.get(d) or {})]
+        _adj_ref[code] = float((_ADJ.get(ks[-1]) or {}).get(code) or f)
+    ref = _adj_ref[code]
+    return px * (float(f) / ref)
+
+
 def grid_idx(n: int, step: int):
     idx = list(range(step - 1, n - 1, step)) + [n - 1]
     return sorted(set(idx))
@@ -57,6 +76,7 @@ def main(step: int, fill: str, buffer_pct: float = 0.0, only: str = "") -> dict:
     base = json.loads(BASE.read_text(encoding="utf-8"))
     trades = base["trades"]
     mkt = pickle.loads(sorted((ROOT / "data/backtest/cache").glob("marketx_20220104_*.pkl"))[-1].read_bytes())
+
     days = sorted(mkt)
     idx_of = {d: i for i, d in enumerate(days)}
     sse = pickle.loads(SSE.read_bytes())
@@ -133,6 +153,7 @@ def main(step: int, fill: str, buffer_pct: float = 0.0, only: str = "") -> dict:
             if bars is None:
                 continue
             px, amt = bars
+            px = _px_qfq(px, code, d)   # ★ 单位修复：raw 分钟价 → qfq
             n = len(px)
             # 板块三条规则（收盘判定，只在最后 bar 生效）
             sec_weak = 0

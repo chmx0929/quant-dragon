@@ -5753,6 +5753,12 @@ def _v7_exit_checks() -> None:
         "参数表未覆盖 ⇒ v7_review 复盘口径会漂移")
 
 
+def _intraday_units_checks() -> None:
+    """2026-12-06：分钟回测必须把原始分钟价换算成前复权价（否则与日线 MA7 单位不一致）。"""
+    src = (ROOT / "scripts" / "intraday_scan_backtest.py").read_text(encoding="utf-8")
+    chk("★分钟回测 价格已对齐前复权（_px_qfq）", "def _px_qfq" in src and "_px_qfq(px, code, d)" in src,
+        "分钟原始价 vs qfq MA7 ⇒ 结果不可信（曾出现 +149373% 假象）")
+
 def _ladder_gate_checks() -> None:
     """2026-12-06 采纳：涨停家数门（市场级）单一源 + 回测/实盘同规则。"""
     bt = (ROOT / "research" / "rebuild" / "topdown_v9.py").read_text(encoding="utf-8")
@@ -6488,6 +6494,7 @@ def main() -> int:
  _guojin_sector_checks,
                _after_t1_fix_checks,
                _ladder_gate_checks,
+               _intraday_units_checks,
                _v7_entry_checks,
                _v7_universe_checks,
                _v7_exit_checks,
