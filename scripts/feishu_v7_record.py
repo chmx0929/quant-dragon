@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.feishu_track_sheet import tenant_token  # noqa: E402
 
 TAB_SPEC = "策略说明"
-TAB_SIG = "每日信号"
+TAB_SIG = "每日信号与运行日志"
 ROWS_SPEC = [
 ["项目", "口径", "备注"],
     ["状态", "2026-12-06 现行方案（P0-1 账本修复后重定基准）", "唯一买点=放量突破；买入不看大盘（与实盘统一）；2026-12-06 采纳涨停家数≥40 门；二次上车已回退；竞价闸门默认关闭（AUCTION_FILTER=0，只留痕不拦截）"],
@@ -50,6 +50,21 @@ ROWS_SPEC = [
     ["声明", "仅为量化研究参考，不构成投资建议", "对外只引用**净额**（往返 0.3691%，含双边滑点）；毛收益仅用于研究对照，不可当预期收益或资金规划依据"],
 ]
 
+
+def strategy_rows() -> list:
+    """策略说明（合并策略分层后）：通用口径 + 各层买卖点 + 执行风控。"""
+    from engine import v7_layers
+    rows = [list(r) for r in ROWS_SPEC if r and r[0] not in ("策略分层", "盘中监控表")]
+    rows.append([])
+    rows.append(["各层买卖点（参数取 config/v7.py，与回测/实盘同源）"])
+    rows.append(["层级", "买点", "卖点", "买点依据", "卖点依据"])
+    for r in v7_layers._layers():
+        rows.append([r["layer"], r["buy"], r["sell"], r["buy_why"], r["sell_why"]])
+    rows.append([])
+    rows.append(["执行与风控（跨层）", "规则", "依据"])
+    for e in v7_layers.execution_rows():
+        rows.append([e["item"], e["rule"], e["why"]])
+    return rows
 
 def api(method: str, url: str, tok: str, body: dict | None = None):
     data = json.dumps(body).encode("utf-8") if body is not None else None
@@ -94,28 +109,32 @@ def main() -> int:
     if not sid:
         print("页签创建失败", file=sys.stderr)
         return 2
-    ok = write(token, tok, sid, ROWS_SPEC)
-    print("策略页签写入:", "ok" if ok else "失败")
-    # 信号页签：读 paper 记录
+    rows = strategy_rows()
+    ok = write(token, tok, sid, rows)
+    print("策略页签写入:", "ok" if ok else "失败", f"({len(rows)} 行)")
+    # 信号写入合并页签（保留运行日志段）
     p = ROOT / "data" / "live" / "paper_v7.json"
     if p.exists():
         recs = json.loads(p.read_text(encoding="utf-8")).get("records", [])
-        rows = [["基准日", "市场", "股票名称", "代码", "买点", "涨幅%", "成交额(亿)", "行业", "板块ETF", "所属概念", "放弃开盘价(≥此价不买)"]]
+        sig = [["基准日", "市场", "股票名称", "代码", "买点", "涨幅%", "成交额(亿)", "行业",
+                "板块ETF", "所属概念", "放弃开盘价(≥此价不买)"]]
         recs = sorted(recs, key=lambda x: str(x.get("date", "")), reverse=True)
         for r in recs[:120]:
             cs = r.get("candidates", [])
             if not cs:
-                rows.append([r.get("date"), r.get("market"), "空仓", "", "", "", "", "", "", "", ""])
+                sig.append([r.get("date"), r.get("market"), "空仓", "", "", "", "", "", "", "", ""])
                 continue
-            for c in cs[:1]:   # 只推最强 ETF 的 1 只（满仓单票）
-                rows.append([r.get("date"), r.get("market"), c.get("name", c.get("code")), c.get("code"),
-                             c.get("type"), c.get("pct"), c.get("amt_yi"), c.get("sector", ""),
-                             (c.get("sector_etf") or "") + (f"（{c.get('sector_etf_code')}）" if c.get("sector_etf_code") else ""),
-                             "、".join(c.get("concepts") or []), c.get("abort_open_above", "")])
-        sid2 = ensure_tab(token, tok, TAB_SIG)
-        if sid2:
-            ok2 = write(token, tok, sid2, rows)
-            print("信号页签写入:", "ok" if ok2 else "失败", f"({len(rows)-1} 条)")
+            for c in cs[:1]:
+                sig.append([r.get("date"), r.get("market"), c.get("name", c.get("code")), c.get("code"),
+                            c.get("type"), c.get("pct"), c.get("amt_yi"), c.get("sector", ""),
+                            (c.get("sector_etf") or "") + (f"（{c.get('sector_etf_code')}）" if c.get("sector_etf_code") else ""),
+                            "、".join(c.get("concepts") or []), c.get("abort_open_above", "")])
+        from scripts import feishu_merged as fm
+        sid2 = fm.ensure_tab(token, tok, TAB_SIG, index=1)
+        cur = fm.read(sid2, token, tok)
+        logs, _ = fm.split(cur)
+        ok2 = fm.write(sid2, token, tok, fm.compose(logs, sig))
+        print("信号页签写入:", "ok" if ok2 else "失败", f"({len(sig)-1} 条)")
     print("https://my.feishu.cn/sheets/" + token)
     return 0
 

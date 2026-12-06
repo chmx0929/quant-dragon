@@ -14,7 +14,7 @@ ROOT = Path(r"E:/quant-dragon")
 sys.path.insert(0, str(ROOT))
 from scripts.feishu_track_sheet import tenant_token  # noqa: E402
 
-TAB = "运行日志"
+TAB = "每日信号与运行日志"
 HEAD = ["时间", "任务", "结果", "备注"]
 
 
@@ -33,31 +33,16 @@ def main() -> int:
     ap.add_argument("--status", default="ok")
     ap.add_argument("--note", default="")
     a = ap.parse_args()
-    cfg = json.loads((ROOT / "config" / "feishu_sheet.json").read_text(encoding="utf-8"))
-    token, tok = cfg["spreadsheet_token"], tenant_token()
-    b = "https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/" + token
-    m = api("GET", b + "/sheets/query", tok)
-    sheets = (m.get("data") or {}).get("sheets") or []
-    tab = next((s for s in sheets if s.get("title") == TAB), None)
-    if tab is None:
-        api("POST", "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/sheets_batch_update",
-            tok, {"requests": [{"addSheet": {"properties": {"title": TAB, "index": 4}}}]})
-        m = api("GET", b + "/sheets/query", tok)
-        sheets = (m.get("data") or {}).get("sheets") or []
-        tab = next(s for s in sheets if s.get("title") == TAB)
-    sid = tab["sheet_id"]
-    url = "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/values/" + sid + "!A1:D300"
-    v = api("GET", url, tok)
-    old = (((v.get("data") or {}).get("valueRange")) or {}).get("values") or []
-    body = [r for r in old[1:] if r and any(str(x).strip() for x in r)]
+    from scripts import feishu_merged as fm
+    token, tok = fm.cfg_token()
+    sid = fm.ensure_tab(token, tok, TAB, index=1)
+    rows = fm.read(sid, token, tok)
+    logs, sig = fm.split(rows)
     now = datetime.now().strftime("%m-%d %H:%M")
-    body = [r for r in body if not (str(r[0]).strip() == now and str(r[1]).strip() == a.task)]
-    body = [[now, a.task, a.status, a.note]] + body[:298]
-    api("PUT", "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/values",
-        tok, {"valueRange": {"range": f"{sid}!A1:D300", "values": [[""] * 4 for _ in range(300)]}})
-    r = api("PUT", "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/values",
-            tok, {"valueRange": {"range": f"{sid}!A1:D{len(body)+1}", "values": [HEAD] + body}})
-    print(f"{TAB}: {'ok' if r.get('code') == 0 else '失败'}（{a.task} {a.status}）", file=sys.stderr)
+    logs = [r for r in logs if not (len(r) > 1 and str(r[0]).strip() == now and str(r[1]).strip() == a.task)]
+    logs = [[now, a.task, a.status, a.note]] + logs[:298]
+    ok = fm.write(sid, token, tok, fm.compose(logs, sig))
+    print(f"{TAB}: {'ok' if ok else '失败'}（{a.task} {a.status}）", file=sys.stderr)
     return 0
 
 

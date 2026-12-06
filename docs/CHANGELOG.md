@@ -2162,6 +2162,27 @@
 三、**验证**：`gen_strategy_tables --write/--check` 一致、脚本索引一致、selftest/pytest 待重跑、
   飞书页签同步成功。基准不变：107 笔 / 毛 +1047.82% / 净 +672.76%。
 
+171. **飞书表格合并瘦身（2026-12-06 16:45）**
+
+一、**合并/删除页签**
+  · 策略说明 + 策略分层 → **策略说明**（通用口径 + 各层买卖点表 + 执行风控，一个页签；
+    内容仍由 engine/v7_layers.py 生成，feishu_v7_record 写合并版）；
+  · 每日信号 + 运行日志 → **每日信号与运行日志**（上段运行日志、下段每日信号；
+    feishu_v7_record 写信号段、feishu_runlog_sync 写日志段，彼此保留对方内容）；
+  · 删除 盘中监控、盘中卖点、策略分层、每日信号（旧）、运行日志（旧）；
+  · 保留 选股漏斗、持仓监控（净值仍写在持仓监控末尾）。最终 4 个页签。
+
+二、**脚本调整**
+  · 新增 scripts/feishu_merged.py（合并页签读写 helper）与 scripts/feishu_sheet_compact.py（一次性迁移）；
+  · feishu_v7_record.py：策略写合并版、信号写「每日信号与运行日志」并保留日志段；
+  · feishu_runlog_sync.py：写合并页签并保留信号段；
+  · 归档 feishu_layers_sync.py / feishu_sell_sync.py / feishu_intraday_sync.py（对应页签已删）。
+
+三、**定时任务提示词**：09:00 / 20:00 任务补充「飞书表格结构（合并后）」说明，
+  明确脚本输出即对应页签、勿手建新页签。
+
+四、**验证**：迁移后页签 = 每日信号与运行日志 / 选股漏斗 / 持仓监控 / 策略说明；
+  feishu_v7_record / position_sync / nav_sync / runlog_sync 四个脚本在生产数据上跑通。
 ## 18. 策略冻结期`、允许/不允许、已知局限标题、
       第 27 条、n_closed=0）；selftest 由 1222 → **1217 项**，全部通过；
     - `SAMPLE_TARGET` / `sample_progress()` 仍在 `daily_guard.py` 中保留（用于统计已平仓样本进度），
