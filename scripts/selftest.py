@@ -5784,6 +5784,20 @@ def _intraday_units_checks() -> None:
     chk("★分钟回测 价格已对齐前复权（_px_qfq）", "def _px_qfq" in src and "_px_qfq(px, code, d)" in src,
         "分钟原始价 vs qfq MA7 ⇒ 结果不可信（曾出现 +149373% 假象）")
 
+def _feishu_pos_layout_checks() -> None:
+    """2026-12-06：飞书持仓监控列布局回归（防止净值块再次写进 K/L）。"""
+    pos = (ROOT / "scripts" / "feishu_position_sync.py").read_text(encoding="utf-8")
+    nav = (ROOT / "scripts" / "feishu_nav_sync.py").read_text(encoding="utf-8")
+    chk("★飞书持仓监控 表头含 卖点状态/更新时间（K/L）",
+        "卖点状态" in pos and "更新时间" in pos and "NCOL = 12" in pos,
+        "位置列数变更后净值块会再次错列") 
+    chk("★飞书净值块写 A/B 列、不再写 K/L 的【净值】行",
+        "【净值】实盘已实现" in nav and 'row = ["", "", "", "", "", "", "", "", "", "",' not in nav,
+        "净值块写错列会把收益显示在更新时间下") 
+    chk("★飞书卖点状态取自收盘权威 exit_v7（不用 sell_v7）",
+        "exit_v7.json" in pos and "sell_v7.json" not in pos.split("def _exit_map")[1][:800],
+        "盘中巡检已停用，不能作为持仓卖点状态来源") 
+
 def _ladder_gate_checks() -> None:
     """2026-12-06 采纳：涨停家数门（市场级）单一源 + 回测/实盘同规则。"""
     bt = (ROOT / "research" / "rebuild" / "topdown_v9.py").read_text(encoding="utf-8")
@@ -6543,6 +6557,7 @@ def main() -> int:
  _guojin_sector_checks,
                _after_t1_fix_checks,
                _ladder_gate_checks,
+               _feishu_pos_layout_checks,
                _intraday_units_checks,
                _v7_entry_checks,
                _v7_universe_checks,
