@@ -223,7 +223,7 @@
 | `portfolio_opt.py` | 组合层优化实验：每日 N 只等权 + 指数高波动闸门。 | code<br><sub>archive/legacy_20261206/scripts/compare_execution_variants.py、archive/legacy_20261206/scripts/oversold_vs_current.py</sub> | — |  |
 | `prune_cache.py` | 回测缓存体检 / 清理 —— `data/backtest/cache/` 的体积治理入口。 | code、doc<br><sub>scripts/build_audit_round3_report.py、scripts/build_expert_advice_r6_report.py</sub> | — | ✓ |
 | `quantbox_refresh.py` | Full QuantBox refresh: latest data/news + local system picks + all schemes. | code<br><sub>dsh-plugin-v2/lib/lab/pick_lab.py、scripts/pick_v7.py</sub> | — |  |
-| `refresh_market_daily.py` | 增量刷新全市场日线缓存（marketx），只补最近缺失的交易日。 | doc<br><sub>—</sub> | — |  |
+| `refresh_market_daily.py` | 增量刷新全市场日线缓存（marketx），只补最近缺失的交易日。 | code、doc<br><sub>scripts/selftest.py</sub> | — | ✓ |
 | `research_factor_library.py` | Cross-sectional factor library: fixed signs from 2022-2023, OOS 2024-2026. | code<br><sub>archive/legacy_20261206/scripts/research_candidate_attribution.py、scripts/research_fixed_composite.py</sub> | — |  |
 | `research_regime_overlay.py` | Regime overlay on the strongest factor from the library (dist60) + composite. | code<br><sub>archive/legacy_20261206/scripts/research_candidate_attribution.py、scripts/research_regime_exit.py</sub> | — |  |
 | `research_regime_variants.py` | Variant grid for the positive regime-dist60 candidate. | code<br><sub>archive/legacy_20261206/scripts/research_candidate_attribution.py、scripts/research_fixed_composite.py</sub> | — |  |

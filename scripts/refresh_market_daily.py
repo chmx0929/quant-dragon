@@ -24,7 +24,15 @@ def main() -> int:
         print("找不到 marketx 缓存", file=sys.stderr)
         return 2
     src = files[-1]
-    start_s, end_s = src.stem.split("_")[1], src.stem.split("_")[2]
+    # ★ 2026-12-06 修：src 可能是 `marketx_raw_20220104_20261204.pkl`，
+    #   用 split("_") 会把 start/end 解析成 "raw"/"20220104" ⇒ 误补 1192 天。
+    #   统一按文件名末尾两个 8 位日期解析。
+    import re
+    _m = re.search(r"(\d{8})_(\d{8})$", src.stem)
+    if not _m:
+        print(f"缓存文件名无法解析日期：{src.name}", file=sys.stderr)
+        return 2
+    start_s, end_s = _m.group(1), _m.group(2)
     mkt = {str(k): v for k, v in pickle.loads(src.read_bytes()).items()}
     from scripts.backtest_ab_tx import _pro
     pro = _pro()

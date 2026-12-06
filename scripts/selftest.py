@@ -5848,6 +5848,13 @@ def _after_t1_fix_checks() -> None:
         and "if a.sent_min is None:" in bt and "if a.sent_hold is None:" in bt
         and "if a.tail30_max is None:" in bt,
         "argparse 默认与 config 不同 ⇒ 裸跑旧口径")
+    # ★ 2026-12-06 端到端验收发现：refresh_market_daily 用 split("_") 解析
+    #   `marketx_raw_20220104_20261204.pkl` ⇒ start/end 变成 raw/20220104，
+    #   会误补 1192 天（周日验收时卡住 10+ 分钟）。必须按末尾两个 8 位日期解析。
+    _rf = (ROOT / "scripts" / "refresh_market_daily.py").read_text(encoding="utf-8")
+    chk("★数据刷新 文件名日期用正则解析（不用 split）",
+        're.search(r"(\\d{8})_(\\d{8})$"' in _rf and 'stem.split("_")[1]' not in _rf,
+        "raw 文件名前缀会让 start/end 解析错位 ⇒ 误补全部历史")
 
 
 def _v7_entry_checks() -> None:
