@@ -268,6 +268,9 @@ def main() -> int:
                     help="「放量」定义：成交额 > N × 前5日均额（个股与板块共用）；1.5=当前")
     ap.add_argument("--sent-exit", type=float, default=-1, help="卖出：情绪分低于此值则全部清仓（-1=关闭）")
     ap.add_argument("--role", default="none", choices=("none", "leader", "core", "elastic"))
+    # 2026-12-06 用户问：突破均线用 MA3~MA10 哪条最好？参数化便于全扫。
+    ap.add_argument("--breakout-ma", type=int, default=7,
+                    help="买入突破均线窗口（默认 7=现行；仅 breakout-mode=ma7 时生效）")
     ap.add_argument("--breakout-mode", default="ma7", choices=("ma7", "high20", "high60"),
                     help="突破定义：ma7=上穿7日线（当前）；high20/high60=突破前N日最高收盘")
     ap.add_argument("--pullback-days", type=int, default=0, help="回调缩量：回看 N 日（0=不用）")
@@ -361,6 +364,11 @@ def main() -> int:
     for i in range(7, n_d):
         ma7[i] = np.nanmean(C[i-7:i], axis=0)
         ma7_cnt[i] = np.isfinite(C[i-7:i]).sum(axis=0)
+    # 突破用均线（--breakout-ma；默认 7 与 ma7 同一口径 ⇒ 基准不变）
+    _bw = max(int(getattr(a, "breakout_ma", 7)), 2)
+    ma_b = np.full((n_d, n_c), np.nan)
+    for i in range(_bw, n_d):
+        ma_b[i] = np.nanmean(C[i-_bw:i], axis=0)
     ma28 = np.full((n_d, n_c), np.nan)
     for i in range(28, n_d):
         ma28[i] = np.nanmean(C[i-28:i], axis=0)
@@ -1328,8 +1336,8 @@ def main() -> int:
                                 break
                 elif np.isfinite(C[i, j]) and np.isfinite(ma7[i, j]) and np.isfinite(vma5[i, j]):
                     if a.breakout_mode == "ma7":
-                        above = C[i, j] > ma7[i, j]
-                        cross = above and i > 0 and np.isfinite(ma7[i-1, j]) and C[i-1, j] <= ma7[i-1, j]
+                        above = C[i, j] > ma_b[i, j]
+                        cross = above and i > 0 and np.isfinite(ma_b[i-1, j]) and C[i-1, j] <= ma_b[i-1, j]
                     else:
                         _n = 20 if a.breakout_mode == "high20" else 60
                         _hi = np.nanmax(C[i-_n:i, j]) if i > _n else np.nan
@@ -1553,7 +1561,7 @@ def main() -> int:
                             continue
                     else:
                         _auc_missing += 1
-                pos.append({"code": c, "sector": s, "entry": px, "date": nxt, "type": btype, "brk": float(ma7[i, j]) if np.isfinite(ma7[i, j]) else px,
+                pos.append({"code": c, "sector": s, "entry": px, "date": nxt, "type": btype, "brk": float(ma_b[i, j]) if np.isfinite(ma_b[i, j]) else px,
                             "conc_n": _bn, "rr": (round(float(_rrbest), 3) if np.isfinite(_rrbest) else None)})
     # 收尾平仓
     for p in pos:

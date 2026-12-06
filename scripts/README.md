@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **304** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **142** / C 疑似孤儿 **137**。
+**统计**：共 **305** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **142** / C 疑似孤儿 **138**。
 
 ## 已知局限（必须如实写）
 
@@ -245,7 +245,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（137 个）
+## C 档 · 疑似孤儿（138 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -265,6 +265,7 @@
 | `backfill_minutes_bj.py` | 补拉北交所 920/8x/4x 段分钟数据（此前误判「Tushare 不提供」，实测有）。 | —<br><sub>—</sub> | — |  |
 | `backtest_tops.py` | 首选池 / 非首选 / 挂单池∩首选 的对照回测。 | —<br><sub>—</sub> | — |  |
 | `backtest_value_hold.py` | 价值族持有期扫描：3 / 10 / 20 / 60 个交易日（2026-11-16）。 | —<br><sub>—</sub> | — |  |
+| `breakout_ma_sweep.py` | 突破均线窗口 MA3~MA10 + 量能阈值对照（现行 107 笔基准）。 | —<br><sub>—</sub> | — |  |
 | `build_audit_report.py` | 生成「项目扫描 + 专家团会诊」HTML 报告。 | —<br><sub>—</sub> | — |  |
 | `build_intraday_features.py` | 从 1 分钟线提取「每日日内特征」表（边拉边降维，不保留原始分钟数据）。 | —<br><sub>—</sub> | — |  |
 | `build_market_themes.py` | 构建「全市场 股票→同花顺概念」映射（2026-11-16）。 | —<br><sub>—</sub> | — |  |
