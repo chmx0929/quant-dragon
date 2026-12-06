@@ -95,13 +95,14 @@ def main() -> int:
         print(f"[warn] 盘中情绪计算失败：{_e}", file=sys.stderr)
 
     try:
-        _sp.run([sys.executable, str(ROOT / "scripts" / "feishu_intraday_sync.py")], cwd=ROOT, timeout=120)
+        # 2026-12-06：盘中监控页签已删除（feishu_intraday_sync.py 归档），不再写飞书
+        pass
     except Exception as _e:  # noqa: BLE001
         print(f"[warn] 盘中监控写表失败：{_e}", file=sys.stderr)
     # 快照选股命中 → 写「每日信号」（基准日=扫描时间）
     try:
-        _sp.run([sys.executable, str(ROOT / "scripts" / "feishu_snapshot_signal.py")],
-                cwd=ROOT, timeout=120)
+        # 2026-12-06：每日信号旧页签已合并（脚本归档），盘中快照不再写表
+        pass
     except Exception as _e:  # noqa: BLE001
         print(f"[warn] 快照信号写表失败：{_e}", file=sys.stderr)
     # 每 30 分钟顺带做一次卖点判定（盘中实时价），触发即提示

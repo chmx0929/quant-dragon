@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""把所有定时任务的运行结果写入飞书「运行日志」页签（最新在上）。
+"""把所有定时任务的运行结果写入飞书「每日信号与运行日志」页签的日志段（最新在上，保留信号段）。
 
 用法：
   python scripts/feishu_runlog_sync.py --task "09:00 选股" --status ok --note "基准日20261202 候选0"

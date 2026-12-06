@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **309** 个脚本 —— A 线上活跃 **28** / B 工具活跃 **140** / C 疑似孤儿 **141**。
+**统计**：共 **304** 个脚本 —— A 线上活跃 **28** / B 工具活跃 **139** / C 疑似孤儿 **137**。
 
 ## 已知局限（必须如实写）
 
@@ -81,7 +81,7 @@
 | `daily_guard.py` | 每日任务心跳与失败告警（P1-E，2026-10-01）。 | <b>强制</b>：每日流水线：每日心跳 + 失败告警；另有**独立看门狗**自动化<br><sub>5ad33aa8、6cd65db2、e4f5a7e4</sub> | data/live | ✓ |
 | `daily_panorama.py` | 一键流水线：项目选股 → Tushare 个股研究 → 最终买卖结论。 | <b>强制</b>：每日流水线：**自动化唯一入口**（2026-11-05 起 08:05）：engine.pick 选股 → Tushare 27 接口取数 → 四硬条件结论 → 交付 `reports/panorama-<date>.html`<br><sub>8c7c5b5e、e4f5a7e4</sub> | reports/panorama-{ctx[/ | ✓ |
 | `exit_v7.py` | v7 持仓卖点判定（实盘执行端）。 | auto、code、doc<br><sub>418eaa57</sub> | — | ✓ |
-| `feishu_v7_record.py` | 把 v7 策略口径与每日信号写入飞书表格页签（策略说明 / 每日信号）。幂等。 | live、code<br><sub>engine/v7_feishu_rows.py</sub> | — |  |
+| `feishu_v7_record.py` | 把 v7 策略口径与每日信号写入飞书表格页签（策略说明 / 每日信号与运行日志）。幂等。 | live、code<br><sub>engine/v7_feishu_rows.py</sub> | — |  |
 | `gen_scripts_index.py` | P2-3 `scripts/` 活性清单生成器（2026-10-04）。 | auto、code、doc<br><sub>8c7c5b5e、e4f5a7e4、f0d20b40</sub> | — | ✓ |
 | `intraday_10min_fixed.py` | 修复单位后：10/30 分钟盘中卖出 overlay + 缓冲变体。 | live、code<br><sub>engine/v7_feishu_rows.py</sub> | — |  |
 | `low_absorb.py` | 板块「初期低吸」候选人 —— 买还没涨停的，而不是追已经涨停的。 | live、code、doc<br><sub>engine/theme_pick.py</sub> | data/levels | ✓ |
@@ -99,7 +99,7 @@
 | `v7_nav.py` | 按日 mark-to-market 计算 v7 的净值曲线与**真实净值回撤**（区别于逐笔已实现回撤）。 | live、code<br><sub>engine/v7_feishu_rows.py</sub> | — |  |
 | `weekly_review.py` | 每周复盘：把“感觉”换成可核对的近 20 笔成绩单。 | auto、code<br><sub>32a182cd</sub> | — |  |
 
-## B 档 · 工具活跃（140 个）
+## B 档 · 工具活跃（139 个）
 
 被脚本互引 / 当前口径文档收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -179,10 +179,9 @@
 | `factor_ablation.py` | 因子分组消融：13 维基础上逐组加入，找出「降回撤」与「拖累收益」的来源。 | code<br><sub>archive/legacy_20261206/scripts/compare_execution_variants.py、archive/legacy_20261206/scripts/oversold_vs_current.py</sub> | — |  |
 | `factor_ic.py` | 因子体检：IC / ICIR / Newey-West t / 分位价差 / 覆盖度 / 分折稳定性。 | code<br><sub>scripts/org_status.py</sub> | — |  |
 | `feishu_funnel_sync.py` | 把选股漏斗写入飞书「选股漏斗」页签（最新基准日在上）。 | code<br><sub>archive/legacy_20261206/research_rebuild/_patch_fsync.py</sub> | — |  |
-| `feishu_merged.py` | 飞书表格合并页签的读写 helper（单 tab 上下两段：运行日志 + 每日信号）。 | code<br><sub>scripts/feishu_runlog_sync.py、scripts/feishu_sheet_compact.py</sub> | — |  |
+| `feishu_merged.py` | 飞书表格合并页签的读写 helper（单 tab 上下两段：运行日志 + 每日信号）。 | code<br><sub>archive/legacy_20261206/scripts/feishu_sheet_compact.py、scripts/feishu_runlog_sync.py</sub> | — |  |
 | `feishu_position_sync.py` | 同步 v7 持仓到飞书「持仓监控」页签：现价、盈亏、持有天数、卖点状态。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_docs_fix.py、archive/cleanup_20261203/artifacts_tmp/_sh.py</sub> | — |  |
-| `feishu_runlog_sync.py` | 把所有定时任务的运行结果写入飞书「运行日志」页签（最新在上）。 | code<br><sub>scripts/sector_hourly.py</sub> | — |  |
-| `feishu_snapshot_signal.py` | 把盘中快照选股命中的标的写进飞书「每日信号」（基准日 = 扫描时间）。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl5.py、archive/cleanup_20261203/artifacts_tmp/_ss.py</sub> | — |  |
+| `feishu_runlog_sync.py` | 把所有定时任务的运行结果写入飞书「每日信号与运行日志」页签的日志段（最新在上，保留信号段）。 | code<br><sub>scripts/sector_hourly.py</sub> | — |  |
 | `feishu_track_sheet.py` | 推荐追踪表 v2：按「盘前/盘中」区分买入价语义，写本地 XLSX + 飞书表格。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_chk3.py、archive/cleanup_20261203/artifacts_tmp/_clean.py</sub> | — |  |
 | `fetch_alt_flow.py` | 拉取非量价数据：个股资金流(moneyflow) / 龙虎榜(top_list) / 大宗交易(block_trade)。 | code<br><sub>scripts/daily_panorama.py、scripts/excess_model.py</sub> | — |  |
 | `fetch_anns.py` | 拉取公告（anns_d）逐日全市场：{date: {code: [title,...]}}，增量、单日不足跳过。 | code<br><sub>scripts/selftest.py</sub> | — | ✓ |
@@ -246,7 +245,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（141 个）
+## C 档 · 疑似孤儿（137 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -291,11 +290,7 @@
 | `factor_incremental.py` | 晋级前的组合层增量检验：base(13) vs base+新因子，同一套三折/撮合/持仓规则。 | —<br><sub>—</sub> | — |  |
 | `factor_pair_scan.py` | 双因子交互扫描：在**可成交域内**检验「融资余额 × 筹码」等组合是否有条件效应。 | —<br><sub>—</sub> | — |  |
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |
-| `feishu_live_start.py` | 把「实盘启动口径」写进飞书表格的新页签（幂等：已存在则覆盖内容）。 | —<br><sub>—</sub> | — |  |
 | `feishu_nav_sync.py` | 把「实盘已实现 + 回测基准净值」写到飞书「持仓监控」页签末尾（每日闭环）。 | —<br><sub>—</sub> | — |  |
-| `feishu_sheet_compact.py` | 飞书表格合并迁移（2026-12-06）： | —<br><sub>—</sub> | — |  |
-| `feishu_sheet_rebuild.py` | 重建飞书表格（v7 唯一口径）： | —<br><sub>—</sub> | — |  |
-| `feishu_sheet_tidy.py` | 整理飞书表格（历史工具，已由 feishu_sheet_rebuild.py 取代）。 | —<br><sub>—</sub> | — |  |
 | `fetch_alt_basic.py` | 拉取 daily_basic 逐日全市场：{date: {code: {total_mv, circ_mv, turnover, vol_ratio, pe, pb}}}。 | —<br><sub>—</sub> | — |  |
 | `fetch_alt_daily.py` | 拉取逐日全市场 alt 面板：筹码(cyq_perf) / 两融(margin_detail)。 | —<br><sub>—</sub> | — |  |
 | `fetch_alt_lhb.py` | 拉取龙虎榜（top_list）逐日全市场：{date: {code: {...}}}。 | —<br><sub>—</sub> | — |  |

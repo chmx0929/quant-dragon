@@ -2307,6 +2307,31 @@ MA7 行在 1.0/1.5 列也只有 +310%/+64%。**单格尖峰，不是二维高原
 
 三、产物：scripts/bbd_vs_sentiment.py、reports/bbd_vs_sentiment_20261206.json；文档 V7_STRATEGY 新增对比附节。
 
+177. **全项目一致性审计（代码↔逻辑↔文档↔飞书↔定时任务）2026-12-06 19:20**
+
+审计范围：1065 个 .py 全量编译（排除 archive/插件）、生产链路（quant_v7/pick_v7/exit_v7/check_sell_v7/engine/config/回测内核）、飞书 4 页签内容、2 个活跃定时任务的提示词与引用命令、docs/ 与 README。
+
+一、**发现并修复**
+  · market_volume.py / sector_hourly.py 仍调用已归档的 feishu_intraday_sync.py / feishu_snapshot_signal.py
+    ⇒ 调用点改为 no-op 并注明「盘中监控页签已删除」，避免运行时报错/重建旧页签；
+  · 归档 4 个遗留飞书脚本：feishu_snapshot_signal / feishu_sheet_rebuild / feishu_sheet_tidy / feishu_live_start
+    （对应旧页签已不存在）；feishu_sheet_compact.py（一次性迁移）一并归档；
+  · 「策略说明」通用行此前手写、与各层买卖点冲突（买点已改为涨停家数≥40，旧行仍写「买入不看大盘」）
+    ⇒ 新增 engine/v7_feishu_rows.py 由 config 生成；飞书策略说明已按「版本→买点市场门→大盘卖点→…→声明→各层买卖点表→执行风控」重排；
+  · STATUS 仍指向已删除的「策略分层」页签 → 改指「策略说明」页签下方各层表；
+    feishu_runlog_sync / feishu_v7_record docstring 由旧页签名改为合并页签名；
+  · 脚本索引重生成（归档脚本移除、新脚本登记）。
+
+二、**审计结论：未发现**
+  · 全量编译：仅 2 个 artifacts/ 临时补丁脚本语法错误（已删），生产/研究代码 0 错误；
+  · 定时任务：2 个活跃任务（09:00 / 20:00）引用的 22 个脚本全部存在；关键参数（v7_nav --src、check_freshness --retry/--wait、backfill_extra --only）均有效；
+    09:00 读取的 reports/pick_v7.json、funnel_v7.json、exit_v7.json 均为最新基准日 20261204；
+  · 飞书页签 = 4 个（策略说明 / 每日信号与运行日志 / 选股漏斗 / 持仓监控），脚本写入目标一致，无旧页签引用；
+  · 基准复跑逐笔不变：107 笔 / 毛 +1047.82% / 净 +672.76% / 回撤 26.37%；
+  · selftest 1296/1296、pytest 全绿、gen_strategy_tables / gen_scripts_index 一致。
+
+三、**文档/飞书同步**：STATUS 飞书页签结构/定时任务输出更新；V7_STRATEGY/README 与飞书口径一致（买点市场门、量能定义、BBD 结论、14:45 已删除、参数证据）。
+
 ## 18. 策略冻结期`、允许/不允许、已知局限标题、
       第 27 条、n_closed=0）；selftest 由 1222 → **1217 项**，全部通过；
     - `SAMPLE_TARGET` / `sample_progress()` 仍在 `daily_guard.py` 中保留（用于统计已平仓样本进度），

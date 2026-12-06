@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""把 v7 策略口径与每日信号写入飞书表格页签（策略说明 / 每日信号）。幂等。"""
+"""把 v7 策略口径与每日信号写入飞书表格页签（策略说明 / 每日信号与运行日志）。幂等。"""
 from __future__ import annotations
 import json, sys, urllib.request
 from pathlib import Path
@@ -19,7 +19,7 @@ ROWS_SPEC = _feishu_rows()
 def strategy_rows() -> list:
     """策略说明（合并策略分层后）：通用口径 + 各层买卖点 + 执行风控。"""
     from engine import v7_layers
-    rows = [list(r) for r in ROWS_SPEC if r and r[0] not in ("策略分层", "盘中监控表")]
+    rows = [list(r) for r in ROWS_SPEC if r]
     rows.append([])
     rows.append(["各层买卖点（参数取 config/v7.py，与回测/实盘同源）"])
     rows.append(["层级", "买点", "卖点", "买点依据", "卖点依据"])

@@ -102,7 +102,8 @@ def main() -> int:
     # 量能算完后立刻回写「盘中监控」（否则表里显示的是上一轮的旧值）
     import subprocess as _sp
     try:
-        _sp.run([sys.executable, str(ROOT / "scripts" / "feishu_intraday_sync.py")], cwd=ROOT, timeout=120)
+        # 2026-12-06：盘中监控页签已删除（feishu_intraday_sync.py 归档），不再写飞书
+        pass
     except Exception as _e:  # noqa: BLE001
         print(f"[warn] 盘中监控写表失败：{_e}", file=sys.stderr)
     return 0
