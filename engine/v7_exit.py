@@ -33,6 +33,9 @@
 6. 板块单日跌幅 < `EXIT_SEC_DROP_PCT`（%）
 7. 情绪抑制：滞后 `SENT_LAG` 天的温度分 > `SENT_HOLD_MAX` ⇒ 规则 2~6 **暂缓**
    （`SENT_HOLD_MAX < 0` 时关闭；情绪分缺失时**不抑制**，宁可卖）
+   ★ 2026-12-06 审计（D1）：抑制必须同时满足 **`market_ok is True`（大盘明确站上）**。
+     指数不可用（`market_ok=None`，数据缺口）时同样**不抑制 → 照卖**（宁可卖，不赌）；
+     回测内核已同步加上 `_idx_known` 前提（此前内核不看这个条件 ⇒ 缺口日回测抑制、实盘不抑制）。
 
 口径约定（全部在此固定，调用方不得各自解释）
 ------------------------------------------
@@ -138,6 +141,8 @@ def decide(st: ExitState) -> dict:
         return {"action": HOLD, "rule": "none", "reasons": [], "suppressed": []}
 
     # ---- 7) 情绪抑制：只抑制个股/板块，不抑制大盘（上面已 short-circuit）----
+    #   `market_ok is True` 是刻意的：只有「大盘明确站上」才允许用「强势日不下车」豁免；
+    #   大盘未知（None，指数数据缺失）= 不豁免 ⇒ 照卖（宁可卖，不赌）。见模块 docstring 第 7 条。
     hold_max = V7.SENT_HOLD_MAX
     suppressed: list[str] = []
     if (st.market_ok is True and hold_max >= 0 and st.sent_score is not None

@@ -5714,6 +5714,31 @@ def _v7_exit_checks() -> None:
         "st.market_ok is True" in eng and "hold_max >= 0" in eng,
         "抑制条件必须显式要求「大盘明确站上」（规则在 engine/v7_exit.py）")
 
+    # ★ 2026-12-06 审计 D1/D2/D3/D5：三处「缺口日两侧分叉」+ 一处死代码，逐条锁住。
+    #   D1：内核的情绪抑制必须与实盘同前提（大盘可判定）。数据完整时恒真 ⇒ 对基准 0 影响。
+    chk("★v7卖点 D1 内核情绪抑制同时要求「大盘可判定」_idx_known_i（与实盘 market_ok is True 对齐）",
+        "_idx_known_i" in bt_src and "a.sent_hold >= 0 and _idx_known_i" in bt_src,
+        "缺口日内核会抑制卖出、实盘照卖 ⇒ 两侧相反")
+    #   D2：回测禁止运行时联网补指数 ⇒ 同一条命令任何时候跑都同一份数据。
+    chk("★v7卖点 D2 回测取上证指数禁止联网（load_sse(..., allow_tushare=False)）",
+        "load_sse(days, allow_tushare=False)" in bt_src,
+        "回测仍可能在运行时联网补指数缺口 ⇒ 不可复现")
+    #   D3：缺口日「不判跌破」（fail-open）+ 显式计数；与 exit_v7 的 market_ok=None 同口径。
+    chk("★v7卖点 D3 指数缺口日不判「大盘跌破」（回测与实盘同口径，且进 meta.index_missing）",
+        "_idx_gap" in bt_src and '"index_missing"' in bt_src,
+        "缺口日回测会全部清仓、实盘不动")
+    chk("★v7卖点 D3 指数缺口占比 >5% 必须报错（不拿残缺指数跑曲线）",
+        "0.05 * n_d" in bt_src and "fetch_sse_daily.py" in bt_src)
+    #   D5：exit_v7 里的死代码占位不得回归（`vma` 赋值后被丢弃，曾被当成「已使用」）。
+    #   用**去注释后的代码行**判定，避免注释里提到该写法就误报。
+    _exit_code = "\n".join(_code_lines(exit_src))
+    chk("★v7卖点 D5 exit_v7 不得保留「赋值后丢弃」的死代码占位（放量判定在下方单独算）",
+        "_ = vma" not in _exit_code and "sec_ret[s] = r" in _exit_code,
+        "死代码会被下一次改动照抄")
+    chk("★v7卖点 卖出遇次日无开盘时不得静默按当日收盘结算（须顺延并计数）",
+        "_fill_fallback" in bt_src and '"exit_close_fallback"' in bt_src,
+        "顺延不超过 5 天，仍无开盘价才退回收盘并计入 meta")
+
     # ---- 2026-12-05：卖点规则收进 engine/v7_exit.py（唯一实现）----
     chk("★v7卖点 engine/v7_exit.py 存在且定义 decide()",
         bool(eng) and "def decide(" in eng and "class ExitState" in eng)
@@ -6455,6 +6480,30 @@ def _v7_consistency_checks() -> None:
     chk("★v7一致 D10 as_command 与 v7_review 都传 --dump-vol-mult",
         "--dump-vol-mult" in V7.as_command("c.pkl", "o.json", "20261204")
         and 'a["dump_vol_mult"]' in _src("scripts/v7_review.py"))
+
+    # ★ 2026-12-06 审计（反方向漏接）：`MV_MODE` 是**只有回测消费**的旋钮
+    #   （`pick_v7` 没有 --mv-mode，实现上恒等于 fixed 的「总市值 ≤ MAX_MV_YI」）。
+    #   若把它改成 pct/sec/off，回测口径会变而实盘不变 ⇒ 又是一处静默分叉。
+    #   在 pick_v7 支持之前，这里把「只能是 fixed」钉死。
+    chk("★v7一致 MV_MODE 必须 fixed（pick_v7 只实现 fixed；改它会造成实盘/回测分叉）",
+        V7.MV_MODE == "fixed" and "mv_mode" not in _src("scripts/pick_v7.py"),
+        f"MV_MODE={V7.MV_MODE}；若要让实盘也支持，先给 pick_v7 加 --mv-mode 再解锁本条")
+
+    # ★ 2026-12-06 审计 F7/F8/F6：三处「口径不一致」的锁。
+    #   F7：板块 MA 的「有效收盘」判据必须与个股统一（nanmean + 有效数 ≥ MIN_MA_VALID）。
+    #       当前 MIN_MA_VALID=7 时与旧的 `seg.all()` 等价；锁住是为了「调小门槛时不会分叉」。
+    chk("★v7一致 F7 内核板块 MA 用「有效数 ≥ min_ma_valid」（不再是 seg.all()）",
+        "& (ma_cnt >= int(a.min_ma_valid))" in _src("research/rebuild/topdown_v9.py"))
+    chk("★v7一致 F7 pick_v7 / exit_v7 板块 MA 同样用有效数门槛（与内核一致）",
+        "_ma_cnt >= int(getattr(V7, \"MIN_MA_VALID\", 7))" in _src("scripts/pick_v7.py")
+        and "_ma_cnt >= int(getattr(V7, \"MIN_MA_VALID\", 7))" in _src("scripts/exit_v7.py"))
+    #   F8：no_ledger（有持仓文件但无流水）不该天天退 6，6 只留给真不一致/对账失败。
+    chk("★v7一致 F8 退码 6 只给 mismatch/failed（no_ledger 走 0 + 推送横幅）",
+        '_recon_bad = (recon_res or {}).get("status") in ("mismatch", "failed")'
+        in _src("scripts/quant_v7.py"))
+    #   F6：check_sell_v7 不是孤儿 —— sector_hourly 每 30 分钟调它。删/归档前必须先解除这条依赖。
+    chk("★v7一致 F6 check_sell_v7 的调用方是 sector_hourly（删/归档前须先解除）",
+        '"check_sell_v7.py"' in _src("scripts/sector_hourly.py"))
 
 
 def main() -> int:

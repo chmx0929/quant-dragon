@@ -637,11 +637,17 @@ def main() -> int:
             am = np.nansum(A[:, js], axis=1)
         sec_ret[s] = r
         sec_amt[s] = am
+        # ★ 2026-12-06 审计（F7）：**板块 MA 的「有效收盘」口径与个股统一**。
+        #   原先板块用 `seg.all()`（7 日必须全有值），个股用 `nanmean + ma_cnt >= MIN_MA_VALID`；
+        #   当前 MIN_MA_VALID=7 时两者等价（窗口就是 7），但一旦把 MIN_MA_VALID 调小，
+        #   板块侧仍要求 7 日全有 ⇒ 同一套「有效收盘」在两个对象上判据不同。
+        #   统一为 `nanmean + ma_cnt >= a.min_ma_valid`：现值下**逐笔等价**（窗口=门槛=7）。
         ma = np.full(n_d, np.nan)
+        ma_cnt = np.zeros(n_d, dtype=int)
         for i in range(7, n_d):
             seg = cl[i-7:i]
-            if np.isfinite(seg).all():
-                ma[i] = seg.mean()
+            ma[i] = np.nanmean(seg)
+            ma_cnt[i] = int(np.isfinite(seg).sum())
         ma28e = np.full(n_d, np.nan); ma56e = np.full(n_d, np.nan)
         for i in range(28, n_d):
             seg = cl[i-28:i]
@@ -654,7 +660,8 @@ def main() -> int:
         sec_bull[s] = np.isfinite(ma) & np.isfinite(ma28e) & np.isfinite(ma56e) & (ma > ma28e) & (ma28e > ma56e)
         sec_bear[s] = np.isfinite(ma) & np.isfinite(ma28e) & np.isfinite(ma56e) & (ma < ma28e) & (ma28e < ma56e)
         sec_trend[s] = (ma/ma56e - 1)
-        sec_above[s] = np.isfinite(cl) & np.isfinite(ma) & (cl > ma)
+        sec_above[s] = (np.isfinite(cl) & np.isfinite(ma) & (cl > ma)
+                        & (ma_cnt >= int(a.min_ma_valid)))
         sec_close[s] = cl; sec_ma7[s] = ma
         up = np.where(r > 0, am, 0); dn = np.where(r < 0, am, 0)
         ratio = np.full(n_d, np.nan)
@@ -699,7 +706,12 @@ def main() -> int:
     #   （含 amount、单位千元，与 Tushare 一致）。现统一走 `engine.v7_index.load_sse()`：
     #   本地优先、缺口只补不覆盖、来源写进产物 meta。
     from engine.v7_index import load_sse
-    _icl, _iamt, _idx_info = load_sse(days)
+    # ★ 2026-12-06 审计（D2）：**回测路径禁止联网补指数缺口**。
+    #   原先 `load_sse(days)` 走默认 `allow_tushare=True` ⇒ 本地缺尾段时静默向 Tushare 补，
+    #   同一条命令在不同日期跑，指数尾段可能来自不同版本的供应商数据，与「可复现」的承诺有张力。
+    #   现在：只用本地快照；缺日由下面的「缺口不判跌破」分支显式统计并进 meta。
+    #   要回测本地未覆盖的区间，先跑 `python scripts/fetch_sse_daily.py` 把本地补齐。
+    _icl, _iamt, _idx_info = load_sse(days, allow_tushare=False)
     icl = np.array(_icl, dtype=float)
     iamt_yi = np.array(_iamt, dtype=float)      # 已是亿元（内部完成 /1e5）
     ima7 = np.full(n_d, np.nan)
@@ -711,6 +723,20 @@ def main() -> int:
     ima56 = np.full(n_d, np.nan)
     for i in range(56, n_d):
         ima56[i] = np.nanmean(icl[i-56:i])
+    # ★ 2026-12-06 审计（D3）：指数缺日的处理口径统一。
+    #   内核原先 `nan → market_ok=False → 全部清仓`，而实盘 `exit_v7` 在指数不可用时给
+    #   `market_ok=None` ⇒ 不清仓 —— 同一个数据缺口，**回测清仓、实盘不动**，方向相反。
+    #   按 LESSONS #23（「回测缺数据放行、实盘也要放行」）统一为**放行 + 显式标注**：
+    #   缺日不判「跌破 MA7」，但计入 `meta.index_missing` 并告警；缺口 >5% 直接报错，
+    #   避免拿一条残缺指数跑出假曲线（要补就先跑 scripts/fetch_sse_daily.py）。
+    _idx_gap = [days[k] for k in range(n_d) if not np.isfinite(icl[k])]
+    if _idx_gap:
+        print(f"[指数] ⚠ {len(_idx_gap)} 个交易日无上证收盘（{_idx_gap[0]}~{_idx_gap[-1]}）"
+              f"⇒ 这些日**不判大盘跌破**（与实盘同口径，见 meta.index_missing）", file=sys.stderr)
+        if len(_idx_gap) > 0.05 * n_d:
+            raise SystemExit(
+                f"[错误] 上证指数缺 {len(_idx_gap)}/{n_d} 天（>5%）：先跑 "
+                f"scripts/fetch_sse_daily.py 补齐 data/index/sse_daily.pkl 再回测")
     # ★ 大盘闸门均线（周期可填）：默认 7 = 原来的 MA7 口径。
     #   0 表示「不看大盘」，由 --market-gate 决定是否真正生效。
     _mma = int(a.market_ma)
@@ -927,16 +953,31 @@ def main() -> int:
     #   此前只记 `pnl`（逐笔算术累加）却对外称「年内累计」，导致 5 个分年数串联只有
     #   +1169%，与总收益 +1831% 差 662pp —— 一张成绩单里并存两套口径。
     #   现在：`mult` 累乘（= 真实年内复利，与 cum 同口径）、`pnl` 保留算术和仅作对照。
+    _fill_fallback = {"n": 0}
+
     def _exit_fill(i: int, j: int):
         """卖出成交价与成交日。
 
         ★ 2026-12-05：`EXIT_AT_NEXT_OPEN=True` ⇒ **次日开盘价**。旧口径卖在触发日收盘，
         而触发条件正是用这根收盘算的，属于不可执行的同 bar 前视。实盘 exit_v7 就是
-        收盘后判定、次日开盘执行。边界：最后一个交易日无次日开盘 ⇒ 退回当日收盘。
+        收盘后判定、次日开盘执行。
+
+        ★ 2026-12-06 审计：原实现「次日开盘缺失（停牌/无行情）⇒ 退回**当日收盘**」，
+        这是把不可执行口径又悄悄放回来了（次日停牌时用当天收盘卖出 = 又成了同日成交）。
+        现改为**顺延到之后第一个有开盘价的交易日**（最多 5 个），仍没有才退回当日收盘，
+        并计入 `meta.exit_close_fallback`（当前样本 0 笔，故对基准无影响）。
+        边界：最后一个交易日没有「次日开盘」⇒ 同样退回当日收盘（期末结算）。
         """
-        if a.exit_at_next_open and i + 1 < n_d and np.isfinite(O[i + 1, j]) and O[i + 1, j] > 0:
-            return float(O[i + 1, j]), days[i + 1]
-        return (float(C[i, j]) if np.isfinite(C[i, j]) else None), days[i]
+        if a.exit_at_next_open:
+            for k in range(1, 6):
+                if i + k >= n_d:
+                    break
+                if np.isfinite(O[i + k, j]) and O[i + k, j] > 0:
+                    return float(O[i + k, j]), days[i + k]
+        px = float(C[i, j]) if np.isfinite(C[i, j]) else None
+        if a.exit_at_next_open and i + 1 < n_d:
+            _fill_fallback["n"] += 1     # 次日及之后 5 天都没有开盘价 ⇒ 只能按收盘记
+        return px, days[i]
 
     yearly = defaultdict(lambda: {"n": 0, "pnl": 0.0, "mult": 1.0})
     # ★ 2026-12-04 修：原先 `range(30, n_d-2)` 让**最后 2 个交易日不判卖出**，持仓到期末
@@ -946,14 +987,19 @@ def main() -> int:
     #   因此只影响「最后一个持仓的退出方式」，不改任何历史已平仓交易。
     for i in range(30, n_d):
         d = days[i]
-        market_ok = True if _mma <= 0 else (np.isfinite(ima_gate[i]) and icl[i] >= ima_gate[i])
+        # ★ 2026-12-06（D3）：先区分「指数可判定」与「指数缺口」，缺口不静默当成跌破。
+        _idx_known_i = bool(np.isfinite(icl[i]) and (_mma <= 0 or np.isfinite(ima_gate[i])))
+        if _mma <= 0:
+            market_ok = True
+        elif _idx_known_i:
+            market_ok = bool(icl[i] >= ima_gate[i])
+        else:
+            market_ok = True          # 缺口：不判跌破（fail-open，与 exit_v7 的 None 同口径）
         if a.min_mkt_amt > 0 and _mkt_amt.get(d, 0.0) < a.min_mkt_amt:
             market_ok = False
-        if a.market_gate != "on":
-            market_ok_entry = True
-        else:
-            market_ok_entry = market_ok
-        if a.market_ma28:
+        # 买入闸门：gate=on 时指数缺口按「不满足」处理（不拿残缺数据开新仓）
+        market_ok_entry = True if a.market_gate != "on" else (market_ok and _idx_known_i)
+        if a.market_ma28 and _idx_known_i:
             market_ok = market_ok and np.isfinite(ima28[i]) and icl[i] > ima28[i]*(1 + a.market_buf)
         # 卖：大盘破 MA7 全清（T+1：当日买入的不能当日卖）
         # ★★ 2026-12-06（P0-1，账本泄漏）：原实现是
@@ -1069,7 +1115,13 @@ def main() -> int:
             if a.sent_exit >= 0 and _SENT.get(d) is not None and _SENT[d] < a.sent_exit:
                 bad_stock = True
             _sd = days[i - a.sent_lag] if i - a.sent_lag >= 0 else d
-            if a.sent_hold >= 0 and _SENT.get(_sd) is not None and _SENT[_sd] > a.sent_hold:
+            # ★ 2026-12-06（D1）：情绪抑制必须同时满足「大盘可判定」。
+            #   实盘 `engine/v7_exit.decide()` 的条件是 `st.market_ok is True`
+            #   ⇒ 指数不可用（None）时**不抑制、照卖**（宁可卖，不赌）。
+            #   内核此前不看这个条件 ⇒ 缺口日回测会抑制、实盘不抑制，两侧相反。
+            #   现在把「大盘可判定」显式写进内核（数据完整时恒为 True，对基准 0 影响）。
+            if (a.sent_hold >= 0 and _idx_known_i
+                    and _SENT.get(_sd) is not None and _SENT[_sd] > a.sent_hold):
                 bad_stock = False
                 bad_sec = False
             # ★ 灾难止损不被情绪抑制：情绪抑制的语义是「强势日不因常规卖点下车」，
@@ -1550,6 +1602,12 @@ def main() -> int:
         "params": {k: v for k, v in vars(a).items() if k not in ("cache", "out")},
         # ★ 2026-12-06（P0-3）：指数数据来源必须可审计（本地 pkl 的 mtime + 是否有缺口回补）。
         "index_source": _idx_info,
+        # ★ 2026-12-06 审计（D3）：缺口日与「卖出退回收盘」都必须可审计，
+        #   否则又回到「数字怎么来的没人知道」的老路。
+        "index_missing": {"n": len(_idx_gap), "first": (_idx_gap[:10] if _idx_gap else []),
+                          "note": "缺口日不判大盘跌破（与 exit_v7 的 market_ok=None 同口径）"},
+        "exit_close_fallback": {"n": _fill_fallback["n"],
+                                "note": "次日（及之后 5 天）无开盘价 ⇒ 该笔按触发日收盘结算"},
     }
     # ★ 2026-12-06（P0-2）：**成本口径**。此前只输出毛收益（`COST=0`，用户 2026-12-03 定），
     #   但对外标题一直引用毛收益 ⇒ 高估。这里用 `config/fees.py::round_trip_pct(100万)`

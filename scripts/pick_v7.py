@@ -9,7 +9,7 @@ v7 选股核心（自上而下：大盘 → 行业/概念 → 个股）。通常
       同板块内按**当日涨幅最弱**裁决（2026-12-05 实测取最弱更优；旧口径数字已作废，方向在现行 107 笔基准上仍成立），再按自板块低点涨幅。
       ⚠ 2026-12-05 前这里与回测方向相反（实盘取最强、回测取最弱），已按「实盘向回测对齐」修正。
 
-大盘：文档口径「上证收盘 > MA7 才允许开仓；跌破 MA7 全部清仓（总闸）」。
+大盘：文档口径「上证收盘 **≥** MA7 才允许开仓（等于 MA7 视为站上）；跌破 MA7 全部清仓（总闸）」。
       ⚠ 实现上分两侧：**开仓**闸门由 `--market-ma` 控制，**实盘默认 0=关闭**、
       **回测默认 7**（`config.MARKET_MA` / `MARKET_MA_BACKTEST`，已知不对称、selftest 锁死）；
       **卖出**侧「跌破 MA7 全清」两侧都生效，在 `scripts/exit_v7.py`，不在本文件。
@@ -395,11 +395,14 @@ def main() -> int:
         else:
             sec_strength[s] = np.full(n_d, np.nan)   # trend 在下面算出 ma/ma56 后填
         sec_amt[s] = am
+        # ★ 2026-12-06 审计（F7）：板块 MA 的「有效收盘」口径与个股统一（nanmean + 有效数 ≥ MIN_MA_VALID）。
+        #   原先用 `seg.all()`（7 日必须全有值）；MIN_MA_VALID=7 时两者等价，调小门槛后才会分叉。
         ma = np.full(n_d, np.nan)
+        _ma_cnt = np.zeros(n_d, dtype=int)
         for i in range(7, n_d):
             seg = cl[i-7:i]
-            if np.isfinite(seg).all():
-                ma[i] = seg.mean()
+            ma[i] = np.nanmean(seg)
+            _ma_cnt[i] = int(np.isfinite(seg).sum())
         ma28e = np.full(n_d, np.nan); ma56e = np.full(n_d, np.nan)
         for i in range(28, n_d):
             seg = cl[i-28:i]
@@ -414,7 +417,8 @@ def main() -> int:
         sec_trend[s] = (ma/ma56e - 1)
         if a.sector_rank == "trend":
             sec_strength[s] = sec_trend[s]
-        sec_above[s] = np.isfinite(cl) & np.isfinite(ma) & (cl > ma)
+        sec_above[s] = (np.isfinite(cl) & np.isfinite(ma) & (cl > ma)
+                        & (_ma_cnt >= int(getattr(V7, "MIN_MA_VALID", 7))))
         up = np.where(r > 0, am, 0); dn = np.where(r < 0, am, 0)
         ratio = np.full(n_d, np.nan)
         for i in range(20, n_d):
@@ -906,7 +910,7 @@ def main() -> int:
             # ★ 2026-12-05 新增层（编号 S29 但逻辑上紧跟 S20；显示顺序由下方 `_order` 决定）
             "S29": (f"换手率 ≤ {a.turn_ratio_max:g}× 20日均换手"
                     if getattr(a, "turn_ratio_max", 1e9) < 1e8 else "换手率上限（关闭）"),
-            "S30": f"涨停家数 ≥ {int(getattr(V7, 'MIN_LIMIT_UP', 0) or 0)}（市场赚钱效应；数据 data/limit/limit_list.pkl）",
+            "S30": f"涨停家数 ≥ {int(getattr(a, 'min_limit_up', 0) or 0)}（市场赚钱效应；数据 data/limit/limit_list.pkl）",
             "S21": f"涨幅 ≤ {a.pct_max}%（不追高）",
             "S22": "收盘 > MA28",
             "S23": "概念有多头排列（牛市校验）",

@@ -34,7 +34,9 @@
 ------
   0 正常；1 运行失败（选股/推送异常）；2 参数错误；3 数据未就绪（已 fail-closed）；
   4 回看窗口不足 252 个交易日（不出假信号）；5 市值面板缺失（不伪装成「今日 0 候选」）；
-  6 持仓台账与成交流水对不上（★ 2026-12-05 D5：推送已发出，但卖点判定不可信）
+  6 持仓台账与成交流水**确实不一致**（mismatch）或对账本身失败（failed）
+    ★ 2026-12-05 D5：推送已发出，但卖点判定不可信；
+    ★ 2026-12-06 F8：`no_ledger`（有持仓文件但无流水）**不退 6**，只留推送 ⚠ 横幅。
 """
 from __future__ import annotations
 
@@ -881,7 +883,12 @@ def cmd_run(args) -> int:
         # 5) 台账 + 留痕
         # ★ 2026-12-05（D5）：对账不一致 ⇒ 本次运行退码 6。推送照发（信息不该连带丢失），
         #   但退出码必须让守护/自动化能看到「这次的卖点判定是建在一份不可信的台账上」。
-        _recon_bad = (recon_res or {}).get("status") in ("mismatch", "failed", "no_ledger")
+        # ★ 2026-12-06 审计（F8）：**`no_ledger` 不再退 6**。
+        #   `no_ledger` = 「有持仓文件但没成交流水」——手工维护持仓、或流水还没开始记的日子都会命中。
+        #   它被算进 6 的话，守护会天天告警、把真正的 `mismatch` 淹掉。
+        #   现在：6 只留给 `mismatch`（推导≠文件）与 `failed`（对账本身崩了）；
+        #   `no_ledger` 保留**推送里的 ⚠ 横幅**（见 build_push），退出码 0，但 run 日志里照记 status。
+        _recon_bad = (recon_res or {}).get("status") in ("mismatch", "failed")
         _rc = 6 if _recon_bad else 0
         rec_log = {"date": rec["date"], "run_date": run_date, "exit_code": _rc,
                    "n_candidates": rec.get("n_candidates"), "n_recommend": meta["n_recommend"],

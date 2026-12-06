@@ -51,7 +51,8 @@ T+1：买入当日不判定卖出（回测 `if p.get("date") == d: continue`）�
   规则 1（大盘破 MA7）晚一天基本没差，不必为它专门盯盘。
   ⚠ 但规则 1 是**全部清仓**的最高优先级信号，「没差」指成交价、不指要不要执行。
 
-⚠ 已知偏差：回测未处理**一字板/跌停封死卖不出**（118 笔里 1 笔，000722.SZ 2022-06-01）。
+⚠ 已知偏差：回测**未建模**「一字板/跌停封死卖不出」。历史口径里出现过 1 笔（000722.SZ 2022-06-01），
+  该笔已不在现行 107 笔样本内，但风险本身仍在。
   本脚本只输出信号，实际能否成交取决于盘口 —— 一字跌停时该信号**执行不了**，不是脚本能解决的。
 
 用法
@@ -260,19 +261,19 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             cl = np.cumprod(1 + np.nan_to_num(r))
             am = np.nansum(A[:, js], axis=1)
         sec_ret[s] = r
+        # ★ 2026-12-06 审计（F7）：板块 MA 的「有效收盘」口径与个股统一（nanmean + 有效数 ≥ MIN_MA_VALID）。
+        #   原先用 `seg.all()`；MA_WIN(7) == MIN_MA_VALID(7) 时两者等价，调小门槛后才会分叉。
         ma = np.full(n_d, np.nan)
+        _ma_cnt = np.zeros(n_d, dtype=int)
         for t in range(MA_WIN, n_d):
             seg = cl[t - MA_WIN:t]
-            if np.isfinite(seg).all():
-                ma[t] = seg.mean()
-        sec_above[s] = np.isfinite(cl) & np.isfinite(ma) & (cl > ma)
-        vma = np.full(n_d, np.nan)
-        for t in range(5, n_d):
-            seg = am[t - 5:t]
-            if np.isfinite(seg).all():
-                vma[t] = seg.mean()
-        sec_ret[s] = r
-        _ = vma  # 放量判定在下面按持仓所属板块单独算
+            ma[t] = np.nanmean(seg)
+            _ma_cnt[t] = int(np.isfinite(seg).sum())
+        sec_above[s] = (np.isfinite(cl) & np.isfinite(ma) & (cl > ma)
+                        & (_ma_cnt >= int(getattr(V7, "MIN_MA_VALID", 7))))
+        # ★ 2026-12-06 审计（D5）：此处原有一段 `vma` 计算 + `_ = vma` 占位 + 重复的
+        #   `sec_ret[s] = r`，全部是死代码（放量判定在下面按持仓所属板块单独算）。
+        #   留着只会让下一次改动把错误照抄一遍，已删。
 
     # 板块连续走弱计数（与回测 sec_weak 同义：连续不在 MA7 之上的天数）
     sec_weak = {k: np.zeros(n_d, dtype=int) for k in sec_above}
@@ -407,7 +408,9 @@ def main() -> int:
     ap.add_argument("--date", default="", help="判定日 YYYYMMDD；默认最近已完成交易日")
     ap.add_argument("--positions", default=str(POS_FILE), help="持仓文件")
     ap.add_argument("--cache", default="", help="marketx 缓存路径")
-    ap.add_argument("--no-tushare", action="store_true", help="不取上证指数（大盘总闸失效，仅调试）")
+    ap.add_argument("--no-tushare", action="store_true",
+                    help="禁止联网补指数缺口（2026-12-06 P0-3 后语义：本地 sse_daily.pkl 优先，"
+                         "此开关=不许补缺口；本地覆盖不足时大盘判定不可用，仅调试用）")
     ap.add_argument("--json", action="store_true", help="只输出 JSON")
     ap.add_argument("--out", default=str(OUT))
     a = ap.parse_args()
