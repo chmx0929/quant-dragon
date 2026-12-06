@@ -100,7 +100,7 @@ def main() -> int:
 
     # 方案 = v7 规则
     schemes = [
-        {"key": "v7_breakout", "name": "v7 放量突破", "desc": f"上穿MA7 + 涨幅>{V7.PCT_B}% + 量>{V7.VOL_B}×5日均量 + 收盘>MA28",
+        {"key": "v7_breakout", "name": "v7 放量突破", "desc": f"上穿MA7 + 涨幅>{V7.PCT_B}% + 成交额>{V7.VOL_B}×前5日均成交额 + 收盘>MA28",
          "slots": int(V7.MAX_POS), "enabled": True},
         {"key": "v7_sector", "name": "板块5日强度排序", "desc": "行业ETF站上MA7 且 近5日涨幅≥1%，按强度降序取第一", "enabled": True},
         {"key": "v7_concept", "name": "概念多头排列", "desc": "属于≥1个成员≥50且多头排列的概念", "enabled": bool(V7.CONCEPT_MODE)},

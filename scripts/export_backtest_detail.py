@@ -55,7 +55,7 @@ def main() -> int:
     #   且漏了新采纳的「换手率 ≤3× 20日均换手」。参数一律从 config 取，避免再次漂移。
     from config import v7 as _V7
     L.append(f"> 买点：板块近5日≥{_V7.MIN_SEC_RET5:g}% → 上穿MA7 + 涨幅>{_V7.PCT_B:g}% + "
-             f"量>{_V7.VOL_B:g}×5日均量 + 收盘>MA28 + **换手率 ≤{_V7.TURN_RATIO_MAX:g}× 20日均换手** "
+             f"成交额>{_V7.VOL_B:g}×前5日均成交额 + 收盘>MA28 + **换手率 ≤{_V7.TURN_RATIO_MAX:g}× 20日均换手** "
              f"→ 板块强度/板块内当日涨幅最弱(insec) → 尾盘30分钟涨幅≤{_V7.TAIL30_MAX:g}% "
              f"→ 情绪分≥{_V7.SENT_BUY_MIN} → 1仓满仓，次日开盘买入。")
     # ★ 2026-12-05（D10）：卖点文案原来把「1.5× 放量 / 板块跌>2.5% / 情绪 >85」三个数字

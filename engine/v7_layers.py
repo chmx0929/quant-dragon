@@ -79,7 +79,7 @@ def _layers() -> list[dict]:
             "buy": (
                 "放量突破 B：上穿 MA7（昨收 ≤ MA7 且今收 > MA7）"
                 f" + 当日涨幅 > {V.PCT_B:g}%"
-                f" + 成交量 > {V.VOL_B:g} × 前5日均量"
+                f" + 成交额 > {V.VOL_B:g} × 前5日均成交额"
                 f" + 收盘 > MA28（ENTRY_MA28={int(getattr(V, 'ENTRY_MA28', 1))}）"
                 f"；过滤：主板非 ST/退 · 成交额 ≥ {V.MIN_AMT/1e8:g} 亿 · 总市值 ≤ {V.MAX_MV_YI:g} 亿"
                 f" · 尾盘30分钟涨幅 ≤ {V.TAIL30_MAX:g}% · 换手率 ≤ {V.TURN_RATIO_MAX:g} × 20日均换手"

@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **306** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **142** / C 疑似孤儿 **139**。
+**统计**：共 **307** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **142** / C 疑似孤儿 **140**。
 
 ## 已知局限（必须如实写）
 
@@ -245,7 +245,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（139 个）
+## C 档 · 疑似孤儿（140 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -389,4 +389,5 @@
 | `v7_entry_exec.py` | 买入执行价实验：开盘市价 vs 10:00 市价 vs 限价(-δ)→10:00 兜底。 | —<br><sub>—</sub> | — |  |
 | `v7_position_add.py` | 维护 v7 持仓台账（data/live/v7_positions.json）。 | —<br><sub>—</sub> | — |  |
 | `vol20_pullup_study.py` | 波动率分组：推荐后 1–5 天内「拉升」概率。 | —<br><sub>—</sub> | — |  |
+| `vol_b_sweep.py` | VOL_B 1.1~1.8 全扫（MA7 固定，现行其余条件；已有 1.0/1.2/1.5/2.0 结果复用）。 | —<br><sub>—</sub> | — |  |
 | `walkforward_quick.py` | 分段验证（walk-forward 简化版）：同一套参数在训练段与测试段是否都成立。 | —<br><sub>—</sub> | — |  |

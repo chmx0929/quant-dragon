@@ -25,7 +25,7 @@ v7 选股核心（自上而下：大盘 → 行业/概念 → 个股）。通常
       近 20 日上涨日量能 > 下跌日量能；自板块近 250 交易日低点涨幅 **>= 0**（与回测同规则，
       2026-12-01 审计后由运营壳下沉到本层，删掉它 1 仓口径 +807.4% → +376.0%；
       当前基准下该条件为硬性前提（见 docs/V7_STRATEGY.md）。
-买点：**只做 B（放量突破）**——今日收盘上穿 MA7、涨幅 > 6%、量 > 1.2×前 5 日均量、
+买点：**只做 B（放量突破）**——今日收盘上穿 MA7、涨幅 > 6%、成交额 > 1.2×前 5 日均成交额、
       收盘 > MA28。A（缩量贴线）已实证稀释收益，不再提供。
 执行：每个候选输出 `signal_close` 与 `abort_open_above`（= 信号日收盘 × (1+ABORT_OPEN_GAP_PCT/100)）。
       次日**开盘价 ≥ abort_open_above 即放弃**——对应回测中「次日开盘 ≥ 信号日收盘×(1+9.5%)」跳过该笔，
@@ -655,7 +655,7 @@ def main() -> int:
             #   依据：A 已实证稀释收益（+0.92%/笔），线上 `TYPES` 自 2026-12-01 起恒为 "B"，
             #   两条 elif 自那时起就是**死代码**（算出来也必然被下面 types 过滤掉）。
             #   现在把 B 的三个条件逐条展开、每条单独记漏斗层（用户要求可分层看）：
-            #     ① 收盘上穿 MA7  ② 涨幅 > PCT_B   ③ 量 > VOL_B × 前5日均量
+            #     ① 收盘上穿 MA7  ② 涨幅 > PCT_B   ③ 成交额 > VOL_B × 前5日均成交额
             #   ⚠ 三条都是 AND，原来合成一层时看不出「卡在哪一条」。
             # MA 周期可调（--entry-ma，默认 7）：MA5 用于更敏感的突破口径对比
             _mav = ma7 if a.entry_ma == 7 else _maN(a.entry_ma)
@@ -663,7 +663,7 @@ def main() -> int:
             cross = above and np.isfinite(_mav[i-1, j]) and C[i-1, j] <= _mav[i-1, j]
             # ★ 2026-12-03（用户定 A 方案）：新增第二类买点「突破后回踩再上车」
             #   过去 SECOND_ENTRY_DAYS(10) 日内出现过「上穿MA7 + 涨幅>PCT_B」，
-            #   今日：收盘>MA7 且>MA28、最低价触及 MA7*1.01、量>VOL_B×5日均量、涨幅 0~PCT_B。
+            #   今日：收盘>MA7 且>MA28、最低价触及 MA7*1.01、成交额>VOL_B×前5日均成交额、涨幅 0~PCT_B。
             #   与回测 research/rebuild/topdown_v9.py 的 --second-entry-days 同规则。
             _second = False
             if not cross and a.second_entry_days > 0 and np.isfinite(ma28[i, j]):
@@ -906,7 +906,7 @@ def main() -> int:
             # —— B 买点的三条 AND 条件，逐条分层，方便看卡在哪一条 ——
             "S18": "今日上穿 MA7（昨收 ≤ MA7、今收 > MA7）",
             "S19": f"涨幅 > {a.pct_b}%",
-            "S20": f"量能 > {a.vol_b}× 前5日均量",
+            "S20": f"成交额 > {a.vol_b}× 前5日均成交额",
             # ★ 2026-12-05 新增层（编号 S29 但逻辑上紧跟 S20；显示顺序由下方 `_order` 决定）
             "S29": (f"换手率 ≤ {a.turn_ratio_max:g}× 20日均换手"
                     if getattr(a, "turn_ratio_max", 1e9) < 1e8 else "换手率上限（关闭）"),
