@@ -49,7 +49,7 @@ sys.path.insert(0, str(ROOT))
 CACHE = ROOT / "data/backtest/cache/marketx_20220104_20261127.pkl"
 IND = ROOT / "research/selection_lab/industry_map.pkl"
 OUT = ROOT / "research/rebuild/topdown_v9.json"
-from config.v7 import (COST, EXIT_SEC_DROP_PCT,
+from config.v7 import (COST, EXIT_SEC_DROP_PCT, DIVETFS,
                        EXIT_AT_NEXT_OPEN, MIN_MA_VALID)   # 单一源：项目按毛收益研究，config.COST = 0（2026-12-03 用户定）
 # ★ 2026-12-05（D10）：`EXIT_DUMP_VOL_MULT` 从「直接 import 常量」改为 **CLI 参数**
 #   （`--dump-vol-mult`，默认取 `V7.EXIT_DUMP_VOL_MULT`）。原因：此前这个常量被本文件
@@ -127,6 +127,12 @@ def main() -> int:
     ap.add_argument("--max-mv", type=float, default=V7.MAX_MV_YI,
                     help="总市值上限（**亿元**）；面板 total_mv 已换算为亿元")
     ap.add_argument("--min-amt", type=float, default=V7.MIN_AMT)
+    # ★ 2026-12-06：成交额门槛口径（fixed=绝对 5000 万；adaptive=按市场活跃度缩放；
+    #   ratio=按个股自身 250 日均额倍数）。默认 fixed ⇒ 既有基准逐位不变。
+    ap.add_argument("--min-amt-mode", default="fixed", choices=("fixed", "adaptive", "ratio"),
+                    help="成交额门槛口径：fixed 绝对值 / adaptive 按上证成交额相对 250 日中位数缩放 / ratio 按个股自身 250 日均额")
+    ap.add_argument("--min-amt-ratio", type=float, default=1.0,
+                    help="ratio 口径：信号日成交额 ≥ 该倍数 × 个股近 250 日均额（默认 1.0）")
     ap.add_argument("--exit-mode", default="all", choices=("all", "loose"))
     ap.add_argument("--market-buf", type=float, default=0.0)
     ap.add_argument("--types", default=V7.TYPES)
@@ -142,7 +148,12 @@ def main() -> int:
                     help="单笔止损（%%），0=不设")
     ap.add_argument("--market-ma28", type=int, default=0)
     ap.add_argument("--min-mkt-amt", type=float, default=0.0, help="全市场成交额下限（亿元），0=不限")
-    ap.add_argument("--market-gate", default="on", choices=("on", "entry-off", "all-off"), help="大盘闸门：on=现状；entry-off=只放开买入；all-off=买卖都不看大盘")
+    # ★ 2026-12-06（P2-3）：默认值一律 `None` ⇒ 由 `config/v7.py` 填充。
+    #   此前这里有 3 个默认值与 config 不同（`--market-gate on` / `--sent-min -1` /
+    #   `--sent-hold -1`）⇒ **裸跑本脚本 = 旧口径**（少 20+ 笔），而 `as_command()` 生成的
+    #   命令才是现行口径。这类「默认值暗坑」正是本项目 D3/D6/D10 反复踩的同一类问题。
+    ap.add_argument("--market-gate", default=None, choices=("on", "entry-off", "all-off"),
+                    help="大盘闸门：on=买卖都看；entry-off=只放开买入（现行）；all-off=都不看；默认取 config.MARKET_GATE")
     ap.add_argument("--market-ma", type=int, default=V7.MARKET_MA_BACKTEST,
                     help="大盘闸门均线周期：上证收盘 ≥ MA_N 才开仓、跌破清仓；0=不看大盘（默认 7）")
     ap.add_argument("--entry-ma28", type=int, default=V7.ENTRY_MA28)
@@ -166,7 +177,14 @@ def main() -> int:
     ap.add_argument("--concept-src", default="narrow", choices=("narrow", "pool_n", "pool_th", "pool_s", "pool_i"),
                     help="概念数据源：narrow=现行68个 / pool_n=394概念 / pool_th=250主题 / pool_s=106特色 / pool_i=665行业")
     ap.add_argument("--concept-pool", default="ge50", choices=("all", "ge30", "ge50", "turn50", "bull30", "top60"))
-    ap.add_argument("--rank", default=V7.RANK, choices=("gain", "conc", "sector", "resonance", "volume", "share", "etfscore", "rel", "turn", "insec"))
+    ap.add_argument("--rank", default=V7.RANK,
+                    choices=("gain", "conc", "sector", "resonance", "volume", "share",
+                             "etfscore", "rel", "turn", "insec", "random"))
+    # ★ 2026-12-06（P1-4 安慰剂）：`--rank random` 在**当日全部合格候选**里随机取一只。
+    #   过滤条件（板块/概念/买点/流动性/尾盘/换手/情绪）全部保留，只把"选谁"随机化
+    #   ⇒ 它检验的是**排序键（先选板块 + 板内取最弱）到底有没有 alpha**，
+    #   而不是"整套策略有没有 alpha"。种子固定 ⇒ 同一 seed 逐笔可复现。
+    ap.add_argument("--seed", type=int, default=0, help="--rank random 的随机种子（可复现）")
     ap.add_argument("--top-sector", type=int, default=V7.TOP_SECTOR, help="只做最强的 N 个行业（0=不限）")
     ap.add_argument("--sector-rank", default=V7.SECTOR_RANK, choices=("trend", "ret1", "ret5"))
     ap.add_argument("--min-sec-ret5", type=float, default=V7.MIN_SEC_RET5, help="行业近5日涨幅下限（%%）")
@@ -189,18 +207,21 @@ def main() -> int:
     ap.add_argument("--second-entry-days", type=int, default=0, help="二次上车：突破后 N 日内回踩MA7不破且再放量")
     ap.add_argument("--tail30-local", type=int, default=1, choices=(0, 1),
                     help="1=缓存未命中时用本地分钟 parquet 现算 tail30（默认开）。2026-12-05 发现：旧默认 0 + 缓存缺口 ⇒ 缺缓存候选被无过滤放行，而实盘会在线抓取并拦截 ⇒ 回测虚高（3169.07 → 2562.22）")
-    ap.add_argument("--tail30-max", type=float, default=getattr(V7, "TAIL30_MAX", 0.5), help="信号日尾盘30分钟涨幅上限（%），-1 关闭")
+    ap.add_argument("--tail30-max", type=float, default=None,
+                    help="信号日尾盘30分钟涨幅上限（%），-1 关闭；默认取 config.TAIL30_MAX")
     ap.add_argument("--dump-cands", default="")
     ap.add_argument("--exit-ma", type=int, default=7, help="个股卖出用的均线周期（默认7）")
     ap.add_argument("--max-hold", type=int, default=0, help="最长持有交易日（0=不限）")
     ap.add_argument("--take-profit", type=float, default=0.0, help="浮盈达到该百分比即卖（0=关闭）")
     ap.add_argument("--trail-give", type=float, default=0.0, help="从持仓期最高收盘回撤该百分比即卖（0=关闭）")
-    ap.add_argument("--sent-min", type=float, default=-1, help="买入：情绪分下限（-1=关闭）")
+    ap.add_argument("--sent-min", type=float, default=None,
+                    help="买入：情绪分下限；默认取 config.SENT_BUY_MIN，-1=关闭")
     ap.add_argument("--sent-max", type=float, default=101, help="买入：情绪分上限（101=关闭）")
     ap.add_argument("--no-sec-weak", type=int, default=0, help="1=去掉「板块连弱2日」子规则（保留放量跌/大跌）")
     ap.add_argument("--no-sector-exit", type=int, default=0, help="1=去掉板块卖点（只看个股与大盘）")
     ap.add_argument("--sent-lag", type=int, default=1, help="卖出用滞后几天的情绪分（0=当日收盘分，1=前一日；避免前视）")
-    ap.add_argument("--sent-hold", type=float, default=-1, help="情绪高于此值时**不卖**（抑制卖点，-1=关闭）")
+    ap.add_argument("--sent-hold", type=float, default=None,
+                    help="情绪高于此值时**不卖**（抑制卖点）；默认取 config.SENT_HOLD_MAX，-1=关闭")
     # ★ 2026-12-05：成交口径成为显式参数（默认跟随 config，避免「裸跑=旧口径」的暗坑）。
     ap.add_argument("--exit-at-next-open", type=int, default=int(EXIT_AT_NEXT_OPEN), choices=(0, 1),
                     help="卖出成交价：1=次日开盘（实盘口径，默认），0=触发日收盘（不可执行，仅作对照）")
@@ -251,6 +272,16 @@ def main() -> int:
     ap.add_argument("--auction-data", default=str(ROOT / "data" / "auction" / "auction_o.pkl"),
                     help="集合竞价 K 线缓存（{date: {code: {o,c,...}}}）")
     a = ap.parse_args()
+    # ★ 2026-12-06（P2-3）：未显式给出的参数一律回落到 config（单一事实源）。
+    #   原则：**裸跑 = 现行口径**，要对照实验必须显式传参。
+    if a.market_gate is None:
+        a.market_gate = V7.MARKET_GATE
+    if a.sent_min is None:
+        a.sent_min = float(V7.SENT_BUY_MIN)
+    if a.sent_hold is None:
+        a.sent_hold = float(V7.SENT_HOLD_MAX)
+    if a.tail30_max is None:
+        a.tail30_max = float(getattr(V7, "TAIL30_MAX", 0.95))
     ST_PIT = int(a.st_pit)
     cache_path = Path(a.cache) if a.cache else CACHE
     out_path = Path(a.out) if a.out else OUT
@@ -567,13 +598,15 @@ def main() -> int:
     for i in range(5, n_d):
         vma5[i] = np.nanmean(A[i-5:i], axis=0)
     # 上证
-    import scripts.backtest_plan_portfolio as B
-    pro = B.TX._pro()
-    idf = pro.index_daily(ts_code="000001.SH", start_date=days[0], end_date=days[-1]).sort_values("trade_date")
-    imap = {str(r["trade_date"]): r for _, r in idf.iterrows()}
-    icl = np.array([float(imap[d]["close"]) if d in imap else np.nan for d in days])
-    # 上证成交额（亿元）：Tushare index_daily 的 amount 单位是千元 ⇒ /1e5。
-    iamt_yi = np.array([float(imap[d]["amount"]) / 1e5 if d in imap else np.nan for d in days])
+    # ★ 2026-12-06（P0-3）：原先此处 `import scripts.backtest_plan_portfolio as B; pro=B.TX._pro()`
+    #   并在**每次回测时实调 Tushare `index_daily`** ⇒ 供应商修订历史指数后同一条命令
+    #   会跑出不同数字，且断网/CI 直接失败；而本地 data/index/sse_daily.pkl 已有 1215 天
+    #   （含 amount、单位千元，与 Tushare 一致）。现统一走 `engine.v7_index.load_sse()`：
+    #   本地优先、缺口只补不覆盖、来源写进产物 meta。
+    from engine.v7_index import load_sse
+    _icl, _iamt, _idx_info = load_sse(days)
+    icl = np.array(_icl, dtype=float)
+    iamt_yi = np.array(_iamt, dtype=float)      # 已是亿元（内部完成 /1e5）
     ima7 = np.full(n_d, np.nan)
     for i in range(7, n_d):
         ima7[i] = np.nanmean(icl[i-7:i])
@@ -684,6 +717,36 @@ def main() -> int:
     _mkt_amt = {}
     for _d in days:
         _mkt_amt[_d] = sum(float(v.get("amount") or 0) for v in (mkt.get(_d) or {}).values()) / 1e5
+    # ★ 2026-12-06（用户口径）：**成交额门槛随时间自适应**。
+    #   问题：`MIN_AMT=5000万` 是绝对数，而市场活跃度随年份系统变化（2022 低迷 / 2026 活跃，
+    #   还有货币因素）⇒ 同一个绝对值在 2022 是「很活跃」、在 2026 只是「中等」，等于隐含
+    #   给不同年份设了不同门槛。
+    #   做法（两种口径，均可 A/B）：
+    #     adaptive = min_amt × clip(上证当日成交额 / 其近250日中位数, 0.5, 3.0)
+    #                —— 保留「绝对量级」的经济含义，同时把年份缩放掉；
+    #     ratio    = min_amt_ratio × 个股自身近 250 日均额
+    #                —— 完全相对化（不看绝对金额），缺数据 fail-closed。
+    #   默认仍是 fixed（不改既有基准）。
+    _amt_scale = np.ones(n_d)
+    if a.min_amt_mode == "adaptive":
+        _ia = np.array([float(x) if np.isfinite(x) else np.nan for x in iamt_yi], dtype=float)
+        for i in range(20, n_d):
+            _seg = _ia[max(0, i - 250):i]
+            _med = np.nanmedian(_seg) if np.isfinite(_seg).any() else np.nan
+            if np.isfinite(_med) and _med > 0 and np.isfinite(_ia[i]):
+                _amt_scale[i] = float(np.clip(_ia[i] / _med, 0.5, 3.0))
+    _amt250_cache: dict[tuple[int, int], float] = {}
+
+    def _amt250(i: int, j: int) -> float:
+        """个股近 250 交易日日均成交额（元）；不足 60 天视为不可判定。"""
+        k = (i, j)
+        if k in _amt250_cache:
+            return _amt250_cache[k]
+        _seg = A[max(0, i - 250):i, j]
+        _ok = np.isfinite(_seg)
+        v = float(_seg[_ok].mean()) if _ok.sum() >= 60 else float("nan")
+        _amt250_cache[k] = v
+        return v
     _SENT = {}
     try:
         import pickle as _pk
@@ -786,9 +849,20 @@ def main() -> int:
         if a.market_ma28:
             market_ok = market_ok and np.isfinite(ima28[i]) and icl[i] > ima28[i]*(1 + a.market_buf)
         # 卖：大盘破 MA7 全清（T+1：当日买入的不能当日卖）
+        # ★★ 2026-12-06（P0-1，账本泄漏）：原实现是
+        #     `for p in pos: if p["date"]==d: continue ... ; pos = []`
+        #   —— `continue` 跳过的「当日新仓」随后被**无条件的 `pos=[]` 一起清空**：
+        #   在 entry-off 口径下（允许大盘在 MA7 下方买入），若买入当日收盘仍在 MA7 下方，
+        #   这笔持仓就**既不记成交、也不记盈亏、也不记成本**地消失了。
+        #   实测（同缓存 end=20261204、其余全同）：**43 次入场被抹**（占 121 次入场 35.5%，
+        #   被抹样本均值 −0.53% 收盘 / −0.69% 次日开盘）；修好后 78/+796.92%/23.45%
+        #   → 116/+515.00%/46.49%、2022 年 +16.4% → −29.0%。
+        #   ⇒ 只保留 T+1 当日新仓，卖其余；不得再把它们一起丢掉。
         if a.market_gate != "all-off" and not market_ok and pos:
+            _keep_t1: list = []
             for p in pos:
                 if p.get("date") == d:
+                    _keep_t1.append(p)     # T+1 锁定：今天买的今天不能卖，必须留着
                     continue
                 j = ci[p["code"]]
                 px, xd = _exit_fill(i, j)
@@ -803,7 +877,7 @@ def main() -> int:
                 eq *= (1 + ret*w/a.max_pos)
                 yearly[xd[:4]]["pnl"] += ret*w/a.max_pos; yearly[xd[:4]]["n"] += 1
                 yearly[xd[:4]]["mult"] *= (1 + ret*w/a.max_pos)
-            pos = []
+            pos = _keep_t1
             continue
         # ★ 买入闸门（2026-12-02 修）：此前这一行统一用 market_ok，导致
         #   --market-gate entry-off / all-off 文档里写「放开买入」，实际仍被
@@ -982,8 +1056,20 @@ def main() -> int:
                     _nm = _name_at(c, d)
                     if ("ST" in _nm) or ("退" in _nm):
                         continue
-                if A[i, j] < a.min_amt:
-                    continue
+                # 成交额门槛（三口径，见 `_amt_scale` 处注释）：
+                #   fixed     = 绝对值（现行）
+                #   adaptive  = 绝对值 × 市场活跃度缩放（年份中性）
+                #   ratio     = 个股自身 250 日均额倍数（完全相对化）
+                if a.min_amt_mode == "adaptive":
+                    if not (A[i, j] >= a.min_amt * _amt_scale[i]):
+                        continue
+                elif a.min_amt_mode == "ratio":
+                    _av = _amt250(i, j)
+                    if not (np.isfinite(_av) and _av > 0 and A[i, j] >= a.min_amt_ratio * _av):
+                        continue
+                else:
+                    if A[i, j] < a.min_amt:
+                        continue
                 # ★ 市值上限（亿元）。2026-12-01 修正三处：
                 #   1) 原 `--max-mv` 与 `--mv-max` 重复，代码只读后者且默认 0=不限
                 #      ⇒ 800 亿上限自上线起**从未生效**；
@@ -1163,7 +1249,11 @@ def main() -> int:
                     if _tv is not None and _tv > a.tail30_max:
                         continue
                 score = gain_since_low
-                if a.rank == "insec":
+                if a.rank == "random":
+                    # 以 (seed, i, j) 为种子取一个均匀随机数 ⇒ 与遍历顺序无关、可复现。
+                    # 注意：确定性排序键（insec 等）与随机键不可混用，这里直接短路。
+                    _key = (float(np.random.default_rng((a.seed, i, j)).random()),)
+                elif a.rank == "insec":
                     # ★ 2026-12-05（D2）：排序键改走 `engine.v7_rank.rank_key()`（唯一实现）。
                     #   旧写法是 `_key = (_sv2, -_pr, gain)` 后 `max()`
                     #   ⇒ 取「-pct 最大」= 板块内当日涨幅**最弱**的那只，
@@ -1297,7 +1387,29 @@ def main() -> int:
                              and a.auction_max_gain >= 0
                              else "规则关闭（--auction-max-gain -1）或缓存缺失 ⇒ 未生效")},
         "params": {k: v for k, v in vars(a).items() if k not in ("cache", "out")},
+        # ★ 2026-12-06（P0-3）：指数数据来源必须可审计（本地 pkl 的 mtime + 是否有缺口回补）。
+        "index_source": _idx_info,
     }
+    # ★ 2026-12-06（P0-2）：**成本口径**。此前只输出毛收益（`COST=0`，用户 2026-12-03 定），
+    #   但对外标题一直引用毛收益 ⇒ 高估。这里用 `config/fees.py::round_trip_pct(100万)`
+    #   实算「全成本往返」= 双边佣金 + 沪市过户费 + 印花税 + **双边滑点 0.15%/边**，
+    #   与 gross 并列输出；**对外只允许引用 net**。
+    #   ⚠ 口径限制：按「逐笔顺序复利」折算，`max_pos=1` 时精确；多仓时是近似（同日多笔
+    #     共用一份资金，真实成本占比会随换手上升）。
+    try:
+        from config.fees import round_trip_pct
+        _cost_all_in = round_trip_pct(1_000_000, "600000.SH") / 100.0
+    except Exception:  # noqa: BLE001
+        _cost_all_in = 0.00369                     # 兜底：2026-09 费率实算值
+    _eq_net = 1.0
+    for _t in trades:
+        _eq_net *= (1 + float(_t["ret"]) - _cost_all_in)
+    try:
+        _yrs = max((_dt.datetime.strptime(days[-1], "%Y%m%d")
+                    - _dt.datetime.strptime(days[0], "%Y%m%d")).days / 365.25, 1e-9)
+    except Exception:  # noqa: BLE001
+        _yrs = float("nan")
+    _gross_eq = eq
     res = {"meta": _meta,
            "universe": {"exclude_prefix": list(_excl),
                         "st_pit": ST_PIT,
@@ -1308,6 +1420,14 @@ def main() -> int:
            "n": len(trades), "win": round(float((rets > 0).mean())*100, 1),
            "mean": round(float(rets.mean())*100, 3),
            "cum": round((eq-1)*100, 2), "mdd": round(mdd*100, 2),
+           # ★ 2026-12-06（P0-2）：毛/净并列。`cum` 保留毛收益（历史可比），
+           #   `net_cum`/`net_cagr` 是**对外唯一可用**的口径（含双边滑点）。
+           "cost_all_in_pct": round(_cost_all_in*100, 4),
+           "net_cum": round((_eq_net-1)*100, 2),
+           "net_cagr": (round((_eq_net ** (1/_yrs) - 1)*100, 2)
+                        if (_yrs and _eq_net > 0) else None),
+           "gross_cagr": (round((_gross_eq ** (1/_yrs) - 1)*100, 2)
+                          if (_yrs and _gross_eq > 0) else None),
            "buy_hold": round(bh*100, 2),
            "mv_filter": {"max_mv_yi": a.max_mv, "min_mv_yi": a.mv_min,
                           "days_without_panel": len(mv_missing),

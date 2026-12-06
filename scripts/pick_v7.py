@@ -60,7 +60,8 @@ sys.path.insert(0, str(ROOT))
 CACHE = sorted((ROOT / "data" / "backtest" / "cache").glob("marketx_20220104_*.pkl"))[-1]
 IND = ROOT / "research/selection_lab/industry_map.pkl"
 OUT = ROOT / "reports" / "pick_v7.json"
-DIVETFS = {"银行", "保险", "煤炭开采", "火力发电", "水力发电", "新型电力", "石油开采", "黄金", "白酒"}
+# ★ 2026-12-06：与回测内核共用单一源（config.DIVETFS）
+from config.v7 import DIVETFS  # noqa: E402
 
 
 def main() -> int:
@@ -115,7 +116,7 @@ def main() -> int:
     ap.add_argument("--top-sector", type=int, default=V7.TOP_SECTOR,
                     help="只做最强 N 个行业（0=不限）。实测 N<=5 全负，勿启用")
     ap.add_argument("--min-sec-ret5", type=float, default=V7.MIN_SEC_RET5,
-                    help="行业近5日涨幅下限（%%）。曲线不平滑，默认 0=不设")
+                    help="行业近5日涨幅下限（%%），默认取 config.MIN_SEC_RET5=3.0；邻域锯齿，勿单点调参")
     ap.add_argument("--exclude-st", type=int, default=1,
                     help="=1 排除 ST/退（按 data/live/stock_names.pkl 的当前名称）")
     ap.add_argument("--exclude-kcb", type=int, default=1, help="=1 排除科创板 688/689")
@@ -135,6 +136,8 @@ def main() -> int:
     ap.add_argument("--cache", default="",
                     help="行情缓存路径；默认取最新 marketx_20220104_*.pkl。"
                          "运营入口 quant_v7.py 会传增量刷新后的固定路径，避免每日新增 700MB 快照")
+    # ★ 2026-12-06（P0-4）：给 parity 测试与离线复核用（默认仍写 reports/pick_v7.json）。
+    ap.add_argument("--out", default="", help="产物路径（默认 reports/pick_v7.json）")
     a = ap.parse_args()
     # ★ 2026-12-02：A/C 形态分支已删除（线上自 2026-12-01 起 TYPES 恒为 "B"，两条分支是死代码）。
     #   保留 `--types` 参数是为了不破坏 3 个外部调用方（paper_record / quant_v7 / screen_v7）
@@ -303,7 +306,11 @@ def main() -> int:
     ths_mem = pickle.loads((ROOT / "data" / "backtest" / "cache" / "ths_narrow_739.pkl").read_bytes())
     ths_day = pickle.loads((ROOT / "data" / "ths" / "concept_daily.pkl").read_bytes())
     # 概念池：只保留成员数 >= 50 的大概念（回测验证最优：ge50 +138.5%）
-    _big = {nm for nm, cs in ths_mem.items() if len(cs) >= 50}
+    # 概念池：只保留成员数达到 config 阈值的概念（回测 `--concept-pool ge50` 同口径）。
+    # ★ 2026-12-06（P0-4）：原先这里写死 50，而 config 有 `CONCEPT_POOL_MIN_MEMBERS`
+    #   ⇒ 改 config 只影响拉数、不影响过滤，是「参数空转」的又一个实例。
+    _big = {nm for nm, cs in ths_mem.items()
+            if len(cs) >= int(getattr(V7, "CONCEPT_POOL_MIN_MEMBERS", 50))}
     ths_day = {nm: v for nm, v in ths_day.items() if nm in _big}
     concept_bull = {}
     _day_i = {}
@@ -422,13 +429,12 @@ def main() -> int:
     for i in range(5, n_d):
         vma5[i] = np.nanmean(A[i-5:i], axis=0)
     # 上证
-    import scripts.backtest_plan_portfolio as B
-    pro = B.TX._pro()
-    idf = pro.index_daily(ts_code="000001.SH", start_date=days[0], end_date=days[-1]).sort_values("trade_date")
-    imap = {str(r["trade_date"]): r for _, r in idf.iterrows()}
-    icl = np.array([float(imap[d]["close"]) if d in imap else np.nan for d in days])
-    # 上证成交额（亿元）：Tushare index_daily 的 amount 单位是**千元** ⇒ /1e5 得亿元。
-    iamt_yi = np.array([float(imap[d]["amount"]) / 1e5 if d in imap else np.nan for d in days])
+    # ★ 2026-12-06（P0-3）：与回测同源 —— 本地 data/index/sse_daily.pkl 优先，缺口才补
+    #   Tushare，来源写进产物（原先三处各自实调 index_daily ⇒ 不可离线、不可复现）。
+    from engine.v7_index import load_sse
+    _icl, _iamt, _idx_info = load_sse(days)
+    icl = np.array(_icl, dtype=float)
+    iamt_yi = np.array(_iamt, dtype=float)      # 亿元（内部已 /1e5）
     ima7 = np.full(n_d, np.nan)
     for i in range(7, n_d):
         ima7[i] = np.nanmean(icl[i-7:i])
@@ -1003,9 +1009,12 @@ def main() -> int:
                        "exclude_cyb": int(a.exclude_cyb),
                        "exclude_bj": int(a.exclude_bj),
                        "min_list_days": int(a.min_list_days),
-                       "exclude_prefix": list(_excl)}}
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+                       "exclude_prefix": list(_excl)},
+           # ★ 2026-12-06（P0-3）：指数数据来源（与回测同一份来源，便于两侧比对）
+           "index_source": _idx_info}
+    _out = Path(a.out) if getattr(a, "out", "") else OUT
+    _out.parent.mkdir(parents=True, exist_ok=True)
+    _out.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     # 面向飞书的摘要
     print(f"【v7 收盘信号 · 基准日 {target}】市场：{market_state}，多头板块 {res['sectors_bull']} 个")
     if not _mkt_pass:

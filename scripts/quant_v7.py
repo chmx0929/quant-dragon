@@ -130,6 +130,18 @@ def _pkl_latest_date(path: Path) -> str:
     return best
 
 
+def _index_latest_date() -> str:
+    """上证指数快照（`{date: {...}}` 结构，与 `_pkl_latest_date` 不同）的最新日期。"""
+    p = ROOT / "data" / "index" / "sse_daily.pkl"
+    if not p.exists():
+        return ""
+    try:
+        d = pickle.loads(p.read_bytes())
+    except Exception:  # noqa: BLE001
+        return ""
+    return max((str(k) for k in d), default="")
+
+
 # ---------------------------------------------------------------- 数据刷新
 
 
@@ -204,6 +216,13 @@ def _run_fetch(script: str, timeout: int, log) -> int:
 
 def ensure_aux_data(target: str, log, allow_stale: bool) -> dict:
     """ETF / 概念日线必须覆盖 target；不覆盖则刷新，仍不覆盖则 fail-closed。"""
+    # ★ 2026-12-06（P0-3）：上证指数本地快照也要跟着推进 —— 回测/选股/卖点三处同源，
+    #   缺了它就只能联网取（不可复现）。失败只告警，因为 `load_sse()` 还有 Tushare 兜底。
+    idx_d = _index_latest_date()
+    if idx_d < target:
+        log(f"[data] 上证指数快照 {idx_d or '缺失'} < 基准日 {target} ⇒ 增量刷新")
+        _run_fetch("fetch_sse_daily.py", 300, log)
+        idx_d = _index_latest_date()
     etf_d = _pkl_latest_date(ETF_PKL)
     if etf_d < target:
         log(f"[data] 行业 ETF 最新 {etf_d or '缺失'} < 基准日 {target} ⇒ 刷新")
@@ -219,7 +238,7 @@ def ensure_aux_data(target: str, log, allow_stale: bool) -> dict:
         raise RuntimeError(
             f"板块层数据未就绪：行业ETF {etf_d or '缺失'} / 概念 {con_d or '缺失'}，"
             f"基准日 {target}；拒绝用旧数据出信号（如需强跑加 --allow-stale，产物会标注）")
-    return {"etf": etf_d, "concept": con_d, "ok": ok}
+    return {"etf": etf_d, "concept": con_d, "index": idx_d, "ok": ok}
 
 
 # ---------------------------------------------------------------- 选股
@@ -816,8 +835,10 @@ def cmd_run(args) -> int:
         if daily_d < target:
             raise RuntimeError(f"日线最新 {daily_d} 落后于基准日 {target}，拒绝出信号")
         aux = ensure_aux_data(target, log, allow_stale=args.allow_stale) if not args.date \
-            else {"etf": _pkl_latest_date(ETF_PKL), "concept": _pkl_latest_date(CONCEPT_PKL), "ok": True}
+            else {"etf": _pkl_latest_date(ETF_PKL), "concept": _pkl_latest_date(CONCEPT_PKL),
+                  "index": _index_latest_date(), "ok": True}
         ctx = {"data_dates": {"daily": daily_d, "etf": aux["etf"], "concept": aux["concept"],
+                              "index": aux.get("index"),
                               "target": target, "daily_cache": cache.name,
                               "aligned": daily_d == target == aux.get("etf") == aux.get("concept")},
                "allow_stale": bool(args.allow_stale), "picker": "scripts/pick_v7.py"}

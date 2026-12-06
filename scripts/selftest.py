@@ -2258,6 +2258,9 @@ def _audit_round3_checks() -> None:
     _EXEMPT_START: dict[str, str] = {
         # v7 数据抓取器：历史拉取的固定起点（研究/回补用，非「当前时点」字段）
         "scripts/fetch_anns.py": "20240102",
+        # ★ 2026-12-06（P0-3）：上证指数本地快照的固定回测窗口起点（覆盖 2022-01 起的
+        #   回测/选股窗口）；`--end` 已动态解析为今天，不是「当前时点」字段。
+        "scripts/fetch_sse_daily.py": "20211201",
         "scripts/fetch_holders.py": "20240102",
         "scripts/fetch_lhb_inst.py": "20240102",
         "scripts/fetch_limits.py": "20220104",
@@ -5750,6 +5753,33 @@ def _v7_exit_checks() -> None:
         "参数表未覆盖 ⇒ v7_review 复盘口径会漂移")
 
 
+def _after_t1_fix_checks() -> None:
+    """2026-12-06 P0-1 账本 / P0-2 净额 / P0-3 指数本地化 / P1-2 DIVETFS 守卫。"""
+    bt = (ROOT / "research" / "rebuild" / "topdown_v9.py").read_text(encoding="utf-8")
+    cfg = (ROOT / "config" / "v7.py").read_text(encoding="utf-8")
+    pick = (ROOT / "scripts" / "pick_v7.py").read_text(encoding="utf-8")
+    sell = (ROOT / "scripts" / "exit_v7.py").read_text(encoding="utf-8")
+    chk("★P0-1 大盘破位清仓保留 T+1 当日新仓（_keep_t1）",
+        "_keep_t1" in bt and "pos = _keep_t1" in bt,
+        "总清仓写法会把当日新仓静默抹掉（账本泄漏）")
+    chk("★P0-2 回测产物并列输出毛/净（net_cum / cost_all_in_pct）",
+        '"net_cum"' in bt and '"cost_all_in_pct"' in bt and "round_trip_pct" in bt,
+        "只报毛收益会高估")
+    chk("★P0-3 回测/选股/卖点统一走 engine.v7_index.load_sse",
+        "load_sse" in bt and "load_sse" in pick and "load_sse" in sell
+        and 'pro.index_daily(ts_code="000001.SH"' not in bt,
+        "运行时直调供应商 ⇒ 不可复现")
+    chk("★P1-2 熊市红利白名单 DIVETFS 单一源且内核/选股导入",
+        "DIVETFS" in cfg and "DIVETFS" in bt.split("from config.v7 import", 1)[-1][:400]
+        and "from config.v7 import DIVETFS" in pick,
+        "内核引用未定义名字 ⇒ --align-mode 1 时 NameError")
+    chk("★默认值 裸跑=现行口径（market_gate/sent_min/sent_hold/tail30 None→config）",
+        "if a.market_gate is None:" in bt and "a.market_gate = V7.MARKET_GATE" in bt
+        and "if a.sent_min is None:" in bt and "if a.sent_hold is None:" in bt
+        and "if a.tail30_max is None:" in bt,
+        "argparse 默认与 config 不同 ⇒ 裸跑旧口径")
+
+
 def _v7_entry_checks() -> None:
     """★ v7 买点两条规则的**位置**与**一致性**（2026-12-01 审计后新增）。
 
@@ -6431,6 +6461,7 @@ def main() -> int:
                _connector_probe_truth_checks, _strategy_health_checks,
                _institutional_pipeline_checks, _pit_history_checks,
  _guojin_sector_checks,
+               _after_t1_fix_checks,
                _v7_entry_checks,
                _v7_universe_checks,
                _v7_exit_checks,

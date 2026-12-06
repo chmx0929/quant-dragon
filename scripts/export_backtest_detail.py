@@ -63,15 +63,21 @@ def main() -> int:
     #   现一律从 config 取。
     L.append(f"> 卖点：6 条（大盘破MA7 / 个股破MA7 / 放量下跌 {_V7.EXIT_DUMP_VOL_MULT:g}× / "
              f"板块连弱2日 / 板块放量下跌 {_V7.EXIT_DUMP_VOL_MULT:g}× / 板块跌>{abs(_V7.EXIT_SEC_DROP_PCT):g}%）"
-             f"+ 情绪抑制（滞后1日 >{_V7.SENT_HOLD_MAX} 暂缓，不抑制大盘全清），无固定止损，T+1，"
-             f"毛收益不计成本；**卖出成交价 = 触发日次日开盘**。")
+             f"+ 情绪抑制（滞后1日 >{_V7.SENT_HOLD_MAX} 暂缓，不抑制大盘全清），无固定止损，T+1；"
+             f"表内收益为**毛收益**（COST=0），净额口径见下；**卖出成交价 = 触发日次日开盘**。")
     L.append("")
     L.append("## 总览")
     L.append("")
     L.append("| 指标 | 数值 |")
     L.append("|---|---:|")
     L.append("| 交易笔数 | " + str(len(rows)) + " |")
-    L.append("| 累计收益 | " + format(cum, "+.2f") + "% |")
+    L.append("| 累计收益（毛） | " + format(cum, "+.2f") + "% |")
+    if d.get("net_cum") is not None:
+        L.append("| 累计收益（**净**，往返 " + format(float(d.get("cost_all_in_pct") or 0), ".4f")
+                 + "%） | " + format(float(d["net_cum"]), "+.2f") + "% |")
+    if d.get("net_cagr") is not None:
+        L.append("| 年化（毛 / 净） | " + format(float(d.get("gross_cagr") or 0), "+.2f") + "% / "
+                 + format(float(d["net_cagr"]), "+.2f") + "% |")
     L.append("| 最大回撤 | " + format(mdd, ".2f") + "% |")
     L.append("| 胜率 | " + format(win, ".1f") + "% |")
     L.append("| 平均盈利 / 平均亏损 | " + format(avg_win, "+.2f") + "% / " + format(avg_loss, "+.2f") + "% |")

@@ -74,7 +74,14 @@ def advice(s: dict) -> str:
         return "胜率过低：半仓，等待样本恢复到 20 笔"
     if s["mdd"] < -8:
         return "回撤超 8%：暂停开新仓，等待信号质量恢复"
-    return "维持 1/3 单票仓位"
+    # ★ 2026-12-06：原写死「1/3 单票仓位」，与 `MAX_POS=1`（**单只满仓**）直接矛盾
+    #   —— 这是本项目反复出现的「同一常量下并存互斥结论」。改为从 config 推导。
+    try:
+        from config import v7 as _V7
+        _pos = "1 只满仓（MAX_POS=1）" if int(_V7.MAX_POS) == 1 else f"最多 {_V7.MAX_POS} 只等权"
+    except Exception:  # noqa: BLE001
+        _pos = "按 config.MAX_POS"
+    return f"维持现行仓位：{_pos}"
 
 
 def funnel(days: int = 5) -> dict:

@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **305** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **137** / C 疑似孤儿 **143**。
+**统计**：共 **310** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **139** / C 疑似孤儿 **146**。
 
 ## 已知局限（必须如实写）
 
@@ -96,7 +96,7 @@
 | `track_recommend.py` | 每日推荐跟踪台账：跟踪**顶部推荐**（`action.orders.rows`，与 3 仓等权线上执行同口径）。 | auto<br><sub>9ee626c0、d4a63508</sub> | — |  |
 | `weekly_review.py` | 每周复盘：把“感觉”换成可核对的近 20 笔成绩单。 | auto、code<br><sub>32a182cd</sub> | — |  |
 
-## B 档 · 工具活跃（137 个）
+## B 档 · 工具活跃（139 个）
 
 被脚本互引 / 当前口径文档收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -192,6 +192,7 @@
 | `fetch_limits.py` | 拉取涨停板数据（limit_list_d）逐日：{date: {code: {limit_times, fd_amount, first_time, last_time, open_times, up_stat}}}。 | code<br><sub>scripts/selftest.py</sub> | — | ✓ |
 | `fetch_margin.py` | 拉取融资融券明细（按日批量），供「去杠杆/爆仓风险」因子验证。 | code<br><sub>scripts/backtest_plan_portfolio.py</sub> | — |  |
 | `fetch_mins_agg.py` | 分钟级聚合拉取：每只股票每天算「开盘到 10:00 / 10:30 的量价特征」，压缩存储。 | code<br><sub>scripts/selftest.py</sub> | — | ✓ |
+| `fetch_sse_daily.py` | 上证指数日线本地快照（`data/index/sse_daily.pkl`）的抓取与增量更新。 | code、doc<br><sub>scripts/quant_v7.py、scripts/selftest.py</sub> | — | ✓ |
 | `fetch_stk_factor.py` | 拉取 Tushare `stk_factor_pro` 技术因子（按日全市场，只保留候选股）。 | code<br><sub>research/institutional/institutional_model.py、scripts/update_stk_factor.py</sub> | — |  |
 | `fetch_tail30.py` | 单点抓取信号日尾盘 30 分钟涨跌（供 pick_v7 实时补齐缓存）。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl13.py、scripts/pick_v7.py</sub> | — |  |
 | `fetch_ths_concepts.py` | 拉取同花顺概念指数日线（用于概念层板块判断）。 | code<br><sub>scripts/quant_v7.py</sub> | — |  |
@@ -211,6 +212,7 @@
 | `optimize_main_path.py` | 主路径网格寻优 —— 在「收益率优先、胜率做门槛」口径下找出最优方案。 | code、doc<br><sub>scripts/selftest.py</sub> | data/backtest | ✓ |
 | `overfit_test.py` | 过拟合检验（P0-C，2026-10-01）—— 回答「96 组网格选出的冠军是不是运气」。 | code、doc<br><sub>scripts/gen_scripts_index.py、scripts/selftest.py</sub> | — | ✓ |
 | `oversold_bounce.py` | 超跌反弹信号（独立策略，T+1 卖出）—— 与「题材低吸」完全分离。 | code<br><sub>scripts/daily_panorama.py、scripts/selftest.py</sub> | — | ✓ |
+| `parity_v7.py` | 实盘↔回测 **parity 校验**：同一天、同参数，两侧选出的候选必须一致。 | doc<br><sub>—</sub> | — |  |
 | `parse_strategy_nl.py` | 自然语言策略 → 可执行条件 JSON（调用 DeepSeek/OpenAI 兼容接口）。 | code<br><sub>tests/test_strategy_nl.py</sub> | — |  |
 | `pick_v7.py` | v7 选股核心（自上而下：大盘 → 行业/概念 → 个股）。通常由 `quant_v7.py run` 调用。 | code、doc<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl.py、archive/cleanup_20261203/artifacts_tmp/_cl10.py</sub> | — | ✓ |
 | `pit_members.py` | 可回补的 PIT 行业成分（申万 index_member 的 in_date / out_date）。 | code<br><sub>scripts/pit_lookahead.py、scripts/selftest.py</sub> | — | ✓ |
@@ -240,13 +242,14 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（143 个）
+## C 档 · 疑似孤儿（146 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
 | 脚本 | 一句话用途 | 引用来源 | 落盘 | 自检 |
 |:--|:--|:--|:--|:--|
 | `abort_gap_test.py` | G1：abort-open-gap 参数化验收 + 邻域 A/B。 | —<br><sub>—</sub> | — |  |
+| `afterfix_key_retests.py` | P0-1 修复后的关键重验（当前 112/+886.63 基准）： | —<br><sub>—</sub> | — |  |
 | `analyze_capacity.py` | 容量-成本曲线：这套策略在多大资金下还能成立？ | —<br><sub>—</sub> | — |  |
 | `auction_filter_test.py` | 对回测结果施加"竞价确认"过滤，比较扣掉强竞价笔数后的累计收益。 | —<br><sub>—</sub> | data/backtest/cache/ |  |
 | `audit_fundamental_filter.py` | 四条件对回测交易的**事后归因**（2026-11-03，含 PE 三年分位）。 | —<br><sub>—</sub> | — |  |
@@ -376,6 +379,8 @@
 | `sr_levels.py` | 支撑/压力位阶计算器（收盘口径，可复现）。 | —<br><sub>—</sub> | — |  |
 | `stop_loss_test.py` | 灾难性止损测试：--stop-loss 10 / 12 / 15（收盘价触发，次日开盘卖）。 | —<br><sub>—</sub> | — |  |
 | `strategy_oversold_compare.py` | 冲高回调 vs 超跌反弹：同一行情、同一费用、同一仓位的对照回测。 | —<br><sub>—</sub> | — |  |
+| `sweep_report.py` | 把 `reports/v7_sweep_*.json` 汇总成 markdown 表（含基准行与"相对基准"列）。 | —<br><sub>—</sub> | — |  |
+| `sweep_v7.py` | v7 参数批量寻优器（顺序跑、可续跑、每个变体单独落盘）。 | —<br><sub>—</sub> | — |  |
 | `tail30_sweep_report.py` | 汇总尾盘30分钟阈值扫描结果（读取 research/rebuild/tail30_*.json，生成合并报告）。 | —<br><sub>—</sub> | — |  |
 | `tailscale_auth_bridge.py` | Tailnet login bridge: set DSH auth cookie for the Tailscale hostname. | —<br><sub>—</sub> | — |  |
 | `test_gap_fillrate.py` | 测「外盘大涨日 → 低吸单成交率」。 | —<br><sub>—</sub> | — |  |

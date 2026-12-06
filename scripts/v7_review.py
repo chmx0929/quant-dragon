@@ -151,11 +151,12 @@ def main() -> int:
     fl = round(statistics.fmean(floats), 2) if floats else None
 
     lines = [f"# v7 每周复盘 {day}", "",
-             "> 口径：B 类买点、每日最多 1 只、满仓 100%、次日开盘买、按 v7 卖点退出、"
-             "**毛收益（COST=0，不计佣金/印花/滑点）**。**模拟盘，不是实盘成交。**", "",
+             "> 口径：B 类买点、每日最多 1 只、满仓 100%、次日开盘买、按 v7 卖点退出；"
+             "表内为**毛收益（COST=0）**，头部并列**净额**（全成本往返含双边滑点）。"
+             "**模拟盘，不是实盘成交。**", "",
              f"回测区间：20220104 ~ {res.get('last_date')}｜样本 {res.get('n')} 笔｜"
-             f"累计 {res.get('cum')}%（组合口径）｜回撤 {res.get('mdd')}%｜"
-             f"同期上证 {res.get('buy_hold')}%", "",
+             f"累计 {res.get('cum')}%（毛） / {(str(round(float(res['net_cum']), 2)) + '%（净）') if res.get('net_cum') is not None else '—'}｜"
+             f"回撤 {res.get('mdd')}%｜同期上证 {res.get('buy_hold')}%", "",
              f"## 近 {a.n} 笔已结算", ""]
     if s.get("n", 0) == 0:
         lines += ["暂无已结算交易。", ""]
@@ -194,9 +195,18 @@ def main() -> int:
     lines += ["", "## 分年", ""]
     by_year = res.get("by_year") or {}
     if by_year:
-        lines += ["| 年份 | 笔数 | 盈亏（组合口径） |", "|:--|--:|--:|"]
+        # ★ 2026-12-06：`by_year` 自 2026-12-04 起输出的是 `ret_pct`（年内复利，可串联）
+        #   + `sum_pct`（逐笔算术和，仅对照），旧的 `pnl_pct` 字段已不存在。
+        #   此处仍读 `pnl_pct` ⇒ 报告打印 "None%"（改了上游字段、下游没接的又一例）。
+        lines += ["| 年份 | 笔数 | 年内复利 | （对照）逐笔算术和 |", "|:--|--:|--:|--:|"]
         for y, v in by_year.items():
-            lines.append(f"| {y} | {v.get('n')} | {v.get('pnl_pct')}% |")
+            _r = v.get("ret_pct")
+            if _r is None:
+                _r = v.get("pnl_pct")
+            _s = v.get("sum_pct")
+            lines.append(f"| {y} | {v.get('n')} | "
+                         f"{f'{_r:+.2f}%' if isinstance(_r, (int, float)) else '—'} | "
+                         f"{f'{_s:+.2f}%' if isinstance(_s, (int, float)) else '—'} |")
     lines += ["", "---", "",
               "风险提示：以上内容仅供研究参考，不构成投资建议。市场有风险，投资需谨慎。"]
     out = ROOT / "reports" / f"v7-review-{day}.md"

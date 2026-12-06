@@ -15,7 +15,7 @@
 
 卖出规则（与 `research/rebuild/topdown_v9.py:383-435` 逐条对应）
 --------------------------------------------------------------
-1. 大盘（上证 000001.SH）收盘 ≤ MA7 ⇒ **全部清仓**（最高优先级，直接 short-circuit）
+1. 大盘（上证 000001.SH）收盘 < MA7 ⇒ **全部清仓**（最高优先级，直接 short-circuit）
 2. 个股收盘 < 个股 MA7
 3. 个股放量下跌：当日跌幅 < 0 且 成交额 > EXIT_DUMP_VOL_MULT × 前 5 日均额（现值 1.5）
 4. 所属板块连续走弱 ≥ 2 个交易日（连续不在板块 MA7 之上）
@@ -128,10 +128,14 @@ def latest_completed_trading_day(now=None) -> str | None:
 
 
 def _market_series(pro, days: list[str]) -> np.ndarray:
-    idf = pro.index_daily(ts_code="000001.SH", start_date=days[0], end_date=days[-1])
-    idf = idf.sort_values("trade_date")
-    imap = {str(r["trade_date"]): r for _, r in idf.iterrows()}
-    return np.array([float(imap[d]["close"]) if d in imap else np.nan for d in days])
+    """上证收盘序列 —— 与回测/选股同源（本地 pkl 优先，缺口才补 Tushare）。
+
+    ★ 2026-12-06（P0-3）：原先三处各自实调 `index_daily` ⇒ 不可离线、不可复现。
+    `pro` 参数保留仅为了不破坏既有调用签名（不再使用）。
+    """
+    from engine.v7_index import load_sse
+    cl, _amt, _info = load_sse(days)
+    return np.array(cl, dtype=float)
 
 
 def _ma7(arr: np.ndarray) -> np.ndarray:
@@ -198,22 +202,22 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
         vma5[t] = np.nanmean(A[t - 5:t], axis=0)
 
     # 大盘：上证 MA7 是「全体清仓」的总闸
+    # ★ 2026-12-06（P0-3）：改为**本地优先**取指数；`--no-tushare` 现在表示
+    #   「不许联网补缺口」，而不是「干脆拿不到大盘」——离线复盘也能跑。
     market_close = market_ma7 = None
-    if use_tushare:
-        try:
-            from scripts.backtest_ab_tx import _pro
-            icl = _market_series(_pro(), days)
-            ima7 = _ma7(icl)
-            if np.isfinite(icl[i]):
-                market_close = float(icl[i])
-            if np.isfinite(ima7[i]):
-                market_ma7 = float(ima7[i])
-        except Exception as e:  # noqa: BLE001
-            market_err = f"大盘指数不可用（{type(e).__name__}）"
-        else:
-            market_err = None
+    try:
+        from engine.v7_index import load_sse
+        _icl, _amt, _info = load_sse(days, allow_tushare=use_tushare)
+        icl = np.array(_icl, dtype=float)
+        ima7 = _ma7(icl)
+        if np.isfinite(icl[i]):
+            market_close = float(icl[i])
+        if np.isfinite(ima7[i]):
+            market_ma7 = float(ima7[i])
+    except Exception as e:  # noqa: BLE001
+        market_err = f"大盘指数不可用（{type(e).__name__}: {e}）"
     else:
-        market_err = "已禁用 tushare（--no-tushare）"
+        market_err = None
 
     market_ok = None
     if market_close is not None and market_ma7 is not None:
@@ -374,7 +378,7 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
         "sentiment": {"score": _sent_lag, "date": _sd, "lag": SENT_LAG,
                       "hold_max": SENT_HOLD_MAX, "hold_lock": bool(_hold_lock)},
         "rules": {
-            "market_break_ma7": "上证收盘 ≤ MA7 → 全部清仓",
+            "market_break_ma7": "上证收盘 < MA7 → 全部清仓",
             "stock_break_ma7": True,
             "stock_dump": f"跌 + 成交额 > {DUMP_VOL_MULT}× 前5日均额",
             "sector_weak_days": SEC_WEAK_DAYS,
