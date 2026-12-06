@@ -93,6 +93,12 @@ def run_backtest(end: str, cache: Path, log) -> dict:
            # ★ 2026-12-05（D1）：竞价确认进回测内核。此处曾漏传 ⇒ 复盘跑成「竞价关」，
            #   与实盘（AUCTION_FILTER）口径不一致。已由 selftest 键全覆盖检查锁死。
            "--auction-max-gain", str(a["auction_max_gain"]),
+           # ★ 2026-12-06 审查后（S1/S4/S5 研究开关）。默认 abs/""/-1 ⇒ 与现行等价；
+           #   仍必须显式传，避免「config 改了、复盘没跟上」的第 5 次复发。
+           "--pct-b-mode", str(a["pct_b_mode"]),
+           "--pct-b-pctile", str(a["pct_b_pctile"]),
+           "--disable-sell-rules", str(a["disable_sell_rules"]),
+           "--hold-if-profit-above", str(a["hold_if_profit_above"]),
            "--exit-mode", "all",
            "--cache", str(cache), "--out", str(DATA_OUT)]
     log(f"[review] 回测：{' '.join(cmd[1:])}")

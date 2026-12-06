@@ -20,6 +20,7 @@
 ----
     python scripts/v7_reconcile.py                # 只对账，不改文件（退出码 6 = 不一致）
     python scripts/v7_reconcile.py --fix          # 用流水重建 v7_positions.json
+                                                  # ★ 无流水（no_ledger）时**拒绝**：见下
     python scripts/v7_reconcile.py --json         # 机读（quant_v7 用这个）
     python scripts/v7_reconcile.py --check-signals   # 附带「有信号但无成交」清单（仅提示）
 
@@ -34,7 +35,11 @@
 
 退出码
 ------
-    0 一致 / 已修复；2 文件损坏；6 不一致（且未 --fix）
+    0 一致 / 已修复；2 文件损坏；6 不一致（且未 --fix）或 `--fix` 因无流水被拒
+
+★ `--fix` 的边界（2026-12-06 审计 A6）
+    `no_ledger`（有持仓、无流水）**不允许重建**：那会用一份空流水把仅存的持仓记录清空。
+    此时拒绝写入、退码 6，并提示先恢复流水或人工确认。
 """
 from __future__ import annotations
 
@@ -180,6 +185,19 @@ def _cmp(a, b, tol: float = 1e-6) -> bool:
         return str(a) == str(b)
 
 
+def _rel(p: Path) -> str:
+    """相对项目根展示路径；**不得因路径在项目外而抛异常**（审计 A5）。
+
+    原实现直接 `fills_path.relative_to(ROOT)`：只要调用方传的是相对路径
+    （`--fills artifacts/x.jsonl`）或项目外路径，就会在**已经读完文件之后**
+    抛 `ValueError: ... is not in the subpath of ...` ⇒ 文档里的用法本身会崩。
+    """
+    try:
+        return str(Path(p).resolve().relative_to(ROOT))
+    except ValueError:
+        return str(Path(p).resolve())
+
+
 def reconcile(fills_path: Path, pos_path: Path, check_signals: bool = False) -> dict:
     rows = _read_fills(fills_path)
     file_pos = _read_positions(pos_path)
@@ -226,7 +244,7 @@ def reconcile(fills_path: Path, pos_path: Path, check_signals: bool = False) -> 
     res = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "status": status,
-        "fills": {"file": str(fills_path.relative_to(ROOT)), "n": len(rows)},
+        "fills": {"file": _rel(fills_path), "n": len(rows)},
         "derived": derived,
         "file": file_pos,
         "diffs": diffs,
@@ -253,7 +271,16 @@ def main() -> int:
     op.parent.mkdir(parents=True, exist_ok=True)
     op.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    if a.fix and res["status"] in ("mismatch", "no_ledger", "consistent", "empty"):
+    # ★★ 2026-12-06 审计（A6）：`no_ledger`（有持仓、无流水）**禁止 --fix**。
+    #   原实现把它和 mismatch 一样处理 ⇒ 用一份**空的**流水重建持仓，把仅存的持仓记录
+    #   直接清空，并返回 0。这与本模块的核心不变量（「无流水 ≠ 无持仓」）正面冲突：
+    #   流水文件丢失/改名/被清空时，一条 `--fix` 就能把唯一的事实源抹掉。
+    #   现在：no_ledger 时拒绝写入、退码 6，并提示先恢复流水或手工确认持仓。
+    _fix_ok = res["status"] in ("mismatch", "consistent", "empty")
+    if a.fix and not _fix_ok:
+        print(f"\n✗ 拒绝 --fix：status={res['status']}（无成交流水 ≠ 无持仓）。\n"
+              f"  请先恢复 data/live/v7_fills.jsonl，或手工确认持仓后再对账。", file=sys.stderr)
+    if a.fix and _fix_ok:
         data = {}
         p = Path(a.positions)
         if p.exists():
@@ -287,8 +314,14 @@ def main() -> int:
             print(f"  ! [{d['kind']}] {d.get('code') or ''} {d['detail']}")
         for g in res["signals_unfilled"]:
             print(f"  ~ 信号未成交 {g['signal_day']} → {g['buy_day']} {g['name'] or g['code']}")
-        if a.fix:
+        if a.fix and _fix_ok:
             print(f"\n已用流水重建持仓文件 → {a.positions}")
+        elif a.fix:
+            print(f"\n✗ 未写入任何文件（status={res['status']}）—— 持仓文件保持原样")
+    # ★ 审计（A6）：显式请求了 --fix 却被拒（no_ledger）必须退 6，
+    #   不能返回 0 —— 否则自动化会以为「已经修好了」。
+    if a.fix and not _fix_ok:
+        return 6
     return 0 if (res["status"] != "mismatch" or a.fix) else 6
 
 

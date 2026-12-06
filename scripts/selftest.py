@@ -6520,6 +6520,100 @@ def _v7_consistency_checks() -> None:
         '"check_sell_v7.py"' in _src("scripts/sector_hourly.py"))
 
 
+def _v7_audit_fix_checks() -> None:
+    """2026-12-06 全项目审查（A1~A8）的回归锁。
+
+    这些 bug 的共同特征：**测试全绿、基准可复现，但线上一开就错**。
+    所以断言写成「源码里必须存在某个正确判据 / 必须不存在某个错误写法」，
+    而不是跑一遍（很多只在缺数据、无流水这种边缘态才暴露）。
+    """
+    def _src(rel: str) -> str:
+        p = ROOT / rel
+        return p.read_text(encoding="utf-8") if p.exists() else ""
+
+    pick = _src("scripts/pick_v7.py")
+    sell = _src("scripts/check_sell_v7.py")
+    rec = _src("scripts/v7_reconcile.py")
+    bt = _src("research/rebuild/topdown_v9.py")
+
+    # A1：涨停池「缺当日记录」必须能与「有记录但 0 家」区分
+    chk("★v7审查 A1 pick_v7 涨停池缺日返回 None（不再是 0 家）",
+        "_lu_rows = _ll.get(str(target))" in pick
+        and "_lu_count = len(_lu_rows) if _lu_rows is not None else None" in pick,
+        "`len(... or [])` 会把缺日算成 0 家 ⇒ 实盘静默全拦、回测放行")
+    chk("★v7审查 A1 产物必须能区分「放行」与「没数据」",
+        '"limit_up_missing"' in pick)
+    chk("★v7审查 A1 缺日放行时必须有 stderr 提示（不得静默）",
+        "本门**放行**" in pick)
+
+    # A2：被情绪抑制的持仓不得写进 sells[]
+    chk("★v7审查 A2 check_sell_v7 只把 action=sell 记入 sells",
+        'if _res["action"] == "sell":' in sell and "\n        if reasons:" not in sell,
+        "情绪抑制返回 hold + reasons ⇒ 若按 `if reasons` 记账，会把「不卖」报成「卖」")
+
+    # A3：默认行情源必须优先 live（生产只维护 live，不生成日快照）
+    chk("★v7审查 A3 pick_v7 / check_sell_v7 都优先 marketx_live.pkl",
+        "def _default_cache()" in pick and "marketx_live.pkl" in pick
+        and "_live_cache if _live_cache.exists()" in sell and "marketx_live.pkl" in sell,
+        "用日快照会静默落后于生产链路")
+    chk("★v7审查 A3 用日快照时必须显式告警（可能落后于生产）",
+        "可能落后于生产链路" in sell)
+    # A4：指数不得再直调 Tushare
+    chk("★v7审查 A4 check_sell_v7 指数走 engine.v7_index（不再直调 index_daily）",
+        "from engine.v7_index import load_sse" in sell and "index_daily" not in sell,
+        "直调点既不可离线，又会在断网时让整个卖点检查崩掉")
+
+    # A5：对账的路径展示不得因相对路径/项目外路径抛异常
+    chk("★v7审查 A5 v7_reconcile 路径展示用 _rel（不再裸 relative_to）",
+        "def _rel(" in rec and '"file": _rel(fills_path)' in rec,
+        "`fills_path.relative_to(ROOT)` 在传相对路径时直接 ValueError")
+    # A6：无流水时 --fix 必须拒绝（否则会清空唯一的事实源）
+    chk("★v7审查 A6 v7_reconcile 的 --fix 拒绝 no_ledger",
+        '_fix_ok = res["status"] in ("mismatch", "consistent", "empty")' in rec
+        and '("mismatch", "no_ledger", "consistent", "empty")' not in rec,
+        "no_ledger + --fix 会用空流水重建持仓 ⇒ 清空唯一记录")
+    chk("★v7审查 A6 拒绝 --fix 时退码 6（不能返回 0）",
+        "if a.fix and not _fix_ok:\n        return 6" in rec)
+
+    # A7：回测默认缓存/结束日不得指向不存在的快照
+    chk("★v7审查 A7 回测默认缓存 live 优先",
+        "def _default_cache()" in bt and "CACHE = _default_cache()" in bt)
+    chk("★v7审查 A7 --end 默认取缓存最后一天（不再写死 20261127）",
+        'ap.add_argument("--end", default="")' in bt and "a.end = max(mkt)" in bt)
+    chk("★v7审查 A7 产物 meta 记录**实际使用**的缓存路径",
+        '"cache": str(cache_path)' in bt, "记 a.cache 时裸跑会写空串")
+
+    # A8：市场成交额下限只能挡买入，不得触发清仓
+    chk("★v7审查 A8 --min-mkt-amt 不再置 market_ok=False（否则变成清仓）",
+        "_mkt_amt_block_buy" in bt
+        and 'if a.min_mkt_amt > 0 and _mkt_amt.get(d, 0.0) < a.min_mkt_amt:\n            market_ok = False' not in bt)
+
+    # ---- S1/S4/S5：研究开关的默认值必须等于现行口径 ----
+    from config import v7 as _V
+    chk("★v7实验 S1 默认 abs（分位口径不得成为默认）",
+        _V.PCT_B_MODE == "abs" and 0 < _V.PCT_B_PCTILE < 100,
+        f"mode={_V.PCT_B_MODE} pctile={_V.PCT_B_PCTILE}")
+    chk("★v7实验 S4/S5 默认全关（空串 / 负值）",
+        _V.DISABLE_SELL_RULES == "" and _V.HOLD_IF_PROFIT_ABOVE < 0,
+        f"disable={_V.DISABLE_SELL_RULES!r} hold={_V.HOLD_IF_PROFIT_ABOVE}")
+    chk("★v7实验 四个研究参数都进了 as_backtest_args（否则复盘漏传）",
+        all(k in _V.as_backtest_args() for k in
+            ("pct_b_mode", "pct_b_pctile", "disable_sell_rules", "hold_if_profit_above")))
+    chk("★v7实验 内核按默认值引用 config（非裸字面量）",
+        'default=V7.PCT_B_MODE' in bt and 'default=V7.PCT_B_PCTILE' in bt
+        and 'default=V7.DISABLE_SELL_RULES' in bt
+        and 'default=V7.HOLD_IF_PROFIT_ABOVE' in bt)
+    chk("★v7实验 单条卖点消融有白名单校验（拼错不许静默全开）",
+        '_SELL_RULES' in bt and "未知规则" in bt)
+    chk("★v7实验 S1 分位阈值有最小样本守卫（<200 只当日不判）",
+        ">= 200" in bt and "_pct_thr" in bt)
+    chk("★v7实验 S5 浮盈抑制只关常规卖点（止损随后恢复）",
+        "_hold_profit" in bt and "if _sl_hit:" in bt)
+    exit_src = _src("scripts/exit_v7.py")
+    chk("★v7实验 S6 exit_v7 输出可成交性提示（不改 action）",
+        "_fill_hint(" in exit_src and '"fill_hint"' in exit_src)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     # ★ R7-8（专家报告 Round 7）：此前**任何**参数（含 `--help`）都被静默忽略，
@@ -6564,7 +6658,8 @@ def main() -> int:
                _v7_exit_checks,
                _v7_param_source_checks,
                _v7_funnel_checks,
-               _v7_consistency_checks):
+               _v7_consistency_checks,
+               _v7_audit_fix_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

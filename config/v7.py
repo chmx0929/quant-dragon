@@ -86,6 +86,16 @@ VOL_B = 1.2          # 成交额比下限：当日成交额 / 前 5 个交易日
                      # ⚠ 是成交额(amount)不是成交量(vol/shares)；门槛 1.0~2.0 实测见 CHANGELOG 172/174。
 ENTRY_MA28 = 1       # 要求收盘 > MA28（3 仓口径对照：entry=1 +252.3% vs entry=0 +157.3%）
 PCT_MAX = 99.0       # 涨幅上限（%），99 = 不设
+# ★ 2026-12-06 审查后新增（S1 研究开关，**默认 = 现行绝对口径**，不改基准）：
+#   动机：`PCT_B=6.0` 在现行 107 笔基准上的邻域是「单点尖峰」——
+#     5% → 120 笔 / +312.39% / 回撤 42.95%；6% → 107 / +1047.82% / 26.37%；
+#     7% → 91 笔 / +490.22% / 31.58%（`reports/_audit_pctb{5,7}.json`）。
+#   两侧同时崩、回撤都变差 ⇒ 更像「拟合出来的阈值」而不是经济规律；
+#   绝对 6% 在高波动年份等于更松的条件，在不同年份隐含的门槛并不一致。
+#   `pctile` 模式 = 用**当日全市场涨幅分位**（只在有行情且成交额 ≥ MIN_AMT 的票里算，PIT）替代绝对阈值。
+#   ⚠ 这是研究开关：`abs` 必须保持默认，采纳与否见 `docs/PARAM_S1S5_20261206.md`。
+PCT_B_MODE = "abs"   # "abs"=绝对阈值（现行）/ "pctile"=横截面分位
+PCT_B_PCTILE = 95.0  # pctile 模式的分位（%）；仅当 PCT_B_MODE="pctile" 生效
 TURN_RATIO_MAX = 3.0  # ★ 换手率 / 20 日均换手 的上限（倍）；3.0 = 超过 3 倍不买
 #   ★★ 2026-12-05 新增（本轮唯一通过「邻域 + 尾部 + 分年 + 事前统计」四重检验的买点改进）。
 #   含义：信号日换手率相对**自身近 20 日均换手**放大超过 3 倍 ⇒ 当日不买。
@@ -613,6 +623,18 @@ EXIT_SEC_DROP_PCT = -2.5   # 板块单日跌幅阈值（%），低于此值卖�
 #     产物：`reports/_secdrop_{off,5,4,3,2p5,2,1p8,1p5,1}.json` + `_secdrop_n*.json`；
 #           汇总 `artifacts/_secdrop_rows.json`。
 
+# ★ 2026-12-06 审查后新增（S4/S5 研究开关，**默认全关**，不改基准）：
+#   S4 `DISABLE_SELL_RULES`：逗号分隔的单条卖点消融，用于算「每条规则的边际贡献」。
+#      合法值：market_break / stock_break / stock_dump / sector_weak / sector_dump / sector_drop
+#      （只关规则本体，不影响 stop_loss 等实验开关；空串 = 全开）。
+#      为什么需要它：6 条卖点里 3 条都是「MA7 破位」的不同粒度，长期没有单条边际贡献表，
+#      只能靠「关掉整个板块层」这种粗暴对照 ⇒ 无法判断某条是否冗余。
+#   S5 `HOLD_IF_PROFIT_ABOVE`：浮盈 > X% 时暂缓常规卖点（<0 = 关闭）。
+#      动机：`SENT_HOLD_MAX=95` 只有 2 笔支撑；规则本意是「让盈利单跑」，
+#      用全市场情绪做代理并不直接。数值结果见 `docs/PARAM_S1S5_20261206.md`。
+DISABLE_SELL_RULES = ""       # 空串=不关任何规则（现行）
+HOLD_IF_PROFIT_ABOVE = -1.0   # <0=关闭；浮盈阈值（%）
+
 # ★★ 2026-12-05（D7）板块收益率单位分叉 —— **本轮影响最大的修复，基准因此重定**
 #   症状：110 个板块里只有 50 个有行业 ETF。有 ETF 的分支 `r[i] = e["pct"][k]/100.0`
 #         （**小数**），无 ETF 的 else 分支写 `r = np.nanmean(P[:, js], axis=1)`
@@ -750,6 +772,13 @@ def as_backtest_args() -> dict:
         # ★ 2026-12-05（D1）：竞价确认进参数表。此前只存在于 `auction_check.py` 的字面量里，
         #   回测压根不知道这条规则 ⇒ 研究口径与实盘口径静默分叉。
         "auction_max_gain": (AUCTION_MAX_GAIN_PCT if AUCTION_FILTER else -1.0),
+        # ★ 2026-12-06 审查后新增（S1/S4/S5 研究开关）。默认值与「现行口径」逐位等价
+        #   （abs / "" / -1）⇒ 加键本身不改变基准；但必须进参数表，否则
+        #   `v7_review`/`as_command` 会漏传、复盘跑成另一套口径（本项目已复发 4 次）。
+        "pct_b_mode": PCT_B_MODE,
+        "pct_b_pctile": PCT_B_PCTILE,
+        "disable_sell_rules": DISABLE_SELL_RULES,
+        "hold_if_profit_above": HOLD_IF_PROFIT_ABOVE,
     }
 
 
@@ -780,5 +809,8 @@ def as_command(cache: str, out: str, end: str) -> str:
         f"--dump-vol-mult {a['dump_vol_mult']:g} "
         f"--exit-at-next-open {a['exit_at_next_open']} "
         f"--auction-max-gain {a['auction_max_gain']:g} "
+        f"--pct-b-mode {a['pct_b_mode']} --pct-b-pctile {a['pct_b_pctile']:g} "
+        f"--disable-sell-rules '{a['disable_sell_rules']}' "
+        f"--hold-if-profit-above {a['hold_if_profit_above']:g} "
         f"--cache {cache} --out {out}"
     )

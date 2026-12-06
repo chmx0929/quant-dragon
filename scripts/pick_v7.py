@@ -56,7 +56,20 @@ import numpy as np
 
 ROOT = Path(r"E:/quant-dragon")
 sys.path.insert(0, str(ROOT))
-CACHE = sorted((ROOT / "data" / "backtest" / "cache").glob("marketx_20220104_*.pkl"))[-1]
+CACHE_DIR = ROOT / "data" / "backtest" / "cache"
+# ★ 2026-12-06 审计（A3）：默认缓存改为 **live 优先**。
+#   原先写 `sorted(glob("marketx_20220104_*.pkl"))[-1]`，而 `quant_v7.refresh_marketx`
+#   只维护 `marketx_live.pkl`、**不再生成日快照** ⇒ 直接跑本脚本会读到旧日期，
+#   只能靠「新鲜度守卫」退码 3 挡住（README 的 quick start 因此实际不可用）。
+def _default_cache() -> Path:
+    live = CACHE_DIR / "marketx_live.pkl"
+    if live.exists():
+        return live
+    _c = sorted(CACHE_DIR.glob("marketx_20220104_*.pkl"))
+    return _c[-1] if _c else live
+
+
+CACHE = _default_cache()
 IND = ROOT / "research/selection_lab/industry_map.pkl"
 OUT = ROOT / "reports" / "pick_v7.json"
 # ★ 2026-12-06：与回测内核共用单一源（config.DIVETFS）
@@ -136,7 +149,7 @@ def main() -> int:
                     help="★ 诊断用（默认关闭）：把逐层剔除明细写成 JSON。"
                          "只增加统计，不改变任何选股结果；末尾自校验「各层之和+存活数==全库」")
     ap.add_argument("--cache", default="",
-                    help="行情缓存路径；默认取最新 marketx_20220104_*.pkl。"
+                    help="行情缓存路径；默认 marketx_live.pkl（不存在则取最新 marketx_20220104_*.pkl）。"
                          "运营入口 quant_v7.py 会传增量刷新后的固定路径，避免每日新增 700MB 快照")
     # ★ 2026-12-06（P0-4）：给 parity 测试与离线复核用（默认仍写 reports/pick_v7.json）。
     ap.add_argument("--out", default="", help="产物路径（默认 reports/pick_v7.json）")
@@ -802,13 +815,23 @@ def main() -> int:
     _lu_count = None
     try:
         _ll = pickle.loads((ROOT / "data" / "limit" / "limit_list.pkl").read_bytes())
-        _lu_count = len(_ll.get(str(target)) or [])
+        # ★★ 2026-12-06 审计（A1）修：`len(_ll.get(d) or [])` 在**当日无记录**时返回 0，
+        #   而不是 None ⇒ 下面 `_lu_missing` 恒为 False，「缺日放行」这条声明**从未生效**。
+        #   后果：涨停池还没更新（Tushare 延迟、抓取失败、当日停牌）时，实盘会把它当
+        #   「0 家涨停」→ **静默拦掉全部买入**；而回测 `ladder_day.get(d)` 为 None 时是放行
+        #   ⇒ 同一天实盘空仓、回测有仓，正是本项目最忌讳的「两侧反向的静默降级」。
+        #   现在显式区分「无记录（None）」与「有记录但为 0 家」，与内核 fail-open 对齐。
+        _lu_rows = _ll.get(str(target))
+        _lu_count = len(_lu_rows) if _lu_rows is not None else None
     except Exception as _e:  # noqa: BLE001
         print(f"[warn] 涨停池读取失败：{_e}", file=sys.stderr)
     _lu_min = int(getattr(a, "min_limit_up", 0) or 0)
     # P1-1（2026-12-06 审计）：缺当日记录（Tushare 延迟/停牌日）⇒ **放行**并与回测一致；
-    #   只有「有记录且家数不足」才拦。原实现 len([])=0 ⇒ 静默全拦、与回测 fail-open 分叉。
+    #   只有「有记录且家数不足」才拦。
     _lu_missing = _lu_count is None
+    if _lu_missing and _lu_min > 0:
+        print(f"[涨停家数门] ⚠ {target} 无涨停池记录 ⇒ 本门**放行**（与回测 fail-open 一致；"
+              f"若当日确有记录请先补 data/limit/limit_list.pkl）", file=sys.stderr)
     if _lu_min > 0 and (not _lu_missing) and _lu_count < _lu_min:
         if cands:
             for _c in cands:
@@ -1020,6 +1043,9 @@ def main() -> int:
            # 2026-12-06 涨停家数门（市场级，与回测同规则）
            "limit_up_count": _lu_count, "limit_up_min": _lu_min,
            "limit_up_blocked": bool(_lu_blocked),
+           # ★ 2026-12-06 审计（A1）：缺记录 ⇒ 本门放行，必须能在产物里看出来，
+           #   否则「今天涨停家数够」与「今天没数据所以放行」外观完全相同。
+           "limit_up_missing": bool(_lu_missing),
            # ★ 2026-12-05（D1）：竞价确认阈值随产物下发，让推送/看板显示的是**同一条规则**
            #   （此前 0.5 只写在 auction_check.py 里，选股产物完全没有这个字段）。
            "auction_max_gain": (float(V7.AUCTION_MAX_GAIN_PCT)

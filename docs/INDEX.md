@@ -8,7 +8,9 @@
 | [STATUS.md](STATUS.md) | 当前状态速查（基准/方案/数据/调度/风险） |
 | [V7_STRATEGY.md](V7_STRATEGY.md) | 规则 + 参数证据 + 已否决方向 + 空仓资金 + 已知局限 |
 | [V7_PLAYBOOK.md](V7_PLAYBOOK.md) | 实盘操作手册（买/卖/异常处理） |
-| [LESSONS_20261206.md](LESSONS_20261206.md) | **优化经验与踩坑清单**（30 条，优先读） |
+| [LESSONS_20261206.md](LESSONS_20261206.md) | **优化经验与踩坑清单**（36 条，优先读） |
+| [AUDIT_FULL_20261206.md](AUDIT_FULL_20261206.md) | **全项目审查（最新）**：结构图、P1×8 修复、文档更正、买卖点改进 S1~S8 与优先级 |
+| [PARAM_S1S5_20261206.md](PARAM_S1S5_20261206.md) | **买卖点改进执行结果**：S4 六条卖点边际贡献、S1/S5 否决数据、S6 可成交性提示、S2 前置检验 |
 | [CODE_AUDIT_20261206.md](CODE_AUDIT_20261206.md) | **代码/文档审计（2026-12-06）**：bug 清单+优先级、待决策隐患、项目与买卖点改进建议 |
 | [BACKTEST_DETAIL.md](BACKTEST_DETAIL.md) | 逐笔回测明细（脚本生成） |
 | [DATA_MANIFEST.md](DATA_MANIFEST.md) | 数据资产清单（脚本生成） |

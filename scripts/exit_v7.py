@@ -54,6 +54,9 @@ T+1：买入当日不判定卖出（回测 `if p.get("date") == d: continue`）�
 ⚠ 已知偏差：回测**未建模**「一字板/跌停封死卖不出」。历史口径里出现过 1 笔（000722.SZ 2022-06-01），
   该笔已不在现行 107 笔样本内，但风险本身仍在。
   本脚本只输出信号，实际能否成交取决于盘口 —— 一字跌停时该信号**执行不了**，不是脚本能解决的。
+★ S6（2026-12-06）：为把这条风险「说出来」，每只持仓新增 `fill_hint` 字段：
+  当日**收盘跌停**（跌幅接近该板限制且收盘=最低价）时标注「次日开盘可能无法成交」。
+  它**不改变** action，只影响推送/人工执行时的预期管理。
 
 用法
 ----
@@ -142,6 +145,21 @@ def _market_series(pro, days: list[str]) -> np.ndarray:
     return np.array(cl, dtype=float)
 
 
+def _limit_pct(code: str) -> float:
+    """涨跌停幅度（%）。**只用于「可成交性提示」**，不参与任何买卖判定。
+
+    主板 10% / 创业板·科创板 20% / 北交所 30%。
+    ⚠ 未区分 ST（5% 或 2026-07 起的 10%）：本策略买入端已排除 ST，
+      持仓中途戴帽属极端个案，此时提示会偏保守（少报），不改变卖点本身。
+    """
+    c = str(code or "")
+    if c[:3] in ("300", "301", "688", "689"):
+        return 20.0
+    if c[:3] == "920" or c[:1] in ("4", "8"):
+        return 30.0
+    return 10.0
+
+
 def _ma7(arr: np.ndarray) -> np.ndarray:
     n = len(arr)
     out = np.full(n, np.nan)
@@ -150,6 +168,26 @@ def _ma7(arr: np.ndarray) -> np.ndarray:
         if np.isfinite(seg).all():
             out[i] = seg.mean()
     return out
+
+
+def _fill_hint(code: str, close, pct, low) -> str | None:
+    """收盘是否跌停（⇒ 次日「开盘卖出」可能执行不了）。仅提示，不改变 action。
+
+    判据：跌幅接近该板涨跌停幅度 **且** 收盘价等于当日最低价（封死特征）。
+    为什么不做精确跌停价：需要前收盘 × 四舍五入到分 + 各板规则，且分红除权日易错；
+    本函数只承担「披露」职责，宁可保守（漏报）也不要误报成「肯定卖不出」。
+    """
+    try:
+        c, p, lo = float(close), float(pct), float(low)
+    except (TypeError, ValueError):
+        return None
+    if not (np.isfinite(c) and np.isfinite(p) and np.isfinite(lo)):
+        return None
+    lim = _limit_pct(code)
+    if p <= -(lim - 0.3) and c <= lo * 1.0001:
+        return (f"收盘跌停（{p:.2f}%，{lim:g}% 限制）：次日开盘可能跌停封死、"
+                f"无法按开盘价成交")
+    return None
 
 
 def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = True) -> dict:
@@ -185,12 +223,14 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
     C = np.full((n_d, n_c), np.nan)
     A = np.full((n_d, n_c), np.nan)
     P = np.full((n_d, n_c), np.nan)
+    L = np.full((n_d, n_c), np.nan)      # ★ S6：最低价，用于「收盘跌停 ⇒ 次日可能卖不出」
     for t, d in enumerate(days):
         for c, q in (mkt.get(d) or {}).items():
             j = ci[c]
             C[t, j] = float(q.get("close") or np.nan)
             A[t, j] = float(q.get("amount") or np.nan) * 1000.0
             P[t, j] = float(q.get("pct_chg") or np.nan)
+            L[t, j] = float(q.get("low") or np.nan)
 
     # ★ 2026-12-05 统一口径：MA7 用 nanmean，同时记「前 7 日有效收盘个数」。
     #   旧实现要求 `seg` 全有值（.all()），停牌复牌股会算不出 MA7 ⇒ 与内核不一致；
@@ -313,6 +353,8 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             "shares": p.get("shares"),
             "close": None, "pct": None, "ma7": None,
             "pnl_pct": None, "action": "hold", "reasons": [], "t1_locked": False,
+            # ★ S6：可成交性提示（不是卖点，不改变 action）
+            "fill_hint": None,
         }
         if j is None or not np.isfinite(C[i, j]):
             rec["reasons"] = ["当日无行情（停牌或代码不在缓存）"]
@@ -322,6 +364,8 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
         rec["close"] = round(float(C[i, j]), 3)
         rec["pct"] = round(float(P[i, j]), 2) if np.isfinite(P[i, j]) else None
         rec["ma7"] = round(float(ma7[i, j]), 3) if np.isfinite(ma7[i, j]) else None
+        # ★ S6：当日收盘是否跌停 —— 只影响「能不能按次日开盘成交」的披露。
+        rec["fill_hint"] = _fill_hint(code, C[i, j], P[i, j], L[i, j])
         if p.get("entry"):
             try:
                 rec["pnl_pct"] = round((float(C[i, j]) / float(p["entry"]) - 1) * 100, 2)
@@ -463,6 +507,8 @@ def main() -> int:
               f"｜收 {p['close']} / MA7 {p['ma7']}")
         for r in p["reasons"]:
             print(f"   · {r}")
+        if p.get("fill_hint"):
+            print(f"   ⚠ {p['fill_hint']}")
     if res["n_sell"]:
         print(f"\n合计 {res['n_sell']} 只触发卖点 → 次一交易日开盘执行卖出（T+1）")
     print(f"\n产物：{op}")

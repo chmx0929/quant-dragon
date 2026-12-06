@@ -61,7 +61,21 @@ def main() -> int:
     if not pos:
         print("当前无持仓")
         return 0
-    mkt = {str(k): v for k, v in pickle.loads(sorted((ROOT / "data" / "backtest" / "cache").glob("marketx_20220104_*.pkl"))[-1].read_bytes()).items()}
+    # ★ 2026-12-06 审计（A3）：行情源与生产链路对齐 —— **优先 `marketx_live.pkl`**。
+    #   原实现取 `marketx_20220104_*.pkl` 里文件名最大的一份，而 `quant_v7.refresh_marketx`
+    #   **只写 live、不生成日快照** ⇒ 只要生产跑过一天，这里就会比选股/收盘卖点**落后 1 个以上交易日**，
+    #   且没有任何提示（`d = days[-1]` 静默变成旧日期，实时价却按今天取）。现改为 live 优先，
+    #   并把「用的是哪份缓存、数据日是哪天」写进产物，便于发现落后。
+    _cands = sorted((ROOT / "data" / "backtest" / "cache").glob("marketx_20220104_*.pkl"))
+    _live_cache = ROOT / "data" / "backtest" / "cache" / "marketx_live.pkl"
+    _cache = _live_cache if _live_cache.exists() else (_cands[-1] if _cands else None)
+    if _cache is None:
+        print("[数据] ✗ 无 marketx 缓存（live 与日快照都不存在）", file=sys.stderr)
+        return 3
+    if _cache is not _live_cache:
+        print(f"[数据] ⚠ 用日快照 {_cache.name}（{_live_cache.name} 不存在）——可能落后于生产链路",
+              file=sys.stderr)
+    mkt = {str(k): v for k, v in pickle.loads(_cache.read_bytes()).items()}
     days = sorted(mkt)
     i = len(days) - 1
     d = days[-1]
@@ -84,25 +98,33 @@ def main() -> int:
         print(f"[warn] 实时行情获取失败：{_e}", file=sys.stderr)
         _q, _live_ok = {}, False
     # 大盘：MA7 只取「今天之前」的 7 个收盘；价格优先用实时价（盘中）
-    import scripts.backtest_plan_portfolio as B
-    pro = B.TX._pro()
-    idf = pro.index_daily(ts_code="000001.SH", start_date=days[max(0, i-60)], end_date=d).sort_values("trade_date")
-    # ★ 2026-12-05 修：原来用 `now()` 的日期做分界（`t_ < _today`）⇒
-    #   盘中跑（now==数据日）排除当日，收盘后/次日跑却**把数据日算进 MA7**，
-    #   同一根 K 线两种结论（实测 20261204：MA7 3602.76 vs 3623.08，一个判站上、一个判跌破）。
-    #   回测/exit_v7 都是「数据日之前 7 个收盘」⇒ 这里改成以**数据日 d** 为界。
-    _dates = idf["trade_date"].astype(str).tolist()
-    _closes = idf["close"].astype(float).tolist()
-    _prior = [c for t_, c in zip(_dates, _closes) if t_ < d]
-    mkt_ma7 = float(np.mean(_prior[-7:])) if len(_prior) >= 7 else np.nan
+    # ★ 2026-12-06 审计（A4）：原先这里**直接调 Tushare 的指数日线接口且不在 try 内**
+    #   ⇒ 断网/无权限时脚本在取数处抛异常退出（连「卖出提示」都发不出去），且与
+    #   P0-3「指数统一走 engine.v7_index、本地优先」的承诺不一致（这是第 4 个直调点）。
+    #   现改为 `load_sse()`：本地 sse_daily.pkl 优先、缺口才补、来源写进输出。
+    from engine.v7_index import load_sse
+    try:
+        _icl, _iamt, _idx_info = load_sse(days)
+        _closes = [float(x) for x in _icl]
+        # 以**数据日 d** 为界（不是 now()）：与 exit_v7 / 回测同口径，收盘后跑不会多算一天。
+        _prior = [c for t_, c in zip(days, _closes) if t_ < d]
+        _prior = [c for c in _prior if np.isfinite(c)]
+        mkt_ma7 = float(np.mean(_prior[-MA_WIN:])) if len(_prior) >= MA_WIN else np.nan
+        _idx_px = float(_closes[i]) if np.isfinite(_closes[i]) else np.nan
+        _idx_err = None
+    except Exception as _e:  # noqa: BLE001
+        mkt_ma7, _idx_px = np.nan, np.nan
+        _idx_info, _idx_err = {}, f"{type(_e).__name__}: {_e}"
+        print(f"[warn] 上证指数不可用：{_idx_err} ⇒ 大盘判定跳过（不清仓）", file=sys.stderr)
     _live_idx = (_q.get("000001.SH") or {}).get("price")
     if _live_idx and float(_live_idx) > 0:
         _idx_px = float(_live_idx)
-    else:
-        _idx_px = float(_closes[-1]) if _dates and _dates[-1] == d else np.nan
     market_bad = bool(np.isfinite(mkt_ma7) and np.isfinite(_idx_px) and _idx_px < mkt_ma7)
-    print(f"[大盘] 上证 {_idx_px:.2f} vs MA7 {mkt_ma7:.2f} ⇒ "
-          + ("**跌破，触发全清**" if market_bad else "站上，正常"), file=sys.stderr)
+    if np.isfinite(mkt_ma7) and np.isfinite(_idx_px):
+        print(f"[大盘] 上证 {_idx_px:.2f} vs MA7 {mkt_ma7:.2f} ⇒ "
+              + ("**跌破，触发全清**" if market_bad else "站上，正常"), file=sys.stderr)
+    else:
+        print(f"[大盘] ⚠ 不可判定（指数或实时价缺失）⇒ 不清仓、其余卖点照常", file=sys.stderr)
 
 
     def _ma7_live(code):
@@ -284,14 +306,22 @@ def main() -> int:
         if _res["action"] == "hold" and _res["suppressed"]:
             print(f"[暂缓] {p.get('name', c)} 触发卖点（{'、'.join(_res['suppressed'])}），"
                   f"但情绪高位 → 今日不卖")
-        if reasons:
+        # ★★ 2026-12-06 审计（A2）修：原判据是 `if reasons:` —— 而「情绪抑制」返回的
+        #   action=hold、rule=sentiment_hold 同样带 2 条 reasons（「暂缓卖出」+「本会触发」），
+        #   ⇒ 被抑制的持仓会被写进 `sell_v7.json` 的 `sells[]` 并在终端打印成「卖出 XXX」。
+        #   下游（`sector_hourly` 推送、飞书盘中提示）读的就是这个数组 ⇒ **把「不卖」报成「卖」**。
+        #   判据改为只认 action=="sell"；被抑制的情况已在上面单独打印，信息不丢。
+        if _res["action"] == "sell":
             sells.append({"code": c, "name": p.get("name", c), "close": C,
                           "entry": entry, "pnl_pct": round((C/entry - 1)*100, 2) if entry else None,
-                          "reasons": reasons})
+                          "rule": _res["rule"], "reasons": reasons})
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps({"date": d, "market_bad": bool(market_bad), "sells": sells},
+    OUT.write_text(json.dumps({"date": d, "data_date": d, "cache": _cache.name,
+                               "index_source": (_idx_info or {}).get("source"),
+                               "market_bad": bool(market_bad), "sells": sells},
                               ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"=== v7 卖点检查 · 数据日 {d} · 实时 {__import__('datetime').datetime.now().strftime('%H:%M')} ===")
+    print(f"=== v7 卖点检查 · 数据日 {d}（{_cache.name}） · 实时 "
+          f"{__import__('datetime').datetime.now().strftime('%H:%M')} ===")
     if market_bad:
         print("⚠ 大盘跌破 MA7 → 全部清仓")
     if not sells:

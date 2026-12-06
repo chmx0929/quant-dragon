@@ -41,7 +41,20 @@ import numpy as np
 
 ROOT = Path(r"E:/quant-dragon")
 sys.path.insert(0, str(ROOT))
-CACHE = ROOT / "data/backtest/cache/marketx_20220104_20261127.pkl"
+CACHE_DIR = ROOT / "data/backtest/cache"
+# ★ 2026-12-06 审计（A7）：默认缓存原先写死 `marketx_20220104_20261127.pkl`，
+#   而该文件**已不存在**（refresh_marketx 只维护 `marketx_live.pkl`，不再生成日快照）
+#   ⇒ 任何不带 `--cache` 的裸跑都会 FileNotFoundError，与 docstring「可直接复跑」矛盾。
+#   现改为「live 优先、否则取最新日快照」，与 `pick_v7` / `exit_v7` 的解析顺序一致。
+def _default_cache() -> Path:
+    live = CACHE_DIR / "marketx_live.pkl"
+    if live.exists():
+        return live
+    _c = sorted(CACHE_DIR.glob("marketx_20220104_*.pkl"))
+    return _c[-1] if _c else live
+
+
+CACHE = _default_cache()
 IND = ROOT / "research/selection_lab/industry_map.pkl"
 OUT = ROOT / "research/rebuild/topdown_v9.json"
 from config.v7 import (COST, EXIT_SEC_DROP_PCT, DIVETFS,
@@ -113,7 +126,10 @@ def main() -> int:
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default=V7.HISTORY_START)
-    ap.add_argument("--end", default="20261127")
+    # ★ 2026-12-06 审计（A7）：`--end` 原默认写死 20261127（早于数据末端），
+    #   裸跑会得到「用旧截止日跑出来的曲线」而不自知。现默认 = 缓存最后一天，
+    #   并在 stderr 显式打印实际区间；要复现历史请显式传 --end。
+    ap.add_argument("--end", default="")
     ap.add_argument("--max-pos", type=int, default=V7.MAX_POS)
     ap.add_argument("--mv-mode", default="fixed", choices=("fixed", "pct", "sec", "off"),
                     help="市值约束口径：fixed=绝对上限(亿元) / pct=当日分位 / sec=行业中位数倍数 / off=不约束")
@@ -282,6 +298,19 @@ def main() -> int:
     #   与 `pick_v7` 同规则；证据与邻域见 config 该常量注释。`< 1e8` 视为关闭。
     ap.add_argument("--turn-ratio-max", type=float, default=V7.TURN_RATIO_MAX,
                     help="换手率/20日均换手 上限（倍）；3.0=超过 3 倍不买")
+    # ★ 2026-12-06 审查后（S1）：涨幅门槛口径。abs=绝对阈值（现行）；pctile=当日全市场
+    #   涨幅分位（只在有行情且成交额 ≥ min_amt 的票里算，PIT）。默认 abs ⇒ 基准不变。
+    ap.add_argument("--pct-b-mode", default=V7.PCT_B_MODE, choices=("abs", "pctile"),
+                    help="涨幅门槛口径：abs=绝对 %% 阈值（现行）/ pctile=横截面分位")
+    ap.add_argument("--pct-b-pctile", type=float, default=V7.PCT_B_PCTILE,
+                    help="pctile 模式的分位（%%），默认 95")
+    # ★ 2026-12-06 审查后（S4）：单条卖点消融，用于算边际贡献。
+    ap.add_argument("--disable-sell-rules", default=V7.DISABLE_SELL_RULES,
+                    help="逗号分隔，关闭指定卖点规则：market_break/stock_break/stock_dump/"
+                         "sector_weak/sector_dump/sector_drop；空=全开（现行）")
+    # ★ 2026-12-06 审查后（S5）：浮盈 > X%% 时暂缓常规卖点（<0=关闭）。
+    ap.add_argument("--hold-if-profit-above", type=float, default=V7.HOLD_IF_PROFIT_ABOVE,
+                    help="浮盈超过该百分比时暂缓个股/板块卖点（大盘与止损不受影响）；<0=关闭")
     # ★ 技术赔率闸门（2026-12-02）：验证「(R1−现价)/(现价−S1) >= 1.5 才做」
     #   --min-rr 0 = 不启用（默认，基线逐位不变）
     #   --rr-veto candidate = 候选层过滤（不满足则换下一只，当日仍可能有交易）
@@ -292,8 +321,11 @@ def main() -> int:
                     help="赔率闸门生效位置：candidate=换下一只；order=当日空仓")
     # ★ 2026-12-05 删除 `--rr-keep`：84 个参数里唯一零引用（rr 本就无条件写入 trades，
     #   该开关的「仅记录」功能被默认行为覆盖）⇒ 留着会让人误以为是个有效开关。
-    ap.add_argument("--cache", default="", help="行情缓存路径；默认用写死的 20261127 快照")
-    ap.add_argument("--out", default="", help="结果 JSON 路径；默认 research/rebuild/topdown_v8.json")
+    # ★ 2026-12-06 审计（A7）：两处 help 与实际默认值不符（写死的 20261127 快照早已不存在；
+    #   产物默认是 topdown_v9.json 而不是 v8）⇒ 按「文档必须能被复核」修正。
+    ap.add_argument("--cache", default="",
+                    help="行情缓存路径；默认 marketx_live.pkl（不存在则取最新 marketx_20220104_*.pkl）")
+    ap.add_argument("--out", default="", help="结果 JSON 路径；默认 research/rebuild/topdown_v9.json")
     # ★ 2026-12-05（D1）：集合竞价确认。此前这条规则**只存在于实盘 auction_check.py**
     #   （里面写死 0.5），回测完全不知道 ⇒ 研究口径与实盘口径静默分叉。
     #   现在默认值取自 config（单一源），-1 = 关闭（仅供 A/B 对照）。
@@ -313,6 +345,14 @@ def main() -> int:
         a.sent_hold = float(V7.SENT_HOLD_MAX)
     if a.tail30_max is None:
         a.tail30_max = float(getattr(V7, "TAIL30_MAX", 0.95))
+    # ★ 2026-12-06（S4）：单条卖点消融 —— 白名单校验，拼错直接报错（不许静默变成"全开"）。
+    _SELL_RULES = ("market_break", "stock_break", "stock_dump",
+                   "sector_weak", "sector_dump", "sector_drop")
+    _DIS = {x.strip() for x in str(a.disable_sell_rules or "").split(",") if x.strip()}
+    _bad_rules = sorted(_DIS - set(_SELL_RULES))
+    if _bad_rules:
+        raise SystemExit(f"[参数错误] --disable-sell-rules 含未知规则 {_bad_rules}；"
+                         f"只支持 {list(_SELL_RULES)}")
     ST_PIT = int(a.st_pit)
     cache_path = Path(a.cache) if a.cache else CACHE
     out_path = Path(a.out) if a.out else OUT
@@ -328,6 +368,10 @@ def main() -> int:
         _rng.shuffle(_sec_vals)
         ind = {c: sec for c, sec in zip(_codes_all, _sec_vals)}
         print("[pit] 行业归属已随机置换（seed=%d）" % a.sector_shuffle, file=sys.stderr)
+    if not a.end:
+        a.end = max(mkt)
+        print(f"[backtest] --end 未指定 ⇒ 使用缓存最后一天 {a.end}"
+              f"（要复现历史请显式传 --end）", file=sys.stderr)
     days = [d for d in sorted(mkt) if a.start <= d <= a.end]
     codes = sorted({c for d in days for c in (mkt.get(d) or {})})
     ci = {c: i for i, c in enumerate(codes)}
@@ -707,6 +751,21 @@ def main() -> int:
     vma5 = np.full((n_d, n_c), np.nan)
     for i in range(5, n_d):
         vma5[i] = np.nanmean(A[i-5:i], axis=0)
+    # ★ 2026-12-06（S1）：横截面涨幅分位阈值（PIT：只用当日、当日可得）。
+    #   口径：在「当日有行情 且 成交额 ≥ min_amt」的票里取 `--pct-b-pctile` 分位。
+    #   为什么不用全市场：微盘/停牌复牌票的涨幅分布会把分位拉偏，而买点本身有 1 亿地板。
+    #   样本 < 200 只的日子视为不可判定 ⇒ 该日不买（fail-closed，不拿周末/半日市的畸形分位）。
+    _pct_thr = np.full(n_d, np.nan)
+    if a.pct_b_mode == "pctile":
+        for i in range(n_d):
+            _ok = np.isfinite(P[i]) & np.isfinite(A[i]) & (A[i] >= a.min_amt)
+            if int(_ok.sum()) >= 200:
+                _pct_thr[i] = float(np.nanpercentile(P[i][_ok], a.pct_b_pctile))
+        _v = _pct_thr[np.isfinite(_pct_thr)]
+        if len(_v):
+            print(f"[pctile] 涨幅门槛 {a.pct_b_pctile:g}% 分位："
+                  f"中位 {np.median(_v):.2f}% / p10 {np.percentile(_v, 10):.2f}% / "
+                  f"p90 {np.percentile(_v, 90):.2f}%（有效 {len(_v)}/{n_d} 天）", file=sys.stderr)
     # 上证
     # ★ 2026-12-06（P0-3）：原先此处 `import scripts.backtest_plan_portfolio as B; pro=B.TX._pro()`
     #   并在**每次回测时实调 Tushare `index_daily`** ⇒ 供应商修订历史指数后同一条命令
@@ -1003,8 +1062,13 @@ def main() -> int:
             market_ok = bool(icl[i] >= ima_gate[i])
         else:
             market_ok = True          # 缺口：不判跌破（fail-open，与 exit_v7 的 None 同口径）
-        if a.min_mkt_amt > 0 and _mkt_amt.get(d, 0.0) < a.min_mkt_amt:
-            market_ok = False
+        # ★★ 2026-12-06 审计（A8）：`--min-mkt-amt`（全市场成交额下限）是**买入侧**约束。
+        #   原实现写成 `market_ok = False`，而下面 5 行的「大盘破 MA7 ⇒ 全部清仓」分支
+        #   判的正是 `not market_ok` ⇒ 一旦启用该参数，成交额不足的日子会把**持仓全部卖出**，
+        #   与 help 文本 / `MARKET_AMT_MIN_YI` 的语义（「只挡开仓、卖出不受影响」）相反。
+        #   默认 0 关闭 ⇒ 对现行基准 0 影响；但这是一个「一开就改错方向」的陷阱，必须修。
+        _mkt_amt_block_buy = (a.min_mkt_amt > 0
+                              and _mkt_amt.get(d, 0.0) < a.min_mkt_amt)
         # 买入闸门：gate=on 时指数缺口按「不满足」处理（不拿残缺数据开新仓）
         market_ok_entry = True if a.market_gate != "on" else (market_ok and _idx_known_i)
         if a.market_ma28 and _idx_known_i:
@@ -1019,7 +1083,11 @@ def main() -> int:
         #   被抹样本均值 −0.53% 收盘 / −0.69% 次日开盘）；修好后 78/+796.92%/23.45%
         #   → 116/+515.00%/46.49%、2022 年 +16.4% → −29.0%。
         #   ⇒ 只保留 T+1 当日新仓，卖其余；不得再把它们一起丢掉。
-        if a.market_gate != "all-off" and not market_ok and pos:
+        # ★ 2026-12-06（S4）：`market_break` 可被 --disable-sell-rules 关闭；
+        #   关闭后**不 short-circuit**，让个股/板块卖点照常判定（这才是「只关这一条」）。
+        #   买入侧不受影响：此时 pos 非空，下面 `len(pos) >= max_pos` 自然不开新仓。
+        if (a.market_gate != "all-off" and not market_ok and pos
+                and "market_break" not in _DIS):
             _keep_t1: list = []
             for p in pos:
                 if p.get("date") == d:
@@ -1068,7 +1136,8 @@ def main() -> int:
             if a.min_board_height > 0 and _ladder["max_height"] < a.min_board_height:
                 _ladder_block = True
         _entry_gate_ok = market_ok if a.market_gate == "on" else True
-        _block_buy = _sent_block_buy or _ladder_block or (not _entry_gate_ok and not a.market_off_bull)
+        _block_buy = (_sent_block_buy or _ladder_block or _mkt_amt_block_buy
+                      or (not _entry_gate_ok and not a.market_off_bull))
         # 卖：个股/板块
         keep = []
         for p in pos:
@@ -1077,9 +1146,18 @@ def main() -> int:
                 continue
             j = ci[p["code"]]
             s = p["sector"]
-            bad_stock = (np.isfinite(C[i, j]) and np.isfinite(ma7[i, j])
-                         and ma7_cnt[i, j] >= a.min_ma_valid and C[i, j] < ma7[i, j]) or \
-                        (np.isfinite(P[i, j]) and P[i, j] < 0 and np.isfinite(vma5[i, j]) and A[i, j] > a.dump_vol_mult*vma5[i, j])
+            # ★ 2026-12-06（S4）：把「个股破 MA7」与「个股放量下跌」拆成独立标志，
+            #   用于单条卖点消融（`--disable-sell-rules stock_break` / `stock_dump`）。
+            #   原实现是一个 `or` 表达式 ⇒ 想测单条贡献只能整段注释，属于探针式改代码。
+            _bad_break = (np.isfinite(C[i, j]) and np.isfinite(ma7[i, j])
+                          and ma7_cnt[i, j] >= a.min_ma_valid and C[i, j] < ma7[i, j])
+            _bad_dump = (np.isfinite(P[i, j]) and P[i, j] < 0
+                         and np.isfinite(vma5[i, j]) and A[i, j] > a.dump_vol_mult*vma5[i, j])
+            if "stock_break" in _DIS:
+                _bad_break = False
+            if "stock_dump" in _DIS:
+                _bad_dump = False
+            bad_stock = _bad_break or _bad_dump
             # ★ 2026-12-06 审计：止损单独记标志，因为它**不受情绪抑制**。
             #   原实现把止损写进 bad_stock，随后被 `sent_hold` 抑制置回 False
             #   ⇒ 「情绪 > 95 的强势日」灾难止损会失效。与 engine/v7_exit.py 的修复同步。
@@ -1114,22 +1192,39 @@ def main() -> int:
                 _hk = [float(C[_t, j]) for _t in range(_ei, i+1) if np.isfinite(C[_t, j])]
                 if _hk and C[i, j] < max(_hk) * (1 - a.trail_give/100.0):
                     bad_stock = True
+            # ★ 2026-12-06（S4）：板块三条卖点同样拆开，便于单条消融。
+            _bad_sdump = False
+            _bad_drop = False
             if a.exit_mode == "loose":
                 bad_sec = (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i]*100 < a.loose_stock_drop)
             else:
-                bad_sec = ((s in sec_weak and sec_weak[s][i] >= a.sec_weak_days)
-                           or (s in sec_dump and bool(sec_dump[s][i]))
-                           or (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i]*100 < a.exit_sec_drop))
+                _bad_weak = (s in sec_weak and sec_weak[s][i] >= a.sec_weak_days)
+                _bad_sdump = (s in sec_dump and bool(sec_dump[s][i]))
+                _bad_drop = (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i]*100 < a.exit_sec_drop)
+                if "sector_weak" in _DIS:
+                    _bad_weak = False
+                if "sector_dump" in _DIS:
+                    _bad_sdump = False
+                if "sector_drop" in _DIS:
+                    _bad_drop = False
+                bad_sec = _bad_weak or _bad_sdump or _bad_drop
             if a.sent_exit >= 0 and _SENT.get(d) is not None and _SENT[d] < a.sent_exit:
                 bad_stock = True
             _sd = days[i - a.sent_lag] if i - a.sent_lag >= 0 else d
+            # ★ 2026-12-06（S5）：浮盈条件化抑制。语义同「强势日不下车」，但用**持仓自身**
+            #   的浮盈做条件，而不是全市场情绪分（后者只有 2 笔支撑）。
+            _profit_pct = ((C[i, j] / p["entry"] - 1) * 100
+                           if (np.isfinite(C[i, j]) and float(p.get("entry") or 0) > 0) else np.nan)
+            _hold_profit = (a.hold_if_profit_above >= 0 and np.isfinite(_profit_pct)
+                            and _profit_pct > a.hold_if_profit_above)
             # ★ 2026-12-06（D1）：情绪抑制必须同时满足「大盘可判定」。
             #   实盘 `engine/v7_exit.decide()` 的条件是 `st.market_ok is True`
             #   ⇒ 指数不可用（None）时**不抑制、照卖**（宁可卖，不赌）。
             #   内核此前不看这个条件 ⇒ 缺口日回测会抑制、实盘不抑制，两侧相反。
             #   现在把「大盘可判定」显式写进内核（数据完整时恒为 True，对基准 0 影响）。
-            if (a.sent_hold >= 0 and _idx_known_i
-                    and _SENT.get(_sd) is not None and _SENT[_sd] > a.sent_hold):
+            if ((a.sent_hold >= 0 and _idx_known_i
+                 and _SENT.get(_sd) is not None and _SENT[_sd] > a.sent_hold)
+                    or _hold_profit):
                 bad_stock = False
                 bad_sec = False
             # ★ 灾难止损不被情绪抑制：情绪抑制的语义是「强势日不因常规卖点下车」，
@@ -1137,8 +1232,8 @@ def main() -> int:
             if _sl_hit:
                 bad_stock = True
             if a.no_sec_weak and (s in sec_weak):
-                bad_sec = ((s in sec_dump and bool(sec_dump[s][i]))
-                           or (s in sec_ret and np.isfinite(sec_ret[s][i]) and sec_ret[s][i]*100 < a.exit_sec_drop))
+                # 组件已按 `--disable-sell-rules` 置位 ⇒ 这里直接复用，避免绕过消融开关。
+                bad_sec = _bad_sdump or _bad_drop
             if a.no_sector_exit:
                 bad_sec = False
             if bad_stock or bad_sec:
@@ -1335,6 +1430,9 @@ def main() -> int:
                                 btype = "B"
                                 break
                 elif np.isfinite(C[i, j]) and np.isfinite(ma7[i, j]) and np.isfinite(vma5[i, j]):
+                    # ★ 2026-12-06（S1）：涨幅门槛按模式取；pctile 且当日不可判定时为 NaN
+                    #   ⇒ 下面所有比较自然为 False（不买），无需额外分支。
+                    _pb = (a.pct_b if a.pct_b_mode == "abs" else _pct_thr[i])
                     if a.breakout_mode == "ma7":
                         above = C[i, j] > ma_b[i, j]
                         cross = above and i > 0 and np.isfinite(ma_b[i-1, j]) and C[i-1, j] <= ma_b[i-1, j]
@@ -1342,19 +1440,19 @@ def main() -> int:
                         _n = 20 if a.breakout_mode == "high20" else 60
                         _hi = np.nanmax(C[i-_n:i, j]) if i > _n else np.nan
                         cross = np.isfinite(_hi) and C[i, j] > _hi and C[i-1, j] <= _hi
-                    if cross and a.pct_b < P[i, j] <= a.pct_max and A[i, j] > a.vol_b*vma5[i, j]:
+                    if cross and _pb < P[i, j] <= a.pct_max and A[i, j] > a.vol_b*vma5[i, j]:
                         btype = "B"
                     elif (a.second_entry_days > 0 and np.isfinite(ma28[i, j])
                           and C[i, j] > ma7[i, j] and C[i, j] > ma28[i, j]
                           and L[i, j] <= ma7[i, j]*1.01
                           and A[i, j] > a.vol_b*vma5[i, j]
-                          and 0 < P[i, j] <= a.pct_b):
+                          and 0 < P[i, j] <= _pb):
                         for _k in range(1, a.second_entry_days + 1):
                             _bk = i - _k
                             if _bk < 1 or not (np.isfinite(ma7[_bk, j]) and np.isfinite(ma7[_bk-1, j])):
                                 continue
                             if (C[_bk, j] > ma7[_bk, j] and C[_bk-1, j] <= ma7[_bk-1, j]
-                                    and P[_bk, j] > a.pct_b):
+                                    and P[_bk, j] > _pb):
                                 btype = "B"
                                 break
                     elif cross and A[i, j] > 1.0*vma5[i, j]:
@@ -1588,14 +1686,16 @@ def main() -> int:
     # ★ 2026-12-05：结果自描述。此前 33 个 v7_*.json 里**没有成本、没有成交口径、没有 git sha**，
     #   一晚换四次口径后只能靠文件名猜「哪个文件是什么」。这里把决定结论的全部前提写进产物。
     try:
-        _cm = _dt.datetime.fromtimestamp(Path(a.cache).stat().st_mtime).isoformat(timespec="seconds")
+        # ★ 审计（A7）：实际用的缓存是 `cache_path`，不是 `a.cache`（裸跑时为空串）⇒
+        #   产物里记空路径等于「不可复现」，正是这段 meta 要解决的问题。
+        _cm = _dt.datetime.fromtimestamp(Path(cache_path).stat().st_mtime).isoformat(timespec="seconds")
     except Exception:  # noqa: BLE001
         _cm = ""
     _meta = {
         "generated_at": _dt.datetime.now().isoformat(timespec="seconds"),
         "git_sha": _git_sha(),
         "kernel": "research/rebuild/topdown_v9.py",
-        "cache": str(a.cache), "cache_mtime": _cm,
+        "cache": str(cache_path), "cache_mtime": _cm,
         "start": a.start, "end": a.end,
         "cost": COST, "exit_at_next_open": int(a.exit_at_next_open),
         # ★ 2026-12-05（D1）：竞价规则是否真的生效，必须在产物里能看出来
@@ -1616,6 +1716,18 @@ def main() -> int:
                           "note": "缺口日不判大盘跌破（与 exit_v7 的 market_ok=None 同口径）"},
         "exit_close_fallback": {"n": _fill_fallback["n"],
                                 "note": "次日（及之后 5 天）无开盘价 ⇒ 该笔按触发日收盘结算"},
+        # ★ 2026-12-06（S1/S4/S5）：实验口径必须自描述，否则「哪个文件是什么」又要靠猜。
+        "experiment": {
+            "pct_b_mode": a.pct_b_mode,
+            "pct_b_pctile": (a.pct_b_pctile if a.pct_b_mode == "pctile" else None),
+            "pct_thr": ({"n": int(np.isfinite(_pct_thr).sum()),
+                         "median": round(float(np.nanmedian(_pct_thr)), 3),
+                         "p10": round(float(np.nanpercentile(_pct_thr, 10)), 3),
+                         "p90": round(float(np.nanpercentile(_pct_thr, 90)), 3)}
+                        if a.pct_b_mode == "pctile" and np.isfinite(_pct_thr).any() else None),
+            "disable_sell_rules": sorted(_DIS),
+            "hold_if_profit_above": a.hold_if_profit_above,
+        },
     }
     # ★ 2026-12-06（P0-2）：**成本口径**。此前只输出毛收益（`COST=0`，用户 2026-12-03 定），
     #   但对外标题一直引用毛收益 ⇒ 高估。这里用 `config/fees.py::round_trip_pct(100万)`
