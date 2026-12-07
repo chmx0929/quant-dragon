@@ -429,6 +429,7 @@ def main() -> int:
     sec_strength = {}
     sec_ret = {}; sec_above = {}; sec_updown = {}
     sec_amt = {}; sec_bull = {}; sec_bear = {}; sec_trend = {}
+    sec_nonbear = {}
     for s, cs in sectors.items():
         if len(cs) < 5:
             continue
@@ -483,6 +484,22 @@ def main() -> int:
                 ma56e[i] = seg.mean()
         sec_bull[s] = np.isfinite(ma) & np.isfinite(ma28e) & np.isfinite(ma56e) & (ma > ma28e) & (ma28e > ma56e)
         sec_bear[s] = np.isfinite(ma) & np.isfinite(ma28e) & np.isfinite(ma56e) & (ma < ma28e) & (ma28e < ma56e)
+        # P01：板块 MA10/30/60 非严格空头（买点用，窗口不含信号日）
+        _m10 = np.full(n_d, np.nan); _m30 = np.full(n_d, np.nan); _m60 = np.full(n_d, np.nan)
+        for _i in range(10, n_d):
+            _seg = cl[_i-10:_i]
+            if np.isfinite(_seg).all():
+                _m10[_i] = float(_seg.mean())
+        for _i in range(30, n_d):
+            _seg = cl[_i-30:_i]
+            if np.isfinite(_seg).all():
+                _m30[_i] = float(_seg.mean())
+        for _i in range(60, n_d):
+            _seg = cl[_i-60:_i]
+            if np.isfinite(_seg).all():
+                _m60[_i] = float(_seg.mean())
+        _fin = np.isfinite(_m10) & np.isfinite(_m30) & np.isfinite(_m60)
+        sec_nonbear[s] = _fin & ~((_m10 < _m30) & (_m30 < _m60))
         sec_trend[s] = (ma/ma56e - 1)
         if a.sector_rank == "trend":
             sec_strength[s] = sec_trend[s]
@@ -678,6 +695,10 @@ def main() -> int:
                 if s not in DIVETFS:
                     _fs("S8", cs)
                     continue
+        if getattr(V7, "ENTRY_SECTOR_MA_NONBEAR", ()):
+            if s not in sec_nonbear or not bool(sec_nonbear[s][i]):
+                _fs("S31", cs)
+                continue
         lo = sec_low_i[s][i]
         for c in cs:
             j = ci.get(c)
@@ -776,6 +797,20 @@ def main() -> int:
             if a.entry_ma28 and not (np.isfinite(ma28[i, j]) and C[i, j] > ma28[i, j]):
                 _fn("S22", c)
                 continue
+            _bull_ma = tuple(getattr(V7, "ENTRY_STOCK_MA_BULL", ()) or ())
+            if _bull_ma:
+                _w = max(_bull_ma)
+                if i < _w:
+                    _fn("S32", c)
+                    continue
+                _seg = C[i-_w:i, j]
+                if not np.isfinite(_seg).all():
+                    _fn("S32", c)
+                    continue
+                _means = [float(_seg[-p:].mean()) for p in _bull_ma]
+                if not all(_means[k] > _means[k+1] for k in range(len(_means)-1)):
+                    _fn("S32", c)
+                    continue
             if a.concept_mode and mkt_bull[i]:
                 cls = code_concepts.get(c, [])
                 if not any(concept_bull[nm][i] for nm in cls):
@@ -984,8 +1019,11 @@ def main() -> int:
             "S3":  "板块站上自身 MA7",
             "S4":  "板块近20日上涨日量能 > 下跌日",
             "S5":  f"板块在最强 {a.top_sector} 名内",
-            "S6":  f"板块近5日涨幅 ≥ {a.min_sec_ret5}%",
+            "S6":  (f"板块近5日涨幅 ≥ {a.min_sec_ret5}%"
+                    if a.min_sec_ret5 > -90 else "板块5日强度门槛（关闭）"),
             "S7":  "板块多头排列（牛市校验）",
+            "S31": ("板块 MA10/30/60 非严格空头"
+                    if getattr(V7, "ENTRY_SECTOR_MA_NONBEAR", ()) else "板块 MA 排列（关闭）"),
             "S8":  "熊市只做红利板块",
             "S9":  "有 MA7（前 7 日内有有效收盘）",
             "S10": "非科创板 688/689",
@@ -1006,6 +1044,8 @@ def main() -> int:
             "S30": f"涨停家数 ≥ {int(getattr(a, 'min_limit_up', 0) or 0)}（市场赚钱效应；数据 data/limit/limit_list.pkl）",
             "S21": f"涨幅 ≤ {a.pct_max}%（不追高）",
             "S22": "收盘 > MA28",
+            "S32": ("个股 MA" + "/".join(map(str, getattr(V7, "ENTRY_STOCK_MA_BULL", ()))) + " 严格多头"
+                    if getattr(V7, "ENTRY_STOCK_MA_BULL", ()) else "个股 MA 排列（关闭）"),
             "S23": "概念有多头排列（牛市校验）",
             "S24": "近20日上涨日量能 > 下跌日",
             "S25": "自板块低点涨幅 ≥ 0",
@@ -1022,9 +1062,9 @@ def main() -> int:
             "S28": (f"同板块候选 ≤ {int(a.max_per_sec)} 只（MAX_PER_SEC）"
                     if a.max_per_sec and a.max_per_sec > 0 else "同板块候选数不限"),
         }
-        _order = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10",
+        _order = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S31", "S8", "S9", "S10",
                   "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18", "S19",
-                  "S20", "S29", "S30", "S21", "S22", "S23", "S24", "S25", "S26", "S27", "S28"]
+                  "S20", "S29", "S30", "S21", "S22", "S32", "S23", "S24", "S25", "S26", "S27", "S28"]
         # ★ 自校验 A：标签表必须与层级顺序表**一一对应**。
         #   2026-12-02 实测踩过：改编号时旧的 `"S24": "自板块低点…"` 残留下来，
         #   dict 字面量重复键会被 Python **静默吞掉后者覆盖前者**，于是「量能」层
@@ -1079,6 +1119,8 @@ def main() -> int:
                        "MIN_SEC_RET5": a.min_sec_ret5, "TOP_SECTOR": a.top_sector,
                        "ENTRY_MA28": a.entry_ma28, "CONCEPT_MODE": a.concept_mode,
                        "ALIGN_MODE": a.align_mode, "RANK": a.rank,
+                       "ENTRY_STOCK_MA_BULL": list(getattr(V7, "ENTRY_STOCK_MA_BULL", ()) or ()),
+                       "ENTRY_SECTOR_MA_NONBEAR": list(getattr(V7, "ENTRY_SECTOR_MA_NONBEAR", ()) or ()),
                        "MAX_POS": a.max_pos, "exclude": list(_excl)},
             "stages": _fn_rows,
             "survivors": [{"code": c["code"], "name": c.get("name"), "sector": c.get("sector"),

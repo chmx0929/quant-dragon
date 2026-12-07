@@ -79,6 +79,11 @@ class ExitState:
     meta: dict = field(default_factory=dict)
     stock_exit_ma: float | None = None
     stock_exit_ma_period: int = V7.STOCK_EXIT_MA
+    # ===== P01 新增：趋势失守与持仓风控 =====
+    stock_trend_lost: bool = False      # 个股昨日严格多头、今日不再严格多头（含当日收盘）
+    sector_trend_lost: bool = False     # 板块同上
+    peak_drawdown_pct: float | None = None  # 持仓期最高收盘回撤（%，负数）
+    hold_days: int | None = None        # 买入日收盘=0 的交易日数
 
 
 def _f(x) -> float:
@@ -98,6 +103,38 @@ def quote_price(quote, field="close") -> float:
         return float("nan")
     px = _f(quote.get(field))
     return px if isfinite(px) and px > 0 else float("nan")
+
+
+def alignment_state(closes, periods):
+    """严格多头/空头状态；窗口含最新收盘且要求每日有效。None=数据不足。"""
+    if not periods:
+        return None
+    need = max(int(x) for x in periods)
+    values = np.asarray(closes, dtype=float)
+    if len(values) < need:
+        return None
+    seg = values[-need:]
+    if not np.all(np.isfinite(seg) & (seg > 0)):
+        return None
+    means = [float(seg[-int(p):].mean()) for p in periods]
+    if all(means[k] > means[k + 1] for k in range(len(means) - 1)):
+        return "bull"
+    if all(means[k] < means[k + 1] for k in range(len(means) - 1)):
+        return "bear"
+    return "other"
+
+
+def lost_bull(closes, periods):
+    """昨日严格多头、今日不再严格多头；今日数据不完整则不触发。"""
+    values = np.asarray(closes, dtype=float)
+    need = max(int(x) for x in periods)
+    if len(values) < need + 1:
+        return False
+    current = alignment_state(values, periods)
+    if current is None:
+        return False
+    prev = alignment_state(values[:-1], periods)
+    return bool(prev == "bull" and current != "bull")
 
 
 def prior_stock_ma(prior_closes, period):
@@ -140,6 +177,13 @@ def regular_triggers(st: ExitState, *, vol_mult: float, weak_days: int, drop_pct
         trig.append(("sector_drop",
                      f"板块「{st.sector}」单日跌 {_f(st.sec_ret) * 100:.2f}%（< {drop_pct}%）"))
 
+    # ---- P01：趋势失守（个股/板块） ----
+    if getattr(V7, "EXIT_STOCK_TREND_MA", ()) and st.stock_trend_lost:
+        trig.append(("stock_lost_bull",
+                     f"个股失守 MA{getattr(V7, 'EXIT_STOCK_TREND_MA', ())} 严格多头排列"))
+    if getattr(V7, "EXIT_SECTOR_TREND_MA", ()) and st.sector_trend_lost:
+        trig.append(("sector_lost_bull",
+                     f"板块「{st.sector}」失守 MA{getattr(V7, 'EXIT_SECTOR_TREND_MA', ())} 严格多头排列"))
     return trig
 
 
@@ -166,6 +210,15 @@ def decide(st: ExitState) -> dict:
     sl = float(st.stop_loss_pct or 0.0)
     stop = (sl > 0 and _finite(st.close) and _finite(st.entry) and _f(st.entry) > 0
             and _f(st.close) <= _f(st.entry) * (1 - sl / 100))
+    # P01 持仓风控：最高收盘回撤 / 最长持有（与趋势卖点同属常规卖点，受情绪抑制）
+    trail = float(getattr(V7, "P01_TRAIL_GIVE_PCT", 0.0) or 0.0)
+    if trail > 0 and _finite(st.peak_drawdown_pct) and _f(st.peak_drawdown_pct) <= -trail:
+        trig.append(("trail_give",
+                     f"持仓最高收盘回撤 {abs(_f(st.peak_drawdown_pct)):.2f}% ≥ {trail:g}%"))
+    hold = int(getattr(V7, "P01_MAX_HOLD_DAYS", 0) or 0)
+    if hold > 0 and st.hold_days is not None and int(st.hold_days) >= hold:
+        trig.append(("max_hold", f"持有满 {hold} 个交易日（买入日收盘=0）"))
+
     ordinary = [rule for rule, _ in trig]
     if st.market_ok is False and "market_break" not in disabled:
         rules = ["market_break"] + (["stop_loss"] if stop else []) + ordinary

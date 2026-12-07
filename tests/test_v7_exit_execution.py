@@ -33,7 +33,9 @@ def test_limit_price_uses_raw_tick_then_adjusts_to_quote_basis():
                        code="600000.SH", date="20261204") is None
 
 
-def test_market_exit_stores_all_concurrent_rules():
+def test_market_exit_stores_all_concurrent_rules(monkeypatch):
+    from config import v7
+    monkeypatch.setattr(v7, "DISABLE_SELL_RULES", "stock_break")
     state = ExitState(close=9, ma7=10, ma_valid=7, stock_exit_ma=9.5, stock_exit_ma_period=5,
                       market_ok=False, market_close=99,
                       market_ma7=100, sec_ret=-.03, sent_score=100)

@@ -5629,8 +5629,8 @@ def _v7_exit_checks() -> None:
         f"实际 {V7.EXIT_SEC_DROP_PCT}")
     chk("★v7卖点 config.EXIT_MA_WINDOW == 7", V7.EXIT_MA_WINDOW == 7,
         f"实际 {V7.EXIT_MA_WINDOW}")
-    chk("★v7正式参数冻结日期为 20261207，同日收盘起采用新参数生成信号",
-        V7.RULE_FREEZE_DATE == "20261207" and V7.RULE_EFFECTIVE_DATE == "20261207")
+    chk("★v7正式参数冻结日期为 20261208，同日收盘起采用 P01 生成信号",
+        V7.RULE_FREEZE_DATE == "20261208" and V7.RULE_EFFECTIVE_DATE == "20261208")
 
     def _src(rel: str) -> str:
         p = root / rel
@@ -6623,8 +6623,9 @@ def _v7_audit_fix_checks() -> None:
     chk("★v7实验 S1 默认 abs（分位口径不得成为默认）",
         _V.PCT_B_MODE == "abs" and 0 < _V.PCT_B_PCTILE < 100,
         f"mode={_V.PCT_B_MODE} pctile={_V.PCT_B_PCTILE}")
-    chk("★v7现行个股卖点使用 MA5，关闭旧 MA7 触发及浮盈抑制",
-        _V.DISABLE_SELL_RULES == "stock_break" and _V.STOCK_EXIT_MA == 5
+    chk("★v7 P01 卖点：MA5 + 只关大盘/板块/旧MA7，保留浮盈抑制关闭",
+        set(_V.DISABLE_SELL_RULES.split(",")) == {"market_break", "stock_break", "sector_weak", "sector_dump", "sector_drop"}
+        and _V.STOCK_EXIT_MA == 5
         and _V.as_backtest_args()["exit_ma"] == _V.STOCK_EXIT_MA and _V.HOLD_IF_PROFIT_ABOVE < 0,
         f"disable={_V.DISABLE_SELL_RULES!r} hold={_V.HOLD_IF_PROFIT_ABOVE}")
     chk("★v7实验 四个研究参数都进了 as_backtest_args（否则复盘漏传）",
@@ -6670,8 +6671,8 @@ def _v7_audit_fix_checks() -> None:
         "只跑最近一个月做验证时会 IndexError")
 
     # ---- 2026-12-07 落地 train_net（训练期冠军）----
-    chk("★v7落地 档案名与情绪下限已切到 train_net（40）",
-        _V.RULE_PROFILE == "train_net" and int(_V.SENT_BUY_MIN) == 40,
+    chk("★v7落地 P01 档案名与情绪下限 40",
+        _V.RULE_PROFILE == "p01_net" and int(_V.SENT_BUY_MIN) == 40,
         f"profile={_V.RULE_PROFILE} sent_min={_V.SENT_BUY_MIN}")
     chk("★v7落地 飞书口径从 config 取情绪值（不得再写死 35）",
         "SENT_BUY_MIN=35" not in _src("engine/v7_feishu_rows.py")

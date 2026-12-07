@@ -64,20 +64,20 @@ def rows() -> list[list[str]]:
               "主板非 ST 放量突破、单仓、T+1。已发出的开盘计划按原归档执行。"])
     r.append(["买点市场门（大盘层）", f"信号日全市场涨停家数 ≥ {V.MIN_LIMIT_UP} 家 且 情绪温度分 ≥ {V.SENT_BUY_MIN}（弱势日不开新仓）",
               "涨停家数是赚钱效应/主线的直接度量；情绪温度分是市场级广度指标（PIT）。两道市场门任一不满足都不开新仓；数据取信号日收盘后的涨停池/情绪序列（无未来信息）"])
-    r.append(["大盘（卖点）", f"上证收盘 < MA{V.MARKET_MA_BACKTEST} ⇒ 全部清仓（优先级最高）；前一日情绪 > {V.SENT_HOLD_MAX} 时个股/板块常规卖点暂缓（大盘清仓不受抑制）",
-              "指数跌破短期均线表明市场整体转弱，大盘卖点不受情绪抑制。开仓使用上一行的两道市场门；情绪抑制只作用于个股/板块卖点，不是清仓规则。"])
+    r.append(["大盘（卖点）", "P01 关闭「上证收盘 < MA7 全清」；仅保留披露，不再作为卖点",
+              f"P01 把风控下放到个股/板块趋势与持仓回撤；情绪 > {V.SENT_HOLD_MAX} 时普通卖点暂缓。"])
     r.append(["牛熊判定", "MA7>MA28>MA56=牛市；MA7<MA28<MA56=熊市",
               "仅用于概念闸门/行业多头排列等辅助口径；生产 run_mode 固定 bull，熊市红利分支未启用"])
-    r.append(["行业/板块（买点）", f"冻结细行业映射，有代理的行业用复权 ETF，其他行业用成员等权；板块站上 MA7 + 信号日前 5 日累计涨幅 ≥ {V.MIN_SEC_RET5:g}% + 近 20 日上涨日量能 > 下跌日",
-              "日常刷新沿用冻结的行业代理，基金价格按复权因子调整，成交额保留原值。"])
-    r.append(["行业/板块（卖点）", f"A. 连续 ≥{V.EXIT_SEC_WEAK_DAYS} 日不在板块 MA7 上；B. 板块放量下跌（成交额 > {V.EXIT_DUMP_VOL_MULT:g}×前5日均额）；C. 板块单日跌 < {V.EXIT_SEC_DROP_PCT:g}%",
-              "三条任一触发即卖；情绪 > SENT_HOLD_MAX 时这三条暂缓（强势日不因板块噪声下车）"])
+    r.append(["行业/板块（买点）", f"冻结细行业映射，有代理的行业用复权 ETF，其他行业用成员等权；板块站上 MA7 + 近 20 日上涨日量能 > 下跌日 + 板块 MA{'/'.join(map(str, V.ENTRY_SECTOR_MA_NONBEAR))} 非严格空头",
+              "P01 关闭行业 5 日涨幅门槛；行业用对应 ETF/等权成员代表。"])
+    r.append(["行业/板块（卖点）", f"板块失守 MA{'/'.join(map(str, V.EXIT_SECTOR_TREND_MA))} 严格多头排列（P01 趋势卖点）",
+              "P01 关闭原板块连弱/放量跌/单日大跌三条；趋势失守受情绪 >95 暂缓。"])
     r.append(["概念（买点）", f"68 个窄概念（成员 ≥ {V.CONCEPT_POOL_MIN_MEMBERS}）；个股须属于至少 1 个多头排列概念（CONCEPT_MODE={V.CONCEPT_MODE}，牛市校验）",
               "概念只作买入前置过滤，不直接触发卖出（卖出交给价格：大盘/板块/个股三条链）；概念扩散度加严/排序实测为负，不采用"])
-    r.append(["个股（买点）", f"放量突破 B：上穿 MA7 + 涨幅 > {V.PCT_B:g}% + 当日成交额 > {V.VOL_B:g}×前5日均成交额 + 收盘 > MA28",
-              f"过滤：主板非 ST/退（PIT） · 成交额 ≥ {V.MIN_AMT/1e8:g} 亿 · 总市值 ≤ {V.MAX_MV_YI:g} 亿 · 尾盘30分钟涨幅 ≤ {V.TAIL30_MAX:g}% · 换手率 ≤ {V.TURN_RATIO_MAX:g}×20日均；板内取当日涨幅最弱（RANK=insec）"])
-    r.append(["个股（卖点）", f"A. 收盘 < 此前 {V.STOCK_EXIT_MA} 个交易日的有效收盘均值（MA{V.STOCK_EXIT_MA}，不含当日）；B. 放量下跌（成交额 > {V.EXIT_DUMP_VOL_MULT:g}×前5日均额）；C. 灾难止损 {stop_txt}",
-              "无时间止损、无固定止盈；卖出在触发日次一交易日开盘执行（T+1）；10%/12% 分钟止损只作研究，见行业对照目录的完整路径回放"])
+    r.append(["个股（买点）", f"放量突破 B：上穿 MA7 + 涨幅 > {V.PCT_B:g}% + 当日成交额 > {V.VOL_B:g}×前5日均成交额 + 收盘 > MA28 + 个股 MA{'/'.join(map(str, V.ENTRY_STOCK_MA_BULL))} 严格多头",
+              f"过滤：主板非 ST/退（PIT） · 成交额 ≥ {V.MIN_AMT/1e8:g} 亿 · 总市值 ≤ {V.MAX_MV_YI:g} 亿 · 尾盘30分钟涨幅 ≤ {V.TAIL30_MAX:g}%（P01 关闭换手上限）；板内取当日涨幅最弱（RANK=insec）"])
+    r.append(["个股（卖点）", f"A. 收盘 < MA{V.STOCK_EXIT_MA}（不含当日）；B. 放量下跌（成交额 > {V.EXIT_DUMP_VOL_MULT:g}×前5日均额）；C. 失守 MA{'/'.join(map(str, V.EXIT_STOCK_TREND_MA))} 严格多头；D. 持仓最高收盘回撤 ≥ {V.P01_TRAIL_GIVE_PCT:g}%；E. 持有满 {V.P01_MAX_HOLD_DAYS} 个交易日",
+              "卖出在触发日次一交易日开盘执行（T+1）；不再有灾难止损/大盘/板块三条常规卖点。"])
     r.append(["执行", f"信号日收盘选股 → 次一交易日 09:30 开盘买（开盘涨幅 ≥ {gap:g}% 放弃）；收盘判定卖 → 次日开盘卖；T+1；{V.MAX_POS} 仓满仓",
               "当日买入可在收盘计算卖点；下一交易日同一开盘先卖旧再买新，余股继续占仓"])
     base_path = ROOT / "reports/v7_base_latest.json"
@@ -86,7 +86,7 @@ def rows() -> list[list[str]]:
         base = json.loads(base_path.read_text(encoding="utf8"))
         nav = json.loads(nav_path.read_text(encoding="utf8"))
         if "net_cum_pct" in nav and nav["end"] == base.get("meta", {}).get("end"):
-            r.append(["回测（样本内）", f"{nav['start']}～{nav['end']}，已平仓 {len(base['trades'])} 笔，"
+            r.append(["回测（研究口径）", f"{nav['start']}～{nav['end']}，已平仓 {len(base['trades'])} 笔，"
                       f"期末持仓 {len(base.get('open_positions', []))} 笔",
                       f"逐日盯市扣费累计 {nav['net_cum_pct']:+.2f}%，扣费净值最大回撤 {nav['mdd_net_nav_pct']:.2f}%"])
             _bench = _bench_by_year(ROOT, nav["end"])
@@ -109,15 +109,12 @@ def rows() -> list[list[str]]:
             if drop is not None:
                 r.append(["盈利集中度", f"剔除最赚钱的十笔后，已平仓交易扣费复利 {drop:+.2f}%",
                           "保留原有其他成交，衡量样本对右尾收益的依赖。"])
-    r.append(["全期冠军复核（P01）", "扩展网格全期收益冠军 P01 已逐笔复核与真实竞价量压力测试；其历史收益依赖事后行业/概念归属与不可成交假设，未采纳，正式档案继续 train_net", "P01 全期 +8221.63%（开盘价全额成交口径），按真实竞价量回填后为负；详见 V7_RETURN_CHAMPION_DECISION_20261207"])
-    r.append(["参数选择", (f"现行 {V.RULE_PROFILE}：只用 2022–2024 选出的训练期冠军"
-                          f"（6,075 组买点 × 11 套卖点；全期共 66,825 组），"
-                          f"2025–2026 为样本外复核（+68.25% / +45.32%）；"
-                          f"全样本收益最高的 full_net 仅作对照，不作默认"),
-              "样本为 2022-01-04 至 2026-12-04。全样本冠军的 2025/2026 参与了筛选，"
-              "不是样本外；行业分类、分钟入场与板内配对实验沿用旧 131 笔基准。"])
+    r.append(["P01 全期冠军（已采纳）", "扩展网格全期收益冠军；用户 2026-12-08 确认以 4 万实盘资金切换。研究口径 +8221.63% 含事后行业/概念名单与开盘价全额成交假设，不应视为预期收益", "2026-12-08 收盘信号起生效；前向以实盘为准；容量/选参偏差见 V7_RETURN_CHAMPION_DECISION_20261207"])
+    r.append(["参数选择", (f"现行 {V.RULE_PROFILE}：扩展网格全期收益冠军 P01"
+                          f"（约 497 亿参数坐标中按全期净收益选出；2026 参与筛选，无独立样本外）"),
+              "2026-12-08 起实盘；研究口径的高收益依赖事后行业/概念名单与全额成交假设，前向需重新积累证据。"])
     r.append(["历史成分核验（PIT）", "行业=信号日 bak_basic 细行业；行业ETF=已观测代理映射；概念=已观测成员；缺失记录缺口，不用事后名单", "默认逐日观测；回测研究提供 static/observed 对照（V7_PIT_MEMBERSHIP_20261207）"])
-    r.append(["前向对照账户", "两组各 100 万虚拟资金：train_net / train_net+个股 MA7>MA28>MA56；收盘冻结信号、次日开盘撮合，独立记账", "写入飞书「前向对照」页签；只作前向观察，不用于实盘下单"])
+    r.append(["前向对照账户", "两组各 100 万虚拟资金：train_net / train_net+个股 MA7>MA28>MA56；P01 以 4 万实盘从 2026-12-08 起单独记账", "写入飞书「前向对照」页签；只作前向观察，不用于实盘下单"])
     r.append(["情绪指标对比（研究）", (f"只用「情绪温度分」（SENT_BUY_MIN={V.SENT_BUY_MIN} / "
                             f"SENT_HOLD_MAX={V.SENT_HOLD_MAX}）；BBD（大单+特大单净流入代理）不接入"),
               "实测对次日上证方向：情绪分 AUC 0.515 / IC 0.048，BBD 代理 AUC 0.499 / IC 0.005，BBD占成交额% AUC 0.511 / IC 0.024；两者相关 0.62，组合无增量 ⇒ 选区分力最好的情绪分即可，BBD 不必要"])

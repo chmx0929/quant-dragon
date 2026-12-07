@@ -288,6 +288,24 @@
 
 四、验证：config.as_command() 基准 136/+1223.38/700.36/35.66 逐笔一致；pytest 全绿；selftest 1333（索引重生成后）；
   层表/脚本索引一致。
+197. **实盘切换 P01（4 万元，2026-12-08 收盘信号起）**
+
+  · 用户决定：以 4 万元实盘资金直接切换扩展网格全期收益冠军 P01；生效日 2026-12-08 收盘信号。
+  · 配置：RULE_PROFILE=p01_net；MIN_AMT 1.25 亿→1 亿；MIN_SEC_RET5 2.5→-99（关闭）；
+    TURN_RATIO_MAX 3→1e9（关闭）；DISABLE_SELL_RULES 增加 market_break/stock_break/sector_weak/sector_dump/sector_drop；
+    新增 ENTRY_STOCK_MA_BULL=(5,20,60)、ENTRY_SECTOR_MA_NONBEAR=(10,30,60)、
+    EXIT_STOCK_TREND_MA=(5,10,20)、EXIT_SECTOR_TREND_MA=(5,20,60)、P01_TRAIL_GIVE_PCT=5、P01_MAX_HOLD_DAYS=3。
+  · 实盘代码：pick_v7 新增个股 MA5/20/60 严格多头与板块 MA10/30/60 非空过滤（漏斗 S31/S32）；
+    engine/v7_exit 新增 趋势失守（个股/板块）、峰值回撤、持有满 3 日；exit_v7 计算并传入；
+    大盘破 MA7 卖点关闭（仅披露）。
+  · 基线：reports/v7_base_latest.json + v7_nav 改为 P01 研究口径（156 笔 / 净 +8221.63% / 日净回撤 36.18%）；
+    年度基准重算（2022 +17.82%、2023 -10.53%、2024 +128.03%、2025 +1101.72%、2026 至12-04 +188.11%）。
+    原 train_net 136 笔基线移至 reports/_archive_train_net_base.json / _nav.json 备查。
+  · 飞书：策略说明 45 行改为 P01（版本/买点/卖点/风控/回测/分年/P01 已采纳），层表与 README/V7_STRATEGY 同步；
+    提示词 09:00/20:00 加入 P01 规则。
+  · 风险提示（写进表内）：+8221.63% 含事后行业/概念名单与开盘价全额成交假设，2026 参与选参，无独立样本外；
+    100 万/5% 真实竞价量下 P01 为负，4 万资金按 10 万情景更接近，但仍需前向验证。
+  · 验证：pytest 全绿；selftest 1333/1333；pick/exit 20261207 跑通（P01 情绪 29<40 空仓）。
 ## 2026-12-07 采用训练期冠军 `train_net`（情绪下限 40）
 
 - **变更**：`SENT_BUY_MIN` 35 → **40**；`RULE_PROFILE` `full_net` → `train_net`；其余参数一律不动。

@@ -57,7 +57,7 @@ from config import v7 as V7  # noqa: F401  ← 2026-12-07 端到端演练发现�
 # ★ 2026-12-05：卖点规则收进 `engine.v7_exit.decide()`（唯一实现）。
 #   本文件只负责「准备数据 → 调 decide → 拼输出」，不再自己写规则，
 #   避免与 check_sell_v7 / 回测内核再次分叉（2026-12-04 已因分叉出过三次事故）。
-from engine.v7_exit import ExitState, decide, prior_stock_ma, quote_price
+from engine.v7_exit import ExitState, decide, lost_bull, prior_stock_ma, quote_price
 
 DUMP_VOL_MULT = _V7.EXIT_DUMP_VOL_MULT    # 放量倍数（config 单一源，2026-12-04 起 1.5）
 SEC_WEAK_DAYS = _V7.EXIT_SEC_WEAK_DAYS    # 板块连续走弱天数
@@ -309,7 +309,7 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
         if s:
             sectors[s].append(c)
     day_i = {d: t for t, d in enumerate(days)}
-    sec_ret, sec_above = {}, {}
+    sec_ret, sec_above, sec_close = {}, {}, {}
     for s, cs in sectors.items():
         if len(cs) < 5:
             continue
@@ -334,6 +334,7 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             cl = np.cumprod(1 + np.nan_to_num(r))
             am = np.nansum(A[:, js], axis=1)
         sec_ret[s] = r
+        sec_close[s] = cl
         # ★ 2026-12-06 审计（F7）：板块 MA 的「有效收盘」口径与个股统一（nanmean + 有效数 ≥ MIN_MA_VALID）。
         #   原先用 `seg.all()`；MA_WIN(7) == MIN_MA_VALID(7) 时两者等价，调小门槛后才会分叉。
         ma = np.full(n_d, np.nan)
@@ -425,6 +426,27 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             _sec_ret = float(_sr) if np.isfinite(_sr) else None
             _sec_weak = int(sec_weak[sector][i]) if sector in sec_weak else 0
             _sec_dump = bool(sec_dump[sector][i]) if sector in sec_dump else False
+        # ===== P01：趋势失守 / 持仓风控输入 =====
+        _stock_closes = np.array([quote_price(mkt[d].get(code)) for d in days[:i + 1]], dtype=float)
+        _stock_lost = bool(lost_bull(_stock_closes, getattr(V7, "EXIT_STOCK_TREND_MA", ())))
+        _sec_lost = False
+        _scl = sec_close.get(sector)
+        if _scl is not None:
+            _scl_seg = np.asarray(_scl[:i + 1], dtype=float)
+            _sec_lost = bool(lost_bull(_scl_seg, getattr(V7, "EXIT_SECTOR_TREND_MA", ())))
+        _entry_i = None
+        try:
+            _entry_i = days.index(entry_date) if entry_date in days else None
+        except ValueError:
+            _entry_i = None
+        _peak_dd = None
+        _hold_days = None
+        if _entry_i is not None and 0 <= _entry_i <= i:
+            _hold_days = int(i - _entry_i)
+            _seg = _stock_closes[_entry_i:i + 1]
+            _finite = _seg[np.isfinite(_seg) & (_seg > 0)]
+            if len(_finite) and np.isfinite(_stock_closes[i]):
+                _peak_dd = round((_stock_closes[i] / float(_finite.max()) - 1) * 100, 3)
         _st = ExitState(
             code=code, sector=sector,
             close=float(C[i, j]) if quoted else None, pct=(float(P[i, j]) if quoted and np.isfinite(P[i, j]) else None),
@@ -440,6 +462,8 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             #   但 ExitState 根本没传这个字段、decide() 也没有止损分支
             #   ⇒ 「显示有、实际永不触发」。现传入并由 decide() 统一判定。
             stop_loss_pct=float(getattr(V7, "EXEC_STOP_LOSS", 0.0) or 0.0),
+            stock_trend_lost=_stock_lost, sector_trend_lost=_sec_lost,
+            peak_drawdown_pct=_peak_dd, hold_days=_hold_days,
         )
         _res = decide(_st)
         rec["reasons"] = _res["reasons"]
@@ -484,7 +508,12 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             "sent_hold": (f"> {SENT_HOLD_MAX} 暂缓卖出（lag={SENT_LAG}，不抑制大盘全清）"
                           if SENT_HOLD_MAX >= 0 else "关闭"),
             "stop_loss": V7.EXEC_STOP_LOSS or "不设",
-            "time_stop": "无（用户 2026-12-01 定）",
+            "trend_exit_stock": (f"个股失守 MA{getattr(V7, 'EXIT_STOCK_TREND_MA', ())} 多头"
+                                 if getattr(V7, "EXIT_STOCK_TREND_MA", ()) else "关闭"),
+            "trend_exit_sector": (f"板块失守 MA{getattr(V7, 'EXIT_SECTOR_TREND_MA', ())} 多头"
+                                  if getattr(V7, "EXIT_SECTOR_TREND_MA", ()) else "关闭"),
+            "trail_give_pct": getattr(V7, "P01_TRAIL_GIVE_PCT", 0) or "关闭",
+            "max_hold_days": getattr(V7, "P01_MAX_HOLD_DAYS", 0) or "关闭",
             "t_plus_1": True,
         },
         "positions": out_pos,
@@ -544,8 +573,10 @@ def main() -> int:
         return 0
 
     mk = res["market"]
+    _mb_off = "market_break" in {r.strip() for r in V7.DISABLE_SELL_RULES.split(",")}
     gate = ("大盘 MA7 之上（可持有）" if mk["ok"] else
-            "⚠ 大盘已跌破 MA7 → 按规则全部清仓" if mk["ok"] is False else
+            ("大盘已跌破 MA7，但本档案已关闭「大盘破 MA7 全清」卖点（仅披露，不触发）"
+             if _mb_off else "⚠ 大盘已跌破 MA7 → 按规则全部清仓") if mk["ok"] is False else
             f"大盘判定不可用（{mk['error']}）")
     print(f"【v7 卖点判定 · {res['date']}】{gate}")
     _se = res.get("sentiment") or {}
