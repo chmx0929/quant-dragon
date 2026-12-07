@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""把现行基准的回测逐笔明细写入飞书「逐笔明细」页签（按卖出日倒序，期末持仓置顶）。
+"""飞书「逐笔明细」页签：实盘真实成交 + 回测已平仓逐笔，按卖出日倒序（近的在上）。
 
-数据源：reports/v7_base_latest.json（唯一现行基准）；名称取 data/live/stock_names.pkl。
-口径：前复权价格；毛收益为单笔；扣费净收益=(1+毛)×(1−往返成本)−1；持有交易日按交易日计。
+数据源：
+  · 实盘：data/live/v7_fills.jsonl（buy/sell 配对，真实成交价/数量）
+  · 回测：reports/v7_base_latest.json（现行基准；只列已平仓）
+口径：实盘价为实际成交价；回测价为前复权价；毛收益为单笔；扣费净收益=(1+毛)×(1−往返成本)−1。
 """
 from __future__ import annotations
 import json
@@ -16,8 +18,25 @@ sys.path.insert(0, str(ROOT))
 from scripts import feishu_merged as fm  # noqa: E402
 
 TAB = "逐笔明细"
-COLS = ["卖出日", "买入日", "代码", "名称", "板块", "买入价(复权)", "卖出价(复权)",
+COLS = ["来源", "卖出日", "买入日", "代码", "名称", "板块", "买入价", "卖出价",
         "毛收益%", "扣费净收益%", "持有交易日", "退出原因", "触发规则"]
+
+RULE_CN = {
+    "market_break": "大盘破MA7（全清）",
+    "stock_break": "个股破MA7",
+    "stock_break_ma5": "个股破MA5",
+    "stock_dump": "个股放量下跌",
+    "sector_weak": "板块连弱≥2日",
+    "sector_dump": "板块放量下跌",
+    "sector_drop": "板块单日跌<−2.5%",
+    "stop_loss": "灾难止损",
+    "minute_stop": "盘中止损",
+}
+WHY_CN = {
+    "大盘破MA7": "大盘破MA7（全清）",
+    "个股卖点": "个股破均线/放量跌",
+    "板块卖点": "板块走弱/放量跌/单日大跌",
+}
 
 
 def _names() -> dict:
@@ -25,52 +44,99 @@ def _names() -> dict:
     return pickle.loads(p.read_bytes()) if p.exists() else {}
 
 
+def _industry() -> dict:
+    p = ROOT / "research" / "selection_lab" / "industry_map.pkl"
+    return pickle.loads(p.read_bytes()) if p.exists() else {}
+
+
+def _net(ret_pct: float, cost: float) -> float:
+    return ((1 + ret_pct / 100.0) * (1 - cost) - 1) * 100.0
+
+
+def _live_round_trips(days: list[str], names: dict, industry: dict, cost: float) -> list[list]:
+    """从成交流水配对买入/卖出（单仓策略，按 FIFO）。"""
+    p = ROOT / "data" / "live" / "v7_fills.jsonl"
+    if not p.exists():
+        return []
+    idx = {d: i for i, d in enumerate(days)}
+    fills = []
+    for line in p.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            fills.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    fills.sort(key=lambda r: (str(r.get("date") or ""), str(r.get("ts") or "")))
+    opens, out = [], []
+    for f in fills:
+        code, side = f.get("code"), f.get("side")
+        if side == "buy":
+            opens.append(f)
+        elif side == "sell" and opens:
+            b = opens.pop(0)
+            entry, exit_ = float(b.get("price") or 0), float(f.get("price") or 0)
+            if entry <= 0 or exit_ <= 0:
+                continue
+            ret = (exit_ / entry - 1) * 100
+            d0, d1 = str(b.get("date") or ""), str(f.get("date") or "")
+            hold = idx[d1] - idx[d0] if d0 in idx and d1 in idx else ""
+            reason = str(f.get("reason") or "")
+            rule = "板块单日跌<−2.5%" if "板块" in reason else "个股卖点"
+            out.append([1, d1, d0, code, names.get(code) or f.get("name") or b.get("name") or "",
+                        industry.get(code, ""), round(entry, 3), round(exit_, 3),
+                        round(ret, 2), round(_net(ret, cost), 2), hold,
+                        "板块卖点（实盘盘中执行）" if "板块" in reason else "个股卖点（实盘）",
+                        f"{rule}（实盘）"])
+    return out
+
+
 def main() -> int:
     base = json.loads((ROOT / "reports" / "v7_base_latest.json").read_text(encoding="utf-8"))
     mkt = pickle.loads((ROOT / "data" / "backtest" / "cache" / "marketx_live.pkl").read_bytes())
     days = sorted(mkt)
     idx = {d: i for i, d in enumerate(days)}
-    names = _names()
+    names, industry = _names(), _industry()
     cost = float(base.get("cost_all_in_pct_exact") or base.get("cost_all_in_pct") or 0.0) / 100.0
 
-    def net_of(ret_pct):
-        return ((1 + ret_pct / 100.0) * (1 - cost) - 1) * 100.0
-
-    def hold_days(a, b):
-        if a in idx and b in idx:
-            return max(0, idx[b] - idx[a])
-        return ""
-
     rows = [COLS]
-    # 期末持仓置顶（最“近”）
-    for p in base.get("open_positions") or []:
-        ret = (float(p["mark_px"]) / float(p["entry_px"]) - 1) * 100 if p.get("entry_px") else None
-        rows.append([
-            f"持有中（{p.get('mark_date')} 估值）", p.get("d", ""), p.get("c", ""),
-            names.get(p.get("c"), ""), p.get("sector", ""),
-            round(float(p["entry_px"]), 3), round(float(p["mark_px"]), 3),
-            round(ret, 2) if ret is not None else "", round(net_of(ret), 2) if ret is not None else "",
-            hold_days(p.get("d", ""), p.get("mark_date", "")),
-            "期末未平仓", "/".join(p.get("exit_rules") or []),
-        ])
+    live = _live_round_trips(days, names, industry, cost)
+    # 实盘行（0 列标记排序用，稍后去掉）
+    for r in sorted(live, key=lambda x: str(x[1]), reverse=True):
+        rows.append(["实盘"] + r[1:])
+
     trades = sorted(base.get("trades") or [],
                     key=lambda t: (str(t.get("x") or ""), str(t.get("d") or "")), reverse=True)
     for t in trades:
         ret = float(t.get("ret") or 0.0)
-        rows.append([
-            t.get("x", ""), t.get("d", ""), t.get("c", ""), names.get(t.get("c"), ""),
-            t.get("sector", ""),
-            round(float(t.get("entry_px") or 0), 3), round(float(t.get("exit_px") or 0), 3),
-            round(ret, 2), round(net_of(ret), 2), hold_days(t.get("d", ""), t.get("x", "")),
-            t.get("why", ""), "/".join(t.get("exit_rules") or []),
-        ])
+        rules = "、".join(RULE_CN.get(r, r) for r in (t.get("exit_rules") or []))
+        rows.append(["回测", t.get("x", ""), t.get("d", ""), t.get("c", ""),
+                     names.get(t.get("c"), ""), t.get("sector", ""),
+                     round(float(t.get("entry_px") or 0), 3), round(float(t.get("exit_px") or 0), 3),
+                     round(ret, 2), round(_net(ret, cost), 2),
+                     (idx[t["x"]] - idx[t["d"]]) if t.get("x") in idx and t.get("d") in idx else "",
+                     WHY_CN.get(t.get("why"), t.get("why") or ""), rules])
+    # 回测中期末未平仓若未被实盘覆盖，仍以「回测-持有中」列出；否则只按实盘列
+    live_codes = {r[3] for r in rows[1:] if r[0] == "实盘"}
+    for p in base.get("open_positions") or []:
+        if p.get("c") in live_codes:
+            continue
+        ret = (float(p["mark_px"]) / float(p["entry_px"]) - 1) * 100 if p.get("entry_px") else None
+        rows.append(["回测", f"持有中（{p.get('mark_date')} 估值）", p.get("d", ""), p.get("c", ""),
+                     names.get(p.get("c"), ""), p.get("sector", ""),
+                     round(float(p["entry_px"]), 3), round(float(p["mark_px"]), 3),
+                     round(ret, 2) if ret is not None else "", round(_net(ret, cost), 2) if ret is not None else "",
+                     (idx[p["mark_date"]] - idx[p["d"]]) if p.get("mark_date") in idx and p.get("d") in idx else "",
+                     "期末未平仓", "、".join(RULE_CN.get(r, r) for r in (p.get("exit_rules") or []))])
     rows.append([""] * len(COLS))
-    rows.append(["口径", "前复权价格；毛收益为单笔；扣费净收益=(1+毛)×(1−0.36908%)−1；"
-                 "排序=卖出日倒序（期末持仓置顶）；持有交易日按交易日计"])
+    rows.append(["口径", "实盘=真实成交价/数量（data/live/v7_fills.jsonl）；回测=前复权价（reports/v7_base_latest.json，仅已平仓）；"
+                 "毛收益为单笔；扣费净收益=(1+毛)×(1−0.36908%)−1；排序=卖出日倒序、同日实盘在上"])
+    rows.append(["说明", "回测期末未平仓 002947 恒铭达已于实盘 20261204 卖出（+5.43%），本表按实盘列出，不重复计“持有中”"])
     token, tok = fm.cfg_token()
     sid = fm.ensure_tab(token, tok, TAB, index=4)
     ok = fm.write(sid, token, tok, rows, ncol=len(COLS), nrow=400)
-    print(f"{TAB}: {'ok' if ok else '失败'}（共 {len(rows)} 行 = 表头 + {len(rows)-3} 笔明细 + 说明；按卖出日倒序）")
+    print(f"{TAB}: {'ok' if ok else '失败'}（共 {len(rows)} 行：表头 + {len(rows)-4} 条明细 + 2 行说明）")
     return 0 if ok else 2
 
 
