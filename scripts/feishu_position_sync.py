@@ -79,6 +79,8 @@ def _nav_rows_from_local() -> list[list[str]]:
             n_live += 1
         live_ret = (mult - 1) * 100
     return [
+        ["—— 净值闭环（实盘 / 回测；与上方持仓无关，A/B 两列）", ""],
+        ["口径", "数值"],
         ["【净值】实盘已平仓（成交价毛收益）", f"{live_ret:+.2f}%（{n_live} 笔）"],
         ["【净值】回测基准",
          f"已平仓净 {base.get('net_cum', 0):+.2f}% / 含期末估值净 {nav.get('net_cum_pct', 0):+.2f}% "
@@ -109,11 +111,17 @@ def main() -> int:
                 for r in rng["data"]["valueRange"]["values"]]
 
     cur = _read_rows()
-    nav_rows = [r for r in cur if str(r[0]).startswith("【净值】")]
+
+    def _nav_block(rs):
+        for i, r in enumerate(rs):
+            if str(r[0]).startswith("—— 净值闭环"):
+                return [[("" if c is None else str(c)) for c in (x + [""] * NCOL)[:NCOL]] for x in rs[i:] if any(str(v).strip() for v in x)]
+        return [r for r in rs if str(r[0]).startswith("【净值】")]
+
+    nav_rows = _nav_block(cur)
     if not nav_rows:
         time.sleep(0.5)
-        cur = _read_rows()
-        nav_rows = [r for r in cur if str(r[0]).startswith("【净值】")]
+        nav_rows = _nav_block(_read_rows())
     if not nav_rows:
         nav_rows = _nav_rows_from_local()
 

@@ -87,10 +87,12 @@ def main() -> int:
         if not any(str(r[0]).strip() == "代码" for r in rows) and _n > 0:
             print(f"净值闭环: 拒绝写（读不到持仓段，但 v7_positions.json 有 {_n} 只持仓）", file=sys.stderr)
             return 2
-    rows = [r for r in rows if not str(r[0]).startswith("【净值】")]
+    rows = [r for r in rows if not str(r[0]).startswith(("【净值】", "—— 净值闭环")) and str(r[0]).strip() != "口径"]
     while rows and not any(str(x).strip() for x in rows[-1]):
         rows.pop()
-    rows += [[""] * NCOL]
+    rows += [[""] * NCOL,
+             ["—— 净值闭环（实盘 / 回测；与上方持仓无关，A/B 两列）", ""] + [""] * (NCOL - 2),
+             ["口径", "数值"] + [""] * (NCOL - 2)]
     for nr in nav_rows:
         rows.append([nr[0], nr[1]] + [""] * (NCOL - 2))
     api("PUT", vals, tok, {"valueRange": {"range": f"{sid}!A1:L400",

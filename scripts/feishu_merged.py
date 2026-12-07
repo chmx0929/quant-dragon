@@ -81,7 +81,10 @@ def split(rows):
             idx = i
             break
     body = rows[1:idx] if idx is not None else rows[1:]
-    logs = [r for r in body if r and any(str(x).strip() for x in r)]
+    # ★ 2026-12-07 修：分隔行不能并入日志段，否则每写一次就多一行（曾累积 23 行）
+    logs = [r for r in body if r and any(str(x).strip() for x in r)
+            and not str(r[0]).startswith("—— 每日信号")]
+    logs = [r for r in logs if str(r[0]).strip() != "时间"]
     if idx is not None:
         sig = [r for r in rows[idx:] if r and any(str(x).strip() for x in r)]
     return logs, sig

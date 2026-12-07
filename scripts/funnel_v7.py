@@ -15,7 +15,9 @@ OUT = ROOT / "reports" / "funnel_v7.json"
 
 
 def main() -> int:
-    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "pick_v7.py"), "--funnel-out", str(RAW)],
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "pick_v7.py"),
+                        "--funnel-out", str(RAW),
+                        "--out", str(ROOT / "artifacts" / "funnel_pick.json")],
                        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if not RAW.exists():
         print("pick_v7 未产出漏斗（检查脚本）：" + (r.stderr or "")[-300:], file=sys.stderr)

@@ -88,6 +88,13 @@ def main() -> int:
     surv = d.get("survivors") or []
     rows.append(["", "★ 最终存活（候选）", str(len(surv)),
                  (_fmt(surv, sectors) if surv else "0 只（今日无候选）")])
+    import config.v7 as V7
+    _eff = V7.RULE_EFFECTIVE_DATE
+    _mode = "生效前回放（现行参数，仅供对照）" if date < _eff else "现行档案实盘口径"
+    rows.append([""] * 4)
+    rows.append(["口径", f"档案 {V7.RULE_PROFILE}｜涨停≥{V7.MIN_LIMIT_UP}｜板块5日≥{V7.MIN_SEC_RET5:g}%｜"
+                        f"成交额≥{V7.MIN_AMT/1e8:g}亿｜涨幅>{V7.PCT_B:g}%｜情绪≥{V7.SENT_BUY_MIN}", "", ""])
+    rows.append(["说明", f"基准日 {date}：{_mode}；生效日 {_eff}（自该日收盘信号起为实盘口径）", "", ""])
     url = "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/values"
     api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:V200",
                                         "values": [[""] * 22 for _ in range(200)]}})
