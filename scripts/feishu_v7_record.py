@@ -90,7 +90,7 @@ def main() -> int:
             plan = {"full": "持仓中，仅观察", "unverified": "仓位待核对，仅观察",
                     "rotate": "旧仓卖成后同开盘换仓", "buy": "可新开仓"}.get(mode, "历史候选")
             if not cs:
-                sig.append([r.get("date"), r.get("market"), "无新增候选", "", "", "", "", "", "", "", "", plan])
+                sig.append([r.get("date"), r.get("market"), "无新增候选", "", "", "", "", "", "", "", "", "空仓（无候选）"])
                 continue
             for c in cs[:1]:
                 sig.append([r.get("date"), r.get("market"), c.get("name", c.get("code")), c.get("code"),
