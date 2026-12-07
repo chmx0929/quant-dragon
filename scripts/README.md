@@ -182,7 +182,7 @@
 | `feishu_funnel_sync.py` | 把选股漏斗写入飞书「选股漏斗」页签（最新基准日在上）。 | code<br><sub>archive/legacy_20261206/research_rebuild/_patch_fsync.py</sub> | — |  |
 | `feishu_merged.py` | 飞书表格合并页签的读写 helper（单 tab 上下两段：运行日志 + 每日信号）。 | code<br><sub>archive/legacy_20261206/scripts/feishu_sheet_compact.py、scripts/feishu_runlog_sync.py</sub> | — |  |
 | `feishu_nav_sync.py` | 把「实盘已实现 + 回测基准净值」写到飞书「持仓监控」页签末尾（每日闭环）。 | code<br><sub>scripts/selftest.py</sub> | — | ✓ |
-| `feishu_position_sync.py` | 同步 v7 持仓到飞书「持仓监控」页签：现价、盈亏、持有天数、卖点状态、更新时间。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_docs_fix.py、archive/cleanup_20261203/artifacts_tmp/_sh.py</sub> | — | ✓ |
+| `feishu_position_sync.py` | 同步 v7 持仓到飞书「持仓监控」页签：现价、涨跌幅、持有天数、卖点状态、更新时间。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_docs_fix.py、archive/cleanup_20261203/artifacts_tmp/_sh.py</sub> | — | ✓ |
 | `feishu_runlog_sync.py` | 把所有定时任务的运行结果写入飞书「每日信号与运行日志」页签的日志段（最新在上，保留信号段）。 | code<br><sub>scripts/sector_hourly.py</sub> | — |  |
 | `feishu_track_sheet.py` | 推荐追踪表 v2：按「盘前/盘中」区分买入价语义，写本地 XLSX + 飞书表格。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_chk3.py、archive/cleanup_20261203/artifacts_tmp/_clean.py</sub> | — |  |
 | `feishu_v7_record.py` | 把 v7 策略口径与每日信号写入飞书表格页签（策略说明 / 每日信号与运行日志）。幂等。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_bp2.py、archive/cleanup_20261203/artifacts_tmp/_docs3.py</sub> | — |  |

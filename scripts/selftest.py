@@ -5804,7 +5804,7 @@ def _feishu_pos_layout_checks() -> None:
     pos = (ROOT / "scripts" / "feishu_position_sync.py").read_text(encoding="utf-8")
     nav = (ROOT / "scripts" / "feishu_nav_sync.py").read_text(encoding="utf-8")
     chk("★飞书持仓监控 表头含 卖点状态/更新时间（K/L）",
-        "卖点状态" in pos and "更新时间" in pos and "NCOL = 12" in pos,
+        "卖点状态" in pos and "更新时间" in pos and "NCOL = 9" in pos,
         "位置列数变更后净值块会再次错列") 
     chk("★飞书净值块写 A/B 列、不再写 K/L 的【净值】行",
         '["【净值】实盘已平仓' in nav and 'row = ["", "", "", "", "", "", "", "", "", "",' not in nav,

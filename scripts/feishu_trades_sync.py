@@ -130,7 +130,7 @@ def main() -> int:
                      (idx[p["mark_date"]] - idx[p["d"]]) if p.get("mark_date") in idx and p.get("d") in idx else "",
                      "期末未平仓", "、".join(RULE_CN.get(r, r) for r in (p.get("exit_rules") or []))])
     rows.append([""] * len(COLS))
-    rows.append(["口径", "实盘=真实成交价/数量（data/live/v7_fills.jsonl）；回测=前复权价（reports/v7_base_latest.json，仅已平仓）；"
+    rows.append(["口径", "实盘=真实成交价（data/live/v7_fills.jsonl，只取价格）；回测=前复权价（reports/v7_base_latest.json，仅已平仓）；"
                  "毛收益为单笔；扣费净收益=(1+毛)×(1−0.36908%)−1；排序=卖出日倒序、同日实盘在上"])
     rows.append(["说明", "回测期末未平仓 002947 恒铭达已于实盘 20261204 卖出（+5.43%），本表按实盘列出，不重复计“持有中”"])
     token, tok = fm.cfg_token()
