@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """把选股漏斗写入飞书「选股漏斗」页签（最新基准日在上）。
 
-列：基准日 | 层级 | 剩余 | 剩余个股（剩余 ≤ 9 只时列出，附所属板块）
+列：基准日 | 层级（股票池/大盘/板块/个股） | 规则 | 剩余 | 剩余个股（剩余 ≤ 9 只时列出，附所属板块）
 
 ★ 2026-12-05 按用户要求改版：**不再列出「本层剔除了什么」**（不关心），
   改为在「剩余只剩个位数」的层级列出**剩余个股明细 + 板块**，便于直接看是谁走到最后。
@@ -17,7 +17,7 @@ from scripts.feishu_track_sheet import tenant_token  # noqa: E402
 
 TAB = "选股漏斗"
 SHOW_WHEN_LEFT_LE = 9      # 剩余 ≤ 9 只时列出明细
-COLS = ["基准日", "层级", "剩余", "剩余个股（≤9 只时列出，含板块）"]
+COLS = ["基准日", "层级", "规则", "剩余", "剩余个股（≤9 只时列出，含板块）"]
 
 
 def api(method, url, tok, body=None):
@@ -82,19 +82,19 @@ def main() -> int:
         cells = ""
         if 0 < left <= SHOW_WHEN_LEFT_LE:
             cells = _fmt((L.get("codes") or [])[:left], sectors)
-        rows.append([date if name != prev_name else "", name, str(left), cells])
+        rows.append([date if name != prev_name else "", str(L.get("level") or ""), name, str(left), cells])
         prev_name = name
     # 末行：最终存活（始终列出，没有就写 0 只）
     surv = d.get("survivors") or []
-    rows.append(["", "★ 最终存活（候选）", str(len(surv)),
+    rows.append(["", "汇总", "★ 最终存活（候选）", str(len(surv)),
                  (_fmt(surv, sectors) if surv else "0 只（今日无候选）")])
     import config.v7 as V7
     _eff = V7.RULE_EFFECTIVE_DATE
     _mode = "生效前回放（现行参数，仅供对照）" if date < _eff else "现行档案实盘口径"
     rows.append([""] * 4)
-    rows.append(["口径", f"档案 {V7.RULE_PROFILE}｜涨停≥{V7.MIN_LIMIT_UP}｜板块5日≥{V7.MIN_SEC_RET5:g}%｜"
+    rows.append(["口径", "", f"档案 {V7.RULE_PROFILE}｜涨停≥{V7.MIN_LIMIT_UP}｜板块5日≥{V7.MIN_SEC_RET5:g}%｜"
                         f"成交额≥{V7.MIN_AMT/1e8:g}亿｜涨幅>{V7.PCT_B:g}%｜情绪≥{V7.SENT_BUY_MIN}", "", ""])
-    rows.append(["说明", f"基准日 {date}：{_mode}；生效日 {_eff}（自该日收盘信号起为实盘口径）", "", ""])
+    rows.append(["说明", "", f"基准日 {date}：{_mode}；生效日 {_eff}（自该日收盘信号起为实盘口径）", "", ""])
     url = "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/values"
     api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:V200",
                                         "values": [[""] * 22 for _ in range(200)]}})
