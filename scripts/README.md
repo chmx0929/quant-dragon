@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **310** 个脚本 —— A 线上活跃 **27** / B 工具活跃 **146** / C 疑似孤儿 **137**。
+**统计**：共 **311** 个脚本 —— A 线上活跃 **27** / B 工具活跃 **146** / C 疑似孤儿 **138**。
 
 ## 已知局限（必须如实写）
 
@@ -251,7 +251,7 @@
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（137 个）
+## C 档 · 疑似孤儿（138 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -296,6 +296,7 @@
 | `factor_incremental.py` | 晋级前的组合层增量检验：base(13) vs base+新因子，同一套三折/撮合/持仓规则。 | —<br><sub>—</sub> | — |  |
 | `factor_pair_scan.py` | 双因子交互扫描：在**可成交域内**检验「融资余额 × 筹码」等组合是否有条件效应。 | —<br><sub>—</sub> | — |  |
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |
+| `feishu_trades_sync.py` | 把现行基准的回测逐笔明细写入飞书「逐笔明细」页签（按卖出日倒序，期末持仓置顶）。 | —<br><sub>—</sub> | — |  |
 | `fetch_alt_daily.py` | 拉取逐日全市场 alt 面板：筹码(cyq_perf) / 两融(margin_detail)。 | —<br><sub>—</sub> | — |  |
 | `fetch_alt_lhb.py` | 拉取龙虎榜（top_list）逐日全市场：{date: {code: {...}}}。 | —<br><sub>—</sub> | — |  |
 | `fetch_auction.py` | 拉取开盘集合竞价数据（Tushare stk_auction_o），覆盖回测区间。 | —<br><sub>—</sub> | — |  |

@@ -73,6 +73,20 @@ def main() -> int:
     rng = api("GET", vals + "/" + sid + "!A1:L400", tok)
     rows = [[("" if c is None else str(c)) for c in (r + [""] * NCOL)[:NCOL]]
             for r in rng["data"]["valueRange"]["values"]]
+    if not any(str(r[0]).strip() == "代码" for r in rows):
+        # ★ 2026-12-07：PUT→GET 偶发读旧版 ⇒ 重读；持仓文件确有持仓仍读不到则拒绝写（绝不抹持仓）
+        import time as _t
+        _t.sleep(0.5)
+        rng = api("GET", vals + "/" + sid + "!A1:L400", tok)
+        rows = [[("" if c is None else str(c)) for c in (r + [""] * NCOL)[:NCOL]]
+                for r in rng["data"]["valueRange"]["values"]]
+        try:
+            _n = len(json.loads((ROOT / "data" / "live" / "v7_positions.json").read_text(encoding="utf-8")).get("positions") or [])
+        except Exception:  # noqa: BLE001
+            _n = 0
+        if not any(str(r[0]).strip() == "代码" for r in rows) and _n > 0:
+            print(f"净值闭环: 拒绝写（读不到持仓段，但 v7_positions.json 有 {_n} 只持仓）", file=sys.stderr)
+            return 2
     rows = [r for r in rows if not str(r[0]).startswith("【净值】")]
     while rows and not any(str(x).strip() for x in rows[-1]):
         rows.pop()

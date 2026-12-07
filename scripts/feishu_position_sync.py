@@ -10,7 +10,7 @@
      避免「净值数字落到 卖点状态/更新时间 列」的旧列错位问题。
 """
 from __future__ import annotations
-import argparse, json, sys, urllib.request
+import argparse, json, sys, time, urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -83,6 +83,15 @@ def main() -> int:
     cur = [[("" if c is None else str(c)) for c in (r + [""] * NCOL)[:NCOL]]
            for r in rng["data"]["valueRange"]["values"]]
     nav_rows = [r for r in cur if str(r[0]).startswith("【净值】")]
+    if not nav_rows:
+        # ★ 2026-12-07：PUT→GET 偶发读旧版（净值块刚写完却读不到）⇒ 重读；仍为空则本地重建，绝不清空
+        time.sleep(0.5)
+        rng = api("GET", vals + "/" + sid + "!A1:L400", tok)
+        cur = [[("" if c is None else str(c)) for c in (r + [""] * NCOL)[:NCOL]]
+               for r in rng["data"]["valueRange"]["values"]]
+        nav_rows = [r for r in cur if str(r[0]).startswith("【净值】")]
+    if not nav_rows:
+        nav_rows = _nav_rows_from_local()
 
     pos = []
     pp = Path(a.positions)
