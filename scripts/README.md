@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **311** 个脚本 —— A 线上活跃 **27** / B 工具活跃 **146** / C 疑似孤儿 **138**。
+**统计**：共 **315** 个脚本 —— A 线上活跃 **27** / B 工具活跃 **150** / C 疑似孤儿 **138**。
 
 ## 已知局限（必须如实写）
 
@@ -70,7 +70,7 @@
 
 | 脚本 | 一句话用途 | 引用来源 | 落盘 | 自检 |
 |:--|:--|:--|:--|:--|
-| `__init__.py` | scripts —— 可直接执行的入口脚本集合。 | <b>强制</b>：包标记：`import scripts.<x>` 依赖它，**不可删**<br><sub>research/selection_lab/deep_lstm_smoke.py、research/selection_lab/deep_right.py</sub> | — |  |
+| `__init__.py` | scripts —— 可直接执行的入口脚本集合。 | <b>强制</b>：包标记：`import scripts.<x>` 依赖它，**不可删**<br><sub>research/rebuild/factorial_families.py、research/rebuild/v7_alignment_entry.py</sub> | — |  |
 | `auto_optimize.py` | 自迭代策略优化器 —— 自动跑批量配置、多窗口评估、台账记录、排行榜。 | auto<br><sub>26801bec</sub> | — |  |
 | `backtest_ab_tx.py` | 可交易性约束回测：把「理论收益」压成「实盘可执行收益」。 | live、code、doc<br><sub>datahub/auto_source.py、datahub/intraday_entry.py、engine/right_side.py</sub> | data/backtest | ✓ |
 | `backtest_plan_portfolio.py` | 组合层「照着下单」回测 —— 唯一一个把**真实下单规则**和**资金约束**放在一起的模拟。 | live、code、doc<br><sub>engine/pick.py、quant/flow/moneyflow.py、quant/news/llm_theme.py</sub> | data/backtest | ✓ |
@@ -80,7 +80,7 @@
 | `concept_ladder.py` | 概念板块涨停梯队：龙头 / 中军 / 连板结构。 | auto<br><sub>418eaa57</sub> | — |  |
 | `daily_guard.py` | 每日任务心跳与失败告警（P1-E，2026-10-01）。 | <b>强制</b>：每日流水线：每日心跳 + 失败告警；另有**独立看门狗**自动化<br><sub>5ad33aa8、6cd65db2、e4f5a7e4</sub> | data/live | ✓ |
 | `daily_panorama.py` | 一键流水线：项目选股 → Tushare 个股研究 → 最终买卖结论。 | <b>强制</b>：每日流水线：**自动化唯一入口**（2026-11-05 起 08:05）：engine.pick 选股 → Tushare 27 接口取数 → 四硬条件结论 → 交付 `reports/panorama-<date>.html`<br><sub>8c7c5b5e、e4f5a7e4</sub> | reports/panorama-{ctx[/ | ✓ |
-| `exit_v7.py` | v7 持仓卖点判定（实盘执行端）。 | auto、code、doc<br><sub>418eaa57</sub> | — | ✓ |
+| `exit_v7.py` | v7 持仓卖点判定（实盘执行端）。 | auto、code、doc<br><sub>418eaa57</sub> | data/v7_membership/fine/、data/v7_membership/proxies/ | ✓ |
 | `gen_scripts_index.py` | P2-3 `scripts/` 活性清单生成器（2026-10-04）。 | auto、code、doc<br><sub>8c7c5b5e、e4f5a7e4、f0d20b40</sub> | — | ✓ |
 | `low_absorb.py` | 板块「初期低吸」候选人 —— 买还没涨停的，而不是追已经涨停的。 | live、code、doc<br><sub>engine/theme_pick.py</sub> | data/levels | ✓ |
 | `merge_news.py` | 消息面归一化 / 去重 / 追加落盘工具。 | live、code<br><sub>quant/news/pipeline.py</sub> | — |  |
@@ -98,7 +98,7 @@
 | `v7_nav.py` | 按日 mark-to-market 计算 v7 的净值曲线与**真实净值回撤**（区别于逐笔已实现回撤）。 | live、code、doc<br><sub>engine/v7_feishu_rows.py</sub> | — |  |
 | `weekly_review.py` | 每周复盘：把“感觉”换成可核对的近 20 笔成绩单。 | auto、code<br><sub>32a182cd</sub> | — |  |
 
-## B 档 · 工具活跃（146 个）
+## B 档 · 工具活跃（150 个）
 
 被脚本互引 / 当前口径文档收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -245,9 +245,13 @@
 | `strategy_health.py` | 策略失效监控（P1-1，README 长期遗留项）。 | code<br><sub>scripts/backtest_plan_portfolio.py、scripts/build_expert_advice_r4_report.py</sub> | — | ✓ |
 | `study_v7_rank_pairs.py` | 同一信号日、同一行业内配对比较合格候选；未来收益只用于事后评价。 | code<br><sub>tests/test_v7_buy_eligibility.py</sub> | — |  |
 | `tail30_sweep.py` | 尾盘 30 分钟过滤阈值全区间扫描（0.3 ~ 3.0，含「关闭」对照）。 | code<br><sub>scripts/tail30_sweep_report.py</sub> | — |  |
+| `v7_annual_benchmark.py` | 按策略净值的交易区间计算上证价格指数收益、策略净收益与算术超额。 | code<br><sub>scripts/v7_review.py、tests/test_v7_annual_benchmark.py</sub> | — |  |
 | `v7_fill.py` | v7 实盘成交台账（append-only JSONL）。**记录真实成交，不参与任何策略计算。** | code<br><sub>scripts/feishu_nav_sync.py、scripts/quant_v7.py</sub> | — |  |
+| `v7_pit_history.py` | Backfill dated fine industries or capture today's production classifications. | code<br><sub>research/rebuild/v7_pit_comparison.py</sub> | — |  |
 | `v7_reconcile.py` | v7 持仓台账对账：**从成交流水推导持仓**，再与 `v7_positions.json` 比对。 | code、doc<br><sub>scripts/quant_v7.py、scripts/selftest.py</sub> | — | ✓ |
 | `v7_review.py` | 按生产参数回放 v7 交易并汇总最近五个信号日的纸面台账。 | code、doc<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl14.py、archive/cleanup_20261203/artifacts_tmp/_cl7.py</sub> | — | ✓ |
+| `v7_shadow_account.py` | 收盘后更新两组隔离的前向模拟账户。委托只读取当时已经冻结的收盘信号。 | code<br><sub>scripts/v7_shadow_daily.py、tests/test_v7_shadow_account.py</sub> | — |  |
+| `v7_shadow_daily.py` | Archive the two closing signals and update their isolated forward paper accounts. | code、doc<br><sub>scripts/feishu_shadow_sync.py、scripts/quant_v7.py</sub> | — |  |
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
@@ -296,6 +300,7 @@
 | `factor_incremental.py` | 晋级前的组合层增量检验：base(13) vs base+新因子，同一套三折/撮合/持仓规则。 | —<br><sub>—</sub> | — |  |
 | `factor_pair_scan.py` | 双因子交互扫描：在**可成交域内**检验「融资余额 × 筹码」等组合是否有条件效应。 | —<br><sub>—</sub> | — |  |
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |
+| `feishu_shadow_sync.py` | 飞书「前向对照」页签：两个前向纸面账户（train_net / stock_bull_7_28_56）。 | —<br><sub>—</sub> | — |  |
 | `feishu_trades_sync.py` | 飞书「逐笔明细」页签：实盘真实成交 + 回测已平仓逐笔，按卖出日倒序（近的在上）。 | —<br><sub>—</sub> | — |  |
 | `fetch_alt_daily.py` | 拉取逐日全市场 alt 面板：筹码(cyq_perf) / 两融(margin_detail)。 | —<br><sub>—</sub> | — |  |
 | `fetch_alt_lhb.py` | 拉取龙虎榜（top_list）逐日全市场：{date: {code: {...}}}。 | —<br><sub>—</sub> | — |  |
@@ -387,7 +392,6 @@
 | `tushare_mcp_client.py` | Auxiliary Tushare MCP client (HTTP Streamable MCP). | —<br><sub>—</sub> | — |  |
 | `update_stk_factor.py` | Incremental/resumable update for the Tushare stk_factor_pro panel. | —<br><sub>—</sub> | — |  |
 | `update_ths_index.py` | 把 THS 指数日线（idx_daily / strong_index）增量更新到最新交易日。 | —<br><sub>—</sub> | — |  |
-| `v7_annual_benchmark.py` | （无 docstring） | —<br><sub>—</sub> | — |  |
 | `v7_entry_exec.py` | 买入执行价实验：开盘市价 vs 10:00 市价 vs 限价(-δ)→10:00 兜底。 | —<br><sub>—</sub> | — |  |
 | `v7_etf_adjustment.py` | ETF corporate-action sensitivity for the two sector variants that substitute ETF proxies. | —<br><sub>—</sub> | reports/v7_sector_comparison/ |  |
 | `v7_frontier_regime.py` | Replay the preregistered, one-parameter market and sector filters against a v7 baseline. | —<br><sub>—</sub> | reports/v7_frontier/regime/ |  |

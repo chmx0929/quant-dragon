@@ -1,5 +1,7 @@
 # 变更与复盘流水（从 README 拆出）
 
+182. **2026-12-07 全期收益冠军 P01 上线核验。** 正式内核逐笔复现原 156 笔和 +8,221.63%。100 万元起步、真实开盘竞价量 5%、竞价前资金的 456 日重放中，P01 为 −9.37%，同期基准 +20.50%。保留正式 `train_net` 和独立的个股 7/28/56 多头观察组。已归档逐笔时点、成员与容量证据，并补齐 261 个交易日的前置行情。[判定记录与复现](V7_RETURN_CHAMPION_DECISION_20261207.md)
+
 181. **2026-12-07 大幅重构复核 + 20:00 端到端演练（发现并修复 exit_v7 NameError）**
 
 一、**新档案与本轮重构复核**
@@ -262,6 +264,30 @@
   · `scripts/funnel_v7.py` 输出每层增加 level 字段；`scripts/feishu_funnel_sync.py` 按 5 列写入；
     汇总行层级=「汇总」，口径/说明行同时补齐 5 列。
   · 已用 20261207 漏斗重算并同步：股票池 2 层 → 板块 3 层 → 个股 10 层 → 大盘 1 层 → 候选 0。
+196. **复核 Codex 扩展研究并落地 PIT 归属/前向对照（2026-12-07 23:40）**
+
+一、Codex 本轮内容（已逐项复核）
+  · 新增 datahub/v7_pit.py（逐日细行业/ETF代理/概念成员 PIT）、engine/v7_shadow_signals.py、
+    scripts/v7_shadow_{daily,account}.py、scripts/v7_pit_history.py 及大量 factorial/MA/竞价研究脚本与文档；
+  · 结论：扩展网格全期收益冠军 P01（+8221.63% 开盘价全额成交口径）经真实竞价量、历史成分时点与资金容量核验后不采纳；
+    正式档案继续 train_net（136 笔 / 净 +738.00% / 回撤 40.83%），另开两组前向纸面账户对照。
+
+二、复核发现并修复的问题
+  · 默认预热口径回归：Codex 把 config.as_command() 改为 --warmup-mode live，但缓存无 2021 前置数据 ⇒ 首年无法评价，
+    重跑变为 103 笔 / 毛 +998.81%（与文档 136 笔/+1223.38% 不一致）；已把 as_command 与 argparse 默认回退为 legacy，
+    另新增 tests/test_v7_warmup.py 锁住两种语义。复核：config.as_command() 重跑 = 136 笔 / 毛 +1223.38% / 净 +700.36% / 回撤 35.66%；
+  · 年度基准口径：v7_annual_benchmark.py 改为「策略区间首收→末收」并承接年度收盘；2022 上证 −14.95%、全期 −0.38%，
+    超额 +738.38pp（旧口径 −15.13%/+1.17% 作废）；STATUS/README/V7_STRATEGY 已同步。
+
+三、落地应用
+  · PIT 归属：pick_v7/exit_v7 默认按信号日已观测的细行业、ETF 代理映射、概念成员；quant_v7 每日归档三类来源；
+    20261207 归档 5,585 条细行业、68 概念（57 个达门槛），pick 产物新增 industry_membership/concept_membership；
+  · 前向对照：v7_shadow_daily 每收盘冻结两组信号并逐日记账；新增飞书「前向对照」页签与 feishu_shadow_sync.py；
+    20:00 提示词加入 v7_pit_history.py capture、v7_shadow_daily.py、feishu_shadow_sync.py，09:00 同步该页签；
+  · 飞书「策略说明」：定时任务页签 5→6、新增 PIT 核验/前向对照/P01 复核行；页签数 6。
+
+四、验证：config.as_command() 基准 136/+1223.38/700.36/35.66 逐笔一致；pytest 全绿；selftest 1333（索引重生成后）；
+  层表/脚本索引一致。
 ## 2026-12-07 采用训练期冠军 `train_net`（情绪下限 40）
 
 - **变更**：`SENT_BUY_MIN` 35 → **40**；`RULE_PROFILE` `full_net` → `train_net`；其余参数一律不动。

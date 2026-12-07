@@ -101,11 +101,46 @@ def _rr_buckets(trades: list) -> dict:
     return out
 
 
-def main(*, candidate_study=None) -> int:
+def market_window(calendar, start, end, mode):
+    """Return feature dates, first evaluation index, and first eligible close."""
+    from bisect import bisect_left
+    from config import v7 as V7
+    dates = sorted(d for d in calendar if d <= end)
+    first = bisect_left(dates, start)
+    if first == len(dates):
+        raise ValueError(f"{start} 至 {end} 无交易日行情")
+    if mode == "legacy":
+        return dates[first:], 0, 30
+    offset = max(0, first - (V7.START_TDAYS - 1))
+    first -= offset
+    return dates[offset:], first, max(first, V7.LOOKBACK_TDAYS + 1)
+
+
+def verified_prehistory(directory, market_path, industry_path):
+    """Verify that the warmup prices use the reference files' adjustment anchors."""
+    from hashlib import file_digest
+    folder = Path(directory)
+    manifest = json.loads((folder / "manifest.json").read_bytes())
+    paths = {market_path: manifest["base_sha256"]["market"],
+             industry_path: manifest["base_sha256"]["industry_etf"]}
+    for file in ("market.pkl", "index.pkl", "industry_etf.pkl", "concept.pkl"):
+        paths[folder / file] = manifest["files"][file]
+    for path, expected in paths.items():
+        with path.open("rb") as stream:
+            if file_digest(stream, "sha256").hexdigest() != expected:
+                raise ValueError(f"预热数据指纹与清单不符 {path}")
+    return manifest
+
+
+def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel_writer=None,
+         holding_rules=None) -> int:
     from config import v7 as V7  # 参数单一事实源：默认值与线上完全一致
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default=V7.HISTORY_START)
+    ap.add_argument("--warmup-mode", choices=("live", "legacy"), default="legacy",
+                    help="legacy=历史30日预热（现行基准可复现）；live=要求与日常选股相同的252日预热，需配 --prehistory-dir 才能评价区间首年")
+    ap.add_argument("--prehistory-dir", default="", help="已冻结的前置行情和复权锚清单，仅用于回看指标")
     # ★ 2026-12-06 审计（A7）：`--end` 原默认写死 20261127（早于数据末端），
     #   裸跑会得到「用旧截止日跑出来的曲线」而不自知。现默认 = 缓存最后一天，
     #   并在 stderr 显式打印实际区间；要复现历史请显式传 --end。
@@ -191,7 +226,11 @@ def main(*, candidate_study=None) -> int:
                     help="要求所属概念中多头排列个数 ≥ N（0=不设，等价现行 _bull_n>=1）")
     from research.rebuild.v7_sector_panel import SectorPanel, SOURCES
     ap.add_argument("--industry-etf-cache", help="独立行业ETF行情缓存，用于固定行业映射的复权对照")
-    ap.add_argument("--sector-source", default="etf", choices=("etf", "equal", "concept", *SOURCES),
+    ap.add_argument("--fine-proxies", choices=("observed","static"), default="observed",
+                    help="fine-pit/fine-static: 按最早可证明的代理映射，或用期末映射作敏感性对照")
+    ap.add_argument("--concept-members", choices=("legacy","observed"), default="legacy",
+                    help="observed 仅使用已采集的 V7 概念成分；首次观测前保留未知")
+    ap.add_argument("--sector-source", default="etf", choices=("etf", "equal", "concept", "fine-pit", "fine-static", *SOURCES),
                     help="现行 etf；研究对照 equal / concept / sw1-pit / sw1-static / sw2-pit / sw2-etf-pit / theme-etf")
     ap.add_argument("--rank", default=V7.RANK,
                     choices=("gain", "conc", "sector", "resonance", "volume", "share",
@@ -364,8 +403,22 @@ def main(*, candidate_study=None) -> int:
               file=sys.stderr)
     ST_PIT = int(a.st_pit)
     cache_path = Path(a.cache) if a.cache else CACHE
+    industry_etf_path = Path(a.industry_etf_cache) if a.industry_etf_cache else ROOT / "data/etf/industry_etf.pkl"
     out_path = Path(a.out) if a.out else OUT
     mkt = {str(k): v for k, v in pickle.loads(cache_path.read_bytes()).items()}
+    prehistory = None
+    if a.prehistory_dir:
+        if a.warmup_mode != "live" or a.concept_src != "narrow":
+            raise ValueError("前置数据包只支持 live 预热及 narrow 概念目录")
+        prefix_dir = Path(a.prehistory_dir)
+        prehistory = verified_prehistory(prefix_dir, cache_path, industry_etf_path)
+        with (prefix_dir / "market.pkl").open("rb") as fp:
+            prefix = pickle.load(fp)
+        if (not prefix or max(prefix) >= min(mkt) or a.start <= max(prefix)
+                or len(prefix) != prehistory["market_sessions"]):
+            raise ValueError("前置行情与交易区间重叠或日数不符")
+        mkt.update(prefix)
+        del prefix
     ind = pickle.loads(IND.read_bytes())
 
     # 2026-12-06 PIT 敏感性：行业归属随机置换（保板块规模，破对应关系）
@@ -381,7 +434,7 @@ def main(*, candidate_study=None) -> int:
         a.end = max(mkt)
         print(f"[backtest] --end 未指定 ⇒ 使用缓存最后一天 {a.end}"
               f"（要复现历史请显式传 --end）", file=sys.stderr)
-    days = [d for d in sorted(mkt) if a.start <= d <= a.end]
+    days, evaluation_i, first_signal_i = market_window(mkt, a.start, a.end, a.warmup_mode)
     master = load_master(days[-1])
     price_bounds = DailyPriceBounds(min(a.start, V7.HISTORY_START), days[-1])
     codes = sorted({c for d in days for c in (mkt.get(d) or {})})
@@ -410,7 +463,8 @@ def main(*, candidate_study=None) -> int:
     for i, d in enumerate(days):
         for c, q in (mkt.get(d) or {}).items():
             j = ci[c]
-            O[i, j] = float(q.get("open") or np.nan); C[i, j] = float(q.get("close") or np.nan)
+            O[i, j] = float(q.get("open") or np.nan)
+            C[i, j] = quote_price(q)
             A[i, j] = float(q.get("amount") or np.nan) * 1000.0
             P[i, j] = q.get("pct_chg")
             H[i, j] = float(q.get("high") or np.nan); L[i, j] = float(q.get("low") or np.nan)
@@ -523,7 +577,8 @@ def main(*, candidate_study=None) -> int:
     # 概念层：同花顺概念指数（60 个）+ 成员表
     if a.concept_src == "narrow":
         ths_mem = pickle.loads((ROOT / "data" / "backtest" / "cache" / "ths_narrow_739.pkl").read_bytes())
-        ths_day = pickle.loads((ROOT / "data" / "ths" / "concept_daily.pkl").read_bytes())
+        concept_file = prefix_dir / "concept.pkl" if prehistory else ROOT / "data/ths/concept_daily.pkl"
+        ths_day = pickle.loads(concept_file.read_bytes())
     else:
         _poolp = ROOT / "data" / "backtest" / "cache" / f"ths_pool_{a.concept_src.replace('pool_', '')}.pkl"
         _blob = pickle.loads(_poolp.read_bytes())
@@ -562,7 +617,12 @@ def main(*, candidate_study=None) -> int:
     # ★ 概念池筛选（作用于 concept_bull 与 code_concepts）
     _pool = a.concept_pool
     _keep = set(concept_bull)
-    if _pool == "ge30":
+    if a.concept_members == "observed":
+        if (_pool != "ge50" or a.concept_src != "narrow" or a.concept_shuffle or a.sector_source == "concept"):
+            raise ValueError("Observed membership evidence is for the V7 narrow ge50 pool")
+        # The member count is tested on each observed snapshot in the daily loop.
+        _keep = set(concept_bull)
+    elif _pool == "ge30":
         _keep = {nm for nm in concept_bull if len(ths_mem.get(nm, ())) >= 30}
     elif _pool == "ge50":
         _keep = {nm for nm in concept_bull if len(ths_mem.get(nm, ())) >= 50}
@@ -612,12 +672,20 @@ def main(*, candidate_study=None) -> int:
         for c in cs:
             code_concepts.setdefault(c, []).append(nm)
     # 板块：优先用细分行业 ETF（成交额最大的那只），无 ETF 的行业退回等权
-    industry_etf_path = Path(a.industry_etf_cache) if a.industry_etf_cache else ROOT / "data/etf/industry_etf.pkl"
     from datahub.fund_prices import load_industry_etfs
-    etf, industry_etf_meta = load_industry_etfs(industry_etf_path)
+    etf, industry_etf_meta = load_industry_etfs(prefix_dir / "industry_etf.pkl" if prehistory else industry_etf_path)
     sectors = defaultdict(list)
     sector_panel = None
-    if a.sector_source in SOURCES:
+    fine_panel = None
+    if a.sector_source in ("fine-pit","fine-static"):
+        from research.rebuild.v7_fine_panel import FinePanel
+        if a.mv_mode == "sec":
+            raise ValueError("Fine-industry comparison requires fixed stock-level size constraints")
+        sector_panel = FinePanel(a.sector_source, days, codes, etf, C, P, A,
+                                 [not V7.is_excluded_code(c,_excl) for c in codes],proxy_mode=a.fine_proxies)
+        fine_panel = sector_panel
+        sectors,etf = sector_panel.sectors,sector_panel.quotes
+    elif a.sector_source in SOURCES:
         if a.mv_mode == "sec":
             raise ValueError("研究板块对照需使用固定市值条件，以免混入现行行业的相对市值")
         sector_panel = SectorPanel(a.sector_source, days, codes, ind, etf, C,
@@ -750,6 +818,10 @@ def main(*, candidate_study=None) -> int:
         sec_vol_ratio[s] = _vr
         # 资金流：ETF 份额 5 日变化率（净申购强度）
         _sh = etf_share.get(s)
+        if fine_panel is not None:
+            _sh = etf_share.get(fine_panel.industry[s], {})
+            if not e.get("code") or _sh.get("code") != e["code"]:
+                _sh = None
         if _sh:
             sv = np.full(n_d, np.nan)
             _m3 = {dd: k for k, dd in enumerate(_sh["dates"])}
@@ -798,7 +870,8 @@ def main(*, candidate_study=None) -> int:
     #   同一条命令在不同日期跑，指数尾段可能来自不同版本的供应商数据，与「可复现」的承诺有张力。
     #   现在：只用本地快照；缺日由下面的「缺口不判跌破」分支显式统计并进 meta。
     #   要回测本地未覆盖的区间，先跑 `python scripts/fetch_sse_daily.py` 把本地补齐。
-    _icl, _iamt, _idx_info = load_sse(days, allow_tushare=False)
+    index_opts = {"path": prefix_dir / "index.pkl"} if prehistory else {}
+    _icl, _iamt, _idx_info = load_sse(days, allow_tushare=False, **index_opts)
     icl = np.array(_icl, dtype=float)
     iamt_yi = np.array(_iamt, dtype=float)      # 已是亿元（内部完成 /1e5）
     ima7 = np.full(n_d, np.nan)
@@ -914,6 +987,8 @@ def main(*, candidate_study=None) -> int:
         _R = _stack(sec_strength); _S = _stack(sec_share_chg5); _V = _stack(sec_vol_ratio)
         _B = np.array([sec_close[s] / sec_ma7[s] - 1.0 for s in _secs], dtype=float)
         def _z(mat):
+            if fine_panel is not None:
+                mat = np.where([fine_panel.active[s] for s in _secs], mat, np.nan)
             mu = np.nanmean(mat, axis=0, keepdims=True)
             sd = np.nanstd(mat, axis=0, keepdims=True)
             return (mat - mu) / (sd + 1e-9)
@@ -989,6 +1064,8 @@ def main(*, candidate_study=None) -> int:
         try:
             import pandas as _pd
             if code not in _min_cache:
+                if entry_filter is not None and len(_min_cache) >= 96:
+                    _min_cache.pop(next(iter(_min_cache)))
                 _p = Path(r"E:/quant-dragon/data/minute/by_stock") / (code.replace(".", "_") + ".parquet")
                 if not _p.exists():
                     _min_cache[code] = None
@@ -1049,6 +1126,9 @@ def main(*, candidate_study=None) -> int:
     blocked_exit_attempts = 0
     blocked_conditional_buys = 0
     _scale = PriceScale(cache_path, ROOT / "data" / "adj" / "adj_factor.pkl")
+    if exit_panel_writer is not None:
+        exit_panel_writer(days, sec_close, sec_weak, sec_ret, sec_dump, icl, ima_gate, _SENT, industry_etf_meta)
+        return 0
 
     def _settle_exits(day, field):
         nonlocal pos, eq, blocked_exit_attempts
@@ -1084,7 +1164,10 @@ def main(*, candidate_study=None) -> int:
 
     def _fill_buy(order, i):
         nonlocal _auc_missing, blocked_conditional_buys
-        if candidate_study is None and not has_entry_capacity(pos, order["sector"], a.max_pos, a.max_per_sec):
+        # At the next open, the preceding signal close is the most recent dated assignment.
+        cap_positions = ([dict(p, sector=fine_panel.sector_at(i-1, ci[p["code"]])) for p in pos]
+                         if fine_panel is not None else pos)
+        if candidate_study is None and not has_entry_capacity(cap_positions, order["sector"], a.max_pos, a.max_per_sec):
             blocked_conditional_buys += 1
             return
         code, day = order["code"], days[i]
@@ -1117,14 +1200,20 @@ def main(*, candidate_study=None) -> int:
     from engine import v7_members
     member_dates = (v7_members.available() if a.concept_src == "narrow" and a.concept_pool == "ge50"
                     and not a.concept_shuffle and a.sector_source != "concept" else [])
+    strict_members = None
+    if a.concept_members == "observed":
+        strict_members = v7_members.observed_updates(ths_day)
+        member_dates = sorted(strict_members)
+        code_concepts = defaultdict(list)
     member_day = None
-    for i in range(30, n_d):
+    for i in range(first_signal_i, n_d):
         d = days[i]
         observed = v7_members.as_of(d, member_dates)
         if observed != member_day:
             member_day = observed
             code_concepts = defaultdict(list)
-            for nm, members in v7_members.read(observed).items():
+            snapshot = strict_members[observed] if strict_members is not None else v7_members.read(observed)
+            for nm, members in snapshot.items():
                 if nm in concept_bull and len(members) >= V7.CONCEPT_POOL_MIN_MEMBERS:
                     for c in members:
                         code_concepts[c].append(nm)
@@ -1193,7 +1282,7 @@ def main(*, candidate_study=None) -> int:
             if p.get("exit_signal_date"):
                 continue
             j = ci[p["code"]]
-            s = p["sector"]
+            s = fine_panel.sector_at(i, j) if fine_panel is not None else p["sector"]
             # ★ 2026-12-06（S4）：把「个股破 MA7」与「个股放量下跌」拆成独立标志，
             #   用于单条卖点消融（`--disable-sell-rules stock_break` / `stock_dump`）。
             #   原实现是一个 `or` 表达式 ⇒ 想测单条贡献只能整段注释，属于探针式改代码。
@@ -1212,6 +1301,16 @@ def main(*, candidate_study=None) -> int:
             hits = [rule for rule, _ in regular_triggers(
                 state, vol_mult=a.dump_vol_mult, weak_days=a.sec_weak_days,
                 drop_pct=a.exit_sec_drop, ma_valid_need=a.min_ma_valid) if rule not in _DIS]
+            if exit_study is not None:
+                lag_score = _SENT.get(days[i - a.sent_lag])
+                hold = (_idx_known_i and market_ok and a.sent_hold >= 0 and lag_score is not None
+                        and lag_score > a.sent_hold)
+                decision = exit_study.decide(i, code, s, C[:, j], sec_close.get(s), hits, market_break, hold)
+                if holding_rules is not None:
+                    decision += holding_rules(C[idx_day[p["date"]]:i+1, j], p["entry"], hold)
+                if decision:
+                    p.update(exit_signal_date=d, exit_rules=decision, why=exit_study.reason(decision))
+                continue
             _bad_break = "stock_break" in hits
             _bad_dump = "stock_dump" in hits
             alt_ma_hit = alt_ma_rule in hits
@@ -1318,13 +1417,16 @@ def main(*, candidate_study=None) -> int:
             continue
         _sec_count = defaultdict(int)
         for _p in projected:
-            _sec_count[_p["sector"]] += 1
+            sector_now = fine_panel.sector_at(i, ci[_p["code"]]) if fine_panel is not None else _p["sector"]
+            _sec_count[sector_now] += 1
         # 买：找候选
         _top_secs = None
         if a.top_sector > 0:
             _ranked = []
             _src = etf_score if (a.etf_score and a.rank == "etfscore") else sec_strength
             for _s2 in sec_ret:
+                if fine_panel is not None and not fine_panel.active[_s2][i]:
+                    continue
                 _v2 = _src.get(_s2, np.full(n_d, np.nan))
                 if np.isfinite(_v2[i]):
                     _ranked.append((_v2[i], _s2))
@@ -1332,6 +1434,7 @@ def main(*, candidate_study=None) -> int:
             _top_secs = {_s2 for _, _s2 in _ranked[:a.top_sector]}
         best = None
         for s, cs in sectors.items():
+            industry_name = fine_panel.industry[s] if fine_panel is not None else s
             if _top_secs is not None and s not in _top_secs:
                 continue
             if _sec_count[s] >= a.max_per_sec:
@@ -1353,17 +1456,19 @@ def main(*, candidate_study=None) -> int:
                 elif a.run_mode == "bear" and mkt_bear[i]:
                     _is_bull = s in sec_bull and bool(sec_bull[s][i])
                     if a.bear_mode == "div":
-                        if s not in DIVETFS:
+                        if industry_name not in DIVETFS:
                             continue
                     elif a.bear_mode == "bull":
                         if not _is_bull:
                             continue
                     else:
-                        if not (_is_bull or s in DIVETFS):
+                        if not (_is_bull or industry_name in DIVETFS):
                             continue
             lo = sec_low_i[s][i]
             if sector_panel is not None:
                 cs = sector_panel.members(s, i).tolist()
+                if a.sector_source in ("fine-pit","fine-static") and len(cs) < 5:
+                    continue
             for c in cs:
                 j = ci[c]
                 if not np.isfinite(C[i, j]) or not np.isfinite(ma7[i, j]):
@@ -1675,6 +1780,11 @@ def main(*, candidate_study=None) -> int:
                     _key = rank_key("sector", sector_strength=_sv, gain_since_low=gain_since_low)
                 else:
                     _key = rank_key("gain", gain_since_low=gain_since_low)
+                if entry_filter is not None and not entry_filter(
+                        i, c, s, C[:, j], sec_close[s], above28=bool(C[i, j] > ma28[i, j]),
+                        market_bull=bool(mkt_bull[i]), sector_bull=bool(sec_bull[s][i]),
+                        bull_count=_bull_n, turnover=_tr, prior_turnover=TR20[i, j]):
+                    continue
                 if a.dump_cands:
                     _CAND_DUMP.append((d, c))
                 if candidate_study is not None:
@@ -1725,7 +1835,7 @@ def main(*, candidate_study=None) -> int:
     # ★★ 2026-12-07 审查（C1）：原实现写死 `icl[30]`，任何**短窗口**回测（--start 靠近末端，
     #   或只跑最近一个月做验证）都会 IndexError 直接崩。buy&hold 只是展示用的对照，
     #   不应因此让整次回测失败：窗口不足 31 天时改用首日。
-    _bh_i = 30 if len(icl) > 30 else 0
+    _bh_i = (30 if len(icl) > 30 else 0) if a.warmup_mode == "legacy" else evaluation_i
     _bh0 = icl[_bh_i] if len(icl) and np.isfinite(icl[_bh_i]) and icl[_bh_i] > 0 else np.nan
     bh = float(icl[-1] / _bh0 - 1) if (len(icl) and np.isfinite(icl[-1]) and np.isfinite(_bh0)) else float("nan")
     # ★ 2026-12-05：结果自描述。此前 33 个 v7_*.json 里**没有成本、没有成交口径、没有 git sha**，
@@ -1742,6 +1852,12 @@ def main(*, candidate_study=None) -> int:
         "kernel": "research/rebuild/topdown_v9.py",
         "cache": str(cache_path), "cache_mtime": _cm,
         "start": a.start, "end": a.end,
+        **({"prehistory": prehistory} if prehistory else {}),
+        "warmup": {"mode": a.warmup_mode, "feature_start": days[0],
+                   "evaluation_start": days[evaluation_i],
+                   "prior_sessions": evaluation_i,
+                   "first_eligible_signal": days[first_signal_i] if first_signal_i < n_d else None,
+                   "cash_only_warmup_sessions": min(first_signal_i, n_d) - evaluation_i},
         "cost": COST, "exit_at_next_open": int(a.exit_at_next_open),
         "price_bounds": {"source": "当日原始官方上下限，Tushare stk_limit 或日线内嵌字段",
                          "matched_quotes": price_bounds.official, "missing": sorted(price_bounds.missing),
@@ -1759,6 +1875,12 @@ def main(*, candidate_study=None) -> int:
         "industry_etf": industry_etf_meta,
         "params": {k: v for k, v in vars(a).items() if k not in ("cache", "out", "industry_etf_cache")},
         **({"sector_coverage": sector_panel.coverage} if sector_panel is not None else {}),
+        **({"concept_coverage": {"source": "dated observations", "catalog_count": len(ths_day),
+            "earliest_evidence": next((d for d in member_dates if d <= a.end), None),
+            "known_at_end": len(strict_members.get(v7_members.as_of(a.end, member_dates), {})),
+            "eligible_ge50_at_end": sum(len(cs) >= V7.CONCEPT_POOL_MIN_MEMBERS for cs in
+                                      strict_members.get(v7_members.as_of(a.end, member_dates), {}).values())}}
+           if strict_members is not None else {}),
         # ★ 2026-12-06（P0-3）：指数数据来源必须可审计（本地 pkl 的 mtime + 是否有缺口回补）。
         "index_source": _idx_info,
         # ★ 2026-12-06 审计（D3）：缺口日与「卖出退回收盘」都必须可审计，
@@ -1799,10 +1921,12 @@ def main(*, candidate_study=None) -> int:
         _eq_net *= 1 + _t["weight"] * ((1 + float(_t["ret"])) * (1 - _cost_all_in) - 1)
     try:
         _yrs = max((_dt.datetime.strptime(days[-1], "%Y%m%d")
-                    - _dt.datetime.strptime(days[0], "%Y%m%d")).days / 365.25, 1e-9)
+                    - _dt.datetime.strptime(days[evaluation_i], "%Y%m%d")).days / 365.25, 1e-9)
     except Exception:  # noqa: BLE001
         _yrs = float("nan")
     _gross_eq = eq
+    if exit_study is not None:
+        _meta["research_exit_profile"] = dict(slug=exit_study.slug, **exit_study.profile)
     res = {"meta": _meta,
            "universe": {"exclude_prefix": list(_excl),
                         "st_pit": ST_PIT,

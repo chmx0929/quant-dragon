@@ -255,10 +255,12 @@ def ensure_aux_data(target: str, log, allow_stale: bool) -> dict:
 
 def run_pick(cache: Path, types: str, date: str, log,
              timeout: int = 600, funnel_out: Path | None = None,
-             pick_out: Path | None = None) -> tuple[int, dict | None, str]:
+             pick_out: Path | None = None, include_shadow: bool = False) -> tuple[int, dict | None, str]:
     cmd = [PY, str(ROOT / "scripts" / "pick_v7.py"), "--types", types, "--cache", str(cache)]
     if date:
         cmd += ["--date", date, "--end", date]
+    if include_shadow:
+        cmd.append("--include-shadow")
     # ★ 漏斗是诊断开关，**不参与选股判定**（带/不带输出 JSON 逐字节相同，selftest 有锁）。
     #   定时任务固定带上，保证「无论有没有选出票，当天都有漏斗可看」。
     if funnel_out is not None:
@@ -924,15 +926,37 @@ def cmd_run(args) -> int:
             _fn_p = LIVE / "v7/replay" / _fn_p.name
         if not args.date and not args.no_refresh and target == run_date:
             from engine import v7_members
+            from datahub import v7_pit
+            try:
+                fine = v7_pit.fetch_fine(_pro(), target)
+                log(f"[行业成员] {fine.name}")
+            except Exception as exc:
+                log(f"[行业成员] {target} 归档失败：{type(exc).__name__}: {exc}")
+            try:
+                proxy = v7_pit.capture_proxies()
+                log(f"[行业ETF映射] {proxy.name}")
+            except Exception as exc:
+                log(f"[行业ETF映射] 归档失败：{type(exc).__name__}: {exc}")
             try:
                 observed_file = v7_members.capture_today()
                 log(f"[概念成员] {observed_file.name}")
             except Exception as exc:
                 log(f"[概念成员] 本日获取失败，采用此前最近的已知成分：{type(exc).__name__}")
         code, rec, err = run_pick(cache, args.types, target, log, funnel_out=_fn_p,
-                                  pick_out=_fn_p.with_name(f"candidates_{target}.json") if historical else None)
+                                  pick_out=_fn_p.with_name(f"candidates_{target}.json") if historical else None,
+                                  include_shadow=not historical)
         if code != 0 or rec is None:
             raise RuntimeError(f"pick_v7 失败 rc={code} {err[-300:]}")
+        shadow_plan = rec.pop("_shadow_signals", None)
+        shadow_failed = False
+        if not historical:
+            try:
+                from scripts.v7_shadow_daily import observe
+                observe(target, mkt, cache, shadow_plan, directory=LIVE / "v7_shadow")
+                log(f"[影子账户] {target} 两组纸面观察已归档")
+            except Exception as e:
+                shadow_failed = True
+                log(f"[影子账户] {target} 未完成：{type(e).__name__}: {e}")
         log(f"[pick] 基准日 {rec['date']} 市场 {rec['market']} 候选 {rec['n_candidates']} 只")
         funnel = _load_funnel(_fn_p, log)
         if funnel:
@@ -951,6 +975,9 @@ def cmd_run(args) -> int:
             exit_res = run_exit_check(cache, rec["date"], log,
                                       persist=recon_res.get("status") in ("consistent", "empty"))
         ctx["concept_member_observed"] = rec.get("concept_member_observed")
+        ctx["concept_membership"] = rec.get("concept_membership")
+        ctx["industry_membership"] = rec.get("industry_membership")
+        ctx["etf_mapping_as_of"] = (rec.get("industry_etf") or {}).get("mapping_as_of")
         ctx["entry_plan"] = entry_plan(rec, exit_res, recon_res)
         ctx["exit_decision"] = exit_res
         ctx["reconcile_status"] = recon_res.get("status")
@@ -981,7 +1008,7 @@ def cmd_run(args) -> int:
         #   现在：6 只留给 `mismatch`（推导≠文件）与 `failed`（对账本身崩了）；
         #   `no_ledger` 保留**推送里的 ⚠ 横幅**（见 build_push），退出码 0，但 run 日志里照记 status。
         _recon_bad = (recon_res or {}).get("status") in ("mismatch", "failed")
-        _rc = 6 if _recon_bad else 0
+        _rc = 6 if _recon_bad else int(shadow_failed)
         rec_log = {"date": rec["date"], "run_date": run_date, "exit_code": _rc,
                    "historical_replay": historical,
                    "n_candidates": rec.get("n_candidates"), "n_recommend": meta["n_recommend"],

@@ -1,0 +1,11 @@
+{
+  "snapshot_end": "20261204",
+  "train_end": "20241231",
+  "validation_end": "20251231",
+  "baseline": "train_net",
+  "primary": "Cross all registered entry-factor levels and both independent MA filters with every registered exit. Use the frozen breakout candidate tape. Separately test unions of alternative official buy signals at production gates.",
+  "selection": "Within each grid, require at least two thirds of the baseline closes, and match or exceed baseline net return and net win rate in both the training period and 2025. Maximize the smaller annualized relative log wealth gain across these two periods, then the smaller win-rate advantage. Break economic ties by the stable enumeration order. Always include the baseline. Evaluate the resulting profile on 2026 without reselection.",
+  "descriptive": "For full-period maxima and Pareto front require at least 91 closes. Also return the unrestricted maximum return and maximum win rate with at least one close.",
+  "execution": "One position, original ranked first choice only, at the next eligible open for sells and next open or skip for buys. Include open holdings at segment ends, charge the frozen round trip fee. Type A trades in the alternative-family grid use the historical kernel half allocation. Unallocated capital earns zero.",
+  "limits": "All periods have already been inspected in prior repository research. Final year is a chronological check only. Results do not change production."
+}

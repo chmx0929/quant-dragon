@@ -1,0 +1,10 @@
+{
+  "baseline_profile": "train_net",
+  "baseline_archive": "reports/v7_frontier/exhaustive_direct/train_net.json",
+  "train_end": "20241231",
+  "validation_end": "20251231",
+  "test_end": "20261204",
+  "selection": "Among rules at least matching the baseline net marked return and closed net win rate in each of train and 2025, with at least two thirds of the baseline closes in each, maximize the smaller of their annualized relative log-wealth gains. Break ties on the smaller win-rate advantage, then the rule identifiers. Include the baseline as a fallback.",
+  "test": "Keep the resulting choice fixed. Compare its 2026 return and win rate to the baseline, and separately inspect maximum daily net drawdown. Report full-period maxima as descriptive only.",
+  "stress": "Raise round-trip cost by 0.20 percentage points, drop the five and ten best closed trades, and resample paired daily observations in circular 20-session blocks on 2026."
+}

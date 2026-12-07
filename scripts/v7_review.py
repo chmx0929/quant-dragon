@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import pickle
 import statistics
 import subprocess
 import sys
@@ -44,7 +45,7 @@ def run_backtest(end: str, cache: Path, log) -> dict:
     from config import v7 as V7
     a = V7.as_backtest_args()
     cmd = [PY, str(ROOT / "research" / "rebuild" / "topdown_v9.py"),
-           "--start", V7.HISTORY_START, "--end", end,
+           "--start", V7.HISTORY_START, "--end", end, "--warmup-mode", "live",
            "--types", a["types"],
            "--pct-b", str(a["pct_b"]), "--pct-max", str(a["pct_max"]),
            "--vol-b", str(a["vol_b"]),
@@ -138,7 +139,6 @@ def main() -> int:
             return 3
         res = json.loads(DATA_OUT.read_text(encoding="utf-8"))
     else:
-        import pickle
         end = a.end or max(str(k) for k in pickle.loads(cache.read_bytes()))
         res = run_backtest(end, cache, log)
 
@@ -157,6 +157,8 @@ def main() -> int:
     fl = round(statistics.fmean(floats), 2) if floats else None
 
     from config.fees import report_roundtrip_pct
+    from engine.v7_index import SSE_PKL
+    from scripts.v7_annual_benchmark import benchmark_returns
     from scripts.v7_nav import _load_mkt, build_nav
     meta = res.get("meta") or {}
     cost = report_roundtrip_pct(res)
@@ -167,13 +169,19 @@ def main() -> int:
              "> 最近五个信号日的候选数来自当时的纸面信号台账。", "",
              f"回测区间 {meta.get('start') or '20220104'} ~ {res.get('last_date')}｜已平仓 {len(closed)} 笔｜"
              f"已平仓累计 {res.get('cum')}%（毛） / {(str(round(float(res['net_cum']), 2)) + '%（净）') if res.get('net_cum') is not None else '—'}｜"
-             f"已平仓毛回撤 {res.get('mdd')}%｜同期上证 {res.get('buy_hold')}%"]
+             f"已平仓毛回撤 {res.get('mdd')}%"]
     if "open_positions" in res and meta.get("cache") and cost is not None:
         nav = build_nav(trades, _load_mkt(ROOT / meta["cache"]), open_positions=res["open_positions"],
                         cost_pct=cost, start=meta.get("start"), end=meta.get("end"))
         if "error" not in nav:
             lines += ["", f"计入期末 {len(open_pos)} 笔持仓收盘估值，"
                        f"累计净收益 {nav['net_cum_pct']:+.2f}%，日频净值最大回撤 {nav['mdd_net_nav_pct']:.2f}%。"]
+            try:
+                with SSE_PKL.open("rb") as stream:
+                    _, index_return, _ = benchmark_returns(nav["days"], pickle.load(stream))
+                lines.append(f"同期上证价格指数（首日至末日收盘）{index_return:+.2f}%。")
+            except (OSError, ValueError, EOFError, pickle.UnpicklingError) as exc:
+                lines.append(f"同期上证价格指数暂缺（{exc}）。")
     lines += ["", f"## 最近 {a.n} 笔回测平仓交易（毛收益）", ""]
     if s.get("n", 0) == 0:
         lines += ["暂无已结算交易。", ""]

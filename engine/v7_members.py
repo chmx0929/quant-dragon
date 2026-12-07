@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import pickle
 import tempfile
+from zoneinfo import ZoneInfo
 from filelock import FileLock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +26,73 @@ def as_of(day, dates):
 def read(observed, directory=ARCHIVE):
     blob = json.loads((directory / (observed + ".json")).read_text(encoding="utf8"))
     return blob["members"]
+
+
+def observed_updates(catalog, directory=ARCHIVE, legacy=None):
+    """Only actual vendor membership observations, dated by retrieval rather than requested session."""
+    legacy = directory.parent if legacy is None else legacy
+    code_names = {v["code"]:k for k,v in catalog.items()}
+    events = []
+    for path in legacy.glob("ths_????????.json"):
+        data = json.loads(path.read_bytes())
+        obs = data.get("generated_at")
+        if not obs:
+            continue
+        updates = {code_names[v["code"]]:v["members"] for v in data["themes"].values()
+                   if v.get("code") in code_names and v.get("members")}
+        if updates:
+            events.append((obs, updates))
+    recovered = directory.with_name(directory.name+"_verified")
+    for path in [*recovered.glob("????????.json"), *directory.glob("????????.json")]:
+        data = json.loads(path.read_bytes())
+        # static_members and archive:... are fallback labels. Each earlier genuine
+        # observation is already carried forward with its own date in this series.
+        updates = {code_names[code]:data["members"][k] for k,code in data["concept_codes"].items()
+                   if code in code_names and data["sources"].get(k) == "ths_member"}
+        events.append((data["observed_at"],updates))
+    zone = ZoneInfo("Asia/Shanghai")
+    result = {}
+    current = {}
+    def when(raw):
+        dt = datetime.fromisoformat(raw)
+        return dt.astimezone(zone) if dt.tzinfo else dt.replace(tzinfo=zone)
+    for stamp, updates in sorted(events, key=lambda pair: when(pair[0])):
+        for name, members in updates.items():
+            codes = [m["code"] if isinstance(m,dict) else m for m in members]
+            if any(not isinstance(code,str) or not code for code in codes):
+                raise ValueError(f"Invalid security code in {name} observed at {stamp}")
+            current[name] = sorted(set(codes))
+        result[when(stamp).strftime("%Y%m%d")] = dict(current)
+    return result
+
+
+def recover_dated_archives(catalog, directory=ARCHIVE, root=ROOT):
+    """Import dated vendor caches with a contemporaneous creation timestamp and matching index codes."""
+    from datahub.v7_pit import freeze
+    import hashlib
+    directory = directory.with_name(directory.name+"_verified")
+    by_code = {v["code"]:name for name,v in catalog.items()}
+    imports = []
+    for p in (root/"data/theme_map").glob("ths_members_????????.pkl"):
+        date = p.stem.removeprefix("ths_members_")
+        witness = p.with_name("market_theme_heat_"+date+".json")
+        if witness.exists():
+            meta = json.loads(witness.read_bytes())
+            if meta.get("date") == date and meta["generated_at"][:10].replace("-","") == date:
+                imports.append((p,meta["generated_at"],{k:v["members"] for k,v in pickle.loads(p.read_bytes()).items()}))
+    p = root/"data/plugin/quantbox_ths_members_cache.json"
+    if p.exists():
+        data = json.loads(p.read_bytes())
+        imports.append((p,data["fetched_at"],data["boards"]))
+    out = []
+    for file,stamp,boards in imports:
+        codes = {by_code[code]:code for code,members in boards.items() if code in by_code and members}
+        if codes:
+            date = datetime.fromisoformat(stamp).strftime("%Y%m%d")
+            out.append(freeze(directory/(date+".json"),dict(observed_at=stamp,source=str(file),
+                    source_sha256=hashlib.sha256(file.read_bytes()).hexdigest(),concept_codes=codes,
+                    sources={n:"ths_member" for n in codes},members={n:boards[c] for n,c in codes.items()})))
+    return out
 
 
 def capture(pro, catalog, now, directory=ARCHIVE, *, fallback=None):
@@ -73,7 +141,7 @@ def capture_today():
     with (ROOT / "data/backtest/cache/ths_narrow_739.pkl").open("rb") as f:
         members = pickle.load(f)
     catalog = {n: series for n, series in catalog.items() if len(members.get(n, ())) >= CONCEPT_POOL_MIN_MEMBERS}
-    return capture(get_pro(), catalog, datetime.now().astimezone(), fallback=members)
+    return capture(get_pro(), catalog, datetime.now(ZoneInfo("Asia/Shanghai")), fallback=members)
 
 
 if __name__ == "__main__":

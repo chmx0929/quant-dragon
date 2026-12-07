@@ -1,59 +1,76 @@
-# -*- coding: utf-8 -*-
-import json, pickle
-from pathlib import Path
-ROOT = Path(r"E:/quant-dragon")
-base = json.loads((ROOT/"reports/v7_base_latest.json").read_text(encoding="utf-8"))
-nav = json.loads((ROOT/"reports/v7_nav.json").read_text(encoding="utf-8"))
-sse = pickle.loads((ROOT/"data/index/sse_daily.pkl").read_bytes())
-days = sorted(d for d in sse if "close" in (sse[d] or {}))
-close = {d: float(sse[d]["close"]) for d in days}
-print("sse range:", days[0], days[-1], close[days[0]], close[days[-1]])
-# 年末收盘（每年最后一个交易日）
-years = sorted({d[:4] for d in days})
-year_end = {}
-for y in years:
-    ds = [d for d in days if d[:4] == y]
-    if ds: year_end[y] = (ds[-1], close[ds[-1]])
-print("year_end:", year_end)
-# 年度收益：以上一年最后交易日收盘为基准
-bench = {}
-for idx, y in enumerate(years):
-    if idx == 0: continue
-    prev_d, prev_c = year_end[years[idx-1]]
-    last_d, last_c = year_end[y]
-    bench[y] = (last_c/prev_c - 1)*100
-print("bench:", {k: round(v,2) for k,v in bench.items()})
-# 策略年度：扣费盯市净收益
-net_by_year = nav["net_by_year_pct"]
-print("nav net_by_year:", net_by_year)
-# 交易分年（按退出年份），毛/净胜率
-COST = 0.36908
+"""按策略净值的交易区间计算上证价格指数收益、策略净收益与算术超额。"""
+from __future__ import annotations
+
 from collections import defaultdict
-stats = defaultdict(lambda: {"n":0,"win_g":0,"win_n":0,"sum":0.0})
-for t in base["trades"]:
-    y = str(t.get("x") or t.get("exit"))[:4]
-    ret = float(t["ret"])
-    net = ((1+ret/100)*(1-COST/100)-1)*100
-    s = stats[y]
-    s["n"] += 1; s["win_g"] += ret > 0; s["win_n"] += net > 0; s["sum"] += ret
-rows = []
-for y in sorted(bench):
-    s = stats.get(y, {"n":0,"win_g":0,"win_n":0,"sum":0.0})
-    bn = bench[y]
-    st = net_by_year.get(y)
-    rows.append({"year": y, "n": s["n"],
-                 "win_gross_pct": round(s["win_g"]/s["n"]*100,1) if s["n"] else None,
-                 "win_net_pct": round(s["win_n"]/s["n"]*100,1) if s["n"] else None,
-                 "strat_net_pct": round(st,2) if st is not None else None,
-                 "bench_pct": round(bn,2),
-                 "excess_pp": round(st-bn,2) if st is not None else None})
-print(json.dumps(rows, ensure_ascii=False, indent=1))
-# 全期
-total_bench = (close[days[-1]]/close[days[0]]-1)*100
-print("bench total", round(total_bench,2), "| strat nav net", nav["net_cum_pct"], "| excess pp", round(nav["net_cum_pct"]-total_bench,2))
-# 已平仓毛累计与全期基准
-print("closed gross cum", base["cum"], "| closed net", base["net_cum"])
-json.dump({"rows": rows, "bench_total_pct": round(total_bench,2),
-           "strat_nav_net_pct": nav["net_cum_pct"], "cost_pct": COST,
-           "bench_year_end": {k: v[0] for k,v in year_end.items()}},
-          open(ROOT/"reports/v7_annual_vs_sse.json","w",encoding="utf-8"), ensure_ascii=False, indent=1)
+import json
+from math import isfinite
+from pathlib import Path
+import pickle
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from config.fees import report_roundtrip_pct  # noqa: E402
+
+
+def benchmark_returns(days, sse):
+    """首段从区间首日收盘起算，以后各年承接上一年末收盘。"""
+    if not days or days != sorted(set(days)):
+        raise ValueError("策略交易日必须有序且唯一")
+    first = days[0]
+    year_end = {day[:4]: day for day in days}
+
+    def close(day):
+        value = (sse.get(day) or {}).get("close")
+        if value is None or not isfinite(value) or value <= 0:
+            raise ValueError(f"{day} 缺少有效上证收盘，无法作同期对照")
+        return float(value)
+
+    initial = previous = close(first)
+    by_year = {}
+    for year, end in year_end.items():
+        last = close(end)
+        by_year[year] = (last / previous - 1) * 100
+        previous = last
+    return by_year, (previous / initial - 1) * 100, year_end
+
+
+def make_report(base, nav, sse):
+    days = nav["days"]
+    if base["last_date"] != days[-1] or base["meta"]["start"] > days[0]:
+        raise ValueError("基准与日净值区间不一致")
+    by_year, total, year_end = benchmark_returns(days, sse)
+    cost = report_roundtrip_pct(base)
+    if cost is None:
+        raise ValueError("基准缺少往返成交成本")
+    stats = defaultdict(list)
+    for trade in base["trades"]:
+        stats[trade["x"][:4]].append(trade["exit_px"] / trade["entry_px"])
+    rows = []
+    for year, bench in by_year.items():
+        factors = stats[year]
+        n = len(factors)
+        net = nav["net_by_year_pct"][year]
+        rows.append({"year": year, "n": n,
+                     "win_gross_pct": round(100 * sum(f > 1 for f in factors) / n, 1) if n else None,
+                     "win_net_pct": round(100 * sum(f * (1 - cost/100) > 1 for f in factors) / n, 1) if n else None,
+                     "strat_net_pct": net, "bench_pct": round(bench, 2), "excess_pp": round(net - bench, 2)})
+    return {"start": days[0], "end": days[-1], "rows": rows, "bench_total_pct": round(total, 2),
+            "strat_nav_net_pct": nav["net_cum_pct"], "excess_pp": round(nav["net_cum_pct"] - total, 2),
+            "cost_pct": cost, "bench_year_end": year_end}
+
+
+def main():
+    reports = ROOT / "reports"
+    base = json.loads((reports / "v7_base_latest.json").read_text(encoding="utf-8"))
+    nav = json.loads((reports / "v7_nav.json").read_text(encoding="utf-8"))
+    with (ROOT / "data/index/sse_daily.pkl").open("rb") as stream:
+        report = make_report(base, nav, pickle.load(stream))
+    payload = json.dumps(report, ensure_ascii=False, indent=1)
+    (reports / "v7_annual_vs_sse.json").write_text(payload, encoding="utf-8")
+    print(payload)
+
+
+if __name__ == "__main__":
+    main()

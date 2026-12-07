@@ -5723,7 +5723,7 @@ def _v7_exit_checks() -> None:
         "缺口日内核会抑制卖出、实盘照卖 ⇒ 两侧相反")
     #   D2：回测禁止运行时联网补指数 ⇒ 同一条命令任何时候跑都同一份数据。
     chk("★v7卖点 D2 回测取上证指数禁止联网（load_sse(..., allow_tushare=False)）",
-        "load_sse(days, allow_tushare=False)" in bt_src,
+        "load_sse(days, allow_tushare=False" in bt_src,
         "回测仍可能在运行时联网补指数缺口 ⇒ 不可复现")
     #   D3：缺口日「不判跌破」（fail-open）+ 显式计数；与 exit_v7 的 market_ok=None 同口径。
     chk("★v7卖点 D3 指数缺口日不判「大盘跌破」（回测与实盘同口径，且进 meta.index_missing）",
@@ -6676,10 +6676,10 @@ def _v7_audit_fix_checks() -> None:
     chk("★v7落地 飞书口径从 config 取情绪值（不得再写死 35）",
         "SENT_BUY_MIN=35" not in _src("engine/v7_feishu_rows.py")
         and "V.SENT_BUY_MIN" in _src("engine/v7_feishu_rows.py"))
-    _base = ROOT / "reports" / "v7_base_latest.json"
+    _base = ROOT / "reports/v7_frontier/exhaustive_direct/train_net.json"
     if _base.exists():
         _bj = json.loads(_base.read_text(encoding="utf-8"))
-        chk("★v7落地 基准产物与现行档案一致（136 笔 / 参数同源）",
+        chk("★v7落地 冻结的12-04基准有136笔（早期预热口径）",
             _bj.get("n") == 136 and len(_bj.get("trades") or []) == 136
             and _bj.get("meta", {}).get("params", {}).get("sent_min") == _V.SENT_BUY_MIN,
             f"n={_bj.get('n')} sent={_bj.get('meta', {}).get('params', {}).get('sent_min')}")

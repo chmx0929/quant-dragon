@@ -6,6 +6,12 @@
 |---|---|
 | [../README.md](../README.md) | 唯一对外说明：数据口径、四层买卖点表、基准、参数验证、已知局限 |
 | [STATUS.md](STATUS.md) | 当前状态速查（基准/方案/数据/调度/风险） |
+| [V7_RETURN_CHAMPION_DECISION_20261207.md](V7_RETURN_CHAMPION_DECISION_20261207.md) | 全期收益冠军 P01 的四指标、历史成员、真实竞价核验与上线决定 |
+| [FACTORIAL_BUY_SELL_20261207.md](FACTORIAL_BUY_SELL_20261207.md) | 买点与卖点联合网格、49,746,960,000 个参数组合及样本选择方法 |
+| [FACTORIAL_PROJECT_REVIEW_20261207.md](FACTORIAL_PROJECT_REVIEW_20261207.md) | 现有买卖点研究与代码路径的总览审查 |
+| [V7_PIT_MEMBERSHIP_20261207.md](V7_PIT_MEMBERSHIP_20261207.md) | 细行业/行业ETF代理/概念成员的历史 PIT 证据 |
+| [V7_FIXED_ENTRY_RISK_20261207.md](V7_FIXED_ENTRY_RISK_20261207.md) | 固定买点后的卖点与持仓风控网格 |
+| [V7_AUCTION_EXECUTION_SELECTION_20261207.md](V7_AUCTION_EXECUTION_SELECTION_20261207.md) | 真实集合竞价容量与成交可行性检验 |
 | [V7_STRATEGY.md](V7_STRATEGY.md) | 规则 + 参数证据 + 已否决方向 + 空仓资金 + 已知局限 |
 | [V7_SECTOR_COMPARISON_20261206.md](V7_SECTOR_COMPARISON_20261206.md) | 历史 131 笔基准的六组行业分类、成分时点及 ETF 代理对照 |
 | [V7_PARAMETER_FRONTIER_20261206.md](V7_PARAMETER_FRONTIER_20261206.md) | 66,825 组参数的五年全样本比较及现行配置，另含首轮 1,331 组的训练与跨年检验 |
@@ -18,6 +24,7 @@
 | [BACKTEST_DETAIL.md](BACKTEST_DETAIL.md) | 逐笔回测明细（脚本生成） |
 | [DATA_MANIFEST.md](DATA_MANIFEST.md) | 数据资产清单（脚本生成） |
 | [PARAM_OPT_20261206.md](PARAM_OPT_20261206.md) | 参数寻优记录（历史文档：早期口径，判定纪律仍有效） |
+| [V7_MA_ABLATION_20261207.md](V7_MA_ABLATION_20261207.md) | 个股和板块均线排列、原有买卖点删减、单仓联合回放与按年验证 |
 | [AUDIT_BUYSELL_20261206.md](AUDIT_BUYSELL_20261206.md) | 买卖点专项审计（历史文档：早期口径，问题清单仍有效） |
 | [STRATEGY_AUDIT_20261206.md](STRATEGY_AUDIT_20261206.md) | 全项目审计（历史文档：P0-1 账本泄漏等） |
 | [CHANGELOG.md](CHANGELOG.md) | 全部变更与实验流水（按编号及基准代次） |

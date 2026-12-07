@@ -822,7 +822,7 @@ def as_command(cache: str, out: str, end: str) -> str:
     a = as_backtest_args()
     return (
         f"E:/anaconda3/python.exe research/rebuild/topdown_v9.py "
-        f"--start {HISTORY_START} --end {end} "
+        f"--start {HISTORY_START} --end {end} --warmup-mode legacy "
         f"--types {a['types']} --pct-b {a['pct_b']} --pct-max {a['pct_max']} "
         f"--vol-b {a['vol_b']} --entry-ma28 {a['entry_ma28']} "
         f"--align-mode {a['align_mode']} --concept-mode {a['concept_mode']} "

@@ -43,7 +43,7 @@ import os
 
 from filelock import FileLock
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -86,6 +86,31 @@ def _sync_position(positions: list[dict], affected_code: str) -> None:
     write_json_atomic(POS, data)
 
 
+def broker_times(args):
+    """Optional observed broker events. The append timestamp remains a separate field."""
+    local = timezone(timedelta(hours=8))
+    result = {}
+    for key in ("submitted_at", "filled_at", "funds_available_at"):
+        raw = getattr(args, key, None)
+        if not raw:
+            continue
+        if "T" not in raw and " " not in raw:
+            raise ValueError(f"{key} 需提供日期及时分秒，例如 2026-12-04T09:25:01")
+        observed = datetime.fromisoformat(raw)
+        observed = observed.replace(tzinfo=local) if observed.tzinfo is None else observed.astimezone(local)
+        result[key] = observed
+    filled = result.get("filled_at")
+    if filled and filled.strftime("%Y%m%d") != args.date:
+        raise ValueError("券商成交时间与成交日期不符")
+    if result.get("submitted_at") and filled and result["submitted_at"] > filled:
+        raise ValueError("订单提交时间晚于成交时间")
+    available = result.get("funds_available_at")
+    if available and (args.side != "sell" or (filled and available < filled)
+                      or available.strftime("%Y%m%d") < args.date):
+        raise ValueError("卖款可用时间应来自卖出回报且不得早于成交")
+    return {k: v.isoformat() for k, v in result.items()}
+
+
 def cmd_add(a) -> int:
     if a.side not in ("buy", "sell") or a.shares <= 0 or not math.isfinite(a.price) or a.price <= 0:
         print("[fills] 成交方向、价格或股数无效", file=sys.stderr)
@@ -104,12 +129,21 @@ def cmd_add(a) -> int:
     fill_id = getattr(a, "fill_id", None)
     if fill_id:
         rec["fill_id"] = fill_id
+    try:
+        rec.update(broker_times(a))
+    except ValueError as exc:
+        print(f"[fills] {exc}", file=sys.stderr)
+        return 2
     FILLS.parent.mkdir(parents=True, exist_ok=True)
     with FileLock(str(FILLS) + ".lock", timeout=15):
         rows = _read(FILLS)
         duplicate = next((r for r in rows if fill_id and r.get("fill_id") == fill_id), None)
         if duplicate and any(duplicate[k] != rec[k] for k in ("side", "code", "date", "shares", "price")):
             print("[fills] 同一成交编号的成交要素不一致", file=sys.stderr)
+            return 2
+        if duplicate and any(k in rec and rec[k] != duplicate.get(k) for k in
+                             ("submitted_at", "filled_at", "funds_available_at")):
+            print("[fills] 同一成交编号时间字段有差异，原流水已保存", file=sys.stderr)
             return 2
         positions, _, errors = replay_fills(rows if duplicate else [*rows, rec])
         if errors:
@@ -176,6 +210,9 @@ def main() -> int:
     a1.add_argument("--reason", default="", help="卖出触发原因（抄 exit_v7 的输出）")
     a1.add_argument("--note", default="")
     a1.add_argument("--fill-id", default="", help="券商成交编号，用于重复提交去重")
+    a1.add_argument("--submitted-at", help="券商确认的订单提交日期时间；无时区时按北京时间")
+    a1.add_argument("--filled-at", help="券商确认的实际成交日期时间")
+    a1.add_argument("--funds-available-at", help="卖出后资金实际可用于新委托的日期时间")
     a1.add_argument("--no-sync", action="store_true",
                     help="只记流水，不改 v7_positions.json")
     a1.set_defaults(fn=cmd_add)

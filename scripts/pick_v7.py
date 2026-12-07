@@ -41,6 +41,7 @@ v7 选股核心（自上而下：大盘 → 行业/概念 → 个股）。通常
 """
 from __future__ import annotations
 import argparse
+import hashlib
 import warnings
 warnings.filterwarnings('ignore', message='Mean of empty slice')  # 忽略 nanmean 空切片告警
 import warnings as _w2, json, pickle, sys
@@ -70,8 +71,49 @@ OUT = ROOT / "reports" / "pick_v7.json"
 from config.v7 import DIVETFS  # noqa: E402
 
 
+def _stock_quote_panels(market, days, code_index):
+    from engine.v7_exit import quote_price
+    shape = (len(days), len(code_index))
+    opens, closes, lows, amounts, changes = [np.full(shape, np.nan) for _ in range(5)]
+    for i, day in enumerate(days):
+        for code, q in (market.get(day) or {}).items():
+            j = code_index[code]
+            opens[i, j] = float(q.get("open") or np.nan)
+            closes[i, j] = quote_price(q)
+            lows[i, j] = float(q.get("low") or np.nan)
+            amounts[i, j] = float(q.get("amount") or np.nan) * 1000.0
+            changes[i, j] = q.get("pct_chg")
+    return opens, closes, lows, amounts, changes
+
+
+def concept_members_for_signal(day, mode, catalog, *, directory=None, static_file=None):
+    from engine import v7_members
+    directory = v7_members.ARCHIVE if directory is None else directory
+    if mode == "dated":
+        updates = v7_members.observed_updates(catalog, directory)
+        effective = v7_members.as_of(day, sorted(updates))
+        members = updates.get(effective, {})
+        source = "vendor_members_observed" if members else "no_observed_members"
+    elif mode == "legacy-static":
+        effective = v7_members.as_of(day, v7_members.available(directory))
+        if effective:
+            members = v7_members.read(effective, directory)
+            source = "legacy_v7_archive"
+        else:
+            path = static_file or ROOT / "data/backtest/cache/ths_narrow_739.pkl"
+            members = pickle.loads(path.read_bytes())
+            source = "legacy_static"
+    else:
+        raise ValueError(f"Unknown membership mode {mode}")
+    encoded = json.dumps({name: sorted(members[name]) for name in members},
+                         sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    return members, dict(source=source, effective=effective, requested_day=day, concepts=len(members),
+                         membership_sha256=hashlib.sha256(encoded).hexdigest())
+
+
 def main() -> int:
     from config import v7 as V7  # 参数单一事实源（禁止在本文件另写一份默认值）
+    from datahub.v7_pit import industry_for_signal, proxies_for_signal
     # ★ 2026-12-05（D2）：排序键唯一实现（与回测 topdown_v9 共用，防两侧方向相反）
     from engine.v7_rank import rank_key
     from engine.v7_execution import PriceScale, high_open_cutoff
@@ -149,6 +191,9 @@ def main() -> int:
                          "运营入口 quant_v7.py 会传增量刷新后的固定路径，避免每日新增 700MB 快照")
     # ★ 2026-12-06（P0-4）：给 parity 测试与离线复核用（默认仍写 reports/pick_v7.json）。
     ap.add_argument("--out", default="", help="产物路径（默认 reports/pick_v7.json）")
+    ap.add_argument("--include-shadow", action="store_true", help="在本地调用结果中附上两组独立纸面信号")
+    ap.add_argument("--industry-source", choices=("dated", "legacy-static"), default="dated",
+                    help="按信号日取细行业归属、已观测行业 ETF 代理与概念成员；legacy-static 重现旧研究")
     a = ap.parse_args()
     # ★ 2026-12-02：A/C 形态分支已删除（线上自 2026-12-01 起 TYPES 恒为 "B"，两条分支是死代码）。
     #   保留 `--types` 参数是为了不破坏 3 个外部调用方（paper_record / quant_v7 / screen_v7）
@@ -201,7 +246,7 @@ def main() -> int:
             return 3
     except Exception as _e:  # noqa: BLE001
         print(f"[数据] 新鲜度检查不可用（{type(_e).__name__}），跳过", file=sys.stderr)
-    ind = pickle.loads(IND.read_bytes())
+    ind, industry_membership = industry_for_signal(a.end, a.industry_source, static_file=IND)
     days = [d for d in _all_days if a.start <= d]
     # ★ 样本池用**全区间**出现过的代码（与回测 universe 一致）；
     # 旧实现只取窗口内代码，板块成员表与回测不同 ⇒ 等权板块序列/行业强度随之漂移。
@@ -262,16 +307,7 @@ def main() -> int:
         print(f"[市值] ✗ 市值面板不可用或过小（{_mv_day or '无'}，{len(mv_panel)} 条），"
               f"启用市值过滤时拒绝出信号（避免伪装成「0 候选」）", file=sys.stderr)
         return 5
-    O = np.full((n_d, n_c), np.nan); C = np.full((n_d, n_c), np.nan)
-    LO = np.full((n_d, n_c), np.nan)
-    A = np.full((n_d, n_c), np.nan); P = np.full((n_d, n_c), np.nan)
-    for i, d in enumerate(days):
-        for c, q in (mkt.get(d) or {}).items():
-            j = ci[c]
-            O[i, j] = float(q.get("open") or np.nan); C[i, j] = float(q.get("close") or np.nan)
-            LO[i, j] = float(q.get("low") or np.nan)
-            A[i, j] = float(q.get("amount") or np.nan) * 1000.0
-            P[i, j] = q.get("pct_chg")
+    O, C, LO, A, P = _stock_quote_panels(mkt, days, ci)
     # ★ 2026-12-05 采纳「换手率 / 20 日均换手上限」（与回测 `topdown_v9` 同口径）：
     #   TR = 信号日换手率（%）；TR20 = **之前** 20 个交易日的均换手（不含当日，与内核 `TR[i-20:i]` 一致）。
     #   此前本文件**完全没有换手率面板**（`--turn-*` 三个参数只在回测里存在、默认全关）
@@ -327,12 +363,9 @@ def main() -> int:
     master = load_master(a.end)
     names = {code: stock_name(master, code, a.end) for code in codes}
     # 概念层：同花顺概念指数（60 个）+ 成员表
-    ths_mem = pickle.loads((ROOT / "data" / "backtest" / "cache" / "ths_narrow_739.pkl").read_bytes())
     ths_day = pickle.loads((ROOT / "data" / "ths" / "concept_daily.pkl").read_bytes())
-    from engine import v7_members
-    member_day = v7_members.as_of(a.end, v7_members.available())
-    if member_day:
-        ths_mem = v7_members.read(member_day)
+    ths_mem, concept_membership = concept_members_for_signal(a.end, a.industry_source, ths_day)
+    member_day = concept_membership["effective"]
     # 概念池：只保留成员数 >= 50 的大概念（回测验证最优：ge50 +138.5%）
     # 概念池：只保留成员数达到 config 阈值的概念（回测 `--concept-pool ge50` 同口径）。
     # ★ 2026-12-06（P0-4）：原先这里写死 50，而 config 有 `CONCEPT_POOL_MIN_MEMBERS`
@@ -340,6 +373,7 @@ def main() -> int:
     _big = {nm for nm, cs in ths_mem.items()
             if len(cs) >= int(getattr(V7, "CONCEPT_POOL_MIN_MEMBERS", 50))}
     ths_day = {nm: v for nm, v in ths_day.items() if nm in _big}
+    concept_membership["eligible_concepts"] = len(ths_day)
     concept_bull = {}
     _day_i = {}
     for nm, v in ths_day.items():
@@ -372,6 +406,14 @@ def main() -> int:
     # 板块：优先用细分行业 ETF（成交额最大的那只），无 ETF 的行业退回等权
     from datahub.fund_prices import load_industry_etfs
     etf, industry_etf_meta = load_industry_etfs(ROOT / "data/etf/industry_etf.pkl")
+    if a.industry_source == "dated":
+        etf, proxy_membership = proxies_for_signal(a.end, etf)
+    else:
+        proxy_membership = dict(source="legacy_static", effective=None, requested_day=a.end)
+    mapping = sorted((sector, row["code"]) for sector, row in etf.items())
+    encoded = json.dumps(mapping, ensure_ascii=False, separators=(",", ":")).encode()
+    industry_etf_meta["mapping_as_of"] = dict(proxy_membership, industries=len(mapping),
+                                              mapping_sha256=hashlib.sha256(encoded).hexdigest())
     sectors = defaultdict(list)
     for c in codes:
         s = ind.get(c)
@@ -905,6 +947,10 @@ def main() -> int:
     #   此前本文件按升序排 `-pct`（=板块内取当日涨幅**最强**），而回测取 `max(-pct)`
     #   （=取**最弱**），两处注释却都写「取最强」⇒ 证据与实盘行为不一致。
     #   现在两侧都调同一个函数，函数返回「越大越好」的键，这里只需 reverse=True。
+    if a.include_shadow:
+        from engine.v7_shadow_signals import shadow_signals
+        shadow = shadow_signals(target, days[i-1], cands,
+                                {c["code"]: C[:i, ci[c["code"]]] for c in cands})
     cands.sort(key=lambda x: x["_rank"], reverse=True)
     for row in cands:
         del row["_rank"]
@@ -1063,6 +1109,7 @@ def main() -> int:
                   f"未评估 {n_c - _n_acct} 只；已写 {a.funnel_out}", file=sys.stderr)
 
     res = {"date": target, "market": market_state, "industry_etf": industry_etf_meta,
+           "industry_membership": industry_membership, "concept_membership": concept_membership,
            "rule_profile": V7.RULE_PROFILE, "rule_freeze_date": V7.RULE_FREEZE_DATE,
            "rule_effective_date": V7.RULE_EFFECTIVE_DATE, "stock_exit_ma_period": V7.STOCK_EXIT_MA,
            "abort_open_rounding": "ceil_cent",
@@ -1103,6 +1150,14 @@ def main() -> int:
     _out = Path(a.out) if getattr(a, "out", "") else OUT
     _out.parent.mkdir(parents=True, exist_ok=True)
     _out.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    if a.include_shadow:
+        # Only the private subprocess result contains these plans. Production JSON and notifications keep their format.
+        shadow.update(rule_profile=V7.RULE_PROFILE, min_sec_ret5=a.min_sec_ret5,
+                      params=V7.as_backtest_args(), industry_etf=industry_etf_meta, industry_membership=industry_membership,
+                      concept_membership=concept_membership,
+                      concept_member_observed=member_day, limit_up_count=_lu_count, sentiment=_sent,
+                      market_pass=bool(_mkt_pass), limit_up_blocked=bool(_lu_blocked), sentiment_blocked=bool(_sent_blocked))
+        res["_shadow_signals"] = shadow
     # 面向飞书的摘要
     print(f"【v7 收盘信号 · 基准日 {target}】市场：{market_state}，多头板块 {res['sectors_bull']} 个")
     if not _mkt_pass:

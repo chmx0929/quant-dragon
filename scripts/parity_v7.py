@@ -111,7 +111,9 @@ def main() -> int:
 
     # 1) 实盘侧（★ 必须同时给 --date 与 --end：只给 --date 时窗口仍锚在缓存最新日，
     #    与回测窗口错位 ⇒ 会伪造出"差异"）
+    print("本项复核使用两侧原版行业、ETF 代理与概念成员口径。逐日成分及日常选股用时点数据另行复核。", flush=True)
     rc1, t1 = _run([PY, str(ROOT / "scripts" / "pick_v7.py"), "--date", target,
+                    "--industry-source", "legacy-static",
                     "--end", target, "--cache", str(cache), "--out", str(pick_out)], "pick_v7")
     if rc1 != 0 or not pick_out.exists():
         print("[error] pick_v7 未产出结果（不是策略差异，先修运行问题）", file=sys.stderr)
@@ -123,6 +125,8 @@ def main() -> int:
     #   1 仓满仓下，回测的 `len(pos) >= max_pos` 会因短窗口内的路径差异挡住买入
     #   ⇒ 制造与选股无关的假差异。放到 50 只只为解除这条路径依赖，排序键与过滤条件不动。
     p["max_pos"] = 50
+    p["sector_source"] = "etf"
+    p["concept_members"] = "legacy"
     cmd = [PY, str(ROOT / "research" / "rebuild" / "topdown_v9.py"),
            "--start", start, "--end", bt_end, "--cache", str(cache),
            "--out", str(bt_out), "--dump-cands", str(cands_out)]
@@ -148,8 +152,8 @@ def main() -> int:
 
     print("=" * 68)
     print(f"parity 锚点 {target}｜窗口 {start}~{target}（{a.window} 天）")
-    print(f"实盘 top1 = {top1}｜回测 best = {bt_best}｜一致 = {ok_top1}")
-    print(f"实盘 top10 = {live_c}")
+    print(f"静态口径选股 top1 = {top1}｜回测 best = {bt_best}｜一致 = {ok_top1}")
+    print(f"静态口径选股 top10 = {live_c}")
     print(f"回测候选 {len(bt_set)} 只｜实盘不在回测集内 = {missing or '无'}")
     if vacuous:
         # ★ 空信号日（如情绪闸门拦下）两侧都为空 ⇒ PASS 但没有判别力。

@@ -84,7 +84,7 @@ def save_frozen(path, value):
 def kernel_args(base, overrides):
     meta = base["meta"]
     args = []
-    for key, value in (meta["params"] | overrides).items():
+    for key, value in ({"warmup_mode": "legacy"} | meta["params"] | overrides).items():
         args.extend(["--" + key.replace("_", "-"), str(value)])
     return [*args, "--cache", meta["cache"], "--industry-etf-cache", meta["industry_etf_cache"]]
 

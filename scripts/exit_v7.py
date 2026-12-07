@@ -218,10 +218,10 @@ def carry_pending_exits(rows, previous_exit, target):
 
 
 def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = True,
-          previous_exit: dict | None = None) -> dict:
+          previous_exit: dict | None = None, *, market: dict | None = None) -> dict:
     from config import v7 as V7
 
-    mkt = {str(k): v for k, v in pickle.loads(cache.read_bytes()).items()}
+    mkt = market if market is not None else {str(k): v for k, v in pickle.loads(cache.read_bytes()).items()}
     all_days = sorted(d for d in mkt if d <= target)
     # 窗口与 pick_v7 同一口径，避免「选股用近一年、卖点用近四月」这种新的错配
     _need = V7.START_TDAYS
@@ -298,8 +298,11 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
         market_ok = market_close >= market_ma7   # ★ 与内核一致：等于 MA7 视为站上
 
     # 板块序列：与 pick_v7 / topdown_v9 完全相同的构造（ETF 优先，无 ETF 退等权）
-    ind = pickle.loads(IND.read_bytes())
-    etf = pickle.loads(ETF_PKL.read_bytes())
+    from datahub.v7_pit import industry_for_signal, proxies_for_signal
+    ind, industry_membership = industry_for_signal(target, static_file=IND,
+                                                  directory=ROOT / "data/v7_membership/fine")
+    etf, proxy_membership = proxies_for_signal(target, pickle.loads(ETF_PKL.read_bytes()),
+                                               directory=ROOT / "data/v7_membership/proxies")
     sectors = defaultdict(list)
     for c in codes:
         s = ind.get(c)
@@ -377,7 +380,7 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
         entry_date = str(p.get("entry_date") or "")
         if entry_date > target:
             continue
-        sector = p.get("sector") or ind.get(code) or ""
+        sector = ind.get(code) or p.get("sector") or ""
         j = ci.get(code)
         rec = {
             "code": code, "name": p.get("name") or code, "sector": sector,
@@ -454,6 +457,8 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
         "generated_at": __import__("datetime").datetime.now().isoformat(timespec="seconds"),
         "cache": cache.name,
         "window": {"start": days[0], "end": days[-1], "n_tdays": n_d},
+        "industry_membership": industry_membership,
+        "industry_proxy_mapping": proxy_membership,
         "market": {
             "ok": market_ok,
             "close": round(market_close, 2) if market_close else None,
