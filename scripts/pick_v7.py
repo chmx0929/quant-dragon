@@ -971,7 +971,7 @@ def main() -> int:
             "S26": (f"信号日尾盘30分钟涨幅 ≤ {a.tail30_max}%"
                     if getattr(a, "tail30_max", None) not in (None, -1)
                     else "信号日尾盘30分钟涨幅 ≤ 不限"),
-            "S27": f"情绪温度分 ≥ {int(getattr(V7, 'SENT_BUY_MIN', 0))}（弱势日不开新仓）",
+            "S27": f"大盘情绪门：温度分 ≥ {int(getattr(V7, 'SENT_BUY_MIN', 0))}（弱势日不开新仓）",
             # ★ 2026-12-05（D3）：`--max-per-sec` 落地后新增的剔除层（同板块候选上限）
             "S28": (f"同板块候选 ≤ {int(a.max_per_sec)} 只（MAX_PER_SEC）"
                     if a.max_per_sec and a.max_per_sec > 0 else "同板块候选数不限"),

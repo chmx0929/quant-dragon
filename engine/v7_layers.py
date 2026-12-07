@@ -23,18 +23,21 @@ def _layers() -> list[dict]:
     return [
         {
             "layer": "大盘（市场）",
-            "buy": f"全市场涨停家数 ≥ {V.MIN_LIMIT_UP} 家",
+            "buy": (f"全市场涨停家数 ≥ {V.MIN_LIMIT_UP} 家"
+                    f" 且 情绪温度分 ≥ {V.SENT_BUY_MIN}（弱势日不开新仓）"),
             "buy_why": (
                 "涨停家数是市场赚钱效应/主线的直接度量。低于门槛说明市场没有主线、没有赚钱效应，"
                 "此时的放量突破多为孤立噪声（次日无法持续）；达到门槛说明有资金在做多、有接力，"
                 "突破更容易兑现。数据取信号日收盘后的全市场涨停池（PIT，不含未来信息）。"
+                f"情绪温度分是市场级广度指标：< {V.SENT_BUY_MIN} 视为弱势日，同样不开新仓（PIT，lag=1 用于卖出侧）。"
             ),
-            "sell": f"上证收盘 < MA{V.MARKET_MA_BACKTEST}（{V.MARKET_MA_BACKTEST} 日均线）⇒ 全部清仓",
+            "sell": (f"上证收盘 < MA{V.MARKET_MA_BACKTEST}（{V.MARKET_MA_BACKTEST} 日均线）⇒ 全部清仓；"
+                     f"情绪温度分 > {V.SENT_HOLD_MAX} 时个股/板块常规卖点暂缓（大盘清仓不受抑制）"),
             "sell_why": (
                 "指数跌破短期均线代表市场整体转弱，个股再强也难独善其身；这条优先级最高、不受情绪抑制，"
                 "是组合的系统性风险开关。买入不看大盘（MARKET_GATE=entry-off），只有卖出受它约束。"
             ),
-            "code": "MIN_LIMIT_UP / MARKET_GATE / MARKET_MA_BACKTEST",
+            "code": "MIN_LIMIT_UP / SENT_BUY_MIN / SENT_HOLD_MAX / MARKET_GATE / MARKET_MA_BACKTEST",
         },
         {
             "layer": "行业 / 板块",
