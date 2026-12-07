@@ -15,6 +15,23 @@ sys.path.insert(0, str(ROOT))
 CACHE = ROOT / "data" / "backtest" / "cache"
 
 
+
+
+def _publish_live(start_s: str, end_s: str) -> None:
+    """把最新 canonical/raw 同步为 marketx_live.pkl / marketx_live_raw.pkl（生产读入口）。
+
+    ★ 2026-12-07 修：此前只写日期快照，不更新 live ⇒ pick/exit/nav 仍读旧日（12-04），
+      首日真实数据刷新时出现「快照 20261207、生产还是 20261204」的分叉。
+    """
+    from datahub.pickle_io import write_pickle
+    canon = CACHE / f"marketx_{start_s}_{end_s}.pkl"
+    raw = CACHE / f"marketx_raw_{start_s}_{end_s}.pkl"
+    if canon.exists():
+        write_pickle(CACHE / "marketx_live.pkl", pickle.loads(canon.read_bytes()))
+    if raw.exists():
+        write_pickle(CACHE / "marketx_live_raw.pkl", pickle.loads(raw.read_bytes()))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=10, help="最多补多少个自然日")
@@ -48,7 +65,8 @@ def main() -> int:
         if not canon.exists() or canon.stat().st_mtime_ns < src.stat().st_mtime_ns:
             from scripts.build_qfq_cache import build
             build(src, canon, refresh_factors=True)
-        print(f"[market] 已是最新（{end_s}），无需刷新")
+        _publish_live(start_s, end_s)
+        print(f"[market] 已是最新（{end_s}），无需刷新（live 已同步）")
         return 0
     print(f"[market] 补 {len(missing)} 天：{missing[0]}..{missing[-1]}", flush=True)
     added = 0
@@ -90,6 +108,8 @@ def main() -> int:
     from scripts.build_qfq_cache import build
     build(raw_out, canon, refresh_factors=True)
     print(f"[market] +{added} 天 → raw={raw_out.name} / canonical={canon.name}（前复权，{len(mkt)} 天）", flush=True)
+    _publish_live(start_s, new_end)
+    print(f"[market] live 已同步 → marketx_live.pkl（{new_end}）", flush=True)
     return 0
 
 
