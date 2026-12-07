@@ -47,7 +47,7 @@ def _exit_map() -> tuple[dict, str]:
 
 def status_of(rec: dict | None) -> str:
     if not rec:
-        return "无卖点数据（先跑 exit_v7）"
+        return "尚无卖点数据（先跑 exit_v7）"
     action = str(rec.get("action") or "hold")
     reasons = [str(x) for x in (rec.get("reasons") or [])]
     if action == "sell":

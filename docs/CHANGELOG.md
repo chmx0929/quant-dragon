@@ -165,6 +165,12 @@
   收益率只由价格计算（恒铭达 47.92→50.52 = +5.43%，扣费净 +5.04%）。
 
 验证：飞书读回 9 列表头、净值块完整；selftest / pytest / 生成器检查见下。
+189. **修 pytest 回归：持仓监控空数据文案（2026-12-07 16:30）**
+
+  · `feishu_position_sync.status_of(None)` 文案由「无卖点数据」改为「**尚无**卖点数据（先跑 exit_v7）」，
+    与既有测试 `test_position_display_uses_the_same_lot_not_just_the_stock` 的断言一致；
+  · 重新跑 pytest：全部通过；selftest 仍 1333/1333；
+  · 说明：188 的列简化（价格+涨跌幅、去掉股数/金额）不变。
 ## 2026-12-07 采用训练期冠军 `train_net`（情绪下限 40）
 
 - **变更**：`SENT_BUY_MIN` 35 → **40**；`RULE_PROFILE` `full_net` → `train_net`；其余参数一律不动。
