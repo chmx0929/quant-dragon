@@ -10,7 +10,7 @@
 | [V7_SECTOR_COMPARISON_20261206.md](V7_SECTOR_COMPARISON_20261206.md) | 历史 131 笔基准的六组行业分类、成分时点及 ETF 代理对照 |
 | [V7_PARAMETER_FRONTIER_20261206.md](V7_PARAMETER_FRONTIER_20261206.md) | 66,825 组参数的五年全样本比较及现行配置，另含首轮 1,331 组的训练与跨年检验 |
 | [V7_PLAYBOOK.md](V7_PLAYBOOK.md) | 实盘操作手册（买/卖/异常处理） |
-| [LESSONS_20261206.md](LESSONS_20261206.md) | **优化经验与踩坑清单**（38 条，优先读） |
+| [LESSONS_20261206.md](LESSONS_20261206.md) | **优化经验与踩坑清单**（39 条，优先读） |
 | [AUDIT_FULL_20261206.md](AUDIT_FULL_20261206.md) | **前代口径全项目审查**：结构图、P1×8 修复、文档更正、买卖点改进 S1~S8 与优先级 |
 | [AUDIT_FULL_20261207.md](AUDIT_FULL_20261207.md) | **新口径独立审查**：模块/函数/数据流、B1~C1 修复、`full_net` vs 旧参数的同引擎对比，以及 `train_net` 落地依据 |
 | [PARAM_S1S5_20261206.md](PARAM_S1S5_20261206.md) | **买卖点改进执行结果**：S4 六条卖点边际贡献、S1/S5 否决数据、S6 可成交性提示、S2 前置检验 |
