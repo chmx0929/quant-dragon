@@ -149,7 +149,7 @@
 | `build_news_backtest_report.py` | 消息驱动选股 —— 样本外回测报告（2026-10-01）。 | code、doc<br><sub>scripts/build_portfolio_report.py、scripts/selftest.py</sub> | — | ✓ |
 | `build_portfolio_report.py` | 组合层回测报告：把「逐笔统计」变成「资金曲线」，并回答"该投多少本金"。 | code、doc<br><sub>scripts/ab_ths_index.py、scripts/audit_label_sources.py</sub> | data/backtest | ✓ |
 | `build_pos_cap_report.py` | 仓位上限扫描结论报告（2026-10-02）—— reports/pos-cap-sweep-<date>.html。 | code、doc<br><sub>scripts/selftest.py</sub> | — | ✓ |
-| `build_qfq_cache.py` | 把原始日线缓存转成**前复权**（qfq）：最新交易日价格保持真实（因子=1）。 | code、doc<br><sub>scripts/quant_v7.py、scripts/refresh_market_daily.py</sub> | — |  |
+| `build_qfq_cache.py` | 把原始日线缓存转成**前复权**（qfq）：最新交易日价格保持真实（因子=1）。 | code<br><sub>scripts/quant_v7.py、scripts/refresh_market_daily.py</sub> | — |  |
 | `build_queqiao_intraday_report.py` | 研究报告：「鹊桥相会」分钟级检验（2026-10-12）。 | code<br><sub>scripts/selftest.py</sub> | data/backtest | ✓ |
 | `build_queqiao_report.py` | 研究报告：「鹊桥相会」战法到底成不成立（2026-10-12）。 | code<br><sub>scripts/selftest.py</sub> | data/backtest | ✓ |
 | `build_sample_ledger.py` | 实盘样本台账 + 偏差追踪（A-1，2026-10-11）—— 把结算事实变成**看得见**的东西。 | code、doc<br><sub>scripts/build_sample_report.py、scripts/selftest.py</sub> | data/backtest、data/live | ✓ |

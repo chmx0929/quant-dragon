@@ -21,7 +21,7 @@
 | [AUDIT_BUYSELL_20261206.md](AUDIT_BUYSELL_20261206.md) | 买卖点专项审计（历史文档：早期口径，问题清单仍有效） |
 | [STRATEGY_AUDIT_20261206.md](STRATEGY_AUDIT_20261206.md) | 全项目审计（历史文档：P0-1 账本泄漏等） |
 | [CHANGELOG.md](CHANGELOG.md) | 全部变更与实验流水（按编号及基准代次） |
-| [../reports/README.md](../reports/README.md) | 实验产物目录说明（现行交易、净值及行业对照的产物位置） |
+| ../reports/README.md（本地 reports/README.md，不入库） | 实验产物目录说明（现行交易、净值及行业对照的产物位置） |
 | ../archive/legacy_20261206/ | 旧内核（topdown_v1~v10）、52 份 v7 前历史文档、旧 README、AGENT_ORG |
 
 > 现行唯一内核：`research/rebuild/topdown_v9.py`；唯一参数源：`config/v7.py`；
