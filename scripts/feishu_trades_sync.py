@@ -16,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from scripts import feishu_merged as fm  # noqa: E402
+from config import v7 as V7  # noqa: E402
 
 TAB = "逐笔明细"
 COLS = ["来源", "卖出日", "买入日", "代码", "名称", "板块", "买入价", "卖出价",
@@ -31,6 +32,10 @@ RULE_CN = {
     "sector_drop": "板块单日跌<−2.5%",
     "stop_loss": "灾难止损",
     "minute_stop": "盘中止损",
+    "stock_lost_bull": "个股失守MA5/10/20多头",
+    "sector_lost_bull": "板块失守MA5/20/60多头",
+    "trail_give": "持仓峰值回撤≥5%",
+    "max_hold": "持有满3个交易日",
 }
 WHY_CN = {
     "大盘破MA7": "大盘破MA7（全清）",
@@ -102,6 +107,7 @@ def main() -> int:
 
     rows = [COLS]
     live = _live_round_trips(days, names, industry, cost)
+    live = [r for r in live if str(r[1]) >= V7.RULE_EFFECTIVE_DATE]  # P01 起才入表，train_net 历史实盘不混入
     # 实盘行（0 列标记排序用，稍后去掉）
     for r in sorted(live, key=lambda x: str(x[1]), reverse=True):
         rows.append(["实盘"] + r[1:])
@@ -132,11 +138,13 @@ def main() -> int:
     rows.append([""] * len(COLS))
     rows.append(["口径", "实盘=真实成交价（data/live/v7_fills.jsonl，只取价格）；回测=前复权价（reports/v7_base_latest.json，仅已平仓）；"
                  "毛收益为单笔；扣费净收益=(1+毛)×(1−0.36908%)−1；排序=卖出日倒序、同日实盘在上"])
-    rows.append(["说明", "回测期末未平仓 002947 恒铭达已于实盘 20261204 卖出（+5.43%），本表按实盘列出，不重复计“持有中”"])
+    if not live:
+        rows.append(["说明", f"P01 自 {V7.RULE_EFFECTIVE_DATE} 起记账；更早的 train_net 实盘成交（002947 恒铭达 12-01→12-04）不纳入本表，"
+                             "历史流水仍在 data/live/v7_fills.jsonl 留档"])
     token, tok = fm.cfg_token()
     sid = fm.ensure_tab(token, tok, TAB, index=4)
     ok = fm.write(sid, token, tok, rows, ncol=len(COLS), nrow=400)
-    print(f"{TAB}: {'ok' if ok else '失败'}（共 {len(rows)} 行：表头 + {len(rows)-4} 条明细 + 2 行说明）")
+    print(f"{TAB}: {'ok' if ok else '失败'}（共 {len(rows)} 行：表头 + {len(rows)-2-len([r for r in rows if r and r[0] in ('口径','说明')])} 条明细 + 说明）")
     return 0 if ok else 2
 
 

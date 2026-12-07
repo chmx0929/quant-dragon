@@ -315,6 +315,13 @@
   · 刷新：20:00 提示词末尾加入 backfill_extra.py --only top,moneyflow / fetch_auction.py / update_ths_index.py；
     失败只记 WARN，不阻断选股。今日已手动补到 20261207：龙虎榜/资金流/竞价待拉各 1 天、THS 指数更新 1,745 个。
   · 校验：check_freshness 目标 20261207 的 12 类全部 = 20261207（此前 4 类落后 3 天）。
+199. **逐笔明细改为 P01 口径：删除 train_net 遗留实盘行（2026-12-08 08:05）**
+
+  · 用户指出：恒铭达（002947）是 train_net 时期选出的实盘交易，不是 P01 信号；P01 当前选不出它。
+  · 修改 `feishu_trades_sync.py`：只纳入卖出日 ≥ RULE_EFFECTIVE_DATE（20261208）的实盘回合；
+    历史 train_net 实盘成交不再混入逐笔表，仍在 data/live/v7_fills.jsonl 留档。
+  · 表内说明行改为「P01 自 20261208 起记账；更早 train_net 实盘不纳入本表」。
+  · 飞书逐笔明细现状：156 条 P01 回测明细 + 口径/说明；无实盘行。
 ## 2026-12-07 采用训练期冠军 `train_net`（情绪下限 40）
 
 - **变更**：`SENT_BUY_MIN` 35 → **40**；`RULE_PROFILE` `full_net` → `train_net`；其余参数一律不动。
