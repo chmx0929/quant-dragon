@@ -46,6 +46,7 @@
 - Windows 计划任务 `\quant-dragon-feishu-track` **已禁用**（其 `sheet_id=4e1498` 所指页签 12-06 被删，`config/feishu_sheet.json` 已置空并加 `sheet_id_note`）。
 - **改模块后五件套**：`selftest` + `smoke_v7` + `smoke` + `gen_strategy_tables --check` + `gen_scripts_index --check`，外加 `doctor` 与 `pytest`。增删 `scripts/*.py` 或改 docstring 必重跑索引器。★ 改一行也得 `ast.parse` 验（曾留 `,,` 语法错，正是每日推送那一步）。
 - **改内核/卖点后必须「逐笔全等」验收**：与 `reports/v7_base_latest.json` 比 (c,d,x,ret) 全等。parity 要取**有信号日**（20261130 有判别力；20261201/03、20261127 空信号日无判别力）。
+- ★★ **影子账户（`v7_shadow_*`）：组名 `train_net` 是稳定键，不是档案名**。所有 `rule_profile` 校验一律取 `V7.RULE_PROFILE`，**禁止写字面量**（曾写死 `"train_net"`，12-08 切 p01_net 后每天退码 1）。`advance()` 遇档案切换按**分段**处理：旧段留痕 `accounts/_epochs/<profile>_<date>.json`、新段从切换日重新起账；切换时仍有持仓/待买委托则**拒绝执行**（静默重置=凭空抹掉观察中的头寸）。旧快照无 `rule_profile` 字段须回查当日冻结信号补出，否则切换检测永不触发。
 - 输入为空禁止回退「内置样例」（10-27 事故）⇒ fail-closed 到空。Chrome 无头：`--screenshot=` 用绝对 ASCII 路径、中文走 `file:///`、只拍首屏。
 
 ## 4. 已证伪 / 不要再提
