@@ -1,5 +1,25 @@
 # 变更与复盘流水（从 README 拆出）
 
+203. **WorkBuddy 第三轮复核（2026-12-08 13:45）**
+
+一、WorkBuddy 本轮改动（已复核保留）
+  · `engine/v7_rank.py`：实测第三键（自板块低点涨幅）5 年仅参与 2 次，前两键 97.7% 已分胜负；
+    明确「不要加第三键 / 不要把突破幅度提前为第二键」（后者 154 笔 −4845.6pp）；
+  · `docs/P01_KILL_SWITCH.md` + `research/attr_kill_switch.py`：P01 停机/复审规则与笔级评估；
+  · `config/v7.py`：新增 SCHEDULE_PLATFORM / SCHEDULE_TELEMETRY_NOTE（本机留痕 ≠ 调度状态）；
+    `scripts/quant_v7.py schedule` 改为读平台声明 + 留痕年龄提示；
+  · `config/feishu_sheet.json` 旧 sheet_id 清空并注明原因；`feishu_track_sheet.py` 按标题查页签/诊断；
+  · 删除已废弃 `scripts/vol_b_sweep.py` / `walkforward_quick.py`，新增 attr_* 研究脚本。
+
+二、复核发现并修正
+  · P01_KILL_SWITCH 把**毛累计 +14715.7%** 标成「净 +14715.88%」；且 L1 用笔级毛回撤 26.79% 论证 30% 历史 0 触发，
+    但 P01 **日净最大回撤 36.18% > 30%** ⇒ 按账户净值口径 30% 历史上会触发，原「历史 0 次」不成立。
+    已改为：**30% 日净回撤=告警线，40% 日净回撤=自动停红线**（40% 高于 36.18%，历史 0 触发），
+    并明确口径必须用 `reports/v7_nav.json` 的 `mdd_net_nav_pct`，不能用毛回撤替代；
+  · 脚本输出标签改为毛口径并加「净口径需另行扣费」提示；INDEX 条目同步。
+
+三、验证：selftest 1350/1350、smoke_v7 24/24、pytest 全绿、层表/索引一致；飞书 7 页签顺序与内容不变。
+
 202. **全项目扫描与文档清理 + 飞书页签排序（2026-12-08 10:40）**
 
   · 飞书 7 页签顺序按用户要求固定为：**每日信号 / 选股漏斗 / 持仓监控 / 策略说明 / 运行日志 / 逐笔明细 / 前向对照**；

@@ -1,5 +1,6 @@
 {
   "spreadsheet_token": "YrmNs345mhKgCHtzqoscIBFDnzc",
   "url": "https://my.feishu.cn/sheets/YrmNs345mhKgCHtzqoscIBFDnzc",
-  "sheet_id": "4e1498"
+  "sheet_id": "",
+  "sheet_id_note": "2026-12-08 停用：原值 4e1498 指向的「龙头追踪」页签已在 2026-12-06 表格合并时删除，写入恒回 90215 sheetId not found。feishu_track_sheet.py 已改为按 title 查找页签并前置诊断；同名 Windows 计划任务已禁用。此字段留空，需要时用脚本 --create 重建独立表。"
 }

@@ -852,6 +852,37 @@ def cmd_doctor() -> int:
     return 0 if ok else 3
 
 
+def _last_run_age_days() -> float | None:
+    """运行留痕里最后一条 `kind=run` 距今多少天；无记录返回 None。
+
+    只读文件尾部 64KB，不把上万行日志整个解析一遍。
+    """
+    if not LOG_PATH.exists():
+        return None
+    try:
+        with LOG_PATH.open("rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - 65536))
+            lines = f.read().decode("utf-8", "ignore").splitlines()
+    except OSError:
+        return None
+    for line in reversed(lines):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            rec = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if rec.get("kind") != "run" or not rec.get("ts"):
+            continue
+        try:
+            return (datetime.now() - datetime.fromisoformat(rec["ts"])).total_seconds() / 86400
+        except ValueError:
+            return None
+    return None
+
+
 def cmd_schedule() -> int:
     """打印定时任务清单。数据源 = config/v7.SCHEDULE（唯一事实源，勿在此硬编码时间）。"""
     print(f"当前档案：{V7.RULE_PROFILE}（自 {V7.RULE_EFFECTIVE_DATE} 收盘信号起生效）", flush=True)
@@ -861,9 +892,22 @@ def cmd_schedule() -> int:
         print(f"  {'':<26}    {row['task']}", flush=True)
         print(f"  {'':<26}    rrule: {row['rrule']}", flush=True)
     print(f"  Python：{PY}", flush=True)
-    print("⚠ 本清单只说明「应该跑什么」，**不校验任务是否仍在调度平台上**。"
-          "2026-12-08 实测：本机 automation 列表为空，清单里的任务全部不存在，"
-          "主链路自 2026-12-06 22:53 起未再执行 ⇒ 请到调度平台核对实际状态。", flush=True)
+    # ★★ 2026-12-08 用户告知：实际调度在 **DeepSeek harness**，不在本机 automation 平台。
+    #   因此「平台任务列表」与「本机 jsonl 留痕」都**不是**调度状态的证据。旧文案把两者
+    #   当证据（先说"列表为空"、再说"2 天没跑就是停跑"），在外部调度下全是误报。
+    print(f"  实际调度：{getattr(V7, 'SCHEDULE_PLATFORM', '（未在 config 声明）')}", flush=True)
+    print("⚠ 本清单只说明「应该跑什么」，**不校验任务是否仍在调度平台上** ⇒ 以对应调度器为准。",
+          flush=True)
+    print(f"   留痕口径：{getattr(V7, 'SCHEDULE_TELEMETRY_NOTE', '')}", flush=True)
+    age = _last_run_age_days()
+    if age is None:
+        print(f"⚠ 本机留痕 {LOG_PATH.name} 没有任何 run 记录 —— **不等于停跑**"
+              f"（外部调度若不回写本目录，留痕天然为空）。", flush=True)
+    elif age > 2:
+        print(f"⚠ 本机最后一次 run 在 **{age:.1f} 天前**：若任务确实在本目录执行 ⇒ 疑似停跑；"
+              f"若在外部 harness 运行 ⇒ 属正常，请到 harness 侧核对。", flush=True)
+    else:
+        print(f"✓ 本机最后一次 run 在 {age:.1f} 天前（本机留痕正常）。", flush=True)
     return 0
 
 

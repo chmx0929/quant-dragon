@@ -6302,6 +6302,17 @@ def _v7_param_source_checks() -> None:
                  if not (root / r["cmd"].split()[0]).exists()]
     chk("★v7调度 SCHEDULE 里每条 cmd 指向的脚本都真实存在（防清单指向已删脚本）",
         not _miss_cmd, f"不存在 {_miss_cmd}")
+    # ★ 2026-12-08：实际调度在 DeepSeek harness，不在本机 automation 平台。
+    #   ⇒ 必须显式声明调度平台，且 quant_v7 必须引用它；否则「本机留痕停更」会被
+    #     再次误读成「策略停跑」（同一天已经误判过一次：7 个平台任务里 5 个是误重建）。
+    _plat = getattr(V7, "SCHEDULE_PLATFORM", "")
+    _tn = getattr(V7, "SCHEDULE_TELEMETRY_NOTE", "")
+    chk("★v7调度 必须显式声明调度平台与留痕口径（本机留痕不是调度状态的证据）",
+        isinstance(_plat, str) and bool(_plat.strip()) and isinstance(_tn, str) and bool(_tn.strip())
+        and "SCHEDULE_PLATFORM" in qv7_src and "SCHEDULE_TELEMETRY_NOTE" in qv7_src,
+        f"platform={'有' if isinstance(_plat, str) and _plat.strip() else '缺'}，"
+        f"note={'有' if isinstance(_tn, str) and _tn.strip() else '缺'}，"
+        f"quant_v7 引用={'SCHEDULE_PLATFORM' in qv7_src}")
     chk("★v7调度 调度说明必须从 config 读，且不得再硬编码已作废时间/自动化 ID",
         "V7.SCHEDULE" in qv7_src and "08:05" not in qv7_src and "418eaa57" not in qv7_src,
         f"quant_v7 含 V7.SCHEDULE={'V7.SCHEDULE' in qv7_src}，"
