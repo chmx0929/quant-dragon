@@ -19,7 +19,7 @@ from scripts.v7_nav import build_nav
 
 
 def run(buy, sell, out, expected=None, sector_source=None, warmup_mode=None, *, prehistory_dir=None,
-        risk_index=0, concept_members=None, fine_proxies=None):
+        risk_index=0, concept_members=None, fine_proxies=None, min_limit_up=None, sent_min=None):
     profile = entries.decode_profile(buy)
     base = study.read(alignment.BASE)
     frozen.validate(base)
@@ -32,8 +32,9 @@ def run(buy, sell, out, expected=None, sector_source=None, warmup_mode=None, *, 
         overrides["warmup_mode"] = warmup_mode
     if prehistory_dir:
         overrides["prehistory_dir"] = str(Path(prehistory_dir).resolve())
-    for key, value in (("concept_members", concept_members), ("fine_proxies", fine_proxies)):
-        if value:
+    for key, value in (("concept_members", concept_members), ("fine_proxies", fine_proxies),
+                       ("min_limit_up", min_limit_up), ("sent_min", sent_min)):
+        if value is not None:
             overrides[key] = value
     from research.rebuild.exit_risk_factorial import CONFIGS, LEVELS, risk_flags
     if not 0 <= risk_index < len(CONFIGS):
@@ -50,7 +51,7 @@ def run(buy, sell, out, expected=None, sector_source=None, warmup_mode=None, *, 
     previous = sys.argv
     try:
         sys.argv = [str(study.KERNEL), *args, "--out", str(tmp)]
-        with open(os.devnull, "w") as stream, redirect_stdout(stream):
+        with open(os.devnull, "w", encoding="utf-8", errors="replace") as stream, redirect_stdout(stream):
             code = topdown_v9.main(entry_filter=entry_filter, exit_study=exit_filter,
                                    holding_rules=holding_rules if risk_index else None)
         if code:
