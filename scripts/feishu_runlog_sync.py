@@ -35,7 +35,7 @@ def main() -> int:
     a = ap.parse_args()
     from scripts import feishu_merged as fm
     token, tok = fm.cfg_token()
-    sid = fm.ensure_tab(token, tok, TAB, index=1)
+    sid = fm.ensure_tab(token, tok, TAB, index=4)
     rows = fm.read(sid, token, tok, ncol=4)
     logs = [r for r in rows if r and any(str(x).strip() for x in r)]
     if logs and str(logs[0][0]).strip() == "时间":
@@ -50,7 +50,9 @@ def main() -> int:
     for r in logs:
         stamp = str(r[0]).strip()[:5]
         try:
-            d = datetime.strptime("2026-" + stamp, "%Y-%m-%d").date()
+            d = datetime.strptime(f"{today.year}-" + stamp, "%Y-%m-%d").date()
+            if d > today + timedelta(days=1):
+                d = d.replace(year=today.year - 1)
         except ValueError:
             continue
         if d >= today - timedelta(days=6):

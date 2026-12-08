@@ -142,7 +142,7 @@ def main() -> int:
         rows.append(["说明", f"P01 自 {V7.RULE_EFFECTIVE_DATE} 起记账；更早的 train_net 实盘成交（002947 恒铭达 12-01→12-04）不纳入本表，"
                              "历史流水仍在 data/live/v7_fills.jsonl 留档"])
     token, tok = fm.cfg_token()
-    sid = fm.ensure_tab(token, tok, TAB, index=4)
+    sid = fm.ensure_tab(token, tok, TAB, index=5)
     ok = fm.write(sid, token, tok, rows, ncol=len(COLS), nrow=400)
     print(f"{TAB}: {'ok' if ok else '失败'}（共 {len(rows)} 行：表头 + {len(rows)-2-len([r for r in rows if r and r[0] in ('口径','说明')])} 条明细 + 说明）")
     return 0 if ok else 2

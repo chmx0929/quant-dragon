@@ -4,10 +4,11 @@
 
 | 文档 | 内容 |
 |---|---|
+
+> 说明：研究/审计文档中的 `../reports/...` 链接是**本地运行产物**（`reports/` 不入库），clone 后不存在；这些链接只表示“结果可在本地复算”，不是可点击的仓库文件。现行口径以 [STATUS.md](STATUS.md) 为准。
 | [../README.md](../README.md) | 唯一对外说明：数据口径、四层买卖点表、基准、参数验证、已知局限 |
 | [STATUS.md](STATUS.md) | 当前状态速查（基准/方案/数据/调度/风险） |
-| [AUDIT_FULL_20261208.md](AUDIT_FULL_20261208.md) | **P01 上线后第一次全项目扫描审计**：A1/A2（P0）+ B1/C1/C2/E1 + D1/D2 测试治理、五件套由 2 红转全绿、买卖点专家建议；**第八节为第二轮补审**（定时任务停摆、手册自相矛盾、D1′~D4′ 收口） |
-| [../reports/OPS_STATUS_20261208.html](../reports/OPS_STATUS_20261208.html) | **运维状态卡**（深色 HTML）：事故时间线、7 个定时任务、本轮六项修复、验收数字、下一步建议 |
+| [AUDIT_FULL_20261208.md](AUDIT_FULL_20261208.md) | P01 上线后全项目扫描审计（代码修复保留；文中「7 个定时任务/盘中巡检」已复核更正为实际 2 个，见页首） |
 | [V7_RETURN_CHAMPION_DECISION_20261207.md](V7_RETURN_CHAMPION_DECISION_20261207.md) | 全期收益冠军 P01 的四指标、历史成员、真实竞价核验与上线决定 |
 | [FACTORIAL_BUY_SELL_20261207.md](FACTORIAL_BUY_SELL_20261207.md) | 买点与卖点联合网格、49,746,960,000 个参数组合及样本选择方法 |
 | [FACTORIAL_PROJECT_REVIEW_20261207.md](FACTORIAL_PROJECT_REVIEW_20261207.md) | 现有买卖点研究与代码路径的总览审查 |
@@ -16,7 +17,7 @@
 | [V7_AUCTION_EXECUTION_SELECTION_20261207.md](V7_AUCTION_EXECUTION_SELECTION_20261207.md) | 真实集合竞价容量与成交可行性检验 |
 | [V7_STRATEGY.md](V7_STRATEGY.md) | 规则 + 参数证据 + 已否决方向 + 空仓资金 + 已知局限 |
 | [V7_SECTOR_COMPARISON_20261206.md](V7_SECTOR_COMPARISON_20261206.md) | 历史 131 笔基准的六组行业分类、成分时点及 ETF 代理对照 |
-| [V7_PARAMETER_FRONTIER_20261206.md](V7_PARAMETER_FRONTIER_20261206.md) | 66,825 组参数的五年全样本比较及现行配置，另含首轮 1,331 组的训练与跨年检验 |
+| [V7_PARAMETER_FRONTIER_20261206.md](V7_PARAMETER_FRONTIER_20261206.md) | **历史口径**：66,825 组 train_net 全样本比较（非现行 P01） |
 | [V7_PLAYBOOK.md](V7_PLAYBOOK.md) | 实盘操作手册（买/卖/异常处理） |
 | [LESSONS_20261206.md](LESSONS_20261206.md) | **优化经验与踩坑清单**（39 条，优先读） |
 | [AUDIT_FULL_20261206.md](AUDIT_FULL_20261206.md) | **前代口径全项目审查**：结构图、P1×8 修复、文档更正、买卖点改进 S1~S8 与优先级 |

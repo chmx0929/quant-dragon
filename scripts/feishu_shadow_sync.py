@@ -70,7 +70,7 @@ def main() -> int:
     rows.append(["口径", "100 万元初始资金；两组同候选池，仅 stock_bull 组额外要求个股 MA7>MA28>MA56；"
                  "开盘价撮合、官方涨跌停/停牌约束、T+1、往返成本 0.36908%；不应用于实盘下单。"])
     token, tok = fm.cfg_token()
-    sid = fm.ensure_tab(token, tok, TAB, index=5)
+    sid = fm.ensure_tab(token, tok, TAB, index=6)
     ok = fm.write(sid, token, tok, rows, ncol=len(COLS), nrow=400)
     print(f"{TAB}: {'ok' if ok else '失败'}（{len(days)} 个交易日 × 2 组）")
     return 0 if ok else 2

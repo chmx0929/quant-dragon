@@ -40,13 +40,13 @@ def api(method: str, url: str, tok: str, body: dict | None = None):
         return json.loads(r.read().decode())
 
 
-def ensure_tab(token: str, tok: str, title: str) -> str | None:
+def ensure_tab(token: str, tok: str, title: str, index: int = 3) -> str | None:
     base = "https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/" + token
     meta = api("GET", base + "/sheets/query", tok)
     sheets = (meta.get("data") or {}).get("sheets") or []
     found = next((s for s in sheets if s.get("title") == title), None)
     if found is None:
-        body = {"requests": [{"addSheet": {"properties": {"title": title, "index": 1}}}]}
+        body = {"requests": [{"addSheet": {"properties": {"title": title, "index": int(index)}}}]}
         api("POST", "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/sheets_batch_update", tok, body)
         meta = api("GET", base + "/sheets/query", tok)
         sheets = (meta.get("data") or {}).get("sheets") or []
@@ -70,7 +70,7 @@ def main() -> int:
     cfg = json.loads((ROOT / "config" / "feishu_sheet.json").read_text(encoding="utf-8"))
     token = cfg["spreadsheet_token"]
     tok = tenant_token()
-    sid = ensure_tab(token, tok, TAB_SPEC)
+    sid = ensure_tab(token, tok, TAB_SPEC, index=3)
     if not sid:
         print("页签创建失败", file=sys.stderr)
         return 2
