@@ -206,19 +206,30 @@ def main() -> int:
     L.append("")
     L.extend(exit_tables(rows))
     L.append("")
-    L.append("## 逐笔明细")
+    rows.sort(key=lambda r: (str(r["buy"]), str(r["sell"])), reverse=True)
+    for n, r in enumerate(rows, 1):
+        r["n"] = n
+    L.append("## 逐笔明细（按买入日倒序）")
     L.append("")
-    L.append("| # | 买入日 | 卖出日 | 持仓 | 代码 | 名称 | 板块 | 买入价 | 卖出价 | 收益% | 首次触发日 | 触发规则 | 跳空 | 卖后1日 | 卖后3日 | 卖后5日 |")
-    L.append("|---:|---|---|---:|---|---|---|---:|---:|---:|---|---|---:|---:|---:|---:|")
+    L.append("| # | 买入→卖出 | 持有 | 代码 | 名称 | 板块 | 买价→卖价 | 收益% | 触发规则 |")
+    L.append("|---:|---|---:|---|---|---|---:|---:|---|")
     for r in rows:
-        L.append("| " + str(r["n"]) + " | " + r["buy"] + " | " + r["sell"] + " | " + str(r["held"]) +
+        L.append("| " + str(r["n"]) + " | " + r["buy"] + "→" + r["sell"] + " | " + str(r["held"]) +
                  " | " + r["code"] + " | " + r["name"] + " | " + r["sector"] +
-                 " | " + format(r["entry"], ".2f") + " | " + format(r["exit"], ".2f") +
-                 " | " + format(r["ret"], "+.2f") + " | " + (r["signal"] or "—") + " | " +
-                 ("、".join(RULE_NAMES.get(k, k) for k in r["rules"]) or r["why"]) + " | " +
-                 " | ".join(format_pct(r[k]) for k in ("gap", "forward1", "forward3", "forward5")) + " |")
+                 " | " + format(r["entry"], ".2f") + "→" + format(r["exit"], ".2f") +
+                 " | " + format(r["ret"], "+.2f") + " | " +
+                 ("、".join(RULE_NAMES.get(k, k) for k in r["rules"]) or r["why"]) + " |")
     L.append("")
     L.append("> 名称取买入日生效的历史名称。信号日和买入日分别校验上市状态、主板身份及风险警示。")
+    L.append("")
+    L.append("## 逐笔卖后价格（诊断）")
+    L.append("")
+    L.append("| # | 代码 | 买入日 | 触发规则 | 跳空 | 卖后1日 | 卖后3日 | 卖后5日 |")
+    L.append("|---:|---|---|---|---:|---:|---:|---:|")
+    for r in rows:
+        L.append("| " + str(r["n"]) + " | " + r["code"] + " | " + r["buy"] + " | " +
+                 ("、".join(RULE_NAMES.get(k, k) for k in r["rules"]) or r["why"]) + " | " +
+                 " | ".join(format_pct(r[k]) for k in ("gap", "forward1", "forward3", "forward5")) + " |")
     L.append("")
     L.append("## 卖出触发条件分布")
     L.append("")
