@@ -16,6 +16,9 @@ RULE_NAMES = {"market_break": "大盘破均线", "stock_break": "个股破七日
               "stock_break_ma5": "个股破五日均线", "stock_break_ma9": "个股破九日均线",
               "stock_dump": "个股放量跌", "sector_weak": "板块连弱",
               "sector_dump": "板块放量跌", "sector_drop": "板块大跌",
+              "stock_lost_bull_5_10_20": "个股失守均线多头",
+              "sector_lost_bull_5_20_60": "板块失守均线多头",
+              "trail_give": "峰值回撤", "max_hold": "持有满期",
               "stop_loss": "收盘止损", "minute_stop": "盘中止损"}
 
 
@@ -97,7 +100,7 @@ def main() -> int:
             "sector": t.get("sector") or "", "entry": float(t["entry_px"]),
             "exit": float(t.get("exit_px") or float(t["entry_px"]) * (1 + float(t["ret"]) / 100.0)),
             "held": idx.get(x, 0) - idx.get(b, 0), "ret": round(float(t["ret"]), 2),
-            "why": "、".join(t.get("exit_rules") or []) or t.get("why") or "",
+            "why": "、".join(RULE_NAMES.get(r, r) for r in (t.get("exit_rules") or [])) or t.get("why") or "",
         })
     wins = [r for r in rows if r["ret"] > 0]
     losses = [r for r in rows if r["ret"] <= 0]
@@ -119,14 +122,50 @@ def main() -> int:
     open_positions = d.get("open_positions") or []
     nav = build_nav(trades, mkt, open_positions=open_positions, cost_pct=report_roundtrip_pct(d),
                     start=d["meta"]["start"], end=d["meta"]["end"])
-    L.append(f"> 信号日全市场涨停家数≥{p['min_limit_up']}，板块此前五日涨幅≥{p['min_sec_ret5']:g}%。"
-             f"个股上穿 MA{p['breakout_ma']}、涨幅>{p['pct_b']:g}%、成交额≥{p['min_amt']/1e8:g}亿元且>{p['vol_b']:g}×前五日均成交额、收盘高于 MA28，"
-             f"换手率≤{p['turn_ratio_max']:g}×二十日平均换手率。按板块强度及板块内当日涨幅排序（{p['rank']}）。"
-             f"尾盘三十分钟涨幅≤{p['tail30_max']:g}%，情绪分≥{p['sent_min']:g}。次日开盘买入，最多持有 {p['max_pos']} 只。")
-    L.append(f"> 收盘卖点包括大盘破 MA{p['market_ma']}、个股破 MA{p['exit_ma']}、个股放量下跌、"
-             f"板块连续 {p['sec_weak_days']} 日走弱、板块放量下跌及板块单日涨跌幅<{p['exit_sec_drop']:g}%。"
-             f"放量倍数为 {p['dump_vol_mult']:g}。滞后 {p['sent_lag']} 日的情绪分>{p['sent_hold']:g} 时暂缓常规卖点。"
-             "大盘清仓规则优先。卖单在下一可成交开盘执行，未成交时继续占仓。逐笔表列毛收益。")
+    study = (d.get("meta") or {}).get("alignment_study") or {}
+    risk = study.get("risk") or {}
+    sec5 = (f"板块此前五日涨幅≥{p['min_sec_ret5']:g}%"
+            if float(p.get("min_sec_ret5", -99)) > -90 else "板块五日涨幅门槛关闭")
+    turn = (f"换手率≤{p['turn_ratio_max']:g}×二十日平均换手率"
+            if float(p.get("turn_ratio_max", 1e9)) < 1e8 else "换手率上限关闭")
+    ma_txt = ""
+    _st = str(study.get("stock") or "")
+    if _st.startswith("bull_"):
+        ma_txt += "，个股 " + ">".join("MA" + x for x in _st.split("_")[1:]) + " 严格多头"
+    _ind = str(study.get("industry") or "")
+    if _ind.startswith("nonbear_"):
+        ma_txt += "，板块 " + ">".join("MA" + x for x in _ind.split("_")[1:]) + " 非严格空头"
+    L.append(f"> 信号日全市场涨停家数≥{p['min_limit_up']}，情绪分≥{p['sent_min']:g}；{sec5}；"
+             f"个股上穿 MA{p['breakout_ma']}、涨幅>{p['pct_b']:g}%、成交额≥{p['min_amt']/1e8:g}亿元且>{p['vol_b']:g}×前五日均成交额、收盘高于 MA28{ma_txt}；"
+             f"{turn}。按板块强度及板块内当日涨幅排序（{p['rank']}）。尾盘三十分钟涨幅≤{p['tail30_max']:g}%。次日开盘买入，最多持有 {p['max_pos']} 只。")
+    _dis = {x.strip() for x in str(p.get("disable_sell_rules") or "").split(",") if x.strip()}
+    _sell_profile = str(study.get("sell") or "")
+    if _sell_profile.startswith("m06"):
+        _dis.update({"market_break", "sector_weak", "sector_dump", "sector_drop"})
+    _sells = []
+    if "market_break" not in _dis:
+        _sells.append(f"大盘破 MA{p['market_ma']} 全清")
+    if int(p.get("exit_ma", 5)) != 7:
+        _sells.append(f"个股破 MA{p['exit_ma']}")
+    if "stock_dump" not in _dis:
+        _sells.append(f"个股放量下跌（>{p['dump_vol_mult']:g}×前5日均额）")
+    if "sector_weak" not in _dis:
+        _sells.append(f"板块连续 {p['sec_weak_days']} 日走弱")
+    if "sector_dump" not in _dis:
+        _sells.append("板块放量下跌")
+    if "sector_drop" not in _dis:
+        _sells.append(f"板块单日涨跌幅<{p['exit_sec_drop']:g}%")
+    _sell_name = str(study.get("sell") or "")
+    if "stock_lost_bull" in _sell_name:
+        _sells.append("个股失守 MA5/10/20 严格多头")
+    if "sector_lost_bull" in _sell_name:
+        _sells.append("板块失守 MA5/20/60 严格多头")
+    if float(risk.get("trail_give") or 0) > 0:
+        _sells.append(f"持仓最高收盘回撤≥{risk['trail_give']:g}%")
+    if int(risk.get("max_hold") or 0) > 0:
+        _sells.append(f"持有满 {risk['max_hold']} 个交易日")
+    L.append("> 收盘卖点：" + "、".join(_sells) + f"；滞后 {p['sent_lag']} 日情绪分>{p['sent_hold']:g} 时暂缓常规卖点；"
+             "卖单在下一可成交开盘执行，未成交时继续占仓。P01 研究口径含事后名单/全额成交假设；逐笔表列毛收益。")
     L.append("")
     L.append("## 总览")
     L.append("")
