@@ -14,6 +14,7 @@ from research.rebuild import v7_frontier as study
 from research.rebuild import v7_frontier_diagnostics as diagnostics
 from research.rebuild import v7_ma_exit as frozen
 from config.fees import report_roundtrip_pct
+from config import v7 as V7
 from scripts.v7_nav import build_nav
 
 
@@ -75,6 +76,10 @@ def run(buy, sell, out, expected=None, sector_source=None, warmup_mode=None, *, 
             windows=alignment.WINDOWS, risk=risk_profile if risk_index else None,
             source="research/rebuild/verify_factorial_direct.py",
         )
+        # ★ 2026-12-08 审计（D4′）：把参数指纹写进产物，让「冻结档案」可核验。
+        #   RULE_FREEZE_DATE 本身不会物理冻结参数；有了 params_snapshot.sha256，
+        #   「改了 config 却没重跑基准」就能被 selftest 直接判红。
+        report["meta"]["params_snapshot"] = V7.params_snapshot()
         check_key = "mapping_sha256" if prehistory_dir else "sha256"
         if report["meta"]["industry_etf"][check_key] != base["meta"]["industry_etf"][check_key]:
             raise ValueError("Official replay industry snapshot differs")

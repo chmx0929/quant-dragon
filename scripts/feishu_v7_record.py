@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""把 v7 策略口径与每日信号写入飞书表格页签（策略说明 / 每日信号与运行日志）。幂等。"""
+"""把 v7 策略口径与每日信号写入飞书表格页签（策略说明 / 每日信号）。幂等。"""
 from __future__ import annotations
 import json, sys, urllib.request
 from pathlib import Path
@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.feishu_track_sheet import tenant_token  # noqa: E402
 
 TAB_SPEC = "策略说明"
-TAB_SIG = "每日信号与运行日志"
+TAB_SIG = "每日信号"
 from engine.v7_feishu_rows import rows as _feishu_rows
 
 ROWS_SPEC = _feishu_rows()
@@ -98,11 +98,9 @@ def main() -> int:
                             (c.get("sector_etf") or "") + (f"（{c.get('sector_etf_code')}）" if c.get("sector_etf_code") else ""),
                             "、".join(c.get("concepts") or []), c.get("abort_open_above", ""), plan])
         from scripts import feishu_merged as fm
-        sid2 = fm.ensure_tab(token, tok, TAB_SIG, index=1)
-        cur = fm.read(sid2, token, tok)
-        logs, _ = fm.split(cur)
-        ok2 = fm.write(sid2, token, tok, fm.compose(logs, sig))
-        print("信号页签写入:", "ok" if ok2 else "失败", f"({len(sig)-1} 条)")
+        sid2 = fm.ensure_tab(token, tok, TAB_SIG, index=0)
+        ok2 = fm.write(sid2, token, tok, sig, ncol=12, nrow=400)
+        print("每日信号页签写入:", "ok" if ok2 else "失败", f"({len(sig)-1} 条)")
     print("https://my.feishu.cn/sheets/" + token)
     return 0
 

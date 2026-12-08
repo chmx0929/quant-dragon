@@ -428,6 +428,16 @@ def push_values(token, cfg, rows):
     return st, res
 
 
+def _sheet_ids(token, spreadsheet_token):
+    """列出表格里真实存在的 sheet_id。飞书在页签被删除后仍接受用旧 id 的写入请求，
+    只是回 90215 sheetId not found —— 只有主动查一次才能提前发现。"""
+    st, q = _api("https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/"
+                 + spreadsheet_token + "/sheets/query", None, token)
+    if (q or {}).get("code") != 0:
+        return None
+    return [s.get("sheet_id") for s in ((q.get("data") or {}).get("sheets") or [])]
+
+
 def main():
     mode = "xlsx"
     if "--create" in sys.argv:
@@ -463,6 +473,42 @@ def main():
         FEISHU_CFG.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
         print("已建表:", cfg["url"])
     cfg = json.loads(FEISHU_CFG.read_text(encoding="utf-8"))
+
+    # ★ 2026-12-08 审计（F2）：config 里的 sheet_id 指向的页签已不存在。
+    #   原因：2026-12-06 把飞书表格合并成 6 个页签时，旧的「龙头追踪」页签被删，
+    #   但 config/feishu_sheet.json 没跟着改，Windows 每 5 分钟任务照旧写入
+    #   ⇒ 每 5 分钟返回 90215 sheetId not found、退出码 5，而没人看得见。
+    _ids = _sheet_ids(token, cfg["spreadsheet_token"])
+    if _ids is None:
+        print("[track] ✗ 无法列出页签（飞书 API 返回异常），本轮不写表", file=sys.stderr)
+        return 5
+    if cfg.get("sheet_id") not in _ids:
+        _msg = (f"config 的 sheet_id={cfg.get('sheet_id')!r} 在表格 `{cfg['spreadsheet_token']}` 中不存在"
+                f"（现有 {len(_ids)} 个页签：{', '.join(_ids)}）；该页签很可能在表格合并时被删除。")
+        if mode == "create":
+            # 重建到**独立**表格，不往已合并的 6 页签主表里塞第 7 个页签
+            st, res = _api("https://open.feishu.cn/open-apis/sheets/v3/spreadsheets",
+                           {"title": "龙头量化·推荐追踪"}, token)
+            if res.get("code") != 0:
+                print(f"[track] ✗ {_msg}", file=sys.stderr)
+                print("         重建独立表也失败:", res.get("code"), str(res.get("msg"))[:160],
+                      file=sys.stderr)
+                return 4
+            sp = res["data"]["spreadsheet"]
+            ncfg = {"spreadsheet_token": sp["spreadsheet_token"], "url": sp.get("url") or ""}
+            _nids = _sheet_ids(token, ncfg["spreadsheet_token"]) or []
+            ncfg["sheet_id"] = _nids[0] if _nids else ""
+            FEISHU_CFG.write_text(json.dumps(ncfg, ensure_ascii=False, indent=2), encoding="utf-8")
+            print(f"[track] 已重建独立追踪表：{ncfg['url']}（sheet_id={ncfg['sheet_id']}）")
+            cfg = ncfg
+        else:
+            print(f"[track] ✗ {_msg}", file=sys.stderr)
+            print("[track]   处置二选一："
+                  "① 重建独立追踪表 `python scripts/feishu_track_sheet.py --create`；"
+                  "② 该功能是旧代次的盘前推荐追踪，已不在现行 6 页签结构内 ⇒ 直接停用该定时任务。",
+                  file=sys.stderr)
+            return 5
+
     st, res = push_values(token, cfg, rows)
     print("写表:", st, res.get("code"), str(res.get("msg"))[:160], cfg.get("url"))
     return 0 if res.get("code") == 0 else 5

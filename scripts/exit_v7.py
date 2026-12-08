@@ -394,8 +394,10 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             # ★ S6：可成交性提示（不是卖点，不改变 action）
             "fill_hint": None,
         }
-        stock_ma = prior_stock_ma([quote_price(mkt[dd].get(code)) for dd in days[max(0, i - V7.STOCK_EXIT_MA):i]],
-                                  V7.STOCK_EXIT_MA)
+        _seg_ma = [quote_price(mkt[dd].get(code)) for dd in days[max(0, i - V7.STOCK_EXIT_MA):i]]
+        stock_ma = prior_stock_ma(_seg_ma, V7.STOCK_EXIT_MA)
+        stock_ma_valid = int(sum(1 for v in _seg_ma if np.isfinite(v) and v > 0))
+        rec["stock_exit_ma_valid"] = stock_ma_valid
         rec["stock_exit_ma"] = round(stock_ma, 3) if stock_ma is not None else None
         quoted = j is not None and np.isfinite(quote_price(mkt[target].get(code)))
         if quoted:
@@ -453,6 +455,7 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             ma7=(float(ma7[i, j]) if quoted and np.isfinite(ma7[i, j]) else None),
             ma_valid=int(ma_cnt[i, j]) if quoted else 0, entry=p.get("entry"),
             stock_exit_ma=stock_ma, stock_exit_ma_period=V7.STOCK_EXIT_MA,
+            stock_exit_ma_valid=stock_ma_valid,
             amt=(float(A[i, j]) if quoted and np.isfinite(A[i, j]) else None),
             vma5=(float(vma5[i, j]) if quoted and np.isfinite(vma5[i, j]) else None),
             sec_ret=_sec_ret, sec_weak=_sec_weak, sec_dump=_sec_dump,

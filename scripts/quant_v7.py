@@ -853,14 +853,17 @@ def cmd_doctor() -> int:
 
 
 def cmd_schedule() -> int:
-    print("WorkBuddy 自动化（定时时间保持不变，仅换入口）：", flush=True)
-    print("  08:05 每工作日  418eaa57  →  scripts/quant_v7.py run", flush=True)
-    print("                     （同时产出 reports/v7_funnel_<as_of>.json，候选 0 只也有）", flush=True)
-    print("  08:25 每工作日  f0d20b40  →  检查 data/live/daily_<今天>.json + reports/push/daily_*.md",
-          flush=True)
-    print("                     + reports/v7_funnel_<最近基准日>.json，缺失才补跑", flush=True)
-    print("  周五 16:00      32a182cd  →  scripts/v7_review.py", flush=True)
+    """打印定时任务清单。数据源 = config/v7.SCHEDULE（唯一事实源，勿在此硬编码时间）。"""
+    print(f"当前档案：{V7.RULE_PROFILE}（自 {V7.RULE_EFFECTIVE_DATE} 收盘信号起生效）", flush=True)
+    print("定时任务清单（源：config/v7.py::SCHEDULE）：", flush=True)
+    for row in V7.SCHEDULE:
+        print(f"  {row['time']:<26} →  {row['cmd']}", flush=True)
+        print(f"  {'':<26}    {row['task']}", flush=True)
+        print(f"  {'':<26}    rrule: {row['rrule']}", flush=True)
     print(f"  Python：{PY}", flush=True)
+    print("⚠ 本清单只说明「应该跑什么」，**不校验任务是否仍在调度平台上**。"
+          "2026-12-08 实测：本机 automation 列表为空，清单里的任务全部不存在，"
+          "主链路自 2026-12-06 22:53 起未再执行 ⇒ 请到调度平台核对实际状态。", flush=True)
     return 0
 
 

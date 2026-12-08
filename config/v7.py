@@ -14,6 +14,9 @@
 """
 from __future__ import annotations
 
+import hashlib
+import json
+
 # ★★★ 读本文件前必看（2026-12-06 代码审计补的「口径锚」）
 #   下面每个常量的**证据注释**都成段堆叠了多轮实验。凡在证据块里出现的
 #   「现行 / 当前基准 / ← 现行」字样，一律指**写下那段注释时**的口径，**不是今天的基准**；
@@ -925,3 +928,37 @@ def as_command(cache: str, out: str, end: str) -> str:
         f"--hold-if-profit-above {a['hold_if_profit_above']:g} "
         f"--cache {cache} --out {out}"
     )
+
+
+def params_snapshot() -> dict:
+    """当前档案的**可核验参数快照**（含 sha256），用于把 RULE_FREEZE_DATE 从「标签」变成「指纹」。
+
+    2026-12-07/08 两轮审计都指出：`RULE_FREEZE_DATE` 只是个日期字符串，
+    它并不物理冻结参数 —— 之后改任何常量，"同一冻结档案"的回放就会变，而没人能发现。
+    现在回测产物把这份快照（含 hash）写进 `meta.params_snapshot`，
+    selftest 用「产物 hash == 现算 hash」判定「改了 config 却没有重跑基准」。
+    """
+    payload = {
+        "profile": RULE_PROFILE,
+        "effective_date": RULE_EFFECTIVE_DATE,
+        "freeze_date": RULE_FREEZE_DATE,
+        "backtest_args": as_backtest_args(),
+        "profile_args": as_profile_args(),
+    }
+    blob = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
+    return {**payload, "sha256": hashlib.sha256(blob.encode()).hexdigest()[:16]}
+
+
+# ===== 定时任务清单（单一事实源）=====
+# 2026-12-08 复核：本会话调度器实际只有 **2 个活动任务**（09:00 晨间提醒、20:00 主选股）；
+# WorkBuddy 审计文中「重建 7 个 + 盘中巡检 4 次 + 周五复盘」未在本调度器创建，
+# 且与用户 2026-12-06「删除盘中任务、只保留 20:00 + 09:00」的决定冲突 ⇒ 本清单按实际 2 个维护。
+# 注意：本清单只说明「应该跑什么」，不校验平台任务是否真的存在；以 schedule_list 为准。
+SCHEDULE: tuple[dict, ...] = (
+    {"time": "工作日 20:00", "task": "主选股（端到端：数据→情绪→选股→卖点→净值→前向账户）",
+     "cmd": "scripts/quant_v7.py run",
+     "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=20;BYMINUTE=0"},
+    {"time": "工作日 09:00", "task": "晨间提醒（复用前一晚产物重推，不重跑选股）",
+     "cmd": "scripts/quant_v7.py push",
+     "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0"},
+)

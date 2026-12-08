@@ -45,6 +45,11 @@ def _layers() -> list[dict]:
                 "板块站上自身 MA7；近 20 日上涨日量能 > 下跌日量能；"
                 + (f"信号日前 5 个交易日累计涨幅 ≥ {V.MIN_SEC_RET5:g}%；" if getattr(V, "MIN_SEC_RET5", 0) > -90
                    else "P01 关闭「板块 5 日涨幅」门槛；")
+                # ★ 2026-12-08 审计（B1）：`ALIGN_MODE=1` 时牛市还要求板块 MA7>MA28>MA56
+                #   严格多头（pick_v7 的 S7 / 内核 `sector_bull`）。此前层表**完全没写**这条，
+                #   读者会以为板块层只有「站上 MA7 + 量能 + 非严格空头」⇒ 低估了买点约束。
+                + (f"牛市时板块 MA7>MA28>MA56 严格多头（ALIGN_MODE={V.ALIGN_MODE}）；"
+                   if getattr(V, "ALIGN_MODE", 0) else "")
                 + f"板块 MA{'/'.join(map(str, getattr(V, 'ENTRY_SECTOR_MA_NONBEAR', ()) or ()))} 非严格空头；"
                 "只做满足条件的板块（板块内再排序取票）"
             ),

@@ -180,7 +180,11 @@ def test_intraday_sector_keeps_ma7_and_counts_one_observation_per_date():
     from scripts.check_sell_v7 import intraday_sector_inputs
     prior = [f"202612{n:02}" for n in range(1, 10)]
     day = "20261210"
-    etf = {"dates": prior + [day], "close": [10] * 8 + [12, 11], "pct": [0] * 9 + [-8.33],
+    # ★ 2026-12-08（D3′）：MA7/走弱改走「pct 复利序列」后，fixture 的 close 与 pct 必须自洽。
+    #   旧 fixture 让收盘从 10 跳到 12 而 pct 记 0 —— 这种数据在真实行情里不存在，
+    #   过去正是因为「用原始收盘算 MA7」才没暴露。现在第 9 日给 +20%，与 close 10→12 一致。
+    etf = {"dates": prior + [day], "close": [10] * 8 + [12, 11],
+           "pct": [0] * 8 + [20.0] + [-8.33],
            "amount": [100] * 10}
     live = {"price": 11, "pre_close": 12, "amount_wan": 1}
     change, weak, dump = intraday_sector_inputs(etf, live, day)

@@ -55,6 +55,29 @@ from config import v7 as V7
 
 SELL, HOLD = "sell", "hold"
 
+# ★ 2026-12-08 审计（D2′）：`DISABLE_SELL_RULES` 曾有两类静默失败 ——
+#   ① 名字拼错（如 `sector_drop pct` / `max_hold_days`）被静默忽略，以为关了其实没关；
+#   ② `trail_give` / `max_hold` 在过滤**之后**才 append，所以写进 DISABLE 也不起作用。
+#   现在：未知名直接抛错（fail-closed，宁可实盘早报错也不要静默少灭一条卖点），
+#   且 trail_give / max_hold 也受 DISABLE 控制（研究做消融时才真的能关）。
+KNOWN_SELL_RULES: frozenset[str] = frozenset({
+    "market_break", "stock_break", "stock_dump",
+    "sector_weak", "sector_dump", "sector_drop",
+    "stock_lost_bull", "sector_lost_bull",
+    "trail_give", "max_hold",
+})
+
+
+def parse_disable_rules(raw) -> set[str]:
+    """把 `DISABLE_SELL_RULES` 解析成集合，并拒绝未知规则名。"""
+    rules = {r.strip() for r in str(raw or "").split(",") if r.strip()}
+    unknown = rules - KNOWN_SELL_RULES
+    if unknown:
+        raise ValueError(
+            f"DISABLE_SELL_RULES 含未知卖点名 {sorted(unknown)}；"
+            f"可用名：{sorted(KNOWN_SELL_RULES)}（拼错会被静默忽略 ⇒ 以为关了其实没关）")
+    return rules
+
 
 @dataclass
 class ExitState:
@@ -79,6 +102,7 @@ class ExitState:
     meta: dict = field(default_factory=dict)
     stock_exit_ma: float | None = None
     stock_exit_ma_period: int = V7.STOCK_EXIT_MA
+    stock_exit_ma_valid: int = -1     # 前 N 日**有效收盘**个数；-1=调用方未提供（不额外限制）
     # ===== P01 新增：趋势失守与持仓风控 =====
     stock_trend_lost: bool = False      # 个股昨日严格多头、今日不再严格多头（含当日收盘）
     sector_trend_lost: bool = False     # 板块同上
@@ -156,7 +180,14 @@ def regular_triggers(st: ExitState, *, vol_mult: float, weak_days: int, drop_pct
     if (_finite(st.close) and _finite(st.ma7) and st.ma_valid >= ma_valid_need
             and _f(st.close) < _f(st.ma7)):
         trig.append(("stock_break", f"个股收盘 {_f(st.close):.2f} < MA7 {_f(st.ma7):.2f}"))
+    # ★ 2026-12-08 审计（D1′）：`prior_stock_ma` 用 nanmean，只要求窗口长度够、不要求每根有效
+    #   ⇒ 长期停牌股可能用 1 根收盘就构成「MA5」，复牌首日一跌就被判「跌破 MA5」。
+    #   实测现行基准 156 笔里 **0 笔**处于该退化情形（前 5 日有效收盘全部为 5 根），
+    #   所以这道门槛对基准是 0 笔影响；它只防未来的停牌复牌样本。
+    _ma5_valid_ok = (st.stock_exit_ma_valid < 0
+                     or st.stock_exit_ma_valid >= min(3, max(1, int(st.stock_exit_ma_period))))
     if (st.stock_exit_ma_period > 0 and st.stock_exit_ma_period != 7
+            and _ma5_valid_ok
             and _finite(st.close) and _finite(st.stock_exit_ma) and _f(st.close) < _f(st.stock_exit_ma)):
         trig.append((f"stock_break_ma{st.stock_exit_ma_period}",
                      f"个股收盘 {_f(st.close):.2f} < MA{st.stock_exit_ma_period} {_f(st.stock_exit_ma):.2f}"))
@@ -190,8 +221,9 @@ def regular_triggers(st: ExitState, *, vol_mult: float, weak_days: int, drop_pct
 def decide(st: ExitState) -> dict:
     """返回 {"action", "rule", "reasons", "suppressed"}。
 
-    rule ∈ {market_break, stock_break, stock_dump, sector_weak, sector_dump,
-            sector_drop, sentiment_hold, none}
+    rule ∈ {market_break, stock_break, stock_break_ma{N}, stock_dump, sector_weak,
+            sector_dump, sector_drop, stock_lost_bull, sector_lost_bull,
+            trail_give, max_hold, stop_loss, sentiment_hold, none}
     """
     vol_mult = V7.EXIT_DUMP_VOL_MULT
     weak_days = V7.EXIT_SEC_WEAK_DAYS
@@ -200,7 +232,7 @@ def decide(st: ExitState) -> dict:
 
     trig = regular_triggers(st, vol_mult=vol_mult, weak_days=weak_days, drop_pct=drop_pct,
                             ma_valid_need=ma_valid_need)
-    disabled = {rule.strip() for rule in V7.DISABLE_SELL_RULES.split(",")}
+    disabled = parse_disable_rules(V7.DISABLE_SELL_RULES)
     # ★ 2026-12-07 审查（B1）：若把 STOCK_EXIT_MA 改回 7（回退用 MA7），而 config 仍禁用
     #   `stock_break`，则**没有任何个股均线卖点**（替代规则只在 period != 7 时生成）。
     #   这里显式恢复，避免「参数回退 = 静默删掉一条核心卖点」。回测内核已同步。
@@ -212,11 +244,12 @@ def decide(st: ExitState) -> dict:
             and _f(st.close) <= _f(st.entry) * (1 - sl / 100))
     # P01 持仓风控：最高收盘回撤 / 最长持有（与趋势卖点同属常规卖点，受情绪抑制）
     trail = float(getattr(V7, "P01_TRAIL_GIVE_PCT", 0.0) or 0.0)
-    if trail > 0 and _finite(st.peak_drawdown_pct) and _f(st.peak_drawdown_pct) <= -trail:
+    if (trail > 0 and "trail_give" not in disabled
+            and _finite(st.peak_drawdown_pct) and _f(st.peak_drawdown_pct) <= -trail):
         trig.append(("trail_give",
                      f"持仓最高收盘回撤 {abs(_f(st.peak_drawdown_pct)):.2f}% ≥ {trail:g}%"))
     hold = int(getattr(V7, "P01_MAX_HOLD_DAYS", 0) or 0)
-    if hold > 0 and st.hold_days is not None and int(st.hold_days) >= hold:
+    if hold > 0 and "max_hold" not in disabled and st.hold_days is not None and int(st.hold_days) >= hold:
         trig.append(("max_hold", f"持有满 {hold} 个交易日（买入日收盘=0）"))
 
     ordinary = [rule for rule, _ in trig]

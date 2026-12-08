@@ -1,5 +1,82 @@
 # 变更与复盘流水（从 README 拆出）
 
+201. **WorkBuddy 审计落地 + 飞书页签拆分/漏斗层级修正（2026-12-08 10:30）**
+
+一、WorkBuddy 审计（docs/AUDIT_FULL_20261208.md）复核与落地
+  · 代码修复保留：P01 规则绕过参数源（config.params_snapshot/repro_command/SCHEDULE）、
+    基准产物 meta.params 自描述、盘中 check_sell_v7 补齐 P01 趋势/回撤/持有满3日、
+    DISABLE_SELL_RULES 未知名 fail-closed、MA5 有效收盘门槛、层表补「牛市板块 MA7>MA28>MA56」；
+  · 基准未变：156 笔 / 净 8221.63% 逐笔一致；selftest/smoke/pytest 全绿。
+二、对审计稿中「定时任务」的更正
+  · 本会话调度器实际只有 **2 个活动任务**（20:00 主选股、09:00 晨间提醒）；
+    审计稿「重建 7 个 + 10:30/11:30/13:30/14:30 盘中巡检 + 周五 16:00 复盘」未在调度器创建，
+    且与用户「只保留 20:00+09:00、删除盘中任务」的决定冲突；
+  · 已把 config/v7.py::SCHEDULE 改为 2 个，STATUS/PLAYBOOK/AUDIT 相关段落更正；
+    盘中巡检脚本保留为手动研究工具，不排任务。
+三、飞书表格更新
+  · 「每日信号与运行日志」拆为 **每日信号** + **运行日志** 两个页签（共 7 页签）；
+    运行日志只保留最近 7 天；旧合并页的最近记录已按 7 天规则重建；
+  · 选股漏斗层级修正：S31 板块 MA10/30/60 非严格空头 → 层级=板块；
+    S32 个股 MA5/20/60 严格多头 → 层级=个股（此前落到「其他」）；
+  · 策略说明/STATUS/README/ENGINE rows 的页签清单与 7 页签说明同步。
+四、验证：selftest / pytest / 层表 / 索引 全绿；飞书 7 页签读回校验。
+
+184. **2026-12-08 第二轮：定时任务全丢失的抢救 + 遗留四条收口（不改策略参数）**
+
+一、**发现的事故（比 bug 更严重：系统静默停摆了 3 天）**
+  · **本机 automation 列表为空**：`STATUS` 写着「工作日 20:00 主链路 + 09:00 晨间」，`quant_v7.py schedule` 却打印「08:05 / 08:25 / 周五 16:00」+ 三个 automation ID（`418eaa57`/`f0d20b40`/`32a182cd`）—— 两套口径互相矛盾，而那三个 ID 在平台上**早已不存在**。`logs/quant_v7.jsonl` 实测：主链路最后一次真实运行是 **2026-12-06 22:53**，12-07（周一）整轮没跑。
+    影响核实：当天持仓为空（`v7_positions.json` = `[]`，恒铭达已于 12-04 卖平）⇒ **没有漏卖**，丢的只是 12-07 那一次选股判定。数据本身是新鲜的（`marketx_live_raw.pkl` 已到 20261207）。
+    修复：按 `STATUS §四·补` 重建 **7 个**定时任务（20:00 主链路 / 09:00 晨间推送 / 10:30·11:30·13:30·14:30 盘中巡检 / 周五 16:00 复盘）；把清单下沉为 `config/v7.py::SCHEDULE`（单一事实源），`quant_v7.py schedule` 改为读它并**显式告警「本清单不校验任务是否仍在平台上」**。
+  · **飞书跟踪表每 5 分钟失败一次**：Windows 计划任务 `\quant-dragon-feishu-track` 上次结果 = **5**。根因：`config/feishu_sheet.json` 的 `sheet_id=4e1498` 指向的「龙头追踪」页签在 2026-12-06 表格合并时已被删除（现表只有 6 个页签：`1TSbKg / 4Bhfag / 2dFr1e / 1x2wM0 / 21qBuE / FN5AI`），而写入照旧发往旧 id ⇒ 每轮 `90215 sheetId not found`，且**没人看得见**。
+    修复：`feishu_track_sheet.py` 写入前先 `sheets/query` 核对页签是否存在，失效时给出明确诊断与两条处置路径（`--create` 重建独立表 / 停用该任务）；该任务已**停用**（旧代次盘前推荐追踪，10 条记录全部已平仓，零信息量，且已不在现行 6 页签结构内）。
+
+二、**文档与 P01 自相矛盾（会直接误导交易，P0）**
+  · `V7_PLAYBOOK §三` 同一个表格里同时写着「上证收盘 < MA7 → **全部清仓**」和「大盘破 MA7 已关闭」—— 而 P01 确实关闭了该规则。手册是照着下单用的，这等于在教一个不该执行的动作。已整表重写为 P01 实际生效的**六条**卖点（个股破 MA5 / 放量下跌 / 个股失守 5·10·20 多头 / 板块失守 5·20·60 多头 / 峰值回撤 5% / 满 3 日），并把已关闭的三类明确划掉（含「看到大盘跌破 MA7 不要清仓」）。
+  · 情绪抑制口径修正：P01 下大盘级规则已关，`情绪 >95` 时**六条全部暂缓**（旧文档写「2~6 暂缓，大盘不受影响」，那是前几代的口径）。
+  · `§三·补` 与代码对齐：`sector_hourly` 确实每轮调 `check_sell_v7`，已写清「只提示不判定」「盘中指数低于 MA7 只是披露行」。
+  · 前向对照 `train_net` 标签澄清：两组虚拟账户的参数其实取自 `V7.as_backtest_args()`（即当前档），`train_net` 只是历史键名 —— 文档与 STATUS 均改为明说，避免「以为在跑 train_net」。
+  · 新增 2 条自检锁把手册钉在 config 上：`DISABLE` 里关了 `market_break` ⇒ 手册不得把「全部清仓」写成生效动作；手册的六条卖点必须与 `STOCK_EXIT_MA / EXIT_DUMP_VOL_MULT / EXIT_*_TREND_MA / P01_TRAIL_GIVE_PCT / P01_MAX_HOLD_DAYS` **逐字一致**。
+
+三、**遗留四条（D1′~D4′）收口**
+  · **D2′ `DISABLE_SELL_RULES` 两类静默失败**：名字拼错被静默忽略（以为关了其实没关）；`trail_give` / `max_hold` 在过滤**之后**才 append，写进 DISABLE 也不生效。修复：新增 `KNOWN_SELL_RULES` + `parse_disable_rules()`，未知名直接报错（fail-closed），两条 P01 风控也已受 DISABLE 控制。
+  · **D3′ 盘中板块 MA7 用原始 ETF 收盘**：`intraday_sector_inputs` 仍拿 ETF 原始价算 MA7/走弱，而 `exit_v7` 用 `cumprod(1+pct/100)` ⇒ ETF 分红除息日原始价跳水，会把「刚跌破 MA7」误判成「板块转弱」。已改为复利序列（原始收盘只留给当日涨跌与成交额）。P01 下 `sector_weak` 已关，故对当前基准无影响，属口径统一。
+  · **D1′ MA5 无有效收盘门槛**：`prior_stock_ma` 用 `nanmean`，只要窗口长度够、不要求每根有效 ⇒ 长期停牌复牌股可能用 1 根收盘凑出一条「MA5」，复牌首日一跌就判「跌破 MA5」。**先测量再动手**：现行基准 156 笔逐笔核对前 5 日有效收盘，分布 `{5: 156}` ⇒ **0 笔**处于退化情形。故补 `stock_exit_ma_valid >= min(3, period)` 门槛（回测内核、`exit_v7`、`check_sell_v7` 三处同时装），并重跑官方复现证明 **逐笔 156/156 全等**。
+  · **D4′ `RULE_FREEZE_DATE` 只是标签**：新增 `V7.params_snapshot()`（含 `sha256`）写进基准产物 `meta.params_snapshot`，并把「产物指纹 == 现算指纹」做成自检锁 ⇒ **改了 config 却没重跑基准，立刻红**。这是把「冻结」从口号变成制度的最小实现。
+
+四、**新增 6 条自检锁**（selftest 1338 → **1349**）
+  调度清单四条齐全 + cmd 指向的脚本真实存在 + 说明从 config 读且无残留旧时间/旧 ID（3 条）；手册与 config 逐字一致（2 条）；D2′/D3′/D1′/指纹（4 条）。
+
+五、**验证（本轮全部实跑）**
+  `selftest` **1349/1349**；`smoke_v7` **24/24**；`smoke` **32/32**；`gen_strategy_tables --check` ✓；`gen_scripts_index --check` ✓；`doctor` ✓（基准日 20261207，数据新鲜）；`exit_v7 --date 20261204` RC=0；`check_sell_v7` RC=0；官方复现 **156 closed / 0 open，逐笔 156/156 全等**（两次重跑：D2′+D3′ 后一次、D1′ 门槛后一次）。
+  基准未变：毛 **+14715.70%** / 净 **+8221.63%** / 已实现回撤 **26.79%** / 胜率 46.79%。
+
+六、**本轮仍不改任何策略参数**：全部是「任务恢复 + 口径统一 + 防御性门槛（实测零影响）+ 文档纠错 + 自检锁」。
+
+183. **2026-12-08 全项目扫描审计（P01 上线后的第一次）：修 8 项，五件套首次真正全绿**
+
+一、**发现的两个 P0 级口径问题（都是 P01 上线带进来的）**
+  · **A1 参数源被绕过**：P01 的六条规则（个股 MA5/20/60 多头、板块 MA10/30/60 非空头、个股失守 5/10/20、板块失守 5/20/60、峰值回撤 5%、持有满 3 日）不是 `topdown_v9` 的 argparse 参数，而由研究 harness（`v7_alignment_entry.EntryFilter` + `v7_ma_exit.OfficialExit` + `exit_risk_factorial.risk_flags`）注入 ⇒ `as_backtest_args()/as_command()` **完全不含它们**，`quant_v7 doctor` 打印的「回测命令」跑出来是**另一套策略**且零报警。这是「加了参数但消费方漏接」的第 5 次复发，形态更隐蔽：不是漏一个开关，而是**整套规则绕过了参数源**。
+    修复：`config/v7.py` 新增 `FACTORIAL_BUY_PROFILE / FACTORIAL_SELL_PROFILE / FACTORIAL_RISK_INDEX` 三个坐标常量 + `as_profile_args()`（列出「差在哪」）+ `repro_command()`（真正能复现的命令）；`quant_v7 doctor` 改为**两行输出**并显式打「⚠ 该命令不等价于当前档案」。
+  · **A2 基准产物自相矛盾**：`reports/v7_base_latest.json` 的 `meta.params` 记 `max_hold=0 / trail_give=0`（argparse 默认值），而同一份产物的逐笔里 `max_hold` 出现 **73 次**、`trail_give` 25 次 ⇒ 按 params 复现必错。
+    修复：`verify_factorial_direct.run()` 把 factorial 注入的买点参数与 risk 组合**写回 `meta.params`**，并新增 `meta.alignment_study`（买/卖 profile、窗口、风控）。随后用官方复现路径重跑：**156 笔平仓 / 0 笔期末，与改动前逐笔 156/156 全等**，毛 14715.7% / 净 8221.63% / 回撤 26.79% 一字未变。
+
+二、**另外 6 项修复**
+  · **B1 层表漏写一条买点约束**：`ALIGN_MODE=1` 时牛市还要求「板块 MA7>MA28>MA56 严格多头」（`pick_v7` 的 S7 / 内核 `sector_bull`），但 `engine/v7_layers.py` 生成的层表**完全没写**，读者会以为板块层只有「站上 MA7 + 量能 + 非空头」。已补并重生成 README / V7_STRATEGY。
+  · **C1 盘中巡检缺 4 条 P01 卖点**：`check_sell_v7` 构造的 `ExitState` 没有 `stock_trend_lost / sector_trend_lost / peak_drawdown_pct / hold_days` ⇒ 趋势失守、峰值回撤、持有满 3 日在盘中**永远不提示**，而收盘 `exit_v7` 会卖（其中 max_hold 是 156 笔里触发 73 次的第一大类）。已补齐：新增 `stock_close_series()`（实时价换算到 qfq 基准）与 `sector_close_series()`（与 `exit_v7` 同用 pct 复利累乘），并按买入日算持有天数与峰值回撤。
+  · **C2 盘中提示会让人等一个不存在的卖点**：P01 关闭「大盘破 MA7 全清」，但提示仍打「收盘后确认市场卖点」。已按档案分支。
+  · **D1 smoke 的参数比对过时**：`disable_sell_rules` 在 factorial 档案里被**重编码**（板块三条由 `sector_lost_bull` 取代），字面串不可比 ⇒ 改为「**卖点规则集语义比对**」（config 声明的 6 条 vs 产物 `research_exit_profile.active` + `risk`）+ 「`params` 与 `factorial_pair.risk` 不得自相矛盾」+ 「`alignment_study` 必须存在」三项。
+  · **D2 smoke 的卖点优先级断言在 P01 下必红**：原断言「大盘破 MA7 最高优先级」；P01 已关闭该规则 ⇒ 改为按档案分支：关闭时断言「仅大盘破位 ⇒ 持有」「不得产生 market_break」。
+  · **E1 买点排列口径微小分叉**：`pick_v7` 的 S32 只查 `isfinite`，研究侧是 `isfinite & >0` ⇒ 补 `>0`（实测基准 0 笔变化）。
+
+三、**新增 5 条自检锁**（selftest 1333 → **1338**）
+  `as_profile_args()` 六键齐全 / `FACTORIAL_RISK_INDEX` 指向的风控组合 == config 的 P01 常量 / profile 串与均线常量一致 / doctor 必须给出 `repro_command` / 盘中巡检必须补齐四个字段。
+
+四、**验证**
+  `selftest` **1338/1338**；`smoke_v7` **24/24**（改前 20 项里 **2 项红**）；`smoke` 32/32；`pytest` 231 全绿；`doctor` ✓；层表 ✓；脚本索引 ✓；P01 官方复现 **156 笔逐笔全等**。
+  ⚠ 改前状态如实记录：`smoke_v7` 当时是 **18/20**（两项红），而 STATUS 一直写着「smoke_v7 20 项」且 12-07 审计记「20/20」⇒ **P01 上线后五件套从未真正全绿过**。
+
+五、**本轮不改任何策略参数**：所有修复都是口径、可复现性、测试与文档；基准 156 笔 / 净 +8221.63% 逐笔未变。
+
 182. **2026-12-07 全期收益冠军 P01 上线核验。** 正式内核逐笔复现原 156 笔和 +8,221.63%。100 万元起步、真实开盘竞价量 5%、竞价前资金的 456 日重放中，P01 为 −9.37%，同期基准 +20.50%。保留正式 `train_net` 和独立的个股 7/28/56 多头观察组。已归档逐笔时点、成员与容量证据，并补齐 261 个交易日的前置行情。[判定记录与复现](V7_RETURN_CHAMPION_DECISION_20261207.md)
 
 181. **2026-12-07 大幅重构复核 + 20:00 端到端演练（发现并修复 exit_v7 NameError）**

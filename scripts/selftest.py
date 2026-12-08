@@ -6271,10 +6271,10 @@ def _v7_param_source_checks() -> None:
         chk("★v7参数 FACTORIAL_RISK_INDEX 指向的风控组合 == config 的 P01 风控常量",
             False, f"{type(_e).__name__}: {_e}")
     chk("★v7参数 factorial 买/卖 profile 串与均线常量一致（改常量不改串 ⇒ 红）",
-        "__".join(map(str, V7.ENTRY_STOCK_MA_BULL)) in V7.FACTORIAL_BUY_PROFILE
-        and "__".join(map(str, V7.ENTRY_SECTOR_MA_NONBEAR)) in V7.FACTORIAL_BUY_PROFILE
-        and "__".join(map(str, V7.EXIT_STOCK_TREND_MA)) in V7.FACTORIAL_SELL_PROFILE
-        and "__".join(map(str, V7.EXIT_SECTOR_TREND_MA)) in V7.FACTORIAL_SELL_PROFILE,
+        "_".join(map(str, V7.ENTRY_STOCK_MA_BULL)) in V7.FACTORIAL_BUY_PROFILE
+        and "_".join(map(str, V7.ENTRY_SECTOR_MA_NONBEAR)) in V7.FACTORIAL_BUY_PROFILE
+        and "_".join(map(str, V7.EXIT_STOCK_TREND_MA)) in V7.FACTORIAL_SELL_PROFILE
+        and "_".join(map(str, V7.EXIT_SECTOR_TREND_MA)) in V7.FACTORIAL_SELL_PROFILE,
         f"{V7.FACTORIAL_BUY_PROFILE} × {V7.FACTORIAL_SELL_PROFILE}")
     chk("★v7参数 doctor 在 profile 规则非空时必须给出 repro_command（不得只打等价不了的命令）",
         not _prof or ("repro_command" in qv7_src and "不等价" in qv7_src),
@@ -6283,10 +6283,102 @@ def _v7_param_source_checks() -> None:
     # ★ 2026-12-08 审计（C1）：盘中巡检必须装 P01 的四个 ExitState 字段，
     #   否则「持有满 3 日」「峰值回撤」等卖点在盘中永远不提示，与收盘判定分叉。
     cs_src = (root / "scripts" / "check_sell_v7.py").read_text(encoding="utf-8")
-    miss_fields = [f for f in ("stock_trend_lost", "sector_trend_lost", "peak_drawdown_pct", "hold_days")
-                   if f"{f}=" not in cs_src and f".{f} =" not in cs_src and f".{f}=" not in cs_src]
+    miss_fields = [f for f in ("_st.stock_trend_lost", "_st.sector_trend_lost",
+                               "_st.peak_drawdown_pct", "_st.hold_days")
+                   if f not in cs_src]
     chk("★v7卖点 盘中巡检补齐 P01 四个字段（趋势失守/峰值回撤/持有天数）",
         not miss_fields, f"缺 {miss_fields}")
+
+    # ★ 2026-12-08 审计（F1）：定时任务清单曾被硬编码在 quant_v7.cmd_schedule 里，
+    #   时间口径（08:05/08:25）与 STATUS/PLAYBOOK（20:00/09:00）互相矛盾，
+    #   且硬编码的 automation ID 在平台上早已不存在，脚本照常打印 ⇒ 用户以为在跑，其实停了一周。
+    _sched = getattr(V7, "SCHEDULE", ())
+    chk("★v7调度 SCHEDULE 与调度器实际一致（仅 20:00 主链路 + 09:00 晨间）",
+        isinstance(_sched, tuple) and len(_sched) == 2
+        and {r["time"] for r in _sched} == {"工作日 20:00", "工作日 09:00"}
+        and all({"time", "task", "cmd", "rrule"} <= set(r) for r in _sched),
+        f"条数 {len(_sched) if isinstance(_sched, tuple) else type(_sched)}")
+    _miss_cmd = [r["cmd"] for r in _sched
+                 if not (root / r["cmd"].split()[0]).exists()]
+    chk("★v7调度 SCHEDULE 里每条 cmd 指向的脚本都真实存在（防清单指向已删脚本）",
+        not _miss_cmd, f"不存在 {_miss_cmd}")
+    chk("★v7调度 调度说明必须从 config 读，且不得再硬编码已作废时间/自动化 ID",
+        "V7.SCHEDULE" in qv7_src and "08:05" not in qv7_src and "418eaa57" not in qv7_src,
+        f"quant_v7 含 V7.SCHEDULE={'V7.SCHEDULE' in qv7_src}，"
+        f"残留 08:05={'08:05' in qv7_src}，残留旧ID={'418eaa57' in qv7_src}")
+
+    # ★ 2026-12-08 审计（F3）：V7_PLAYBOOK 是用户照着下单的手册。
+    #   它曾同时写着「上证收盘 < MA7 → 全部清仓」和「大盘破 MA7 已关闭」，
+    #   而 P01 确实已关闭该规则 ⇒ 手册在教一个不该执行的动作。
+    #   这里把「手册正文」与「config 常量 + DISABLE_SELL_RULES」锁在一起。
+    pb = (root / "docs" / "V7_PLAYBOOK.md").read_text(encoding="utf-8")
+    _dis_now = {r.strip() for r in V7.DISABLE_SELL_RULES.split(",")}
+    _bad_full = [ln.strip()[:40] for ln in pb.splitlines()
+                 if "全部清仓" in ln and "~~" not in ln and "已关闭" not in ln]
+    if "market_break" in _dis_now:
+        chk("★v7手册 大盘破位已关闭 ⇒ PLAYBOOK 不得把「全部清仓」写成生效动作",
+            not _bad_full, f"未标注关闭的行 {_bad_full}")
+    _want_lines = [
+        f"个股收盘 < MA{V7.STOCK_EXIT_MA}",
+        f"× {V7.EXIT_DUMP_VOL_MULT:g}",
+        "MA" + "/".join(map(str, V7.EXIT_STOCK_TREND_MA)),
+        "MA" + "/".join(map(str, V7.EXIT_SECTOR_TREND_MA)),
+        f"回撤 ≥ {V7.P01_TRAIL_GIVE_PCT:g}%",
+        f"持有满 {V7.P01_MAX_HOLD_DAYS} 个交易日",
+    ]
+    _miss_pb = [s for s in _want_lines if s not in pb]
+    chk("★v7手册 PLAYBOOK 的六条卖点与 config 常量逐字一致（改参数不入手册 ⇒ 红）",
+        not _miss_pb, f"手册缺 {_miss_pb}")
+
+    # ★ 2026-12-08 审计（D2′）：DISABLE_SELL_RULES 两类静默失败
+    from engine.v7_exit import (KNOWN_SELL_RULES, ExitState as _ES,
+                                decide as _decide, parse_disable_rules as _pdr)
+    try:
+        _pdr("market_break,typo_rule")
+        _typo_raised = False
+    except ValueError:
+        _typo_raised = True
+    chk("★v7卖点 DISABLE_SELL_RULES 含未知名必须报错（防拼错被静默忽略）",
+        _typo_raised, "parse_disable_rules('market_break,typo_rule') 未抛错")
+    chk("★v7卖点 trail_give / max_hold 已纳入 KNOWN_SELL_RULES（此前写进 DISABLE 也不生效）",
+        {"trail_give", "max_hold"} <= KNOWN_SELL_RULES, f"{sorted(KNOWN_SELL_RULES)}")
+    _save_dis = V7.DISABLE_SELL_RULES
+    try:
+        V7.DISABLE_SELL_RULES = ",".join(x for x in (_save_dis, "trail_give", "max_hold") if x)
+        _r = _decide(_ES(close=10.0, peak_drawdown_pct=-20.0, hold_days=9))
+        chk("★v7卖点 关掉 trail_give/max_hold 后确实不再触发（行为级，不只看常量表）",
+            _r["rule"] == "none", f"rule={_r['rule']}")
+    except Exception as _e:  # noqa: BLE001
+        chk("★v7卖点 关掉 trail_give/max_hold 后确实不再触发（行为级，不只看常量表）",
+            False, f"{type(_e).__name__}: {_e}")
+    finally:
+        V7.DISABLE_SELL_RULES = _save_dis
+
+    # ★ 2026-12-08 审计（D1′）：停牌复牌股不能用 1 根收盘凑出一条 MA5。
+    #   实测现行基准 156 笔里 0 笔属于该退化情形 ⇒ 这道门槛对基准零影响，只防未来样本。
+    _thin = _decide(_ES(close=9.0, stock_exit_ma=10.0, stock_exit_ma_period=5,
+                        stock_exit_ma_valid=1))
+    _thick = _decide(_ES(close=9.0, stock_exit_ma=10.0, stock_exit_ma_period=5,
+                         stock_exit_ma_valid=5))
+    chk("★v7卖点 MA5 无有效收盘门槛：1 根有效收盘不得触发「跌破 MA5」，5 根才触发",
+        _thin["rule"] != "stock_break_ma5" and _thick["rule"] == "stock_break_ma5",
+        f"1根→{_thin['rule']}，5根→{_thick['rule']}")
+    chk("★v7卖点 盘中板块 MA7 走复利序列（与 exit_v7 同口径，防 ETF 除息日误判转弱）",
+        "closes = sector_close_series(e, quote, day" in cs_src,
+        "intraday_sector_inputs 仍在用 ETF 原始收盘算 MA7")
+
+    # ★ 2026-12-08 审计（D4′）：把 RULE_FREEZE_DATE 从「标签」变成可核验指纹。
+    #   基准产物记 params_snapshot.sha256；一旦改了 config 却没重跑基准，立刻红。
+    try:
+        _base = json.loads((root / "reports" / "v7_base_latest.json").read_text(encoding="utf-8"))
+        _snap = (_base.get("meta") or {}).get("params_snapshot") or {}
+        _now = V7.params_snapshot()
+        chk("★v7档案 基准产物的参数指纹 == 现算指纹（改了 config 却没重跑基准 ⇒ 红）",
+            bool(_snap) and _snap.get("sha256") == _now["sha256"],
+            f"产物 {_snap.get('sha256')} vs 现算 {_now['sha256']}（重跑 V7.repro_command() 生成指纹）")
+    except Exception as _e:  # noqa: BLE001
+        chk("★v7档案 基准产物的参数指纹 == 现算指纹（改了 config 却没重跑基准 ⇒ 红）",
+            False, f"{type(_e).__name__}: {_e}")
 
 
 def _v7_funnel_checks() -> None:

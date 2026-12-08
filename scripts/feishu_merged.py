@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""飞书表格合并页签的读写 helper（单 tab 上下两段：运行日志 + 每日信号）。"""
+"""飞书表格通用读写 helper（页签/单元格 API）。
+
+2026-12-08 起「每日信号」与「运行日志」已拆成两个独立页签，
+`split()/compose()` 保留仅供旧脚本/迁移参考，新代码直接读写各自页签。
+"""
 from __future__ import annotations
 import json, sys, urllib.request
 from pathlib import Path

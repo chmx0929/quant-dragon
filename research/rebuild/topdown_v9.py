@@ -1289,11 +1289,14 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
             code = p["code"]
             close = quote_price(mkt[d].get(code))
             stock_ma = None
+            stock_ma_valid = 0
             if alt_ma_rule and np.isfinite(close):
-                stock_ma = prior_stock_ma([quote_price(mkt[dd].get(code))
-                                           for dd in days[max(0, i-a.exit_ma):i]], a.exit_ma)
+                _seg = [quote_price(mkt[dd].get(code)) for dd in days[max(0, i-a.exit_ma):i]]
+                stock_ma = prior_stock_ma(_seg, a.exit_ma)
+                stock_ma_valid = int(sum(1 for v in _seg if np.isfinite(v) and v > 0))
             state = ExitState(code=code, sector=s, close=close, pct=P[i, j] if np.isfinite(close) else None,
                               stock_exit_ma=stock_ma, stock_exit_ma_period=a.exit_ma,
+                              stock_exit_ma_valid=stock_ma_valid,
                               ma7=ma7[i, j], ma_valid=ma7_cnt[i, j], amt=A[i, j], vma5=vma5[i, j],
                               sec_ret=sec_ret[s][i] if s in sec_ret else None,
                               sec_weak=sec_weak[s][i] if s in sec_weak else 0,

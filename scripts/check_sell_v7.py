@@ -72,6 +72,9 @@ def intraday_stock_state(history, live_quote, *, close_bar=None, fraction=1.0):
                      ma_valid=int(sum(np.isfinite(v) for v in closes[-MA_WIN:])),
                      stock_exit_ma=prior_stock_ma(closes, V7.STOCK_EXIT_MA),
                      stock_exit_ma_period=V7.STOCK_EXIT_MA,
+                     # ★ D1′：MA5 的有效收盘根数（停牌复牌股不能用 1 根算出一条 MA5）
+                     stock_exit_ma_valid=int(sum(1 for v in closes[-V7.STOCK_EXIT_MA:]
+                                                 if np.isfinite(v) and v > 0)),
                      vma5=prior_stock_ma([quote_price(bar, "amount") for bar in history], 5))
 
 
@@ -137,28 +140,36 @@ def sector_close_series(e, quote, day, *, allow_day_close=True):
 
 
 def intraday_sector_inputs(e, quote, day, *, fraction=1.0, allow_day_close=True):
-    """行业 MA7 和放量跌，当前交易日最多计一根；日内原价先与复权历史对齐。"""
+    """行业 MA7、走弱天数与放量跌，当前交易日最多计一根。
+
+    ★ 2026-12-08 审计（D3′）：MA7 / 走弱天数**必须**用「pct 复利序列」（`sector_close_series`），
+    不能再用 ETF 原始收盘 —— ETF 分红除息日原始价会跳水，拿它算 MA7 会把「板块刚跌破 MA7」
+    误判成「板块转弱」，与 `exit_v7` 的 `cumprod(1 + pct/100)` 口径分叉。
+    原始收盘只保留给「当日涨跌 / 成交额」用。
+    """
     if not e:
         return None, 0, False
     dates = e["dates"]
     prior_n = sum(str(date) < day for date in dates)
-    closes = list(map(float, e["close"][:prior_n]))
+    raw = list(map(float, e["close"][:prior_n]))
     amounts = e.get("amount")
     amounts = list(amounts) if amounts is not None else []
     quote = quote or {}
     px = quote_price(quote, "price")
     pre = quote_price(quote, "pre_close")
     amount = None
-    if np.isfinite(px) and np.isfinite(pre) and closes and closes[-1] > 0:
-        closes.append(px * (closes[-1] / pre))
+    if np.isfinite(px) and np.isfinite(pre) and raw and raw[-1] > 0:
         ret = px / pre - 1
         if quote.get("amount_wan") not in (None, "", "--"):
             amount = float(quote["amount_wan"]) * 10 / fraction
     elif allow_day_close and prior_n < len(dates) and str(dates[prior_n]) == day:
-        closes.append(float(e["close"][prior_n]))
         ret = float(e["pct"][prior_n]) / 100
         amount = amounts[prior_n] if prior_n < len(amounts) else None
     else:
+        return None, 0, False
+
+    closes = sector_close_series(e, quote, day, allow_day_close=allow_day_close)
+    if not closes:
         return None, 0, False
 
     weak_days = 0
