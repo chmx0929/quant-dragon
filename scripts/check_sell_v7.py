@@ -38,7 +38,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from config import v7 as V7
-from engine.v7_exit import ExitState, decide, prior_stock_ma, quote_price
+from engine.v7_exit import ExitState, decide, lost_bull, prior_stock_ma, quote_price
 OUT = ROOT / "reports" / "sell_v7.json"
 POS_FILE = ROOT / "data" / "live" / "v7_positions.json"
 
@@ -73,6 +73,67 @@ def intraday_stock_state(history, live_quote, *, close_bar=None, fraction=1.0):
                      stock_exit_ma=prior_stock_ma(closes, V7.STOCK_EXIT_MA),
                      stock_exit_ma_period=V7.STOCK_EXIT_MA,
                      vma5=prior_stock_ma([quote_price(bar, "amount") for bar in history], 5))
+
+
+def stock_close_series(history, live_quote, close_bar=None):
+    """历史日线收盘 + 当日价，**统一到 qfq 基准**，供「均线排列/峰值回撤」使用。
+
+    ★ 2026-12-08 审计（C1）新增。为什么需要单独一条序列：
+      `intraday_stock_state` 返回的是「与实时价同基」的均线值，但 P01 的
+      `stock_lost_bull`（失守 MA5/10/20 多头）与 `trail_give`（峰值回撤）需要的是
+      **整条收盘序列**，此前盘中路径压根没算 ⇒ 4 条 P01 卖点在盘中永远不触发。
+    换算：实时价是原始价、缓存是前复权价 ⇒ `qfq_today = 实时价 × 最后有效收盘 / pre_close`。
+    """
+    closes = [quote_price(bar) for bar in history]
+    last = next((v for v in reversed(closes) if np.isfinite(v) and v > 0), None)
+    live_quote = live_quote or {}
+    live_px = quote_price(live_quote, "price")
+    pre = quote_price(live_quote, "pre_close")
+    today = np.nan
+    if np.isfinite(live_px) and last is not None and np.isfinite(pre) and pre > 0:
+        today = live_px * (last / pre)
+    elif np.isfinite(quote_price(close_bar or {})):
+        today = quote_price(close_bar or {})
+    return closes + [float(today)]
+
+
+def sector_close_series(e, quote, day, *, allow_day_close=True):
+    """板块收盘序列（**与 exit_v7 同口径**：按 pct 复利累乘，含当日）。
+
+    exit_v7 的 `sec_close` 用 `cumprod(1 + pct/100)` 构造（ETF 与成员等权两条分支都是），
+    这里必须用同一构造，否则「板块失守 5/20/60 多头」在盘中与收盘会得出不同结论
+    （ETF 分红除息日原始价会跳水，复利序列不会）。
+    """
+    if not e:
+        return []
+    dates, pct = e.get("dates") or [], e.get("pct")
+    if pct is None:
+        return []
+    prior_n = sum(str(d) < day for d in dates)
+    rets: list[float] = []
+    for k in range(min(prior_n, len(pct))):
+        try:
+            v = float(pct[k])
+        except (TypeError, ValueError):
+            v = float("nan")
+        rets.append(v / 100.0 if np.isfinite(v) else 0.0)
+    q = quote or {}
+    px, pre = quote_price(q, "price"), quote_price(q, "pre_close")
+    today_ret = None
+    if np.isfinite(px) and np.isfinite(pre) and pre > 0:
+        today_ret = px / pre - 1
+    elif (allow_day_close and prior_n < len(dates) and str(dates[prior_n]) == day
+          and prior_n < len(pct)):
+        try:
+            v = float(pct[prior_n])
+        except (TypeError, ValueError):
+            v = float("nan")
+        today_ret = v / 100.0 if np.isfinite(v) else 0.0
+    if today_ret is not None:
+        rets.append(today_ret)
+    if not rets:
+        return []
+    return [float(x) for x in np.cumprod(1.0 + np.asarray(rets, dtype=float))]
 
 
 def intraday_sector_inputs(e, quote, day, *, fraction=1.0, allow_day_close=True):
@@ -242,6 +303,12 @@ def main() -> int:
     previous = load_previous_exit(_judge_day) or {}
     pending = {(r["code"], str(r["entry_date"])): r for r in previous.get("positions", [])
                if r.get("action") == "sell" and r.get("code") and r.get("entry_date")}
+    _dayset = set(days)
+    _day_i = {day: k for k, day in enumerate(days)}
+    # 排列判定需要的最长窗口（个股 5/10/20、板块 5/20/60 ⇒ 至少 61 根）
+    _look = max(MA_WIN, V7.STOCK_EXIT_MA, 5,
+                *(getattr(V7, "EXIT_STOCK_TREND_MA", ()) or (0,)),
+                *((getattr(V7, "EXIT_SECTOR_TREND_MA", ()) or (0,)))) + 2
     for p in pos:
         entry_date = str(p.get("entry_date") or "")
         if entry_date > _judge_day:
@@ -251,7 +318,7 @@ def main() -> int:
         if previous_sale:
             sells.append({**previous_sale, "pending_exit": True, "t1_locked": False})
             continue
-        refs = prior_days[-max(MA_WIN, V7.STOCK_EXIT_MA, 5):]
+        refs = prior_days[-_look:]
         history = [(mkt.get(day) or {}).get(c) or {} for day in refs]
         _st = intraday_stock_state(history, _q.get(c), close_bar=(mkt.get(_judge_day) or {}).get(c))
         C, stock_ma = _st.close, _st.stock_exit_ma
@@ -259,6 +326,28 @@ def main() -> int:
         s = ind.get(c) or p.get("sector") or ""
         e = etf.get(s) or {}
         _st.sec_ret, _st.sec_weak, _st.sec_dump = intraday_sector_inputs(e, _q.get(e.get("code")), _judge_day)
+        # ===== P01：趋势失守 / 持仓风控（2026-12-08 审计 C1 补齐）=====
+        #   此前只装「6 条旧卖点」的输入，P01 的 4 条（个股失守 5/10/20 多头、
+        #   板块失守 5/20/60 多头、峰值回撤 5%、持有满 3 日）字段全部缺省 False/None
+        #   ⇒ 盘中巡检永远不提示它们，而收盘 exit_v7 会卖 ⇒ 同一天两条路径结论相反。
+        #   其中「持有满 3 日」在 156 笔基准里触发 73 次，是最常命中的一条。
+        _scl = sector_close_series(e, _q.get(e.get("code")), _judge_day)
+        _st.sector_trend_lost = bool(lost_bull(_scl, getattr(V7, "EXIT_SECTOR_TREND_MA", ()))) if _scl else False
+        _closes_today = stock_close_series(history, _q.get(c), (mkt.get(_judge_day) or {}).get(c))
+        _st.stock_trend_lost = bool(lost_bull(_closes_today, getattr(V7, "EXIT_STOCK_TREND_MA", ())))
+        _hold_days, _peak_dd = None, None
+        if entry_date and entry_date in _dayset:
+            _ei = _day_i[entry_date]
+            # 买入日收盘 = 第 0 天；当日若还没有日线（盘中）按「多一个交易日」计。
+            _hold_days = sum(1 for _d in days if entry_date < _d <= _judge_day)
+            if _judge_day not in _dayset:
+                _hold_days += 1
+            _seg = [quote_price((mkt.get(_d) or {}).get(c)) for _d in days[_ei:]]
+            _seg.append(_closes_today[-1])
+            _fin = [v for v in _seg if np.isfinite(v) and v > 0]
+            if _fin and np.isfinite(_seg[-1]):
+                _peak_dd = round((_seg[-1] / max(_fin) - 1) * 100, 3)
+        _st.hold_days, _st.peak_drawdown_pct = _hold_days, _peak_dd
         _mkt_ok = (None if not (np.isfinite(mkt_ma7) and np.isfinite(_idx_px))
                    else (not market_bad))
         _st.code, _st.sector, _st.entry = c, s, entry or None
@@ -291,7 +380,12 @@ def main() -> int:
     print(f"=== v7 卖点检查 · 数据日 {d}（{_cache.name}） · 实时 "
           f"{__import__('datetime').datetime.now().strftime('%H:%M')} ===")
     if market_bad:
-        print("盘中指数低于 MA7，收盘后确认市场卖点")
+        # ★ 2026-12-08 审计（C2）：P01 关闭了「大盘破 MA7 全清」⇒ 原提示
+        #   「收盘后确认市场卖点」会让人一直等一个**不存在**的卖点。按档案分支输出。
+        if "market_break" in {r.strip() for r in str(V7.DISABLE_SELL_RULES).split(",")}:
+            print("盘中指数低于 MA7（本档案已关闭「大盘破位全清」，仅作披露，不产生卖点）")
+        else:
+            print("盘中指数低于 MA7，收盘后确认市场卖点")
     if not sells:
         print(f"持仓 {len(pos)} 只，本次无新增卖点预警")
     for s in sells:

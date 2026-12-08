@@ -653,6 +653,53 @@ DISABLE_SELL_RULES = "market_break,stock_break,sector_weak,sector_dump,sector_dr
 HOLD_IF_PROFIT_ABOVE = -1.0   # <0=关闭；浮盈阈值（%）
 
 
+def as_profile_args() -> dict:
+    """**当前档案里生效、但 `as_backtest_args()` 覆盖不到**的规则（2026-12-08 审计 A1）。
+
+    为什么要有它：P01 的六条规则（个股 MA5/20/60 多头、板块 MA10/30/60 非空头、
+    个股失守 5/10/20、板块失守 5/20/60、峰值回撤、持有满 3 日）不是 `topdown_v9`
+    的 argparse 参数，而是研究 harness（`v7_alignment_entry.EntryFilter` +
+    `v7_ma_exit.OfficialExit` + `exit_risk_factorial.risk_flags`）注入的。
+    ⇒ `as_command()` 生成的命令**不含**它们，跑出来是另一套策略。
+
+    本函数把「差在哪」显式化，供：
+      · `quant_v7 doctor` 在「回测命令」旁边多打一行「P01 规则需用 repro_command() 复现」；
+      · `selftest` 断言「profile 常量 ↔ 规则常量 ↔ 基准产物 meta」三者一致；
+      · 未来若把规则下沉进内核，只要本函数返回空 dict，`as_command()` 就重新等价。
+    """
+    out: dict = {}
+    if ENTRY_STOCK_MA_BULL:
+        out["entry_stock_ma_bull"] = list(ENTRY_STOCK_MA_BULL)
+    if ENTRY_SECTOR_MA_NONBEAR:
+        out["entry_sector_ma_nonbear"] = list(ENTRY_SECTOR_MA_NONBEAR)
+    if EXIT_STOCK_TREND_MA:
+        out["exit_stock_trend_ma"] = list(EXIT_STOCK_TREND_MA)
+    if EXIT_SECTOR_TREND_MA:
+        out["exit_sector_trend_ma"] = list(EXIT_SECTOR_TREND_MA)
+    if P01_TRAIL_GIVE_PCT:
+        out["trail_give"] = float(P01_TRAIL_GIVE_PCT)
+    if P01_MAX_HOLD_DAYS:
+        out["max_hold"] = int(P01_MAX_HOLD_DAYS)
+    return out
+
+
+def repro_command(out: str = "reports/v7_base_latest.json",
+                  expected: str = "reports/v7_forward_validation/legacy/full_net.json") -> str:
+    """**能真正复现当前档案**的命令（研究 harness，不是 `topdown_v9` 的裸参数）。
+
+    与 `as_command()` 的分工：
+      · `as_command()` = 内核原生参数，只覆盖 `as_backtest_args()` 里的键；
+      · 本函数 = 冻结的 factorial 买点/卖点/风控三元组，走 `verify_factorial_direct`。
+    两者在当前档案下**不等价**（`as_profile_args()` 非空），不要拿前者当"已复现"。
+    """
+    return (
+        f"E:/anaconda3/python.exe -m research.rebuild.verify_factorial_direct "
+        f"--buy {FACTORIAL_BUY_PROFILE} --sell {FACTORIAL_SELL_PROFILE} "
+        f"--risk-index {FACTORIAL_RISK_INDEX} "
+        f"--expected {expected} --out {out}"
+    )
+
+
 def live_unimplemented_switches() -> list[str]:
     """**只在回测内核实现、实盘未实现**的研究开关（2026-12-07 审查新增）。
 
@@ -744,6 +791,19 @@ EXIT_STOCK_TREND_MA = (5, 10, 20)
 EXIT_SECTOR_TREND_MA = (5, 20, 60)
 P01_TRAIL_GIVE_PCT = 5.0
 P01_MAX_HOLD_DAYS = 3
+# ★★ 2026-12-08 审计（A1）：P01 的**研究坐标**也必须进单一源。
+#   此前它们只存在于 `reports/v7_factorial/union_summary.json` 的字符串里
+#   （`d88_...__bull_5_20_60__nonbear_10_30_60` × `m06_w0__stock_lost_bull_5_10_20__...`），
+#   而 `as_backtest_args()/as_command()` 完全不知道这 6 个规则存在 ⇒
+#   `quant_v7 doctor` 打印的「回测命令」跑出来是**另一套策略**（没有均线排列、没有趋势失守、
+#   没有峰值回撤/持有满 3 日），且不报错。这是「加了参数但消费方漏接」的第 5 次复发形态：
+#   这次不是漏接某个开关，而是**整套规则绕过了参数源**。
+#   ⇒ 现收成三个常量 + `as_profile_args()` / `repro_command()`，并在 doctor 里显式分两行输出。
+FACTORIAL_BUY_PROFILE = "d88_p6_v1.1_a100000000__bull_5_20_60__nonbear_10_30_60"
+FACTORIAL_SELL_PROFILE = "m06_w0__stock_lost_bull_5_10_20__sector_lost_bull_5_20_60"
+FACTORIAL_RISK_INDEX = 4   # exit_risk_factorial 的组合序号；= {stop_loss 0, take_profit 0, trail_give 5, max_hold 3}
+#   与上面六个规则常量必须一致：`as_profile_args()` 的一致性由 selftest 锁死
+#   （改一个不改另一个 ⇒ 自检红，而不是「悄悄换了一套策略」）。
 # ★★ 2026-12-05 新增：卖出成交时点口径（影响所有对外收益数字）
 EXIT_AT_NEXT_OPEN = True
 #   为什么改：旧口径「卖在触发日收盘」，而触发条件正是用这根收盘价算出来的 ⇒ **不可执行**

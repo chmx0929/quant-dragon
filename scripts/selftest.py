@@ -6248,6 +6248,46 @@ def _v7_param_source_checks() -> None:
         "second_entry_days" in keys and V7.as_backtest_args()["second_entry_days"] == V7.SECOND_ENTRY_DAYS,
         f"keys含={'second_entry_days' in keys} 值={V7.as_backtest_args().get('second_entry_days')}")
 
+    # ★★ 2026-12-08 审计（A1/A2）：P01 的六条规则**绕过了参数源**。
+    #   事故形态（「加了参数但消费方漏接」的第 5 次）：`as_command()` 只覆盖
+    #   `as_backtest_args()`，而 P01 的均线排列 / 趋势失守 / 峰值回撤 / 持有满 3 日
+    #   由研究 harness 注入 ⇒ doctor 打印的「回测命令」跑出来是**另一套策略**且零报警；
+    #   同时 `meta.params` 记的是 argparse 值（max_hold=0/trail_give=0），
+    #   与同一产物逐笔里的 max_hold×73 自相矛盾。
+    #   ⇒ 现锁四件事：坐标常量与规则常量一致、产物自描述、doctor 不再静默、盘中路径不再缺字段。
+    _prof = V7.as_profile_args()
+    chk("★v7参数 P01 规则常量已进 as_profile_args（空 dict = 已下沉内核，可删本组断言）",
+        set(_prof) == {"entry_stock_ma_bull", "entry_sector_ma_nonbear", "exit_stock_trend_ma",
+                       "exit_sector_trend_ma", "trail_give", "max_hold"},
+        sorted(_prof))
+    try:
+        from research.rebuild.exit_risk_factorial import CONFIGS as _RC, LEVELS as _RL
+        _risk = dict(zip(_RL, _RC[int(V7.FACTORIAL_RISK_INDEX)], strict=True))
+        _want = {"stop_loss": V7.BACKTEST_STOP_LOSS, "take_profit": 0.0,
+                 "trail_give": float(V7.P01_TRAIL_GIVE_PCT), "max_hold": int(V7.P01_MAX_HOLD_DAYS)}
+        chk("★v7参数 FACTORIAL_RISK_INDEX 指向的风控组合 == config 的 P01 风控常量",
+            _risk == _want, f"索引 {V7.FACTORIAL_RISK_INDEX} → {_risk}，期望 {_want}")
+    except Exception as _e:  # noqa: BLE001
+        chk("★v7参数 FACTORIAL_RISK_INDEX 指向的风控组合 == config 的 P01 风控常量",
+            False, f"{type(_e).__name__}: {_e}")
+    chk("★v7参数 factorial 买/卖 profile 串与均线常量一致（改常量不改串 ⇒ 红）",
+        "__".join(map(str, V7.ENTRY_STOCK_MA_BULL)) in V7.FACTORIAL_BUY_PROFILE
+        and "__".join(map(str, V7.ENTRY_SECTOR_MA_NONBEAR)) in V7.FACTORIAL_BUY_PROFILE
+        and "__".join(map(str, V7.EXIT_STOCK_TREND_MA)) in V7.FACTORIAL_SELL_PROFILE
+        and "__".join(map(str, V7.EXIT_SECTOR_TREND_MA)) in V7.FACTORIAL_SELL_PROFILE,
+        f"{V7.FACTORIAL_BUY_PROFILE} × {V7.FACTORIAL_SELL_PROFILE}")
+    chk("★v7参数 doctor 在 profile 规则非空时必须给出 repro_command（不得只打等价不了的命令）",
+        not _prof or ("repro_command" in qv7_src and "不等价" in qv7_src),
+        f"as_profile_args={len(_prof)} 项，quant_v7 含 repro_command={'repro_command' in qv7_src}")
+
+    # ★ 2026-12-08 审计（C1）：盘中巡检必须装 P01 的四个 ExitState 字段，
+    #   否则「持有满 3 日」「峰值回撤」等卖点在盘中永远不提示，与收盘判定分叉。
+    cs_src = (root / "scripts" / "check_sell_v7.py").read_text(encoding="utf-8")
+    miss_fields = [f for f in ("stock_trend_lost", "sector_trend_lost", "peak_drawdown_pct", "hold_days")
+                   if f"{f}=" not in cs_src and f".{f} =" not in cs_src and f".{f}=" not in cs_src]
+    chk("★v7卖点 盘中巡检补齐 P01 四个字段（趋势失守/峰值回撤/持有天数）",
+        not miss_fields, f"缺 {miss_fields}")
+
 
 def _v7_funnel_checks() -> None:
     """★ v7 漏斗的「每天必产出 + 只记账不改判定」契约（2026-12-02 晚新增）。

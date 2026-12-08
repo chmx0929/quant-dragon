@@ -114,9 +114,67 @@ def main() -> int:
     # ---------- 2) 基准参数 == config（改 config 必须重跑基准） ----------
     cfg = V7.as_backtest_args()
     bp = _m.get("params") or {}
-    diff = {k: (bp.get(k), v) for k, v in cfg.items() if k not in bp or bp[k] != v}
+    # ★ 2026-12-08 审计（D1）：`disable_sell_rules` 在 factorial 档案里被**重编码**——
+    #   P01 的「板块三条」不是关掉，而是由 `sector_lost_bull_5_20_60` 取代；
+    #   「大盘破 MA7」则由 profile 关闭。字面串不可直接比，改用下面的**卖点规则集语义比对**。
+    _reencoded = {"disable_sell_rules"}
+    diff = {k: (bp.get(k), v) for k, v in cfg.items()
+            if k not in _reencoded and (k not in bp or bp[k] != v)}
     chk("★基准参数与 config.as_backtest_args() 逐项一致", not diff,
-        f"不一致：{diff}" if diff else f"{len(cfg)} 项")
+        f"不一致：{diff}" if diff else f"{len(cfg) - len(_reencoded)} 项")
+
+    # ---------- 2b) 卖点规则集：config 声明的 vs 基准产物实际跑出来的 ----------
+    #   这是「改 config 却忘了重跑基准」的真正判据：参数可以重编码，**规则集不能变**。
+    _dis = {r.strip() for r in str(V7.DISABLE_SELL_RULES).split(",") if r.strip()}
+    live_rules = set()
+    if "market_break" not in _dis:
+        live_rules.add("market_break")
+    if int(V7.STOCK_EXIT_MA) == 7:
+        live_rules.add("stock_break")            # B1：改回 MA7 时强制恢复
+    else:
+        live_rules.add(f"stock_break_ma{int(V7.STOCK_EXIT_MA)}")
+    for _r in ("stock_dump", "sector_weak", "sector_dump", "sector_drop"):
+        if _r not in _dis:
+            live_rules.add(_r)
+    if getattr(V7, "EXIT_STOCK_TREND_MA", ()):
+        live_rules.add("stock_lost_bull")
+    if getattr(V7, "EXIT_SECTOR_TREND_MA", ()):
+        live_rules.add("sector_lost_bull")
+    if float(getattr(V7, "P01_TRAIL_GIVE_PCT", 0) or 0) > 0:
+        live_rules.add("trail_give")
+    if int(getattr(V7, "P01_MAX_HOLD_DAYS", 0) or 0) > 0:
+        live_rules.add("max_hold")
+
+    def _norm(rule: str) -> str:
+        """`stock_lost_bull_5_10_20` / `stock_lost_bull` 视为同一条（窗口由 config 定）。"""
+        r = str(rule)
+        for base in ("stock_lost_bull", "sector_lost_bull"):
+            if r.startswith(base):
+                return base
+        return r
+
+    base_rules = {_norm(r) for r in ((_m.get("research_exit_profile") or {}).get("active") or [])}
+    _risk = ((_m.get("factorial_pair") or {}).get("risk") or {})
+    if float(_risk.get("trail_give", 0) or 0) > 0:
+        base_rules.add("trail_give")
+    if int(_risk.get("max_hold", 0) or 0) > 0:
+        base_rules.add("max_hold")
+    chk("★基准实际卖点规则集 == config 声明的规则集（防「改 config 未重跑基准」）",
+        base_rules == live_rules,
+        f"仅基准有 {sorted(base_rules - live_rules)} / 仅 config 有 {sorted(live_rules - base_rules)}"
+        if base_rules != live_rules else f"{len(live_rules)} 条")
+
+    # ---------- 2c) 产物内部不得自相矛盾 ----------
+    #   2026-12-08 审计（A2）：`meta.params` 曾是 argparse 值（max_hold=0/trail_give=0），
+    #   而同一份产物的逐笔里 max_hold 出现 73 次 ⇒ 按 params 复现必错。
+    if _risk:
+        _bad = {k: (bp.get(k), _risk[k]) for k in ("stop_loss", "take_profit", "trail_give", "max_hold")
+                if k in _risk and bp.get(k) != _risk[k]}
+        chk("★基准 params 与 factorial_pair.risk 自洽（不得互相矛盾）", not _bad,
+            f"矛盾：{_bad}" if _bad else "一致")
+    chk("★基准 meta 含 alignment_study（买/卖规则集自描述）",
+        bool(_m.get("alignment_study")),
+        str((_m.get("alignment_study") or {}).get("entry")) or "缺失（旧产物，需重跑 repro_command）")
 
     # ---------- 3) 漏斗自校验 ----------
     fp = (FUNNEL_DIR / f"v7_funnel_{a.funnel}.json") if a.funnel else _latest_funnel()
@@ -141,8 +199,20 @@ def main() -> int:
                    market_ok=False, market_close=3000.0, market_ma7=3050.0,
                    sent_score=99, stop_loss_pct=10.0)
     r = decide(st)
-    chk("★卖点 大盘破 MA7 最高优先级（且不被情绪抑制）",
-        r["action"] == "sell" and r["rule"] == "market_break", r["rule"])
+    # ★ 2026-12-08 审计（D2）：P01 关闭了「大盘破 MA7 全清」（DISABLE_SELL_RULES 含 market_break）
+    #   ⇒ 原来那句「大盘破位最高优先级」在当前档案下**必然红**。改成按档案分支断言：
+    #   开启时必须压过止损/情绪；关闭时必须**不因大盘产生卖点**（这才是 P01 的真实语义）。
+    if "market_break" in _dis:
+        chk("★卖点 大盘破 MA7 已关闭 ⇒ 不得产生 market_break（P01 口径）",
+            r["rule"] != "market_break" and "market_break" not in (r.get("exit_rules") or []),
+            r["rule"])
+        st_mkt_only = ExitState(code="T", close=10.0, pct=0.0, ma7=10.0, ma_valid=7, entry=10.0,
+                                amt=1e9, vma5=1e8, market_ok=False,
+                                market_close=3000.0, market_ma7=3050.0, sent_score=50)
+        chk("★卖点 仅大盘破位（无个股卖点）时持有", decide(st_mkt_only)["action"] == "hold")
+    else:
+        chk("★卖点 大盘破 MA7 最高优先级（且不被情绪抑制）",
+            r["action"] == "sell" and r["rule"] == "market_break", r["rule"])
     st2 = ExitState(code="T", close=8.0, pct=-1.0, ma7=8.5, ma_valid=7, entry=10.0,
                     amt=1e9, vma5=1e8, market_ok=True, sent_score=99, stop_loss_pct=10.0)
     r2 = decide(st2)

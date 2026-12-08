@@ -828,8 +828,19 @@ def cmd_doctor() -> int:
         print(f"[参数] ✓ 代码默认值与 config 一致（types={V7.TYPES} pct_b={V7.PCT_B} "
               f"vol_b={V7.VOL_B} entry_ma28={V7.ENTRY_MA28} align={V7.ALIGN_MODE} "
               f"rank={V7.RANK}/{V7.SECTOR_RANK} max_pos={V7.MAX_POS}）", flush=True)
-    print(f"[参数] 回测命令：{V7.as_command('marketx_live.pkl', 'reports/v7_review_data.json', target)}",
-          flush=True)
+    # ★ 2026-12-08 审计（A1）：`as_command()` 只覆盖 `as_backtest_args()` 里的键。
+    #   P01 的六条规则（个股/板块均线排列、趋势失守、峰值回撤、持有满 3 日）由研究 harness
+    #   注入，**不在**这条命令里 ⇒ 跑出来是另一套策略。必须分两行输出，否则 doctor 会
+    #   给出一个「看起来权威、实际不等价」的复现命令。
+    _prof = V7.as_profile_args()
+    print(f"[参数] 回测命令（内核原生参数）："
+          f"{V7.as_command('marketx_live.pkl', 'reports/v7_review_data.json', target)}", flush=True)
+    if _prof:
+        print("[参数] ⚠ 该命令**不等价于**当前档案：以下规则只由研究 harness 注入，"
+              f"topdown_v9 的 argparse 不认识 ⇒ {sorted(_prof)}", flush=True)
+        print(f"[参数] 真正复现当前档案请用：{V7.repro_command()}", flush=True)
+    else:
+        print("[参数] ✓ 当前档案可完全由上面的命令复现（无 harness 专有规则）", flush=True)
     try:
         from quant.notify import load_config
         cfg = load_config()

@@ -59,6 +59,22 @@ def run(buy, sell, out, expected=None, sector_source=None, warmup_mode=None, *, 
                                                 market_sha256=frozen.MARKET_SHA)
         if risk_index:
             report["meta"]["factorial_pair"]["risk"] = risk_profile
+        # ★ 2026-12-08 审计（A2）：让产物**自描述真实生效值**。
+        #   此前 `meta.params` 只记 topdown_v9 的 argparse 值，于是同一份产物里
+        #   `params.max_hold=0 / trail_give=0`，而逐笔 `exit_rules` 里 `max_hold` 出现 73 次、
+        #   `trail_give` 25 次 ⇒ 自相矛盾。任何按 params 复现的人都会跑出另一套策略。
+        #   现把 factorial 注入的买点参数与 risk 组合**写回 params**，并新增 alignment_study。
+        effective = dict(report["meta"].get("params") or {})
+        effective.update(profile.get("params") or {})
+        if risk_index:
+            effective.update(risk_profile)
+        report["meta"]["params"] = effective
+        report["meta"]["alignment_study"] = dict(
+            entry=f"{profile['stock']}__{profile['industry']}", sell=sell,
+            stock=profile["stock"], industry=profile["industry"],
+            windows=alignment.WINDOWS, risk=risk_profile if risk_index else None,
+            source="research/rebuild/verify_factorial_direct.py",
+        )
         check_key = "mapping_sha256" if prehistory_dir else "sha256"
         if report["meta"]["industry_etf"][check_key] != base["meta"]["industry_etf"][check_key]:
             raise ValueError("Official replay industry snapshot differs")

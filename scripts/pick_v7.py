@@ -804,7 +804,11 @@ def main() -> int:
                     _fn("S32", c)
                     continue
                 _seg = C[i-_w:i, j]
-                if not np.isfinite(_seg).all():
+                # ★ 2026-12-08 审计（E1）：补 `> 0`，与 research 的
+                #   `np.all(np.isfinite(prior) & (prior > 0))`（v7_alignment_entry.alignment）
+                #   逐字对齐。此前只查 isfinite ⇒ 前复权序列若出现 0/负值（脏数据、极端除权），
+                #   研究侧拒单、实盘放行，属静默分叉（实测基准 0 笔，但口径必须一致）。
+                if not np.all(np.isfinite(_seg) & (_seg > 0)):
                     _fn("S32", c)
                     continue
                 _means = [float(_seg[-p:].mean()) for p in _bull_ma]

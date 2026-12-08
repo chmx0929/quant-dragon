@@ -36,7 +36,9 @@ def api(method, url, tok, body=None):
 
 def live_realized() -> tuple[float, int]:
     from scripts.v7_fill import FILLS, _read, _round_trips
-    trades = _round_trips(_read(FILLS))
+    from config import v7 as V7
+    trades = [t for t in _round_trips(_read(FILLS))
+              if str(t.get('exit_date') or '') >= V7.RULE_EFFECTIVE_DATE]  # P01 起才计入实盘净值
     mult = 1.
     for t in trades:
         mult *= 1 + t["ret_pct"] / 100
@@ -65,7 +67,8 @@ def main() -> int:
         print("回测或成本后日净值未生成，跳过净值更新")
         return 2
     nav_rows = [
-        ["【净值】实盘已平仓（成交价毛收益）", f"{live_ret:+.2f}%（{n_live} 笔）"],
+        ["【净值】实盘已平仓（成交价毛收益）",
+         (f"{live_ret:+.2f}%（{n_live} 笔）" if n_live else "尚无 P01 平仓（0 笔）")],
         ["【净值】回测基准",
          f"已平仓净 {bt['net_cum']:+.2f}% / 含期末估值净 {nav['net_cum_pct']:+.2f}% / 成本后日回撤 {nav['mdd_net_nav_pct']:.2f}%"],
     ]
