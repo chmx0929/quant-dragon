@@ -19,11 +19,12 @@ from scripts.v7_nav import build_nav
 
 
 def run(buy, sell, out, expected=None, sector_source=None, warmup_mode=None, *, prehistory_dir=None,
-        risk_index=0, concept_members=None, fine_proxies=None, min_limit_up=None, sent_min=None):
+        risk_index=0, concept_members=None, fine_proxies=None, min_limit_up=None, sent_min=None,
+        entry_filter_name=None, entry_overrides=None):
     profile = entries.decode_profile(buy)
     base = study.read(alignment.BASE)
     frozen.validate(base)
-    entry_filter = alignment.EntryFilter("__".join(("base", profile["stock"], profile["industry"])))
+    entry_filter = alignment.EntryFilter(entry_filter_name or "__".join(("base", profile["stock"], profile["industry"])))
     exit_filter = exits.OfficialExit(sell)
     overrides = profile["params"] | exit_filter.required_overrides
     if sector_source:
@@ -36,6 +37,7 @@ def run(buy, sell, out, expected=None, sector_source=None, warmup_mode=None, *, 
                        ("min_limit_up", min_limit_up), ("sent_min", sent_min)):
         if value is not None:
             overrides[key] = value
+    overrides.update(entry_overrides or {})
     from research.rebuild.exit_risk_factorial import CONFIGS, LEVELS, risk_flags
     if not 0 <= risk_index < len(CONFIGS):
         raise ValueError(f"Unknown holding risk index {risk_index}")

@@ -199,6 +199,10 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
     ap.add_argument("--align-mode", type=int, default=V7.ALIGN_MODE)
     ap.add_argument("--run-mode", default="bull", choices=("bull", "bear"))
     ap.add_argument("--concept-mode", type=int, default=V7.CONCEPT_MODE)
+    ap.add_argument("--sector-above-off", type=int, default=0,
+                    help="研究用：1=关闭板块站上MA7的买入拦截（默认0）")
+    ap.add_argument("--sector-updown-off", type=int, default=0,
+                    help="研究用：1=关闭板块20日上涨/下跌量能拦截（默认0）")
     ap.add_argument("--st-pit", type=int, default=1,
                     help="1=按信号日 PIT 名称排除 ST/退（默认，与实盘同规则）；0=关闭（仅做对照用）")
     ap.add_argument("--exclude-kcb", type=int, default=1, help="=1 排除科创板 688/689")
@@ -1444,13 +1448,13 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
                 continue
             if len(cs) < 5 or s not in sec_above:
                 continue
-            if not sec_above[s][i]:
+            if not a.sector_above_off and not sec_above[s][i]:
                 continue
             if not market_ok_entry:
                 # 大盘破 MA7 时只允许做「多头排列」的板块
                 if not (s in sec_bull and bool(sec_bull[s][i])):
                     continue
-            if s in sec_updown and np.isfinite(sec_updown[s][i]) and sec_updown[s][i] < 1.0:
+            if not a.sector_updown_off and s in sec_updown and np.isfinite(sec_updown[s][i]) and sec_updown[s][i] < 1.0:
                 continue
             if a.align_mode:
                 if a.run_mode == "bull" and mkt_bull[i]:
