@@ -11,7 +11,7 @@
 | [AUDIT_FULL_20261208.md](AUDIT_FULL_20261208.md) | P01 上线后全项目扫描审计（代码修复保留；文中「7 个定时任务/盘中巡检」已复核更正为实际 2 个，见页首） |
 | [V7_RETURN_CHAMPION_DECISION_20261207.md](V7_RETURN_CHAMPION_DECISION_20261207.md) | 全期收益冠军 P01 的四指标、历史成员、真实竞价核验与上线决定 |
 | [P01_KILL_SWITCH.md](P01_KILL_SWITCH.md) | P01 停机/复审规则（30% 日净回撤告警、40% 自动停 + 人工复审；毛口径笔级评估） |
-| [FACTOR_AMV_20261208.md](FACTOR_AMV_20261208.md) | 活跃市值/活筹指数（0AMV）代理对 P01 买卖点的增量归因（暂无显著增量） |
+| [FACTOR_AMV_20261208.md](FACTOR_AMV_20261208.md) | 0AMV 代理对 P01 买卖点的增量归因 + 市场门子集全路径回放（双门最优、0AMV 不加入） |
 | [FACTORIAL_BUY_SELL_20261207.md](FACTORIAL_BUY_SELL_20261207.md) | 买点与卖点联合网格、49,746,960,000 个参数组合及样本选择方法 |
 | [FACTORIAL_PROJECT_REVIEW_20261207.md](FACTORIAL_PROJECT_REVIEW_20261207.md) | 现有买卖点研究与代码路径的总览审查 |
 | [V7_PIT_MEMBERSHIP_20261207.md](V7_PIT_MEMBERSHIP_20261207.md) | 细行业/行业ETF代理/概念成员的历史 PIT 证据 |
