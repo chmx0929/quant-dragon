@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from datahub.v7_pit import industry_for_signal
+from config import v7 as V7
 from engine.v7_shadow_signals import shadow_signals
 from scripts.pick_v7 import concept_members_for_signal, _stock_quote_panels
 from scripts import v7_shadow_daily as daily
@@ -33,7 +34,8 @@ def test_freeze_before_next_auction_and_preserve_record(tmp_path, monkeypatch):
     monkeypatch.setattr(daily.daily, "_pro", lambda: None)
     monkeypatch.setattr(daily.daily, "_trade_days", lambda *args: ["20261208"])
     plan = shadow_signals("20261207", "20261204", [], {})
-    plan["rule_profile"] = "train_net"
+    # 档案名必须取现行配置：写死 "train_net" 时，12-08 切到 p01_net 后每个交易日都会误报。
+    plan["rule_profile"] = V7.RULE_PROFILE
     after = datetime(2026, 12, 8, 9, 15, tzinfo=daily.SHANGHAI)
     with pytest.raises(ValueError, match="错过"):
         daily.freeze(plan["date"], "market.pkl", plan, tmp_path, after)
@@ -41,6 +43,17 @@ def test_freeze_before_next_auction_and_preserve_record(tmp_path, monkeypatch):
     archived = daily.freeze(plan["date"], "market.pkl", plan, tmp_path, before)
     assert daily.freeze(plan["date"], "updated.pkl", {}, tmp_path, after) == archived
     assert archived["observed_at"] == before.isoformat(timespec="seconds")
+
+
+def test_freeze_rejects_plan_from_a_retired_profile(tmp_path, monkeypatch):
+    """档案切换后，旧档名的信号必须被拒，且报错要指出现行档名（否则只能靠翻代码猜）。"""
+    monkeypatch.setattr(daily.daily, "_pro", lambda: None)
+    monkeypatch.setattr(daily.daily, "_trade_days", lambda *args: ["20261208"])
+    plan = shadow_signals("20261207", "20261204", [], {})
+    plan["rule_profile"] = "train_net" if V7.RULE_PROFILE != "train_net" else "p01_net"
+    with pytest.raises(ValueError, match=V7.RULE_PROFILE):
+        daily.freeze(plan["date"], "market.pkl", plan, tmp_path,
+                     datetime(2026, 12, 8, 9, 0, tzinfo=daily.SHANGHAI))
 
 
 def test_industry_lookup_uses_only_prior_dated_assignments(tmp_path):

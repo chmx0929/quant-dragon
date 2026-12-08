@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **314** 个脚本 —— A 线上活跃 **18** / B 工具活跃 **154** / C 疑似孤儿 **142**。
+**统计**：共 **314** 个脚本 —— A 线上活跃 **20** / B 工具活跃 **152** / C 疑似孤儿 **142**。
 
 ## 已知局限（必须如实写）
 
@@ -64,7 +64,7 @@
 
 ---
 
-## A 档 · 线上活跃（18 个）
+## A 档 · 线上活跃（20 个）
 
 每日流水线明列 / 执行记录提及 / 选股链路代码引用 —— **删了线上会坏**
 
@@ -78,18 +78,20 @@
 | `check_freshness.py` | 选股数据新鲜度检查（带重试）。供 20:00 主选股在出错时兜底。 | <b>强制</b>：每日流水线：出报告前的数据新鲜度门（纪律 13）<br><sub>scripts/build_expert_advice_r5_report.py、scripts/build_expert_advice_r6_report.py</sub> | — |  |
 | `daily_guard.py` | 每日任务心跳与失败告警（P1-E，2026-10-01）。 | <b>强制</b>：每日流水线：每日心跳 + 失败告警；另有**独立看门狗**自动化<br><sub>scripts/build_expert_advice_r4_report.py、scripts/build_expert_advice_r5_report.py</sub> | data/live | ✓ |
 | `daily_panorama.py` | 一键流水线：项目选股 → Tushare 个股研究 → 最终买卖结论。 | <b>强制</b>：每日流水线：**自动化唯一入口**（2026-11-05 起 08:05）：engine.pick 选股 → Tushare 27 接口取数 → 四硬条件结论 → 交付 `reports/panorama-<date>.html`<br><sub>scripts/gen_scripts_index.py、scripts/preopen_guard.py</sub> | reports/panorama-{ctx[/ | ✓ |
+| `exit_v7.py` | v7 持仓卖点判定（实盘执行端）。 | auto、code、doc<br><sub>f04bbcbd</sub> | data/v7_membership/fine/、data/v7_membership/proxies/ | ✓ |
 | `low_absorb.py` | 板块「初期低吸」候选人 —— 买还没涨停的，而不是追已经涨停的。 | live、code、doc<br><sub>engine/theme_pick.py</sub> | data/levels | ✓ |
 | `merge_news.py` | 消息面归一化 / 去重 / 追加落盘工具。 | live、code<br><sub>quant/news/pipeline.py</sub> | — |  |
 | `pick_v7.py` | v7 选股核心（自上而下：大盘 → 行业/概念 → 个股）。通常由 `quant_v7.py run` 调用。 | live、code、doc<br><sub>config/v7.py</sub> | data/alt/ | ✓ |
 | `pit_theme_tags.py` | 回补历史「每日活跃题材 → 成分股」PIT 面板（kpl_list.theme，按月切分）。 | live、code<br><sub>quant/theme_pit.py</sub> | — | ✓ |
-| `quant_v7.py` | v7 自上而下选股 · 每日运营入口（唯一）。 | live、code、doc<br><sub>config/v7.py</sub> | — | ✓ |
+| `quant_v7.py` | v7 自上而下选股 · 每日运营入口（唯一）。 | auto、live、code、doc<br><sub>f04bbcbd、config/v7.py</sub> | — | ✓ |
 | `selftest.py` | 回归自检 —— 全项目单元级 + 行为级断言，不联网。 | live、code、doc<br><sub>datahub/freeze.py</sub> | data/backtest、data/levels、data/live、data/news/backfill/ | ✓ |
 | `settle_playbook.py` | 实盘结算闭环（P1-D，2026-10-01）—— 把「建议」变成「可检验的记录」。 | <b>强制</b>：每日流水线：实盘结算闭环（每日推进 pending→closed）<br><sub>scripts/build_expert_advice_r5_report.py、scripts/build_sample_report.py</sub> | — | ✓ |
 | `smoke.py` | 端到端冒烟测试（P1-F，2026-10-01）—— 补上「单元级自检」抓不到的跨模块缺陷。 | <b>强制</b>：每日流水线：端到端冒烟（自动化记录：`smoke 33/33`）<br><sub>scripts/build_audit_report.py、scripts/build_audit_round3_report.py</sub> | — | ✓ |
 | `snapshot_members.py` | 成分股快照（P0-A 治本路径）—— 为未来的 point-in-time 回测攒历史。 | <b>强制</b>：每日流水线：每日成分快照（P0-A 前视偏差的治本路径）<br><sub>scripts/build_audit_round2_report.py、scripts/daily_panorama.py</sub> | — | ✓ |
 | `v7_nav.py` | 按日 mark-to-market 计算 v7 的净值曲线与**真实净值回撤**（区别于逐笔已实现回撤）。 | live、code、doc<br><sub>engine/v7_feishu_rows.py</sub> | — |  |
+| `v7_shadow_daily.py` | Archive the two closing signals and update their isolated forward paper accounts. | auto、code、doc<br><sub>f04bbcbd</sub> | — |  |
 
-## B 档 · 工具活跃（154 个）
+## B 档 · 工具活跃（152 个）
 
 被脚本互引 / 当前口径文档收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -156,7 +158,6 @@
 | `current_strategy_health.py` | 当前策略健康读数：Ridge base13 Top1 / 3 日 / 3 仓，对比上证与宽基。 | code<br><sub>scripts/export_quantbox_health.py、tests/test_current_health.py</sub> | — |  |
 | `dynamic_position.py` | 组合层动态仓位回测（P2-6）—— 把「固定仓位上限」改为「随市场状态动态调整」。 | code、doc<br><sub>scripts/selftest.py</sub> | data/backtest、data/news/backfill/ | ✓ |
 | `excess_model.py` | 每日 1 只 · T+3 相对上证超额：规则 c_all3 vs Ridge vs LightGBM，滚动样本外。 | code<br><sub>archive/legacy_20261206/scripts/compare_execution_variants.py、archive/legacy_20261206/scripts/oversold_vs_current.py</sub> | data/backtest/cache/ | ✓ |
-| `exit_v7.py` | v7 持仓卖点判定（实盘执行端）。 | code、doc<br><sub>research/rebuild/topdown_v9.py、scripts/check_sell_v7.py</sub> | data/v7_membership/fine/、data/v7_membership/proxies/ | ✓ |
 | `export_backtest_detail.py` | 从正式基准及其行情快照生成逐笔成交和卖后价格诊断。 | code<br><sub>tests/test_v7_exit_execution.py</sub> | — |  |
 | `export_panel_v7.py` | v7 版插件面板数据导出（替代旧引擎的 export_quantbox_*）。 | code<br><sub>scripts/quantbox_refresh.py、tests/test_quantbox_refresh.py</sub> | — |  |
 | `export_quantbox_all.py` | Refresh every QuantBox snapshot (rank/concepts/indices/schemes/health). | code<br><sub>scripts/export_quantbox_preopen.py、scripts/quantbox_refresh.py</sub> | — |  |
@@ -245,7 +246,6 @@
 | `v7_reconcile.py` | v7 持仓台账对账：**从成交流水推导持仓**，再与 `v7_positions.json` 比对。 | code、doc<br><sub>scripts/quant_v7.py、scripts/selftest.py</sub> | — | ✓ |
 | `v7_review.py` | 按生产参数回放 v7 交易并汇总最近五个信号日的纸面台账。 | code、doc<br><sub>archive/cleanup_20261203/artifacts_tmp/_cl14.py、archive/cleanup_20261203/artifacts_tmp/_cl7.py</sub> | — | ✓ |
 | `v7_shadow_account.py` | 收盘后更新两组隔离的前向模拟账户。委托只读取当时已经冻结的收盘信号。 | code<br><sub>scripts/v7_shadow_daily.py、tests/test_v7_shadow_account.py</sub> | — |  |
-| `v7_shadow_daily.py` | Archive the two closing signals and update their isolated forward paper accounts. | code、doc<br><sub>scripts/feishu_shadow_sync.py、scripts/quant_v7.py</sub> | — |  |
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `weekly_review.py` | 每周复盘：把“感觉”换成可核对的近 20 笔成绩单。 | code<br><sub>scripts/v7_review.py、tests/test_weekly_review.py</sub> | — |  |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
@@ -297,7 +297,7 @@
 | `factor_incremental.py` | 晋级前的组合层增量检验：base(13) vs base+新因子，同一套三折/撮合/持仓规则。 | —<br><sub>—</sub> | — |  |
 | `factor_pair_scan.py` | 双因子交互扫描：在**可成交域内**检验「融资余额 × 筹码」等组合是否有条件效应。 | —<br><sub>—</sub> | — |  |
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |
-| `feishu_shadow_sync.py` | 飞书「前向对照」页签：两个前向纸面账户（train_net / stock_bull_7_28_56）。 | —<br><sub>—</sub> | — |  |
+| `feishu_shadow_sync.py` | 飞书「前向对照」页签：两个前向纸面账户（组名 train_net / stock_bull_7_28_56）。 | —<br><sub>—</sub> | — |  |
 | `feishu_strategy_library_sync.py` | 飞书「策略实验清单」页签：列出已测试的买卖点/参数/风控策略，标出当前应用（✅）。 | —<br><sub>—</sub> | — |  |
 | `feishu_trades_sync.py` | 飞书「逐笔明细」页签：实盘真实成交 + 回测已平仓逐笔，按买入日倒序（近的在上）。 | —<br><sub>—</sub> | — |  |
 | `fetch_alt_daily.py` | 拉取逐日全市场 alt 面板：筹码(cyq_perf) / 两融(margin_detail)。 | —<br><sub>—</sub> | — |  |

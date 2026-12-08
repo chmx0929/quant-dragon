@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""飞书「前向对照」页签：两个前向纸面账户（train_net / stock_bull_7_28_56）。
+"""飞书「前向对照」页签：两个前向纸面账户（组名 train_net / stock_bull_7_28_56）。
+
+★ 组名是**稳定标识**，不是档案名：`train_net` 这一组的含义是「现行档候选池」。
+  档案会换（2026-12-08 起 train_net → p01_net），组名不变，否则历史归档全部对不上。
+  标签里的档案名一律从 config 取，别再写死 —— 写死过一次，切换当天就变成了错口径。
 
 数据源：
   · data/live/v7_shadow/accounts/<date>.json  两组的净值、收益、回撤、持仓、平仓统计
@@ -14,6 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from config import v7 as V7  # noqa: E402
 from scripts import feishu_merged as fm  # noqa: E402
 
 TAB = "前向对照"
@@ -21,7 +26,8 @@ DIR = ROOT / "data" / "live" / "v7_shadow"
 COLS = ["日期", "组别", "账户净值", "累计收益%", "当日收益%", "最大回撤%",
         "已平仓/胜率", "当前持仓", "当日信号", "合格候选数"]
 GROUPS = ("train_net", "stock_bull_7_28_56")
-LABEL = {"train_net": "train_net（现行基准）", "stock_bull_7_28_56": "train_net + 个股7/28/56多头"}
+LABEL = {"train_net": f"现行档（{V7.RULE_PROFILE} · 现行候选池）",
+         "stock_bull_7_28_56": f"现行档（{V7.RULE_PROFILE}）+ 个股7/28/56多头（入口已含均线多头，近似同组）"}
 
 
 def _group_rows(day, acc, sig):

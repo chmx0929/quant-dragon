@@ -12,6 +12,7 @@ import tempfile
 from filelock import FileLock
 
 from scripts import quant_v7 as daily
+from config import v7 as V7
 from scripts.v7_reconcile import write_json_atomic
 
 
@@ -42,9 +43,9 @@ def freeze(day, cache, plan, directory, now=None):
         now = datetime.now(SHANGHAI) if now is None else now.astimezone(SHANGHAI)
         if not _before_next_open(day, now):
             raise ValueError(f"{day} 错过首次前向记录时段，不能用事后选股补造信号")
-        if (not plan or plan["date"] != day or plan["rule_profile"] != "train_net"
+        if (not plan or plan["date"] != day or plan["rule_profile"] != V7.RULE_PROFILE
                 or set(plan["groups"]) != {"train_net", "stock_bull_7_28_56"}):
-            raise ValueError("缺少 train_net 及其 7/28/56 对照的完整收盘候选")
+            raise ValueError(f"缺少 {V7.RULE_PROFILE} 及其 7/28/56 对照的完整收盘候选")
         snapshot = dict(plan, observed_at=now.isoformat(timespec="seconds"), equity_cache=Path(cache).name)
         write_json_atomic(path, snapshot)
         return snapshot

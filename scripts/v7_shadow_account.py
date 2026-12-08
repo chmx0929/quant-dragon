@@ -31,6 +31,16 @@ def _initial():
                 max_drawdown_pct=0., wins=0, closed=0)
 
 
+def _archive_epoch(folder, prior, profile=None):
+    """把一段已结束的前向账户整段留痕，供跨档案对照；账号文件本身不回改。"""
+    profile = profile or prior.get("rule_profile") or "unknown"
+    target = Path(folder) / "_epochs" / f"{profile}_{prior['date']}.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if not target.exists():
+        _atomic_json(target, prior)
+    return target
+
+
 def _basis(market, lot):
     # 每份前复权缓存可能采用不同的复权锚。盈亏用同一份缓存中的两个价格相除。
     entry = quote_price(market.get(lot["entry_date"], {}).get(lot["code"]), "open")
@@ -152,8 +162,33 @@ def advance(day: str, market: dict, cache: Path, signals: dict, *, directory: Pa
             raise ValueError("不能在后续账户快照之前插入历史账目")
         prior = _read(folder / (dates[-1] + ".json")) if dates else None
         archived = directory / "signals"
-        first = (prior["date"] if prior else
-                 min([day, *(p.stem for p in archived.glob("????????.json") if p.stem <= day)]))
+        profile = signals.get("rule_profile")
+        # 早期快照没有 rule_profile 字段（2026-12-07 及以前），回查当日冻结信号补出档案名。
+        prior_profile = prior.get("rule_profile") if prior else None
+        if prior and not prior_profile:
+            prior_signal = archived / (prior["date"] + ".json")
+            if prior_signal.exists():
+                prior_profile = _read(prior_signal).get("rule_profile")
+        restarted = False
+        if prior and profile and prior_profile and prior_profile != profile:
+            # ★ 2026-12-08：档案切换必须**分段**，不能把两套参数接成一条净值曲线。
+            #   旧档（train_net）与现行档（p01_net）的 min_amt / min_sec_ret5 / turn_ratio_max /
+            #   disable_sell_rules 四项本就不同；直接续记等于把两个策略的收益相加，两边都不可比。
+            #   前提是这一段已空仓 —— 还有头寸时静默重置会凭空抹掉一笔正在观察的仓位。
+            live = [k for k, g in prior["groups"].items() if g.get("position") or g.get("next_buy")]
+            if live:
+                raise ValueError(
+                    f"{prior['date']}→{day} 档案 {prior_profile}→{profile}，"
+                    f"但 {live} 仍有未了结头寸或待买委托；跨档案记账会混成一条净值曲线，需人工处理")
+            _archive_epoch(folder, prior, prior_profile)
+            prior = None
+            restarted = True
+        if prior:
+            first = prior["date"]
+        elif restarted:
+            first = day
+        else:
+            first = min([day, *(p.stem for p in archived.glob("????????.json") if p.stem <= day)])
         if first not in market:
             raise ValueError(f"行情缺少账户起始或前次记账日 {first}")
         calendar = sorted(d for d in market if first <= d <= day)
@@ -169,7 +204,9 @@ def advance(day: str, market: dict, cache: Path, signals: dict, *, directory: Pa
                 raise ValueError(f"{date} 冻结信号的账户或日期不一致")
             if prior and plan.get("prior_close_date") != prior["date"]:
                 raise ValueError(f"{date} 交易日历不连续，不能跳过开盘撮合")
-            if plan["params"] != V7.as_backtest_args() or (prior and plan["params"] != prior["params"]):
+            if plan["params"] != V7.as_backtest_args():
+                raise ValueError(f"{date} 收盘信号参数与现行 config 不一致")
+            if prior and plan["params"] != prior["params"]:
                 raise ValueError(f"{date} 规则参数与冻结观察组不一致")
             groups = deepcopy(prior["groups"]) if prior else {k: _initial() for k in GROUPS}
             for group in groups.values():
@@ -177,6 +214,7 @@ def advance(day: str, market: dict, cache: Path, signals: dict, *, directory: Pa
             _close(groups, date, plan, market, cache, side)
             prior = dict(date=date, started=prior["started"] if prior else date, groups=groups,
                          initial_cash=INITIAL, cost_roundtrip_pct=fee, params=plan["params"],
+                         rule_profile=plan.get("rule_profile"),
                          execution="模拟单仓，竞价前可用资金，按开盘价及官方边界撮合，未施加成交量限额")
             _atomic_json(folder / (date + ".json"), prior)
         return prior

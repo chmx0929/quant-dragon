@@ -85,3 +85,39 @@ def test_buy_at_gap_threshold_expires_without_cost(tmp_path, monkeypatch):
                             directory=tmp_path)["groups"]["train_net"]
     assert group["position"] is None and group["cash"] == account.INITIAL
     assert group["events"][0]["reason"] == "达到高开放弃价"
+
+
+def _profiled(day, prev, profile, order=None):
+    plan = signal(day, prev, order)
+    plan["rule_profile"] = profile
+    return plan
+
+
+def test_profile_switch_restarts_the_segment_when_flat(tmp_path, monkeypatch):
+    """train_net → p01_net 且两臂空仓：旧段归档，新段从当日重新起账。"""
+    days = ["20261207", "20261208"]
+    market = dict.fromkeys(days, {})
+    monkeypatch.setattr(account, "_fill_reader", lambda *args: lambda *args: (10., 10., None))
+    account.advance(days[0], market, tmp_path, _profiled(days[0], "", "train_net"), directory=tmp_path)
+    switched = account.advance(days[1], market, tmp_path,
+                               _profiled(days[1], days[0], "p01_net"), directory=tmp_path)
+    assert switched["started"] == days[1] and switched["rule_profile"] == "p01_net"
+    assert all(g["cash"] == account.INITIAL and g["position"] is None
+               for g in switched["groups"].values())
+    # 旧段必须留痕，否则「净值为什么从 1.00 重新开始」无从追溯。
+    epoch = tmp_path / "accounts" / "_epochs" / f"train_net_{days[0]}.json"
+    assert epoch.exists() and account._read(epoch)["date"] == days[0]
+
+
+def test_profile_switch_refuses_to_abandon_a_live_order(tmp_path, monkeypatch):
+    """切换时仍有待买委托：不能静默抹掉，必须人工处理。"""
+    days = ["20261207", "20261208"]
+    market = dict.fromkeys(days, {})
+    monkeypatch.setattr(account, "_fill_reader", lambda *args: lambda *args: (10., 10., None))
+    order = dict(code="600001.SH", sector="银行", abort_open_above=11.)
+    account.advance(days[0], market, tmp_path,
+                    _profiled(days[0], "", "train_net", order), directory=tmp_path)
+    with pytest.raises(ValueError, match="跨档案"):
+        account.advance(days[1], market, tmp_path,
+                        _profiled(days[1], days[0], "p01_net"), directory=tmp_path)
+    assert not (tmp_path / "accounts" / (days[1] + ".json")).exists()
