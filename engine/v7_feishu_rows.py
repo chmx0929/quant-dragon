@@ -76,8 +76,8 @@ def rows() -> list[list[str]]:
               "概念只作买入前置过滤，不直接触发卖出（卖出交给价格：大盘/板块/个股三条链）；概念扩散度加严/排序实测为负，不采用"])
     r.append(["个股（买点）", f"放量突破 B：上穿 MA7 + 涨幅 > {V.PCT_B:g}% + 当日成交额 > {V.VOL_B:g}×前5日均成交额 + 收盘 > MA28 + 个股 MA{'/'.join(map(str, V.ENTRY_STOCK_MA_BULL))} 严格多头",
               f"过滤：主板非 ST/退（PIT） · 成交额 ≥ {V.MIN_AMT/1e8:g} 亿 · 总市值 ≤ {V.MAX_MV_YI:g} 亿 · 尾盘30分钟涨幅 ≤ {V.TAIL30_MAX:g}%（P01 关闭换手上限）；板内取当日涨幅最弱（RANK=insec）"])
-    r.append(["个股（卖点）", f"A. 收盘 < MA{V.STOCK_EXIT_MA}（不含当日）；B. 放量下跌（成交额 > {V.EXIT_DUMP_VOL_MULT:g}×前5日均额）；C. 失守 MA{'/'.join(map(str, V.EXIT_STOCK_TREND_MA))} 严格多头；D. 持仓最高收盘回撤 ≥ {V.P01_TRAIL_GIVE_PCT:g}%；E. 持有满 {V.P01_MAX_HOLD_DAYS} 个交易日",
-              "卖出在触发日次一交易日开盘执行（T+1）；不再有灾难止损/大盘/板块三条常规卖点。"])
+    r.append(["个股（卖点）", f"A. 收盘 < MA{V.STOCK_EXIT_MA}（不含当日）；B. 放量下跌（成交额 > {V.EXIT_DUMP_VOL_MULT:g}×前5日均额）；C. 失守 MA{'/'.join(map(str, V.EXIT_STOCK_TREND_MA))} 严格多头；D. 持仓最高收盘回撤 ≥ {V.P01_TRAIL_GIVE_PCT:g}%；E. 持有满 {V.P01_MAX_HOLD_DAYS} 个交易日（买入日收盘记 0）",
+              f"卖出在触发日次一交易日开盘执行（T+1）。⇒ E 条的真实卖出日是**买入后第 {int(V.P01_MAX_HOLD_DAYS)+1} 个交易日开盘**，提前/拖后一天都会掉约 90%；「持仓监控」页签已直接列出「还需持有 / 预计卖出日」，照抄即可。不再有灾难止损/大盘/板块三条常规卖点。"])
     r.append(["执行", f"信号日收盘选股 → 次一交易日 09:30 开盘买（开盘涨幅 ≥ {gap:g}% 放弃）；收盘判定卖 → 次日开盘卖；T+1；{V.MAX_POS} 仓满仓",
               "当日买入可在收盘计算卖点；下一交易日同一开盘先卖旧再买新，余股继续占仓"])
     base_path = ROOT / "reports/v7_base_latest.json"

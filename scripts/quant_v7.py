@@ -320,14 +320,21 @@ def _pickable(rec: dict) -> list[dict]:
 # ---------------------------------------------------------------- 产物与推送
 
 
-def entry_plan(rec: dict, exit_res: dict | None, recon_res: dict | None) -> dict:
-    """区分新仓、同开盘条件换仓、满仓观察与未验证仓位。"""
+def entry_plan(rec: dict, exit_res: dict | None, recon_res: dict | None,
+               kill: dict | None = None) -> dict:
+    """区分新仓、同开盘条件换仓、满仓观察与未验证仓位。
+
+    ★ 2026-12-09：`kill_switch` 优先级最高 —— L1 停机时**候选照常展示但不执行**
+      （保留信息，避免把「停手」误读成「今天没信号」）。
+    """
     exits = exit_res or {}
     positions = exits.get("positions") or []
     sell = {p["code"] for p in positions if p["action"] == "sell"}
     retained = {p["code"] for p in positions if p["action"] != "sell"}
     held = retained | sell
-    if exits.get("status") not in ("ok", "empty") or (recon_res or {}).get("status") in (
+    if (kill or {}).get("block_new"):
+        mode = "kill_switch"
+    elif exits.get("status") not in ("ok", "empty") or (recon_res or {}).get("status") in (
             "no_ledger", "mismatch", "failed"):
         mode = "unverified"
     elif len(retained) >= V7.MAX_POS:
@@ -338,7 +345,8 @@ def entry_plan(rec: dict, exit_res: dict | None, recon_res: dict | None) -> dict
         mode = "buy"
     picks = _pickable(rec)
     return {"mode": mode, "sell_codes": sorted(sell), "hold_codes": sorted(retained),
-            "buy_code": picks[0]["code"] if mode in ("buy", "rotate") and picks else None}
+            "buy_code": picks[0]["code"] if mode in ("buy", "rotate") and picks else None,
+            "kill_level": (kill or {}).get("level")}
 
 
 def write_artifacts(rec: dict, ctx: dict, run_date: str, now: datetime,
@@ -566,7 +574,7 @@ def render_funnel(fn: dict | None) -> list[str]:
 
 def build_push(rec: dict, ctx: dict, run_date: str, max_show: int = 3,
                exit_res: dict | None = None, funnel: dict | None = None,
-               recon_res: dict | None = None) -> tuple[str, dict]:
+               recon_res: dict | None = None, kill: dict | None = None) -> tuple[str, dict]:
     rows = _pickable(rec)
     top = rows[:1]
     watch = rows[1:max_show]
@@ -583,6 +591,11 @@ def build_push(rec: dict, ctx: dict, run_date: str, max_show: int = 3,
         f"｜运行日：{run_date}",
         f"市场状态：**{rec.get('market')}**｜多头板块：{rec.get('sectors_bull')} 个",
     ]
+    # ★ 2026-12-09：kill-switch 告警必须**顶格**出现在一切内容之前 ——
+    #   「今天能不能下单」优先于「今天买什么」。L1 是停机线（block_new），L0/L2 只告警。
+    if kill and kill.get("alerts"):
+        from engine.v7_kill_switch import render as _render_kill
+        lines = _render_kill(kill["alerts"], kill.get("metrics") or {}) + [""] + lines
     freeze = rec.get("rule_freeze_date")
     if freeze:
         effective = rec.get("rule_effective_date")
@@ -650,9 +663,14 @@ def build_push(rec: dict, ctx: dict, run_date: str, max_show: int = 3,
         if exit_res.get("n_sell"):
             lines.append("- 执行：**次一交易日开盘卖出**（T+1）；卖点不设价格止损，只看规则")
     # ★ 2026-12-04（P1-2）：先看仓位再谈买。MAX_POS=1 时满仓仍推「今日新增」= 靠人自己想起来不买。
-    plan = ctx.get("entry_plan") or entry_plan(rec, exit_res, recon_res)
+    plan = ctx.get("entry_plan") or entry_plan(rec, exit_res, recon_res, kill)
     _full = plan["mode"] == "full"
-    if _full or plan["mode"] == "unverified":
+    if plan["mode"] == "kill_switch":
+        watch, top = rows[:max_show], []
+        lines += ["", "## 🛑 已停机，今日不新开仓",
+                  "Kill-Switch L1 触发（账户回撤 ≥ 停机线）⇒ 候选仅供观察，**不执行买入**；"
+                  "已有持仓仍按卖点退出。复核协议见 `docs/P01_KILL_SWITCH.md` §3。"]
+    elif _full or plan["mode"] == "unverified":
         watch, top = rows[:max_show], []
         lines += ["", "## 已满仓，不新增" if _full else "## 仓位待核对，候选仅供观察"]
     elif plan["mode"] == "rotate":
@@ -1036,7 +1054,28 @@ def cmd_run(args) -> int:
         ctx["concept_membership"] = rec.get("concept_membership")
         ctx["industry_membership"] = rec.get("industry_membership")
         ctx["etf_mapping_as_of"] = (rec.get("industry_etf") or {}).get("mapping_as_of")
-        ctx["entry_plan"] = entry_plan(rec, exit_res, recon_res)
+
+        # 2.6) Kill-Switch（L0 告警 / L1 停机 / L2 复审告警）—— 必须在写产物与推送之前，
+        #      这样「今天不新开仓」能进 entry_plan 和推送顶部，而不是事后补一句。
+        #      回放历史日不判定：那天的账户状态今天无法还原，判了也是错的口径。
+        kill: dict = {}
+        if not ctx["historical_replay"]:
+            try:
+                from engine.v7_kill_switch import evaluate as _kill_eval
+                kill = _kill_eval(as_of=rec["date"], mkt=mkt)
+                if kill.get("alerts"):
+                    log(f"[kill] {kill['level']}：" + "；".join(kill["alerts"]))
+                else:
+                    log(f"[kill] ok（账户回撤 {kill['metrics']['account_dd']:.2f}%，口径 {kill['basis']}）")
+            except Exception as e:  # noqa: BLE001
+                # 判定失败**不停机**（误停=漏信号），但必须顶格告警，绝不静默。
+                kill = {"level": "unknown", "block_new": False,
+                        "alerts": [f"⚠ Kill-Switch 判定失败（{type(e).__name__}: {e}）"
+                                   "⇒ 本次**未停机**，请人工确认账户回撤"],
+                        "metrics": {}, "basis": "error"}
+                log(f"[kill] ⚠ 判定失败：{type(e).__name__}: {e} → 告警但不自动停机")
+        ctx["kill_switch"] = kill
+        ctx["entry_plan"] = entry_plan(rec, exit_res, recon_res, kill)
         ctx["exit_decision"] = exit_res
         ctx["reconcile_status"] = recon_res.get("status")
 
@@ -1048,7 +1087,7 @@ def cmd_run(args) -> int:
         # 4) 推送
         push_summary = None
         text, meta = build_push(rec, ctx, run_date, exit_res=exit_res, funnel=funnel,
-                                recon_res=recon_res)
+                                recon_res=recon_res, kill=ctx.get("kill_switch"))
         if not args.no_push and not historical:
             from quant.notify import load_config, send_report
             cfg = load_config()
@@ -1142,8 +1181,17 @@ def cmd_push(args) -> int:
     # 重推也要带漏斗：否则同一天「完整跑」和「补推」两版内容不一致
     funnel = _load_funnel(funnel_path(payload["date"]),
                           lambda m: print(m, file=sys.stderr))
+    # 重推不重算账户状态：优先复用快照里的判定结果，缺失时才现算（保证同日两版一致）。
+    kill = ctx.get("kill_switch")
+    if kill is None:
+        try:
+            from engine.v7_kill_switch import evaluate as _kill_eval
+            kill = _kill_eval(as_of=payload["date"])
+        except Exception as e:  # noqa: BLE001
+            kill = {"level": "unknown", "block_new": False, "metrics": {}, "basis": "error",
+                    "alerts": [f"⚠ Kill-Switch 判定失败（{type(e).__name__}: {e}）⇒ 请人工确认"]}
     text, meta = build_push(payload, ctx, run_date, exit_res=exit_res, funnel=funnel,
-                            recon_res={"status": ctx.get("reconcile_status")})
+                            recon_res={"status": ctx.get("reconcile_status")}, kill=kill)
     from quant.notify import load_config, send_report
     cfg = load_config()
     subject = f"【量化选股 v7】{payload['date']} 每日推荐（{meta['n_recommend']} 只）"

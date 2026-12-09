@@ -4,6 +4,7 @@ from contextlib import redirect_stdout
 import math
 import os
 from pathlib import Path
+import re
 import sys
 
 from research.rebuild import entry_factorial as entries
@@ -19,8 +20,8 @@ from scripts.v7_nav import build_nav
 
 
 def run(buy, sell, out, expected=None, sector_source=None, warmup_mode=None, *, prehistory_dir=None,
-        risk_index=0, concept_members=None, fine_proxies=None, min_limit_up=None, sent_min=None,
-        entry_filter_name=None, entry_overrides=None):
+        risk_index=0, risk_override=None, concept_members=None, fine_proxies=None, min_limit_up=None,
+        sent_min=None, entry_filter_name=None, entry_overrides=None):
     profile = entries.decode_profile(buy)
     base = study.read(alignment.BASE)
     frozen.validate(base)
@@ -39,13 +40,25 @@ def run(buy, sell, out, expected=None, sector_source=None, warmup_mode=None, *, 
             overrides[key] = value
     overrides.update(entry_overrides or {})
     from research.rebuild.exit_risk_factorial import CONFIGS, LEVELS, risk_flags
-    if not 0 <= risk_index < len(CONFIGS):
-        raise ValueError(f"Unknown holding risk index {risk_index}")
-    risk_profile = dict(zip(LEVELS, CONFIGS[risk_index], strict=True))
+    # risk_override 允许在固定 81 格 CONFIGS 之外指定任意阈值（加密扫描用）；
+    # 未给出的规则一律视为关闭，与 risk_index 指向的档位语义保持一致。
+    if risk_override is not None:
+        unknown = set(risk_override) - set(LEVELS)
+        if unknown:
+            raise ValueError(f"Unknown holding risk rules {sorted(unknown)}")
+        risk_profile = {rule: int(risk_override.get(rule, 0)) for rule in LEVELS}
+        # 只保留「关闭 + 目标阈值」两种候选，避免把整套 LEVELS 都算一遍。
+        risk_levels = {rule: ((0, value) if value else (0,)) for rule, value in risk_profile.items()}
+    else:
+        if not 0 <= risk_index < len(CONFIGS):
+            raise ValueError(f"Unknown holding risk index {risk_index}")
+        risk_profile = dict(zip(LEVELS, CONFIGS[risk_index], strict=True))
+        risk_levels = LEVELS
+    risk_active = any(risk_profile.values())
 
     def holding_rules(closes, entry, hold):
         import numpy as np
-        return [rule for (rule, threshold), flags in risk_flags(closes, entry, np.bool_(hold))
+        return [rule for (rule, threshold), flags in risk_flags(closes, entry, np.bool_(hold), risk_levels)
                 if risk_profile[rule] == threshold and flags[-1]]
     args = frozen.frozen_args(base, overrides)
     out = Path(out).resolve()
@@ -55,13 +68,13 @@ def run(buy, sell, out, expected=None, sector_source=None, warmup_mode=None, *, 
         sys.argv = [str(study.KERNEL), *args, "--out", str(tmp)]
         with open(os.devnull, "w", encoding="utf-8", errors="replace") as stream, redirect_stdout(stream):
             code = topdown_v9.main(entry_filter=entry_filter, exit_study=exit_filter,
-                                   holding_rules=holding_rules if risk_index else None)
+                                   holding_rules=holding_rules if risk_active else None)
         if code:
             raise RuntimeError(f"V7 engine exited with {code}")
         report = study.read(tmp)
         report["meta"]["factorial_pair"] = dict(buy=buy, sell=sell, **profile,
                                                 market_sha256=frozen.MARKET_SHA)
-        if risk_index:
+        if risk_active:
             report["meta"]["factorial_pair"]["risk"] = risk_profile
         # ★ 2026-12-08 审计（A2）：让产物**自描述真实生效值**。
         #   此前 `meta.params` 只记 topdown_v9 的 argparse 值，于是同一份产物里
@@ -70,13 +83,30 @@ def run(buy, sell, out, expected=None, sector_source=None, warmup_mode=None, *, 
         #   现把 factorial 注入的买点参数与 risk 组合**写回 params**，并新增 alignment_study。
         effective = dict(report["meta"].get("params") or {})
         effective.update(profile.get("params") or {})
-        if risk_index:
+        if risk_active:
             effective.update(risk_profile)
+        # ★★ 2026-12-09（六规则下沉）：四个 MA 窗口由**档案名**注入（`bull_5_20_60` 之类），
+        #   argparse 侧是空串 ''。若照抄 argparse 值，meta.params 又会自相矛盾
+        #   （逐笔里 `stock_lost_bull_5_10_20` 生效、params 却写 ''）—— 这正是 A2 修掉的老问题。
+        #   因此沿用 A2 的原则：meta.params 必须自描述**真实生效值**，从档案名解析后写回。
+        #   解析不出三元组就保持原值（不放行猜测）；'any' 之类无窗口档案必然是空串。
+        def _triple(name) -> str:
+            match = re.search(r"(\d+)_(\d+)_(\d+)$", str(name or ""))
+            return ",".join(match.groups()) if match else ""
+        _aligned = exit_filter.aligned or {}
+        for key, value in (
+            ("entry_stock_ma_bull", _triple(profile.get("stock"))),
+            ("entry_sector_ma_nonbear", _triple(profile.get("industry"))),
+            ("exit_stock_trend_ma", _triple(_aligned.get("stock"))),
+            ("exit_sector_trend_ma", _triple(_aligned.get("sector"))),
+        ):
+            if value:
+                effective[key] = value
         report["meta"]["params"] = effective
         report["meta"]["alignment_study"] = dict(
             entry=f"{profile['stock']}__{profile['industry']}", sell=sell,
             stock=profile["stock"], industry=profile["industry"],
-            windows=alignment.WINDOWS, risk=risk_profile if risk_index else None,
+            windows=alignment.WINDOWS, risk=risk_profile if risk_active else None,
             source="research/rebuild/verify_factorial_direct.py",
         )
         # ★ 2026-12-08 审计（D4′）：把参数指纹写进产物，让「冻结档案」可核验。

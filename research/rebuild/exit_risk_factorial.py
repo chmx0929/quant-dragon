@@ -22,17 +22,31 @@ LEVELS = dict(stop_loss=(0, 5, 10), take_profit=(0, 8, 15), trail_give=(0, 5, 10
 CONFIGS = list(itertools.product(*LEVELS.values()))
 
 
-def risk_flags(close, entry, lock):
+def risk_flags(close, entry, lock, levels=None):
+    """levels 可传自定义阈值表（形如 LEVELS），用于在固定网格外做加密扫描。
+
+    阈值 0 一律表示「该规则关闭」，靠 `if not threshold` 判断而不靠切片，
+    这样调用方不必保证 0 排在首位。
+    """
+    levels = LEVELS if levels is None else levels
     high = np.fmax.accumulate(close)
     changes = (close/entry - 1)*100
     age = np.arange(len(close))
-    for sl in LEVELS["stop_loss"][1:]:
+    for sl in levels["stop_loss"]:
+        if not sl:
+            continue
         yield ("stop_loss", sl), close <= entry*(1-sl/100)
-    for tp in LEVELS["take_profit"][1:]:
+    for tp in levels["take_profit"]:
+        if not tp:
+            continue
         yield ("take_profit", tp), (changes >= tp) & ~lock
-    for tr in LEVELS["trail_give"][1:]:
+    for tr in levels["trail_give"]:
+        if not tr:
+            continue
         yield ("trail_give", tr), (close < high*(1-tr/100)) & ~lock
-    for hold in LEVELS["max_hold"][1:]:
+    for hold in levels["max_hold"]:
+        if not hold:
+            continue
         yield ("max_hold", hold), (age >= hold) & ~lock
 
 

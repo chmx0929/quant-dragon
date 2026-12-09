@@ -197,6 +197,9 @@ python scripts/gen_scripts_index.py --check    # 脚本清单一致
 
 > `reports/` 下的基准 JSON 由本地回测生成：`E:/anaconda3/python.exe research/rebuild/topdown_v9.py ...`
 > 参数请用 `config.as_command()` 生成，禁止手写；逐笔结果可对照 [BACKTEST_DETAIL](docs/BACKTEST_DETAIL.md)。
+> **2026-12-09 起 `as_command()` 即为完整复现命令**：P01 六条规则已下沉进内核 argparse，
+> 裸命令（只需补冻结数据快照路径）跑出 **156 笔 / 未平仓 0 / 逐笔全等**；`as_profile_args()` 现返回 `{}`，
+> 若非空即说明又出现了「参数有了但消费方没接」的复现断层。详见 [OPTIMIZATION_20261209](docs/OPTIMIZATION_20261209.md)。
 
 ---
 
@@ -209,6 +212,10 @@ python scripts/gen_scripts_index.py --check    # 脚本清单一致
 | [V7_PLAYBOOK](docs/V7_PLAYBOOK.md) | 实盘操作手册（买/卖/异常处理） |
 | [BACKTEST_DETAIL](docs/BACKTEST_DETAIL.md) | 研究口径 156 笔逐笔明细（脚本生成，含事后名单假设） |
 | [STRATEGY_LIBRARY](docs/STRATEGY_LIBRARY.md) | 实验策略清单（脚本生成；✅=现行应用，飞书同源） |
+| [OPTIMIZATION_20261209](docs/OPTIMIZATION_20261209.md) | 12-09 五项优化：卖点日历/存活面板/执行价重测/六规则下沉/研究治理 |
+| [RESEARCH_GOVERNANCE](docs/RESEARCH_GOVERNANCE.md) | 研究治理：2027 封存验证集、实验预算、预注册与 R1~R4 |
+| [EXPERT_REVIEW_20261209](docs/EXPERT_REVIEW_20261209.md) | 12-09 专家审查：收益结构、P0 建议与执行风险 |
+| [DECISION_MVMIN_20261209](docs/DECISION_MVMIN_20261209.md) | 市值下限 ≥50 亿决策记录：实测否决 |
 | [V7_PARAMETER_FRONTIER](docs/V7_PARAMETER_FRONTIER_20261206.md) | 66,825 组参数前沿：训练/全期冠军、跨年检验 |
 | [V7_SECTOR_COMPARISON](docs/V7_SECTOR_COMPARISON_20261206.md) | 行业分类/ETF 代理六组对照（历史 131 笔口径） |
 | [LESSONS](docs/LESSONS_20261206.md) | 优化经验与踩坑清单（39 条，优先读） |
@@ -228,7 +235,7 @@ python scripts/gen_scripts_index.py --check    # 脚本清单一致
 ## 九、已知局限与风险
 
 1. **样本内上限 ≠ 预期**：P01 是约 497 亿参数坐标的全期 argmax，2026 参与筛选；前向验证从 2026-12-08 起算。
-2. **尾部依赖**：剔最赚 10 笔后已平仓净为 −32.41%；单仓复利放大了少数大赢家的影响。
+2. **尾部依赖**：剔最赚 1/3/5/10 笔后已平仓扣费累计为 +5066.98% / +2107.31% / +988.38% / **+159.41%**（2026-12-09 现算核实，与 `reports/v7_nav.json::closed_net_drop_best_pct` 一致）；单仓复利放大了少数大赢家的影响。旧句「−32.41%」属 107 笔旧口径，已作废。
 3. **成交可行性**：已按官方涨跌停/停牌建模，未成交卖单跨日保留；但委托队列、账户资金放行、可成交量仍需券商回报验证。
 4. **MA5 有效数**：个股 MA5 只要求 1/5 有效收盘（停牌复牌股可能较敏感）；口径变化已在文档标注。
 5. **静态分类**：历史概念使用静态名单，2026-12-06 起保存生产概念池观察快照；申万成分按生效区间回放。

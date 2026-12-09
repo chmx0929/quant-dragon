@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""同步 v7 持仓到飞书「持仓监控」页签：现价、涨跌幅、持有天数、卖点状态、更新时间。
+"""同步 v7 持仓到飞书「持仓监控」页签：现价、涨跌幅、持有天数、还需持有、预计卖出日、卖点状态。
 
 只记价格与涨跌幅，不记股数/金额。
-卖点状态取自收盘权威 reports/exit_v7.json；更新时间=该状态判定时间（exit_v7.generated_at）。
+卖点状态与「预计卖出日」均取自收盘权威 reports/exit_v7.json；
+更新时间=该状态判定时间（exit_v7.generated_at）。
+★ 2026-12-09（F1）：加「还需持有 / 预计卖出日」两列。动机是「持有满 3 日」的真实执行日
+  是**买入后第 4 个交易日开盘**，而网格里 hold=2/hold=4 都掉约 90% ⇒ 不能让人自己数日历。
+  两列都来自 exit_v7 的计算结果，本脚本只负责展示，不在本地重算（避免第二套口径）。
 净值块（实盘/回测）由 feishu_nav_sync 写在持仓下方 A/B 列；本脚本保留该块（含重读与本地重建兜底）。
 """
 from __future__ import annotations
@@ -17,8 +21,15 @@ from scripts.feishu_track_sheet import tenant_token  # noqa: E402
 from datahub.realtime import fetch_quotes  # noqa: E402
 
 TAB = "持仓监控"
-NCOL = 9
-HEAD = ["代码", "名称", "买入日", "买入价", "现价", "涨跌%", "持仓天数", "卖点状态", "更新时间"]
+NCOL = 11
+HEAD = ["代码", "名称", "买入日", "买入价", "现价", "涨跌%", "持仓天数", "还需持有",
+        "预计卖出日", "卖点状态", "更新时间"]
+
+
+def _d8(v) -> str:
+    """20261214 → 2026-12-14；非 8 位原样返回。"""
+    s = str(v or "")
+    return f"{s[:4]}-{s[4:6]}-{s[6:]}" if len(s) == 8 and s.isdigit() else s
 
 
 def api(method, url, tok, body=None):
@@ -106,7 +117,7 @@ def main() -> int:
     vals = "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/values"
 
     def _read_rows():
-        rng = api("GET", vals + "/" + sid + "!A1:L400", tok)
+        rng = api("GET", vals + "/" + sid + "!A1:M400", tok)
         return [[("" if c is None else str(c)) for c in (r + [""] * NCOL)[:NCOL]]
                 for r in rng["data"]["valueRange"]["values"]]
 
@@ -156,13 +167,16 @@ def main() -> int:
                 days = None
         rows.append([c, p.get("name", ""), d0, entry, price or "",
                      round(pct, 2) if pct is not None else "",
-                     days if days is not None else "", status_of(rec), upd0 or now])
+                     days if days is not None else "",
+                     ("" if rec.get("hold_days_left") is None else rec.get("hold_days_left")),
+                     _d8(rec.get("sell_date_expected")),
+                     status_of(rec), upd0 or now])
     out_rows = rows + [[""] * NCOL]
     for nr in nav_rows:
         out_rows.append((nr + [""] * NCOL)[:NCOL])
     api("PUT", vals, tok, {"valueRange": {"range": f"{sid}!A1:M400",
                                          "values": [[""] * 13 for _ in range(400)]}})
-    r = api("PUT", vals, tok, {"valueRange": {"range": f"{sid}!A1:I{len(out_rows)}", "values": out_rows}})
+    r = api("PUT", vals, tok, {"valueRange": {"range": f"{sid}!A1:K{len(out_rows)}", "values": out_rows}})
     print(f"{TAB}: {'ok' if r.get('code') == 0 else '失败'}（{len(pos)} 只持仓，净值行 {len(nav_rows)}）")
     return 0
 

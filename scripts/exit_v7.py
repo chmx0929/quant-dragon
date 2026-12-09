@@ -155,6 +155,97 @@ def _fill_hint(code: str, close, pct, low) -> str | None:
     return None
 
 
+def _upcoming_trading_days(start: str, n: int = 12, allow_tushare: bool = True) -> tuple[list[str], str]:
+    """`start` **之后**的 n 个交易日（升序，不含 start）→ (日期列表, 来源)。
+
+    ★ 2026-12-09（F1）：为什么需要它 —— 「持有满 3 个交易日」的真实执行日是
+    **买入后第 4 个交易日开盘**（判定日 D+3 收盘 → 次日 D+4 09:30 卖）。网格实测
+    `hold=2 → +842.70%` / `hold=4 → +823.94%` vs `hold=3 → +8221.63%`，
+    即早一天与晚一天都掉约 90%。人肉数交易日极易数错一天，所以把日历直接印出来。
+
+    来源分两档，**必须在输出里如实标注**：
+      · `tushare`  —— 官方交易日历，已含节假日与调休；
+      · `weekday`  —— 工作日近似（未校正节假日）。仅在日历取不到时兜底，
+                      **不得**当作等价的日历使用。
+    """
+    from datetime import datetime, timedelta
+
+    try:
+        if not allow_tushare:
+            raise RuntimeError("--no-tushare 已禁止联网取日历")
+        from scripts.backtest_ab_tx import _pro
+        pro = _pro()
+        end = (datetime.strptime(start, "%Y%m%d") + timedelta(days=45)).strftime("%Y%m%d")
+        cal = pro.trade_cal(exchange="SSE", start_date=start, end_date=end)
+        opens = sorted(str(r["cal_date"]) for _, r in cal.iterrows() if int(r["is_open"]) == 1)
+        fwd = [d for d in opens if d > start][:n]
+        if len(fwd) >= 2:
+            return fwd, "tushare"
+    except Exception as e:  # noqa: BLE001
+        print(f"[日历] 交易日历不可用（{type(e).__name__}）⇒ 退回工作日近似", file=sys.stderr)
+
+    d = datetime.strptime(start, "%Y%m%d").date()
+    out: list[str] = []
+    while len(out) < n:
+        d += timedelta(days=1)
+        if d.weekday() < 5:
+            out.append(d.strftime("%Y%m%d"))
+    return out, "weekday"
+
+
+def sell_calendar(hold_days, max_hold, fwd, action: str = "hold") -> dict:
+    """把「持有满 N 个交易日」换算成日历（**纯函数，唯一实现**）。
+
+    口径（与 `research/rebuild/exit_risk_factorial.risk_flags` 同源）
+    --------------------------------------------------------------
+    买入日收盘 = 第 0 日；`hold_days == max_hold` 的**当日收盘**判定，
+    **次一交易日 09:30 开盘**卖出 ⇒ 「持有满 3 日」的真实卖出日是买入后第 4 个交易日。
+
+    为什么单独抽出来：网格实测 `hold=2 → +842.70%` / `hold=4 → +823.94%` vs
+    `hold=3 → +8221.63%`，早一天和晚一天**都掉约 90%**。这种 ±1 天的算术
+    必须能被 selftest 直接钉住，而不是埋在 200 行的 judge() 里靠人眼复核。
+
+    参数
+    ----
+    hold_days : 已持有交易日数（买入日=0）；None = 不可知
+    max_hold  : config.P01_MAX_HOLD_DAYS；<=0 = 规则关闭
+    fwd       : `_upcoming_trading_days(target)` 的结果，**不含**判定日
+    action    : "sell" = 本日已触发卖点
+    """
+    out = {"hold_days": hold_days, "max_hold_days": int(max_hold or 0),
+           "hold_days_left": None, "sell_signal_expected_date": None,
+           "sell_date_expected": None, "sell_date_basis": None}
+    if not fwd:
+        out["sell_date_basis"] = "交易日历不可用，无法换算预计卖出日"
+        return out
+    mh = out["max_hold_days"]
+    if hold_days is None:
+        out["sell_date_basis"] = "买入日不在数据窗口内，无法换算持有天数"
+        return out
+    out["hold_days_left"] = max(0, mh - int(hold_days)) if mh > 0 else None
+
+    if action == "sell":
+        out.update(sell_signal_expected_date=None, sell_date_expected=fwd[0],
+                   sell_date_basis="已触发卖点 → 次一交易日 09:30 开盘卖出")
+        return out
+    if mh <= 0:
+        out["sell_date_basis"] = "最长持有规则已关闭（P01_MAX_HOLD_DAYS=0）"
+        return out
+
+    left = int(out["hold_days_left"])
+    if left <= 0:
+        # 已达上限却仍是 hold ⇒ 只可能是情绪抑制，或该卖点被 DISABLE_SELL_RULES 关闭
+        out.update(sell_signal_expected_date=None, sell_date_expected=fwd[0],
+                   sell_date_basis=f"已达最长持有上限，但本日卖点被抑制/关闭 ⇒ 次日 {fwd[0]} 再判")
+        return out
+    sig = fwd[left - 1]                       # 再持有 left 个交易日后到达判定日
+    out.update(sell_signal_expected_date=sig,
+               sell_date_expected=fwd[left] if left < len(fwd) else None,
+               sell_date_basis=(f"若无更早卖点：持有满 {mh} 日于 {sig} 收盘判定，"
+                                f"次一交易日开盘卖出（还需持有 {left} 个交易日）"))
+    return out
+
+
 def _atomic_json(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as f:
@@ -376,6 +467,8 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
         sec_dump[k] = (sec_ret[k] < 0) & np.isfinite(vma) & (amt > DUMP_VOL_MULT * vma)
 
     out_pos = []
+    # ★ 2026-12-09（F1）：交易日历只取一次，供每笔持仓换算「预计卖出日」。
+    _fwd, _cal_src = _upcoming_trading_days(target, 12, allow_tushare=use_tushare)
     for p in positions:
         code = p.get("code") or ""
         entry_date = str(p.get("entry_date") or "")
@@ -393,6 +486,10 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             "exit_signal_date": None, "exit_rules": [], "pending_exit": False,
             # ★ S6：可成交性提示（不是卖点，不改变 action）
             "fill_hint": None,
+            # ★ F1（2026-12-09）：卖点日历 —— 见 docs/V7_PLAYBOOK.md「持有满 N 日」口径
+            "hold_days": None, "max_hold_days": None, "hold_days_left": None,
+            "sell_signal_expected_date": None, "sell_date_expected": None,
+            "sell_date_basis": None,
         }
         _seg_ma = [quote_price(mkt[dd].get(code)) for dd in days[max(0, i - V7.STOCK_EXIT_MA):i]]
         stock_ma = prior_stock_ma(_seg_ma, V7.STOCK_EXIT_MA)
@@ -476,13 +573,35 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             rec.update(exit_signal_date=target, exit_rules=_res["exit_rules"], pending_exit=True)
         elif not quoted:
             rec.update(action="nodata", reasons=["当日无行情（停牌或代码不在缓存）"])
+
+        # ===== F1（2026-12-09）把「持有满 N 日」摊成日历 =====
+        # 口径与内核同源：买入日收盘 = 第 0 日；hold_days >= P01_MAX_HOLD_DAYS 当日收盘判定，
+        # **次一交易日 09:30 开盘卖出** ⇒ 「持有满 3 日」的真实卖出日是买入后第 4 个交易日。
+        rec.update(sell_calendar(_hold_days, getattr(V7, "P01_MAX_HOLD_DAYS", 0), _fwd,
+                                 action=rec["action"]))
+        if rec["action"] == "sell":
+            rec["sell_signal_expected_date"] = target
         out_pos.append(rec)
 
     carry_pending_exits(out_pos, previous_exit, target)
+    # 续挂的卖单（此前已触发、尚未成交）要按「尽快卖」重新标日历，不能沿用当时的持有天数
+    for _r in out_pos:
+        if _r.get("pending_exit") and _r.get("action") == "sell" and _r.get("exit_signal_date") != target:
+            _r["sell_signal_expected_date"] = _r.get("exit_signal_date")
+            _r["sell_date_expected"] = _fwd[0] if _fwd else None
+            _r["sell_date_basis"] = (f"卖单自 {_r.get('exit_signal_date')} 起续挂、尚未成交 ⇒ "
+                                     "下一个可成交开盘尽快卖出")
     return {
         "date": target,
         "generated_at": __import__("datetime").datetime.now().isoformat(timespec="seconds"),
         "cache": cache.name,
+        # ★ F1：日历来源必须随产物落盘 —— `weekday` 档未校正节假日，读到它就要降置信度
+        "sell_calendar": {
+            "source": _cal_src,
+            "next_days": _fwd[:6],
+            "note": ("tushare=官方交易日历" if _cal_src == "tushare"
+                     else "weekday=工作日近似（**未校正节假日**，跨节假日的预计卖出日不可直接采信）"),
+        },
         "window": {"start": days[0], "end": days[-1], "n_tdays": n_d},
         "industry_membership": industry_membership,
         "industry_proxy_mapping": proxy_membership,
@@ -582,6 +701,9 @@ def main() -> int:
              if _mb_off else "⚠ 大盘已跌破 MA7 → 按规则全部清仓") if mk["ok"] is False else
             f"大盘判定不可用（{mk['error']}）")
     print(f"【v7 卖点判定 · {res['date']}】{gate}")
+    _sc = res.get("sell_calendar") or {}
+    if _sc.get("source") and _sc.get("source") != "tushare":
+        print(f"⚠ 交易日历来源={_sc['source']}：{_sc.get('note')}")
     _se = res.get("sentiment") or {}
     if _se.get("score") is not None:
         print(f"情绪温度分 {_se['score']}（{_se['date']}，lag={_se['lag']}）"
@@ -600,6 +722,12 @@ def main() -> int:
               f"｜收 {p['close']} / MA{p['stock_exit_ma_period']} {p['stock_exit_ma']}")
         for r in p["reasons"]:
             print(f"   · {r}")
+        if p.get("sell_date_expected"):
+            _sd = str(p["sell_date_expected"])
+            _sd = f"{_sd[:4]}-{_sd[4:6]}-{_sd[6:]}" if len(_sd) == 8 else _sd
+            print(f"   📅 预计卖出日 {_sd} —— {p.get('sell_date_basis') or ''}")
+        elif p.get("sell_date_basis"):
+            print(f"   📅 {p['sell_date_basis']}")
         if p.get("fill_hint"):
             print(f"   ⚠ {p['fill_hint']}")
     if res["n_sell"]:

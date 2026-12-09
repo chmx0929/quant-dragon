@@ -10,7 +10,13 @@
 | [STATUS.md](STATUS.md) | 当前状态速查（基准/方案/数据/调度/风险） |
 | [AUDIT_FULL_20261208.md](AUDIT_FULL_20261208.md) | P01 上线后全项目扫描审计（代码修复保留；文中「7 个定时任务/盘中巡检」已复核更正为实际 2 个，见页首） |
 | [V7_RETURN_CHAMPION_DECISION_20261207.md](V7_RETURN_CHAMPION_DECISION_20261207.md) | 全期收益冠军 P01 的四指标、历史成员、真实竞价核验与上线决定 |
-| [P01_KILL_SWITCH.md](P01_KILL_SWITCH.md) | P01 停机/复审规则（30% 日净回撤告警、40% 自动停 + 人工复审；毛口径笔级评估） |
+| [P01_KILL_SWITCH.md](P01_KILL_SWITCH.md) | P01 停机/复审规则（30% 日净回撤告警、40% 自动停 + 人工复审；毛口径笔级评估）。**2026-12-09 已落地**：`engine/v7_kill_switch.py` + 推送置顶 + L1 停新仓 |
+| [P0_EXECUTION_20261209.md](P0_EXECUTION_20261209.md) | P0 四项执行实测（含下沉前诊断）：`max_hold=3` 断崖、kill-switch、doctor 差异；P0-2/P0-3 后续已完成 |
+| [OPTIMIZATION_20261209.md](OPTIMIZATION_20261209.md) | 五项优化实施汇总：卖点日历、信号级存活面板（存活组 ≡ `max_hold` 组 73/73）、买入执行价重测（**结论反转，限价 −15.08%**）、六规则下沉（逐笔全等）、研究治理 |
+| [RESEARCH_GOVERNANCE.md](RESEARCH_GOVERNANCE.md) | 研究治理：2027 起封存为验证集、实验预算与预注册、R1~R4 硬规则、已发生违例清单 |
+| [EXPERT_REVIEW_20261209.md](EXPERT_REVIEW_20261209.md) | 全项目扫描的专家审查：收益结构归因（`max_hold` 是唯一正期望出口）+ 四条 P0 建议 |
+| [EXPERT_REVIEW_20261209_B.md](EXPERT_REVIEW_20261209_B.md) | 专家审查 B：D2 分叉、止盈有害、换手率建议撤回、市值候选与执行端证据 |
+| [DECISION_MVMIN_20261209.md](DECISION_MVMIN_20261209.md) | 决策记录：市值下限 ≥50 亿实测否决（净收益 32.7%、回撤恶化 12.10pp） |
 | [FACTOR_AMV_20261208.md](FACTOR_AMV_20261208.md) | 0AMV 代理对 P01 买卖点的增量归因 + 市场门子集全路径回放（双门最优、0AMV 不加入） |
 | [FACTOR_CALENDAR_20261208.md](FACTOR_CALENDAR_20261208.md) | 星期/节前节后/月末效应测试（无稳健日历过滤，不加入） |
 | [AUDIT_P01_20261208_2030.md](AUDIT_P01_20261208_2030.md) | P01 上线后复核：配置/pick 确为 P01；156 笔可复现；PIT 仅 +33.46%，非前向预期 |

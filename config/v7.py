@@ -82,20 +82,12 @@ import json
 #   ⇒ 从这一行往下，凡写「旧基准」的一律指 110 笔 / +807.4%；
 #     写「历史基准」指 108 笔 / +770.52%（**已作废**）。**两者不可相减相乘。**
 # ---------------------------------------------------------------- 买点（第三层）
-# ★★ 2026-12-07 采用 `train_net`（训练期冠军），替换原 `full_net`：
-#   两者**只差一个参数**——情绪买入下限 40（full_net 是 35），其余完全相同。
-#   为什么不用全样本冠军 `full_net`：它是 66,825 组的**全样本收益最大值**（+741.97%），
-#   而 2025、2026 参与了筛选 ⇒ 没有样本外；`train_net` 只用 2022–2024 选出，
-#   2025（+68.25%）与 2026（+45.32%）都是**真样本外**，且两项都跑赢旧基准（−9.43% / +38.43%）。
-#   指标（净额，0.36908% 往返；`v7_frontier/exhaustive_direct/train_net.json`）：
-#     136 笔平仓 + 1 笔未平；已平仓扣费 **+700.36%**，含期末估值 **+737.99%**，
-#     净胜率 **46.32%**，日净值最大回撤 **40.83%**，Calmar **18.07**（full_net 为 17.89）。
-#   ⚠ 选择偏差不能忽略：它仍是 6,075 组买点组合在训练期上的最大值。**前向 3 个月 kill-switch**：
-#     若净收益低于旧参数 `base.base.base` 同期，或日净值回撤 >45%，回退并记录原因。
-#   已发布的旧计划按各自快照执行；本档案自 RULE_EFFECTIVE_DATE 收盘信号起生效。
-# ⚠ P01 的均线排列/趋势失守/峰值回撤/持有满3日规则在 pick_v7、engine.v7_exit、exit_v7 与
-#   research factorial 内核实现；config.as_command() 的 topdown_v9 内核尚未接这些规则，
-#   不能用它复现 P01 的 +8221.63%；历史 P01 基线取 reports/v7_forward_validation/legacy/full_net.json。
+# ★★ 2026-12-07 历史：曾采用 train_net（训练期冠军）；2026-12-08 用户改为 P01（见下）。
+#   train_net 指标仅作历史：136 笔 / 已平仓净 +700.36% / 含期末 +737.99% / 日净回撤 40.83%；
+#   full_net 142 笔 / 含期末 +741.97%；两者数字不可与现行 P01 混引。
+# ⚠ P01 的六条规则（个股/板块均线排列、趋势失守、峰值回撤、持有满3日）已下沉 `topdown_v9`
+#   的 argparse（2026-12-09）；`config.as_command()` 可逐笔复现 P01 基准。
+#   历史 P01 基线见 `reports/v7_forward_validation/legacy/full_net.json`，现行基准见 `reports/v7_base_latest.json`。
 RULE_PROFILE = "p01_net"
 RULE_FREEZE_DATE = "20261208"
 RULE_EFFECTIVE_DATE = "20261208"  # 此交易日收盘起生成新规则的计划（P01 全期冠军）
@@ -438,7 +430,7 @@ SECOND_ENTRY_DAYS = 0    # 二次上车：突破后 N 日内回踩 MA7 不破且
                          #   改回 10 可重新启用，仅供对照实验。
 MAX_POS = 1          # 同时持有上限（用户 2026-12-01 定：只做最强，1 仓）
 MAX_PER_SEC = 9      # 单行业最多持有数
-# ★★ 现行 **1.25 亿元**（train_net / full_net 均取此档）。依据 66,825 组参数前沿的成交额档位
+# ★★ 历史档案（train_net/full_net）取 1.25 亿元；P01 现行取 1.00 亿元（见下方 MIN_AMT）。依据 66,825 组参数前沿的成交额档位
 #   （0.75 / 1.0 / 1.25 亿）：1.25 亿同时是训练期冠军与全样本冠军的落点，机制=横截面流动性筛选
 #   （薄票的放量突破多为噪声、次日开盘成交差）。
 #   ⚠ 历史：2026-12-06 曾在旧成交引擎上把地板从 5000 万提到 1.0 亿（当时 107 笔口径），
@@ -448,7 +440,7 @@ MAX_PER_SEC = 9      # 单行业最多持有数
 #   「放宽即变好」方向更严格——机制上要求真正的主线/赚钱效应，避免冷市孤立突破。
 #   机制不变：涨停家数低于门槛 = 无主线/无赚钱效应，放量突破多为次日无法持续的噪声。
 #   ⚠ 历史：2026-12-06 首次引入时取 40（当时旧引擎 107 笔/+1047.82%），该版记录只作留痕，
-#     现行基准为 136 笔 / 已平仓净 +700.36% / 含期末 +737.99%（reports/v7_base_latest.json）。
+#     现行 P01 基准为 156 笔 / 净 +8221.63%（reports/v7_base_latest.json）；train_net 136 笔/+700.36% 仅历史。
 MIN_LIMIT_UP = 50    # 信号日有记录且全市场涨停家数低于此值时不开新仓
 #   2026-12-08 子集回放：单独用本门 165 笔/净 +5799.59%，低于与情绪门同用（156 笔/+8221.63%）⇒ 不可单独使用。
 MIN_AMT = 100_000_000  # P01：成交额下限 1 亿（原 train_net 1.25 亿）
@@ -659,35 +651,41 @@ EXIT_SEC_DROP_PCT = -2.5   # 板块单日收益率严格低于此百分比时触
 DISABLE_SELL_RULES = "market_break,stock_break,sector_weak,sector_dump,sector_drop"  # P01：只留个股破 MA5 + 个股放量跌；大盘/板块三条关闭
 HOLD_IF_PROFIT_ABOVE = -1.0   # <0=关闭；浮盈阈值（%）
 
+# ---------------------------------------------------------------- Kill-Switch（L0/L1/L2）
+# 规则定稿 `docs/P01_KILL_SWITCH.md`（2026-12-08），判定实现 `engine/v7_kill_switch.py`。
+# 阈值全部来自实测（文档 §1），不是拍脑袋：
+#   · 序列型自动停手**全线证伪**：滚动 20 笔回撤 15% 触发 46 次，触发后 10 笔净值**平均还涨 42.56%**
+#     ⇒ 回撤触发点恰是「洗盘结束、后面最肥那段」，按回撤停手 = 在最低点下车。
+#   · 所以只有**账户级**回撤配当保险：L0 30% 历史会被触及（日净最大回撤 36.18%）⇒ 只能告警；
+#     L1 40% 高于历史极值、历史 0 触发 ⇒ 纯保险，不参与收益优化（过拟合动机与危害都小）。
+#   · L2 两条**只告警不停手**，用途是「别在这时候加仓、别加大本金」。
+# ⚠ 口径必须用**日净净值**；实盘没有日净值时退化为已实现口径，会**低估**回撤（推送里会标注）。
+KILL_SWITCH_ENABLED = True
+KILL_L0_DD = 30.0        # 账户回撤告警线（%）
+KILL_L1_DD = 40.0        # 账户回撤自动停机线（%）
+KILL_L2_LOSSES = 6       # 连续亏损笔数（历史最大 5：唯一一次，结束于 2026-10-14 600802.SH）
+KILL_L2_WINDOW = 20      # 滚动窗口笔数
+KILL_L2_DD = 15.0        # 滚动窗口回撤告警线（%）
+
 
 def as_profile_args() -> dict:
-    """**当前档案里生效、但 `as_backtest_args()` 覆盖不到**的规则（2026-12-08 审计 A1）。
+    """**当前档案里生效、但 `as_backtest_args()` 覆盖不到**的规则。
 
-    为什么要有它：P01 的六条规则（个股 MA5/20/60 多头、板块 MA10/30/60 非空头、
-    个股失守 5/10/20、板块失守 5/20/60、峰值回撤、持有满 3 日）不是 `topdown_v9`
-    的 argparse 参数，而是研究 harness（`v7_alignment_entry.EntryFilter` +
-    `v7_ma_exit.OfficialExit` + `exit_risk_factorial.risk_flags`）注入的。
-    ⇒ `as_command()` 生成的命令**不含**它们，跑出来是另一套策略。
+    ★★ 2026-12-09（六规则下沉）后返回**空 dict**。
+    ------------------------------------------------------------------
+    历史：P01 的六条规则（个股 MA5/20/60 多头、板块 MA10/30/60 非空头、
+    个股失守 5/10/20、板块失守 5/20/60、峰值回撤、持有满 3 日）曾**只**由研究 harness
+    （`v7_alignment_entry.EntryFilter` + `exit_factorial.OfficialExit` +
+    `exit_risk_factorial.risk_flags`）注入，`topdown_v9` 的 argparse 不认识
+    ⇒ 照 `as_command()` 跑是 **214 笔 / 净 +516.04%**，基准是 **156 笔 / +8221.63%**。
+    2026-12-09 把这六条搬进内核原生参数，验收判据是**逐笔全等**
+    （156 笔、净额一致，见 `docs/OPTIMIZATION_20261209.md`），因此本函数归空。
 
-    本函数把「差在哪」显式化，供：
-      · `quant_v7 doctor` 在「回测命令」旁边多打一行「P01 规则需用 repro_command() 复现」；
-      · `selftest` 断言「profile 常量 ↔ 规则常量 ↔ 基准产物 meta」三者一致；
-      · 未来若把规则下沉进内核，只要本函数返回空 dict，`as_command()` 就重新等价。
+    保留它的理由（不要删）：它是「内核还差哪些规则」的**唯一登记处**。
+    以后若再出现只能靠注入实现的规则，请在这里登记 —— `quant_v7 doctor` 会据此
+    拒绝把 `as_command()` 当成「已复现」，`selftest` 也会红。返回非空 = 有断层。
     """
-    out: dict = {}
-    if ENTRY_STOCK_MA_BULL:
-        out["entry_stock_ma_bull"] = list(ENTRY_STOCK_MA_BULL)
-    if ENTRY_SECTOR_MA_NONBEAR:
-        out["entry_sector_ma_nonbear"] = list(ENTRY_SECTOR_MA_NONBEAR)
-    if EXIT_STOCK_TREND_MA:
-        out["exit_stock_trend_ma"] = list(EXIT_STOCK_TREND_MA)
-    if EXIT_SECTOR_TREND_MA:
-        out["exit_sector_trend_ma"] = list(EXIT_SECTOR_TREND_MA)
-    if P01_TRAIL_GIVE_PCT:
-        out["trail_give"] = float(P01_TRAIL_GIVE_PCT)
-    if P01_MAX_HOLD_DAYS:
-        out["max_hold"] = int(P01_MAX_HOLD_DAYS)
-    return out
+    return {}
 
 
 def repro_command(out: str = "reports/v7_base_latest.json",
@@ -695,9 +693,11 @@ def repro_command(out: str = "reports/v7_base_latest.json",
     """**能真正复现当前档案**的命令（研究 harness，不是 `topdown_v9` 的裸参数）。
 
     与 `as_command()` 的分工：
-      · `as_command()` = 内核原生参数，只覆盖 `as_backtest_args()` 里的键；
+      · `as_command()` = 内核原生参数，覆盖 `as_backtest_args()` 里的键；
       · 本函数 = 冻结的 factorial 买点/卖点/风控三元组，走 `verify_factorial_direct`。
-    两者在当前档案下**不等价**（`as_profile_args()` 非空），不要拿前者当"已复现"。
+    ★ 2026-12-09 起两者**都已等价于基准**（六条规则已下沉，`as_profile_args()` 为空）。
+      本函数保留作为**独立第二条复现路径**：它走的是注入式实现，与内核原生参数
+      互为交叉校验 —— 两条路都产出 156 笔才说明没有被单点改动带偏。
     """
     return (
         f"E:/anaconda3/python.exe -m research.rebuild.verify_factorial_direct "
@@ -723,6 +723,53 @@ def live_unimplemented_switches() -> list[str]:
     if float(HOLD_IF_PROFIT_ABOVE) >= 0:
         bad.append(f"HOLD_IF_PROFIT_ABOVE={HOLD_IF_PROFIT_ABOVE:g}（decide() 未实现浮盈抑制）")
     return bad
+
+
+# ============================================================================
+# ★★ 2026-12-09（F4 研究治理）：2027 数据封存为验证集
+# ----------------------------------------------------------------------------
+# 触发事由（现算）：`docs/CHANGELOG.md` 已有 **308 条**编号实验（12-03 单日 54 条、
+#   12-04 35 条、12-08 19 条、12-09 6 条），而唯一样本只有 **156 笔**平仓。
+#   更关键的是：P01 本身是在约 497 亿个参数坐标上按**全期净收益**选出的 argmax，
+#   **2026 年数据参与了筛选** ⇒ 目前**不存在任何独立样本外**。
+#   ⇒ 在此之上再叠加实验，「检验通过」的期望次数远大于 1，任何新结论都可能只是
+#     同一份 156 笔的第 N 次重排。
+#
+# 规则（详见 docs/RESEARCH_GOVERNANCE.md）：
+#   R1 2027-01-01 起的行情**只能**用于验收，不得用于选参/淘汰候选/判断「更好」；
+#   R2 每条实验必须**预注册**（假设 / 判据 / 失败条件），并受每周预算约束；
+#   R3 关注度类数据（榜单/热度/资金流/龙虎榜/异动）只做人工盯盘，不做硬门。
+#
+# ⚠ 诚实边界：本常量 + `research_allowed()` 目前是**可判定的纪律函数**，
+#   而不是自动闸门 —— 尚未接进每个研究脚本（入口清单见治理文档）。
+#   在接线完成前，它是「人工检查项 + selftest 断言」，不夸大成强制拦截。
+VALIDATION_SEALED_FROM = "20270101"
+
+
+def research_allowed(as_of: str, purpose: str = "tuning") -> tuple[bool, str]:
+    """判断某个数据日期是否可用于指定用途。返回 (是否允许, 说明)。
+
+    purpose
+    -------
+    "tuning"      选参 / 改参数 / 淘汰候选 / 比较方案优劣  → 封存期**禁止**
+    "validation"  验收（一次性 benchmark，回答「过 / 不过」） → 封存期**允许**
+    "monitor"     实盘运行、盯盘、生成信号                    → 任何日期都允许
+
+    `as_of` 非 8 位数字时报错而不是放行（fail-closed：宁可早报错，
+    也不要因为日期格式不对而把封存期当成可用数据）。
+    """
+    d = str(as_of or "").strip()
+    if len(d) != 8 or not d.isdigit():
+        raise ValueError(f"as_of 需为 YYYYMMDD，收到 {as_of!r}")
+    if purpose not in ("tuning", "validation", "monitor"):
+        raise ValueError(f"未知 purpose={purpose!r}（可选 tuning/validation/monitor）")
+    if purpose in ("validation", "monitor"):
+        return True, f"{purpose} 不受封存限制（{d}）"
+    if d < VALIDATION_SEALED_FROM:
+        return True, f"{d} 早于封存起始日 {VALIDATION_SEALED_FROM}，可用于选参"
+    return False, (f"{d} 已进入封存验证集（起始 {VALIDATION_SEALED_FROM}）⇒ "
+                   f"禁止用于选参/淘汰候选/比较优劣；只可用于一次性验收（purpose='validation'）")
+
 
 # ★★ 2026-12-05（D7）板块收益率单位分叉 —— **本轮影响最大的修复，基准因此重定**
 #   症状：110 个板块里只有 50 个有行业 ETF。有 ETF 的分支 `r[i] = e["pct"][k]/100.0`
@@ -855,6 +902,19 @@ def as_backtest_args() -> dict:
         "abort_open_gap": ABORT_OPEN_GAP_PCT,
         "sec_weak_days": EXIT_SEC_WEAK_DAYS, "min_ma_valid": MIN_MA_VALID, "exit_sec_drop": EXIT_SEC_DROP_PCT,
         "exit_ma": STOCK_EXIT_MA,
+        # ★★ 2026-12-09（六规则下沉）：P01 的六条规则已接进 `topdown_v9` 的 argparse
+        #   （`--entry-stock-ma-bull` / `--entry-sector-ma-nonbear` /
+        #    `--exit-stock-trend-ma` / `--exit-sector-trend-ma` / `--trail-give` / `--max-hold`）。
+        #   此前它们只由研究 harness 注入 ⇒ 照 `as_command()` 跑是 **214 笔 / 净 +516.04%**，
+        #   而基准是 **156 笔 / +8221.63%**，差 15.9 倍且不报错。
+        #   ⚠ 六个键缺任何一个都会退回这套「另一策略」；改这里必须重跑下沉验收
+        #     （逐笔全等，见 docs/OPTIMIZATION_20261209.md）。
+        "max_hold": P01_MAX_HOLD_DAYS,
+        "trail_give": P01_TRAIL_GIVE_PCT,
+        "entry_stock_ma_bull": ",".join(map(str, ENTRY_STOCK_MA_BULL)),
+        "entry_sector_ma_nonbear": ",".join(map(str, ENTRY_SECTOR_MA_NONBEAR)),
+        "exit_stock_trend_ma": ",".join(map(str, EXIT_STOCK_TREND_MA)),
+        "exit_sector_trend_ma": ",".join(map(str, EXIT_SECTOR_TREND_MA)),
         # ★ 2026-12-02：三个可选闸门**显式**进回测参数，不再依赖 argparse 默认值。
         #   值与原默认完全一致（7 / 0.0 / 0）⇒ 基线数字不变，只是把「隐式默认」变成
         #   「显式传递」，避免将来有人改了 `topdown_v9` 的默认值后复盘口径悄悄漂移。
@@ -928,8 +988,15 @@ def as_command(cache: str, out: str, end: str) -> str:
         f"--exit-at-next-open {a['exit_at_next_open']} "
         f"--auction-max-gain {a['auction_max_gain']:g} "
         f"--pct-b-mode {a['pct_b_mode']} --pct-b-pctile {a['pct_b_pctile']:g} "
-        f"--disable-sell-rules '{a['disable_sell_rules']}' "
+        f"--disable-sell-rules \"{a['disable_sell_rules']}\" "
         f"--hold-if-profit-above {a['hold_if_profit_above']:g} "
+        # ★★ 2026-12-09（六规则下沉）：这六个参数此前不在命令里，是「命令能跑、结果不是
+        #   这个策略」的根源。现在裸命令即可复现基准（逐笔全等，156 笔 / +8221.63%）。
+        f"--max-hold {a['max_hold']} --trail-give {a['trail_give']:g} "
+        f"--entry-stock-ma-bull \"{a['entry_stock_ma_bull']}\" "
+        f"--entry-sector-ma-nonbear \"{a['entry_sector_ma_nonbear']}\" "
+        f"--exit-stock-trend-ma \"{a['exit_stock_trend_ma']}\" "
+        f"--exit-sector-trend-ma \"{a['exit_sector_trend_ma']}\" "
         f"--cache {cache} --out {out}"
     )
 

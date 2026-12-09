@@ -5800,12 +5800,20 @@ def _script_import_checks() -> None:
 
 
 def _feishu_pos_layout_checks() -> None:
-    """2026-12-06：飞书持仓监控列布局回归（防止净值块再次写进 K/L）。"""
+    """2026-12-06：飞书持仓监控列布局回归（防止净值块再次写进 K/L）。
+
+    2026-12-09（F1）加「还需持有 / 预计卖出日」两列 ⇒ NCOL 9→11，卖点状态/更新时间
+    从 H/I 挪到 J/K。列数一旦与 HEAD 不一致，净值块会再次错列，所以这里锁死。
+    """
     pos = (ROOT / "scripts" / "feishu_position_sync.py").read_text(encoding="utf-8")
     nav = (ROOT / "scripts" / "feishu_nav_sync.py").read_text(encoding="utf-8")
-    chk("★飞书持仓监控 表头含 卖点状态/更新时间（K/L）",
-        "卖点状态" in pos and "更新时间" in pos and "NCOL = 9" in pos,
-        "位置列数变更后净值块会再次错列") 
+    chk("★飞书持仓监控 表头 11 列且含 预计卖出日/卖点状态/更新时间",
+        all(k in pos for k in ("预计卖出日", "还需持有", "卖点状态", "更新时间"))
+        and "NCOL = 11" in pos and "NCOL = 12" in nav,
+        "位置列数变更后净值块会再次错列；HEAD 与 NCOL 必须同改")
+    chk("★预计卖出日只展示 exit_v7 的结论、不在飞书侧重算",
+        "sell_date_expected" in pos and "P01_MAX_HOLD_DAYS" not in pos,
+        "本地重算 = 第二套口径，正是 12-04 三处分叉的同一类事故")
     chk("★飞书净值块写 A/B 列、不再写 K/L 的【净值】行",
         '["【净值】实盘已平仓' in nav and 'row = ["", "", "", "", "", "", "", "", "", "",' not in nav,
         "净值块写错列会把收益显示在更新时间下") 
@@ -6126,6 +6134,93 @@ def _guojin_sector_checks() -> None:
              _m.get("signal")) == ("none", "none", "none", "none"), _m.get("ranking"))
 
 
+def _research_governance_checks() -> None:
+    """★ 2026-12-09（F4）研究治理：2027 封存验证集的可判定纪律。
+
+    动机（现算）：`docs/CHANGELOG.md` 已有 **308 条**编号实验，而唯一样本只有 **156 笔**，
+    且 P01 是在约 497 亿坐标上按含 2026 年的全期净收益取 argmax ⇒ **当前无独立样本外**。
+    再不封存，「某个变体通过检验」就是必然事件而不是发现。
+
+    这条自检只保证三件事：常量没被误改、`research_allowed` 的边界正确、治理文档存在。
+    **不**保证每个研究脚本都调用了它 —— 那是 §五入口清单里的人工项，文档已如实标注。
+    """
+    from config import v7 as V7
+
+    chk("★研究治理 封存起点为 20270101",
+        str(V7.VALIDATION_SEALED_FROM) == "20270101", f"{V7.VALIDATION_SEALED_FROM!r}")
+    chk("★研究治理 封存前可用选参、封存起禁止选参（边界取 20261231/20270101）",
+        V7.research_allowed("20261231", "tuning")[0] is True
+        and V7.research_allowed("20270101", "tuning")[0] is False,
+        "边界写错 ⇒ 封存形同虚设")
+    chk("★研究治理 封存期内 validation / monitor 仍放行（验收与实盘不受限）",
+        V7.research_allowed("20270104", "validation")[0] is True
+        and V7.research_allowed("20270104", "monitor")[0] is True,
+        "封存 ≠ 停摆；只限「选参」这一类用途")
+    _raised = False
+    try:
+        V7.research_allowed("2027-01-04", "tuning")
+    except ValueError:
+        _raised = True
+    chk("★研究治理 日期格式非法必须抛错（fail-closed，不得当成可用数据放行）",
+        _raised, "把 '2027-01-04' 静默当成封存前会直接污染验证集")
+    chk("★研究治理 治理文档存在且写明三条规则",
+        all(k in (ROOT / "docs" / "RESEARCH_GOVERNANCE.md").read_text(encoding="utf-8")
+            for k in ("R1", "R2", "R3", "VALIDATION_SEALED_FROM")),
+        "规则只在代码里、没有文档 ⇒ 下一轮没人知道为什么")
+
+
+def _v7_sell_calendar_checks() -> None:
+    """★ 2026-12-09（F1/F2）：卖点日历与存活面板的口径锁。
+
+    这两个东西都是「不涉及选参、但能改错」的算术，必须靠行为级断言钉住：
+      · F1 `sell_calendar`：`hold=2 → +842.70%` / `hold=4 → +823.94%` vs
+        `hold=3 → +8221.63%` ⇒ 早一天/晚一天**各掉约 90%**，off-by-one 必须锁；
+      · F2 `survived_d2`：标签必须按**交易日**算，且阈值等于 `P01_MAX_HOLD_DAYS`。
+        先前一版用**自然日**分档（37/23/11/85），把周五→周一算成 2 天
+        ⇒ 标签在 D2 收盘不可判定，属于口径错误；按交易日重算为 37/27/19/73。
+    """
+    from config import v7 as V7
+
+    # ---- F1：卖点日历 ----
+    from scripts.exit_v7 import sell_calendar as _scal
+    _fwd = ["20261209", "20261210", "20261211", "20261214", "20261215"]
+    _cal0 = _scal(0, 3, _fwd)
+    chk("★卖点日历 持有满3日=第4个交易日开盘卖（买入日=第0日）",
+        _cal0["sell_signal_expected_date"] == "20261211"
+        and _cal0["sell_date_expected"] == "20261214" and _cal0["hold_days_left"] == 3,
+        f"signal={_cal0['sell_signal_expected_date']} sell={_cal0['sell_date_expected']}")
+    _cal2 = _scal(2, 3, _fwd)
+    chk("★卖点日历 已持有2日 ⇒ 次日判定、再次日卖（错一天即掉约90%）",
+        _cal2["sell_signal_expected_date"] == "20261209"
+        and _cal2["sell_date_expected"] == "20261210",
+        f"signal={_cal2['sell_signal_expected_date']} sell={_cal2['sell_date_expected']}")
+    _cal3 = _scal(3, 3, _fwd)
+    chk("★卖点日历 已达上限但仍 hold（情绪抑制/规则关闭）⇒ 次日再判，不得报已卖",
+        _cal3["hold_days_left"] == 0 and _cal3["sell_date_expected"] == "20261209",
+        f"left={_cal3['hold_days_left']} sell={_cal3['sell_date_expected']}")
+    _cals = _scal(1, 3, _fwd, action="sell")
+    chk("★卖点日历 已触发卖点 ⇒ 预计卖出日=次一交易日",
+        _cals["sell_date_expected"] == "20261209", f"{_cals['sell_date_expected']}")
+    _caln = _scal(None, 3, _fwd)
+    chk("★卖点日历 买入日不可知时不得瞎猜（返回空 + 说明）",
+        _caln["sell_date_expected"] is None and bool(_caln["sell_date_basis"]), f"{_caln}")
+
+    # ---- F2：存活面板 ----
+    from scripts.v7_survival_panel import (SURVIVE_TDAYS as _S2, tdays_between as _tb,
+                                           label_rows as _lr)
+    chk("★存活面板 标签阈值 == P01_MAX_HOLD_DAYS（活过 D2 ⇔ 只能由 max_hold 出场）",
+        _S2 == int(V7.P01_MAX_HOLD_DAYS), f"{_S2} vs {V7.P01_MAX_HOLD_DAYS}")
+    _fc = ["20261207", "20261208", "20261209", "20261210", "20261211"]
+    chk("★存活面板 间隔按交易日算、不用自然日（跨周末 1 个交易日、反向为负）",
+        _tb("20261207", "20261208", _fc) == 1 and _tb("20261211", "20261207", _fc) == -4,
+        "用自然日会把周末算进去 ⇒ 标签整体偏移、D2 收盘不可判定")
+    _lrs = _lr([{"d": "20261207", "exit_signal_date": "20261210", "c": "x", "ret": 1.0},
+                {"d": "20261207", "exit_signal_date": "20261208", "c": "y", "ret": -1.0}], _fc)
+    chk("★存活面板 D+3 触发=活过 D2、D+1 触发=未活过",
+        _lrs[0]["survived_d2"] is True and _lrs[1]["survived_d2"] is False,
+        f"{[(r['code'], r['survived_d2']) for r in _lrs]}")
+
+
 def _v7_param_source_checks() -> None:
     """★ v7「可选闸门」参数的**单一事实源**（2026-12-02 补）。
 
@@ -6256,10 +6351,33 @@ def _v7_param_source_checks() -> None:
     #   与同一产物逐笔里的 max_hold×73 自相矛盾。
     #   ⇒ 现锁四件事：坐标常量与规则常量一致、产物自描述、doctor 不再静默、盘中路径不再缺字段。
     _prof = V7.as_profile_args()
-    chk("★v7参数 P01 规则常量已进 as_profile_args（空 dict = 已下沉内核，可删本组断言）",
-        set(_prof) == {"entry_stock_ma_bull", "entry_sector_ma_nonbear", "exit_stock_trend_ma",
-                       "exit_sector_trend_ma", "trail_give", "max_hold"},
-        sorted(_prof))
+    chk("★v7参数 六条规则已下沉内核 ⇒ as_profile_args() 必须为空（非空 = 存在复现断层）",
+        _prof == {}, f"仍登记 {sorted(_prof)}")
+    # ★★ 2026-12-09（六规则下沉）：空 dict 只是「断言被删」还是「真下沉」必须分开验。
+    #   这里锁三层：内核 argparse 认识这些 flag、as_backtest_args 带这些键、
+    #   as_command() 生成的命令里真的出现 —— 少任何一层就退回 214 笔 / 净 +516.04% 那套。
+    _kern = (ROOT / "research" / "rebuild" / "topdown_v9.py").read_text(encoding="utf-8")
+    _need_flags = ("--entry-stock-ma-bull", "--entry-sector-ma-nonbear",
+                   "--exit-stock-trend-ma", "--exit-sector-trend-ma",
+                   "--trail-give", "--max-hold")
+    _miss_flag = [f for f in _need_flags if f not in _kern]
+    chk("★v7参数 内核 argparse 真的认识六条规则（下沉 ≠ 删断言）",
+        not _miss_flag, f"内核缺 {_miss_flag}")
+    _bt = V7.as_backtest_args()
+    _miss_key = [k for k in ("max_hold", "trail_give", "entry_stock_ma_bull",
+                             "entry_sector_ma_nonbear", "exit_stock_trend_ma",
+                             "exit_sector_trend_ma") if k not in _bt]
+    chk("★v7参数 六条规则已进 as_backtest_args（否则 as_command 静默退回另一套策略）",
+        not _miss_key, f"缺 {_miss_key}")
+    _miss_cmd = [f for f in _need_flags if f not in V7.as_command("c.pkl", "o.json", "20261204")]
+    chk("★v7参数 as_command() 含六条规则（缺 = 214 笔 / 净 +516.04% 那套，差 15.9 倍）",
+        not _miss_cmd, f"命令缺 {_miss_cmd}")
+    chk("★v7参数 下沉后六条规则的值与 config 常量一致",
+        _bt.get("max_hold") == int(V7.P01_MAX_HOLD_DAYS)
+        and abs(float(_bt.get("trail_give")) - float(V7.P01_TRAIL_GIVE_PCT)) < 1e-9
+        and _bt.get("entry_stock_ma_bull") == ",".join(map(str, V7.ENTRY_STOCK_MA_BULL))
+        and _bt.get("exit_sector_trend_ma") == ",".join(map(str, V7.EXIT_SECTOR_TREND_MA)),
+        f"{ {k: _bt.get(k) for k in ('max_hold','trail_give')} }")
     try:
         from research.rebuild.exit_risk_factorial import CONFIGS as _RC, LEVELS as _RL
         _risk = dict(zip(_RL, _RC[int(V7.FACTORIAL_RISK_INDEX)], strict=True))
@@ -6276,9 +6394,10 @@ def _v7_param_source_checks() -> None:
         and "_".join(map(str, V7.EXIT_STOCK_TREND_MA)) in V7.FACTORIAL_SELL_PROFILE
         and "_".join(map(str, V7.EXIT_SECTOR_TREND_MA)) in V7.FACTORIAL_SELL_PROFILE,
         f"{V7.FACTORIAL_BUY_PROFILE} × {V7.FACTORIAL_SELL_PROFILE}")
-    chk("★v7参数 doctor 在 profile 规则非空时必须给出 repro_command（不得只打等价不了的命令）",
-        not _prof or ("repro_command" in qv7_src and "不等价" in qv7_src),
-        f"as_profile_args={len(_prof)} 项，quant_v7 含 repro_command={'repro_command' in qv7_src}")
+    chk("★v7参数 doctor 同时支持两种状态：有断层须给 repro_command、无断层须声明可完全复现",
+        ("repro_command" in qv7_src and "不等价" in qv7_src
+         and "可完全由上面的命令复现" in qv7_src),
+        f"as_profile_args={len(_prof)} 项")
 
     # ★ 2026-12-08 审计（C1）：盘中巡检必须装 P01 的四个 ExitState 字段，
     #   否则「持有满 3 日」「峰值回撤」等卖点在盘中永远不提示，与收盘判定分叉。
@@ -6829,6 +6948,81 @@ def _v7_audit_fix_checks() -> None:
             f"n={_bj.get('n')} sent={_bj.get('meta', {}).get('params', {}).get('sent_min')}")
 
 
+def _kill_switch_checks() -> None:
+    """P01 kill-switch 落地（2026-12-09）—— 锁「口径不许混淆」这条最贵的教训。
+
+    最需要锁的不是阈值，而是**回测净值不能当实盘账户净值**：
+    第一版实现误用了 `reports/v7_nav.json`（`src` 指向回测基准），
+    实盘只平过 1 笔，却被算成 36.18% 回撤并直接触发 L0 告警 —— 假告警比没告警更危险。
+    """
+    import tempfile
+
+    from config import v7 as V7
+    from engine import v7_kill_switch as K
+
+    # ① 回测口径自检：156 笔毛收益必须复现基准的已实现回撤与最大连亏
+    _base = ROOT / "reports/v7_base_latest.json"
+    if _base.exists():
+        _d = json.loads(_base.read_text(encoding="utf-8"))
+        if _d.get("n") == 156:
+            _m = K.metrics_from_rets([t["ret"] for t in _d["trades"]])
+            chk("★kill-switch·156 笔复现已实现回撤（=基准 mdd）",
+                abs(_m["account_dd"] - float(_d["mdd"])) < 0.01,
+                f"{_m['account_dd']:.2f} vs {_d['mdd']}")
+            chk("★kill-switch·最大连亏 = 5 笔（docs 记唯一一次）",
+                _m["max_loss_streak"] == 5, _m["max_loss_streak"])
+
+    # ② 阈值关系：L1 必须是「高于历史日净极值 36.18%」的纯保险档，L0 才是会被触及的告警档
+    chk("★kill-switch·L1 严格高于 L0", V7.KILL_L1_DD > V7.KILL_L0_DD,
+        f"{V7.KILL_L0_DD}/{V7.KILL_L1_DD}")
+    chk("★kill-switch·L1 高于历史日净最大回撤 36.18%", V7.KILL_L1_DD > 36.18, V7.KILL_L1_DD)
+    chk("★kill-switch·L0 30% 会被历史触及 ⇒ 只能是告警", V7.KILL_L0_DD <= 36.18, V7.KILL_L0_DD)
+
+    # ③ 口径守卫：实盘净值源不得指向回测产物
+    chk("★kill-switch·NAV 不指向回测 v7_nav.json", K.NAV.name != "v7_nav.json", K.NAV.name)
+
+    # ④ 接线：推送顶格 + 停机进 entry_plan（否则「停机」只存在于注释里）
+    _src = (ROOT / "scripts/quant_v7.py").read_text(encoding="utf-8")
+    chk("★kill-switch·build_push 接收 kill 并置顶渲染",
+        "kill: dict | None = None" in _src and "_render_kill(kill[\"alerts\"]" in _src)
+    chk("★kill-switch·entry_plan 有 kill_switch 分支（优先级最高）",
+        'mode = "kill_switch"' in _src)
+    chk("★kill-switch·cmd_run 判定后传入 entry_plan",
+        "entry_plan(rec, exit_res, recon_res, kill)" in _src)
+
+    # ⑤ 分级行为：用构造台账验证，绝不用真实台账（否则 selftest 会被账户状态带红）
+    with tempfile.TemporaryDirectory() as _td:
+        _p = Path(_td) / "f.jsonl"
+
+        def _ledger(k: int, drop: float) -> None:
+            rows = []
+            for i in range(k):
+                day_b, day_s = f"2026{i + 1:02d}01", f"2026{i + 1:02d}02"
+                px = 10.0 * (1 - drop / 100) ** i
+                rows.append(dict(ts=day_b, side="buy", date=day_b, code="600000.SH",
+                                 shares=10000, price=px))
+                rows.append(dict(ts=day_s, side="sell", date=day_s, code="600000.SH",
+                                 shares=10000, price=px * (1 - drop / 100)))
+            _p.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+
+        _ledger(6, 8.0)
+        _r = K.evaluate(fills_path=_p, positions_path=Path(_td) / "none.json", as_of="20261231")
+        chk("★kill-switch·6 笔 −8% 触发 L0 且**不停机**",
+            _r["level"] == "L0" and _r["block_new"] is False,
+            f"{_r['level']} dd={_r['metrics']['account_dd']:.2f}")
+
+        _ledger(10, 10.0)
+        _r = K.evaluate(fills_path=_p, positions_path=Path(_td) / "none.json", as_of="20261231")
+        chk("★kill-switch·10 笔 −10% 触发 L1 并停机",
+            _r["level"] == "L1" and _r["block_new"] is True,
+            f"{_r['level']} dd={_r['metrics']['account_dd']:.2f}")
+
+        _p.write_text("", encoding="utf-8")
+        _r = K.evaluate(fills_path=_p, positions_path=Path(_td) / "none.json")
+        chk("★kill-switch·空台账不误报（ok / 不停机）",
+            _r["level"] == "ok" and _r["block_new"] is False, _r["level"])
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     # ★ R7-8（专家报告 Round 7）：此前**任何**参数（含 `--help`）都被静默忽略，
@@ -6872,10 +7066,13 @@ def main() -> int:
                _v7_entry_checks,
                _v7_universe_checks,
                _v7_exit_checks,
+               _research_governance_checks,
+               _v7_sell_calendar_checks,
                _v7_param_source_checks,
                _v7_funnel_checks,
                _v7_consistency_checks,
-               _v7_audit_fix_checks):
+               _v7_audit_fix_checks,
+               _kill_switch_checks):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

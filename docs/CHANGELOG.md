@@ -1,5 +1,39 @@
 # 变更与复盘流水（从 README 拆出）
 
+221. **全项目扫描与文档收口（2026-12-09 14:45）**
+
+  · 复核 WorkBuddy 12-09 全部改动：六规则下沉（as_command 逐笔 156/156）、卖点日历、存活面板、
+    买入执行价重测、kill-switch、研究治理、市值下限否决；
+  · 验证：selftest 1380/1380、smoke_v7 24/24、doctor 无告警、pytest 全绿、gen_* 一致；
+  · 文档更正：P0_EXECUTION/EXPERT_REVIEW/AUDIT_P01/AUDIT_FULL 加「后续已完成」状态；
+    STATUS §13 历史行与 §14 当前状态区分；数据行改为行情缓存 1194 天/最新 20261208；
+    CHANGELOG 计数 308→220（早稿口径错误）；README/INDEX 补 OPTIMIZATION/治理/EXPERT_B/MVMIN；
+    策略库 E07/E08 与 51 条同步；生成器重跑 BACKTEST_DETAIL/DATA_MANIFEST/STRATEGY_LIBRARY。
+  · P01 参数一笔未改；基准 156 笔 / 毛 14715.70% / 净 8221.63% / 已实现回撤 26.79%。
+
+220. **五项优化全部落地：卖点日历 / 存活面板 / 执行价重测 / 六规则下沉 / 研究治理（2026-12-09 14:00）**
+
+  · 用户指示「按优化建议都进行优化」，且不把真实竞价容量（+250.87%）纳入判据；详见 docs/OPTIMIZATION_20261209.md；
+  · F1 卖点日历：exit_v7 新增 sell_calendar()，输出「还需持有 N 个交易日/预计卖出日」，
+    明确「持有满 3 日」＝买入后第 4 个交易日开盘卖；飞书持仓页签加两列（NCOL 9→11）；PLAYBOOK 加日期实例；
+  · F2 信号级存活面板：新增 scripts/v7_survival_panel.py；活过 D2 73 笔 +812.1pp/均值+11.124%/胜率83.6%，
+    未活过 83 笔 -205.1pp；★存活组与 max_hold 组重叠 73/73（此前"差 0.5pp"是自然日口径误差，已消除）；
+    分箱按交易日重算为 37/27/19/73（自然日口径 37/23/11/85 作废）；
+  · F3 买入执行价重测（156 笔 P01）：结论反转。开盘市价 净+8221.63% 最优；限价-0.5%+09:59兜底
+    净+6981.60%（-15.08%）；10:00市价 净+1938.23%（-76.43%）；30分VWAP -65.09%；分年五档全为负；
+    机制：有回踩 129 笔 +0.517pp，无回踩 27 笔 -3.257pp，而 27 笔中 11 笔收益>10% ⇒ 限价让在右尾；
+    旧 131 笔口径的 +135.96% 结论在 P01 上不成立；不采纳，P01 买入价不改；
+  · 六规则下沉 topdown_v9：新增 _AlignEntry/_TrendExit/_HoldingRules 与四个 argparse
+    （--entry-stock-ma-bull/--entry-sector-ma-nonbear/--exit-stock-trend-ma/--exit-sector-trend-ma）；
+    as_backtest_args/as_command 补六键；as_profile_args 改为返回 {}；
+    验收：as_command 裸命令 156 笔/未平仓 0/逐笔全等 True（此前 214 笔、净差 15.9 倍）；
+    保留两处刻意口径差异（买点MA不含当日、卖点含当日；trail/max_hold 受情绪抑制）；
+    顺手修 --tail30-max help 裸 % 导致 --help 崩溃；
+  · F4 研究治理：config 新增 VALIDATION_SEALED_FROM=20270101 与 research_allowed()（日期非法抛错）；
+    新增 docs/RESEARCH_GOVERNANCE.md（R1~R4 + 预注册表，第 1 条预注册即被证伪）；
+    如实标注 research_allowed 尚未接进各研究脚本（是守卫，非强制闸门）；
+  · 验收：selftest 新增 F1 8 项 + F2 3 项 + 治理 5 项 + 下沉 5 项；P01 一笔未改。
+
 219. **策略实验清单落文档 + 龙虎榜/异常波动行拆分（2026-12-09 10:50）**
 
   · 新增 scripts/gen_strategy_library_doc.py：从 docs/STRATEGY_LIBRARY.json 生成 docs/STRATEGY_LIBRARY.md；

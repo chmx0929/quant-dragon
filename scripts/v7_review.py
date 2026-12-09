@@ -95,6 +95,15 @@ def run_backtest(end: str, cache: Path, log) -> dict:
            "--pct-b-pctile", str(a["pct_b_pctile"]),
            "--disable-sell-rules", str(a["disable_sell_rules"]),
            "--hold-if-profit-above", str(a["hold_if_profit_above"]),
+           # ★★ 2026-12-09（六规则下沉）：P01 六条规则已进内核 argparse，这六个键
+           #   必须在这里同传 —— 否则复盘跑的是「内核默认值」而不是「P01 档案」，
+           #   即本文件第 6 次「加了参数忘接下游」。selftest 的键全覆盖检查会直接红。
+           "--max-hold", str(a["max_hold"]),
+           "--trail-give", str(a["trail_give"]),
+           "--entry-stock-ma-bull", str(a["entry_stock_ma_bull"]),
+           "--entry-sector-ma-nonbear", str(a["entry_sector_ma_nonbear"]),
+           "--exit-stock-trend-ma", str(a["exit_stock_trend_ma"]),
+           "--exit-sector-trend-ma", str(a["exit_sector_trend_ma"]),
            "--exit-mode", "all",
            "--cache", str(cache), "--out", str(DATA_OUT)]
     log(f"[review] 回测：{' '.join(cmd[1:])}")

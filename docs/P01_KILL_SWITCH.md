@@ -91,9 +91,27 @@ P01 的 2025、2026 两段都**参与过选参**，等于没有真正的样本�
 |---|---|
 | 评估脚本 | `research/attr_kill_switch.py`（可复现，含 156 笔基准校验） |
 | 评估产物 | `reports/kill_switch_eval.json` |
-| L2 告警接入 | **未接入**。需在 `scripts/quant_v7.py run` 的推送头部计算并顶格输出 |
-| L1 停机逻辑 | **未实现**。需读 `v7_fills.jsonl` 台账算账户净值峰值回撤，属 `v7_reconcile.py` 职责 |
+| 判定模块 | **已实现 2026-12-09**：`engine/v7_kill_switch.py`（L0/L1/L2 分级 + 台账 FIFO + 持仓盯市） |
+| 阈值单一源 | **已实现**：`config/v7.py` 的 `KILL_SWITCH_ENABLED / KILL_L0_DD=30 / KILL_L1_DD=40 / KILL_L2_LOSSES=6 / KILL_L2_WINDOW=20 / KILL_L2_DD=15` |
+| L2 告警接入 | **已接入**：`scripts/quant_v7.py::build_push` 把告警**置顶**渲染（`engine.v7_kill_switch.render`） |
+| L1 停机逻辑 | **已接入**：`entry_plan` 新增 `kill_switch` 模式（优先级最高）⇒ 候选照常展示但 `buy_code=None`，推送显示「已停机，今日不新开仓」 |
 | L3 执行熔断 | 多数已存在（fail-closed），跳空/跌停那一条需在 `engine/v7_execution.py` 确认 |
+| 自检 | **selftest 新增 15 项**（口径复现、阈值关系、NAV 来源守卫、接线、分级行为） |
 
-> 上述三项"未完成"是**有意保留**：先把规则定对，再写代码。历史上本项目已经复发 5 次
-> "参数加了但消费方没接"，先落代码后定规则是同一个坑。
+### 5.1 落地时抓到的口径 bug（必读）
+
+第一版把 `reports/v7_nav.json` 当实盘账户净值 —— 那份产物的 `src` 指向
+`reports/v7_base_latest.json`，是**回测**日净值。结果实盘只平过 1 笔（+4.84%），
+却被算成「账户回撤 36.18%」，**直接误报 L0 告警**。
+
+现口径分三级，返回值 `basis` 字段如实标注：
+
+| basis | 含义 | 偏差 |
+|---|---|---|
+| `daily_net_nav` | 实盘日净值产物（`reports/v7_nav_live.json`，**当前不存在**） | 精确 |
+| `realized_plus_open` | 已实现净值 + 当前持仓收盘盯市 | 历史持仓的逐日浮亏路径未还原 ⇒ 偏乐观 |
+| `realized_only` | 只有已实现（无持仓文件/无行情/缺价） | 系统性**低估**，不能当「安全」证据 |
+
+selftest 有断言锁死 `NAV.name != "v7_nav.json"`。**假告警比没告警更危险** —— 它会训练人忽略告警。
+
+> 原「三项未完成」的保留意见至此解除：规则先定稿、代码后落地，顺序是对的。

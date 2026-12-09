@@ -132,6 +132,176 @@ def verified_prehistory(directory, market_path, industry_path):
     return manifest
 
 
+# ============================================================================
+# ★★ 2026-12-09（P1「六规则下沉」）：把 P01 的六条规则变成**内核原生参数**
+# ----------------------------------------------------------------------------
+# 背景：这六条规则此前**不在** `topdown_v9` 的 argparse 里，而是由研究 harness 注入
+#   （`v7_alignment_entry.EntryFilter` + `exit_factorial.OfficialExit` +
+#    `exit_risk_factorial.risk_flags`）。后果是 `config.as_command()` **不等价**：
+#   照它跑是 **214 笔 / 净 +516.04%**，而基准是 **156 笔 / +8221.63%** ——
+#   差 244 笔、15.9 倍，且全程不报错。这种「命令能跑、结果不是这个策略」是最难发现的
+#   一类事故，所以把规则搬进内核，让裸命令也能复现。
+#
+# 口径**必须逐条对齐**（否则只是把断层换个地方）：
+#   · 买点 MA 多头 / 板块非空头：窗口**不含信号日**（`closes[:i]`），
+#     且窗口内必须每天都有有限正价，否则判为「不可知」⇒ 受限档位一律**拒绝**；
+#   · 卖点趋势失守：窗口**含当日**收盘，`lost_bull = 昨日严格多头 且 今日不再多头`；
+#   · 持仓风控（回撤/最长持有）仍走 `holding_rules` 钩子，与注入路径同一顺序。
+# ⚠ 这两处「entry 不含当日 / exit 含当日」是**刻意的差异**，不是笔误。
+# ============================================================================
+
+
+def _rolling_mean(x, n: int) -> np.ndarray:
+    """滚动均值，`min_periods=n`：窗口不足或含 NaN/inf ⇒ NaN（与 pandas 同义）。"""
+    x = np.asarray(x, dtype=float)
+    out = np.full(len(x), np.nan)
+    if len(x) >= n:
+        win = np.lib.stride_tricks.sliding_window_view(x, n)
+        with np.errstate(invalid="ignore"):
+            out[n - 1:] = win.mean(axis=1)
+    return out
+
+
+def _parse_windows(raw) -> tuple[int, ...]:
+    """把 "5,10,20" / "5/10/20" 解析成 (5,10,20)；空串 ⇒ ()。必须严格递增。"""
+    txt = str(raw or "").replace("/", ",").strip()
+    if not txt:
+        return ()
+    try:
+        vals = tuple(int(x) for x in txt.split(",") if x.strip())
+    except ValueError as e:
+        raise SystemExit(f"[参数错误] 均线窗口需为逗号分隔整数，收到 {raw!r}") from e
+    if len(vals) != 3 or not (0 < vals[0] < vals[1] < vals[2]):
+        raise SystemExit(f"[参数错误] 均线窗口需为 3 个严格递增正整数，收到 {raw!r}")
+    return vals
+
+
+def _ma_state(prior, window) -> str | None:
+    """**不含当日**的均线排列状态：bull / bear / mixed；数据不足或不完整 ⇒ None。
+
+    与 `v7_alignment_entry.alignment()` 同义（那边是买点口径的唯一原始实现）。
+    """
+    s, m, l = (int(x) for x in window)
+    x = np.asarray(prior, dtype=float)
+    if len(x) < l:
+        return None
+    seg = x[-l:]
+    if not np.all(np.isfinite(seg) & (seg > 0)):
+        return None
+    short, medium, long = seg[-s:].mean(), seg[-m:].mean(), seg.mean()
+    if short > medium > long:
+        return "bull"
+    if short < medium < long:
+        return "bear"
+    return "mixed"
+
+
+def _state_allowed(state, mode: str) -> bool:
+    """状态是否满足要求。`None`（不可知）对**所有受限档位**都判否 —— 宁可漏买不误买。"""
+    if mode == "any":
+        return True
+    if state is None:
+        return False
+    if mode == "nonbear":
+        return state in ("bull", "mixed")
+    return state == mode
+
+
+def _lost_bull(values, window) -> np.ndarray:
+    """**含当日**的趋势失守：昨日严格多头、今日不再严格多头。
+
+    与 `v7_ma_exit.indicators()["lost_bull"]` 同义。
+    """
+    a, b, c = (_rolling_mean(values, int(n)) for n in window)
+    finite = np.isfinite(a) & np.isfinite(b) & np.isfinite(c)
+    bull = finite & (a > b) & (b > c)
+    return finite & np.r_[False, bull[:-1]] & ~bull
+
+
+class _AlignEntry:
+    """买点：个股 MA 严格多头（不含当日）+ 板块 MA 非严格空头（不含当日）。"""
+
+    def __init__(self, stock_window: tuple[int, ...], sector_window: tuple[int, ...]):
+        self.stock_window = tuple(stock_window)
+        self.sector_window = tuple(sector_window)
+        self._sector_state: dict = {}
+
+    def __call__(self, i, code, sector, closes, sector_closes, *, above28, market_bull,
+                 sector_bull, bull_count, turnover, prior_turnover) -> bool:
+        if self.stock_window and not _state_allowed(
+                _ma_state(np.asarray(closes)[:i], self.stock_window), "bull"):
+            return False
+        if self.sector_window:
+            key = (i, sector)
+            if key not in self._sector_state:
+                self._sector_state[key] = _ma_state(
+                    np.asarray(sector_closes)[:i], self.sector_window)
+            if not _state_allowed(self._sector_state[key], "nonbear"):
+                return False
+        return True
+
+
+class _TrendExit:
+    """卖点：个股/板块失守严格多头排列（含当日），叠加内核已启用的常规卖点。"""
+
+    def __init__(self, stock_window: tuple[int, ...], sector_window: tuple[int, ...],
+                 market_enabled: bool):
+        self.stock_window = tuple(stock_window)
+        self.sector_window = tuple(sector_window)
+        self.market_enabled = bool(market_enabled)
+        self._flags: dict = {}
+        self.profile = dict(active=["trend_lost_bull"], source="kernel-argparse")
+        self.slug = "kernel__" + "__".join(
+            f"{scope}_lost_bull_" + "-".join(map(str, win))
+            for scope, win in (("stock", self.stock_window), ("sector", self.sector_window)) if win)
+
+    def decide(self, i, code, sector, stock_close, sector_close, ordinary, market, hold):
+        hits = list(ordinary)
+        for scope, ident, values, window in (
+                ("stock", code, stock_close, self.stock_window),
+                ("sector", sector, sector_close, self.sector_window)):
+            if not window or values is None:
+                continue
+            key = (scope, ident)
+            if key not in self._flags:
+                self._flags[key] = _lost_bull(values, window)
+            if self._flags[key][i]:
+                hits.append(f"{scope}_lost_bull_" + "_".join(map(str, window)))
+        if market and self.market_enabled:
+            return ["market_break", *hits]
+        return [] if hold else hits
+
+    @staticmethod
+    def reason(hits):
+        if "market_break" in hits:
+            return "大盘破MA7"
+        return "板块卖点" if any(r.startswith("sector_") for r in hits) else "个股卖点"
+
+
+class _HoldingRules:
+    """持仓风控：峰值回撤 / 最长持有。语义与 `exit_risk_factorial.risk_flags` 的
+    `trail_give` / `max_hold` 逐条相同（含「情绪抑制时整体失效」）。"""
+
+    def __init__(self, trail_give: float, max_hold: int):
+        self.trail_give = float(trail_give or 0.0)
+        self.max_hold = int(max_hold or 0)
+
+    def __call__(self, closes, entry, hold) -> list[str]:
+        out: list[str] = []
+        if hold:
+            return out
+        close = np.asarray(closes, dtype=float)
+        if not len(close):
+            return out
+        if self.trail_give > 0 and np.isfinite(close[-1]):
+            peak = np.fmax.accumulate(close)[-1]
+            if np.isfinite(peak) and close[-1] < peak * (1 - self.trail_give / 100.0):
+                out.append("trail_give")
+        if self.max_hold > 0 and (len(close) - 1) >= self.max_hold:
+            out.append("max_hold")
+        return out
+
+
 def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel_writer=None,
          holding_rules=None) -> int:
     from config import v7 as V7  # 参数单一事实源：默认值与线上完全一致
@@ -285,7 +455,7 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
     ap.add_argument("--tail30-local", type=int, default=1, choices=(0, 1),
                     help="1=缓存未命中时用本地分钟 parquet 现算 tail30（默认开）。2026-12-05 发现：旧默认 0 + 缓存缺口 ⇒ 缺缓存候选被无过滤放行，而实盘会在线抓取并拦截 ⇒ 回测虚高（3169.07 → 2562.22）")
     ap.add_argument("--tail30-max", type=float, default=None,
-                    help="信号日尾盘30分钟涨幅上限（%），-1 关闭；默认取 config.TAIL30_MAX")
+                    help="信号日尾盘30分钟涨幅上限（%%），-1 关闭；默认取 config.TAIL30_MAX")
     ap.add_argument("--dump-cands", default="")
     ap.add_argument("--observe-last-close", action="store_true", default=argparse.SUPPRESS,
                     help="向 --dump-cands 记录末日收盘候选及首选，供前向观察")
@@ -294,6 +464,17 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
     ap.add_argument("--max-hold", type=int, default=0, help="最长持有交易日（0=不限）")
     ap.add_argument("--take-profit", type=float, default=0.0, help="浮盈达到该百分比即卖（0=关闭）")
     ap.add_argument("--trail-give", type=float, default=0.0, help="从持仓期最高收盘回撤该百分比即卖（0=关闭）")
+    # ★★ 2026-12-09（六规则下沉）：以下四个是 P01 此前**只能靠 harness 注入**的规则。
+    #   默认空串 = 关闭 ⇒ 对既有回测零影响；显式给出即等价于原来的研究档案。
+    #   ⚠ 买点窗口**不含信号日**、卖点窗口**含当日**，这是刻意差异，改之前先读注释块。
+    ap.add_argument("--entry-stock-ma-bull", default="",
+                    help="买点：个股均线严格多头，如 '5,20,60'（窗口不含信号日；空=不设）")
+    ap.add_argument("--entry-sector-ma-nonbear", default="",
+                    help="买点：板块均线非严格空头，如 '10,30,60'（窗口不含信号日；空=不设）")
+    ap.add_argument("--exit-stock-trend-ma", default="",
+                    help="卖点：个股失守该均线组严格多头，如 '5,10,20'（窗口含当日；空=不设）")
+    ap.add_argument("--exit-sector-trend-ma", default="",
+                    help="卖点：板块失守该均线组严格多头，如 '5,20,60'（窗口含当日；空=不设）")
     ap.add_argument("--sent-min", type=float, default=None,
                     help="买入：情绪分下限；默认取 config.SENT_BUY_MIN，-1=关闭")
     ap.add_argument("--sent-max", type=float, default=101, help="买入：情绪分上限（101=关闭）")
@@ -411,6 +592,20 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
         print(f"[卖点] ⚠ --disable-sell-rules={a.disable_sell_rules!r} **替换**（不是叠加）"
               f"config 的 {V7.DISABLE_SELL_RULES!r}；消融时须把 config 项一并写上",
               file=sys.stderr)
+    # ★★ 2026-12-09（六规则下沉）：把注入式规则变成原生参数。
+    #   ⚠ 关键陷阱：一旦 `exit_study` 非空，下面卖点循环会 `continue` 跳过内核自带的
+    #     `--trail-give` / `--max-hold` 分支 ⇒ 二者会**静默失效**。所以这里必须同时
+    #     构造 `holding_rules`，否则「下沉趋势卖点」会顺手删掉收益主出口。
+    if entry_filter is None:
+        _esb, _esn = _parse_windows(a.entry_stock_ma_bull), _parse_windows(a.entry_sector_ma_nonbear)
+        if _esb or _esn:
+            entry_filter = _AlignEntry(_esb, _esn)
+    if exit_study is None:
+        _est, _ese = _parse_windows(a.exit_stock_trend_ma), _parse_windows(a.exit_sector_trend_ma)
+        if _est or _ese:
+            exit_study = _TrendExit(_est, _ese, market_enabled="market_break" not in _DIS)
+            if holding_rules is None and (a.trail_give > 0 or a.max_hold > 0):
+                holding_rules = _HoldingRules(a.trail_give, a.max_hold)
     ST_PIT = int(a.st_pit)
     cache_path = Path(a.cache) if a.cache else CACHE
     industry_etf_path = Path(a.industry_etf_cache) if a.industry_etf_cache else ROOT / "data/etf/industry_etf.pkl"
