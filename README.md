@@ -216,6 +216,7 @@ python scripts/gen_scripts_index.py --check    # 脚本清单一致
 | [RESEARCH_GOVERNANCE](docs/RESEARCH_GOVERNANCE.md) | 研究治理：2027 封存验证集、实验预算、预注册与 R1~R4 |
 | [EXPERT_REVIEW_20261209](docs/EXPERT_REVIEW_20261209.md) | 12-09 专家审查：收益结构、P0 建议与执行风险 |
 | [DECISION_MVMIN_20261209](docs/DECISION_MVMIN_20261209.md) | 市值下限 ≥50 亿决策记录：实测否决 |
+| [FACTOR_SEAL_TIME_20261209](docs/FACTOR_SEAL_TIME_20261209.md) | 涨停封板时间/强度过滤与强封延后卖出评估（全路径均不采用） |
 | [V7_PARAMETER_FRONTIER](docs/V7_PARAMETER_FRONTIER_20261206.md) | 66,825 组参数前沿：训练/全期冠军、跨年检验 |
 | [V7_SECTOR_COMPARISON](docs/V7_SECTOR_COMPARISON_20261206.md) | 行业分类/ETF 代理六组对照（历史 131 笔口径） |
 | [LESSONS](docs/LESSONS_20261206.md) | 优化经验与踩坑清单（39 条，优先读） |
