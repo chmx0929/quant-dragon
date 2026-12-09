@@ -3,7 +3,8 @@
 """v7 选股漏斗（**直接复用 pick_v7 的内置打点**，保证与生产完全一致）。
 
 做法：调用 `pick_v7.py --funnel-out`，读它逐层记录的 stages，再渲染成表格/JSON。
-输出：reports/funnel_v7.json {date, layers:[{stage, name(规则), level(股票池/大盘/板块/个股), left, cut, codes}]}
+输出：reports/funnel_v7.json {date, layers:[{stage, name(规则), level(股票池/大盘/板块/个股), left, cut, cut_codes}]}。
+注意：cut_codes 是「本层剔除」的股票，不是剩余股票。
 """
 from __future__ import annotations
 import json, subprocess, sys
@@ -45,7 +46,7 @@ def main() -> int:
             "level": LEVEL.get(str(st.get("stage")), "其他"),
             "left": st.get("remain"),
             "cut": st.get("cut"),
-            "codes": [f"{x.get('name') or x.get('code')}({x.get('code')})" for x in (st.get("codes") or [])],
+            "cut_codes": [f"{x.get('name') or x.get('code')}({x.get('code')})" for x in (st.get("codes") or [])],
         })
     out = {"date": d.get("date"), "market": d.get("market"), "universe": d.get("universe"),
            "survivors": d.get("survivors"), "layers": layers}
@@ -53,8 +54,8 @@ def main() -> int:
     print(f"=== v7 选股漏斗 · 基准日 {out['date']}（来自 pick_v7 内置打点）===")
     for L in layers:
         print(f"{L['name'][:26]:<28} {L['left']:>6}  剔除 {L['cut']:>6}")
-        if L["codes"] and (L["cut"] or 0) <= 10:
-            print("      本层剔除：" + "、".join(L["codes"]))
+        if L["cut_codes"] and (L["cut"] or 0) <= 10:
+            print("      本层剔除：" + "、".join(L["cut_codes"]))
         elif 0 < (L["left"] or 0) < 10:
             print("      （剩余明细未打点，仅数字）")
     print(f"存活 {out['survivors']} 只")

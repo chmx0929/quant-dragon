@@ -2,10 +2,11 @@
 # -*- coding: utf-8 -*-
 """把选股漏斗写入飞书「选股漏斗」页签（最新基准日在上）。
 
-列：基准日 | 层级（股票池/大盘/板块/个股） | 规则 | 剩余 | 剩余个股（剩余 ≤ 9 只时列出，附所属板块）
+列：基准日 | 层级 | 规则 | 剩余 | 本层剔除（≤9 只时列出，附所属板块）
 
-★ 2026-12-05 按用户要求改版：**不再列出「本层剔除了什么」**（不关心），
-  改为在「剩余只剩个位数」的层级列出**剩余个股明细 + 板块**，便于直接看是谁走到最后。
+★ 2026-12-09 纠错：原实现把 pick_v7 的 `codes`（本层剔除名单）当「剩余个股」，
+  导致已上穿 MA7 的股票被标在「上穿 MA7」行；现明确列「本层剔除」，不再误标。
+  最终存活另起汇总行。
 """
 from __future__ import annotations
 import json, pickle, sys, urllib.request
@@ -16,8 +17,8 @@ sys.path.insert(0, str(ROOT))
 from scripts.feishu_track_sheet import tenant_token  # noqa: E402
 
 TAB = "选股漏斗"
-SHOW_WHEN_LEFT_LE = 9      # 剩余 ≤ 9 只时列出明细
-COLS = ["基准日", "层级", "规则", "剩余", "剩余个股（≤9 只时列出，含板块）"]
+SHOW_WHEN_CUT_LE = 9       # 本层剔除 ≤ 9 只时列出明细（避免误把剔除当剩余）
+COLS = ["基准日", "层级", "规则", "剩余", "本层剔除（≤9 只时列出，含板块）"]
 
 
 def api(method, url, tok, body=None):
@@ -78,10 +79,11 @@ def main() -> int:
     prev_name = ""
     for L in layers:
         left = L.get("left") or 0
+        cut = L.get("cut") or 0
         name = str(L.get("name", ""))
         cells = ""
-        if 0 < left <= SHOW_WHEN_LEFT_LE:
-            cells = _fmt((L.get("codes") or [])[:left], sectors)
+        if 0 < cut <= SHOW_WHEN_CUT_LE:
+            cells = _fmt((L.get("cut_codes") or [])[:cut], sectors)
         rows.append([date if name != prev_name else "", str(L.get("level") or ""), name, str(left), cells])
         prev_name = name
     # 末行：最终存活（始终列出，没有就写 0 只）
