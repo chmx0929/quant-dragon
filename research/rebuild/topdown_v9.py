@@ -379,6 +379,10 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
                     help="研究用：热门概念文件（pickle，{day:{concepts:[...]}}）")
     ap.add_argument("--hot-stocks-file", default="",
                     help="研究用：热门股票池文件（pickle，{day:[codes]}）")
+    ap.add_argument("--seal-max-time", default="",
+                    help="研究用：涨停候选首封时间上限 HHMMSS（空/-1=关闭；只对当日涨停候选生效）")
+    ap.add_argument("--seal-max-open", type=int, default=-1,
+                    help="研究用：涨停候选最多开板次数（-1=关闭；只对当日涨停候选生效）")
     ap.add_argument("--st-pit", type=int, default=1,
                     help="1=按信号日 PIT 名称排除 ST/退（默认，与实盘同规则）；0=关闭（仅做对照用）")
     ap.add_argument("--exclude-kcb", type=int, default=1, help="=1 排除科创板 688/689")
@@ -754,6 +758,7 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
     # ★ 2026-12-06：涨停梯队面板（市场级）。Tushare limit_list_d 的 limit_times 不是连板数，
     #   故「最高连板高度」= 连续出现在涨停池的天数（按交易日计，断档即重置）。
     ladder_day: dict[str, dict] = {}
+    seal_day: dict[str, dict] = {}
     try:
         _lim = pickle.loads((ROOT / "data" / "limit" / "limit_list.pkl").read_bytes())
         _zl = pickle.loads((ROOT / "data" / "limit" / "limit_list_z.pkl").read_bytes())
@@ -775,9 +780,23 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
             ladder_day[_d] = {"limit_up": len(_codes),
                               "max_height": int(max(_hs)) if _hs else 0,
                               "broken": len(_zl.get(_d) or [])}
+            # 研究用：涨停封板时间/开板次数（只对当日涨停候选生效）
+            for _r in (_lim.get(_d) or []):
+                if str(_r.get("limit") or "") != "U":
+                    continue
+                _rc = str(_r.get("ts_code") or "")
+                if not _rc:
+                    continue
+                _ft = str(_r.get("first_time") or "").zfill(6)
+                try:
+                    _ot = int(_r.get("open_times") or 0)
+                except (TypeError, ValueError):
+                    _ot = 0
+                seal_day.setdefault(_d, {})[_rc] = (_ft, _ot)
     except Exception as _e:  # noqa: BLE001
         print(f"[ladder] 读取失败（{type(_e).__name__}）⇒ 梯队门不生效", file=sys.stderr)
         ladder_day = {}
+        seal_day = {}
 
     # 研究用：热门板块/概念（连板梯队/断板反包）
     _hot_sectors = {}
@@ -1848,6 +1867,13 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
                 _cls = code_concepts.get(c, [])
                 if _hot_stocks and c not in _hot_stocks.get(d, set()):
                     continue
+                _seal = seal_day.get(d, {}).get(c)
+                if _seal is not None and a.seal_max_time not in ("", "-1"):
+                    if str(_seal[0]) > str(a.seal_max_time).zfill(6):
+                        continue
+                if _seal is not None and int(a.seal_max_open) >= 0:
+                    if int(_seal[1]) > int(a.seal_max_open):
+                        continue
                 if _hot_sectors and s not in _hot_sectors.get(d, set()):
                     continue
                 if _hot_concepts and not (set(_cls) & _hot_concepts.get(d, set())):
