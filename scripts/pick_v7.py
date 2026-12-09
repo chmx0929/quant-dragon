@@ -895,18 +895,9 @@ def main() -> int:
         except Exception as _e:  # noqa: BLE001
             print(f"[warn] 盘中情绪兜底读取失败：{_e}", file=sys.stderr)
     _sent_blocked = False
-    if _sent is not None and _sent < int(getattr(V7, "SENT_BUY_MIN", 0)):
-        # ★ 2026-12-04 修（P0-2）：清空候选前必须**逐票记入漏斗层 S27**。
-        #   否则 `cands=[]` 会让「各层剔除之和 + 存活」比全库少 N 只，
-        #   触发漏斗自校验失败 → 退出码 6 → 整条 run 报错、当日不出选股。
-        #   实测翻车日：20261120（温度分 27，各层合计 5777 ≠ 全库 5778）。
-        if cands:
-            for _c in cands:
-                _fn("S27", _c["code"])
-        cands = []
-        _sent_blocked = True
-        # ★ 2026-12-04 修：情绪闸门结果单独输出（原先只写局部变量，产物里看不到）
-        print(f"[情绪闸门] 温度分 {_sent} < {V7.SENT_BUY_MIN} ⇒ 今日不开新仓", file=sys.stderr)
+    # ★ 2026-12-09：情绪闸门延后到涨停家数门/尾盘过滤之后执行（见下方）。
+    #   原来在这里直接清空 cands，导致低情绪日漏斗看不到 S26 等后续约束；
+    #   选股结果不变（仍是不开新仓），但漏斗能展示「若情绪通过，还差哪一关」。
 
     # 2026-12-06 涨停家数门（市场级，与回测内核同规则）：信号日全市场涨停家数 < MIN_LIMIT_UP
     #   => 不开新仓。数据 data/limit/limit_list.pkl（Tushare 涨停池，按日）。
@@ -985,6 +976,16 @@ def main() -> int:
             _c["tail30"] = round(float(_v), 2)
             _kept.append(_c)
         cands = _kept
+
+    # ★ 2026-12-09：情绪闸门后置（原在涨停家数门之前）。低情绪日仍清空候选，
+    #   但先让 S30/S26 等市场/尾盘约束跑完，漏斗不再把后续约束藏掉。
+    if _sent is not None and _sent < int(getattr(V7, "SENT_BUY_MIN", 0)):
+        if cands:
+            for _c in cands:
+                _fn("S27", _c["code"])
+        cands = []
+        _sent_blocked = True
+        print(f"[情绪闸门] 温度分 {_sent} < {V7.SENT_BUY_MIN} ⇒ 今日不开新仓", file=sys.stderr)
 
     # 排序：只做最强。板块强度第一键（口径随 --sector-rank），同强度按 rank 决定的次键。
     # ★ 2026-12-05（D2）：排序键改走 `engine.v7_rank.rank_key()` —— 与回测内核同一实现。
