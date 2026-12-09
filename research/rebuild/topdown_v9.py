@@ -207,6 +207,8 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
                     help="研究用：热门行业文件（pickle，{day:{sectors:[...]}}）")
     ap.add_argument("--hot-concepts-file", default="",
                     help="研究用：热门概念文件（pickle，{day:{concepts:[...]}}）")
+    ap.add_argument("--hot-stocks-file", default="",
+                    help="研究用：热门股票池文件（pickle，{day:[codes]}）")
     ap.add_argument("--st-pit", type=int, default=1,
                     help="1=按信号日 PIT 名称排除 ST/退（默认，与实盘同规则）；0=关闭（仅做对照用）")
     ap.add_argument("--exclude-kcb", type=int, default=1, help="=1 排除科创板 688/689")
@@ -585,12 +587,16 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
     # 研究用：热门板块/概念（连板梯队/断板反包）
     _hot_sectors = {}
     _hot_concepts = {}
+    _hot_stocks = {}
     if a.hot_sectors_file:
         _blob = pickle.loads(Path(a.hot_sectors_file).read_bytes())
         _hot_sectors = {d: set(v.get("sectors") or []) for d, v in (_blob.get("hot") or {}).items()}
     if a.hot_concepts_file:
         _blob = pickle.loads(Path(a.hot_concepts_file).read_bytes())
         _hot_concepts = {d: set(v.get("concepts") or []) for d, v in (_blob.get("hot") or {}).items()}
+    if a.hot_stocks_file:
+        _blob = pickle.loads(Path(a.hot_stocks_file).read_bytes())
+        _hot_stocks = {d: set(codes or []) for d, codes in (_blob.get("stocks") or {}).items()}
     # 概念层：同花顺概念指数（60 个）+ 成员表
     if a.concept_src == "narrow":
         ths_mem = pickle.loads((ROOT / "data" / "backtest" / "cache" / "ths_narrow_739.pkl").read_bytes())
@@ -1645,6 +1651,8 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
                 if a.entry_ma28 and not (np.isfinite(ma28[i, j]) and C[i, j] > ma28[i, j]):
                     continue
                 _cls = code_concepts.get(c, [])
+                if _hot_stocks and c not in _hot_stocks.get(d, set()):
+                    continue
                 if _hot_sectors and s not in _hot_sectors.get(d, set()):
                     continue
                 if _hot_concepts and not (set(_cls) & _hot_concepts.get(d, set())):
