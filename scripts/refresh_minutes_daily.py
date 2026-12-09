@@ -57,6 +57,17 @@ def main() -> int:
     a = ap.parse_args()
     day = a.date or latest_day()
     print(f"[minutes] 目标日 {day}（全市场分钟作为 20:00 主数据）", flush=True)
+    # 若当日已基本覆盖（>=90% 历史 universe），直接跳过，避免重复调用 5778 次。
+    try:
+        import json as _json
+        _uc = ROOT / "data" / "minute" / "_universe_all.json"
+        _total = len(_json.loads(_uc.read_text(encoding="utf-8"))) if _uc.exists() else 0
+        _done, _ = coverage(day)
+        if _total and _done >= int(_total * 0.9):
+            print(f"[minutes] {day} 已覆盖 {_done}/{_total}（>=90%），跳过本次拉取", flush=True)
+            return 0
+    except Exception as exc:  # noqa: BLE001
+        print(f"[minutes] 覆盖检查失败 {type(exc).__name__}: {exc}", flush=True)
     if not published(day):
         print(f"[minutes] WARN: Tushare {day} 1min 尚未发布，跳过本次全市场分钟增量；主任务继续", flush=True)
         return 0

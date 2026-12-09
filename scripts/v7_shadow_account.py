@@ -183,6 +183,18 @@ def advance(day: str, market: dict, cache: Path, signals: dict, *, directory: Pa
             _archive_epoch(folder, prior, prior_profile)
             prior = None
             restarted = True
+        # ★ 2026-12-09 修复：同一档案内 config 增加参数（如六规则下沉后新增六键）时，
+        #   params 会与旧账户不一致；旧实现直接报「规则参数与冻结观察组不一致」。
+        #   若旧账户仍空仓，按新参数开启新 epoch（归档旧段），不把两套参数接成一条曲线。
+        if prior and signals.get("params") != prior.get("params"):
+            live = [k for k, g in prior["groups"].items() if g.get("position") or g.get("next_buy")]
+            if live:
+                raise ValueError(
+                    f"{prior['date']}→{day} 同档案参数变化，但 {live} 仍有未了结头寸/待买委托；"
+                    "跨参数记账会混成一条净值曲线，需人工处理")
+            _archive_epoch(folder, prior, prior.get("rule_profile") or signals.get("rule_profile") or "unknown")
+            prior = None
+            restarted = True
         if prior:
             first = prior["date"]
         elif restarted:
