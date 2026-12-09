@@ -39,6 +39,10 @@ def run(buy, sell, out, expected=None, sector_source=None, warmup_mode=None, *, 
         if value is not None:
             overrides[key] = value
     overrides.update(entry_overrides or {})
+    # ★ 2026-12-09：min_list_days 是股票池资格，config 单源；旧 base 元数据可能仍是 0，
+    #   未显式覆盖时取当前 config（否则「config 改 60、基准仍 0」会让 smoke 参数一致性失败）。
+    if "min_list_days" not in (entry_overrides or {}):
+        overrides.setdefault("min_list_days", int(V7.MIN_LIST_DAYS))
     from research.rebuild.exit_risk_factorial import CONFIGS, LEVELS, risk_flags
     # risk_override 允许在固定 81 格 CONFIGS 之外指定任意阈值（加密扫描用）；
     # 未给出的规则一律视为关闭，与 risk_index 指向的档位语义保持一致。

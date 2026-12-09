@@ -485,7 +485,7 @@ MARKET_MA_BACKTEST = 7    # 卖出侧大盘均线周期（买侧由 MARKET_GATE 
 #        · C 是反证：**卖点里的大盘破 MA7 绝对不能关**——关掉后单笔均值 2.368%→0.298%、回撤飙到 77%。
 #        保留 selftest `_v7_param_source_checks` 锁死「回测 7 / 实盘 0」，防单边改动。
 #        证据脚本：`artifacts/td9_ma7_on.json` / `td9_ma7_entryoff.json` / `td9_ma0.json`。
-MIN_LIST_DAYS = 0         # 次新股过滤：上市不足 N 个交易日不做；0=不限
+MIN_LIST_DAYS = 60        # 上市不足 60 个交易日（约3个月）不做；与 ST/科创/创业/北交合并为股票池一行
 #     按面板首个有效收盘估算上市日（不额外拉 list_date），因此是**近似值**；
 #     默认关闭的理由：B 买点已隐含「需 MA7 历史」，新股天然过不了，再加一层是重复约束。
 #     同样未做专项回测，启用前先补跑。

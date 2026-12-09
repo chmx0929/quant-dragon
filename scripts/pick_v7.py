@@ -14,6 +14,7 @@ v7 选股核心（自上而下：大盘 → 行业/概念 → 个股）。通常
 板块：行业 ETF 优先（无 ETF 退等权近似）；需站上自身 MA7、近 20 日上涨量 > 下跌量，
       信号日之前五个交易日的行业累计涨幅达到 MIN_SEC_RET5。
 个股：默认限定交易所主板 A 股，按信号日上市资格、历史名称排除 ST/退；
+      上市不足 MIN_LIST_DAYS=60 个交易日（约3个月）、ST、科创/创业/北交在**股票池层合并为 S0 一行**剔除；
       当日成交额至少 MIN_AMT 元，总市值不超过 MAX_MV_YI 亿元。
       近 20 日上涨日量能 > 下跌日量能；自板块近 250 交易日低点涨幅 **>= 0**（与回测同规则，
       2026-12-01 审计后由运营壳下沉到本层，删掉它 1 仓口径 +807.4% → +376.0%；
@@ -653,15 +654,33 @@ def main() -> int:
             FN.setdefault(stage, []).extend(
                 c for c in _cs if np.isfinite(C[i, ci[c]]))
 
-    if FN is not None:
-        for c in codes:
-            if not np.isfinite(C[i, ci[c]]):
-                _fn("S1", c)
-            else:
-                _s = ind.get(c)
-                # sec_above 只收录「成员数 >= 5」的行业 ⇒ 未收录 = 无行业分类或成员太少
-                if (not _s) or (_s not in sec_above):
-                    _fn("S2", c)
+    # ★ 2026-12-09：上市<60交易日 / ST / 科创 / 创业 / 北交 合并为**股票池一行 S0**，
+    #   在板块层之前统一过滤；后续不再逐票重复 S10-S14。
+    _pool_bad: set[str] = set()
+    for c in codes:
+        j = ci.get(c)
+        if j is None or not np.isfinite(C[i, j]):
+            _fn("S1", c)
+            _pool_bad.add(c)
+            continue
+        _s = ind.get(c)
+        # sec_above 只收录「成员数 >= 5」的行业 ⇒ 未收录 = 无行业分类或成员太少
+        if (not _s) or (_s not in sec_above):
+            _fn("S2", c)
+            _pool_bad.add(c)
+            continue
+        if V7.is_excluded_code(c, _excl) or (not eligible(master, c, target, _excl, bool(a.exclude_st))):
+            _fn("S0", c)
+            _pool_bad.add(c)
+            continue
+        if (a.min_list_days > 0 and _has_data[j] and _first_ok[j] > 0
+                and (i - int(_first_ok[j])) < a.min_list_days):
+            _fn("S0", c)
+            _pool_bad.add(c)
+            continue
+    # 板块成员只保留通过股票池的票；否则 S3/S4/S31 的整批剔除会把已剔除票重复计数。
+    sectors = {s: [c for c in cs if c not in _pool_bad] for s, cs in sectors.items()}
+    sectors = {s: cs for s, cs in sectors.items() if cs}
 
     for s, cs in sectors.items():
         # 大盘闸门（MA / 成交额）不过 ⇒ 当日直接空仓（不逐票判断）。
@@ -713,19 +732,6 @@ def main() -> int:
                 # ★ 2026-12-04：不再只看「ma7 非 NaN」。nanmean 只要窗口内 1 天有值就非 NaN
                 #   ⇒ 复牌股/次新股会用「1 个收盘价」当 MA7 通过本层（见 config.MIN_MA_VALID）
                 _fn("S9", c)
-                continue
-            if V7.is_excluded_code(c, _excl):
-                _p3 = c[:3]
-                _fn("S10" if _p3 in ("688", "689")
-                    else ("S11" if _p3 in ("300", "301", "302") else "S12"), c)
-                continue
-            if not eligible(master, c, target, _excl, bool(a.exclude_st)):
-                _fn("S13", c)
-                continue
-            # 次新股：只有「窗口中途才出现」的票才算得出上市天数；首日就在的一律放行。
-            if (a.min_list_days > 0 and _has_data[j] and _first_ok[j] > 0
-                    and (i - int(_first_ok[j])) < a.min_list_days):
-                _fn("S14", c)
                 continue
             if A[i, j] < a.min_amt:
                 _fn("S15", c)
@@ -1026,6 +1032,8 @@ def main() -> int:
         _LABELS = {
             "S1":  "有当日行情（未停牌/未退市/在窗口内）",
             "S2":  "有行业分类（行业成员 ≥ 5）",
+            "S0":  (f"股票池：上市 ≥ {a.min_list_days} 交易日、非ST、非科创/创业/北交"
+                    if a.min_list_days > 0 else "股票池：非ST、非科创/创业/北交"),
             "S3":  "板块站上自身 MA7",
             "S4":  "板块近20日上涨日量能 > 下跌日",
             "S5":  f"板块在最强 {a.top_sector} 名内",
@@ -1036,11 +1044,6 @@ def main() -> int:
                     if getattr(V7, "ENTRY_SECTOR_MA_NONBEAR", ()) else "板块 MA 排列（关闭）"),
             "S8":  "熊市只做红利板块",
             "S9":  "有 MA7（前 7 日内有有效收盘）",
-            "S10": "非科创板 688/689",
-            "S11": "非创业板 300/301/302",
-            "S12": "证券代码属于允许的 A 股市场",
-            "S13": "信号日板块、上市状态及 ST/退资格通过",
-            "S14": f"上市 ≥ {a.min_list_days} 个交易日",
             "S15": f"成交额 ≥ {a.min_amt/1e8:.2f} 亿",
             "S16": "市值面板有该股",
             "S17": _mv_label,
@@ -1072,9 +1075,9 @@ def main() -> int:
             "S28": (f"同板块候选 ≤ {int(a.max_per_sec)} 只（MAX_PER_SEC）"
                     if a.max_per_sec and a.max_per_sec > 0 else "同板块候选数不限"),
         }
-        _order = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S31", "S8", "S9", "S10",
-                  "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18", "S19",
-                  "S20", "S29", "S30", "S21", "S22", "S32", "S23", "S24", "S25", "S26", "S27", "S28"]
+        _order = ["S1", "S2", "S0", "S3", "S4", "S5", "S6", "S7", "S31", "S8", "S9",
+                  "S15", "S16", "S17", "S18", "S19", "S20", "S29", "S30", "S21",
+                  "S22", "S32", "S23", "S24", "S25", "S26", "S27", "S28"]
         # ★ 自校验 A：标签表必须与层级顺序表**一一对应**。
         #   2026-12-02 实测踩过：改编号时旧的 `"S24": "自板块低点…"` 残留下来，
         #   dict 字面量重复键会被 Python **静默吞掉后者覆盖前者**，于是「量能」层

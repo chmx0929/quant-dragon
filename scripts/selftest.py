@@ -6293,8 +6293,9 @@ def _v7_param_source_checks() -> None:
 
     for key, const in pairs:
         val = getattr(V7, const, "<缺失>")
-        chk(f"★v7参数 config.{const} 存在且默认 0（实盘关闭，不改生产链路）",
-            val == 0, f"实际 {val!r}")
+        _want = 60 if const == "MIN_LIST_DAYS" else 0
+        chk(f"★v7参数 config.{const} 默认 = {_want}（MIN_LIST_DAYS=60≈3个月；其余关闭）",
+            val == _want, f"实际 {val!r}")
 
     for key, const in pairs:
         want = f"V7.{const}"

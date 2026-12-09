@@ -97,7 +97,7 @@ def main() -> int:
     rows.append(["口径", "", f"档案 {V7.RULE_PROFILE}｜涨停≥{V7.MIN_LIMIT_UP}｜板块5日≥{V7.MIN_SEC_RET5:g}%｜"
                         f"成交额≥{V7.MIN_AMT/1e8:g}亿｜涨幅>{V7.PCT_B:g}%｜情绪≥{V7.SENT_BUY_MIN}", "", ""])
     rows.append(["说明", "", f"基准日 {date}：{_mode}；生效日 {_eff}（自该日收盘信号起为实盘口径）", "", ""])
-    rows.append(["说明", "", "「本层剔除」含后续才会被板块/ST/市场过滤的股票（如 920/ST 可能在 MA7 层先被剔除）；最终存活以汇总行为准", "", ""])
+    rows.append(["说明", "", "「本层剔除」为当前层被剔除；上市<60交易日/ST/科创/创业/北交已先在股票池层统一过滤；最终存活以汇总行为准", "", ""])
     url = "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/values"
     api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:V200",
                                         "values": [[""] * 22 for _ in range(200)]}})
