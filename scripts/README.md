@@ -78,13 +78,13 @@
 | `check_freshness.py` | 选股数据新鲜度检查（带重试）。供 20:00 主选股在出错时兜底。 | <b>强制</b>：每日流水线：出报告前的数据新鲜度门（纪律 13）<br><sub>scripts/build_expert_advice_r5_report.py、scripts/build_expert_advice_r6_report.py</sub> | — |  |
 | `daily_guard.py` | 每日任务心跳与失败告警（P1-E，2026-10-01）。 | <b>强制</b>：每日流水线：每日心跳 + 失败告警；另有**独立看门狗**自动化<br><sub>scripts/build_expert_advice_r4_report.py、scripts/build_expert_advice_r5_report.py</sub> | data/live | ✓ |
 | `daily_panorama.py` | 一键流水线：项目选股 → Tushare 个股研究 → 最终买卖结论。 | <b>强制</b>：每日流水线：**自动化唯一入口**（2026-11-05 起 08:05）：engine.pick 选股 → Tushare 27 接口取数 → 四硬条件结论 → 交付 `reports/panorama-<date>.html`<br><sub>scripts/gen_scripts_index.py、scripts/preopen_guard.py</sub> | reports/panorama-{ctx[/ | ✓ |
-| `exit_v7.py` | v7 持仓卖点判定（实盘执行端）。 | auto、code、doc<br><sub>f04bbcbd</sub> | data/v7_membership/fine/、data/v7_membership/proxies/ | ✓ |
+| `exit_v7.py` | v7 持仓卖点判定（实盘执行端）。 | auto、code、doc<br><sub>78d8066b、f04bbcbd</sub> | data/v7_membership/fine/、data/v7_membership/proxies/ | ✓ |
 | `gen_scripts_index.py` | P2-3 `scripts/` 活性清单生成器（2026-10-04）。 | auto、code、doc<br><sub>f04bbcbd</sub> | — | ✓ |
 | `low_absorb.py` | 板块「初期低吸」候选人 —— 买还没涨停的，而不是追已经涨停的。 | live、code、doc<br><sub>engine/theme_pick.py</sub> | data/levels | ✓ |
 | `merge_news.py` | 消息面归一化 / 去重 / 追加落盘工具。 | live、code<br><sub>quant/news/pipeline.py</sub> | — |  |
 | `pick_v7.py` | v7 选股核心（自上而下：大盘 → 行业/概念 → 个股）。通常由 `quant_v7.py run` 调用。 | live、code、doc<br><sub>config/v7.py</sub> | data/alt/ | ✓ |
 | `pit_theme_tags.py` | 回补历史「每日活跃题材 → 成分股」PIT 面板（kpl_list.theme，按月切分）。 | live、code<br><sub>quant/theme_pit.py</sub> | — | ✓ |
-| `quant_v7.py` | v7 自上而下选股 · 每日运营入口（唯一）。 | auto、live、code、doc<br><sub>f04bbcbd、config/v7.py</sub> | — | ✓ |
+| `quant_v7.py` | v7 自上而下选股 · 每日运营入口（唯一）。 | auto、live、code、doc<br><sub>78d8066b、f04bbcbd、config/v7.py</sub> | — | ✓ |
 | `selftest.py` | 回归自检 —— 全项目单元级 + 行为级断言，不联网。 | auto、live、code、doc<br><sub>f04bbcbd、datahub/freeze.py</sub> | data/backtest、data/levels、data/live、data/news/backfill/ | ✓ |
 | `settle_playbook.py` | 实盘结算闭环（P1-D，2026-10-01）—— 把「建议」变成「可检验的记录」。 | <b>强制</b>：每日流水线：实盘结算闭环（每日推进 pending→closed）<br><sub>scripts/build_expert_advice_r5_report.py、scripts/build_sample_report.py</sub> | — | ✓ |
 | `smoke.py` | 端到端冒烟测试（P1-F，2026-10-01）—— 补上「单元级自检」抓不到的跨模块缺陷。 | <b>强制</b>：每日流水线：端到端冒烟（自动化记录：`smoke 33/33`）<br><sub>scripts/build_audit_report.py、scripts/build_audit_round3_report.py</sub> | — | ✓ |
