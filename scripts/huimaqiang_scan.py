@@ -184,7 +184,8 @@ def _load_minute(code: str):
         return None
     try:
         df = pd.read_parquet(p, columns=["trade_time", "close", "low", "amount"])
-    except Exception:  # noqa: BLE001
+    except (OSError, ValueError):
+        # 损坏/空文件：按无分钟数据处理。
         return None
     dt = pd.to_datetime(df["trade_time"])
     return df, dt.dt.strftime("%Y%m%d"), dt.dt.strftime("%H:%M")
@@ -214,16 +215,27 @@ def snapshot_replay(D: Data, code: str, date: str) -> dict | None:
     return snapshot_from(got[0], got[1], got[2], date)
 
 
-def snapshot_live(codes: list[str]) -> tuple[dict[str, dict], dict]:
+def snapshot_live(codes: list[str]) -> tuple[dict[str, dict], dict, int]:
     """用 datahub.realtime 取当日 14:50 快照。
 
     ★ 数据源：腾讯行情 qt.gtimg.cn（免鉴权）。此处**显式声明**，不是静默调用。
     ★ amount_wan（万元）×10 = 千元，与日线口径一致（realtime.build_bar 已做换算）。
+
+    返回 (快照, 状态, 退出码)：
+      · 非交易日        → 0（**合法跳过**，不算故障，避免节假日刷假告警）
+      · 交易但非盘中时段 → 0（合法跳过；定时任务设 14:48，正常不会落到这里）
+      · 盘中却拿不到行情 → 1（**真故障**，必须暴露）
     """
     from datahub import realtime
+    today = realtime.today_str()
+    if not realtime.is_trading_day(_base_pro(), today):
+        return {}, {"skip": "non_trading", "date": today}, 0
+    moment = realtime.market_moment()
+    if moment not in realtime.OVERLAY_MOMENTS:
+        return {}, {"skip": moment, "date": today}, 0
     ok = realtime.enable(codes=codes)
     if not ok:
-        raise SystemExit("[fatal] 实时叠加层未启用（非交易日/非盘中/行情为空）")
+        return {}, {"skip": "enable_failed", "date": today}, 1
     st = realtime.state()
     out: dict[str, dict] = {}
     for c in codes:
@@ -235,7 +247,15 @@ def snapshot_live(codes: list[str]) -> tuple[dict[str, dict], dict]:
                   "n_bars": -1, "px_time": st.quote_ts or ""}
     meta = realtime.info()
     realtime.disable()
-    return out, meta
+    if not out:
+        return {}, {"skip": "empty_quotes", **meta}, 1
+    return out, meta, 0
+
+
+def _base_pro():
+    """取裸 pro（避免叠加层递归）。仅用于交易日历判断。"""
+    from datahub import realtime
+    return realtime._base_pro()
 
 
 # ---------------------------------------------------------------- 判定
@@ -364,10 +384,7 @@ def replay_range(D: Data, lo: str, hi: str) -> tuple[list[dict], dict]:
 
 def main() -> int:
     """入口：live 扫描今天 / replay 回放某日或某区间。"""
-    try:
-        sys.stdout.reconfigure(encoding="utf-8")
-    except Exception:  # noqa: BLE001
-        pass
+    sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description="H01 尾盘回马枪 14:50 扫描器")
     ap.add_argument("--mode", choices=("live", "replay"), default="live")
     ap.add_argument("--date", default=None, help="replay 单日 YYYYMMDD")
@@ -422,7 +439,29 @@ def main() -> int:
             return 0
         codes = sorted({c for c, _, _ in cand})
         print(f"[hmq] 候选池 {len(cand)} 条 / {len(codes)} 只（取实时快照）", file=sys.stderr)
-        snaps, meta = snapshot_live(codes)
+        for code, bd, k in cand:
+            print(f"    候选 {code} 首板{bd} D+{k}", file=sys.stderr)
+        snaps, meta, rc = snapshot_live(codes)
+        # ★ 关键区分：**没取到数据 ≠ 没信号**。
+        #   盘前/非交易日时 snaps 为空但 rc=0，若继续往下走会输出「信号 0 只」，
+        #   被误读成「今天没机会」——这正是本策略最危险的误导形态。
+        if rc != 0 or not snaps:
+            skip = (meta or {}).get("skip", "empty_quotes")
+            if rc != 0:
+                note = f"实时行情不可用({skip})，需人工核查"
+            elif skip == "non_trading":
+                note = "非交易日，合法跳过"
+            else:
+                note = f"非盘中时段({skip})，合法跳过；本任务应在 14:48 运行"
+            print(f"[hmq] {note}", file=sys.stderr)
+            payload = {"mode": "live", "date": today, "strategy": H.STRATEGY_ID,
+                       "signals": [], "skipped": skip, "note": note,
+                       "candidate_pool": len(cand), "source": fr}
+            out = Path(a.out) if a.out else ROOT / f"reports/hmq_live_{today}.json"
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+            print(f"[hmq] 产物 → {out}", file=sys.stderr)
+            return rc
         hits, drops = [], []
         for code, bd, k in cand:
             ok, why, base = first_board_ok(D, code, bd)
