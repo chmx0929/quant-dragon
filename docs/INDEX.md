@@ -24,6 +24,7 @@
 | [FACTOR_HOT_LADDER_20261209.md](FACTOR_HOT_LADDER_20261209.md) | 用连板梯队/断板反包的热门板块与概念替代现行门（全部转负，不采用） |
 | [FACTOR_DOMINANT_2BOARD_20261209.md](FACTOR_DOMINANT_2BOARD_20261209.md) | 用 2 连板股票出现最多的板块/概念作主线门（概念负、行业弱，不采用） |
 | [FACTOR_DRAGON_TIGER_20261209.md](FACTOR_DRAGON_TIGER_20261209.md) | 龙虎榜主题/股票池选股，并按涨幅/跌幅上榜原因拆分（均不及现行 P01，不采用） |
+| [QL_DISTILL_V1.md](QL_DISTILL_V1.md) | 擒龙先生 260条视频/252条字幕经验蒸馏、标题市场状态指数初筛与 QL-DISTILL-v1 观察版（不进入生产） |
 | [UP_DISTILL_V1.md](UP_DISTILL_V1.md) | UP主「陈小群o」112条视频经验蒸馏、可编码规则初筛与 UP-DISTILL-v1 观察版（不进入生产） |
 | [FACTOR_SEAL_TIME_20261209.md](FACTOR_SEAL_TIME_20261209.md) | 涨停封板时间/强度过滤与强封延后卖出评估（全路径均不采用） |
 | [STRATEGY_LIBRARY.md](STRATEGY_LIBRARY.md) | 实验策略清单（脚本生成；飞书「策略实验清单」同源，✅=现行应用） |

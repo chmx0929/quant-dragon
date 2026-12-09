@@ -216,6 +216,7 @@ python scripts/gen_scripts_index.py --check    # 脚本清单一致
 | [RESEARCH_GOVERNANCE](docs/RESEARCH_GOVERNANCE.md) | 研究治理：2027 封存验证集、实验预算、预注册与 R1~R4 |
 | [EXPERT_REVIEW_20261209](docs/EXPERT_REVIEW_20261209.md) | 12-09 专家审查：收益结构、P0 建议与执行风险 |
 | [DECISION_MVMIN_20261209](docs/DECISION_MVMIN_20261209.md) | 市值下限 ≥50 亿决策记录：实测否决 |
+| [QL_DISTILL_V1](docs/QL_DISTILL_V1.md) | 擒龙先生 260 条视频/252 条字幕经验蒸馏、标题市场状态指数初筛与 QL-DISTILL-v1 观察版（不进入生产） |
 | [UP_DISTILL_V1](docs/UP_DISTILL_V1.md) | UP 主「陈小群o」112 条视频经验蒸馏、可编码规则初筛与 UP-DISTILL-v1 观察版（不进入生产） |
 | [FACTOR_SEAL_TIME_20261209](docs/FACTOR_SEAL_TIME_20261209.md) | 涨停封板时间/强度过滤与强封延后卖出评估（全路径均不采用） |
 | [V7_PARAMETER_FRONTIER](docs/V7_PARAMETER_FRONTIER_20261206.md) | 66,825 组参数前沿：训练/全期冠军、跨年检验 |
