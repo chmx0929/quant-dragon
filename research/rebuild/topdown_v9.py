@@ -203,6 +203,10 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
                     help="研究用：1=关闭板块站上MA7的买入拦截（默认0）")
     ap.add_argument("--sector-updown-off", type=int, default=0,
                     help="研究用：1=关闭板块20日上涨/下跌量能拦截（默认0）")
+    ap.add_argument("--hot-sectors-file", default="",
+                    help="研究用：热门行业文件（pickle，{day:{sectors:[...]}}）")
+    ap.add_argument("--hot-concepts-file", default="",
+                    help="研究用：热门概念文件（pickle，{day:{concepts:[...]}}）")
     ap.add_argument("--st-pit", type=int, default=1,
                     help="1=按信号日 PIT 名称排除 ST/退（默认，与实盘同规则）；0=关闭（仅做对照用）")
     ap.add_argument("--exclude-kcb", type=int, default=1, help="=1 排除科创板 688/689")
@@ -578,6 +582,15 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
         print(f"[ladder] 读取失败（{type(_e).__name__}）⇒ 梯队门不生效", file=sys.stderr)
         ladder_day = {}
 
+    # 研究用：热门板块/概念（连板梯队/断板反包）
+    _hot_sectors = {}
+    _hot_concepts = {}
+    if a.hot_sectors_file:
+        _blob = pickle.loads(Path(a.hot_sectors_file).read_bytes())
+        _hot_sectors = {d: set(v.get("sectors") or []) for d, v in (_blob.get("hot") or {}).items()}
+    if a.hot_concepts_file:
+        _blob = pickle.loads(Path(a.hot_concepts_file).read_bytes())
+        _hot_concepts = {d: set(v.get("concepts") or []) for d, v in (_blob.get("hot") or {}).items()}
     # 概念层：同花顺概念指数（60 个）+ 成员表
     if a.concept_src == "narrow":
         ths_mem = pickle.loads((ROOT / "data" / "backtest" / "cache" / "ths_narrow_739.pkl").read_bytes())
@@ -1632,6 +1645,10 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
                 if a.entry_ma28 and not (np.isfinite(ma28[i, j]) and C[i, j] > ma28[i, j]):
                     continue
                 _cls = code_concepts.get(c, [])
+                if _hot_sectors and s not in _hot_sectors.get(d, set()):
+                    continue
+                if _hot_concepts and not (set(_cls) & _hot_concepts.get(d, set())):
+                    continue
                 _bull_n = sum(1 for nm in _cls if concept_bull[nm][i])
                 # 共振：所属概念中 5 日上涨的个数 + 最强概念 5 日涨幅
                 _strong_cs = [nm for nm in _cls
