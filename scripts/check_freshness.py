@@ -2,11 +2,13 @@
 # -*- coding: utf-8 -*-
 """选股数据新鲜度检查（带重试）。供 20:00 主选股在出错时兜底。
 
-★ 2026-12-05 扩到 **12 类**（原仅 4 类）。事故驱动：12-04 炸板池未更新却被判「就绪」，
+★ 2026-12-09 扩到 **18 类**：原 12 类 + 分钟/公告/龙虎榜机构/股东户数/筹码/两融。
+★ 2026-12-05 扩到 12 类。事故驱动：12-04 炸板池未更新却被判「就绪」，
   情绪分把缺失的炸板当 0 ⇒ 封板率虚高 ⇒ 情绪分 19→31。炸板池现在必须一起校验。
 
 检查项与容差（相对「应达到的最新交易日」）：
   日线 / 行业ETF / 概念 / 市值 / 涨停池 / 炸板池 / 跌停池 / 复权因子  → 必须 = 目标日
+  分钟            → 主数据；允许落后 1 天（WARN），超过 1 天按分钟未发布处理（不阻断主信号）
   竞价            → 允许 = 目标日（盘后）；若目标日竞价尚未发布，落后 1 天仅 WARN
   龙虎榜 / 资金流 → 允许落后 1 天（交易所/接口 T+1 发布）
   THS 指数日线    → 允许落后 1 天（同花顺更新较晚）
@@ -29,6 +31,8 @@ SPEC = {
     "日线": 0, "行业ETF": 0, "概念": 0, "市值": 0,
     "涨停池": 0, "炸板池": 0, "跌停池": 0, "复权因子": 0,
     "竞价": 1, "龙虎榜": 1, "资金流": 1, "THS指数": 1,
+    # 2026-12-09：分钟/研究辅助数据纳入检查；分钟是 P01 尾盘过滤的主数据。
+    "分钟": 1, "公告": 1, "龙虎榜机构": 1, "股东户数": 5, "筹码": 1, "两融": 1,
 }
 
 
@@ -82,6 +86,32 @@ def latest() -> dict:
         out["THS指数"] = max(max(v) for v in idx.values() if v)
     except Exception as exc:  # noqa: BLE001
         out["THS指数"] = f"读取失败({type(exc).__name__})"
+    # 分钟：全市场 progress 的最大 done_end（每日 20:00 由 refresh_minutes_daily 补齐）
+    try:
+        _ends = []
+        for f in (ROOT / "data" / "minute").glob("backfill_progress_all_*.json"):
+            import json as _json
+            d = _json.loads(f.read_text(encoding="utf-8"))
+            _ends.extend(str(v.get("done_end") or "") for v in d.values())
+        out["分钟"] = max(x for x in _ends if x) if any(_ends) else "无"
+    except Exception as exc:  # noqa: BLE001
+        out["分钟"] = f"读取失败({type(exc).__name__})"
+    # 研究/辅助数据：取各文件最新日期
+    def _latest_any(pattern: str) -> str:
+        vals = []
+        for f in (ROOT / "data" / "alt").glob(pattern):
+            try:
+                d = pickle.loads(f.read_bytes())
+                if isinstance(d, dict) and d:
+                    vals.append(max(str(k) for k in d))
+            except Exception:
+                continue
+        return max(vals) if vals else "无"
+    out["公告"] = _latest_any("anns_*.pkl")
+    out["龙虎榜机构"] = _latest_any("top_inst_*.pkl")
+    out["股东户数"] = _latest_any("holdernumber_*.pkl")
+    out["筹码"] = _latest_any("cyq_*.pkl")
+    out["两融"] = _latest_any("margin_*.pkl")
     return out
 
 
