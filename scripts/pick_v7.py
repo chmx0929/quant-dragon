@@ -971,7 +971,12 @@ def main() -> int:
                     except OSError as exc:
                         print(f"[尾盘] 缓存写入失败，采用本次已取得的行情：{exc}", file=sys.stderr)
             if _v is None or not np.isfinite(_v):
-                _kept.append(_c)   # 无缓存不拦，避免误杀
+                # ★ 2026-12-09 修复：尾盘30分钟是 P01 的买点输入，不能「缺数据就放行」。
+                #   原实现 fail-open 会让候选在分钟/VIP 不可用时**静默通过**过滤器，
+                #   与回测「有 tail30 值才过滤」的语义不一致；现改为 fail-closed：剔除并记录。
+                print(f"[尾盘] {target} {_c['code']} 无分钟数据 ⇒ 剔除（fail-closed）", file=sys.stderr)
+                if FN is not None:
+                    _fn("S26", _c["code"])
                 continue
             if _v > a.tail30_max:
                 if FN is not None:
