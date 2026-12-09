@@ -1,6 +1,6 @@
 # 数据资产清单（自动生成）
 
-> 生成时间 2026-12-09 14:41；共 **20** 项，总量 **32.23 GB**。
+> 生成时间 2026-12-09 16:44；共 **20** 项，总量 **27.68 GB**。
 > 由 scripts/gen_data_manifest.py 生成；明细 JSON：data/MANIFEST.json。
 
 | 数据 | 路径 | 条数/天数 | 首日 | 末日 | 体积 | 最后修改 | 备注 |
@@ -22,8 +22,8 @@
 | THS 指数成分 | data/ths/member_all.pkl | 2383 | 700051.TI | 991001.TI | 2.0 MB | 2026-12-04 17:15 |  |
 | 概念成员（旧口径） | data/ths/ths_member.pkl | 2367 | 700001.TI | 991001.TI | 3.2 MB | 2026-12-04 00:11 |  |
 | 情绪分序列 | data/sentiment/series.pkl | 1194 | 20220104 | 20261208 | 0.0 MB | 2026-12-08 21:06 |  |
-| 尾盘30分钟缓存 | data/minute/tail30_cache.pkl | 348 | 20220228_000557.SZ | 20261203_603901.SH | 0.0 MB | 2026-12-05 14:35 |  |
+| 尾盘30分钟缓存 | data/minute/tail30_cache.pkl | 348 | 20220228_000557.SZ | 20261203_603901.SH | 0.0 MB | 2026-12-09 16:43 |  |
 | 空仓替代 ETF 日线 | data/etf/cash_alt.pkl | 13 | 159509.SZ | 518880.SH | 0.5 MB | 2026-12-05 23:55 | 513300/159509/513100/511010/511880 |
-| 分钟数据（逐股票） | data/minute/by_stock/ | 5778 |  |  | 29.96 GB |  | 原始价，配 adj_factor 复权；读取用 datahub/minute_io.py |
+| 分钟数据（逐股票） | data/minute/by_stock/ | 5778 |  |  | 25.41 GB |  | 原始价，配 adj_factor 复权；读取用 datahub/minute_io.py |
 
 > 仅为量化研究参考，不构成投资建议。

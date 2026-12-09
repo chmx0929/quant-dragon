@@ -97,9 +97,10 @@ def main() -> int:
         fp = OUT / f"{code.replace('.', '_')}.parquet"
         # ★ 2026-12-04 修：原判定只看文件体积（>2.5MB），而退市/长期停牌股即使拉满全区间也只有 0.3~2MB
         #   ⇒ 永远被重复拉取（每只 36 次 API），分批驱动下会原地打转（进度不增、白烧调用）。
-        #   改为「进度表 done_end 已到 end 即跳过」；体积兜底保留。
-        if (prog.get(code) or {}).get("done_end") == end or (
-                fp.exists() and fp.stat().st_size > 2_500_000):
+        #   改为「进度表 done_end 已到 end 即跳过」；文件体积不再作为跳过条件
+        #   （旧文件多数 >2.5MB，若保留体积兜底会永远跳过、无法补新日期）。
+        _done = (prog.get(code) or {}).get("done_end")
+        if _done and _done >= end:
             skip += 1
             continue
         try:
@@ -127,9 +128,24 @@ def main() -> int:
                     datetime.strptime(seg_end, "%Y%m%d").timestamp() + 86400)).strftime("%Y%m%d")
                 time.sleep(0.05)
             if frames:
-                allf = pd.concat(frames).drop_duplicates(subset=["trade_time"])
+                newf = pd.concat(frames).drop_duplicates(subset=["trade_time"])
+                # ★ 2026-12-09 修复：原实现只写本次拉取段，会覆盖掉该股票 2022–2026 全历史
+                #   （docstring 写「增量追加」但代码没有读旧 parquet）。必须先读旧文件再合并。
+                # 旧 parquet 的 trade_time 是字符串，Tushare 新返回可能是 Timestamp；统一成
+                # "YYYY-MM-DD HH:MM:SS" 字符串再排序，避免 str/Timestamp 混排报错。
+                newf["trade_time"] = pd.to_datetime(newf["trade_time"]).dt.strftime("%Y-%m-%d %H:%M:%S")
+                if fp.exists():
+                    oldf = pd.read_parquet(fp)
+                    oldf["trade_time"] = pd.to_datetime(oldf["trade_time"]).dt.strftime("%Y-%m-%d %H:%M:%S")
+                    allf = pd.concat([oldf, newf], ignore_index=True)
+                    allf = allf.drop_duplicates(subset=["trade_time"]).sort_values("trade_time")
+                else:
+                    allf = newf.sort_values("trade_time")
                 allf.to_parquet(fp, index=False)
-                prog[code] = {"done_end": end, "rows": int(len(allf))}
+                # ★ 2026-12-09 修复：不能用请求的 end 标记完成。Tushare 分钟数据在收盘后
+                #   可能尚未发布当日；按实际最大 trade_time 记 done_end，未到 end 时下次会重试。
+                _actual_end = str(allf["trade_time"].max())[:10].replace("-", "")
+                prog[code] = {"done_end": _actual_end, "rows": int(len(allf))}
                 ok += 1
             else:
                 fail += 1
