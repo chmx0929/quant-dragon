@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **314** 个脚本 —— A 线上活跃 **22** / B 工具活跃 **150** / C 疑似孤儿 **142**。
+**统计**：共 **315** 个脚本 —— A 线上活跃 **22** / B 工具活跃 **150** / C 疑似孤儿 **143**。
 
 ## 已知局限（必须如实写）
 
@@ -250,7 +250,7 @@
 | `weekly_review.py` | 每周复盘：把“感觉”换成可核对的近 20 笔成绩单。 | code<br><sub>scripts/v7_review.py、tests/test_weekly_review.py</sub> | — |  |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（142 个）
+## C 档 · 疑似孤儿（143 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -315,6 +315,7 @@
 | `fetch_ths_all.py` | 全量拉取 THS 指数（四类：N概念/I行业/S特色/TH主题）的日线与成分。 | —<br><sub>—</sub> | — |  |
 | `gap_param_validation.py` | 补齐：D7 后尚未验证的参数（买点阈值 / 过滤 / 执行）在当前基准 77/+860.63% 上跑单因素 A/B。 | —<br><sub>—</sub> | — |  |
 | `gen_data_manifest.py` | 生成本地数据资产清单：data/MANIFEST.json + docs/DATA_MANIFEST.md。 | —<br><sub>—</sub> | data/minute/by_stock/ |  |
+| `gen_strategy_library_doc.py` | 从 docs/STRATEGY_LIBRARY.json 生成 docs/STRATEGY_LIBRARY.md。 | —<br><sub>—</sub> | — |  |
 | `grid_ma_vol2.py` | 补齐 MA(3~10)×VOL(1.0/1.5) 缺失组合（此前误用 MA7 结果填充），再出完整网格。 | —<br><sub>—</sub> | — |  |
 | `grid_ma_vol_full.py` | MA3~10 × VOL 1.0~1.6 完整二维网格：补齐缺失格（28 个），复用已有结果。 | —<br><sub>—</sub> | — |  |
 | `health_equity_ridge.py` | 「每日 1 只 + 次日开盘买 + T+3 收盘卖」净值序列（持仓槽位 + 现金账户）。 | —<br><sub>—</sub> | — |  |

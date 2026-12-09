@@ -208,6 +208,7 @@ python scripts/gen_scripts_index.py --check    # 脚本清单一致
 | [V7_STRATEGY](docs/V7_STRATEGY.md) | 策略规则、参数证据、已否决方向、已知局限 |
 | [V7_PLAYBOOK](docs/V7_PLAYBOOK.md) | 实盘操作手册（买/卖/异常处理） |
 | [BACKTEST_DETAIL](docs/BACKTEST_DETAIL.md) | 研究口径 156 笔逐笔明细（脚本生成，含事后名单假设） |
+| [STRATEGY_LIBRARY](docs/STRATEGY_LIBRARY.md) | 实验策略清单（脚本生成；✅=现行应用，飞书同源） |
 | [V7_PARAMETER_FRONTIER](docs/V7_PARAMETER_FRONTIER_20261206.md) | 66,825 组参数前沿：训练/全期冠军、跨年检验 |
 | [V7_SECTOR_COMPARISON](docs/V7_SECTOR_COMPARISON_20261206.md) | 行业分类/ETF 代理六组对照（历史 131 笔口径） |
 | [LESSONS](docs/LESSONS_20261206.md) | 优化经验与踩坑清单（39 条，优先读） |

@@ -3,6 +3,7 @@
 """飞书「策略实验清单」页签：列出已测试的买卖点/参数/风控策略，标出当前应用（✅）。
 
 数据源：docs/STRATEGY_LIBRARY.json（唯一事实源，便于审阅/版本化）。
+对应仓库文档：docs/STRATEGY_LIBRARY.md（由 scripts/gen_strategy_library_doc.py 生成）。
 口径：
   · ✅ = 现行 P01（p01_net）实际生效的规则/组件；
   · — = 已测试但未采用或已回退；

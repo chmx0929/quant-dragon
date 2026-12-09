@@ -2,10 +2,10 @@
 
 > 本地从 2026-12-08 收盘信号起采用 **`p01_net`（扩展网格全期收益冠军 P01）**；`train_net`（训练期冠军）仅作历史对照。参数与账本见 [STATUS.md](STATUS.md)。历史文档在 `../archive/legacy_20261206/`，不可引用其中数字。
 
+> 说明：研究/审计文档中的 `../reports/...` 链接是**本地运行产物**（`reports/` 不入库），clone 后不存在；这些链接只表示“结果可在本地复算”，不是可点击的仓库文件。现行口径以 [STATUS.md](STATUS.md) 为准。
+
 | 文档 | 内容 |
 |---|---|
-
-> 说明：研究/审计文档中的 `../reports/...` 链接是**本地运行产物**（`reports/` 不入库），clone 后不存在；这些链接只表示“结果可在本地复算”，不是可点击的仓库文件。现行口径以 [STATUS.md](STATUS.md) 为准。
 | [../README.md](../README.md) | 唯一对外说明：数据口径、四层买卖点表、基准、参数验证、已知局限 |
 | [STATUS.md](STATUS.md) | 当前状态速查（基准/方案/数据/调度/风险） |
 | [AUDIT_FULL_20261208.md](AUDIT_FULL_20261208.md) | P01 上线后全项目扫描审计（代码修复保留；文中「7 个定时任务/盘中巡检」已复核更正为实际 2 个，见页首） |
@@ -18,6 +18,7 @@
 | [FACTOR_HOT_LADDER_20261209.md](FACTOR_HOT_LADDER_20261209.md) | 用连板梯队/断板反包的热门板块与概念替代现行门（全部转负，不采用） |
 | [FACTOR_DOMINANT_2BOARD_20261209.md](FACTOR_DOMINANT_2BOARD_20261209.md) | 用 2 连板股票出现最多的板块/概念作主线门（概念负、行业弱，不采用） |
 | [FACTOR_DRAGON_TIGER_20261209.md](FACTOR_DRAGON_TIGER_20261209.md) | 龙虎榜主题/股票池选股，并按涨幅/跌幅上榜原因拆分（均不及现行 P01，不采用） |
+| [STRATEGY_LIBRARY.md](STRATEGY_LIBRARY.md) | 实验策略清单（脚本生成；飞书「策略实验清单」同源，✅=现行应用） |
 | [FACTORIAL_BUY_SELL_20261207.md](FACTORIAL_BUY_SELL_20261207.md) | 买点与卖点联合网格、49,746,960,000 个参数组合及样本选择方法 |
 | [FACTORIAL_PROJECT_REVIEW_20261207.md](FACTORIAL_PROJECT_REVIEW_20261207.md) | 现有买卖点研究与代码路径的总览审查 |
 | [V7_PIT_MEMBERSHIP_20261207.md](V7_PIT_MEMBERSHIP_20261207.md) | 细行业/行业ETF代理/概念成员的历史 PIT 证据 |
