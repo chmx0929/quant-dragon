@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **320** 个脚本 —— A 线上活跃 **23** / B 工具活跃 **160** / C 疑似孤儿 **137**。
+**统计**：共 **321** 个脚本 —— A 线上活跃 **24** / B 工具活跃 **160** / C 疑似孤儿 **137**。
 
 ## 已知局限（必须如实写）
 
@@ -64,7 +64,7 @@
 
 ---
 
-## A 档 · 线上活跃（23 个）
+## A 档 · 线上活跃（24 个）
 
 每日流水线明列 / 执行记录提及 / 选股链路代码引用 —— **删了线上会坏**
 
@@ -93,6 +93,7 @@
 | `v7_nav.py` | 按日 mark-to-market 计算 v7 的净值曲线与**真实净值回撤**（区别于逐笔已实现回撤）。 | live、code、doc<br><sub>engine/v7_feishu_rows.py</sub> | — | ✓ |
 | `v7_shadow_account.py` | 收盘后更新两组隔离的前向模拟账户。委托只读取当时已经冻结的收盘信号。 | auto、code<br><sub>f04bbcbd</sub> | — |  |
 | `v7_shadow_daily.py` | Archive the two closing signals and update their isolated forward paper accounts. | auto、code、doc<br><sub>f04bbcbd</sub> | — |  |
+| `weibo_kol_snapshot.py` | 每个交易日盘前：抓取靠谱微博博主的近期推荐，写飞书「博主荐股追踪」。 | live、code<br><sub>config/v7.py</sub> | — |  |
 
 ## B 档 · 工具活跃（160 个）
 

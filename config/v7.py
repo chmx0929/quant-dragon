@@ -1031,7 +1031,7 @@ SCHEDULE_TELEMETRY_NOTE = (
     "本机 logs/quant_v7.jsonl 只记录**在项目目录下执行**的 run；"
     "若任务在外部 harness 运行且产出不回写本目录，留痕停更属正常，须到 harness 侧核对。"
 )
-# 2026-12-10 复核：内容 **3 个**（09:00 晨间、20:00 主选股、14:46 H01 纸面扫描）。
+# 2026-12-10 复核：内容 **4 个**（09:00 晨间、20:00 主选股、14:46 H01、08:45 微博博主快照）。
 # H01 只推信号/表格，不自动下单，独立于 P01。
 # 注意：本清单只说明「应该跑什么」，不校验平台任务是否真的存在。
 SCHEDULE: tuple[dict, ...] = (
@@ -1044,5 +1044,9 @@ SCHEDULE: tuple[dict, ...] = (
     {"time": "工作日 14:46", "task": "H01 尾盘回马枪纸面信号扫描（只推信号/表格，不自动下单）",
      "cmd": "scripts/huimaqiang_scan.py --mode live",
      "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=14;BYMINUTE=46",
+     "paper_only": True},
+    {"time": "工作日 08:45", "task": "微博靠谱博主荐股快照（写飞书追踪表，不自动下单）",
+     "cmd": "scripts/weibo_kol_snapshot.py",
+     "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=8;BYMINUTE=45",
      "paper_only": True},
 )

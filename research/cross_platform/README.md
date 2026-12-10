@@ -18,3 +18,5 @@
 - 语料扩容不改变首轮结论：弱转强无稳定超额，回马枪仅纸面，暂无 P01 增量；
 - 详见 `docs/CROSS_PLATFORM_RADAR_V1.md`；
 - 状态：研究；P01 未改。
+
+- `../../scripts/weibo_kol_snapshot.py`：每交易日盘前写飞书「博主荐股追踪」。

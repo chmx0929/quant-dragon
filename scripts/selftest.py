@@ -6413,9 +6413,9 @@ def _v7_param_source_checks() -> None:
     #   时间口径（08:05/08:25）与 STATUS/PLAYBOOK（20:00/09:00）互相矛盾，
     #   且硬编码的 automation ID 在平台上早已不存在，脚本照常打印 ⇒ 用户以为在跑，其实停了一周。
     _sched = getattr(V7, "SCHEDULE", ())
-    chk("★v7调度 SCHEDULE 与调度器实际一致（20:00 主链路 + 09:00 晨间 + 14:46 H01纸面）",
-        isinstance(_sched, tuple) and len(_sched) == 3
-        and {r["time"] for r in _sched} == {"工作日 20:00", "工作日 09:00", "工作日 14:46"}
+    chk("★v7调度 SCHEDULE 与调度器实际一致（20:00/09:00/14:46/08:45）",
+        isinstance(_sched, tuple) and len(_sched) == 4
+        and {r["time"] for r in _sched} == {"工作日 20:00", "工作日 09:00", "工作日 14:46", "工作日 08:45"}
         and all({"time", "task", "cmd", "rrule"} <= set(r) for r in _sched),
         f"条数 {len(_sched) if isinstance(_sched, tuple) else type(_sched)}")
     _miss_cmd = [r["cmd"] for r in _sched
