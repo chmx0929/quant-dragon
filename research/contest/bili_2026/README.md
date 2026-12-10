@@ -37,6 +37,7 @@
 - [MINUTE_TEST_RESULT.md](MINUTE_TEST_RESULT.md)：分钟K线版
 - [METHOD_LAYERS.md](METHOD_LAYERS.md)：大盘/板块ETF/个股/仓位四层
 - [P01_OPTIMIZATION.md](P01_OPTIMIZATION.md)：P01四项候选全路径（全部不采用）
+- [SIMILAR_UP_SCAN.md](SIMILAR_UP_SCAN.md)：306作者/406视频扫描，15候选/45ASR，ETF轮动近似失败
 
 ## 结论
 

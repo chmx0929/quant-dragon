@@ -38,6 +38,7 @@
 | [../research/contest/bili_2026/MINUTE_TEST_RESULT.md](../research/contest/bili_2026/MINUTE_TEST_RESULT.md) | 分钟K线版：14:50尾盘确认；512笔/胜率14.6%/累计-100% |
 | [../research/contest/bili_2026/METHOD_LAYERS.md](../research/contest/bili_2026/METHOD_LAYERS.md) | 大盘/板块ETF/个股/仓位四层方法论与P01候选 |
 | [../research/contest/bili_2026/P01_OPTIMIZATION.md](../research/contest/bili_2026/P01_OPTIMIZATION.md) | P01优化四项全路径：全部跑输，不采用 |
+| [../research/contest/bili_2026/SIMILAR_UP_SCAN.md](../research/contest/bili_2026/SIMILAR_UP_SCAN.md) | 类似UP扫描：306作者/406视频，15候选/45ASR，ETF轮动近似失败 |
 | [UP_RADAR_V1.md](UP_RADAR_V1.md) | B站炒股UP策略雷达：299位UP初筛、25位候选、验证优先级与硬性准入 |
 | [QL_DISTILL_V1.md](QL_DISTILL_V1.md) | 擒龙先生 260条视频/252条字幕经验蒸馏、标题市场状态指数初筛与 QL-DISTILL-v1 观察版（不进入生产） |
 | [UP_DISTILL_V1.md](UP_DISTILL_V1.md) | UP主「陈小群o」112条视频经验蒸馏、可编码规则初筛与 UP-DISTILL-v1 观察版（不进入生产） |

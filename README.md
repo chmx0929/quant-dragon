@@ -244,6 +244,7 @@ python scripts/gen_scripts_index.py --check    # 脚本清单一致
 | [BILI_MINUTE](research/contest/bili_2026/MINUTE_TEST_RESULT.md) | 分钟K线尾盘确认版：512笔/胜率14.6%/累计-100% |
 | [BILI_LAYERS](research/contest/bili_2026/METHOD_LAYERS.md) | 向阳阳阳阳大盘-板块ETF-个股-仓位四层方法论 |
 | [BILI_P01_OPT](research/contest/bili_2026/P01_OPTIMIZATION.md) | 板块强度/MA7/强者恒强四项P01候选：全路径全部变差 |
+| [BILI_SIMILAR](research/contest/bili_2026/SIMILAR_UP_SCAN.md) | 类似UP扫描：306作者/406视频；15候选/45ASR；ETF轮动近似失败 |
 | [INDEX](docs/INDEX.md) | 完整文档地图（含历史文档标记） |
 | [CHANGELOG](docs/CHANGELOG.md) | 全部变更与实验流水 |
 | [DATA_MANIFEST](docs/DATA_MANIFEST.md) | 数据资产清单（脚本生成） |
