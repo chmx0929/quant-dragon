@@ -13,8 +13,32 @@ TRACK=[
  {"uid":"5229198832","name":"凡星量化","fans":3854000,"note":"n14/71.4%/+0.98净（2020样本）"},
  {"uid":"5920679670","name":"股痴-重阳","fans":5854000,"note":"n11/81.8%/+1.48净（2025样本）"},
 ]
-HDR=["快照日","推荐日","博主","粉丝","代码","名称","推荐时间","原帖摘要","跟踪状态","备注"]
+HDR=["快照日","推荐日","博主","粉丝","代码","名称","推荐时间","来源","原帖摘要","跟踪状态","备注"]
 COLS=len(HDR)
+_OCR=None
+OCR_CACHE=A/"weibo_kol"/"ocr_cache.json"
+try: OCR_MAP=json.loads(OCR_CACHE.read_text(encoding="utf-8"))
+except Exception: OCR_MAP={}
+def ocr_image(url):
+ if not url:return ""
+ if url in OCR_MAP:return OCR_MAP[url]
+ try:
+  global _OCR
+  if _OCR is None:
+   from rapidocr_onnxruntime import RapidOCR
+   _OCR=RapidOCR()
+  import requests,tempfile
+  b=requests.get(url,timeout=20).content
+  if not b:return ""
+  p=Path(tempfile.gettempdir())/"weibo_kol_ocr.jpg";p.write_bytes(b)
+  res,_=_OCR(str(p))
+  txt=" ".join(str(x[1]) for x in (res or [])).strip()
+  OCR_MAP[url]=txt
+  OCR_CACHE.parent.mkdir(parents=True,exist_ok=True)
+  OCR_CACHE.write_text(json.dumps(OCR_MAP,ensure_ascii=False),encoding="utf-8")
+  return txt
+ except Exception as e:
+  print("OCR ERR",type(e).__name__,str(e)[:80],file=sys.stderr);return ""
 def api(method,url,tok,body=None):
  data=json.dumps(body).encode() if body is not None else None
  req=urllib.request.Request(url,data=data,method=method);req.add_header("Authorization","Bearer "+tok);req.add_header("Content-Type","application/json")
@@ -61,13 +85,20 @@ for b in TRACK:
    d=dt.strftime("%Y%m%d")
    if d< (datetime.now()-timedelta(days=5)).strftime("%Y%m%d"):continue
    text=re.sub(r"<[^>]+>"," ",m.get("text") or "");text=re.sub(r"\s+"," ",text).strip()
-   if len(text)<30 or not any(x in text for x in bull):continue
-   for c6 in mentions(text):
+   pic_text=[]
+   for p in (m.get("pics") or [])[:4]:
+    u=(p.get("large") or {}).get("url") or p.get("url")
+    t=ocr_image(u)
+    if t: pic_text.append(t)
+   full=(text+" "+" ".join(pic_text)).strip()
+   if len(full)<30 or not any(x in full for x in bull):continue
+   src="图文" if pic_text else "文字"
+   for c6 in mentions(full):
     k=(b["uid"],d,c6)
     if k in seen:continue
     seen.add(k)
     if k in seen_state:continue
-    seen_state.add(k);rows.append([today,d,b["name"],b["fans"],c6,names.get(code_full[c6],""),dt.strftime("%H:%M"),text[:180],"待观察",b["note"]])
+    seen_state.add(k);rows.append([today,d,b["name"],b["fans"],c6,names.get(code_full[c6],""),dt.strftime("%H:%M"),src,full[:180],"待观察",b["note"]])
 print("rows",len(rows),flush=True)
 # feishu tab
 cfg=json.loads((R/"config/feishu_sheet.json").read_text(encoding="utf-8"));token=cfg["spreadsheet_token"];tok=tenant_token();base="https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/"+token
@@ -77,13 +108,13 @@ if tab is None:
  api("POST","https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/"+token+"/sheets_batch_update",tok,{"requests":[{"addSheet":{"properties":{"title":TAB,"index":len(sheets)}}}]})
  meta=api("GET",base+"/sheets/query",tok);sheets=(meta.get("data") or {}).get("sheets") or [];tab=next(s for s in sheets if s.get("title")==TAB)
 sid=tab["sheet_id"];url="https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/"+token+"/values"
-api("PUT",url,tok,{"valueRange":{"range":f"{sid}!A1:J1","values":[HDR]}})
-cur=api("GET",url+f"/{sid}!A1:J10000",tok);vals=((cur.get("data") or {}).get("valueRange") or {}).get("values") or []
+api("PUT",url,tok,{"valueRange":{"range":f"{sid}!A1:K1","values":[HDR]}})
+cur=api("GET",url+f"/{sid}!A1:K10000",tok);vals=((cur.get("data") or {}).get("valueRange") or {}).get("values") or []
 last=0
 for i,r in enumerate(vals,1):
  if any(x is not None and str(x).strip() for x in r):last=i
-if not rows:rows=[[today,"","","","","","无靠谱推荐","","无", "稳定博主近期无可识别推荐"]]
-start=max(last+1,2);api("PUT",url,tok,{"valueRange":{"range":f"{sid}!A{start}:J{start+len(rows)-1}","values":rows}})
+if not rows:rows=[[today,"","","","","","","无","无靠谱推荐","无","稳定博主近期无可识别推荐"]]
+start=max(last+1,2);api("PUT",url,tok,{"valueRange":{"range":f"{sid}!A{start}:K{start+len(rows)-1}","values":rows}})
 state_path.parent.mkdir(parents=True,exist_ok=True)
 state_path.write_text(json.dumps(sorted(seen_state),ensure_ascii=False),encoding="utf-8")
 print(f"{TAB}: ok {len(rows)} 行",flush=True)
