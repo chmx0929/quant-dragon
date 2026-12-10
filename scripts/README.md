@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **319** 个脚本 —— A 线上活跃 **22** / B 工具活跃 **160** / C 疑似孤儿 **137**。
+**统计**：共 **320** 个脚本 —— A 线上活跃 **22** / B 工具活跃 **161** / C 疑似孤儿 **137**。
 
 ## 已知局限（必须如实写）
 
@@ -93,7 +93,7 @@
 | `v7_shadow_account.py` | 收盘后更新两组隔离的前向模拟账户。委托只读取当时已经冻结的收盘信号。 | auto、code<br><sub>f04bbcbd</sub> | — |  |
 | `v7_shadow_daily.py` | Archive the two closing signals and update their isolated forward paper accounts. | auto、code、doc<br><sub>f04bbcbd</sub> | — |  |
 
-## B 档 · 工具活跃（160 个）
+## B 档 · 工具活跃（161 个）
 
 被脚本互引 / 当前口径文档收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -208,6 +208,7 @@
 | `harvest_ths_labels.py` | 拉取同花顺全量标签成分（1579 个有区分度的指数），供回测 universe 使用。 | code<br><sub>scripts/backtest_portfolio.py</sub> | — |  |
 | `hot_picks.py` | 补充观察池：从「未进题材池的强势概念」里筛出**符合低吸条件**的票。 | code<br><sub>scripts/daily_panorama.py</sub> | — |  |
 | `hot_themes.py` | 概念指数强度扫描 —— 补上「题材池漏掉普涨型赛道」的盲区。 | code<br><sub>archive/legacy_20261206/research_rebuild/zhongjun_rules.py、scripts/daily_panorama.py</sub> | — |  |
+| `huimaqiang_scan.py` | H01 尾盘回马枪 —— 14:50 实时扫描器 / 历史回放验证器。 | code<br><sub>scripts/feishu_hmq_sync.py</sub> | — |  |
 | `intraday_scan_backtest.py` | 盘中扫描卖出 overlay（v2）：大盘 R1 + 个股 R2/R3 盘中判定；板块 R4~R6 仍收盘判定。 | code<br><sub>archive/legacy_20261206/scripts/intraday_10min_test.py、scripts/intraday_10min_fixed.py</sub> | data/backtest/cache/、data/minute/by_stock/ | ✓ |
 | `intraday_sell_1445.py` | 14:45 盘中卖点扫描（个股/板块规则），作为收盘确认之前的预警。 | code<br><sub>archive/legacy_20261206/scripts/feishu_sell_sync.py、tests/test_v7_exit_execution.py</sub> | — |  |
 | `live_today.py` | 盘中实盘操作建议：用实时快照评估「昨天选出的候选池」今天该怎么做。 | code、doc<br><sub>scripts/build_audit_report.py、scripts/build_expert_advice_r5_report.py</sub> | data/live | ✓ |
@@ -304,6 +305,7 @@
 | `factor_incremental.py` | 晋级前的组合层增量检验：base(13) vs base+新因子，同一套三折/撮合/持仓规则。 | —<br><sub>—</sub> | — |  |
 | `factor_pair_scan.py` | 双因子交互扫描：在**可成交域内**检验「融资余额 × 筹码」等组合是否有条件效应。 | —<br><sub>—</sub> | — |  |
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |
+| `feishu_hmq_sync.py` | 把 H01 尾盘回马枪最新扫描结果写入飞书「回马枪信号」页签（只读信号，不下单）。 | —<br><sub>—</sub> | — |  |
 | `feishu_shadow_sync.py` | 飞书「前向对照」页签：两个前向纸面账户（组名 train_net / stock_bull_7_28_56）。 | —<br><sub>—</sub> | — |  |
 | `feishu_strategy_library_sync.py` | 飞书「策略实验清单」页签：列出已测试的买卖点/参数/风控策略，标出当前应用（✅）。 | —<br><sub>—</sub> | — |  |
 | `feishu_trades_sync.py` | 飞书「逐笔明细」页签：实盘真实成交 + 回测已平仓逐笔，按买入日倒序（近的在上）。 | —<br><sub>—</sub> | — |  |
@@ -324,7 +326,6 @@
 | `grid_ma_vol_full.py` | MA3~10 × VOL 1.0~1.6 完整二维网格：补齐缺失格（28 个），复用已有结果。 | —<br><sub>—</sub> | — |  |
 | `health_equity_ridge.py` | 「每日 1 只 + 次日开盘买 + T+3 收盘卖」净值序列（持仓槽位 + 现金账户）。 | —<br><sub>—</sub> | — |  |
 | `holding_period.py` | 持有期扫描：同一批 Ridge Top1 信号，只改退出时间。 | —<br><sub>—</sub> | — |  |
-| `huimaqiang_scan.py` | H01 尾盘回马枪 —— 14:50 实时扫描器 / 历史回放验证器。 | —<br><sub>—</sub> | — |  |
 | `idle_bond_etf_test.py` | 空仓资金：国债类 ETF 对比（511010 / 511090 / 511260 / 511880 / 现金）。 | —<br><sub>—</sub> | — |  |
 | `idle_bond_risk.py` | 国债 ETF 风险细节：自身回撤区间、与策略相关性、最差单日、2022-2026 年度收益。 | —<br><sub>—</sub> | — |  |
 | `idle_cash_detail.py` | 空仓资金利用：情景细化（分年 / 溢价与摩擦敏感性 / 半仓纳指）。 | —<br><sub>—</sub> | — |  |

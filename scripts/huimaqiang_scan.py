@@ -481,6 +481,40 @@ def precheck(D: "Data", base: dict, prev_date: str) -> dict:
     }
 
 
+def evaluate_live(D: Data, cand: list[tuple[str, str, int]],
+                  snaps: dict[str, dict], pre_map: dict,
+                  today: str) -> tuple[list[dict], list[dict]]:
+    """把「候选池 + 当日 14:50 快照」判成 (信号, 剔除清单)。
+
+    ★ 单独抽出来的理由：这是**唯一只在真实盘中才会走到**的代码段 ——
+      盘前/非交易日永远走 skip 分支，所以它长期是「没被任何测试覆盖的死角」。
+      抽成纯函数后可以用伪造快照注入验证（见 `--selftest-live` 与
+      `artifacts/hmq_live_path_test.py`）。
+    """
+    hits: list[dict] = []
+    drops: list[dict] = []
+    for code, bd, k in cand:
+        ok, _, base = first_board_ok(D, code, bd)
+        if not ok:
+            continue
+        snap = snaps.get(code)
+        good, reason = judge(base, snap, k)
+        if good:
+            hits.append({**base, "k": k, "entry_date": today, "entry": snap["price"],
+                         "snap_low": snap["low"], "snap_amount_k": snap["amount_k"],
+                         "px_time": snap.get("px_time", ""),
+                         "stop_px": round(snap["price"] * (1 - H.STOP_PCT / 100), 3),
+                         "target_px": round(snap["price"] * (1 + H.TARGET_PCT / 100), 3),
+                         "precheck": pre_map.get((code, bd)),
+                         "exit_deadline_hint": f"最长持有 {H.MAX_HOLD_DAYS} 个交易日"})
+        else:
+            # ★ 快照缺失也要留痕：否则「没取到行情」会被静默吞掉，用户只看到"没信号"。
+            drops.append({"code": code, "board_date": bd, "k": k, "reason": reason,
+                          "snap_missing": snap is None,
+                          "precheck": pre_map.get((code, bd))})
+    return hits, drops
+
+
 def main() -> int:
     """入口：live 扫描今天 / replay 回放某日或某区间。"""
     sys.stdout.reconfigure(encoding="utf-8")
@@ -597,24 +631,7 @@ def main() -> int:
             out.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
             print(f"[hmq] 产物 → {out}", file=sys.stderr)
             return rc
-        hits, drops = [], []
-        for code, bd, k in cand:
-            ok, why, base = first_board_ok(D, code, bd)
-            if not ok:
-                continue
-            snap = snaps.get(code)
-            good, reason = judge(base, snap, k)
-            if good:
-                hits.append({**base, "k": k, "entry_date": today, "entry": snap["price"],
-                             "snap_low": snap["low"], "snap_amount_k": snap["amount_k"],
-                             "px_time": snap.get("px_time", ""),
-                             "stop_px": round(snap["price"] * (1 - H.STOP_PCT / 100), 3),
-                             "target_px": round(snap["price"] * (1 + H.TARGET_PCT / 100), 3),
-                             "precheck": pre_map.get((code, bd)),
-                             "exit_deadline_hint": f"最长持有 {H.MAX_HOLD_DAYS} 个交易日"})
-            elif snap is not None:
-                drops.append({"code": code, "board_date": bd, "k": k, "reason": reason,
-                              "precheck": pre_map.get((code, bd))})
+        hits, drops = evaluate_live(D, cand, snaps, pre_map, today)
         payload = {"mode": "live", "date": today, "strategy": H.STRATEGY_ID,
                    "signals": hits, "rejected": drops,
                    "candidate_pool": len(cand),
