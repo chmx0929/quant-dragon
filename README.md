@@ -219,6 +219,7 @@ python scripts/gen_scripts_index.py --check    # 脚本清单一致
 | [EXPERT_REVIEW_20261210](docs/EXPERT_REVIEW_20261210.md) | 2026-12-10 专家扫描 C：运行态/一致性增量与 P0 建议 |
 | [STRATEGY_HUIMAQIANG_LIVE_SOP](docs/STRATEGY_HUIMAQIANG_LIVE_SOP.md) | H01 尾盘回马枪实盘/纸面操作 SOP |
 | [STRATEGY_HUIMAQIANG_V1](docs/STRATEGY_HUIMAQIANG_V1.md) | H01 尾盘回马枪独立策略（研究版，不并入 P01） |
+| [CROSS_PLATFORM_RADAR_V1](docs/CROSS_PLATFORM_RADAR_V1.md) | 跨平台经验雷达：B站/知乎/微博/贴吧交叉验证（暂无P01增量） |
 | [ZHIHU_DISTILL_V1](docs/ZHIHU_DISTILL_V1.md) | 知乎经验蒸馏：涨停回马枪尾盘策略初筛（研究版，不接入 P01） |
 | [UP_RADAR_V1](docs/UP_RADAR_V1.md) | B站炒股 UP 策略雷达：299 位初筛、25 位候选、验证优先级与硬性准入 |
 | [QL_DISTILL_V1](docs/QL_DISTILL_V1.md) | 擒龙先生 260 条视频/252 条字幕经验蒸馏、标题市场状态指数初筛与 QL-DISTILL-v1 观察版（不进入生产） |
