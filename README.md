@@ -246,6 +246,7 @@ python scripts/gen_scripts_index.py --check    # 脚本清单一致
 | [BILI_P01_OPT](research/contest/bili_2026/P01_OPTIMIZATION.md) | 板块强度/MA7/强者恒强四项P01候选：全路径全部变差 |
 | [BILI_SIMILAR](research/contest/bili_2026/SIMILAR_UP_SCAN.md) | 类似UP扫描：306作者/406视频；15候选/45ASR；ETF轮动近似失败 |
 | [PIT_IMPACT](docs/PIT_IMPACT_20261211.md) | P01前视影响：研究上界+8221.63% vs 严格PIT+33.46%；生产已PIT，历史端无法完全修复 |
+| [PIT_ARCHIVE_SOP](docs/PIT_ARCHIVE_SOP.md) | PIT归档内容/路径/覆盖/每日校验：细行业1481日、ETF与概念从2026-12-06逐日 |
 | [INDEX](docs/INDEX.md) | 完整文档地图（含历史文档标记） |
 | [CHANGELOG](docs/CHANGELOG.md) | 全部变更与实验流水 |
 | [DATA_MANIFEST](docs/DATA_MANIFEST.md) | 数据资产清单（脚本生成） |
