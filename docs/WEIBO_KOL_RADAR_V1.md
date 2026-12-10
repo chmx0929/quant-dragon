@@ -802,3 +802,14 @@
 - 微博08:45只保留价值投资日志/老艾观察；
 - 17:00隔夜采集+08:00早报为外部研究调度；
 - BiliDistill/微博推荐均未形成稳定alpha，P01未改。
+
+## 30. 2026-12-11 02:30 运行检查
+
+- 隔夜采集进程仍存活，state cursor=240，seen=2161；
+- 已写入 `artifacts/weibo_kol/overnight/20261210.jsonl`、`20261211.jsonl`；
+- 08:00早报脚本已修复输出路径：
+  - `reports/weibo_overnight_summary.md`
+  - `reports/weibo_overnight_summary.json`
+- 08:00任务提示词已改为读取上述路径，并带一次重试/无数据兜底；
+- 08:00任务保持 active，首次2026-12-11 08:00；
+- 采集进程预计08:00停止，早报随后读取。

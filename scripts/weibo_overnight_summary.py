@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
-"""次日08:00 汇总：17:00-08:00 博主选股/持仓/靠谱度。"""
+"""次日08:00 汇总：17:00-08:00 博主选股/持仓/靠谱度。
+
+输出：
+- artifacts/weibo_kol/overnight_summary.{md,json}
+- reports/weibo_overnight_summary.{md,json}（供08:00定时任务读取）
+"""
 import json,re,pickle,datetime
 from pathlib import Path
 from collections import defaultdict
@@ -74,4 +79,7 @@ for x in res[:15]:
  mark="A" if x["score"]>=3 else ("B" if x["score"]>=2 else "C")
  lines.append(f"- {mark} {x['name']}({x['code']}) 博主{x['n_bloggers']}人 {','.join(x['bloggers'][:4])}")
 (K/"overnight_summary.md").write_text("\n".join(lines),encoding="utf-8")
+(R/"reports").mkdir(exist_ok=True)
+(R/"reports/weibo_overnight_summary.md").write_text("\n".join(lines),encoding="utf-8")
+(R/"reports/weibo_overnight_summary.json").write_text(json.dumps(data,ensure_ascii=False,indent=1),encoding="utf-8")
 print("\n".join(lines))
