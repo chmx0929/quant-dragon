@@ -34,7 +34,7 @@ def mentions(t):
    if t.startswith(nm,i):out.add(c)
  return out
 trusted={"价值投资日志","老艾观察"}
-watch={"顶级游资王"}
+watch={"顶级游资王","猪吃饲料z"}
 groups=defaultdict(list)
 for r in rows:
  text=" ".join([r.get("text",""),r.get("ocr",""),r.get("self_comment","")])

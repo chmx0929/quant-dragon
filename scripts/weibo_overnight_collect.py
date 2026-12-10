@@ -3,13 +3,13 @@
 import json,re,time,requests,email.utils,hashlib,tempfile,datetime
 from pathlib import Path
 from PIL import Image
-from rapidocr_onnxruntime import RapidOCR
+from deepseek_ocr import ocr_image
 R=Path(r"E:/quant-dragon");A=R/"artifacts";K=A/"weibo_kol";OUT=K/"overnight";OUT.mkdir(exist_ok=True)
 S=requests.Session();S.headers.update({"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36","Referer":"https://m.weibo.cn/"})
 for c in json.loads((A/"weibo_cookies.json").read_text(encoding="utf-8")): S.cookies.set(c.get("name"),c.get("value"),domain=c.get("domain"),path=c.get("path","/"))
 # watchlist
 bs=[b for b in json.loads((K/"verified_active.json").read_text(encoding="utf-8")) if b.get("active")]
-manual=[{"uid":"6475628130","name":"顶级游资王","fans":"10.2万","verified_reason":"财经博主"}]
+manual=[{"uid":"6475628130","name":"顶级游资王","fans":"10.2万","verified_reason":"财经博主"},{"uid":"8403375946","name":"猪吃饲料z","fans":"1.2万","verified_reason":""}]
 seen_uids={b["uid"] for b in bs}
 for m in manual:
  if m["uid"] not in seen_uids:bs.append({**m,"active":True,"posts":[]})
@@ -17,13 +17,11 @@ statef=K/"overnight_state.json"
 try:STATE=json.loads(statef.read_text(encoding="utf-8"))
 except Exception:STATE={"seen":[],"cursor":0}
 seen=set(STATE.get("seen") or [])
-engine=RapidOCR()
 def strip(t):return re.sub(r"\s+"," ",re.sub(r"<[^>]+>"," ",t or "")).strip()
 def ocr(url):
  try:
-  b=requests.get(url,timeout=15).content;p=Path(tempfile.gettempdir())/("ov_"+hashlib.md5(url.encode()).hexdigest()+".jpg");p.write_bytes(b)
-  im=Image.open(p).convert("RGB");im.thumbnail((600,600));p.write_bytes(b);p=p.with_name(p.stem+"_s.jpg");im.save(p)
-  res,_=engine(str(p));return " ".join(str(x[1]) for x in (res or []))[:800]
+  b=requests.get(url,timeout=15).content
+  return ocr_image(b,"img.jpg","image/jpeg")[:1200]
  except Exception:return ""
 def self_comments(mid,uid):
  out=[]
