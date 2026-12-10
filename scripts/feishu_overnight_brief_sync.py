@@ -18,7 +18,8 @@ def api(method,url,tok,body=None):
  req=urllib.request.Request(url,data=data,method=method);req.add_header("Authorization","Bearer "+tok);req.add_header("Content-Type","application/json")
  with urllib.request.urlopen(req,timeout=30) as r:return json.loads(r.read().decode())
 def build():
- p=R/"reports/weibo_overnight_summary.json"
+ p=R/"reports/weibo_overnight_summary_llm.json"
+ if not p.exists():p=R/"reports/weibo_overnight_summary.json"
  if not p.exists():return [],[]
  d=json.loads(p.read_text(encoding="utf-8"));picks=d.get("picks") or []
  now=datetime.datetime.now();day=now.strftime("%Y%m%d");rows=[]
