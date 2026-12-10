@@ -3,7 +3,7 @@
 > 单标的、满仓、自上而下的**主板放量突破**策略：大盘 → 行业/板块 → 概念 → 个股 → 1 仓满仓 → 收盘卖点 → 次日开盘成交。
 > 现行档案 **`p01_net`**（扩展网格全期收益冠军 P01），自 **2026-12-08 收盘信号** 起生效；2022-01-04 ~ 2026-12-04 研究回放：
 > **已平仓 156 笔 + 期末 0 笔，扣费盯市累计 +8221.63%，日净值最大回撤 36.18%，已平仓扣费胜率 46.79%**。
-> ⚠ 该历史收益含「事后行业/概念名单」与「开盘价全额成交」假设，且 2026 参与了冠军筛选，**不是前向预期收益**。
+> ⚠ 该历史收益含「事后行业/概念名单」与「开盘价全额成交」假设，且 2026 参与了冠军筛选，**不是前向预期收益**。严格PIT重放为 **133笔 / 净+33.46% / MDD67.77%**，详见 [PIT_IMPACT](docs/PIT_IMPACT_20261211.md)。
 > 逐笔明细见 [BACKTEST_DETAIL](docs/BACKTEST_DETAIL.md)；当前状态与口径见 [STATUS](docs/STATUS.md)；变更流水见 [CHANGELOG](docs/CHANGELOG.md)。
 
 ---
@@ -245,6 +245,7 @@ python scripts/gen_scripts_index.py --check    # 脚本清单一致
 | [BILI_LAYERS](research/contest/bili_2026/METHOD_LAYERS.md) | 向阳阳阳阳大盘-板块ETF-个股-仓位四层方法论 |
 | [BILI_P01_OPT](research/contest/bili_2026/P01_OPTIMIZATION.md) | 板块强度/MA7/强者恒强四项P01候选：全路径全部变差 |
 | [BILI_SIMILAR](research/contest/bili_2026/SIMILAR_UP_SCAN.md) | 类似UP扫描：306作者/406视频；15候选/45ASR；ETF轮动近似失败 |
+| [PIT_IMPACT](docs/PIT_IMPACT_20261211.md) | P01前视影响：研究上界+8221.63% vs 严格PIT+33.46%；生产已PIT，历史端无法完全修复 |
 | [INDEX](docs/INDEX.md) | 完整文档地图（含历史文档标记） |
 | [CHANGELOG](docs/CHANGELOG.md) | 全部变更与实验流水 |
 | [DATA_MANIFEST](docs/DATA_MANIFEST.md) | 数据资产清单（脚本生成） |

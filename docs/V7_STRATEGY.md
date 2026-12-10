@@ -375,3 +375,10 @@
 - [MINUTE_TEST_RESULT](../research/contest/bili_2026/MINUTE_TEST_RESULT.md)
 - [P01_OPTIMIZATION](../research/contest/bili_2026/P01_OPTIMIZATION.md)
 - [METHOD_LAYERS](../research/contest/bili_2026/METHOD_LAYERS.md)
+
+## 十、PIT前视影响（2026-12-11）
+
+- 研究上界+8221.63%/MDD26.79%/156笔；
+- 严格PIT **+33.46%/MDD67.77%/133笔/净胜率39.85%**；
+- 主要缺口：97/156笔ETF映射无当时证据、56/156笔概念无当时证据；
+- 生产从2026-12-08起走PIT；历史端无法完全修复；P01参数未改。
