@@ -60,6 +60,20 @@ function version() {
 
 
 const V7_PY = process.env.QUANT_DRAGON_PY || "E:/anaconda3/python.exe";
+
+/** 最新的行情缓存（marketx_20220104_YYYYMMDD.pkl）→ { rel, end }；回测默认跑最新一天。 */
+function latestMarketx() {
+  const base = resolve(String(process.env.QUANT_DRAGON_ROOT || DEFAULT_ROOT));
+  const dir = join(base, "data", "backtest", "cache");
+  try {
+    const files = readdirSync(dir).filter((x) => /^marketx_20220104_\d{8}\.pkl$/.test(x)).sort();
+    if (files.length > 0) {
+      const f = files[files.length - 1];
+      return { rel: "data/backtest/cache/" + f, end: f.replace(/^marketx_20220104_/, "").replace(/\.pkl$/, "") };
+    }
+  } catch {}
+  return { rel: "data/backtest/cache/marketx_20220104_20261203.pkl", end: "20261203" };
+}
 function labScreenArgs(b, funnelOut) {
   const a = [];
   if (b.ma_period) a.push("--ma-period", String(b.ma_period));
@@ -73,6 +87,13 @@ function labScreenArgs(b, funnelOut) {
   // 与回测同一组方向开关：ETF 多头排列 / 概念多头（pick_v7 支持同名 flag）。
   if (b.align !== undefined) a.push("--align-mode", b.align ? "1" : "0");
   if (b.concept !== undefined) a.push("--concept-mode", b.concept ? "1" : "0");
+  // 与当前主系统 v7 对齐：排序 insec / 板块排序 / 尾盘过滤 / 二次上车 / MA28 前提
+  if (b.rank !== undefined && b.rank !== "") a.push("--rank", String(b.rank));
+  if (b.sector_rank !== undefined && b.sector_rank !== "") a.push("--sector-rank", String(b.sector_rank));
+  if (b.tail30_max !== undefined && b.tail30_max !== "") a.push("--tail30-max", String(Number(b.tail30_max)));
+  if (b.second_entry_days !== undefined) a.push("--second-entry-days", String(Number(b.second_entry_days) || 0));
+  if (b.entry_ma28 !== undefined) a.push("--entry-ma28", b.entry_ma28 ? "1" : "0");
+  if (b.top_sector !== undefined) a.push("--top-sector", String(Number(b.top_sector) || 0));
   // 市场范围：板块开关 / ST / 次新股（config/v7.py 的 BOARD_PREFIXES 单一源）。
   if (b.exclude_st !== undefined) a.push("--exclude-st", b.exclude_st ? "1" : "0");
   if (b.exclude_kcb !== undefined) a.push("--exclude-kcb", b.exclude_kcb ? "1" : "0");
@@ -95,9 +116,10 @@ function labBacktestArgs(b) {
   // 大盘闸门：均线周期可填（0 = 不看大盘）；周期 0 或面板显式关闭时，整条闸门 all-off。
   const mma = b.market_ma === undefined ? 7 : (Number(b.market_ma) || 0);
   const gateOn = mma > 0 && !(b.market_gate === "off" || b.market_gate === false);
-  const a = ["--cache", "data/backtest/cache/marketx_20220104_20261201.pkl",
+  const mk = latestMarketx();
+  const a = ["--cache", mk.rel, "--end", String(b.end || mk.end),
     "--types", "B", "--pct-max", String(b.pct_max || 99), "--stop-loss", "0",
-    "--entry-ma28", "1", "--align-mode", String(b.align ? 1 : 0),
+    "--entry-ma28", b.entry_ma28 === false ? "0" : "1", "--align-mode", String(b.align ? 1 : 0),
     // 市场范围：--st-pit 是回测侧的 ST 开关（PIT 名称表），板块前缀走 config。
     "--st-pit", b.exclude_st === false || b.exclude_st === 0 ? "0" : "1",
     "--exclude-kcb", b.exclude_kcb === false || b.exclude_kcb === 0 ? "0" : "1",
@@ -105,8 +127,11 @@ function labBacktestArgs(b) {
     "--exclude-bj", b.exclude_bj === false || b.exclude_bj === 0 ? "0" : "1",
     "--min-list-days", String(Number(b.min_list_days) || 0),
     "--market-amt-min-yi", String(Number(b.market_amt_min_yi) || 0),
-    "--concept-mode", String(b.concept ? 1 : 0), "--concept-pool", "ge50",
-    "--rank", "sector", "--sector-rank", "ret5", "--max-pos", String(b.max_pick || 1),
+    "--concept-mode", String(b.concept ? 1 : 0), "--concept-pool", String(b.concept_pool || "ge50"),
+    "--rank", String(b.rank || "insec"), "--sector-rank", String(b.sector_rank || "ret5"),
+    "--tail30-max", String(b.tail30_max === undefined || b.tail30_max === "" ? 0.5 : Number(b.tail30_max)),
+    "--second-entry-days", String(Number(b.second_entry_days) || 0),
+    "--cost", "0", "--max-pos", String(b.max_pick || 1),
     "--max-mv", String(b.mkt_max_yi || 800),
     // 实验面板用「万元」，topdown_v9 的 --min-amt 用「元」。
     // 直接透传 5000 等于把 5000 万的门槛变成 5000 元，等于没筛（2026-12-02 修）。
@@ -129,7 +154,7 @@ const TECH_KEYS = new Set(["macdGold", "kdjGold", "rsiOversold", "aboveMa60", "v
 const LAB_CHOICES = {
   entry_mode: ["breakout", "support", "pullback"],
   breakout_mode: ["ma7", "high20", "high60"],
-  rank: ["sector", "gain", "conc", "resonance", "volume", "share", "etfscore", "rel", "turn"],
+  rank: ["insec", "sector", "gain", "conc", "resonance", "volume", "share", "etfscore", "rel", "turn"],
   sector_rank: ["ret5", "ret1", "trend"],
   exit_mode: ["all", "loose"],
   rr_veto: ["candidate", "order"],
@@ -147,6 +172,11 @@ const LAB_NUM = {
   max_per_sec: [1, 20],
   market_buf: [0, 10],
   market_ma28: [0, 1],
+  tail30_max: [-1, 5],
+  second_entry_days: [0, 20],
+  entry_ma28: [0, 1],
+  top_sector: [0, 20],
+  min_sec_ret5: [-99, 50],
 };
 
 /** 插件实验参数：技术信号（选股+回测）+ 进阶回测参数（仅回测）。 */

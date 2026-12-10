@@ -10,6 +10,7 @@ import { NewsTab } from "./news-tab.js";
 import { AnalysisTab } from "./analysis-tab.js";
 import { QuantTab } from "./quant-tab.js";
 import { StrategyTab } from "./strategy-tab.js";
+import { BloggersTab } from "./bloggers-tab.js";
 import { SettingsDialog } from "./settings.js";
 import { StockDetailWindow } from "./detail.js";
 
@@ -21,6 +22,7 @@ const TABS = [
 	// 原 screener-tab.js 源码保留未删，需要时可把 import 与 TABS 行加回来。
 	// QuantTab 的实现与下面的渲染分支保留，随时可以换回来或并列出现。
 	{ key: "strategy", label: "策略" },
+	{ key: "bloggers", label: "博主" },
 	{ key: "news", label: "快讯" },
 	{ key: "analysis", label: "分析" },
 ];
@@ -65,6 +67,12 @@ const TAB_ICONS = {
 		["path", { d: "M4 19V5" }],
 		["path", { d: "M4 19h16" }],
 		["path", { d: "M8 15l3.5-4 3 2.5L20 7" }],
+	],
+	// 博主：对话气泡
+	bloggers: [
+		["path", { d: "M4.5 6.5h15v9h-8l-4.5 3.5v-3.5h-2.5z" }],
+		["path", { d: "M8 10.5h8" }],
+		["path", { d: "M8 12.5h5" }],
 	],
 	// 快讯：报纸
 	news: [
@@ -303,7 +311,9 @@ export function QuantBoxPanel({ onClose }) {
 					? h(WatchlistTab, { onOpen: openStock, bump: watchBump })
 					: tab === "strategy"
 							? h(StrategyTab, { onOpen: openStock })
-							: tab === "quant"
+							: tab === "bloggers"
+								? h(BloggersTab, { onOpen: openStock })
+								: tab === "quant"
 								? h(QuantTab, { onOpen: openStock })
 								: tab === "analysis"
 									? h(AnalysisTab, { onOpen: openStock, configured: analysisCfg.configured, onOpenSettings: () => setSettingsOpen(true) })

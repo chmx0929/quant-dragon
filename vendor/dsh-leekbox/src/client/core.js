@@ -32,6 +32,7 @@ export const API = {
 	labBacktest: "/api/quantdragon/lab/backtest",
 	taxonomyStock: "/api/quantbox/taxonomy/stock",
 	taxonomyBoard: "/api/quantbox/taxonomy/board",
+	bloggers: "/api/quantbox/bloggers",
 };
 
 const ERR_FALLBACK = "数据获取失败，请稍后重试";

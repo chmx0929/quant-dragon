@@ -10,7 +10,7 @@
 //   2. 点「宽松」→ 预设高亮与「当前约束」摘要同步更新；
 //   3. 点「跑选股」→ POST 到 /api/quantdragon/lab/screen，拿到 picks 后渲染结果表；
 //   4. 失败时把服务端/网络错误渲染成红色提示，而不是空白。
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -261,6 +261,17 @@ render();
 click("跑回测");
 await new Promise((r) => setTimeout(r, 20));
 check("失败时显示服务端错误", pageText().includes("python 挂了"));
+
+// ---- 5. 与当前主系统 v7 对齐（2026-12-10） ------------------------------
+const tabSrc = readFileSync(fileURLToPath(new URL("./src/client/strategy-tab.js", import.meta.url)), "utf8");
+const beSrc = readFileSync("E:/quant-dragon/dsh-plugin-v2/lib/quant-backend.js", "utf8");
+check("默认排序 = 板块内最强（insec）", /rank: "insec"/.test(tabSrc));
+check("默认板块门槛 = 3%", /sector_gate_pct: "3"/.test(tabSrc));
+check("默认尾盘过滤 = 0.5%", /tail30_max: "0.5"/.test(tabSrc));
+check("默认二次上车 = 0（关闭）", /second_entry_days: "0"/.test(tabSrc));
+check("表单有尾盘/二次上车输入", tabSrc.includes("尾盘30分") && tabSrc.includes("二次上车（日）"));
+check("后端透传 tail30 / 二次上车 / insec", beSrc.includes('"--tail30-max"') && beSrc.includes('"--second-entry-days"') && beSrc.includes('String(b.rank || "insec")'));
+check("后端回测用最新行情缓存", /function latestMarketx/.test(beSrc));
 
 for (const fn of cleanups.splice(0)) fn();
 rmSync(dir, { recursive: true, force: true });

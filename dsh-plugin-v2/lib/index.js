@@ -251,6 +251,150 @@ function taxonomySnapshot() {
 		return taxonomyCache.data;
 	} catch { return null; }
 }
+//#region 博主（微博/知乎/B站/贴吧）数据快照
+//
+// 数据来自仓库里已经采集好的 artifacts/（不是实时抓取）：只读 + 内存缓存，
+// 按源文件 mtime 失效；知乎按 votes 取高赞，B站按播放量取热门，微博按
+// analysis2.json 的胜率表与每日共识票聚合。
+
+const SOCIAL_ROOT = join(QUANT_ROOT, "artifacts");
+const socialCache = { sig: "", data: null };
+let zhihuCache = { sig: "", rows: [] };
+
+function readJsonFile(path) {
+	try { return JSON.parse(readFileSync(path, "utf8")); } catch { return null; }
+}
+
+function zhihuTop(limit) {
+	const dir = join(SOCIAL_ROOT, "zhihu_corpus");
+	let files = [];
+	try { files = readdirSync(dir).filter((f) => /^answer_.*\.json$/.test(f)); } catch { return []; }
+	let sig = String(files.length);
+	try { if (files.length > 0) sig += ":" + statSync(join(dir, files[files.length - 1])).mtimeMs; } catch {}
+	if (zhihuCache.sig !== sig) {
+		const rows = [];
+		for (const f of files) {
+			const j = readJsonFile(join(dir, f));
+			const m = j && j.meta;
+			if (!m) continue;
+			rows.push({
+				id: String(m.id || ""),
+				question: String(m.question || m.title || ""),
+				author: String(m.author || ""),
+				votes: Number(m.votes) || 0,
+				url: String(m.url || ""),
+				excerpt: String(j.content || "").replace(/\s+/g, " ").slice(0, 110),
+			});
+		}
+		rows.sort((a, b) => b.votes - a.votes);
+		zhihuCache = { sig, rows: rows.slice(0, 200) };
+	}
+	return zhihuCache.rows.slice(0, limit);
+}
+
+function bloggersSnapshot() {
+	const files = {
+		analysis: join(SOCIAL_ROOT, "weibo_kol", "analysis2.json"),
+		kol: join(SOCIAL_ROOT, "weibo_kol", "bloggers.json"),
+		classified: join(SOCIAL_ROOT, "weibo_kol", "classified_bloggers.json"),
+		videos: join(SOCIAL_ROOT, "bili_r3", "videos.json"),
+		manifest: join(SOCIAL_ROOT, "cross_platform_corpus", "manifest.json"),
+		keywords: join(SOCIAL_ROOT, "cross_platform_corpus", "keyword_stats.json"),
+	};
+	let sig = "";
+	let updated = 0;
+	for (const p of Object.values(files)) {
+		try { const st = statSync(p); sig += st.mtimeMs + ":"; updated = Math.max(updated, st.mtimeMs); } catch { sig += "-:"; }
+	}
+	const zh = zhihuTop(8);
+	sig += "|" + zhihuCache.sig;
+	if (socialCache.sig === sig && socialCache.data !== null) return socialCache.data;
+
+	const a2 = readJsonFile(files.analysis) || {};
+	const kols = readJsonFile(files.kol) || [];
+	const classified = readJsonFile(files.classified) || [];
+	const videos = readJsonFile(files.videos) || [];
+	const manifest = readJsonFile(files.manifest) || {};
+	const kw = readJsonFile(files.keywords) || {};
+
+	// 微博每日共识：按 date+code 聚合「不同博主数」
+	const byDay = new Map();
+	for (const r of a2.rows || []) {
+		const d = String(r.date || "");
+		if (d === "") continue;
+		const key = d + "|" + r.code;
+		let e = byDay.get(key);
+		if (!e) { e = { date: d, code: String(r.code || ""), name: String(r.name || ""), uids: new Set(), bloggers: new Set() }; byDay.set(key, e); }
+		e.uids.add(String(r.uid || ""));
+		if (r.blogger) e.bloggers.add(String(r.blogger));
+	}
+	const days = [...new Set([...byDay.values()].map((x) => x.date))].sort().slice(-5).reverse();
+	const consensusDaily = [];
+	for (const d of days) {
+		const rows = [...byDay.values()].filter((x) => x.date === d).sort((a, b) => b.uids.size - a.uids.size).slice(0, 5);
+		for (const r of rows) consensusDaily.push({ date: d, code: r.code, name: r.name, count: r.uids.size, bloggers: [...r.bloggers].slice(0, 5) });
+	}
+
+	const bloggers = (Array.isArray(a2.bloggers) ? a2.bloggers : [])
+		.slice()
+		.sort((a, b) => (Number(b.n) || 0) - (Number(a.n) || 0))
+		.slice(0, 20)
+		.map((b) => ({
+			name: String(b.blogger || ""), n: Number(b.n) || 0, win: Number(b.win) || 0,
+			mean: Number(b.mean) || 0, meanNet: Number(b.mean_net) || 0, personal: !!b.personal,
+		}));
+
+	const bili = (Array.isArray(videos) ? videos : [])
+		.slice()
+		.sort((a, b) => (Number(b.play) || 0) - (Number(a.play) || 0))
+		.slice(0, 10)
+		.map((v) => ({
+			title: String(v.title || ""), author: String(v.author || ""), play: Number(v.play) || 0,
+			url: "https://www.bilibili.com/video/" + String(v.bvid || ""),
+			date: Number(v.pubdate) > 0 ? new Date(Number(v.pubdate) * 1000).toISOString().slice(0, 10) : "",
+		}));
+
+	const cs = a2.consensus_stats && typeof a2.consensus_stats === "object" ? a2.consensus_stats : {};
+	const consensusStats = Object.keys(cs).sort().map((k) => ({
+		count: Number(k) || 0, n: Number(cs[k].n) || 0, win: Number(cs[k].win) || 0, mean: Number(cs[k].mean) || 0,
+	}));
+
+	const kwCounts = kw.counts && typeof kw.counts === "object" ? kw.counts : {};
+	const keywords = Object.entries(kwCounts).sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, v]) => ({ word: k, count: Number(v) || 0 }));
+
+	const platforms = [
+		{ key: "weibo", name: "微博", unit: "帖", docs: Number((manifest.breakdown || {}).weibo_posts) || 0,
+			kol: kols.length, recs: Number(a2.n_recs) || 0, eval: Number(a2.n_eval) || 0,
+			note: "954 个财经账号时间线；个人博主 T+1 扣成本后仍为正、媒体账号为负" },
+		{ key: "bilibili", name: "B 站", unit: "条视频", docs: Number((manifest.breakdown || {}).bilibili_search) || videos.length,
+			subs: Number((manifest.breakdown || {}).bilibili_subtitles) || 0,
+			note: "视频标题/简介 + 字幕；策略多为龙头/连板/情绪周期，未形成可编码增量" },
+		{ key: "zhihu", name: "知乎", unit: "篇", docs: Number((manifest.breakdown || {}).zhihu_docs) || 0,
+			note: "高赞长文，偏方法论与经验复盘" },
+		{ key: "tieba", name: "贴吧", unit: "条", docs: 0,
+			note: "正文抓取被反爬拦截（仅 97 条搜索链接，未计入语料）" },
+	];
+
+	const data = {
+		ok: true,
+		updated_at: updated > 0 ? new Date(updated).toISOString() : "",
+		total_docs: Number(manifest.total) || 0,
+		manifest_version: String(manifest.version || ""),
+		stale: false,
+		platforms,
+		weibo: {
+			n_recs: Number(a2.n_recs) || 0, n_eval: Number(a2.n_eval) || 0,
+			all: a2.all || null, personal: a2.personal || null, media: a2.media || null,
+			consensus_stats: consensusStats,
+		},
+		bloggers, consensus_daily: consensusDaily, bili, zhihu: zh, keywords,
+	};
+	socialCache.sig = sig;
+	socialCache.data = data;
+	return data;
+}
+//#endregion
+
 let localConceptCache = { mtime: 0, rows: null };
 function localConceptRows() {
 	try {
@@ -1989,6 +2133,7 @@ const ROUTES = {
 	quantTaxonomyStock: "/api/quantbox/taxonomy/stock",
 	quantTaxonomyBoard: "/api/quantbox/taxonomy/board",
 	dataHealth: "/api/quantbox/data-health",
+	bloggers: "/api/quantbox/bloggers",
 	quantSchemeBacktest: "/api/quantbox/quant/scheme-backtest",
 	quantPortfolio: "/api/quantbox/quant/portfolio",
 	quantFirstLimit: "/api/quantbox/quant/first-limit",
@@ -2131,6 +2276,16 @@ function makeRoutes(ctx, deps) {
 					const path = join(QUANT_ROOT, "data", "plugin", "quantbox_health.json");
 					if (!existsSync(path)) { writeJson(res, 404, { error: "未生成数据健康：先跑 python scripts/export_quantbox_health.py" }); return; }
 					writeJson(res, 200, JSON.parse(readFileSync(path, "utf8")));
+				} catch (error) { fail(res, error); }
+			},
+		},
+		{
+			kind: "exact",
+			path: ROUTES.bloggers,
+			handler: async (req, res) => {
+				if (!guard(req, res, "GET")) return;
+				try {
+					writeJson(res, 200, bloggersSnapshot());
 				} catch (error) { fail(res, error); }
 			},
 		},

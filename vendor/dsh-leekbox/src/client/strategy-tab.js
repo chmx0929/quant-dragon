@@ -29,9 +29,11 @@ const DEFAULT_FORM = {
 	min_rr: "",
 	market_amt_min_yi: "0", // 上证成交额下限（亿元）；0=不限（大盘量能约束）
 	// ② 板块
-	sector_gate_pct: "1", // 行业近 5 日涨幅下限 %
+	sector_gate_pct: "3", // 行业近 5 日涨幅下限 %（当前主系统 MIN_SEC_RET5=3.0）
 	align: true, // 牛市要求行业 ETF 多头排列
 	concept: true, // 个股须属于至少一个概念多头
+	rank: "insec", // 排序键：板块强度第一键 + 板块内当日涨幅最强（当前主系统）
+	sector_rank: "ret5", // 板块强度口径：近 5 日涨幅
 	// ③ 个股
 	ma: 7, // 突破用的短均线周期
 	pct_min: "6",
@@ -40,6 +42,9 @@ const DEFAULT_FORM = {
 	mkt_max: "800",
 	amt_min: "5000",
 	max_pick: 1,
+	tail30_max: "0.5", // 信号日尾盘 30 分钟涨幅上限 %（-1=关闭，主系统 0.5）
+	second_entry_days: "0", // 二次上车窗口（0=关闭，主系统已回退关闭）
+	entry_ma28: true, // 突破日必须收在 MA28 上方（主系统硬性前提）
 	as_of: "",
 };
 
@@ -80,8 +85,7 @@ const TECH_OPTIONS = [
 const LAB_SELECTS = [
 	{ k: "entry_mode", label: "买入形态", opts: [["", "默认：放量突破"], ["breakout", "放量突破"], ["support", "回踩支撑"], ["pullback", "回调确认"]] },
 	{ k: "breakout_mode", label: "突破定义", opts: [["", "默认：上穿MA7"], ["ma7", "上穿MA7"], ["high20", "破20日高"], ["high60", "破60日高"]] },
-	{ k: "rank", label: "排序键", opts: [["", "默认：行业强度"], ["sector", "行业强度"], ["gain", "板块内涨幅"], ["conc", "概念数"], ["resonance", "概念共振"], ["volume", "量能"], ["share", "ETF份额"], ["etfscore", "ETF评分"], ["rel", "相对ETF超额"], ["turn", "换手"]] },
-	{ k: "sector_rank", label: "板块排序", opts: [["", "默认：5日"], ["ret5", "5日涨幅"], ["ret1", "1日涨幅"], ["trend", "趋势"]] },
+
 	{ k: "exit_mode", label: "卖出模式", opts: [["", "默认：全部"], ["all", "全部信号"], ["loose", "宽松"]] },
 	{ k: "concept_pool", label: "概念池", opts: [["", "默认：成员≥50"], ["ge50", "成员≥50"], ["all", "全部"], ["turn50", "换手前50"], ["bull30", "多头30"], ["top60", "前60"]] },
 	{ k: "bear_mode", label: "熊市模式", opts: [["", "默认：红利"], ["div", "只做红利"], ["bull", "只做多头"], ["both", "两者都做"]] },
@@ -144,7 +148,12 @@ function buildParams(form, tech, lab) {
 		min_rr: numOf(form.min_rr, 0),
 		tech: TECH_OPTIONS.filter(([k]) => tech && tech[k]).map(([k]) => k),
 		lab: Object.assign({}, lab || {}),
-		sector_gate_pct: numOf(form.sector_gate_pct, 1),
+		sector_gate_pct: numOf(form.sector_gate_pct, 3),
+		rank: form.rank || "insec",
+		sector_rank: form.sector_rank || "ret5",
+		tail30_max: numOf(form.tail30_max, 0.5),
+		second_entry_days: numOf(form.second_entry_days, 0),
+		entry_ma28: form.entry_ma28 ? 1 : 0,
 		align: form.align ? 1 : 0,
 		concept: form.concept ? 1 : 0,
 		ma_period: form.ma,
@@ -197,6 +206,7 @@ function summaryText(form, techCount) {
 		"成交额 ≥" + (form.amt_min || "—") + "万",
 		"板块5日 ≥" + (form.sector_gate_pct || "—") + "%",
 		"MA" + form.ma + " 突破",
+		form.rank === "insec" ? "板块内最强" : "排序 " + (form.rank || "sector"),
 		form.max_pick + " 只",
 	];
 	if (form.align) parts.push("ETF多头");
@@ -218,6 +228,10 @@ function summaryText(form, techCount) {
 	if (String(form.turn_min).trim() !== "" || String(form.turn_max).trim() !== "") {
 		parts.push("换手 " + (form.turn_min || "0") + "–" + (form.turn_max || "∞") + "%");
 	}
+	const t30 = numOf(form.tail30_max, 0.5);
+	if (t30 >= 0) parts.push("尾盘≤" + t30 + "%");
+	const secEntry = numOf(form.second_entry_days, 0);
+	if (secEntry > 0) parts.push("二次上车 " + secEntry + "日");
 	const rrMin = numOf(form.min_rr, 0);
 	if (rrMin > 0) parts.push("赔率≥" + rrMin);
 	if (techCount > 0) parts.push("技术信号 " + techCount + " 项");
@@ -505,6 +519,10 @@ export function StrategyTab({ onOpen }) {
 								h("input", { className: "lkb-input", value: form.turn_max, inputMode: "decimal", placeholder: "不限", onChange: (ev) => setField("turn_max", ev.target.value.replace(/[^\d.]/g, "")) })
 							)
 						),
+						h(Field, { key: "tail30", label: "尾盘30分 ≤ %", title: "信号日 14:30→15:00 涨幅超过该值则不买（主系统 0.5；-1=关闭）" },
+							h("input", { className: "lkb-input", value: form.tail30_max, inputMode: "decimal", placeholder: "0.5", onChange: (ev) => setField("tail30_max", ev.target.value) })),
+						h(Field, { key: "second", label: "二次上车（日）", title: "突破后 N 日内回踩 MA7 不破且再放量（主系统已回退为 0=关闭）" },
+							h("input", { className: "lkb-input", value: form.second_entry_days, inputMode: "numeric", placeholder: "0", onChange: (ev) => setField("second_entry_days", ev.target.value) })),
 						h(Field, { key: "rr", label: "最小赔率（压力/支撑）", title: "赔率 = 上方空间 / 下方空间：压力取近20日最高（创新高用 1×ATR20 外推），支撑取 MA7/MA28/近20日最低中低于现价者；0/空 = 不限。口径与回测 --min-rr 一致" }, h("div", { className: "lkb-rangeGroup" }, h("span", { className: "lkb-unit" }, "≥"), h("input", { className: "lkb-input", value: form.min_rr, inputMode: "decimal", placeholder: "不限", onChange: (ev) => setField("min_rr", ev.target.value.replace(/[^\d.]/g, "")) }))),
 						h(Field, { key: "mv", label: "市值上限 亿", title: "超过视为大盘股、弹性不足" }, h("div", { className: "lkb-rangeGroup" }, h("span", { className: "lkb-unit" }, "≤"), rangeInput("mkt_max", "800"), h("span", { className: "lkb-unit" }, "亿"))),
 						h(Field, { key: "amt", label: "成交额下限 万", title: "流动性门槛，5000 万 = 0.5 亿" }, h("div", { className: "lkb-rangeGroup" }, h("span", { className: "lkb-unit" }, "≥"), rangeInput("amt_min", "5000"), h("span", { className: "lkb-unit" }, "万"))),
@@ -513,6 +531,12 @@ export function StrategyTab({ onOpen }) {
 					h("div", { key: "div3", className: "lkb-scDivider" }),
 					// 选择类同一行
 					h("div", { key: "enums", style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: "10px 12px" } }, [
+						h(Field, { key: "rank", label: "排序键（主系统）", title: "板块强度第一键 + 板块内当日涨幅最强（insec）；改动只影响选股/回测的排序" },
+							h("select", { className: "lkb-input lkb-scSelect", value: form.rank, onChange: (ev) => setField("rank", ev.target.value) },
+								[["insec", "板块内涨幅最强（主系统）"], ["sector", "行业强度"], ["gain", "自板块低点涨幅"], ["conc", "概念数"]].map(([v, t]) => h("option", { key: v, value: v }, t)))),
+						h(Field, { key: "srank", label: "板块强度口径", title: "第一排序键用的板块强度：近5日涨幅（主系统）/ 1日 / 趋势" },
+							h("select", { className: "lkb-input lkb-scSelect", value: form.sector_rank, onChange: (ev) => setField("sector_rank", ev.target.value) },
+								[["ret5", "近5日涨幅（主系统）"], ["ret1", "近1日涨幅"], ["trend", "趋势"]].map(([v, t]) => h("option", { key: v, value: v }, t)))),
 						h(Field, { key: "ma", label: "突破均线" }, h(Seg, { value: form.ma, options: MA_OPTS, onPick: (v) => setField("ma", v), labelOf: (v) => "MA" + v })),
 						h(Field, { key: "pick", label: "取几只" }, h(Seg, { value: form.max_pick, options: PICK_OPTS, onPick: (v) => setField("max_pick", v), labelOf: (v) => v + " 只" })),
 					]),
@@ -570,7 +594,7 @@ export function StrategyTab({ onOpen }) {
 							h("span", { key: "s", className: "lkb-spinner" }),
 							job.kind === "screen" ? "本地行情首跑约 1–2 分钟，算完自动出表" : "全区间回测约 1–3 分钟，可切走再回来",
 						])
-					: h("span", { key: "hint", className: "lkb-status", style: { marginLeft: "auto" } }, "选股=收盘后 T+1 参考；回测=Topdown v9 全区间，含成本"),
+					: h("span", { key: "hint", className: "lkb-status", style: { marginLeft: "auto" } }, "选股=收盘后 T+1 参考；回测=当前主系统 v7 全区间，毛收益（COST=0）"),
 			]),
 		]),
 
@@ -580,7 +604,7 @@ export function StrategyTab({ onOpen }) {
 			? h("div", { key: "res", className: "lkb-resCard" }, [
 					h("div", { key: "sum", className: "lkb-resSummary" }, [
 						h("span", { key: "l" }, "基准日 " + (result.date || "—") + " · " + (result.market || "—") + " · 候选 " + (result.n ?? picks.length) + " 只 · 返回 " + picks.length + " 只"),
-						h("span", { key: "r", className: "lkb-status" }, "按行业 5 日强度排序 · 点行看 K 线"),
+						h("span", { key: "r", className: "lkb-status" }, "按板块强度 + 板块内涨幅排序 · 点行看 K 线"),
 					]),
 					picks.length
 						? h("table", { key: "t" }, [
@@ -622,7 +646,7 @@ export function StrategyTab({ onOpen }) {
 			? h("div", { key: "btres", className: "lkb-resCard" }, [
 					h("div", { key: "sum", className: "lkb-resSummary" }, [
 						h("span", { key: "l" }, "回测" + (result.last_date ? " · 截至 " + result.last_date : "") + " · " + (result.n ?? 0) + " 笔"),
-						h("span", { key: "r", className: "lkb-status" }, "Topdown v9 · 含成本 · " + summaryText(form, techCount)),
+						h("span", { key: "r", className: "lkb-status" }, "当前主系统 v7 · 毛收益 · " + summaryText(form, techCount)),
 					]),
 					h("div", { key: "kpi", style: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 } }, [
 						h(Kpi, { key: "cum", label: "累计收益", value: fmtPct(result.cum), tone: (result.cum || 0) >= 0 ? "#e03131" : "#0f9d6e" }),

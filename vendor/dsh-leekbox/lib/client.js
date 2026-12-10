@@ -555,7 +555,8 @@ var API = {
   labScreen: "/api/quantdragon/lab/screen",
   labBacktest: "/api/quantdragon/lab/backtest",
   taxonomyStock: "/api/quantbox/taxonomy/stock",
-  taxonomyBoard: "/api/quantbox/taxonomy/board"
+  taxonomyBoard: "/api/quantbox/taxonomy/board",
+  bloggers: "/api/quantbox/bloggers"
 };
 var ERR_FALLBACK = "数据获取失败，请稍后重试";
 function describeError(e, fallback = ERR_FALLBACK) {
@@ -1064,15 +1065,15 @@ function sentiTier(score) {
 var thermoMap = (v, lo, hi) => Math.min(100, Math.max(0, (v - lo) / (hi - lo) * 100));
 function sentiScore(s) {
   if (s === null || s === void 0 || typeof s !== "object") return null;
-  const num = (v) => {
+  const num2 = (v) => {
     const n = Number(v);
     return v === null || v === void 0 || v === "" || !Number.isFinite(n) ? null : n;
   };
-  const up = num(s.up);
-  const down = num(s.down);
-  const limitUp = num(s.limitUp);
-  const broken = num(s.broken);
-  const maxBoard = num(s.maxBoard);
+  const up = num2(s.up);
+  const down = num2(s.down);
+  const limitUp = num2(s.limitUp);
+  const broken = num2(s.broken);
+  const maxBoard = num2(s.maxBoard);
   const parts = [];
   if (up !== null && down !== null && up + down > 0) parts.push([thermoMap(up / (up + down), 0.3, 0.7), 0.4]);
   if (limitUp !== null) parts.push([thermoMap(limitUp, 10, 110), 0.25]);
@@ -1106,13 +1107,13 @@ function SentimentCard() {
     load();
   }, [load]);
   useTradingInterval(load, 6e4);
-  const num = (v) => v === null || v === void 0 || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
-  const up = num(senti?.up);
-  const down = num(senti?.down);
-  const limitUp = num(senti?.limitUp);
-  const limitDown = num(senti?.limitDown);
-  const broken = num(senti?.broken);
-  const maxBoard = num(senti?.maxBoard);
+  const num2 = (v) => v === null || v === void 0 || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
+  const up = num2(senti?.up);
+  const down = num2(senti?.down);
+  const limitUp = num2(senti?.limitUp);
+  const limitDown = num2(senti?.limitDown);
+  const broken = num2(senti?.broken);
+  const maxBoard = num2(senti?.maxBoard);
   const sealRate = limitUp !== null && broken !== null && limitUp + broken > 0 ? Math.round(limitUp / (limitUp + broken) * 100) : null;
   const score = sentiScore(senti);
   const tier = score === null ? null : sentiTier(score);
@@ -1923,13 +1924,13 @@ function PositionCell({ value, placeholder, onSave }) {
       onSave(null);
       return;
     }
-    const num = Number(raw);
-    if (!Number.isFinite(num)) {
+    const num2 = Number(raw);
+    if (!Number.isFinite(num2)) {
       setEditing(false);
       return;
     }
     setEditing(false);
-    onSave(num);
+    onSave(num2);
   };
   if (!editing) {
     const empty = value === null || value === void 0 || value === "";
@@ -1962,10 +1963,10 @@ function alertLabel(a) {
   if (a.kind === "pctUp") return `涨幅达到 ${fmt(a.pct)}%`;
   return `跌幅达到 ${fmt(a.pct)}%`;
 }
-function notifyDesktop(title, body) {
+function notifyDesktop(title2, body) {
   try {
     if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-    new Notification(title, { body, tag: "quantbox-alert" });
+    new Notification(title2, { body, tag: "quantbox-alert" });
   } catch {
   }
 }
@@ -2010,14 +2011,14 @@ function AlertForm({ code, name, onDone }) {
   const [err, setErr] = useState2("");
   const isPrice = kind === "above" || kind === "below";
   const submit = () => {
-    const num = Number(val.trim());
-    if (val.trim() === "" || !Number.isFinite(num) || num <= 0) {
+    const num2 = Number(val.trim());
+    if (val.trim() === "" || !Number.isFinite(num2) || num2 <= 0) {
       setErr(isPrice ? "请输入大于 0 的目标价" : "请输入大于 0 的涨跌幅（%）");
       return;
     }
     const body = { code, name, kind };
-    if (isPrice) body.price = num;
-    else body.pct = num;
+    if (isPrice) body.price = num2;
+    else body.pct = num2;
     api(API.alerts + "/add", { method: "POST", body }).then(() => {
       window.dispatchEvent(new Event("quantbox:alerts-changed"));
       onDone();
@@ -2091,8 +2092,8 @@ function AlertWatcher({ push }) {
           const qt = byCode.get(a.code);
           if (qt === void 0) continue;
           const px = qt.price;
-          const pct = qt.changePct;
-          const hit = a.kind === "above" ? px !== null && px !== void 0 && px >= a.price : a.kind === "below" ? px !== null && px !== void 0 && px <= a.price : a.kind === "pctUp" ? pct !== null && pct !== void 0 && pct >= a.pct : pct !== null && pct !== void 0 && pct <= -a.pct;
+          const pct2 = qt.changePct;
+          const hit = a.kind === "above" ? px !== null && px !== void 0 && px >= a.price : a.kind === "below" ? px !== null && px !== void 0 && px <= a.price : a.kind === "pctUp" ? pct2 !== null && pct2 !== void 0 && pct2 >= a.pct : pct2 !== null && pct2 !== void 0 && pct2 <= -a.pct;
           if (hit) fired.push({ alert: a, quote: qt });
         }
         if (fired.length === 0) return;
@@ -3531,12 +3532,16 @@ var DEFAULT_FORM = {
   market_amt_min_yi: "0",
   // 上证成交额下限（亿元）；0=不限（大盘量能约束）
   // ② 板块
-  sector_gate_pct: "1",
-  // 行业近 5 日涨幅下限 %
+  sector_gate_pct: "3",
+  // 行业近 5 日涨幅下限 %（当前主系统 MIN_SEC_RET5=3.0）
   align: true,
   // 牛市要求行业 ETF 多头排列
   concept: true,
   // 个股须属于至少一个概念多头
+  rank: "insec",
+  // 排序键：板块强度第一键 + 板块内当日涨幅最强（当前主系统）
+  sector_rank: "ret5",
+  // 板块强度口径：近 5 日涨幅
   // ③ 个股
   ma: 7,
   // 突破用的短均线周期
@@ -3546,6 +3551,12 @@ var DEFAULT_FORM = {
   mkt_max: "800",
   amt_min: "5000",
   max_pick: 1,
+  tail30_max: "0.5",
+  // 信号日尾盘 30 分钟涨幅上限 %（-1=关闭，主系统 0.5）
+  second_entry_days: "0",
+  // 二次上车窗口（0=关闭，主系统已回退关闭）
+  entry_ma28: true,
+  // 突破日必须收在 MA28 上方（主系统硬性前提）
   as_of: ""
 };
 var PRESETS = [
@@ -3577,8 +3588,6 @@ var TECH_OPTIONS = [
 var LAB_SELECTS = [
   { k: "entry_mode", label: "买入形态", opts: [["", "默认：放量突破"], ["breakout", "放量突破"], ["support", "回踩支撑"], ["pullback", "回调确认"]] },
   { k: "breakout_mode", label: "突破定义", opts: [["", "默认：上穿MA7"], ["ma7", "上穿MA7"], ["high20", "破20日高"], ["high60", "破60日高"]] },
-  { k: "rank", label: "排序键", opts: [["", "默认：行业强度"], ["sector", "行业强度"], ["gain", "板块内涨幅"], ["conc", "概念数"], ["resonance", "概念共振"], ["volume", "量能"], ["share", "ETF份额"], ["etfscore", "ETF评分"], ["rel", "相对ETF超额"], ["turn", "换手"]] },
-  { k: "sector_rank", label: "板块排序", opts: [["", "默认：5日"], ["ret5", "5日涨幅"], ["ret1", "1日涨幅"], ["trend", "趋势"]] },
   { k: "exit_mode", label: "卖出模式", opts: [["", "默认：全部"], ["all", "全部信号"], ["loose", "宽松"]] },
   { k: "concept_pool", label: "概念池", opts: [["", "默认：成员≥50"], ["ge50", "成员≥50"], ["all", "全部"], ["turn50", "换手前50"], ["bull30", "多头30"], ["top60", "前60"]] },
   { k: "bear_mode", label: "熊市模式", opts: [["", "默认：红利"], ["div", "只做红利"], ["bull", "只做多头"], ["both", "两者都做"]] },
@@ -3629,7 +3638,12 @@ function buildParams(form, tech, lab) {
     min_rr: numOf(form.min_rr, 0),
     tech: TECH_OPTIONS.filter(([k]) => tech && tech[k]).map(([k]) => k),
     lab: Object.assign({}, lab || {}),
-    sector_gate_pct: numOf(form.sector_gate_pct, 1),
+    sector_gate_pct: numOf(form.sector_gate_pct, 3),
+    rank: form.rank || "insec",
+    sector_rank: form.sector_rank || "ret5",
+    tail30_max: numOf(form.tail30_max, 0.5),
+    second_entry_days: numOf(form.second_entry_days, 0),
+    entry_ma28: form.entry_ma28 ? 1 : 0,
     align: form.align ? 1 : 0,
     concept: form.concept ? 1 : 0,
     ma_period: form.ma,
@@ -3674,6 +3688,7 @@ function summaryText(form, techCount) {
     "成交额 ≥" + (form.amt_min || "—") + "万",
     "板块5日 ≥" + (form.sector_gate_pct || "—") + "%",
     "MA" + form.ma + " 突破",
+    form.rank === "insec" ? "板块内最强" : "排序 " + (form.rank || "sector"),
     form.max_pick + " 只"
   ];
   if (form.align) parts.push("ETF多头");
@@ -3694,6 +3709,10 @@ function summaryText(form, techCount) {
   if (String(form.turn_min).trim() !== "" || String(form.turn_max).trim() !== "") {
     parts.push("换手 " + (form.turn_min || "0") + "–" + (form.turn_max || "∞") + "%");
   }
+  const t30 = numOf(form.tail30_max, 0.5);
+  if (t30 >= 0) parts.push("尾盘≤" + t30 + "%");
+  const secEntry = numOf(form.second_entry_days, 0);
+  if (secEntry > 0) parts.push("二次上车 " + secEntry + "日");
   const rrMin = numOf(form.min_rr, 0);
   if (rrMin > 0) parts.push("赔率≥" + rrMin);
   if (techCount > 0) parts.push("技术信号 " + techCount + " 项");
@@ -3720,15 +3739,15 @@ function Seg({ value, options, onPick, labelOf }) {
     )
   );
 }
-function Layer({ title, hint, children, style }) {
+function Layer({ title: title2, hint, children, style }) {
   return h("div", { className: "lkb-sigGroup", style: style || null }, [
-    h("div", { key: "t", className: "lkb-sigGroupTitle" }, [h("span", { key: "l" }, title), hint ? h("span", { key: "h", className: "lkb-sigCount" }, hint) : null]),
+    h("div", { key: "t", className: "lkb-sigGroupTitle" }, [h("span", { key: "l" }, title2), hint ? h("span", { key: "h", className: "lkb-sigCount" }, hint) : null]),
     h("div", { key: "b", style: { display: "flex", flexDirection: "column", gap: 10 } }, children)
   ]);
 }
-function Field({ label, title, children }) {
+function Field({ label, title: title2, children }) {
   return h("div", { className: "lkb-condBlock" }, [
-    h("div", { key: "l", className: "lkb-scFieldLabel", title: title || "" }, label),
+    h("div", { key: "l", className: "lkb-scFieldLabel", title: title2 || "" }, label),
     children
   ]);
 }
@@ -3748,7 +3767,7 @@ function FunnelCard({ funnel, gates }) {
   const small = stages.filter((s, i) => !shown(s, i));
   const smallCut = small.reduce((a, s) => a + s.cut, 0);
   const labelOf = (s) => String(s.label || s.stage || "");
-  const num = (v) => v === null || v === void 0 ? "—" : String(v);
+  const num2 = (v) => v === null || v === void 0 ? "—" : String(v);
   const barPct = (remain) => Math.max(2, Math.round(remain / Math.max(1, universe) * 100)) + "%";
   const sharePct = (remain) => universe > 0 ? (remain / universe * 100).toFixed(1) + "%" : "—";
   return h("div", { className: "lkb-scCard", style: { marginTop: 10, padding: "10px 14px", gap: 6 } }, [
@@ -3756,7 +3775,7 @@ function FunnelCard({ funnel, gates }) {
       h(
         "span",
         { key: "l" },
-        universe > 0 ? "漏斗 · 入池 " + universe + " 只 → 逐层通过 → 最终 " + num(funnel.survivors) + " 只" : "为什么 0 只"
+        universe > 0 ? "漏斗 · 入池 " + universe + " 只 → 逐层通过 → 最终 " + num2(funnel.survivors) + " 只" : "为什么 0 只"
       ),
       h("span", { key: "r", className: "lkb-status" }, funnel && funnel.date ? funnel.date + " · " + (funnel.market || "") : "大盘闸门")
     ]),
@@ -3764,7 +3783,7 @@ function FunnelCard({ funnel, gates }) {
       (g) => h(
         "div",
         { key: "gate-" + (g.key || g.label), style: { fontSize: 11.5, padding: "5px 9px", borderRadius: 8, background: g.pass ? "#ebfbee" : "#fff5f5", color: g.pass ? "#2b8a3e" : "#c92a2a" } },
-        (g.pass ? "✓ " : "✗ ") + (g.label || "大盘闸门") + " · " + (g.detail || "实际 " + num(g.value)) + (g.pass ? "（通过）" : "（未达标 → 当日空仓）")
+        (g.pass ? "✓ " : "✗ ") + (g.label || "大盘闸门") + " · " + (g.detail || "实际 " + num2(g.value)) + (g.pass ? "（通过）" : "（未达标 → 当日空仓）")
       )
     ),
     rows.length > 0 ? h(
@@ -3781,7 +3800,7 @@ function FunnelCard({ funnel, gates }) {
           { key: "b", style: { flex: 1, height: 6, borderRadius: 99, background: "var(--dsw-alias-bg-layer-1,#eef0f3)", overflow: "hidden" } },
           h("div", { style: { width: barPct(s.remain), height: "100%", background: "linear-gradient(90deg,#4c6ef5,#6741d9)" } })
         ),
-        h("span", { key: "c", style: { width: 84, textAlign: "right", fontWeight: 600, fontVariantNumeric: "tabular-nums" } }, num(s.remain) + " 只通过"),
+        h("span", { key: "c", style: { width: 84, textAlign: "right", fontWeight: 600, fontVariantNumeric: "tabular-nums" } }, num2(s.remain) + " 只通过"),
         h("span", { key: "r", style: { width: 52, textAlign: "right", color: "var(--dsw-alias-label-tertiary,#868e96)", fontVariantNumeric: "tabular-nums" } }, sharePct(s.remain))
       ])
     ),
@@ -3941,6 +3960,16 @@ function StrategyTab({ onOpen }) {
               h("input", { className: "lkb-input", value: form.turn_max, inputMode: "decimal", placeholder: "不限", onChange: (ev) => setField("turn_max", ev.target.value.replace(/[^\d.]/g, "")) })
             )
           ),
+          h(
+            Field,
+            { key: "tail30", label: "尾盘30分 ≤ %", title: "信号日 14:30→15:00 涨幅超过该值则不买（主系统 0.5；-1=关闭）" },
+            h("input", { className: "lkb-input", value: form.tail30_max, inputMode: "decimal", placeholder: "0.5", onChange: (ev) => setField("tail30_max", ev.target.value) })
+          ),
+          h(
+            Field,
+            { key: "second", label: "二次上车（日）", title: "突破后 N 日内回踩 MA7 不破且再放量（主系统已回退为 0=关闭）" },
+            h("input", { className: "lkb-input", value: form.second_entry_days, inputMode: "numeric", placeholder: "0", onChange: (ev) => setField("second_entry_days", ev.target.value) })
+          ),
           h(Field, { key: "rr", label: "最小赔率（压力/支撑）", title: "赔率 = 上方空间 / 下方空间：压力取近20日最高（创新高用 1×ATR20 外推），支撑取 MA7/MA28/近20日最低中低于现价者；0/空 = 不限。口径与回测 --min-rr 一致" }, h("div", { className: "lkb-rangeGroup" }, h("span", { className: "lkb-unit" }, "≥"), h("input", { className: "lkb-input", value: form.min_rr, inputMode: "decimal", placeholder: "不限", onChange: (ev) => setField("min_rr", ev.target.value.replace(/[^\d.]/g, "")) }))),
           h(Field, { key: "mv", label: "市值上限 亿", title: "超过视为大盘股、弹性不足" }, h("div", { className: "lkb-rangeGroup" }, h("span", { className: "lkb-unit" }, "≤"), rangeInput("mkt_max", "800"), h("span", { className: "lkb-unit" }, "亿"))),
           h(Field, { key: "amt", label: "成交额下限 万", title: "流动性门槛，5000 万 = 0.5 亿" }, h("div", { className: "lkb-rangeGroup" }, h("span", { className: "lkb-unit" }, "≥"), rangeInput("amt_min", "5000"), h("span", { className: "lkb-unit" }, "万"))),
@@ -3949,6 +3978,24 @@ function StrategyTab({ onOpen }) {
         h("div", { key: "div3", className: "lkb-scDivider" }),
         // 选择类同一行
         h("div", { key: "enums", style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: "10px 12px" } }, [
+          h(
+            Field,
+            { key: "rank", label: "排序键（主系统）", title: "板块强度第一键 + 板块内当日涨幅最强（insec）；改动只影响选股/回测的排序" },
+            h(
+              "select",
+              { className: "lkb-input lkb-scSelect", value: form.rank, onChange: (ev) => setField("rank", ev.target.value) },
+              [["insec", "板块内涨幅最强（主系统）"], ["sector", "行业强度"], ["gain", "自板块低点涨幅"], ["conc", "概念数"]].map(([v, t]) => h("option", { key: v, value: v }, t))
+            )
+          ),
+          h(
+            Field,
+            { key: "srank", label: "板块强度口径", title: "第一排序键用的板块强度：近5日涨幅（主系统）/ 1日 / 趋势" },
+            h(
+              "select",
+              { className: "lkb-input lkb-scSelect", value: form.sector_rank, onChange: (ev) => setField("sector_rank", ev.target.value) },
+              [["ret5", "近5日涨幅（主系统）"], ["ret1", "近1日涨幅"], ["trend", "趋势"]].map(([v, t]) => h("option", { key: v, value: v }, t))
+            )
+          ),
           h(Field, { key: "ma", label: "突破均线" }, h(Seg, { value: form.ma, options: MA_OPTS, onPick: (v) => setField("ma", v), labelOf: (v) => "MA" + v })),
           h(Field, { key: "pick", label: "取几只" }, h(Seg, { value: form.max_pick, options: PICK_OPTS, onPick: (v) => setField("max_pick", v), labelOf: (v) => v + " 只" }))
         ]),
@@ -4003,7 +4050,7 @@ function StrategyTab({ onOpen }) {
         running ? h("span", { key: "run", className: "lkb-status", style: { marginLeft: "auto" } }, [
           h("span", { key: "s", className: "lkb-spinner" }),
           job.kind === "screen" ? "本地行情首跑约 1–2 分钟，算完自动出表" : "全区间回测约 1–3 分钟，可切走再回来"
-        ]) : h("span", { key: "hint", className: "lkb-status", style: { marginLeft: "auto" } }, "选股=收盘后 T+1 参考；回测=Topdown v9 全区间，含成本")
+        ]) : h("span", { key: "hint", className: "lkb-status", style: { marginLeft: "auto" } }, "选股=收盘后 T+1 参考；回测=当前主系统 v7 全区间，毛收益（COST=0）")
       ])
     ]),
     // ---- 结果 ----
@@ -4011,7 +4058,7 @@ function StrategyTab({ onOpen }) {
     result !== null && job.kind === "screen" ? h("div", { key: "res", className: "lkb-resCard" }, [
       h("div", { key: "sum", className: "lkb-resSummary" }, [
         h("span", { key: "l" }, "基准日 " + (result.date || "—") + " · " + (result.market || "—") + " · 候选 " + (result.n ?? picks.length) + " 只 · 返回 " + picks.length + " 只"),
-        h("span", { key: "r", className: "lkb-status" }, "按行业 5 日强度排序 · 点行看 K 线")
+        h("span", { key: "r", className: "lkb-status" }, "按板块强度 + 板块内涨幅排序 · 点行看 K 线")
       ]),
       picks.length ? h("table", { key: "t" }, [
         h("thead", { key: "h" }, h("tr", null, ["#", "名称", "信号日涨幅", "行业", "行业5日", "换手", "赔率", "对应ETF", "开板即弃"].map((x, i) => h("th", { key: i }, x)))),
@@ -4045,7 +4092,7 @@ function StrategyTab({ onOpen }) {
     result !== null && job.kind === "bt" ? h("div", { key: "btres", className: "lkb-resCard" }, [
       h("div", { key: "sum", className: "lkb-resSummary" }, [
         h("span", { key: "l" }, "回测" + (result.last_date ? " · 截至 " + result.last_date : "") + " · " + (result.n ?? 0) + " 笔"),
-        h("span", { key: "r", className: "lkb-status" }, "Topdown v9 · 含成本 · " + summaryText(form, techCount))
+        h("span", { key: "r", className: "lkb-status" }, "当前主系统 v7 · 毛收益 · " + summaryText(form, techCount))
       ]),
       h("div", { key: "kpi", style: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 } }, [
         h(Kpi, { key: "cum", label: "累计收益", value: fmtPct(result.cum), tone: (result.cum || 0) >= 0 ? "#e03131" : "#0f9d6e" }),
@@ -4063,6 +4110,150 @@ function StrategyTab({ onOpen }) {
           ])
         ))
       ]) : null
+    ]) : null
+  ]);
+}
+
+// src/client/bloggers-tab.js
+var card = (key, children, style) => h("div", { key, className: "lkb-card", style: Object.assign({ padding: "10px 12px", marginBottom: 8 }, style || {}) }, children);
+var title = (key, text, note) => h("div", { key, style: { display: "flex", alignItems: "baseline", gap: 8, marginBottom: 6 } }, [
+  h("div", { key: "t", style: { fontSize: 12.5, fontWeight: 700 } }, text),
+  note ? h("span", { key: "n", className: "lkb-status" }, note) : null
+]);
+var pct = (v) => typeof v === "number" && Number.isFinite(v) ? fmtPct(v) : "—";
+var num = (v) => typeof v === "number" && Number.isFinite(v) ? fmt(v) : "—";
+var link = (href, text) => h("a", { href, target: "_blank", rel: "noreferrer", style: { color: "var(--dsw-alias-brand-primary,#4d6bfe)", textDecoration: "none" } }, text);
+function WeiboStats({ stats }) {
+  const groups = [
+    ["全部", stats.all],
+    ["个人博主", stats.personal],
+    ["媒体账号", stats.media]
+  ].filter(([, v]) => v && typeof v === "object");
+  if (groups.length === 0) return null;
+  return h(
+    "div",
+    { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 8 } },
+    groups.map(([label, v]) => h("div", { key: label, style: { border: "1px solid var(--dsw-alias-border-l1,#e5e7eb)", borderRadius: 8, padding: "8px 10px" } }, [
+      h("div", { key: "l", style: { fontSize: 11.5, opacity: 0.7, marginBottom: 4 } }, label + " · " + (v.n ?? "—") + " 条可评估"),
+      h("div", { key: "w", style: { fontSize: 15, fontWeight: 700 } }, "胜率 " + pct(v.win)),
+      h("div", { key: "m", className: "lkb-status" }, "均值 " + pct(v.mean) + " · 扣成本 " + pct(v.mean_net))
+    ]))
+  );
+}
+function BloggersTab({ onOpen }) {
+  const [data, setData] = useState2(null);
+  const [err, setErr] = useState2("");
+  useEffect2(() => {
+    let alive = true;
+    api(API.bloggers).then((d) => {
+      if (alive) setData(d);
+    }).catch((e) => {
+      if (alive) setErr(describeError(e));
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (err !== "") return h("div", { className: "lkb-error" }, err);
+  if (data === null) return h("div", { className: "lkb-emptyState" }, "正在汇总微博 / 知乎 / B站 / 贴吧语料…");
+  const platforms = data.platforms || [];
+  const weibo = data.weibo || {};
+  const bloggers = data.bloggers || [];
+  const consensus = data.consensus_daily || [];
+  const bili = data.bili || [];
+  const zhihu = data.zhihu || [];
+  const keywords = data.keywords || [];
+  return h("div", { style: { display: "flex", flexDirection: "column" } }, [
+    card("head", [
+      h("div", { key: "row", style: { display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" } }, [
+        h("span", { key: "t", style: { fontSize: 14, fontWeight: 700 } }, "博主 · 跨平台经验与推荐"),
+        h("span", { key: "u", className: "lkb-status" }, data.updated_at ? "语料更新 " + data.updated_at.slice(0, 16).replace("T", " ") : ""),
+        h("span", { key: "d", className: "lkb-status" }, (data.total_docs || 0).toLocaleString("en-US") + " 篇跨平台语料")
+      ]),
+      h(
+        "div",
+        { key: "n", className: "lkb-status", style: { marginTop: 4 } },
+        "只做汇总：微博看博主胜率与共识票，B站/知乎看方法论；贴吧正文被反爬，暂不可用。"
+      )
+    ]),
+    card("platforms", [
+      title("t", "平台覆盖"),
+      h(
+        "div",
+        { key: "g", style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 8 } },
+        platforms.map((p) => h("div", { key: p.key, style: { border: "1px solid var(--dsw-alias-border-l1,#e5e7eb)", borderRadius: 8, padding: "8px 10px" } }, [
+          h("div", { key: "n", style: { fontSize: 13, fontWeight: 700 } }, p.name),
+          h(
+            "div",
+            { key: "d", style: { fontSize: 18, fontWeight: 700, margin: "2px 0" } },
+            (p.docs || 0).toLocaleString("en-US") + " " + (p.unit || "")
+          ),
+          h("div", { key: "x", className: "lkb-status", style: { lineHeight: 1.5 } }, p.note || "")
+        ]))
+      )
+    ]),
+    card("weibo", [
+      title("t", "微博 · 推荐表现", "下一交易日开盘买、次日开盘卖，扣 0.369% 成本"),
+      h(WeiboStats, { stats: weibo }),
+      consensus.length > 0 ? h("div", { key: "cs", style: { marginTop: 8 } }, [
+        h("div", { key: "l", className: "lkb-status", style: { marginBottom: 4 } }, "同一只票被几位博主同时提到（共识强度）"),
+        h("table", { key: "t", className: "lkb-table", style: { width: "100%", fontSize: 12 } }, [
+          h("thead", { key: "h" }, h("tr", null, ["提及人数", "样本", "胜率", "均值"].map((x) => h("th", { key: x }, x)))),
+          h("tbody", { key: "b" }, (weibo.consensus_stats || []).map((r) => h("tr", { key: r.count }, [h("td", { key: 0 }, r.count + " 人"), h("td", { key: 1 }, num(r.n)), h("td", { key: 2 }, pct(r.win)), h("td", { key: 3 }, pct(r.mean))])))
+        ])
+      ]) : null
+    ]),
+    bloggers.length > 0 ? card("kol", [
+      title("t", "微博 · 博主胜率榜", "n≥8 的博主，按样本数排序"),
+      h("table", { key: "t", className: "lkb-table", style: { width: "100%", fontSize: 12 } }, [
+        h("thead", { key: "h" }, h("tr", null, ["博主", "类型", "样本", "胜率", "均值", "扣成本"].map((x) => h("th", { key: x }, x)))),
+        h("tbody", { key: "b" }, bloggers.map((b) => h("tr", { key: b.name }, [
+          h("td", { key: 0 }, b.name),
+          h("td", { key: 1 }, b.personal ? "个人" : "媒体"),
+          h("td", { key: 2 }, num(b.n)),
+          h("td", { key: 3 }, pct(b.win)),
+          h("td", { key: 4 }, pct(b.mean)),
+          h("td", { key: 5 }, pct(b.meanNet))
+        ])))
+      ])
+    ]) : null,
+    consensus.length > 0 ? card("daily", [
+      title("t", "微博 · 每日共识票", "点股票名直接打开 K 线"),
+      h("table", { key: "t", className: "lkb-table", style: { width: "100%", fontSize: 12 } }, [
+        h("thead", { key: "h" }, h("tr", null, ["日期", "股票", "提及博主数", "博主"].map((x) => h("th", { key: x }, x)))),
+        h("tbody", { key: "b" }, consensus.map((r, i) => h("tr", { key: r.date + r.code + i }, [
+          h("td", { key: 0 }, r.date),
+          h("td", { key: 1 }, [
+            h("span", { key: "n", className: "lkb-name", style: { cursor: onOpen ? "pointer" : "default" }, onClick: () => onOpen && onOpen(r.code, r.name) }, r.name || r.code),
+            h("span", { key: "c", className: "lkb-code" }, " " + r.code)
+          ]),
+          h("td", { key: 2 }, r.count + " 人"),
+          h("td", { key: 3, style: { opacity: 0.75 } }, (r.bloggers || []).join("、"))
+        ])))
+      ])
+    ]) : null,
+    bili.length > 0 ? card("bili", [
+      title("t", "B 站 · 热门视频", "按播放量排序；仅作方法论参考"),
+      h("div", { key: "l", style: { display: "flex", flexDirection: "column", gap: 6 } }, bili.map((v, i) => h("div", { key: i, style: { display: "flex", gap: 8, alignItems: "baseline" } }, [
+        h("span", { key: "p", className: "lkb-status", style: { minWidth: 54 } }, (v.play || 0).toLocaleString("en-US") + " 播"),
+        h("span", { key: "t", style: { flex: 1, minWidth: 0 } }, link(v.url, v.title || v.url)),
+        h("span", { key: "a", className: "lkb-status" }, v.author + (v.date ? " · " + v.date : ""))
+      ])))
+    ]) : null,
+    zhihu.length > 0 ? card("zhihu", [
+      title("t", "知乎 · 高赞长文", "按赞同数排序"),
+      h("div", { key: "l", style: { display: "flex", flexDirection: "column", gap: 8 } }, zhihu.map((z, i) => h("div", { key: i }, [
+        h("div", { key: "h", style: { display: "flex", gap: 8, alignItems: "baseline" } }, [
+          h("span", { key: "v", className: "lkb-status", style: { minWidth: 54 } }, (z.votes || 0) + " 赞"),
+          h("span", { key: "q", style: { flex: 1, minWidth: 0, fontWeight: 600 } }, link(z.url, z.question || "（无标题）")),
+          h("span", { key: "a", className: "lkb-status" }, z.author)
+        ]),
+        h("div", { key: "e", className: "lkb-status", style: { marginLeft: 62, lineHeight: 1.5 } }, z.excerpt || "")
+      ])))
+    ]) : null,
+    keywords.length > 0 ? card("kw", [
+      title("t", "跨平台高频关键词", "按出现文档数；只代表讨论热度，不是收益证据"),
+      h("div", { key: "c", className: "lkb-chipRow" }, keywords.map((k) => h("span", { key: k.word, className: "lkb-chip", title: k.count + " 篇" }, k.word + " " + k.count)))
     ]) : null
   ]);
 }
@@ -5120,6 +5311,7 @@ var TABS = [
   // 原 screener-tab.js 源码保留未删，需要时可把 import 与 TABS 行加回来。
   // QuantTab 的实现与下面的渲染分支保留，随时可以换回来或并列出现。
   { key: "strategy", label: "策略" },
+  { key: "bloggers", label: "博主" },
   { key: "news", label: "快讯" },
   { key: "analysis", label: "分析" }
 ];
@@ -5158,6 +5350,12 @@ var TAB_ICONS = {
     ["path", { d: "M4 19V5" }],
     ["path", { d: "M4 19h16" }],
     ["path", { d: "M8 15l3.5-4 3 2.5L20 7" }]
+  ],
+  // 博主：对话气泡
+  bloggers: [
+    ["path", { d: "M4.5 6.5h15v9h-8l-4.5 3.5v-3.5h-2.5z" }],
+    ["path", { d: "M8 10.5h8" }],
+    ["path", { d: "M8 12.5h5" }]
   ],
   // 快讯：报纸
   news: [
@@ -5336,7 +5534,7 @@ function QuantBoxPanel({ onClose }) {
   };
   const tabBadge = (key) => key === "watchlist" && watchCodes.length > 0 ? watchCodes.length : null;
   const mkt = marketOpenLabel();
-  const body = tab === "indices" ? h(IndicesTab, { onOpen: openStock }) : tab === "market" ? h(MarketTab, { onOpen: openStock, watchCodes }) : tab === "watchlist" ? h(WatchlistTab, { onOpen: openStock, bump: watchBump }) : tab === "strategy" ? h(StrategyTab, { onOpen: openStock }) : tab === "quant" ? h(QuantTab, { onOpen: openStock }) : tab === "analysis" ? h(AnalysisTab, { onOpen: openStock, configured: analysisCfg2.configured, onOpenSettings: () => setSettingsOpen(true) }) : h(NewsTab, { onOpen: openStock });
+  const body = tab === "indices" ? h(IndicesTab, { onOpen: openStock }) : tab === "market" ? h(MarketTab, { onOpen: openStock, watchCodes }) : tab === "watchlist" ? h(WatchlistTab, { onOpen: openStock, bump: watchBump }) : tab === "strategy" ? h(StrategyTab, { onOpen: openStock }) : tab === "bloggers" ? h(BloggersTab, { onOpen: openStock }) : tab === "quant" ? h(QuantTab, { onOpen: openStock }) : tab === "analysis" ? h(AnalysisTab, { onOpen: openStock, configured: analysisCfg2.configured, onOpenSettings: () => setSettingsOpen(true) }) : h(NewsTab, { onOpen: openStock });
   return h(
     "div",
     {
