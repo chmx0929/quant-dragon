@@ -8,7 +8,9 @@
 
 ---
 
-2026-12-08 用户决定以 4 万元实盘资金切换 P01。其研究口径 +8221.63% 已完成逐笔复算，但容量、历史成分时点与选参偏差均已在[上线判定记录](docs/V7_RETURN_CHAMPION_DECISION_20261207.md)列明；小资金前向结果需重新积累。
+2026-12-08 用户决定以 4 万元实盘资金切换 P01。
+> 2026-12-11 外部内容蒸馏结论：B站向阳阳阳阳及第二批UP的日线/分钟/标题策略、P01四项优化候选均未跑赢P01；微博博主/充电视频已可访问但未形成稳定alpha。P01参数与档案不变。详见 [FINAL_RESULT](research/contest/bili_2026/FINAL_RESULT.md)、[P01_OPTIMIZATION](research/contest/bili_2026/P01_OPTIMIZATION.md)。
+其研究口径 +8221.63% 已完成逐笔复算，但容量、历史成分时点与选参偏差均已在[上线判定记录](docs/V7_RETURN_CHAMPION_DECISION_20261207.md)列明；小资金前向结果需重新积累。
 
 ## 一、数据与可复现性
 
@@ -236,6 +238,12 @@ python scripts/gen_scripts_index.py --check    # 脚本清单一致
 | [FACTORIAL_BUY_SELL_20261207](docs/FACTORIAL_BUY_SELL_20261207.md) | 买卖点 × 策略数量 × 参数的联合网格与样本外选择规则 |
 | [V7_MA_ABLATION_20261207](docs/V7_MA_ABLATION_20261207.md) | 个股/板块均线排列、规则删减与单仓联合回放 |
 | [AUDIT_FULL_20261207](docs/AUDIT_FULL_20261207.md) | 新口径独立审查：结构/数据流、B1~C1 修复、train_net 依据 |
+| [BILI_UP_3706966528494365](docs/BILI_UP_3706966528494365_20261210.md) | 向阳阳阳阳单视频ASR：科技诱多/红利银行白酒；只作学习记录 |
+| [BILI_2026_FINAL](research/contest/bili_2026/FINAL_RESULT.md) | BiliDistill v1最终结果：326视频/325条转写（含47充电）；UP A标题/情绪策略为负，无策略打赢P01 |
+| [BILI_METHOD](research/contest/bili_2026/STRATEGY_METHOD_V1.md) | 向阳阳阳阳方法论落地BiliMethod v1：日线/分钟均跑输P01 |
+| [BILI_MINUTE](research/contest/bili_2026/MINUTE_TEST_RESULT.md) | 分钟K线尾盘确认版：512笔/胜率14.6%/累计-100% |
+| [BILI_LAYERS](research/contest/bili_2026/METHOD_LAYERS.md) | 向阳阳阳阳大盘-板块ETF-个股-仓位四层方法论 |
+| [BILI_P01_OPT](research/contest/bili_2026/P01_OPTIMIZATION.md) | 板块强度/MA7/强者恒强四项P01候选：全路径全部变差 |
 | [INDEX](docs/INDEX.md) | 完整文档地图（含历史文档标记） |
 | [CHANGELOG](docs/CHANGELOG.md) | 全部变更与实验流水 |
 | [DATA_MANIFEST](docs/DATA_MANIFEST.md) | 数据资产清单（脚本生成） |

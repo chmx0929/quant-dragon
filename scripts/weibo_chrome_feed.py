@@ -1,5 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Chrome抓微博首页推荐流中的股市相关内容（不用API）。"""
+"""Chrome抓微博股市频道（不用API）。
+
+默认页面：https://weibo.com/hot/weibo/1028031288
+- 用户提供的股市频道；
+- 滚动加载 article，过滤股票关键词；
+- 仅研究，不改P01。
+"""
 import json,time,re,hashlib
 from pathlib import Path
 from playwright.sync_api import sync_playwright

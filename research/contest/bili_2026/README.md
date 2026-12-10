@@ -29,3 +29,17 @@
 - 326条视频元数据已入库；278条公开视频ASR完成；
 - UP A标题/情绪策略回测为负；UP B教学规则无直接可回测信号；
 - **结论：BiliDistill v1不采用，P01不变**；详见 FINAL_RESULT.md。
+
+## 结果索引
+
+- [FINAL_RESULT.md](FINAL_RESULT.md)：BiliDistill v1最终结论
+- [STRATEGY_METHOD_V1.md](STRATEGY_METHOD_V1.md)：向阳阳阳阳方法论日线版
+- [MINUTE_TEST_RESULT.md](MINUTE_TEST_RESULT.md)：分钟K线版
+- [METHOD_LAYERS.md](METHOD_LAYERS.md)：大盘/板块ETF/个股/仓位四层
+- [P01_OPTIMIZATION.md](P01_OPTIMIZATION.md)：P01四项候选全路径（全部不采用）
+
+## 结论
+
+- 充电视频可访问，47/47已转写（旧cookies未登录导致此前跳过）；
+- 原两UP 326视频/278公开ASR；新7UP 2066条仅清单；
+- 没有任何外部策略跑赢P01；P01未改。

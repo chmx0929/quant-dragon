@@ -1,5 +1,12 @@
 # 变更与复盘流水（从 README 拆出）
 
+286. **文档/注释全量同步（2026-12-11 01:45）**
+
+  · README/STATUS/INDEX/V7_STRATEGY/WEIBO_KOL_RADAR/CROSS_PLATFORM/BILI README 更新；
+  · 补充：BiliDistill/充电47/P01四候选全部跑输、分钟版、新7UP2066条、17:00/08:00研究调度；
+  · config/v7.py 注释、weibo_overnight_collect/deepseek_ocr/weibo_chrome_feed 注释更新；
+  · P01参数未改；数字口径：326视频、325转写（含47充电）、630978字。
+
 285. **P01优化候选全路径验证（2026-12-11 01:35）**
 
   · C3大盘MA7：109笔净+2223.8% vs 基准+8221.6%；

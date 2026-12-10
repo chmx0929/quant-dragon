@@ -88,6 +88,7 @@ import json
 # ⚠ P01 的六条规则（个股/板块均线排列、趋势失守、峰值回撤、持有满3日）已下沉 `topdown_v9`
 #   的 argparse（2026-12-09）；`config.as_command()` 可逐笔复现 P01 基准。
 #   历史 P01 基线见 `reports/v7_forward_validation/legacy/full_net.json`，现行基准见 `reports/v7_base_latest.json`。
+# 2026-12-11 外部内容研究收口：BiliDistill/P01候选均未通过，外部内容不改P01参数。
 RULE_PROFILE = "p01_net"
 RULE_FREEZE_DATE = "20261208"
 RULE_EFFECTIVE_DATE = "20261208"  # 此交易日收盘起生成新规则的计划（P01 全期冠军）

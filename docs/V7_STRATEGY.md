@@ -352,3 +352,25 @@
 - **结论**：选区分力更好的**情绪温度分**一个即可；BBD 对次日方向几乎无信息（AUC≈0.5），不作为门槛/过滤器接入。
 - 同时提醒：两者绝对区分力都弱（AUC 0.51~0.52）——情绪分的价值主要在「极端区间的门槛校准」
   （<35 不开仓、>95 暂缓卖），不是精确择时。
+
+## 九、外部内容蒸馏与P01优化验证（2026-12-11）
+
+仅作研究，不改P01。
+
+| 实验 | 结果 | 结论 |
+|---|---|---|
+| 向阳阳阳阳BiliMethod日线 | 183笔/胜率33.9%/累计-26.39%/MDD-84.34% | 不采用 |
+| BiliMethod分钟尾盘版 | 512笔/胜率14.6%/累计-100% | 不采用 |
+| P01 C3 大盘MA7闸门 | 109笔/净+2223.80% | 变差 |
+| P01 C1 板块强度排序 | 156笔/净+5957.04% | 变差 |
+| P01 C1 只取前10板块 | 62笔/净+134.07%/MDD20.33% | 收益崩塌 |
+| P01 C4 强者恒强排序 | 155笔/净+623.24%/MDD55.48% | 变差 |
+
+充电视频访问结论：此前47条充电视频被跳过是批处理使用未登录旧cookies；用本机Chrome登录态导出cookies后47/47可下载音轨并转写，不是付费权限问题。
+
+详细报告：
+- [FINAL_RESULT](../research/contest/bili_2026/FINAL_RESULT.md)
+- [STRATEGY_METHOD_V1](../research/contest/bili_2026/STRATEGY_METHOD_V1.md)
+- [MINUTE_TEST_RESULT](../research/contest/bili_2026/MINUTE_TEST_RESULT.md)
+- [P01_OPTIMIZATION](../research/contest/bili_2026/P01_OPTIMIZATION.md)
+- [METHOD_LAYERS](../research/contest/bili_2026/METHOD_LAYERS.md)

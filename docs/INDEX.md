@@ -32,6 +32,12 @@
 | [CROSS_PLATFORM_RADAR_V1.md](CROSS_PLATFORM_RADAR_V1.md) | 跨平台经验雷达 CROSS-RADAR-v1：B站/知乎/微博/贴吧采集、弱转强验证、可靠性分级（13018篇；无P01增量） |
 | [ZHIHU_DISTILL_V1.md](ZHIHU_DISTILL_V1.md) | 知乎经验蒸馏 ZH-DISTILL-v1：34条高相关长文、涨停回马枪尾盘策略初筛（不接入P01） |
 | [EXPERT_REVIEW_20261210.md](EXPERT_REVIEW_20261210.md) | 2026-12-10 专家扫描 C：运行态/一致性增量与 P0 建议（含 H01 14:46/口径列收口） |
+| [../docs/BILI_UP_3706966528494365_20261210.md](BILI_UP_3706966528494365_20261210.md) | 向阳阳阳阳单视频ASR：科技诱多/红利银行白酒；不构成建议 |
+| [../research/contest/bili_2026/FINAL_RESULT.md](../research/contest/bili_2026/FINAL_RESULT.md) | BiliDistill v1：326视频/47充电/325条转写；UP A标题策略为负，无策略打赢P01 |
+| [../research/contest/bili_2026/STRATEGY_METHOD_V1.md](../research/contest/bili_2026/STRATEGY_METHOD_V1.md) | 向阳阳阳阳方法论落地BiliMethod v1：日线183笔/-26.39%/MDD-84.34% |
+| [../research/contest/bili_2026/MINUTE_TEST_RESULT.md](../research/contest/bili_2026/MINUTE_TEST_RESULT.md) | 分钟K线版：14:50尾盘确认；512笔/胜率14.6%/累计-100% |
+| [../research/contest/bili_2026/METHOD_LAYERS.md](../research/contest/bili_2026/METHOD_LAYERS.md) | 大盘/板块ETF/个股/仓位四层方法论与P01候选 |
+| [../research/contest/bili_2026/P01_OPTIMIZATION.md](../research/contest/bili_2026/P01_OPTIMIZATION.md) | P01优化四项全路径：全部跑输，不采用 |
 | [UP_RADAR_V1.md](UP_RADAR_V1.md) | B站炒股UP策略雷达：299位UP初筛、25位候选、验证优先级与硬性准入 |
 | [QL_DISTILL_V1.md](QL_DISTILL_V1.md) | 擒龙先生 260条视频/252条字幕经验蒸馏、标题市场状态指数初筛与 QL-DISTILL-v1 观察版（不进入生产） |
 | [UP_DISTILL_V1.md](UP_DISTILL_V1.md) | UP主「陈小群o」112条视频经验蒸馏、可编码规则初筛与 UP-DISTILL-v1 观察版（不进入生产） |

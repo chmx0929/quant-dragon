@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
-"""DeepSeek OCR API 封装（图片 bytes -> 文本）。"""
+"""DeepSeek OCR API 封装（图片 bytes -> 文本）。
+
+密钥只从本机 ~/.dsh 配置读取，不写入仓库/日志；
+接口：POST https://api.deepseek.com/v1/tools/ocr，purpose=text_recognition。
+"""
 import json,re,requests
 from pathlib import Path
 KEY=None

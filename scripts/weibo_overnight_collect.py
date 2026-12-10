@@ -1,5 +1,12 @@
 # -*- coding: utf-8 -*-
-"""微博认证财经博主 17:00-08:00 轮询采集：最新帖子/图片OCR/评论/持仓线索。"""
+"""微博认证财经博主 17:00-08:00 轮询采集：最新帖子/图片OCR/评论/持仓线索。
+
+2026-12-11补充：
+- 充电视频需登录态 cookies；旧版未登录会跳过，不是权限问题；
+- 图片OCR优先用 scripts/deepseek_ocr.py（DeepSeek OCR），失败留空；
+- 观察池=367认证活跃 + 顶级游资王 + 猪吃饲料z + 满仓攻略君 + 复利玫瑰；
+- 仅研究/纸面，不改P01。
+"""
 import json,re,time,requests,email.utils,hashlib,tempfile,datetime
 from pathlib import Path
 from PIL import Image
