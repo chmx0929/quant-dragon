@@ -331,6 +331,8 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
     ap.add_argument("--sector-shuffle", type=int, default=0, help=">0 时按种子随机置换行业归属")
     ap.add_argument("--min-limit-up", type=int, default=V7.MIN_LIMIT_UP, help="涨停家数下限（默认取 config，0=不设）")
     ap.add_argument("--min-board-height", type=int, default=0, help="最高连板高度下限（0=不设）")
+    ap.add_argument("--promo-min", type=float, default=0.0,
+                    help="研究用：首板晋级率下限（0=关闭；昨日首板今日继续涨停占比）")
     ap.add_argument("--min-amt-mode", default="fixed", choices=("fixed", "adaptive", "ratio"),
                     help="成交额门槛口径：fixed 绝对值 / adaptive 按上证成交额相对 250 日中位数缩放 / ratio 按个股自身 250 日均额")
     ap.add_argument("--min-amt-ratio", type=float, default=1.0,
@@ -765,6 +767,7 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
         _dl = sorted(_lim)
         _prev_idx = {}
         _height: dict[str, int] = {}
+        _prev_firsts: set[str] = set()
         _pos = {d: k for k, d in enumerate(_dl)}
         for _d in _dl:
             _codes = {str(r.get("ts_code") or "") for r in (_lim.get(_d) or [])}
@@ -777,9 +780,15 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
                     _height[_c] = 1
                 _prev_idx[_c] = _pos[_d]
             _hs = [_height[_c] for _c in _codes]
+            # 首板晋级率：昨日首板（height==1）今日仍在涨停池 / 昨日首板数
+            _firsts = {_c for _c in _codes if _height.get(_c, 0) == 1}
+            _promo = (len(_prev_firsts & _codes) / len(_prev_firsts)
+                      if _prev_firsts else float("nan"))
             ladder_day[_d] = {"limit_up": len(_codes),
                               "max_height": int(max(_hs)) if _hs else 0,
-                              "broken": len(_zl.get(_d) or [])}
+                              "broken": len(_zl.get(_d) or []),
+                              "promo": _promo}
+            _prev_firsts = _firsts
             # 研究用：涨停封板时间/开板次数（只对当日涨停候选生效）
             for _r in (_lim.get(_d) or []):
                 if str(_r.get("limit") or "") != "U":
@@ -1512,7 +1521,11 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
             if a.min_board_height > 0 and _ladder["max_height"] < a.min_board_height:
                 _ladder_block = True
         _entry_gate_ok = market_ok if a.market_gate == "on" else True
-        _block_buy = (_sent_block_buy or _ladder_block or _mkt_amt_block_buy
+        _promo = _ladder.get("promo") if _ladder is not None else None
+        _promo_block = (a.promo_min > 0
+                        and (_promo is None or not np.isfinite(_promo)
+                             or _promo < a.promo_min))
+        _block_buy = (_sent_block_buy or _ladder_block or _promo_block or _mkt_amt_block_buy
                       or (not _entry_gate_ok and not a.market_off_bull))
         # 卖：个股/板块
         for p in pos:
