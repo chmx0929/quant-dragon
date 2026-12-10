@@ -1,5 +1,11 @@
 # 变更与复盘流水（从 README 拆出）
 
+276. **B站视频分析能力/登录阻塞（2026-12-10 22:10）**
+
+  · 单视频BVID->音频->DeepSeek ASR->文本；关键帧DeepSeek OCR；脚本bili_video_analyze.py；
+  · 实测30秒ASR成功；用户UP空间页需B站登录，自动Chrome停在登录弹窗；
+  · 需要具体视频链接或复用登录态；P01未改。
+
 275. **股市频道URL Chrome接入（2026-12-10 21:55）**
 
   · 用户提供 weibo.com/hot/weibo/1028031288，Chrome打开验证为股市频道；

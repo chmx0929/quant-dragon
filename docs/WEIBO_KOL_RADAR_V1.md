@@ -769,3 +769,27 @@
 - 仍需要用Chrome滚动加载；
 - 帖子作者/图片解析需要继续优化；
 - 频道是推荐流，不保证覆盖全部个股。
+## 28. B站视频分析能力（22:10）
+
+### 28.1 已打通
+
+- 单个视频：BVID/URL -> view/audio -> ffmpeg切30秒 -> DeepSeek ASR -> 文本；
+- 关键帧：ffmpeg抽帧 -> DeepSeek OCR；
+- 可提取股票名/代码/板块/策略；
+- 脚本：`scripts/bili_video_analyze.py`；
+- 实测30秒音频ASR成功，转写正常；DeepSeek OCR单张约2.2秒。
+
+### 28.2 当前阻塞
+
+- 用户给的UP空间页：`https://space.bilibili.com/3706966528494365/upload/video`；
+- 自动Chrome打开只到B站登录弹窗，无法获取该UP视频列表；
+- 本地保存的B站cookies已失效；Chrome的Cookies数据库被Chrome进程锁定，无法直接复制登录态。
+
+### 28.3 需要
+
+任选其一：
+1. 发一个该UP的具体视频链接/BVID（视频页通常可直接访问）；
+2. 在可见Chrome窗口完成B站登录后让我复用登录态；
+3. 导出B站cookies。
+
+拿到视频后可直接输出：转写文字、关键帧OCR、提到的股票/板块、策略要点。
