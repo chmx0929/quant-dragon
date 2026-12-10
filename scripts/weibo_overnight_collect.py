@@ -9,7 +9,7 @@ S=requests.Session();S.headers.update({"User-Agent":"Mozilla/5.0 (Windows NT 10.
 for c in json.loads((A/"weibo_cookies.json").read_text(encoding="utf-8")): S.cookies.set(c.get("name"),c.get("value"),domain=c.get("domain"),path=c.get("path","/"))
 # watchlist
 bs=[b for b in json.loads((K/"verified_active.json").read_text(encoding="utf-8")) if b.get("active")]
-manual=[{"uid":"6475628130","name":"顶级游资王","fans":"10.2万","verified_reason":"财经博主"},{"uid":"8403375946","name":"猪吃饲料z","fans":"1.2万","verified_reason":""}]
+manual=[{"uid":"6475628130","name":"顶级游资王","fans":"10.2万","verified_reason":"财经博主"},{"uid":"8403375946","name":"猪吃饲料z","fans":"1.2万","verified_reason":""},{"uid":"7712162306","name":"满仓攻略君","fans":"","verified_reason":""},{"uid":"1920323413","name":"复利玫瑰顺势而为","fans":"","verified_reason":""}]
 seen_uids={b["uid"] for b in bs}
 for m in manual:
  if m["uid"] not in seen_uids:bs.append({**m,"active":True,"posts":[]})
