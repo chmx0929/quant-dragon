@@ -8,7 +8,7 @@
 |---|---|
 | [../README.md](../README.md) | 唯一对外说明：数据口径、四层买卖点表、基准、参数验证、已知局限 |
 | [STATUS.md](STATUS.md) | 当前状态速查（基准/方案/数据/调度/风险） |
-| [AUDIT_FULL_20261208.md](AUDIT_FULL_20261208.md) | P01 上线后全项目扫描审计（代码修复保留；文中「7 个定时任务/盘中巡检」已复核更正为实际 2 个，见页首） |
+| [AUDIT_FULL_20261208.md](AUDIT_FULL_20261208.md) | P01 上线后全项目扫描审计（当时 2 个任务；2026-12-10 新增 H01 14:46 后为 3 个，见页首） |
 | [V7_RETURN_CHAMPION_DECISION_20261207.md](V7_RETURN_CHAMPION_DECISION_20261207.md) | 全期收益冠军 P01 的四指标、历史成员、真实竞价核验与上线决定 |
 | [P01_KILL_SWITCH.md](P01_KILL_SWITCH.md) | P01 停机/复审规则（30% 日净回撤告警、40% 自动停 + 人工复审；毛口径笔级评估）。**2026-12-09 已落地**：`engine/v7_kill_switch.py` + 推送置顶 + L1 停新仓 |
 | [P0_EXECUTION_20261209.md](P0_EXECUTION_20261209.md) | P0 四项执行实测（含下沉前诊断）：`max_hold=3` 断崖、kill-switch、doctor 差异；P0-2/P0-3 后续已完成 |
@@ -27,6 +27,7 @@
 | [STRATEGY_HUIMAQIANG_LIVE_SOP.md](STRATEGY_HUIMAQIANG_LIVE_SOP.md) | H01 尾盘回马枪实盘/纸面操作 SOP：首板筛选、T+2~T+5回调确认、14:50买入、卖出与风控 |
 | [STRATEGY_HUIMAQIANG_V1.md](STRATEGY_HUIMAQIANG_V1.md) | H01 尾盘回马枪独立策略：规则、14:50执行、单仓42笔/+312.66%/回撤13.64%初筛（不并入P01） |
 | [ZHIHU_DISTILL_V1.md](ZHIHU_DISTILL_V1.md) | 知乎经验蒸馏 ZH-DISTILL-v1：34条高相关长文、涨停回马枪尾盘策略初筛（不接入P01） |
+| [EXPERT_REVIEW_20261210.md](EXPERT_REVIEW_20261210.md) | 2026-12-10 专家扫描 C：运行态/一致性增量与 P0 建议（含 H01 14:46/口径列收口） |
 | [UP_RADAR_V1.md](UP_RADAR_V1.md) | B站炒股UP策略雷达：299位UP初筛、25位候选、验证优先级与硬性准入 |
 | [QL_DISTILL_V1.md](QL_DISTILL_V1.md) | 擒龙先生 260条视频/252条字幕经验蒸馏、标题市场状态指数初筛与 QL-DISTILL-v1 观察版（不进入生产） |
 | [UP_DISTILL_V1.md](UP_DISTILL_V1.md) | UP主「陈小群o」112条视频经验蒸馏、可编码规则初筛与 UP-DISTILL-v1 观察版（不进入生产） |

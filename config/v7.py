@@ -1031,8 +1031,8 @@ SCHEDULE_TELEMETRY_NOTE = (
     "本机 logs/quant_v7.jsonl 只记录**在项目目录下执行**的 run；"
     "若任务在外部 harness 运行且产出不回写本目录，留痕停更属正常，须到 harness 侧核对。"
 )
-# 2026-12-08 复核：内容仍是 **2 个**（09:00 晨间提醒、20:00 主选股）。
-# 「重建 7 个 + 盘中巡检 4 次 + 周五复盘」与用户「只保留 20:00 + 09:00」的决定冲突，已删。
+# 2026-12-10 复核：内容 **3 个**（09:00 晨间、20:00 主选股、14:46 H01 纸面扫描）。
+# H01 只推信号/表格，不自动下单，独立于 P01。
 # 注意：本清单只说明「应该跑什么」，不校验平台任务是否真的存在。
 SCHEDULE: tuple[dict, ...] = (
     {"time": "工作日 20:00", "task": "主选股（端到端：数据→情绪→选股→卖点→净值→前向账户）",
@@ -1041,4 +1041,8 @@ SCHEDULE: tuple[dict, ...] = (
     {"time": "工作日 09:00", "task": "晨间提醒（复用前一晚产物重推，不重跑选股）",
      "cmd": "scripts/quant_v7.py push",
      "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0"},
+    {"time": "工作日 14:46", "task": "H01 尾盘回马枪纸面信号扫描（只推信号/表格，不自动下单）",
+     "cmd": "scripts/huimaqiang_scan.py --mode live",
+     "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=14;BYMINUTE=46",
+     "paper_only": True},
 )

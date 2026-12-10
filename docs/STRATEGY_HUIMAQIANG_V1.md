@@ -212,7 +212,7 @@
 
 已加 `precheck()`（**只标注、不改判定**）：产物新增 `precheck_summary.still_alive / likely_out`，
 每条候选带 `prev_close / prev_low / hard_floor / need_price / need_gain_pct / likely_out / listed_days`。
-14:48 推送必须区分「仍有戏」与「大概率出局」，不得统称「候选」造成误导。
+14:46 推送必须区分「仍有戏」与「大概率出局」，不得统称「候选」造成误导。
 
 ## 5. 风险与未完成项
 

@@ -216,6 +216,7 @@ python scripts/gen_scripts_index.py --check    # 脚本清单一致
 | [RESEARCH_GOVERNANCE](docs/RESEARCH_GOVERNANCE.md) | 研究治理：2027 封存验证集、实验预算、预注册与 R1~R4 |
 | [EXPERT_REVIEW_20261209](docs/EXPERT_REVIEW_20261209.md) | 12-09 专家审查：收益结构、P0 建议与执行风险 |
 | [DECISION_MVMIN_20261209](docs/DECISION_MVMIN_20261209.md) | 市值下限 ≥50 亿决策记录：实测否决 |
+| [EXPERT_REVIEW_20261210](docs/EXPERT_REVIEW_20261210.md) | 2026-12-10 专家扫描 C：运行态/一致性增量与 P0 建议 |
 | [STRATEGY_HUIMAQIANG_LIVE_SOP](docs/STRATEGY_HUIMAQIANG_LIVE_SOP.md) | H01 尾盘回马枪实盘/纸面操作 SOP |
 | [STRATEGY_HUIMAQIANG_V1](docs/STRATEGY_HUIMAQIANG_V1.md) | H01 尾盘回马枪独立策略（研究版，不并入 P01） |
 | [ZHIHU_DISTILL_V1](docs/ZHIHU_DISTILL_V1.md) | 知乎经验蒸馏：涨停回马枪尾盘策略初筛（研究版，不接入 P01） |

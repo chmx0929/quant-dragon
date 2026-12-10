@@ -87,7 +87,7 @@ sector, sector_limit_count, close_D, low_D, amount_D
 
 | 项 | 规则 |
 |---|---|
-| 时间 | 14:50（可提前 14:48 启动扫描） |
+| 时间 | 14:50（可提前 14:46 启动扫描） |
 | 价格 | 盘口卖一/市价；若滑点 >1% 放弃 |
 | 仓位 | 独立账户 100%；不加仓/不补仓 |
 | 未成交 | 14:55 前未成交则撤单，当日放弃 |
@@ -118,7 +118,7 @@ sector, sector_limit_count, close_D, low_D, amount_D
 3. 清理超期（>T+5）或破位/再涨停的票；
 4. 记录当日观察池。
 
-### 次日 14:48
+### 次日 14:46
 
 1. 运行 `E:/anaconda3/python.exe scripts/huimaqiang_scan.py --mode live`；
 2. 核对 T-1 数据是否就绪；

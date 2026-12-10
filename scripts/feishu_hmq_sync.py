@@ -9,7 +9,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from scripts.feishu_track_sheet import tenant_token  # noqa: E402
 TAB = "回马枪信号"
-COLS = ["日期", "扫描时间", "模式", "状态", "信号数", "候选池", "代码", "名称", "板块", "首板日", "D+", "入场价", "止损", "止盈", "备注"]
+MOUTH = "纸面·理想+312.66%/跳空后+43.59%·未通过压力测试"
+COLS = ["日期", "扫描时间", "模式", "状态", "信号数", "候选池", "代码", "名称", "板块", "首板日", "D+", "入场价", "止损", "止盈", "备注", "口径"]
 def api(method, url, tok, body=None):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method)
@@ -51,24 +52,25 @@ def main() -> int:
     note = str(d.get("note") or d.get("skipped") or "")
     rows = []
     rows.append([date, now, str(d.get("mode") or "live"), status, str(len(sig)), str(len(cand)),
-                 "", "", "", "", "", "", "", "", note[:180]])
+                 "", "", "", "", "", "", "", "", note[:180], MOUTH])
     for h in sig:
         rows.append([date, now, "live", "signal", str(len(sig)), str(len(cand)),
                      str(h.get("code") or ""), str(h.get("name") or ""), str(h.get("sector") or ""),
                      str(h.get("board_date") or ""), f"D+{h.get('k', '')}",
                      str(h.get("entry") or ""), str(h.get("stop_px") or ""), str(h.get("target_px") or ""),
-                     str(h.get("precheck") or "")[:180]])
+                     str(h.get("precheck") or "")[:180], MOUTH])
     url = "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/values"
-    cur = api("GET", url + f"/{sid}!A1:O1000", tok)
+    # 表头每次都写：新增「口径」列后，旧表也能自动补表头。
+    api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:P1", "values": [COLS]}})
+    cur = api("GET", url + f"/{sid}!A1:P1000", tok)
     vals = ((cur.get("data") or {}).get("valueRange") or {}).get("values") or []
     last = 0
     for i, r in enumerate(vals, 1):
-        if any(str(x).strip() for x in r): last = i
+        if any(x is not None and str(x).strip() for x in r): last = i
     if last == 0:
-        api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A1:O1", "values": [COLS]}})
         last = 1
-    start = last + 1
-    api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A{start}:O{start+len(rows)-1}", "values": rows}})
+    start = max(last + 1, 2)
+    api("PUT", url, tok, {"valueRange": {"range": f"{sid}!A{start}:P{start+len(rows)-1}", "values": rows}})
     print(f"{TAB}: ok（{len(rows)} 行，日期 {date}）", file=sys.stderr)
     return 0
 if __name__ == "__main__":

@@ -288,7 +288,7 @@ def snapshot_live(codes: list[str]) -> tuple[dict[str, dict], dict, int]:
 
     返回 (快照, 状态, 退出码)：
       · 非交易日        → 0（**合法跳过**，不算故障，避免节假日刷假告警）
-      · 交易但非盘中时段 → 0（合法跳过；定时任务设 14:48，正常不会落到这里）
+      · 交易但非盘中时段 → 0（合法跳过；定时任务设 14:46，正常不会落到这里）
       · 盘中却拿不到行情 → 1（**真故障**，必须暴露）
     """
     from datahub import realtime
@@ -611,7 +611,7 @@ def main() -> int:
             elif skip == "non_trading":
                 note = "非交易日，合法跳过"
             else:
-                note = f"非盘中时段({skip})，合法跳过；本任务应在 14:48 运行"
+                note = f"非盘中时段({skip})，合法跳过；本任务应在 14:46 运行"
             print(f"[hmq] {note}", file=sys.stderr)
             payload = {"mode": "live", "date": today, "strategy": H.STRATEGY_ID,
                        "signals": [], "skipped": skip, "note": note,
