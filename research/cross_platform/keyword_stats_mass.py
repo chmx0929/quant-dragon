@@ -10,9 +10,10 @@ for p in (C/"zhihu").glob("*.json"):
  try:
   d=json.loads(p.read_text(encoding="utf-8"));texts.append((d.get("meta") or {}).get("question","")+"\n"+(d.get("content") or ""))
  except Exception: pass
-for p in (C/"bilibili_meta").glob("*.json"):
- try: texts.append(json.loads(p.read_text(encoding="utf-8")).get("text",""))
- except Exception: pass
+for sub in ("bilibili_meta","bilibili_search"):
+ for p in (C/sub).glob("*.json"):
+  try: texts.append(json.loads(p.read_text(encoding="utf-8")).get("text",""))
+  except Exception: pass
 for d in ["up_batch_subs","bili_subtitles","bili_subtitles_95391373","bili_subtitles_3546929266952873"]:
  for p in (A/d).glob("*.json"):
   try:
