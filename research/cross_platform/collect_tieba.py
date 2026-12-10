@@ -32,8 +32,9 @@ with sync_playwright() as p:
   uniq.setdefault(r["url"],r)
  picks=list(uniq.values())[:30]
  for i,r in enumerate(picks,1):
+  print("thread",i,r["url"][:80],flush=True)
   try:
-   pg.goto(r["url"],wait_until="domcontentloaded",timeout=60000);time.sleep(3)
+   pg.goto(r["url"],wait_until="commit",timeout=30000);time.sleep(4)
    title=pg.title(); txt=pg.evaluate("""() => Array.from(document.querySelectorAll('.d_post_content,.p_content,.post_content')).slice(0,5).map(x=>(x.innerText||'').trim()).join('\n\n')""")
    if len(txt)<80: txt=pg.evaluate("() => (document.body.innerText||'').slice(0,4000)")
    r["title2"]=title; r["text"]=txt[:6000]
