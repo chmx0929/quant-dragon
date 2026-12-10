@@ -13,6 +13,14 @@ for f in files:
   except:continue
   rows.append(r)
 
+
+# merge Chrome feed
+try:
+ cf=json.loads((K/"chrome_feed.json").read_text(encoding="utf-8"))
+ for p in cf:
+  rows.append({"ts":now.isoformat(timespec="seconds"),"created":p.get("ts"),"uid":p.get("uid"),"blogger":p.get("author"),"verified_reason":"","text":p.get("text") or "","ocr":"","self_comment":"","pics":p.get("pics") or []})
+except Exception:pass
+
 # merge topic/超话 feed
 try:
  tf=json.loads((K/"topic_feed.json").read_text(encoding="utf-8"))
