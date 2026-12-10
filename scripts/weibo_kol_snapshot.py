@@ -19,6 +19,9 @@ _OCR=None
 OCR_CACHE=A/"weibo_kol"/"ocr_cache.json"
 try: OCR_MAP=json.loads(OCR_CACHE.read_text(encoding="utf-8"))
 except Exception: OCR_MAP={}
+COMMENT_CACHE=A/"weibo_kol"/"self_comment_cache.json"
+try: SELF_COMMENTS=json.loads(COMMENT_CACHE.read_text(encoding="utf-8"))
+except Exception: SELF_COMMENTS={}
 def ocr_image(url):
  if not url:return ""
  if url in OCR_MAP:return OCR_MAP[url]
@@ -62,6 +65,33 @@ def mentions(text):
   for nm,c in by.get(ch,[]):
    if text.startswith(nm,i):out.add(c)
  return out
+def blogger_comments(mid,uid):
+ if not mid:return ""
+ if mid in SELF_COMMENTS:return SELF_COMMENTS[mid]
+ out=[]
+ max_id=None
+ for _ in range(2):
+  try:
+   p={"id":str(mid),"mid":str(mid),"max_id_type":0}
+   if max_id:p["max_id"]=max_id
+   j=S.get("https://m.weibo.cn/comments/hotflow",params=p,timeout=15).json()
+   d=j.get("data") or {}
+   for c in d.get("data") or []:
+    try: cu=str((c.get("user") or {}).get("id") or "")
+    except Exception: cu=""
+    if cu==str(uid):
+     t=re.sub(r"<[^>]+>"," ",c.get("text") or "");t=re.sub(r"\s+"," ",t).strip()
+     if len(t)>=3:out.append(t)
+   max_id=d.get("max_id")
+   if not max_id:break
+  except Exception:break
+ txt=" ".join(dict.fromkeys(out))[:300]
+ SELF_COMMENTS[mid]=txt
+ try:
+  COMMENT_CACHE.parent.mkdir(parents=True,exist_ok=True);COMMENT_CACHE.write_text(json.dumps(SELF_COMMENTS,ensure_ascii=False),encoding="utf-8")
+ except Exception:pass
+ return txt
+
 def post_date(s):
  try:return email.utils.parsedate_to_datetime(s)
  except Exception:return None
@@ -90,9 +120,10 @@ for b in TRACK:
     u=(p.get("large") or {}).get("url") or p.get("url")
     t=ocr_image(u)
     if t: pic_text.append(t)
-   full=(text+" "+" ".join(pic_text)).strip()
+   selfc=blogger_comments(m.get("id"),b["uid"])
+   full=(text+" "+" ".join(pic_text)+" "+selfc).strip()
    if len(full)<30 or not any(x in full for x in bull):continue
-   src="图文" if pic_text else "文字"
+   src=("图文" if pic_text else "文字")+("+评论" if selfc else "")
    for c6 in mentions(full):
     k=(b["uid"],d,c6)
     if k in seen:continue

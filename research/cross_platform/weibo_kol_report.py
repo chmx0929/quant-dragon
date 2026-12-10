@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """微博财经博主荐股：每日共识、博主胜率、媒体/个人分开。"""
-import json,re,pickle,email.utils
+import json,re,pickle,email.utils,os
 from pathlib import Path
 from collections import defaultdict,Counter
 import numpy as np
-R=Path(r"E:/quant-dragon");A=R/"artifacts";K=A/"weibo_kol";POSTS=K/"posts"
+R=Path(r"E:/quant-dragon");A=R/"artifacts";K=A/"weibo_kol";POSTS=K/(os.environ.get("KOL_POSTS") or "posts")
 m=pickle.loads((R/"data/backtest/cache/marketx_live.pkl").read_bytes());days=sorted(m);di={d:i for i,d in enumerate(days)}
 names=pickle.loads((R/"data/live/stock_names.pkl").read_bytes())
 code_full={};name_to_code={}
