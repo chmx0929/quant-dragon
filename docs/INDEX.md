@@ -26,6 +26,7 @@
 | [FACTOR_DRAGON_TIGER_20261209.md](FACTOR_DRAGON_TIGER_20261209.md) | 龙虎榜主题/股票池选股，并按涨幅/跌幅上榜原因拆分（均不及现行 P01，不采用） |
 | [STRATEGY_HUIMAQIANG_LIVE_SOP.md](STRATEGY_HUIMAQIANG_LIVE_SOP.md) | H01 尾盘回马枪实盘/纸面操作 SOP：首板筛选、T+2~T+5回调确认、14:50买入、卖出与风控 |
 | [STRATEGY_HUIMAQIANG_V1.md](STRATEGY_HUIMAQIANG_V1.md) | H01 尾盘回马枪独立策略：规则、14:50执行、单仓42笔/+312.66%/回撤13.64%初筛（不并入P01） |
+| [WEIBO_KOL_RADAR_V1.md](WEIBO_KOL_RADAR_V1.md) | 微博财经博主雷达：100位博主/10252帖/个人博主T+1扣成本+0.86%；无稳定每日共识；不接P01 |
 | [P01_ORTHOGONAL_IDEAS_20261210.md](P01_ORTHOGONAL_IDEAS_20261210.md) | P01正交增量方向扫描：13018篇语料→首板晋级率候选；交易级改善，未全路径/不采用 |
 | [EXTERNAL_RULES_VALIDATION_20261210.md](EXTERNAL_RULES_VALIDATION_20261210.md) | 外部规则全路径验证：MA60/尾盘30/竞价九形态；均未通过，P01未改 |
 | [CROSS_PLATFORM_RADAR_V1.md](CROSS_PLATFORM_RADAR_V1.md) | 跨平台经验雷达 CROSS-RADAR-v1：B站/知乎/微博/贴吧采集、弱转强验证、可靠性分级（13018篇；无P01增量） |
