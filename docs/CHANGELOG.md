@@ -1,5 +1,11 @@
 # 变更与复盘流水（从 README 拆出）
 
+275. **股市频道URL Chrome接入（2026-12-10 21:55）**
+
+  · 用户提供 weibo.com/hot/weibo/1028031288，Chrome打开验证为股市频道；
+  · 首轮滚动抓30条股票帖；weibo_chrome_feed默认改该URL；17:00/08早报已接；
+  · 作者/图片解析待优化；P01未改。
+
 274. **Chrome首页/热门推荐流接入（2026-12-10 21:50）**
 
   · Playwright+Chrome登录态抓首页/热门流，过滤股票内容；新增weibo_chrome_feed.py；17:00任务已加；

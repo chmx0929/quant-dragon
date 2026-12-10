@@ -10,8 +10,8 @@ seen=set();out=[]
 with sync_playwright() as p:
  b=p.chromium.launch(headless=False,executable_path=CHROME,args=["--no-sandbox","--disable-blink-features=AutomationControlled"])
  ctx=b.new_context(viewport={"width":1400,"height":1000},locale="zh-CN",user_agent=UA);ctx.add_cookies([{k:v for k,v in c.items() if k in ("name","value","domain","path","expires","httpOnly","secure","sameSite")} for c in ck if c.get("name")])
- pg=ctx.new_page();pg.goto("https://weibo.com/",wait_until="domcontentloaded",timeout=60000);time.sleep(8)
- for i in range(14):
+ pg=ctx.new_page();pg.goto("https://weibo.com/hot/weibo/1028031288",wait_until="domcontentloaded",timeout=60000);time.sleep(10)
+ for i in range(22):
   pg.mouse.wheel(0,1400);time.sleep(2.0)
   items=pg.evaluate("""() => Array.from(document.querySelectorAll('article')).map(a=>{
     const links=Array.from(a.querySelectorAll('a[href*="weibo.com/u/"]')).map(x=>({t:(x.innerText||'').trim(),h:x.href}));
