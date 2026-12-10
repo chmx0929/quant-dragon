@@ -24,9 +24,13 @@ def build():
  now=datetime.datetime.now();day=now.strftime("%Y%m%d");rows=[]
  for x in picks[:25]:
   mark="A" if x.get("score",0)>=3 else ("B" if x.get("score",0)>=2 else "C")
-  link=" ".join(x.get("urls") or []) or "无链接"
+  ev=[e for e in (x.get("evidence") or []) if e.get("url")]
+  if ev:
+   link="；".join(f"{e.get('blogger','未知')}：{e['url']}" for e in ev)
+  else:
+   link="；".join(x.get("urls") or []) or "无链接"
   reason=x.get("reason") or "";sample=(x.get("sample") or "").replace("\n"," ")[:120]
-  rows.append([day,day,",".join(x.get("bloggers") or []),"",x.get("code"),x.get("name"),now.strftime("%H:%M"),"隔夜早报",f"[{mark}] {reason}；{sample}"[:240],"纸面观察",f"链接：{link}"[:500]])
+  rows.append([day,day,",".join(x.get("bloggers") or []),"",x.get("code"),x.get("name"),now.strftime("%H:%M"),"隔夜早报",f"[{mark}] {reason}；{sample}"[:240],"纸面观察",f"博主原帖：{link}"[:2000]])
  if not rows:rows.append([day,day,"","","","","","无","无靠谱推荐","无","无数据或无可识别推荐"])
  return d,rows
 def main():
@@ -49,6 +53,8 @@ def main():
    if not r or not any(x is not None and str(x).strip() for x in r):continue
    keep.append(r)
   if not keep or str(keep[0][0] or "").strip()!="快照日":keep=[HDR]+keep
+  exist={ (str(r[0]).strip(),str(r[4]).strip()) for r in keep if len(r)>=5 and r[0] is not None and r[4] is not None }
+  rows=[r for r in rows if (str(r[0]).strip(),str(r[4]).strip()) not in exist]
   allrows=keep+rows
  else:
   last=1

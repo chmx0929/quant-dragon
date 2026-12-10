@@ -61,14 +61,14 @@ for r in rows:
   if k:groups[c].append((r,k))
 res=[]
 for c,items in groups.items():
- rs=[x[0] for x in items];kinds=[x[1] for x in items];bs=[]
- for r in rs:
+ rs=[x[0] for x in items];kinds=[x[1] for x in items];bs=[];evidence=[];urls=[]
+ for idx,r in enumerate(rs):
   b=r.get("blogger") or ""
+  uid=str(r.get("uid") or "");mid=str(r.get("mid") or "")
+  u=f"https://weibo.com/{uid}/{mid}" if uid and mid else (r.get("url") or "")
   if b and b not in bs:bs.append(b)
- urls=[]
- for r in rs:
-  uid=str(r.get("uid") or "");mid=str(r.get("mid") or "");u=f"https://weibo.com/{uid}/{mid}" if uid and mid else (r.get("url") or "")
   if u and u not in urls:urls.append(u)
+  if u:evidence.append({"blogger":b or "未知","url":u,"kind":kinds[idx] if idx<len(kinds) else ""})
  has_cost=any(k in " ".join(r.get("ocr","")+r.get("self_comment","") for r in rs) for k in ["成本","持仓","买入","卖出","清仓"])
  score=0;reasons=[]
  if "推荐" in kinds:reasons.append("博主明确推荐")
@@ -77,7 +77,7 @@ for c,items in groups.items():
  if len(bs)>=2:score+=1;reasons.append("多博主提及")
  if any(b in watch for b in bs):reasons.append("实盘号")
  if has_cost:score+=1;reasons.append("图片/评论含持仓成本")
- res.append({"code":code_full[c],"name":names.get(code_full[c],""),"n_bloggers":len(bs),"bloggers":bs,"score":score,"reason":"；".join(reasons),"urls":urls[:3],"sample":(rs[0].get("text") or rs[0].get("ocr") or "")[:160],"ocr":bool(rs[0].get("ocr")),"comments":bool(rs[0].get("self_comment"))})
+ res.append({"code":code_full[c],"name":names.get(code_full[c],""),"n_bloggers":len(bs),"bloggers":bs,"score":score,"reason":"；".join(reasons),"urls":urls,"evidence":evidence,"sample":(rs[0].get("text") or rs[0].get("ocr") or "")[:160],"ocr":bool(rs[0].get("ocr")),"comments":bool(rs[0].get("self_comment"))})
 res.sort(key=lambda x:(-x["score"],-x["n_bloggers"],x["code"]))
 data={"generated_at":now.isoformat(timespec="seconds"),"window_start":start.isoformat(timespec="seconds"),"records":len(rows),"picks":res[:30],"filter":"recommend_or_trade_only;exclude_recap"}
 (K/"overnight_summary.json").write_text(json.dumps(data,ensure_ascii=False,indent=1),encoding="utf-8")

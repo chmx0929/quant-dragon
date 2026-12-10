@@ -143,7 +143,11 @@ cur=api("GET",url+f"/{sid}!A1:K10000",tok);vals=((cur.get("data") or {}).get("va
 last=0
 for i,r in enumerate(vals,1):
  if any(x is not None and str(x).strip() for x in r):last=i
-if not rows:rows=[[today,"","","","","","","无","无靠谱推荐","无","稳定博主近期无可识别推荐"]]
+exist_keys=set()
+for rr in vals:
+ if len(rr)>=5 and rr[0] is not None and rr[4] is not None:exist_keys.add((str(rr[0]).strip(),str(rr[4]).strip()))
+rows=[rr for rr in rows if (str(rr[0]).strip(),str(rr[4]).strip()) not in exist_keys]
+if not rows:print("NO_NEW_DEDUP",flush=True);raise SystemExit(0)
 start=max(last+1,2);api("PUT",url,tok,{"valueRange":{"range":f"{sid}!A{start}:K{start+len(rows)-1}","values":rows}})
 state_path.parent.mkdir(parents=True,exist_ok=True)
 state_path.write_text(json.dumps(sorted(seen_state),ensure_ascii=False),encoding="utf-8")
