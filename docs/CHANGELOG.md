@@ -1,5 +1,11 @@
 # 变更与复盘流水（从 README 拆出）
 
+278. **B站博主蒸馏策略赛立项（2026-12-10 22:55）**
+
+  · 新建research/contest/bili_2026独立赛区；两UP全量视频->蒸馏规则->与P01同口径打擂；
+  · 单视频ASR/OCR已验证；全量列表因B站风控/登录态未拿到；
+  · 不改P01；需关闭Chrome复用登录态或提供BVID列表。
+
 277. **B站UP视频ASR分析（2026-12-10 22:25）**
 
   · CDP复用本机Chrome登录态打开空间；取BV1qvCjzvEtU音轨，ffmpeg切分+DeepSeek ASR转写1098字；
