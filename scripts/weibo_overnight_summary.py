@@ -12,6 +12,14 @@ for f in files:
   try:r=json.loads(line)
   except:continue
   rows.append(r)
+
+# merge topic/超话 feed
+try:
+ tf=json.loads((K/"topic_feed.json").read_text(encoding="utf-8"))
+ for p in tf.get("posts") or []:
+  rows.append({"ts":now.isoformat(timespec="seconds"),"created":p.get("created"),"uid":p.get("uid"),"blogger":p.get("name"),"verified_reason":"","text":p.get("text") or "","ocr":"","self_comment":"","pics":p.get("pics") or []})
+except Exception:pass
+
 # only recent window
 def pdt(s):
  try:return datetime.datetime.strptime(s,"%Y-%m-%dT%H:%M:%S")

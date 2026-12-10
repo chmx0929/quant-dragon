@@ -34,11 +34,13 @@ def self_comments(mid,uid):
 def cycle():
  start=datetime.datetime.now()
  end=start+datetime.timedelta(minutes=25);records=[]
- # chunk through all bloggers, 50 per cycle
+ # chunk through all bloggers, 20 per cycle
  n=len(bs);chunk=[]
- for i in range(50):chunk.append(bs[(STATE.get("cursor",0)+i)%n])
- for b in chunk:
-  try:j=S.get("https://m.weibo.cn/api/container/getIndex",params={"containerid":f"107603{b['uid']}","page":1},timeout=15).json()
+ for i in range(20):chunk.append(bs[(STATE.get("cursor",0)+i)%n])
+ ocr_budget=20
+ for bi,b in enumerate(chunk):
+  if bi%5==0:print("cycle",bi,"/",len(chunk),flush=True)
+  try:j=S.get("https://m.weibo.cn/api/container/getIndex",params={"containerid":f"107603{b['uid']}","page":1},timeout=8).json()
   except Exception:continue
   for c in (j.get("data") or {}).get("cards") or []:
    m=c.get("mblog") or {};mid=str(m.get("id") or "")
@@ -49,15 +51,16 @@ def cycle():
     if u:pics.append(u)
    # OCR only if text/pics suggest holdings or stock pick
    ocrtext=""
-   if pics and any(k in txt for k in ["持仓","成本","买入","卖出","加仓","减仓","实盘","涨停","票","仓"]):
-    ocrtext=" ".join(filter(None,[ocr(u) for u in pics]))[:1200]
+   if pics and ocr_budget>0 and any(k in txt for k in ["持仓","成本","买入","卖出","加仓","减仓","实盘","涨停","票","仓"]):
+    ocr_budget-=1
+    ocrtext=ocr(pics[0])[:1200]
    cm=self_comments(mid,b["uid"])
    records.append({"ts":datetime.datetime.now().isoformat(timespec="seconds"),"created":m.get("created_at"),"mid":mid,"uid":b["uid"],"blogger":b["name"],"verified_reason":b.get("verified_reason",""),"text":txt[:500],"ocr":ocrtext,"self_comment":cm,"pics":pics})
  # save daily file
  day=start.strftime("%Y%m%d");f=OUT/f"{day}.jsonl"
  with f.open("a",encoding="utf-8") as fh:
   for r in records:fh.write(json.dumps(r,ensure_ascii=False)+"\n")
- STATE["seen"]=list(seen)[-20000:];STATE["cursor"]=(STATE.get("cursor",0)+50)%n;statef.write_text(json.dumps(STATE,ensure_ascii=False),encoding="utf-8")
+ STATE["seen"]=list(seen)[-20000:];STATE["cursor"]=(STATE.get("cursor",0)+20)%n;statef.write_text(json.dumps(STATE,ensure_ascii=False),encoding="utf-8")
  print(datetime.datetime.now().strftime("%H:%M"),"records",len(records),"total",len(seen),flush=True)
 if __name__ == "__main__" and "--once" in __import__("sys").argv:
  cycle()
