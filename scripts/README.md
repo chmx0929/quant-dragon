@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **329** 个脚本 —— A 线上活跃 **26** / B 工具活跃 **160** / C 疑似孤儿 **143**。
+**统计**：共 **330** 个脚本 —— A 线上活跃 **26** / B 工具活跃 **161** / C 疑似孤儿 **143**。
 
 ## 已知局限（必须如实写）
 
@@ -97,7 +97,7 @@
 | `v7_shadow_daily.py` | Archive the two closing signals and update their isolated forward paper accounts. | auto、code、doc<br><sub>f04bbcbd</sub> | — |  |
 | `weibo_kol_snapshot.py` | 每个交易日盘前：抓取靠谱微博博主的近期推荐，写飞书「博主荐股追踪」。 | live、code<br><sub>config/v7.py</sub> | — |  |
 
-## B 档 · 工具活跃（160 个）
+## B 档 · 工具活跃（161 个）
 
 被脚本互引 / 当前口径文档收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -262,6 +262,7 @@
 | `v7_survival_panel.py` | 信号级存活面板：把「活过 D2」当成买点的即时评分，不必等卖出。 | code、doc<br><sub>scripts/selftest.py</sub> | — | ✓ |
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `weekly_review.py` | 每周复盘：把“感觉”换成可核对的近 20 笔成绩单。 | code<br><sub>scripts/v7_review.py、tests/test_weekly_review.py</sub> | — |  |
+| `weibo_overnight_summary.py` | 次日08:00 汇总：17:00-08:00 博主选股/持仓/靠谱度。 | code、doc<br><sub>scripts/feishu_overnight_brief_sync.py</sub> | — |  |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
 ## C 档 · 疑似孤儿（143 个）
@@ -310,6 +311,7 @@
 | `factor_pair_scan.py` | 双因子交互扫描：在**可成交域内**检验「融资余额 × 筹码」等组合是否有条件效应。 | —<br><sub>—</sub> | — |  |
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |
 | `feishu_hmq_sync.py` | 把 H01 尾盘回马枪最新扫描结果写入飞书「回马枪信号」页签（只读信号，不下单）。 | —<br><sub>—</sub> | — |  |
+| `feishu_overnight_brief_sync.py` | 把08:00微博隔夜早报写入飞书「博主荐股追踪」页签。 | —<br><sub>—</sub> | — |  |
 | `feishu_shadow_sync.py` | 飞书「前向对照」页签：两个前向纸面账户（组名 train_net / stock_bull_7_28_56）。 | —<br><sub>—</sub> | — |  |
 | `feishu_strategy_library_sync.py` | 飞书「策略实验清单」页签：列出已测试的买卖点/参数/风控策略，标出当前应用（✅）。 | —<br><sub>—</sub> | — |  |
 | `feishu_trades_sync.py` | 飞书「逐笔明细」页签：实盘真实成交 + 回测已平仓逐笔，按买入日倒序（近的在上）。 | —<br><sub>—</sub> | — |  |
@@ -410,6 +412,5 @@
 | `vol20_pullup_study.py` | 波动率分组：推荐后 1–5 天内「拉升」概率。 | —<br><sub>—</sub> | — |  |
 | `weibo_chrome_feed.py` | Chrome抓微博股市频道（不用API）。 | —<br><sub>—</sub> | — |  |
 | `weibo_overnight_collect.py` | 微博认证财经博主 17:00-08:00 轮询采集：最新帖子/图片OCR/评论/持仓线索。 | —<br><sub>—</sub> | — |  |
-| `weibo_overnight_summary.py` | 次日08:00 汇总：17:00-08:00 博主选股/持仓/靠谱度。 | —<br><sub>—</sub> | — |  |
 | `weibo_stock_discovery.py` | 按股票名反查微博作者，发现未认证实盘博主。 | —<br><sub>—</sub> | — |  |
 | `weibo_topic_feed.py` | 微博话题/超话内容流采集（A股/股票/股市），发现博主与图片。 | —<br><sub>—</sub> | — |  |
