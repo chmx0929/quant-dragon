@@ -1,5 +1,11 @@
 # 变更与复盘流水（从 README 拆出）
 
+277. **B站UP视频ASR分析（2026-12-10 22:25）**
+
+  · CDP复用本机Chrome登录态打开空间；取BV1qvCjzvEtU音轨，ffmpeg切分+DeepSeek ASR转写1098字；
+  · 内容：科技/半导体疑似诱多出货，红利/银行/白酒底部反转；视频声明仅学习记录；
+  · 新增BILI_UP_3706966528494365_20261210.md；P01未改。
+
 276. **B站视频分析能力/登录阻塞（2026-12-10 22:10）**
 
   · 单视频BVID->音频->DeepSeek ASR->文本；关键帧DeepSeek OCR；脚本bili_video_analyze.py；
