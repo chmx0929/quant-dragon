@@ -24,6 +24,7 @@
 | [FACTOR_HOT_LADDER_20261209.md](FACTOR_HOT_LADDER_20261209.md) | 用连板梯队/断板反包的热门板块与概念替代现行门（全部转负，不采用） |
 | [FACTOR_DOMINANT_2BOARD_20261209.md](FACTOR_DOMINANT_2BOARD_20261209.md) | 用 2 连板股票出现最多的板块/概念作主线门（概念负、行业弱，不采用） |
 | [FACTOR_DRAGON_TIGER_20261209.md](FACTOR_DRAGON_TIGER_20261209.md) | 龙虎榜主题/股票池选股，并按涨幅/跌幅上榜原因拆分（均不及现行 P01，不采用） |
+| [STRATEGY_HUIMAQIANG_LIVE_SOP.md](STRATEGY_HUIMAQIANG_LIVE_SOP.md) | H01 尾盘回马枪实盘/纸面操作 SOP：首板筛选、T+2~T+5回调确认、14:50买入、卖出与风控 |
 | [STRATEGY_HUIMAQIANG_V1.md](STRATEGY_HUIMAQIANG_V1.md) | H01 尾盘回马枪独立策略：规则、14:50执行、单仓42笔/+312.66%/回撤13.64%初筛（不并入P01） |
 | [ZHIHU_DISTILL_V1.md](ZHIHU_DISTILL_V1.md) | 知乎经验蒸馏 ZH-DISTILL-v1：34条高相关长文、涨停回马枪尾盘策略初筛（不接入P01） |
 | [UP_RADAR_V1.md](UP_RADAR_V1.md) | B站炒股UP策略雷达：299位UP初筛、25位候选、验证优先级与硬性准入 |

@@ -55,6 +55,51 @@ from config import huimaqiang as H  # noqa: E402
 EXCLUDE_PREFIX = ("688", "689", "300", "301", "302", "8", "4", "920")
 COST = 0.0036908
 MINUTE_DIR = ROOT / "data" / "minute" / "by_stock"
+LIST_DATE_PKL = ROOT / "data" / "alt" / "list_date.pkl"
+
+
+def _load_list_date() -> dict:
+    """上市日期表 {ts_code: list_date}。
+
+    ★ 为什么要单列一份：文档 §2.1 第 7 条要求「上市 ≥60 交易日」，
+      但 `first_board_ok()` 与回测 `huimaqiang.py` **都没有实现这一条**
+      （2026-12-10 实测：46 笔里有 4 笔上市不足 60 交易日，最短仅 1 个交易日）。
+      本扫描器按「标注不剔除」处理 —— 保持与回测同构，同时把事实披露出来，
+      是否收紧交由前向观察后再决定。
+    缓存优先，缺则拉 Tushare 并落盘；取不到则降级为「未知」，不当作满足。
+    """
+    if LIST_DATE_PKL.exists():
+        try:
+            got = pickle.loads(LIST_DATE_PKL.read_bytes())
+            if got:
+                return got
+        except Exception as e:  # noqa: BLE001
+            # ★ 不许静默 pass：缓存损坏要能看见，否则会以为「上市天数未知」是数据本身没有
+            print(f"[hmq] ⚠ list_date 缓存损坏（{type(e).__name__}），改为重新拉取",
+                  file=sys.stderr)
+    m: dict[str, str] = {}
+    try:
+        from scripts.backtest_ab_tx import _pro
+        pro = _pro()
+        for st in ("L", "D", "P"):
+            try:
+                df = pro.stock_basic(exchange="", list_status=st,
+                                     fields="ts_code,list_date")
+                for _, r in df.iterrows():
+                    m.setdefault(str(r["ts_code"]), str(r["list_date"]))
+            except Exception as e:  # noqa: BLE001
+                # 某一状态拉失败要留痕：否则「退市股上市日期缺失」会被当成数据本身没有
+                print(f"[hmq] ⚠ stock_basic(list_status={st}) 失败：{type(e).__name__}",
+                      file=sys.stderr)
+                continue
+    except Exception as e:  # noqa: BLE001
+        print(f"[hmq] ⚠ 上市日期取不到（{type(e).__name__}）⇒ 该条标注为未知，不视为满足",
+              file=sys.stderr)
+        return {}
+    if m:
+        LIST_DATE_PKL.parent.mkdir(parents=True, exist_ok=True)
+        LIST_DATE_PKL.write_bytes(pickle.dumps(m))
+    return m
 
 
 # ---------------------------------------------------------------- 数据装载
@@ -78,6 +123,7 @@ class Data:
         self.di = {d: i for i, d in enumerate(self.days)}
         self.lim_days = sorted(str(d) for d in self.lim)
         self._sec_cnt: dict[str, dict[str, int]] = {}
+        self.list_date = _load_list_date()
         # ★ 分钟数据**不缓存**：5778 只 × 5 年 1min 全缓存会撑到 20GB（实测爆内存）。
         #   回放按「逐股流式」处理，每只读完即释放，峰值只有单只的几 MB。
 
@@ -95,6 +141,25 @@ class Data:
     def up_codes(self, date: str) -> set[str]:
         """该日涨停（limit='U'）代码集合。"""
         return {x.get("ts_code") for x in (self.lim.get(date) or []) if x.get("limit") == "U"}
+
+    def listed_days(self, code: str, date: str) -> int | None:
+        """该票在 `date` 之前（含）的交易日数；上市日期未知返回 None。
+
+        ★ 语义是「已交易多少个交易日」，与文档「上市 ≥60 交易日」对齐。
+          `date` 不在日线轴里（如当日盘前）时，按「最后一天 + 1」估算。
+        """
+        ldate = self.list_date.get(code)
+        if not ldate:
+            return None
+        idx = None
+        for d in self.days:
+            if d >= ldate:
+                idx = self.di[d]
+                break
+        if idx is None:
+            return None
+        cur = self.di.get(date, len(self.days))
+        return cur - idx + 1
 
     def sector_count(self, date: str) -> dict[str, int]:
         """该日各板块涨停家数（行业映射与回测同源：industry_map.pkl）。"""
@@ -382,6 +447,40 @@ def replay_range(D: Data, lo: str, hi: str) -> tuple[list[dict], dict]:
     return hits, meta
 
 
+def precheck(D: "Data", base: dict, prev_date: str) -> dict:
+    """截至**上一交易日收盘**的相对位置（盘前就可得，用于提前提示「大概率已出局」）。
+
+    ★ 只作提示，**不改判定**：14:50 仍按当日实时快照判。
+      加这一层的理由：原先候选池只过首板筛选，会把「昨天最低价已经跌破涨停日底线 14% 」
+      的票也列成候选，看起来像还有机会，实际需要当日暴涨 10%+ 才能回到线上。
+    """
+    y = D.bar(base["code"], prev_date)
+    c, lo = y.get("close"), y.get("low")
+    if not isinstance(c, (int, float)) or not isinstance(lo, (int, float)):
+        return {"known": False}
+    bl = base["lowD"] * H.LOW_BREAK_TOL
+    up = base["upper"]
+    n_listed = D.listed_days(base["code"], prev_date)
+    # ★ 缓存从 20220104 起：更早上市的票算出来的只是「区间内交易日数」，
+    #   真实上市天数远大于此。判断 ≥60 不受影响，但显示必须标注为下界，否则误导。
+    ldate = D.list_date.get(base["code"])
+    capped = bool(ldate and D.days and ldate < D.days[0])
+    return {
+        "known": True, "prev_date": prev_date,
+        "prev_close": round(float(c), 3), "prev_low": round(float(lo), 3),
+        "hard_floor": round(float(bl), 3), "need_price": round(float(up), 3),
+        "broke_floor": bool(lo < bl),
+        "close_below_floor": bool(c < bl),
+        "need_gain_pct": round((up / c - 1) * 100, 2) if c > 0 else None,
+        # 判定：昨日最低已破底线 ⇒ 当日要重新站回底线之上才有戏，概率极低
+        "likely_out": bool(lo < bl),
+        # 文档 §2.1「上市 ≥60 交易日」：回测未实现，此处只标注（None=取不到，不当作满足）
+        "listed_days": n_listed,
+        "listed_days_lower_bound": capped,
+        "listed_ok": (n_listed >= 60) if n_listed is not None else None,
+    }
+
+
 def main() -> int:
     """入口：live 扫描今天 / replay 回放某日或某区间。"""
     sys.stdout.reconfigure(encoding="utf-8")
@@ -438,9 +537,35 @@ def main() -> int:
             print(f"[hmq] 产物 → {out}", file=sys.stderr)
             return 0
         codes = sorted({c for c, _, _ in cand})
-        print(f"[hmq] 候选池 {len(cand)} 条 / {len(codes)} 只（取实时快照）", file=sys.stderr)
+        prev_td_live = dates[-1]
+        pre_map = {}
         for code, bd, k in cand:
-            print(f"    候选 {code} 首板{bd} D+{k}", file=sys.stderr)
+            okc, _, bc = first_board_ok(D, code, bd)
+            if okc:
+                pre_map[(code, bd)] = precheck(D, bc, prev_td_live)
+        alive = [c for c, b, k in cand if not (pre_map.get((c, b)) or {}).get("likely_out", False)]
+        likely_out_n = len(cand) - len(alive)
+        print(f"[hmq] 候选池 {len(cand)} 条 / {len(codes)} 只（取实时快照）", file=sys.stderr)
+        print(f"[hmq] 盘前初判：{len(alive)} 条仍有戏，{likely_out_n} 条"
+              f"昨日最低已跌破涨停日底线（大概率出局）", file=sys.stderr)
+        for code, bd, k in cand:
+            pc = pre_map.get((code, bd)) or {}
+            tag = "❌大概率出局" if pc.get("likely_out") else "✔仍有戏"
+            ldn = pc.get("listed_days")
+            if ldn is None:
+                ltag = "上市日未知"
+            elif pc.get("listed_days_lower_bound"):
+                ltag = f"上市≥{ldn}日(早于缓存起点)"
+            else:
+                ltag = f"上市{ldn}日"
+            if pc.get("listed_ok") is False:
+                ltag += "⚠<60日"
+            print(f"    候选 {code} 首板{bd} D+{k}  {tag}  "
+                  f"昨收{pc.get('prev_close','-')} 昨低{pc.get('prev_low','-')} "
+                  f"底线{pc.get('hard_floor','-')} 门槛{pc.get('need_price','-')} "
+                  f"{ltag}"
+                  + (f" 需涨{pc['need_gain_pct']:+.1f}%" if pc.get("need_gain_pct") is not None else ""),
+                  file=sys.stderr)
         snaps, meta, rc = snapshot_live(codes)
         # ★ 关键区分：**没取到数据 ≠ 没信号**。
         #   盘前/非交易日时 snaps 为空但 rc=0，若继续往下走会输出「信号 0 只」，
@@ -456,7 +581,17 @@ def main() -> int:
             print(f"[hmq] {note}", file=sys.stderr)
             payload = {"mode": "live", "date": today, "strategy": H.STRATEGY_ID,
                        "signals": [], "skipped": skip, "note": note,
-                       "candidate_pool": len(cand), "source": fr}
+                       "candidate_pool": len(cand),
+                       "precheck_summary": {
+                           "prev_date": prev_td_live,
+                           "still_alive": len(alive),
+                           "likely_out": likely_out_n,
+                           "note": "likely_out = 上一交易日最低价已跌破涨停日低点容忍线，"
+                                   "当日需重新站回底线之上才有戏"},
+                       "candidates": [
+                           {"code": c, "board_date": b, "k": k,
+                            "precheck": pre_map.get((c, b))} for c, b, k in cand],
+                       "source": fr}
             out = Path(a.out) if a.out else ROOT / f"reports/hmq_live_{today}.json"
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -475,12 +610,20 @@ def main() -> int:
                              "px_time": snap.get("px_time", ""),
                              "stop_px": round(snap["price"] * (1 - H.STOP_PCT / 100), 3),
                              "target_px": round(snap["price"] * (1 + H.TARGET_PCT / 100), 3),
+                             "precheck": pre_map.get((code, bd)),
                              "exit_deadline_hint": f"最长持有 {H.MAX_HOLD_DAYS} 个交易日"})
             elif snap is not None:
-                drops.append({"code": code, "board_date": bd, "k": k, "reason": reason})
+                drops.append({"code": code, "board_date": bd, "k": k, "reason": reason,
+                              "precheck": pre_map.get((code, bd))})
         payload = {"mode": "live", "date": today, "strategy": H.STRATEGY_ID,
                    "signals": hits, "rejected": drops,
                    "candidate_pool": len(cand),
+                   "precheck_summary": {
+                       "prev_date": prev_td_live,
+                       "still_alive": len(alive),
+                       "likely_out": likely_out_n,
+                       "note": "likely_out = 上一交易日最低价已跌破涨停日低点容忍线，"
+                               "当日需重新站回底线之上才有戏"},
                    "snapshot": {"source": "tencent qt.gtimg.cn (datahub.realtime)",
                                 "quote_ts": meta.get("quote_ts"),
                                 "n_quotes": meta.get("n_quotes")},
