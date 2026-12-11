@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **332** 个脚本 —— A 线上活跃 **26** / B 工具活跃 **161** / C 疑似孤儿 **145**。
+**统计**：共 **333** 个脚本 —— A 线上活跃 **26** / B 工具活跃 **161** / C 疑似孤儿 **146**。
 
 ## 已知局限（必须如实写）
 
@@ -265,7 +265,7 @@
 | `weibo_overnight_summary.py` | 次日08:00 汇总：上一交易日15:00至当日08:00发布的微博（按帖子created_at过滤，不按抓取时间）。 | code<br><sub>scripts/feishu_overnight_brief_sync.py、scripts/weibo_reco_filter.py</sub> | — |  |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（145 个）
+## C 档 · 疑似孤儿（146 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -411,7 +411,8 @@
 | `v7_position_add.py` | 维护 v7 持仓台账（data/live/v7_positions.json）。 | —<br><sub>—</sub> | — |  |
 | `vol20_pullup_study.py` | 波动率分组：推荐后 1–5 天内「拉升」概率。 | —<br><sub>—</sub> | — |  |
 | `weibo_chrome_feed.py` | Chrome抓微博股市频道（不用API）。 | —<br><sub>—</sub> | — |  |
-| `weibo_llm_intent.py` | LLM逐帖判定微博意图：只保留博主推荐/实盘操作，排除热门整理/连板/新闻。 | —<br><sub>—</sub> | — |  |
+| `weibo_intraday_scan.py` | 盘中微博扫描：每10分钟取最新帖子，OCR+LLM判断是否为前瞻推荐，更新飞书表。 | —<br><sub>—</sub> | — |  |
+| `weibo_llm_intent.py` | LLM逐帖判定微博意图：只保留forward_buy前瞻推荐，排除持仓回顾/已赚/落袋/热门整理/连板/新闻。 | —<br><sub>—</sub> | — |  |
 | `weibo_overnight_collect.py` | 微博认证财经博主 17:00-08:00 轮询采集：最新帖子/图片OCR/评论/持仓线索。 | —<br><sub>—</sub> | — |  |
 | `weibo_reco_filter.py` | 从隔夜微博原帖中只筛“博主明确推荐/实盘操作”，排除热门股整理/连板/龙虎榜数据。 | —<br><sub>—</sub> | — |  |
 | `weibo_stock_discovery.py` | 按股票名反查微博作者，发现未认证实盘博主。 | —<br><sub>—</sub> | — |  |
