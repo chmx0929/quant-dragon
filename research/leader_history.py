@@ -6,6 +6,10 @@ from collections import defaultdict
 R=Path(r"E:/quant-dragon")
 # prices
 m=pickle.loads((R/"data/backtest/cache/marketx_live.pkl").read_bytes());mdate=sorted(m);names=pickle.loads((R/"data/live/stock_names.pkl").read_bytes())
+def eligible(code):
+ nm=str(names.get(code,""));c6=str(code)[:6]
+ if nm.startswith(("ST","*ST","S*ST","SST","退市")):return False
+ return c6.startswith(("600","601","603","605","000","001","002","003"))
 # concepts
 C=pickle.loads((R/"data/ths/concept_daily_585.pkl").read_bytes())
 TM=pickle.loads((R/"data/ths/ths_member.pkl").read_bytes())
