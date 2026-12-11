@@ -7,6 +7,7 @@
 | 文档 | 内容 |
 |---|---|
 | [../README.md](../README.md) | 唯一对外说明：数据口径、四层买卖点表、基准、参数验证、已知局限 |
+| [PROJECTS.md](PROJECTS.md) | 四大项目隔离边界、共享资源、调度/页签映射 |
 | [STATUS.md](STATUS.md) | 当前状态速查（基准/方案/数据/调度/风险） |
 | [AUDIT_FULL_20261208.md](AUDIT_FULL_20261208.md) | P01 上线后全项目扫描审计（当时 2 个任务；2026-12-10 新增 H01 14:46 后为 3 个，见页首） |
 | [V7_RETURN_CHAMPION_DECISION_20261207.md](V7_RETURN_CHAMPION_DECISION_20261207.md) | 全期收益冠军 P01 的四指标、历史成员、真实竞价核验与上线决定 |

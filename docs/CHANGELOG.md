@@ -7595,3 +7595,10 @@ D10 报告 HTML 的 `<h2>` 反引号改 `<code>`、bootstrap 行旧数（99.6%/p
   · 新建research/theme_intraday：来去由心6视频ASR+LLM提炼；
   · FRAMEWORK_V1含市场状态/题材五阶段/三项预案/角色/三标准/买卖/ETF；
   · 9条可检验假设；独立于P01，不接入、不改参数。
+
+316. **四项目隔离说明/自动检查（2026-12-11 17:10）**
+
+  · 明确P01/回马枪/博主推荐/盘中主题四项目边界；
+  · 新增docs/PROJECTS.md与scripts/check_project_isolation.py；
+  · 检查P01 hash=0c8b2d25e984d2e2、Feishu 13页签、无跨项目写P01；通过；
+  · P01未改。
