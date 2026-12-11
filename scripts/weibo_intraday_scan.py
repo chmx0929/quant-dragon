@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor,as_completed
 from collections import defaultdict
 R=Path(r"E:/quant-dragon");A=R/"artifacts";K=A/"weibo_kol";sys.path.insert(0,str(R))
 from scripts.feishu_track_sheet import tenant_token
-TAB="博主荐股追踪";STATE=K/"intraday_state.json";MAX_USERS=90
+TAB="博主荐股追踪";STATE=K/"intraday_state.json";LEDGER=K/"blogger_ledger.jsonl";MAX_USERS=90
 HDR=["日期","首次时间","最近时间","出现次数","代码","名称","博主","可靠度","LLM理由","原帖URL（博主:链接）","摘要","最后扫描"]
 KEY=re.search(r'"apiKey"\s*:\s*"(sk-[A-Za-z0-9]+)"',Path(r"C:/Users/chmx0/.dsh/.quantbox-analysis.json").read_text(encoding="utf-8",errors="ignore")).group(1)
 now=datetime.datetime.now()
@@ -113,7 +113,7 @@ def batch(items):
  lines=[]
  for i,r in enumerate(items,1):lines.append(f"{i}. 博主={r['blogger']} 内容={r['text'][:700]} OCR={r['ocr'][:300]}")
  p='''你是A股博主“下一交易日可执行推荐”分类器。只判断：博主是否明确建议读者未来买入/关注，而不是回顾已持仓、已赚多少、今日操作或热门整理。
-只输出JSON对象：{"results":[{"i":1,"intent":"forward_buy|past_holdings|sell|hot_recap|news|other","stocks":["原文明确被建议买入的股票名"],"quote":"证据原文"}]}
+只输出JSON对象：{"results":[{"i":1,"intent":"forward_buy|past_holdings|sell|hot_recap|news|other",""stocks":["原文明确出现、被建议买入或卖出的股票名"],"quote":"证据原文"}]}
 规则：建议买入/看好/可关注/低吸/上车/打板/目标价/明天重点→forward_buy；我已持仓/已买入/已赚/浮盈/落袋/今日操作/持仓更新/继续持有→past_holdings；卖出清仓→sell；热门整理/连板/龙虎榜/热度榜→hot_recap；新闻→news；其他→other。past_holdings绝不能归为forward_buy；stocks只填被明确建议未来买入的股票；不要编造。
 '''+"\n".join(lines)
  body={"model":"deepseek-chat","temperature":0,"response_format":{"type":"json_object"},"messages":[{"role":"user","content":p}]}
@@ -131,7 +131,8 @@ for i in range(0,len(posts),8):
   except Exception:continue
   if 0<=k<min(8,len(posts)-i):
    p=dict(posts[i+k]);p["intent"]=x.get("intent");p["stocks"]=x.get("stocks") or [];p["quote"]=x.get("quote") or ""
-   if p["intent"]=="forward_buy":items.append(p)
+   if p["intent"] in ("forward_buy","sell"):
+    p["direction"]="买入" if p["intent"]=="forward_buy" else "卖出";items.append(p)
 # map stocks
 res=[]
 for p in items:
@@ -146,6 +147,20 @@ for p in items:
   if c in code_full:cds.add(c)
  for c in cds:
   if mainboard(c):res.append((c,p))
+# 博主推荐台账：买卖都记录（用于后续回测
+ledger_keys=set()
+if LEDGER.exists():
+ for line in LEDGER.read_text(encoding="utf-8").splitlines():
+  try:
+   e=json.loads(line);ledger_keys.add(e.get("key"))
+  except Exception:pass
+with LEDGER.open("a",encoding="utf-8") as f:
+ for c,p in res:
+  key=f"{now.strftime('%Y%m%d')}|{p['blogger']}|{p.get('mid','')}|{c}|{p['direction']}"
+  if key in ledger_keys:continue
+  ledger_keys.add(key)
+  f.write(json.dumps({"key":key,"date":now.strftime("%Y%m%d"),"time":p["created"].strftime("%H:%M"),"blogger":p["blogger"],"direction":p["direction"],"code":c,"name":names.get(c,""),"url":p["url"],"quote":p.get("quote",""),"mid":p.get("mid","")},ensure_ascii=False)+"\n")
+res=[(c,p) for c,p in res if p["direction"]=="买入"]
 # state update
 rows={k:v for k,v in (st.get("rows") or {}).items() if mainboard(k)}
 for c,p in res:

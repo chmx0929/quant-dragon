@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **335** 个脚本 —— A 线上活跃 **26** / B 工具活跃 **161** / C 疑似孤儿 **148**。
+**统计**：共 **336** 个脚本 —— A 线上活跃 **26** / B 工具活跃 **161** / C 疑似孤儿 **149**。
 
 ## 已知局限（必须如实写）
 
@@ -265,7 +265,7 @@
 | `weibo_overnight_summary.py` | 次日08:00 汇总：上一交易日15:00至当日08:00发布的微博（按帖子created_at过滤，不按抓取时间）。 | code<br><sub>scripts/feishu_overnight_brief_sync.py、scripts/weibo_reco_filter.py</sub> | — |  |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（148 个）
+## C 档 · 疑似孤儿（149 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -310,6 +310,7 @@
 | `factor_incremental.py` | 晋级前的组合层增量检验：base(13) vs base+新因子，同一套三折/撮合/持仓规则。 | —<br><sub>—</sub> | — |  |
 | `factor_pair_scan.py` | 双因子交互扫描：在**可成交域内**检验「融资余额 × 筹码」等组合是否有条件效应。 | —<br><sub>—</sub> | — |  |
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |
+| `feishu_blogger_ledger_sync.py` | 飞书「博主推荐台账/博主胜率」：记录买卖方向，后续回测。 | —<br><sub>—</sub> | — |  |
 | `feishu_hmq_sync.py` | 把 H01 尾盘回马枪最新扫描结果写入飞书「回马枪信号」页签（只读信号，不下单）。 | —<br><sub>—</sub> | — |  |
 | `feishu_leader_board_sync.py` | 飞书「龙头追踪」：以当前位置为主，记录历史板块/龙头案例，并每日更新历史分位。 | —<br><sub>—</sub> | — |  |
 | `feishu_overnight_brief_sync.py` | 把08:00微博隔夜早报写入飞书「博主荐股追踪」。 | —<br><sub>—</sub> | — |  |
