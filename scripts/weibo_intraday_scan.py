@@ -11,7 +11,15 @@ from scripts.feishu_track_sheet import tenant_token
 TAB="博主荐股追踪";STATE=K/"intraday_state.json";MAX_USERS=60
 HDR=["日期","首次时间","最近时间","出现次数","代码","名称","博主","可靠度","LLM理由","原帖URL（博主:链接）","摘要"]
 KEY=re.search(r'"apiKey"\s*:\s*"(sk-[A-Za-z0-9]+)"',Path(r"C:/Users/chmx0/.dsh/.quantbox-analysis.json").read_text(encoding="utf-8",errors="ignore")).group(1)
-now=datetime.datetime.now();slot_end=now.replace(minute=(now.minute//10)*10,second=0,microsecond=0);slot_start=slot_end-datetime.timedelta(minutes=10)
+now=datetime.datetime.now()
+if "--since" in sys.argv:
+ try:
+  v=sys.argv[sys.argv.index("--since")+1];hh,mm=map(int,v.split(":"))
+  slot_start=now.replace(hour=hh,minute=mm,second=0,microsecond=0);slot_end=now
+ except Exception:
+  slot_end=now.replace(minute=(now.minute//10)*10,second=0,microsecond=0);slot_start=slot_end-datetime.timedelta(minutes=10)
+else:
+ slot_end=now.replace(minute=(now.minute//10)*10,second=0,microsecond=0);slot_start=slot_end-datetime.timedelta(minutes=10)
 # 盘外测试：允许取最近10分钟
 # stock map
 names=pickle.loads((R/"data/live/stock_names.pkl").read_bytes());code_full={};n2={}
@@ -29,7 +37,7 @@ def pdt(s):
 # watchlist
 try:wl=json.loads((K/"verified_active.json").read_text(encoding="utf-8"))
 except Exception:wl=[]
-manual=[{"uid":"8403375946","name":"猪吃饲料z","fansn":1},{"uid":"7000000000","name":"顶级游资王","fansn":1}]
+manual=[{"uid":"8403375946","name":"猪吃饲料z","fansn":1},{"uid":"3210943762","name":"滚雪球的凸教授","fansn":1},{"uid":"7000000000","name":"顶级游资王","fansn":1}]
 users={str(x.get("uid")):x for x in wl if x.get("uid")}
 for x in manual:users.setdefault(str(x["uid"]),x)
 picked=sorted([x for x in users.values() if x.get("active",True)],key=lambda x:-(int(x.get("fansn") or 0)))[:MAX_USERS]
