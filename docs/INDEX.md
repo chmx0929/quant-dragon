@@ -13,6 +13,7 @@
 | [P01_KILL_SWITCH.md](P01_KILL_SWITCH.md) | P01 停机/复审规则（30% 日净回撤告警、40% 自动停 + 人工复审；毛口径笔级评估）。**2026-12-09 已落地**：`engine/v7_kill_switch.py` + 推送置顶 + L1 停新仓 |
 | [P0_EXECUTION_20261209.md](P0_EXECUTION_20261209.md) | P0 四项执行实测（含下沉前诊断）：`max_hold=3` 断崖、kill-switch、doctor 差异；P0-2/P0-3 后续已完成 |
 | [OPTIMIZATION_20261209.md](OPTIMIZATION_20261209.md) | 五项优化实施汇总：卖点日历、信号级存活面板（存活组 ≡ `max_hold` 组 73/73）、买入执行价重测（**结论反转，限价 −15.08%**）、六规则下沉（逐笔全等）、研究治理 |
+| [../research/theme_intraday/README.md](../research/theme_intraday/README.md) | 盘中主题交易框架（独立研究；来去由心视频提炼；不接入P01） |
 | [RESEARCH_GOVERNANCE.md](RESEARCH_GOVERNANCE.md) | 研究治理：2027 起封存为验证集、实验预算与预注册、R1~R4 硬规则、已发生违例清单 |
 | [EXPERT_REVIEW_20261209.md](EXPERT_REVIEW_20261209.md) | 全项目扫描的专家审查：收益结构归因（`max_hold` 是唯一正期望出口）+ 四条 P0 建议 |
 | [EXPERT_REVIEW_20261209_B.md](EXPERT_REVIEW_20261209_B.md) | 专家审查 B：D2 分叉、止盈有害、换手率建议撤回、市值候选与执行端证据 |
