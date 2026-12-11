@@ -41,6 +41,11 @@ research/theme_intraday/
 
 - [BACKTEST_V1.md](BACKTEST_V1.md)：分钟级可行性回测（含前视限制，不能当结论）
 
+## 回测
+
+- [BACKTEST_V1.md](BACKTEST_V1.md)：可行性原型（有前视）
+- [BACKTEST_V2.md](BACKTEST_V2.md)：核心票/角色/分钟首板修正版（仍无效）
+
 ## 使用
 
 ```bash
