@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor,as_completed
 from collections import defaultdict
 R=Path(r"E:/quant-dragon");A=R/"artifacts";K=A/"weibo_kol";sys.path.insert(0,str(R))
 from scripts.feishu_track_sheet import tenant_token
-TAB="博主荐股追踪";STATE=K/"intraday_state.json";MAX_USERS=60
+TAB="博主荐股追踪";STATE=K/"intraday_state.json";MAX_USERS=90
 HDR=["日期","首次时间","最近时间","出现次数","代码","名称","博主","可靠度","LLM理由","原帖URL（博主:链接）","摘要","最后扫描"]
 KEY=re.search(r'"apiKey"\s*:\s*"(sk-[A-Za-z0-9]+)"',Path(r"C:/Users/chmx0/.dsh/.quantbox-analysis.json").read_text(encoding="utf-8",errors="ignore")).group(1)
 now=datetime.datetime.now()
@@ -34,13 +34,24 @@ for c in json.loads((A/"weibo_cookies.json").read_text(encoding="utf-8")):S.cook
 def pdt(s):
  try:return email.utils.parsedate_to_datetime(s).astimezone().replace(tzinfo=None)
  except Exception:return None
-# watchlist
-try:wl=json.loads((K/"verified_active.json").read_text(encoding="utf-8"))
+# watchlist: 只选个人股票KOL，不再按大众媒体粉丝数取前60
+def fansnum(s):
+ s=str(s or "").strip()
+ try:
+  if s.endswith("万"):return int(float(s[:-1])*10000)
+  if s.endswith("亿"):return int(float(s[:-1])*100000000)
+  return int(float(s))
+ except Exception:return 0
+try:wl=json.loads((K/"classified_bloggers.json").read_text(encoding="utf-8"))
 except Exception:wl=[]
-manual=[{"uid":"8403375946","name":"猪吃饲料z","fansn":1},{"uid":"3210943762","name":"滚雪球的凸教授","fansn":1},{"uid":"7000000000","name":"顶级游资王","fansn":1}]
-users={str(x.get("uid")):x for x in wl if x.get("uid")}
-for x in manual:users.setdefault(str(x["uid"]),x)
-picked=sorted([x for x in users.values() if x.get("active",True)],key=lambda x:-(int(x.get("fansn") or 0)))[:MAX_USERS]
+pool=[]
+for x in wl:
+ if x.get("class")!="personal_kol":continue
+ if int(x.get("stock_score") or 0)<2:continue
+ pool.append({"uid":str(x.get("uid")),"name":x.get("name") or "","fansn":fansnum(x.get("fans")),"score":int(x.get("stock_score") or 0)})
+pool.sort(key=lambda x:(-x["score"],-x["fansn"]))
+picked=pool[:MAX_USERS]
+manual=[{"uid":"1908417784","name":"遂昌快活林","fansn":1},{"uid":"8403375946","name":"猪吃饲料z","fansn":1},{"uid":"3210943762","name":"滚雪球的凸教授","fansn":1},{"uid":"1731112475","name":"孤狼复盘","fansn":1},{"uid":"7767038436","name":"游资小侠","fansn":1}]
 for m in manual:
  if str(m["uid"]) not in {str(x.get("uid")) for x in picked}:picked.append(m)
 # OCR
