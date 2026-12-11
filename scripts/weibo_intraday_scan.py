@@ -9,7 +9,7 @@ from collections import defaultdict
 R=Path(r"E:/quant-dragon");A=R/"artifacts";K=A/"weibo_kol";sys.path.insert(0,str(R))
 from scripts.feishu_track_sheet import tenant_token
 TAB="博主荐股追踪";STATE=K/"intraday_state.json";MAX_USERS=60
-HDR=["日期","首次时间","最近时间","出现次数","代码","名称","博主","可靠度","LLM理由","原帖URL（博主:链接）","摘要"]
+HDR=["日期","首次时间","最近时间","出现次数","代码","名称","博主","可靠度","LLM理由","原帖URL（博主:链接）","摘要","最后扫描"]
 KEY=re.search(r'"apiKey"\s*:\s*"(sk-[A-Za-z0-9]+)"',Path(r"C:/Users/chmx0/.dsh/.quantbox-analysis.json").read_text(encoding="utf-8",errors="ignore")).group(1)
 now=datetime.datetime.now()
 if "--since" in sys.argv:
@@ -41,6 +41,8 @@ manual=[{"uid":"8403375946","name":"猪吃饲料z","fansn":1},{"uid":"3210943762
 users={str(x.get("uid")):x for x in wl if x.get("uid")}
 for x in manual:users.setdefault(str(x["uid"]),x)
 picked=sorted([x for x in users.values() if x.get("active",True)],key=lambda x:-(int(x.get("fansn") or 0)))[:MAX_USERS]
+for m in manual:
+ if str(m["uid"]) not in {str(x.get("uid")) for x in picked}:picked.append(m)
 # OCR
 try:
  from rapidocr_onnxruntime import RapidOCR
@@ -134,9 +136,9 @@ for c,r in sorted(rows.items(),key=lambda kv:kv[1].get("last",""),reverse=True):
  score=2 if len(set(e.get("blogger") for e in ev))>=2 else 1
  mark="A" if score>=3 else ("B" if score>=2 else "C")
  link="；".join(f"{e.get('blogger','')}:{e['url']}" for e in ev if e.get("url"))
- vals.append([st["date"],r.get("first"),r.get("last"),str(r.get("count",1)),r["code"],r.get("name"),bloggers,mark,"LLM判定前瞻推荐",link,""])
-vals=vals+[[""]*11 for _ in range(max(0,200-len(vals)))]
-url=f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{token}/values";body={"valueRange":{"range":f"{sid}!A1:K200","values":vals}}
+ vals.append([st["date"],r.get("first"),r.get("last"),str(r.get("count",1)),r["code"],r.get("name"),bloggers,mark,"LLM判定前瞻推荐",link,"",now.strftime("%H:%M")])
+vals=vals+[[""]*len(HDR) for _ in range(max(0,200-len(vals)))]
+url=f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{token}/values";body={"valueRange":{"range":f"{sid}!A1:L200","values":vals}}
 req=urllib.request.Request(url,data=json.dumps(body).encode(),method="PUT",headers={"Authorization":"Bearer "+tok,"Content-Type":"application/json"});print(urllib.request.urlopen(req,timeout=30).read().decode()[:200])
 print(json.dumps({"slot":[slot_start.strftime("%H:%M"),slot_end.strftime("%H:%M")],"users":len(picked),"new_posts":len(posts),"forward":len(items),"stocks":len(rows)},ensure_ascii=False))
 (R/"reports").mkdir(exist_ok=True);(R/"reports/weibo_intraday_latest.json").write_text(json.dumps({"slot":[slot_start.isoformat(),now.isoformat()],"new_posts":len(posts),"forward":len(items),"rows":rows},ensure_ascii=False,indent=1),encoding="utf-8")
