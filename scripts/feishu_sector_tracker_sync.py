@@ -83,6 +83,7 @@ if tab is None:
  api("POST",f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{TOKEN}/sheets_batch_update",{"requests":[{"addSheet":{"properties":{"title":TAB,"index":len(sheets)}}}]})
  meta=api("GET",f"https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/{TOKEN}/sheets/query");sheets=(meta.get("data") or {}).get("sheets") or [];tab=next(s for s in sheets if s.get("title")==TAB)
 sid=tab["sheet_id"];base=f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{TOKEN}/values"
-vals=[HDR]+rows+[[""]*len(HDR) for _ in range(max(0,700-len(rows)-1))]
-res=api("PUT",base,{"valueRange":{"range":f"{sid}!A1:M700","values":vals}})
+W=18
+vals=[HDR+[""]*(W-len(HDR))]+[r+[""]*(W-len(r)) for r in rows]+[[""]*W for _ in range(max(0,700-len(rows)-1))]
+res=api("PUT",base,{"valueRange":{"range":f"{sid}!A1:R700","values":vals}})
 print(json.dumps({"tab":TAB,"rows":len(rows),"low":sum(1 for r in rows if r[9]=="低位"),"code":res.get("code"),"msg":res.get("msg")},ensure_ascii=False))
