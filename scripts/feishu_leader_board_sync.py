@@ -1,24 +1,25 @@
 # -*- coding: utf-8 -*-
-"""飞书「龙头案例库」：记录历史行情龙头，并每日更新板块/概念与龙头个股历史分位。"""
-import csv,json,re,pickle,urllib.request,datetime
+"""飞书「龙头追踪」：以当前位置为主，记录历史板块/龙头案例，并每日更新历史分位。"""
+import csv,json,re,pickle,urllib.request,datetime,sys
 from pathlib import Path
-R=Path(r"E:/quant-dragon");sys_path=str(R)
-import sys;sys.path.insert(0,sys_path)
+R=Path(r"E:/quant-dragon");sys.path.insert(0,str(R))
 from scripts.feishu_track_sheet import tenant_token
-TAB="龙头案例库"
-HDR=["日期","类别","板块/概念","当时指数涨幅","当时龙头","代码","当时龙头涨幅","首次+10%","当前板块历史分位","当前龙头历史分位","当前板块价","当前龙头价","更新日"]
+TAB="龙头追踪";OLD="龙头案例库"
+HDR=["更新日期","类别","板块/概念","板块当前历史分位(%)","龙头名称","龙头代码","龙头当前历史分位(%)","板块当前位置","龙头当前位置","当时日期","当时指数涨幅(%)","当时龙头涨幅(%)","首次+10%","当前板块价","当前龙头价"]
 CSV=R/"docs/leader_cases_mainboard_20261211.csv"
 CFG=json.loads((R/"config/feishu_sheet.json").read_text(encoding="utf-8"));TOKEN=CFG["spreadsheet_token"]
-C=pickle.loads((R/"data/ths/concept_daily_585.pkl").read_bytes())
-TM=pickle.loads((R/"data/ths/ths_member.pkl").read_bytes())
+C=pickle.loads((R/"data/ths/concept_daily_585.pkl").read_bytes());TM=pickle.loads((R/"data/ths/ths_member.pkl").read_bytes())
 M=pickle.loads((R/"data/backtest/cache/marketx_live.pkl").read_bytes());MD=sorted(M)
 def api(method,url,body=None):
  data=json.dumps(body).encode() if body is not None else None
  req=urllib.request.Request(url,data=data,method=method,headers={"Authorization":"Bearer "+tenant_token(),"Content-Type":"application/json"})
  with urllib.request.urlopen(req,timeout=30) as r:return json.loads(r.read().decode())
-def pct(close):
- if not close:return None
- last=close[-1];return round(sum(1 for x in close if x<=last)/len(close)*100,1)
+def pct(v):
+ if not v:return None
+ return round(sum(1 for x in v if x<=v[-1])/len(v)*100,1)
+def status(p):
+ if p is None:return ""
+ return "低位" if p<30 else ("高位" if p>70 else "中位")
 def theme_price(theme):
  base=re.sub(r"\((A股|B股)\)","",theme);base=re.sub(r"(Ⅲ|Ⅱ)$","",base)
  code=None
@@ -43,24 +44,26 @@ def theme_price(theme):
  if theme in C:return C[theme].get("close")
  return None
 def stock_price(code):
- vals=[]
- for d in MD:
-  try:
-   c=M[d][code]["close"]
-   if c:vals.append(c)
-  except Exception:pass
- return vals
-rows=[]
+ return [M[d][code]["close"] for d in MD if code in M[d] and M[d][code].get("close")]
+# dedupe theme+leader keep latest case
+case={}
 for x in csv.DictReader(CSV.open(encoding="utf-8-sig")):
- theme=x["theme"];code=x["code"].strip()
- tc=theme_price(theme);sc=stock_price(code)
- rows.append([x["date"],x["category"],theme,round(float(x["index_gain"])*100,1),x["leader"],code,round(float(x["leader_gain"])*100,1),x["first"],pct(tc) if tc else "",pct(sc) if sc else "",round(tc[-1],2) if tc else "",round(sc[-1],2) if sc else "",datetime.datetime.now().strftime("%Y%m%d")])
-meta=api("GET",f"https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/{TOKEN}/sheets/query")
-sheets=(meta.get("data") or {}).get("sheets") or [];tab=next((s for s in sheets if s.get("title")==TAB),None)
-if not tab:
+ k=(x["theme"],x["code"])
+ if k not in case or x["date"]>case[k]["date"]:case[k]=x
+rows=[]
+for x in case.values():
+ tc=theme_price(x["theme"]);sc=stock_price(x["code"]);tp=pct(tc);sp=pct(sc)
+ rows.append([datetime.datetime.now().strftime("%Y%m%d"),x["category"],x["theme"],tp if tp is not None else "",x["leader"],x["code"],sp if sp is not None else "",status(tp),status(sp),x["date"],round(float(x["index_gain"])*100,1),round(float(x["leader_gain"])*100,1),x["first"],round(tc[-1],4) if tc else "",round(sc[-1],2) if sc else ""])
+rows.sort(key=lambda r:(r[3] if isinstance(r[3],(int,float)) else 999,r[6] if isinstance(r[6],(int,float)) else 999))
+meta=api("GET",f"https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/{TOKEN}/sheets/query");sheets=(meta.get("data") or {}).get("sheets") or []
+old=next((s for s in sheets if s.get("title")==OLD),None);tab=next((s for s in sheets if s.get("title")==TAB),None)
+if tab is None and old is not None:
+ res=api("POST",f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{TOKEN}/sheets_batch_update",{"requests":[{"updateSheet":{"properties":{"sheetId":old["sheet_id"],"title":TAB}}}]})
+ meta=api("GET",f"https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/{TOKEN}/sheets/query");sheets=(meta.get("data") or {}).get("sheets") or [];tab=next((s for s in sheets if s.get("title")==TAB),None)
+if tab is None:
  api("POST",f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{TOKEN}/sheets_batch_update",{"requests":[{"addSheet":{"properties":{"title":TAB,"index":len(sheets)}}}]})
  meta=api("GET",f"https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/{TOKEN}/sheets/query");sheets=(meta.get("data") or {}).get("sheets") or [];tab=next(s for s in sheets if s.get("title")==TAB)
 sid=tab["sheet_id"];base=f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{TOKEN}/values"
-vals=[HDR]+rows+[[""]*len(HDR) for _ in range(max(0,200-len(rows)-1))]
-res=api("PUT",base,{"valueRange":{"range":f"{sid}!A1:M200","values":vals}})
-print(json.dumps({"tab":TAB,"rows":len(rows),"code":res.get("code"),"msg":res.get("msg"),"missing_theme":sum(1 for r in rows if r[8]==""),"missing_stock":sum(1 for r in rows if r[9]=="")},ensure_ascii=False))
+vals=[HDR]+rows+[[""]*len(HDR) for _ in range(max(0,250-len(rows)-1))]
+res=api("PUT",base,{"valueRange":{"range":f"{sid}!A1:O250","values":vals}})
+print(json.dumps({"tab":TAB,"rows":len(rows),"low":sum(1 for r in rows if r[7]=="低位"),"code":res.get("code"),"msg":res.get("msg")},ensure_ascii=False))
