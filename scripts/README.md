@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **333** 个脚本 —— A 线上活跃 **26** / B 工具活跃 **161** / C 疑似孤儿 **146**。
+**统计**：共 **334** 个脚本 —— A 线上活跃 **26** / B 工具活跃 **161** / C 疑似孤儿 **147**。
 
 ## 已知局限（必须如实写）
 
@@ -265,7 +265,7 @@
 | `weibo_overnight_summary.py` | 次日08:00 汇总：上一交易日15:00至当日08:00发布的微博（按帖子created_at过滤，不按抓取时间）。 | code<br><sub>scripts/feishu_overnight_brief_sync.py、scripts/weibo_reco_filter.py</sub> | — |  |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（146 个）
+## C 档 · 疑似孤儿（147 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -311,6 +311,7 @@
 | `factor_pair_scan.py` | 双因子交互扫描：在**可成交域内**检验「融资余额 × 筹码」等组合是否有条件效应。 | —<br><sub>—</sub> | — |  |
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |
 | `feishu_hmq_sync.py` | 把 H01 尾盘回马枪最新扫描结果写入飞书「回马枪信号」页签（只读信号，不下单）。 | —<br><sub>—</sub> | — |  |
+| `feishu_leader_board_sync.py` | 飞书「龙头案例库」：记录历史行情龙头，并每日更新板块/概念与龙头个股历史分位。 | —<br><sub>—</sub> | — |  |
 | `feishu_overnight_brief_sync.py` | 把08:00微博隔夜早报写入飞书「博主荐股追踪」。 | —<br><sub>—</sub> | — |  |
 | `feishu_shadow_sync.py` | 飞书「前向对照」页签：两个前向纸面账户（组名 train_net / stock_bull_7_28_56）。 | —<br><sub>—</sub> | — |  |
 | `feishu_strategy_library_sync.py` | 飞书「策略实验清单」页签：列出已测试的买卖点/参数/风控策略，标出当前应用（✅）。 | —<br><sub>—</sub> | — |  |
