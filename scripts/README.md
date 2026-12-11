@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **336** 个脚本 —— A 线上活跃 **26** / B 工具活跃 **161** / C 疑似孤儿 **149**。
+**统计**：共 **330** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **159** / C 疑似孤儿 **146**。
 
 ## 已知局限（必须如实写）
 
@@ -64,7 +64,7 @@
 
 ---
 
-## A 档 · 线上活跃（26 个）
+## A 档 · 线上活跃（25 个）
 
 每日流水线明列 / 执行记录提及 / 选股链路代码引用 —— **删了线上会坏**
 
@@ -95,9 +95,8 @@
 | `v7_nav.py` | 按日 mark-to-market 计算 v7 的净值曲线与**真实净值回撤**（区别于逐笔已实现回撤）。 | live、code、doc<br><sub>engine/v7_feishu_rows.py</sub> | — | ✓ |
 | `v7_shadow_account.py` | 收盘后更新两组隔离的前向模拟账户。委托只读取当时已经冻结的收盘信号。 | auto、code<br><sub>f04bbcbd</sub> | — |  |
 | `v7_shadow_daily.py` | Archive the two closing signals and update their isolated forward paper accounts. | auto、code、doc<br><sub>f04bbcbd</sub> | — |  |
-| `weibo_kol_snapshot.py` | 每个交易日盘前：抓取靠谱微博博主的近期推荐，写飞书「博主荐股追踪」。 | live、code<br><sub>config/v7.py</sub> | — |  |
 
-## B 档 · 工具活跃（161 个）
+## B 档 · 工具活跃（159 个）
 
 被脚本互引 / 当前口径文档收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -165,7 +164,6 @@
 | `compare_v7_sectors.py` | Build a dated sector research snapshot and run matched v7 classification comparisons. | code<br><sub>research/rebuild/v7_sector_panel.py、scripts/v7_etf_adjustment.py</sub> | data/backtest/cache/v7_sector_snapshots/、reports/v7_sector_comparison/、reports/v7_sector_comparison/latest/ |  |
 | `concept_watch.py` | 细粒度概念监控（仅展示，不参与选股）。 | code<br><sub>archive/legacy_20261206/scripts/feishu_intraday_sync.py、scripts/sector_hourly.py</sub> | — |  |
 | `current_strategy_health.py` | 当前策略健康读数：Ridge base13 Top1 / 3 日 / 3 仓，对比上证与宽基。 | code<br><sub>scripts/export_quantbox_health.py、tests/test_current_health.py</sub> | — |  |
-| `deepseek_ocr.py` | DeepSeek OCR API 封装（图片 bytes -> 文本）。 | code<br><sub>scripts/weibo_overnight_collect.py</sub> | — |  |
 | `dynamic_position.py` | 组合层动态仓位回测（P2-6）—— 把「固定仓位上限」改为「随市场状态动态调整」。 | code、doc<br><sub>scripts/selftest.py</sub> | data/backtest、data/news/backfill/ | ✓ |
 | `excess_model.py` | 每日 1 只 · T+3 相对上证超额：规则 c_all3 vs Ridge vs LightGBM，滚动样本外。 | code<br><sub>archive/legacy_20261206/scripts/compare_execution_variants.py、archive/legacy_20261206/scripts/oversold_vs_current.py</sub> | data/backtest/cache/ | ✓ |
 | `export_backtest_detail.py` | 从正式基准及其行情快照生成逐笔成交和卖后价格诊断。 | code<br><sub>tests/test_v7_exit_execution.py</sub> | — |  |
@@ -262,10 +260,9 @@
 | `v7_survival_panel.py` | 信号级存活面板：把「活过 D2」当成买点的即时评分，不必等卖出。 | code、doc<br><sub>scripts/selftest.py</sub> | — | ✓ |
 | `validate_main_path_oos.py` | 主路径样本外验证 —— 96 组合网格第一名，是真的稳，还是过拟合？ | code、doc<br><sub>scripts/selftest.py、tests/test_short_horizon.py</sub> | data/backtest | ✓ |
 | `weekly_review.py` | 每周复盘：把“感觉”换成可核对的近 20 笔成绩单。 | code<br><sub>scripts/v7_review.py、tests/test_weekly_review.py</sub> | — |  |
-| `weibo_overnight_summary.py` | 次日08:00 汇总：上一交易日15:00至当日08:00发布的微博（按帖子created_at过滤，不按抓取时间）。 | code<br><sub>scripts/feishu_overnight_brief_sync.py、scripts/weibo_reco_filter.py</sub> | — |  |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（149 个）
+## C 档 · 疑似孤儿（146 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -302,6 +299,7 @@
 | `concept_ladder.py` | 概念板块涨停梯队：龙头 / 中军 / 连板结构。 | —<br><sub>—</sub> | — |  |
 | `deep_alpha.py` | AlphaNet 风格序列深度模型 —— 替代 LightGBM 的对照实验。 | —<br><sub>—</sub> | — |  |
 | `deep_alpha158.py` | AlphaNet 式残差 MLP 模型（162 因子输入）—— 深挖版。 | —<br><sub>—</sub> | — |  |
+| `deepseek_ocr.py` | DeepSeek OCR API 封装（图片 bytes -> 文本）。 | —<br><sub>—</sub> | — |  |
 | `dl_nextday.py` | 次日选股模型（滚动训练 + 每日 top1 + 次日回填）—— 支撑「每 24 小时一版最优」。 | —<br><sub>—</sub> | — |  |
 | `ensemble_stability.py` | Ridge+HGB 双模型集成的种子稳健性检验。 | —<br><sub>—</sub> | — |  |
 | `etf_premium_corr.py` | 纳指 ETF 溢价率与相关性检验。 | —<br><sub>—</sub> | — |  |
@@ -310,9 +308,8 @@
 | `factor_incremental.py` | 晋级前的组合层增量检验：base(13) vs base+新因子，同一套三折/撮合/持仓规则。 | —<br><sub>—</sub> | — |  |
 | `factor_pair_scan.py` | 双因子交互扫描：在**可成交域内**检验「融资余额 × 筹码」等组合是否有条件效应。 | —<br><sub>—</sub> | — |  |
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |
-| `feishu_blogger_ledger_sync.py` | 飞书「博主推荐台账/博主胜率」：记录买卖方向，后续回测。 | —<br><sub>—</sub> | — |  |
+| `feishu_blogger_ledger_sync.py` | 飞书「博主推荐台账/博主胜率」：记录买卖方向，后续回测。 | —<br><sub>—</sub> | data/minute/by_stock/ |  |
 | `feishu_hmq_sync.py` | 把 H01 尾盘回马枪最新扫描结果写入飞书「回马枪信号」页签（只读信号，不下单）。 | —<br><sub>—</sub> | — |  |
-| `feishu_leader_board_sync.py` | 飞书「龙头追踪」：以当前位置为主，记录历史板块/龙头案例，并每日更新历史分位。 | —<br><sub>—</sub> | — |  |
 | `feishu_overnight_brief_sync.py` | 把08:00微博隔夜早报写入飞书「博主荐股追踪」。 | —<br><sub>—</sub> | — |  |
 | `feishu_sector_tracker_sync.py` | 飞书「板块追踪」：每个行业/板块/概念选主板非ST高弹性票，展示板块与个股当前历史分位。 | —<br><sub>—</sub> | — |  |
 | `feishu_shadow_sync.py` | 飞书「前向对照」页签：两个前向纸面账户（组名 train_net / stock_bull_7_28_56）。 | —<br><sub>—</sub> | — |  |
@@ -415,8 +412,5 @@
 | `vol20_pullup_study.py` | 波动率分组：推荐后 1–5 天内「拉升」概率。 | —<br><sub>—</sub> | — |  |
 | `weibo_chrome_feed.py` | Chrome抓微博股市频道（不用API）。 | —<br><sub>—</sub> | — |  |
 | `weibo_intraday_scan.py` | 盘中微博扫描：每10分钟取最新帖子，OCR+LLM判断是否为前瞻推荐，更新飞书表。 | —<br><sub>—</sub> | — |  |
-| `weibo_llm_intent.py` | LLM逐帖判定微博意图：只保留forward_buy前瞻推荐，排除持仓回顾/已赚/落袋/热门整理/连板/新闻。 | —<br><sub>—</sub> | — |  |
-| `weibo_overnight_collect.py` | 微博认证财经博主 17:00-08:00 轮询采集：最新帖子/图片OCR/评论/持仓线索。 | —<br><sub>—</sub> | — |  |
-| `weibo_reco_filter.py` | 从隔夜微博原帖中只筛“博主明确推荐/实盘操作”，排除热门股整理/连板/龙虎榜数据。 | —<br><sub>—</sub> | — |  |
 | `weibo_stock_discovery.py` | 按股票名反查微博作者，发现未认证实盘博主。 | —<br><sub>—</sub> | — |  |
 | `weibo_topic_feed.py` | 微博话题/超话内容流采集（A股/股票/股市），发现博主与图片。 | —<br><sub>—</sub> | — |  |

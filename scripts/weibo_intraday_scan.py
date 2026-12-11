@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor,as_completed
 from collections import defaultdict
 R=Path(r"E:/quant-dragon");A=R/"artifacts";K=A/"weibo_kol";sys.path.insert(0,str(R))
 from scripts.feishu_track_sheet import tenant_token
-TAB="博主荐股追踪";STATE=K/"intraday_state.json";LEDGER=K/"blogger_ledger.jsonl";MAX_USERS=90
+TAB="博主荐股追踪";STATE=K/"intraday_state.json";LEDGER=K/"blogger_ledger.jsonl"
 HDR=["日期","首次时间","最近时间","出现次数","代码","名称","博主","可靠度","LLM理由","原帖URL（博主:链接）","摘要","最后扫描"]
 KEY=re.search(r'"apiKey"\s*:\s*"(sk-[A-Za-z0-9]+)"',Path(r"C:/Users/chmx0/.dsh/.quantbox-analysis.json").read_text(encoding="utf-8",errors="ignore")).group(1)
 now=datetime.datetime.now()

@@ -4,7 +4,7 @@ import json,re,pickle,urllib.request,datetime,sys,math
 from pathlib import Path
 R=Path(r"E:/quant-dragon");sys.path.insert(0,str(R))
 from scripts.feishu_track_sheet import tenant_token
-TAB="板块追踪";OLD="龙头追踪"
+TAB="板块追踪"
 HDR=["更新日期","类别","板块/概念","板块当前历史分位(%)","高弹性票","代码","个股当前历史分位(%)","向上弹性","年化波动","板块位置","个股位置","当前板块价","当前个股价"]
 CFG=json.loads((R/"config/feishu_sheet.json").read_text(encoding="utf-8"));TOKEN=CFG["spreadsheet_token"]
 TI=pickle.loads((R/"data/ths/ths_index.pkl").read_bytes());TM=pickle.loads((R/"data/ths/ths_member.pkl").read_bytes())
@@ -83,15 +83,12 @@ for theme,code,mems0 in cand.values():
  seen.add(b)
 rows.sort(key=lambda r:(r[3] if isinstance(r[3],(int,float)) else 999,r[6] if isinstance(r[6],(int,float)) else 999))
 meta=api("GET",f"https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/{TOKEN}/sheets/query");sheets=(meta.get("data") or {}).get("sheets") or []
-old=next((s for s in sheets if s.get("title")==OLD),None);tab=next((s for s in sheets if s.get("title")==TAB),None)
-if tab is None and old is not None:
- api("POST",f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{TOKEN}/sheets_batch_update",{"requests":[{"updateSheet":{"properties":{"sheetId":old["sheet_id"],"title":TAB}}}]})
- meta=api("GET",f"https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/{TOKEN}/sheets/query");sheets=(meta.get("data") or {}).get("sheets") or [];tab=next((s for s in sheets if s.get("title")==TAB),None)
+tab=next((s for s in sheets if s.get("title")==TAB),None)
 if tab is None:
  api("POST",f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{TOKEN}/sheets_batch_update",{"requests":[{"addSheet":{"properties":{"title":TAB,"index":len(sheets)}}}]})
  meta=api("GET",f"https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/{TOKEN}/sheets/query");sheets=(meta.get("data") or {}).get("sheets") or [];tab=next(s for s in sheets if s.get("title")==TAB)
 sid=tab["sheet_id"];base=f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{TOKEN}/values"
-W=18;MAXOUT=2500
+W=13;MAXOUT=2500
 vals=[HDR+[""]*(W-len(HDR))]+[r+[""]*(W-len(r)) for r in rows]+[[""]*W for _ in range(max(0,MAXOUT-len(rows)-1))]
-res=api("PUT",base,{"valueRange":{"range":f"{sid}!A1:R{MAXOUT}","values":vals}})
+res=api("PUT",base,{"valueRange":{"range":f"{sid}!A1:M{MAXOUT}","values":vals}})
 print(json.dumps({"tab":TAB,"rows":len(rows),"low":sum(1 for r in rows if r[9]=="低位"),"code":res.get("code"),"msg":res.get("msg")},ensure_ascii=False))
