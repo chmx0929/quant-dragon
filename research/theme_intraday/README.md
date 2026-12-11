@@ -44,7 +44,8 @@ research/theme_intraday/
 ## 回测
 
 - [BACKTEST_V1.md](BACKTEST_V1.md)：可行性原型（有前视）
-- [BACKTEST_V2.md](BACKTEST_V2.md)：核心票/角色/分钟首板修正版（仍无效）
+- [BACKTEST_V2.md](BACKTEST_V2.md)
+- [BACKTEST_V3.md](BACKTEST_V3.md)：冷启动/竞价/角色过滤版（仍无效）：核心票/角色/分钟首板修正版（仍无效）
 
 ## 使用
 
