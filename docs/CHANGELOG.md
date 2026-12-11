@@ -1,5 +1,11 @@
 # 变更与复盘流水（从 README 拆出）
 
+296. **微博LLM区分前瞻推荐/持仓回顾（2026-12-11 08:10）**
+
+  · 意图改forward_buy/past_holdings/sell/...；只留forward_buy；
+  · 排除已持仓/已赚/落袋/今日操作；中京电子等剔除；
+  · 1631帖/204批筛7只；飞书7行C级；08任务口径更新；P01未改。
+
 295. **微博LLM逐帖意图判定（2026-12-11 07:55）**
 
   · 新增weibo_llm_intent.py；1631帖/204批次LLM判断buy_recommend/holdings/hot_recap/news等；

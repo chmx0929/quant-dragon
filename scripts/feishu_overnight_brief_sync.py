@@ -47,6 +47,9 @@ def main():
   meta=api("GET",base+"/sheets/query",tok);sheets=(meta.get("data") or {}).get("sheets") or [];tab=next(s for s in sheets if s.get("title")==TAB)
  sid=tab["sheet_id"];url="https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/"+token+"/values"
  cur=api("GET",url+f"/{sid}!A1:K10000",tok);vals=((cur.get("data") or {}).get("valueRange") or {}).get("values") or []
+ last_old=1
+ for i,r in enumerate(vals,1):
+  if any(x is not None and str(x).strip() for x in r):last_old=i
  if replace:
   keep=[]
   for r in vals:
@@ -57,6 +60,7 @@ def main():
   exist={ (str(r[0]).strip(),str(r[4]).strip()) for r in keep if len(r)>=5 and r[0] is not None and r[4] is not None }
   rows=[r for r in rows if (str(r[0]).strip(),str(r[4]).strip()) not in exist]
   allrows=keep+rows
+  if len(allrows)<last_old:allrows=allrows+[[""]*11]*(last_old-len(allrows))
  else:
   last=1
   for i,r in enumerate(vals,1):

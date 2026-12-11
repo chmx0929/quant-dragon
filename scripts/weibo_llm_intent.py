@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""LLM逐帖判定微博意图：只保留博主推荐/实盘操作，排除热门整理/连板/新闻。"""
+"""LLM逐帖判定微博意图：只保留forward_buy前瞻推荐，排除持仓回顾/已赚/落袋/热门整理/连板/新闻。"""
 import json,re,pickle,datetime,email.utils,requests
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor,as_completed
@@ -44,17 +44,17 @@ def batch(items):
  for i,(r) in enumerate(items,1):
   t=" ".join([r.get("text",""),r.get("ocr",""),r.get("self_comment","")])[:700]
   lines.append(f"{i}. 博主={r.get('blogger','')} 内容={t}")
- prompt='''你是A股博主内容意图分类器。对下面每条微博判断：是否博主本人明确推荐股票/实盘买入或持仓，而不是热门股整理、连板/龙虎榜数据、新闻复述。
+ prompt='''你是A股博主“下一交易日可执行推荐”分类器。只判断：博主是否明确建议读者未来买入/关注，而不是回顾已持仓、已赚多少、今日操作或热门整理。
 只输出JSON对象：
-{"results":[{"i":1,"intent":"buy_recommend|holdings|sell|hot_recap|news|other","stocks":["从原文出现的股票名称"],"quote":"证据原文"}]}
+{"results":[{"i":1,"intent":"forward_buy|past_holdings|sell|hot_recap|news|other","stocks":["原文明确被推荐买入的股票名"],"quote":"证据原文","horizon":"下一交易日/短线/其他"}]}
 规则：
-- 明确看好/建议关注买入/推荐/目标价 → buy_recommend
-- 博主自己买入/加仓/持仓/成本/实盘操作 → holdings
-- 博主卖出/清仓 → sell
-- 热门股整理/连板高标/龙虎榜/盘后数据/涨幅榜/人气榜 → hot_recap
-- 新闻/公告复述 → news
-- 其他/无法判断 → other
-stocks只填原文明确出现的股票名称；不要编造。
+- 只有“建议买入/看好/可关注/低吸/上车/打板/目标价/明天重点”等面向未来的明确推荐 → forward_buy
+- “我已持仓/已买入/已赚/浮盈/落袋/今日操作回顾/持仓更新/继续持有” → past_holdings（即使股票后来涨了，也不等于推荐读者买）
+- 卖出/清仓/止盈 → sell
+- 热门股整理/连板高标/龙虎榜/盘后数据/热度榜 → hot_recap
+- 新闻公告复述 → news
+- 其他 → other
+关键：past_holdings 绝不能归为 forward_buy；stocks只填被明确建议未来买入的股票，不要把博主持仓或复盘中提到的股票算进去；不要编造。
 下面是要分类的微博：
 '''+"\n".join(lines)
  body={"model":"deepseek-chat","temperature":0,"response_format":{"type":"json_object"},"messages":[{"role":"user","content":prompt}]}
@@ -77,10 +77,10 @@ with ThreadPoolExecutor(max_workers=4) as ex:
     r=dict(items[i]);r["llm_intent"]=it.get("intent");r["llm_stocks"]=it.get("stocks") or [];r["llm_quote"]=it.get("quote") or ""
     res.append(r)
   if n%20==0:print("llm",n,"/",len(jobs),flush=True)
-# aggregate only buy/holdings
+# aggregate only forward_buy
 groups=defaultdict(list)
 for r in res:
- if r.get("llm_intent") not in ("buy_recommend","holdings"):continue
+ if r.get("llm_intent") != "forward_buy":continue
  text=" ".join([r.get("text",""),r.get("ocr",""),r.get("self_comment","")])
  for c in stock_codes(text,r.get("llm_stocks")):
   groups[c].append(r)
@@ -95,8 +95,7 @@ for c,rs in groups.items():
   if u:evidence.append({"blogger":b,"url":u,"intent":r.get("llm_intent"),"quote":r.get("llm_quote","")})
   if r.get("llm_intent") not in kinds:kinds.append(r.get("llm_intent"))
  score=0;reasons=[]
- if "buy_recommend" in kinds:reasons.append("LLM判定博主明确推荐")
- if "holdings" in kinds:reasons.append("LLM判定博主实盘操作/持仓")
+ if "forward_buy" in kinds:reasons.append("LLM判定前瞻性明确推荐")
  if any(b in trusted for b in bs):score+=2;reasons.append("稳定白名单(历史前后半段通过)")
  if len(bs)>=2:score+=1;reasons.append("多博主提及")
  if any(b in watch for b in bs):reasons.append("实盘号")
@@ -104,7 +103,7 @@ for c,rs in groups.items():
  if has_cost:score+=1;reasons.append("图片/评论含持仓成本")
  picks.append({"code":code_full[c],"name":names.get(code_full[c],""),"n_bloggers":len(bs),"bloggers":bs,"score":score,"reason":"；".join(reasons),"urls":urls,"evidence":evidence,"sample":(rs[0].get("text") or rs[0].get("ocr") or "")[:160]})
 picks.sort(key=lambda x:(-x["score"],-x["n_bloggers"],x["code"]))
-data={"generated_at":now.isoformat(timespec="seconds"),"window_start":start.isoformat(timespec="seconds"),"records":len(rows),"llm_calls":len(jobs),"picks":picks[:30],"filter":"llm_intent_only;buy_recommend/holdings"}
+data={"generated_at":now.isoformat(timespec="seconds"),"window_start":start.isoformat(timespec="seconds"),"records":len(rows),"llm_calls":len(jobs),"picks":picks[:30],"filter":"llm_intent_only;forward_buy"}
 (K/"overnight_summary_llm.json").write_text(json.dumps(data,ensure_ascii=False,indent=1),encoding="utf-8")
 (R/"reports").mkdir(exist_ok=True);(R/"reports/weibo_overnight_summary_llm.json").write_text(json.dumps(data,ensure_ascii=False,indent=1),encoding="utf-8")
 lines=["# 微博博主隔夜推荐（LLM逐帖意图）",f"- 窗口：{start:%m-%d %H:%M} ~ {now:%m-%d %H:%M}",f"- 原帖：{len(rows)}，LLM批次数：{len(jobs)}",""]
