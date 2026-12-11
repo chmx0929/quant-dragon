@@ -7641,3 +7641,9 @@ D10 报告 HTML 的 `<h2>` 反引号改 `<code>`、bootstrap 行旧数（99.6%/p
   · 加入资金回流确认、多出口、市场过滤、训练/测试拆分；
   · 最好测试+0.09%/训练-4.63%，无稳健正期望；confirm更差；
   · 结论：当前数据可回测但不可无偏验证；停止同数据调参以避免过拟合；P01未改。
+
+323. **P01漏斗同步兼容dict survivors（2026-12-11 20:35）**
+
+  · funnel_v7 survivors 变为dict后 feishu_funnel_sync._fmt 只接受str，TypeError；
+  · _fmt兼容str/dict，漏斗页签恢复写入；20:00 P01候选1好当家；
+  · P01参数/策略未改。

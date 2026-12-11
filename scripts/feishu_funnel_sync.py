@@ -43,10 +43,17 @@ def _sector_map() -> dict:
         return {}
 
 
-def _fmt(codes: list[str], sectors: dict) -> str:
-    """'名称(000001.SZ)' -> '名称(000001.SZ)·银行'"""
+def _fmt(codes, sectors: dict) -> str:
+    """兼容字符串/dict两种survivors格式，输出名称(代码)·行业。"""
     out = []
     for c in codes:
+        if isinstance(c, dict):
+            code = str(c.get("code") or "")
+            label = str(c.get("name") or code)
+            sec = str(c.get("sector") or sectors.get(code, "") or "")
+            out.append(f"{label}({code})·{sec}" if sec else f"{label}({code})")
+            continue
+        c = str(c)
         code = c.split("(")[-1].rstrip(")") if "(" in c else c
         sec = sectors.get(code) or sectors.get(code + "") or ""
         out.append(f"{c}·{sec}" if sec else c)
