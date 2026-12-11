@@ -28,6 +28,10 @@ for c,n in names.items():
  if re.fullmatch(r"\d{6}",c6):
   code_full[c6]=str(c);nm=str(n).strip()
   if len(nm)>=3:n2[nm]=c6
+def mainboard(c):
+ c6=str(c)[:6];nm=str(names.get(c,""))
+ if nm.startswith(("ST","*ST","S*ST","SST","退市")):return False
+ return c6.startswith(("600","601","603","605","000","001","002","003"))
 # cookies
 S=requests.Session();S.headers.update({"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36","Referer":"https://m.weibo.cn/"})
 for c in json.loads((A/"weibo_cookies.json").read_text(encoding="utf-8")):S.cookies.set(c.get("name"),c.get("value"),domain=c.get("domain"),path=c.get("path","/"))
@@ -50,7 +54,7 @@ for x in wl:
  if int(x.get("stock_score") or 0)<2:continue
  pool.append({"uid":str(x.get("uid")),"name":x.get("name") or "","fansn":fansnum(x.get("fans")),"score":int(x.get("stock_score") or 0)})
 pool.sort(key=lambda x:(-x["score"],-x["fansn"]))
-picked=pool[:MAX_USERS]
+picked=pool
 manual=[{"uid":"1908417784","name":"遂昌快活林","fansn":1},{"uid":"8403375946","name":"猪吃饲料z","fansn":1},{"uid":"3210943762","name":"滚雪球的凸教授","fansn":1},{"uid":"1731112475","name":"孤狼复盘","fansn":1},{"uid":"7767038436","name":"游资小侠","fansn":1}]
 for m in manual:
  if str(m["uid"]) not in {str(x.get("uid")) for x in picked}:picked.append(m)
@@ -74,10 +78,11 @@ try:st=json.loads(STATE.read_text(encoding="utf-8"))
 except Exception:st={"date":now.strftime("%Y%m%d"),"rows":{},"seen":[]}
 if str(st.get("date"))!=now.strftime("%Y%m%d"):st={"date":now.strftime("%Y%m%d"),"rows":{},"seen":[]}
 seen=set(st.get("seen") or [])
-for u in picked:
+def fetch_user(u):
+ raw=[]
  try:
   j=S.get("https://m.weibo.cn/api/container/getIndex",params={"containerid":f"107603{u['uid']}","page":1},timeout=15).json()
- except Exception:continue
+ except Exception:return raw
  for c in (j.get("data") or {}).get("cards") or []:
   m=c.get("mblog") or {}
   if not isinstance(m,dict) or not m:continue
@@ -88,11 +93,21 @@ for u in picked:
   text=re.sub(r"<[^>]+>"," ",m.get("text") or "");text=re.sub(r"\s+"," ",text).strip()
   pics=[]
   for p in (m.get("pics") or [])[:3]:
-   uu=(p.get("large") or {}).get("url") or p.get("url")
-   t=ocr(uu)
-   if t:pics.append(t)
-  posts.append({"uid":str(u["uid"]),"blogger":u.get("name") or "","mid":mid,"created":dt,"text":text,"ocr":" ".join(pics),"url":f"https://weibo.com/{u['uid']}/{mid}"})
-  seen.add(mid)
+   pics.append((p.get("large") or {}).get("url") or p.get("url"))
+  raw.append({"uid":str(u["uid"]),"blogger":u.get("name") or "","mid":mid,"created":dt,"text":text,"pics":pics,"url":f"https://weibo.com/{u['uid']}/{mid}"})
+ return raw
+raw_posts=[]
+with ThreadPoolExecutor(max_workers=16) as ex:
+ for arr in ex.map(fetch_user,picked):
+  raw_posts.extend(arr)
+posts=[]
+for p in raw_posts:
+ if p["mid"] in seen:continue
+ ocr_txt=[]
+ for uu in p["pics"]:
+  t=ocr(uu)
+  if t:ocr_txt.append(t)
+ p["ocr"]=" ".join(ocr_txt);posts.append(p);seen.add(p["mid"])
 # LLM
 def batch(items):
  lines=[]
@@ -130,11 +145,11 @@ for p in items:
  for c in re.findall(r"(?<!\d)((?:00|30|60|68)\d{4})(?!\d)",p["text"]+p["ocr"]):
   if c in code_full:cds.add(c)
  for c in cds:
-  res.append((c,p))
+  if mainboard(c):res.append((c,p))
 # state update
-rows=st.get("rows") or {}
+rows={k:v for k,v in (st.get("rows") or {}).items() if mainboard(k)}
 for c,p in res:
- r=rows.setdefault(c,{"code":code_full[c],"name":names.get(code_full[c],""),"first":slot_start.strftime("%H:%M"),"last":now.strftime("%H:%M"),"count":0,"evidence":[]})
+ r=rows.setdefault(c,{"code":code_full[c],"name":names.get(code_full[c],""),"first":p["created"].strftime("%H:%M"),"last":now.strftime("%H:%M"),"count":0,"evidence":[]})
  r["last"]=now.strftime("%H:%M");r["count"]+=1
  if not any(e.get("url")==p["url"] for e in r["evidence"]):r["evidence"].append({"blogger":p["blogger"],"url":p["url"],"quote":p.get("quote","")})
 for r in rows.values():r["last"]=now.strftime("%H:%M")
