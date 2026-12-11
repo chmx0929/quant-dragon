@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor,as_completed
 from collections import defaultdict
 R=Path(r"E:/quant-dragon");A=R/"artifacts";K=A/"weibo_kol";sys.path.insert(0,str(R))
 from scripts.feishu_track_sheet import tenant_token
+from scripts.feishu_projects import token as project_token  # noqa: E402
 TAB="博主荐股追踪";STATE=K/"intraday_state.json";LEDGER=K/"blogger_ledger.jsonl"
 HDR=["日期","首次时间","最近时间","出现次数","代码","名称","博主","可靠度","LLM理由","原帖URL（博主:链接）","摘要","最后扫描"]
 KEY=re.search(r'"apiKey"\s*:\s*"(sk-[A-Za-z0-9]+)"',Path(r"C:/Users/chmx0/.dsh/.quantbox-analysis.json").read_text(encoding="utf-8",errors="ignore")).group(1)
@@ -170,7 +171,7 @@ for c,p in res:
 for r in rows.values():r["last"]=now.strftime("%H:%M")
 st={"date":now.strftime("%Y%m%d"),"rows":rows,"seen":list(seen)};STATE.write_text(json.dumps(st,ensure_ascii=False,indent=1),encoding="utf-8")
 # table rebuild
-tok=tenant_token();cfg=json.loads((R/"config/feishu_sheet.json").read_text(encoding="utf-8"));token=cfg["spreadsheet_token"]
+tok=tenant_token();token=project_token()
 base=f"https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/{token}";req=urllib.request.Request(base+"/sheets/query",headers={"Authorization":"Bearer "+tok});meta=json.loads(urllib.request.urlopen(req,timeout=30).read().decode());sheets=(meta.get("data") or {}).get("sheets") or [];tab=next(s for s in sheets if s.get("title")==TAB);sid=tab["sheet_id"]
 vals=[HDR]
 for c,r in sorted(rows.items(),key=lambda kv:kv[1].get("last",""),reverse=True):

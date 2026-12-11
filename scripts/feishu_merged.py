@@ -18,8 +18,8 @@ SEP = ["—— 每日信号（按基准日倒序） ——"]
 
 
 def cfg_token():
-    cfg = json.loads((ROOT / "config" / "feishu_sheet.json").read_text(encoding="utf-8"))
-    return cfg["spreadsheet_token"], tenant_token()
+    from scripts.feishu_projects import token as _project_token
+    return _project_token(), tenant_token()
 
 
 def api(method, url, tok, body=None):

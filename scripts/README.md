@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **331** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **162** / C 疑似孤儿 **144**。
+**统计**：共 **331** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **163** / C 疑似孤儿 **143**。
 
 ## 已知局限（必须如实写）
 
@@ -96,7 +96,7 @@
 | `v7_shadow_account.py` | 收盘后更新两组隔离的前向模拟账户。委托只读取当时已经冻结的收盘信号。 | auto、code<br><sub>f04bbcbd</sub> | — |  |
 | `v7_shadow_daily.py` | Archive the two closing signals and update their isolated forward paper accounts. | auto、code、doc<br><sub>f04bbcbd</sub> | — |  |
 
-## B 档 · 工具活跃（162 个）
+## B 档 · 工具活跃（163 个）
 
 被脚本互引 / 当前口径文档收录 / 自检覆盖 —— **删了丢可复现性**
 
@@ -185,6 +185,7 @@
 | `feishu_merged.py` | 飞书表格通用读写 helper（页签/单元格 API）。 | code<br><sub>archive/legacy_20261206/scripts/feishu_sheet_compact.py、scripts/feishu_runlog_sync.py</sub> | — |  |
 | `feishu_nav_sync.py` | 把「实盘已实现 + 回测基准净值」写到飞书「持仓监控」页签末尾（每日闭环）。 | code<br><sub>scripts/selftest.py</sub> | — | ✓ |
 | `feishu_position_sync.py` | 同步 v7 持仓到飞书「持仓监控」页签：现价、涨跌幅、持有天数、还需持有、预计卖出日、卖点状态。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_docs_fix.py、archive/cleanup_20261203/artifacts_tmp/_sh.py</sub> | — | ✓ |
+| `feishu_projects.py` | 四项目Feishu表格路由：环境变量 > 脚本名/任务名推断。 | code<br><sub>scripts/check_project_isolation.py、scripts/feishu_blogger_ledger_sync.py</sub> | — |  |
 | `feishu_runlog_sync.py` | 把定时任务运行结果写入飞书「运行日志」页签（最新在上，仅保留最近 7 天）。 | code<br><sub>scripts/sector_hourly.py</sub> | — |  |
 | `feishu_sector_tracker_sync.py` | 飞书「板块追踪」：每个行业/板块/概念选主板非ST高弹性票，展示板块与个股当前历史分位。 | code<br><sub>scripts/check_project_isolation.py</sub> | — |  |
 | `feishu_track_sheet.py` | 推荐追踪表 v2：按「盘前/盘中」区分买入价语义，写本地 XLSX + 飞书表格。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_chk3.py、archive/cleanup_20261203/artifacts_tmp/_clean.py</sub> | — |  |
@@ -265,7 +266,7 @@
 | `weibo_intraday_scan.py` | 盘中微博扫描：每10分钟取最新帖子，OCR+LLM判断是否为前瞻推荐，更新飞书表。 | code<br><sub>scripts/check_project_isolation.py</sub> | — |  |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（144 个）
+## C 档 · 疑似孤儿（143 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -299,7 +300,7 @@
 | `build_walkforward_report.py` | 滚动窗口样本外检验报告。 | —<br><sub>—</sub> | data/backtest |  |
 | `capacity_study.py` | 容量与成本敏感性：这套策略能装多少钱、滑点翻倍后还剩多少。 | —<br><sub>—</sub> | — |  |
 | `chase_filter_test.py` | “不追高”过滤器回测：在同一 Ridge 选股上，加入候选层硬过滤后效果如何。 | —<br><sub>—</sub> | — |  |
-| `check_project_isolation.py` | 项目隔离检查：P01指纹、Feishu页签、跨项目写入/导入。 | —<br><sub>—</sub> | reports/pick_v7/ |  |
+| `check_project_isolation.py` | 四项目隔离检查：P01指纹、四张Feishu表页签、跨项目写入。 | —<br><sub>—</sub> | reports/pick_v7/ |  |
 | `concept_ladder.py` | 概念板块涨停梯队：龙头 / 中军 / 连板结构。 | —<br><sub>—</sub> | — |  |
 | `deep_alpha.py` | AlphaNet 风格序列深度模型 —— 替代 LightGBM 的对照实验。 | —<br><sub>—</sub> | — |  |
 | `deep_alpha158.py` | AlphaNet 式残差 MLP 模型（162 因子输入）—— 深挖版。 | —<br><sub>—</sub> | — |  |
@@ -313,7 +314,6 @@
 | `factor_pair_scan.py` | 双因子交互扫描：在**可成交域内**检验「融资余额 × 筹码」等组合是否有条件效应。 | —<br><sub>—</sub> | — |  |
 | `fast_sweep.py` | 高速批量回测（一次加载 + 一次建计划，批量评估）—— 用于大规模参数扫描。 | —<br><sub>—</sub> | — |  |
 | `feishu_hmq_sync.py` | 把 H01 尾盘回马枪最新扫描结果写入飞书「回马枪信号」页签（只读信号，不下单）。 | —<br><sub>—</sub> | — |  |
-| `feishu_overnight_brief_sync.py` | 把08:00微博隔夜早报写入飞书「博主荐股追踪」。 | —<br><sub>—</sub> | — |  |
 | `feishu_shadow_sync.py` | 飞书「前向对照」页签：两个前向纸面账户（组名 train_net / stock_bull_7_28_56）。 | —<br><sub>—</sub> | — |  |
 | `feishu_strategy_library_sync.py` | 飞书「策略实验清单」页签：列出已测试的买卖点/参数/风控策略，标出当前应用（✅）。 | —<br><sub>—</sub> | — |  |
 | `feishu_trades_sync.py` | 飞书「逐笔明细」页签：实盘真实成交 + 回测已平仓逐笔，按买入日倒序（近的在上）。 | —<br><sub>—</sub> | — |  |

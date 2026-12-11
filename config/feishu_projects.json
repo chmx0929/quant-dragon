@@ -1,0 +1,22 @@
+{
+  "p01": {
+    "title": "P01选股",
+    "spreadsheet_token": "RYZzse5orhB0YAtpFtIcg82wnRT",
+    "url": "https://my.feishu.cn/sheets/RYZzse5orhB0YAtpFtIcg82wnRT"
+  },
+  "huimaqiang": {
+    "title": "回马枪",
+    "spreadsheet_token": "LMGvsnjlZhrzBItTwHccdAocnIb",
+    "url": "https://my.feishu.cn/sheets/LMGvsnjlZhrzBItTwHccdAocnIb"
+  },
+  "blogger": {
+    "title": "博主推荐",
+    "spreadsheet_token": "CSPJsC6sKhVHs2ttZDJcvmEfnEf",
+    "url": "https://my.feishu.cn/sheets/CSPJsC6sKhVHs2ttZDJcvmEfnEf"
+  },
+  "theme": {
+    "title": "盘中主题",
+    "spreadsheet_token": "D0mssNBjChz8cgtdQOBcRjYQntd",
+    "url": "https://my.feishu.cn/sheets/D0mssNBjChz8cgtdQOBcRjYQntd"
+  }
+}

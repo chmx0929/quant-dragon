@@ -12,6 +12,7 @@ from scripts.feishu_track_sheet import tenant_token  # noqa: E402
 TAB_SPEC = "策略说明"
 TAB_SIG = "每日信号"
 from engine.v7_feishu_rows import rows as _feishu_rows
+from scripts.feishu_projects import token as project_token  # noqa: E402
 
 ROWS_SPEC = _feishu_rows()
 
@@ -67,8 +68,7 @@ def write(token: str, tok: str, sid: str, rows: list) -> bool:
 
 
 def main() -> int:
-    cfg = json.loads((ROOT / "config" / "feishu_sheet.json").read_text(encoding="utf-8"))
-    token = cfg["spreadsheet_token"]
+    token = project_token()
     tok = tenant_token()
     sid = ensure_tab(token, tok, TAB_SPEC, index=3)
     if not sid:

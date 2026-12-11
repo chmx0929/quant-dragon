@@ -6,7 +6,8 @@ from pathlib import Path
 from collections import defaultdict
 R=Path(r"E:/quant-dragon");sys.path.insert(0,str(R))
 from scripts.feishu_track_sheet import tenant_token
-LEDGER=R/"artifacts/weibo_kol/blogger_ledger.jsonl";CFG=json.loads((R/"config/feishu_sheet.json").read_text(encoding="utf-8"));TOKEN=CFG["spreadsheet_token"]
+from scripts.feishu_projects import token as project_token  # noqa: E402
+LEDGER=R/"artifacts/weibo_kol/blogger_ledger.jsonl";TOKEN=project_token()
 M=pickle.loads((R/"data/backtest/cache/marketx_live.pkl").read_bytes());MD=sorted(M)
 MC={}
 def minute_price(code,d,t):

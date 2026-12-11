@@ -4,9 +4,10 @@ import json,re,pickle,urllib.request,datetime,sys,math
 from pathlib import Path
 R=Path(r"E:/quant-dragon");sys.path.insert(0,str(R))
 from scripts.feishu_track_sheet import tenant_token
+from scripts.feishu_projects import token as project_token  # noqa: E402
 TAB="板块追踪"
 HDR=["更新日期","类别","板块/概念","板块当前历史分位(%)","高弹性票","代码","个股当前历史分位(%)","向上弹性","年化波动","板块位置","个股位置","当前板块价","当前个股价"]
-CFG=json.loads((R/"config/feishu_sheet.json").read_text(encoding="utf-8"));TOKEN=CFG["spreadsheet_token"]
+TOKEN=project_token()
 TI=pickle.loads((R/"data/ths/ths_index.pkl").read_bytes());TM=pickle.loads((R/"data/ths/ths_member.pkl").read_bytes())
 REGION=("北京","天津","上海","重庆","河北","山西","辽宁","吉林","黑龙江","江苏","浙江","安徽","福建","江西","山东","河南","湖北","湖南","广东","海南","四川","贵州","云南","陕西","甘肃","青海","台湾","内蒙古","广西","西藏","宁夏","新疆","香港","澳门","深圳","广州","杭州","南京","苏州","无锡","宁波","青岛","厦门","福州","济南","郑州","武汉","长沙","成都","西安","合肥","南昌","沈阳","大连","哈尔滨","长春","昆明","贵阳","南宁","海口","太原","石家庄","兰州","西宁","银川","乌鲁木齐","呼和浩特","拉萨","淄博","唐山","温州","东莞","佛山","珠海","中山","惠州","泉州","烟台","潍坊","徐州","常州","南通","绍兴","嘉兴","台州","金华","保定","廊坊","沧州","邯郸","洛阳","襄阳","宜昌","岳阳","株洲","赣州","九江","芜湖","蚌埠","绵阳","宜宾","泸州","遵义","曲靖","大理","咸阳","宝鸡","天水","酒泉","敦煌")
 M=pickle.loads((R/"data/backtest/cache/marketx_live.pkl").read_bytes());MD=sorted(M);names=pickle.loads((R/"data/live/stock_names.pkl").read_bytes())

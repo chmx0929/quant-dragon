@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from scripts.feishu_track_sheet import tenant_token  # noqa: E402
 from datahub.realtime import fetch_quotes  # noqa: E402
+from scripts.feishu_projects import token as project_token  # noqa: E402
 
 TAB = "持仓监控"
 NCOL = 11
@@ -103,8 +104,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--positions", default=str(ROOT / "data" / "live" / "v7_positions.json"))
     a = ap.parse_args()
-    cfg = json.loads((ROOT / "config" / "feishu_sheet.json").read_text(encoding="utf-8"))
-    token, tok = cfg["spreadsheet_token"], tenant_token()
+    token, tok = project_token(), tenant_token()
     base = "https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/" + token
     meta = api("GET", base + "/sheets/query", tok)
     tab = next((s for s in (meta.get("data") or {}).get("sheets") or [] if s.get("title") == TAB), None)

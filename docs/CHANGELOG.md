@@ -7602,3 +7602,10 @@ D10 报告 HTML 的 `<h2>` 反引号改 `<code>`、bootstrap 行旧数（99.6%/p
   · 新增docs/PROJECTS.md与scripts/check_project_isolation.py；
   · 检查P01 hash=0c8b2d25e984d2e2、Feishu 13页签、无跨项目写P01；通过；
   · P01未改。
+
+317. **四项目Feishu分表迁移（2026-12-11 17:20）**
+
+  · 新建P01选股/回马枪/博主推荐/盘中主题4张独立表；
+  · 旧单表迁移数据后改名旧版归档，仅留迁移说明；
+  · 新增feishu_projects路由与隔离检查；运行日志按项目自动路由；
+  · P01参数hash不变；P01未改。

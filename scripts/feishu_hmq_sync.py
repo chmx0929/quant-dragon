@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from scripts.feishu_track_sheet import tenant_token  # noqa: E402
+from scripts.feishu_projects import token as project_token  # noqa: E402
 TAB = "回马枪信号"
 MOUTH = "纸面·理想+312.66%/跳空后+43.59%·未通过压力测试"
 COLS = ["日期", "扫描时间", "模式", "状态", "信号数", "候选池", "代码", "名称", "板块", "首板日", "D+", "入场价", "止损", "止盈", "备注", "口径"]
@@ -22,8 +23,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--file", default="")
     a = ap.parse_args()
-    cfg = json.loads((ROOT / "config" / "feishu_sheet.json").read_text(encoding="utf-8"))
-    token, tok = cfg["spreadsheet_token"], tenant_token()
+    token, tok = project_token(), tenant_token()
     base = "https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/" + token
     meta = api("GET", base + "/sheets/query", tok)
     sheets = (meta.get("data") or {}).get("sheets") or []

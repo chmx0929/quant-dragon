@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(r"E:/quant-dragon")
 sys.path.insert(0, str(ROOT))
 from scripts.feishu_track_sheet import tenant_token  # noqa: E402
+from scripts.feishu_projects import token as project_token  # noqa: E402
 
 TAB = "选股漏斗"
 SHOW_WHEN_CUT_LE = 9       # 本层剔除 ≤ 9 只时列出明细（避免误把剔除当剩余）
@@ -53,8 +54,7 @@ def _fmt(codes: list[str], sectors: dict) -> str:
 
 
 def main() -> int:
-    cfg = json.loads((ROOT / "config" / "feishu_sheet.json").read_text(encoding="utf-8"))
-    token, tok = cfg["spreadsheet_token"], tenant_token()
+    token, tok = project_token(), tenant_token()
     base = "https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/" + token
     meta = api("GET", base + "/sheets/query", tok)
     sheets = (meta.get("data") or {}).get("sheets") or []
