@@ -126,6 +126,7 @@ for c,p in res:
  r=rows.setdefault(c,{"code":code_full[c],"name":names.get(code_full[c],""),"first":slot_start.strftime("%H:%M"),"last":now.strftime("%H:%M"),"count":0,"evidence":[]})
  r["last"]=now.strftime("%H:%M");r["count"]+=1
  if not any(e.get("url")==p["url"] for e in r["evidence"]):r["evidence"].append({"blogger":p["blogger"],"url":p["url"],"quote":p.get("quote","")})
+for r in rows.values():r["last"]=now.strftime("%H:%M")
 st={"date":now.strftime("%Y%m%d"),"rows":rows,"seen":list(seen)};STATE.write_text(json.dumps(st,ensure_ascii=False,indent=1),encoding="utf-8")
 # table rebuild
 tok=tenant_token();cfg=json.loads((R/"config/feishu_sheet.json").read_text(encoding="utf-8"));token=cfg["spreadsheet_token"]

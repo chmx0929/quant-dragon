@@ -46,9 +46,10 @@ def theme_price(theme):
 def stock_price(code):
  return [M[d][code]["close"] for d in MD if code in M[d] and M[d][code].get("close")]
 # dedupe theme+leader keep latest case
+def nb(t):return re.sub(r"(Ⅲ|Ⅱ|概念|板块|指数)$","",re.sub(r"\((A股|B股)\)","",t)).strip()
 case={}
 for x in csv.DictReader(CSV.open(encoding="utf-8-sig")):
- k=(x["theme"],x["code"])
+ k=nb(x["theme"])
  if k not in case or x["date"]>case[k]["date"]:case[k]=x
 rows=[]
 for x in case.values():
