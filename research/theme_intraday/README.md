@@ -37,6 +37,10 @@ research/theme_intraday/
     └── distill_framework.py
 ```
 
+## 回测
+
+- [BACKTEST_V1.md](BACKTEST_V1.md)：分钟级可行性回测（含前视限制，不能当结论）
+
 ## 使用
 
 ```bash
