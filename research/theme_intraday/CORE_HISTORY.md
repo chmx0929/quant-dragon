@@ -39,3 +39,17 @@
 | 至少 2 段 | 权重逐期减半取前四 | 5,416 | +2.191 个百分点 | 54.27% |
 
 旧对照曾把非主板成员纳入其中一组基准，也按同名主题合并不同指数，旧比较失效。新表依然使用静态名单和事后波段端点，仅描述历史角色的延续性，不能推导为策略收益。
+
+## 10. 本地存储与一致性
+
+scripts/feishu_theme_core_sync.py 现在把同一批 rows 同时写入：
+
+- 飞书「盘中主题」表「核心票库」页签；
+- 本地 research/theme_intraday/core_stock_library.csv；
+- 本地 research/theme_intraday/core_stock_library.meta.json。
+
+写入顺序：先发布飞书，再读回飞书逐行核对，最后原子落盘本地 CSV/meta。
+meta 包含 through、rows、themes、csv_sha256、generated_at、remote_token 和 sheet。
+任何一行不一致会报错，不会静默产生两份不同数据。
+
+当前本地快照：395主题/1542行，数据截至20261211。

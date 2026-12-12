@@ -60,3 +60,7 @@ python -m research.subjective research/subjective/examples/screen.json --explore
 6. 数据来自 `data/backtest/cache/marketx_raw_*.pkl`、`data/index/sse_daily.pkl`、`data/adj/adj_factor.pkl`、`data/alt/v7_security_master.pkl` 和 `data/limit/price_bounds/`，缺口按本机 `data/theme_intraday/limits/` 补充停牌及价格边界。只读本地缓存。缺价格边界导致的样本偏差、手工日期和名单的事后选择、历史数据修订都可能影响结论。分段只是用于比较，同一批历史反复试验后不能再称为独立验证。
 
 维护入口为[规则校验及指标](rules.py)、[数据与撮合](market.py)、[单仓回放](backtest.py)、[命令行与报告](__main__.py)。可运行 `python -m pytest tests/test_subjective.py -q` 验收。
+
+## 自定义周规则实验
+
+[核心票龙头·低价长持·周规则](CORE_LEADER_WEEKLY_20261212.md) 验证“龙头+近3期次数3+价格低于3年高点1/3，周三减半、周四加倍”的想法。内置单仓框架不支持分批/加仓，因此该实验用独立脚本完成，不改变本目录引擎。

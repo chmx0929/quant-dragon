@@ -1,0 +1,143 @@
+{
+ "selection": "龙头+近3期核心次数>=3+收盘<=750日最高/3",
+ "base": {
+  "n": 9,
+  "win": 77.8,
+  "mean": 9.94,
+  "median": 11.01
+ },
+ "bh": {
+  "n": 9,
+  "win": 66.7,
+  "mean": 6.08,
+  "median": 7.81
+ },
+ "details": [
+  {
+   "code": "601208.SH",
+   "name": "东材科技",
+   "theme": "BC电池",
+   "count": "3",
+   "signal": "20261120",
+   "entry": "20261123",
+   "entry_price": 25.86,
+   "trades": 2,
+   "final": 44915.3,
+   "return": 0.1229,
+   "bh": 0.1217,
+   "shares": 1500
+  },
+  {
+   "code": "002792.SZ",
+   "name": "通宇通讯",
+   "theme": "东数西算(算力)",
+   "count": "3",
+   "signal": "20260720",
+   "entry": "20260721",
+   "entry_price": 23.9,
+   "trades": 32,
+   "final": 52225.44,
+   "return": 0.3056,
+   "bh": -0.0583,
+   "shares": 1600
+  },
+  {
+   "code": "002506.SZ",
+   "name": "协鑫集成",
+   "theme": "光伏电池组件",
+   "count": "3",
+   "signal": "20261119",
+   "entry": "20261120",
+   "entry_price": 2.03,
+   "trades": 2,
+   "final": 39168.9,
+   "return": -0.0208,
+   "bh": -0.0234,
+   "shares": 19600
+  },
+  {
+   "code": "002105.SZ",
+   "name": "信隆健康",
+   "theme": "共享单车",
+   "count": "3",
+   "signal": "20261120",
+   "entry": "20261123",
+   "entry_price": 4.39,
+   "trades": 2,
+   "final": 46672.99,
+   "return": 0.1668,
+   "bh": 0.1328,
+   "shares": 9200
+  },
+  {
+   "code": "000504.SZ",
+   "name": "南华生物",
+   "theme": "其他医疗服务",
+   "count": "3",
+   "signal": "20250423",
+   "entry": "20250424",
+   "entry_price": 6.57,
+   "trades": 124,
+   "final": 40597.38,
+   "return": 0.0149,
+   "bh": 0.0744,
+   "shares": 4800
+  },
+  {
+   "code": "601869.SH",
+   "name": "长飞光纤",
+   "theme": "太赫兹",
+   "count": "3",
+   "signal": "20261125",
+   "entry": "20261126",
+   "entry_price": 201.0,
+   "trades": 0,
+   "final": 44913.63,
+   "return": 0.1228,
+   "bh": 0.1228,
+   "shares": 100
+  },
+  {
+   "code": "000988.SZ",
+   "name": "华工科技",
+   "theme": "宁德时代概念",
+   "count": "3",
+   "signal": "20261030",
+   "entry": "20261102",
+   "entry_price": 63.05,
+   "trades": 8,
+   "final": 44313.61,
+   "return": 0.1078,
+   "bh": 0.0781,
+   "shares": 600
+  },
+  {
+   "code": "603200.SH",
+   "name": "上海洗霸",
+   "theme": "水务及水治理",
+   "count": "3",
+   "signal": "20260713",
+   "entry": "20260714",
+   "entry_price": 36.2,
+   "trades": 26,
+   "final": 44403.67,
+   "return": 0.1101,
+   "bh": 0.1396,
+   "shares": 1000
+  },
+  {
+   "code": "600105.SH",
+   "name": "永鼎股份",
+   "theme": "超导概念",
+   "count": "3",
+   "signal": "20261029",
+   "entry": "20261030",
+   "entry_price": 22.62,
+   "trades": 8,
+   "final": 38562.04,
+   "return": -0.0359,
+   "bh": -0.0405,
+   "shares": 1700
+  }
+ ]
+}

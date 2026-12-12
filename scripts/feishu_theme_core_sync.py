@@ -3,10 +3,13 @@
 不产生分钟交易信号。V7 回放独立重建成员和角色，不读取飞书表格。"""
 
 import argparse
+import csv
+import hashlib
 import json
 import pickle
 import sys
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -19,6 +22,8 @@ from research.theme_intraday.scripts.build_core_history_full import OUTPUT, load
 TAB = "核心票库"
 ROLE_ORDER = ["龙头", "中军", "小弟", "弹性"]
 HEADER = ["概念/板块", "角色", "代码", "名称", "最近已确认行情段", "来源", "近3期核心次数(自动)"]
+LOCAL_CSV = Path(__file__).resolve().parents[1] / "research/theme_intraday/core_stock_library.csv"
+LOCAL_META = Path(__file__).resolve().parents[1] / "research/theme_intraday/core_stock_library.meta.json"
 
 REGION = [
     "北京",
@@ -266,6 +271,61 @@ def build_rows(history, master, day):
     return out
 
 
+def verify_remote(rows):
+    """读回飞书核心票库，逐行核对与本地 rows 一致（字符串化后比较）。"""
+    from scripts.feishu_projects import token as sheet_token
+    from scripts.feishu_track_sheet import tenant_token
+
+    token = sheet_token("theme")
+    auth = tenant_token()
+    req = urllib.request.Request(
+        f"https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/{token}/sheets/query",
+        headers={"Authorization": "Bearer " + auth},
+    )
+    with urllib.request.urlopen(req, timeout=60) as response:
+        info = json.load(response)
+    tab = next(s for s in info["data"]["sheets"] if s["title"] == TAB)
+    sid = tab["sheet_id"]
+    end = len(rows) + 1
+    req = urllib.request.Request(
+        f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{token}/values/{sid}!A1:G{end}",
+        headers={"Authorization": "Bearer " + auth},
+    )
+    with urllib.request.urlopen(req, timeout=60) as response:
+        values = json.load(response)["data"]["valueRange"]["values"]
+    expected = [HEADER] + [[str(x) for x in row] for row in rows]
+    actual = [[str(x) for x in row] for row in values]
+    if actual != expected:
+        raise RuntimeError(f"飞书与本地行不一致: remote={len(actual)} local={len(expected)}")
+    return end
+
+
+def save_local(rows, through):
+    """把飞书同一批 rows 落盘，CSV 与 meta 原子写入；返回摘要。"""
+    payload = "\n".join([",".join(HEADER)] + [",".join(str(x) for x in row) for row in rows]) + "\n"
+    digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    tmp_csv = LOCAL_CSV.with_suffix(".csv.tmp")
+    tmp_meta = LOCAL_META.with_suffix(".json.tmp")
+    with tmp_csv.open("w", encoding="utf-8-sig", newline="") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(HEADER)
+        writer.writerows(rows)
+    meta = {
+        "schema": HEADER,
+        "through": through,
+        "rows": len(rows),
+        "themes": len({row[0] for row in rows}),
+        "csv_sha256": digest,
+        "generated_at": datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds"),
+        "remote_token": __import__("scripts.feishu_projects", fromlist=["token"]).token("theme"),
+        "sheet": TAB,
+    }
+    tmp_meta.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp_csv.replace(LOCAL_CSV)
+    tmp_meta.replace(LOCAL_META)
+    return {"path": str(LOCAL_CSV), "sha256": digest, "rows": len(rows), "themes": meta["themes"]}
+
+
 def publish(rows):
     from scripts.feishu_projects import token as sheet_token
     from scripts.feishu_track_sheet import tenant_token
@@ -341,8 +401,11 @@ def main():
     meta = pickle.loads((Path(__file__).resolve().parents[1] / "data/ths/ths_index.pkl").read_bytes())
     TYPE_BY_CODE = {str(x.get("ts_code")): x.get("type") for x in meta}
     rows = build_rows(data["rows"], load("alt/v7_security_master.pkl"), data["through"])
+    local = None
     if not options.dry_run:
         publish(rows)
+        verify_remote(rows)
+        local = save_local(rows, data["through"])
     print(
         json.dumps(
             {
@@ -351,6 +414,7 @@ def main():
                 "themes": len({r[0] for r in rows}),
                 "through": data["through"],
                 "dry_run": options.dry_run,
+                "local": local,
             },
             ensure_ascii=False,
         )
