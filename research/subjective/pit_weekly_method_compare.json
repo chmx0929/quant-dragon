@@ -1,0 +1,492 @@
+[
+ {
+  "selection": "base",
+  "method": "hold",
+  "snapshots": 8,
+  "stocks": 10,
+  "n": 10,
+  "win": 30.0,
+  "mean": -18.19,
+  "median": -17.95
+ },
+ {
+  "selection": "base",
+  "method": "sell_half",
+  "snapshots": 8,
+  "stocks": 10,
+  "n": 10,
+  "win": 90.0,
+  "mean": 4.89,
+  "median": 3.83
+ },
+ {
+  "selection": "base",
+  "method": "sell_all",
+  "snapshots": 8,
+  "stocks": 10,
+  "n": 10,
+  "win": 50.0,
+  "mean": 4.97,
+  "median": 1.15
+ },
+ {
+  "selection": "base",
+  "method": "weekly2",
+  "snapshots": 8,
+  "stocks": 10,
+  "n": 10,
+  "win": 40.0,
+  "mean": -7.99,
+  "median": -0.88
+ },
+ {
+  "selection": "base",
+  "method": "weekly3",
+  "snapshots": 8,
+  "stocks": 10,
+  "n": 10,
+  "win": 30.0,
+  "mean": -13.7,
+  "median": -11.46
+ },
+ {
+  "selection": "base",
+  "method": "weekly_open",
+  "snapshots": 8,
+  "stocks": 10,
+  "n": 10,
+  "win": 30.0,
+  "mean": -14.18,
+  "median": -11.43
+ },
+ {
+  "selection": "base",
+  "method": "buy_thu_low",
+  "snapshots": 8,
+  "stocks": 10,
+  "n": 10,
+  "win": 20.0,
+  "mean": -20.41,
+  "median": -22.01
+ },
+ {
+  "selection": "龙头_count2",
+  "method": "hold",
+  "snapshots": 12,
+  "stocks": 34,
+  "n": 34,
+  "win": 52.9,
+  "mean": 0.6,
+  "median": 2.64
+ },
+ {
+  "selection": "龙头_count2",
+  "method": "sell_half",
+  "snapshots": 12,
+  "stocks": 34,
+  "n": 34,
+  "win": 88.2,
+  "mean": 7.3,
+  "median": 4.43
+ },
+ {
+  "selection": "龙头_count2",
+  "method": "sell_all",
+  "snapshots": 12,
+  "stocks": 34,
+  "n": 34,
+  "win": 64.7,
+  "mean": 7.64,
+  "median": 5.01
+ },
+ {
+  "selection": "龙头_count2",
+  "method": "weekly2",
+  "snapshots": 12,
+  "stocks": 34,
+  "n": 34,
+  "win": 55.9,
+  "mean": 6.53,
+  "median": 3.33
+ },
+ {
+  "selection": "龙头_count2",
+  "method": "weekly3",
+  "snapshots": 12,
+  "stocks": 34,
+  "n": 34,
+  "win": 52.9,
+  "mean": 5.17,
+  "median": 3.33
+ },
+ {
+  "selection": "龙头_count2",
+  "method": "weekly_open",
+  "snapshots": 12,
+  "stocks": 34,
+  "n": 34,
+  "win": 52.9,
+  "mean": 4.89,
+  "median": 2.76
+ },
+ {
+  "selection": "龙头_count2",
+  "method": "buy_thu_low",
+  "snapshots": 12,
+  "stocks": 34,
+  "n": 34,
+  "win": 41.2,
+  "mean": -4.61,
+  "median": -4.75
+ },
+ {
+  "selection": "中军_count3",
+  "method": "hold",
+  "snapshots": 16,
+  "stocks": 30,
+  "n": 30,
+  "win": 36.7,
+  "mean": -3.77,
+  "median": -6.5
+ },
+ {
+  "selection": "中军_count3",
+  "method": "sell_half",
+  "snapshots": 16,
+  "stocks": 30,
+  "n": 30,
+  "win": 63.3,
+  "mean": 3.49,
+  "median": 2.03
+ },
+ {
+  "selection": "中军_count3",
+  "method": "sell_all",
+  "snapshots": 16,
+  "stocks": 30,
+  "n": 30,
+  "win": 66.7,
+  "mean": 4.0,
+  "median": 2.62
+ },
+ {
+  "selection": "中军_count3",
+  "method": "weekly2",
+  "snapshots": 16,
+  "stocks": 30,
+  "n": 30,
+  "win": 43.3,
+  "mean": -0.59,
+  "median": -2.41
+ },
+ {
+  "selection": "中军_count3",
+  "method": "weekly3",
+  "snapshots": 16,
+  "stocks": 30,
+  "n": 30,
+  "win": 40.0,
+  "mean": -1.29,
+  "median": -3.49
+ },
+ {
+  "selection": "中军_count3",
+  "method": "weekly_open",
+  "snapshots": 16,
+  "stocks": 30,
+  "n": 30,
+  "win": 36.7,
+  "mean": -0.58,
+  "median": -3.53
+ },
+ {
+  "selection": "中军_count3",
+  "method": "buy_thu_low",
+  "snapshots": 16,
+  "stocks": 30,
+  "n": 30,
+  "win": 33.3,
+  "mean": -5.71,
+  "median": -8.67
+ },
+ {
+  "selection": "弹性_count3",
+  "method": "hold",
+  "snapshots": 12,
+  "stocks": 15,
+  "n": 14,
+  "win": 57.1,
+  "mean": -5.49,
+  "median": 3.91
+ },
+ {
+  "selection": "弹性_count3",
+  "method": "sell_half",
+  "snapshots": 12,
+  "stocks": 15,
+  "n": 14,
+  "win": 71.4,
+  "mean": 5.36,
+  "median": 2.66
+ },
+ {
+  "selection": "弹性_count3",
+  "method": "sell_all",
+  "snapshots": 12,
+  "stocks": 15,
+  "n": 14,
+  "win": 64.3,
+  "mean": 5.48,
+  "median": 2.43
+ },
+ {
+  "selection": "弹性_count3",
+  "method": "weekly2",
+  "snapshots": 12,
+  "stocks": 15,
+  "n": 14,
+  "win": 57.1,
+  "mean": -12.2,
+  "median": 2.06
+ },
+ {
+  "selection": "弹性_count3",
+  "method": "weekly3",
+  "snapshots": 12,
+  "stocks": 15,
+  "n": 14,
+  "win": 64.3,
+  "mean": -4.13,
+  "median": 7.81
+ },
+ {
+  "selection": "弹性_count3",
+  "method": "weekly_open",
+  "snapshots": 12,
+  "stocks": 15,
+  "n": 14,
+  "win": 50.0,
+  "mean": -5.54,
+  "median": 0.8
+ },
+ {
+  "selection": "弹性_count3",
+  "method": "buy_thu_low",
+  "snapshots": 12,
+  "stocks": 15,
+  "n": 14,
+  "win": 42.9,
+  "mean": -6.12,
+  "median": -5.96
+ },
+ {
+  "selection": "all_count3",
+  "method": "hold",
+  "snapshots": 18,
+  "stocks": 51,
+  "n": 50,
+  "win": 40.0,
+  "mean": -4.76,
+  "median": -5.41
+ },
+ {
+  "selection": "all_count3",
+  "method": "sell_half",
+  "snapshots": 18,
+  "stocks": 51,
+  "n": 50,
+  "win": 70.0,
+  "mean": 4.17,
+  "median": 2.62
+ },
+ {
+  "selection": "all_count3",
+  "method": "sell_all",
+  "snapshots": 18,
+  "stocks": 51,
+  "n": 50,
+  "win": 64.0,
+  "mean": 4.6,
+  "median": 2.47
+ },
+ {
+  "selection": "all_count3",
+  "method": "weekly2",
+  "snapshots": 18,
+  "stocks": 51,
+  "n": 50,
+  "win": 46.0,
+  "mean": -1.7,
+  "median": -1.44
+ },
+ {
+  "selection": "all_count3",
+  "method": "weekly3",
+  "snapshots": 18,
+  "stocks": 51,
+  "n": 50,
+  "win": 44.0,
+  "mean": -1.91,
+  "median": -2.22
+ },
+ {
+  "selection": "all_count3",
+  "method": "weekly_open",
+  "snapshots": 18,
+  "stocks": 51,
+  "n": 50,
+  "win": 38.0,
+  "mean": -1.91,
+  "median": -2.97
+ },
+ {
+  "selection": "all_count3",
+  "method": "buy_thu_low",
+  "snapshots": 18,
+  "stocks": 51,
+  "n": 50,
+  "win": 34.0,
+  "mean": -6.7,
+  "median": -9.05
+ },
+ {
+  "selection": "龙头_price2",
+  "method": "hold",
+  "snapshots": 26,
+  "stocks": 47,
+  "n": 47,
+  "win": 19.1,
+  "mean": -16.54,
+  "median": -18.68
+ },
+ {
+  "selection": "龙头_price2",
+  "method": "sell_half",
+  "snapshots": 26,
+  "stocks": 47,
+  "n": 47,
+  "win": 59.6,
+  "mean": 3.54,
+  "median": 1.65
+ },
+ {
+  "selection": "龙头_price2",
+  "method": "sell_all",
+  "snapshots": 26,
+  "stocks": 47,
+  "n": 47,
+  "win": 63.8,
+  "mean": 2.76,
+  "median": 1.09
+ },
+ {
+  "selection": "龙头_price2",
+  "method": "weekly2",
+  "snapshots": 26,
+  "stocks": 47,
+  "n": 47,
+  "win": 25.5,
+  "mean": -7.11,
+  "median": -8.99
+ },
+ {
+  "selection": "龙头_price2",
+  "method": "weekly3",
+  "snapshots": 26,
+  "stocks": 47,
+  "n": 47,
+  "win": 19.1,
+  "mean": -11.82,
+  "median": -12.87
+ },
+ {
+  "selection": "龙头_price2",
+  "method": "weekly_open",
+  "snapshots": 26,
+  "stocks": 47,
+  "n": 47,
+  "win": 21.3,
+  "mean": -11.55,
+  "median": -12.31
+ },
+ {
+  "selection": "龙头_price2",
+  "method": "buy_thu_low",
+  "snapshots": 26,
+  "stocks": 47,
+  "n": 46,
+  "win": 15.2,
+  "mean": -18.26,
+  "median": -18.63
+ },
+ {
+  "selection": "龙头_price1.5",
+  "method": "hold",
+  "snapshots": 38,
+  "stocks": 73,
+  "n": 73,
+  "win": 19.2,
+  "mean": -18.42,
+  "median": -29.87
+ },
+ {
+  "selection": "龙头_price1.5",
+  "method": "sell_half",
+  "snapshots": 38,
+  "stocks": 73,
+  "n": 73,
+  "win": 43.8,
+  "mean": -1.5,
+  "median": -0.89
+ },
+ {
+  "selection": "龙头_price1.5",
+  "method": "sell_all",
+  "snapshots": 38,
+  "stocks": 73,
+  "n": 73,
+  "win": 37.0,
+  "mean": -0.74,
+  "median": -1.39
+ },
+ {
+  "selection": "龙头_price1.5",
+  "method": "weekly2",
+  "snapshots": 38,
+  "stocks": 73,
+  "n": 73,
+  "win": 30.1,
+  "mean": -5.91,
+  "median": -13.75
+ },
+ {
+  "selection": "龙头_price1.5",
+  "method": "weekly3",
+  "snapshots": 38,
+  "stocks": 73,
+  "n": 73,
+  "win": 23.3,
+  "mean": -10.92,
+  "median": -20.94
+ },
+ {
+  "selection": "龙头_price1.5",
+  "method": "weekly_open",
+  "snapshots": 38,
+  "stocks": 73,
+  "n": 73,
+  "win": 20.5,
+  "mean": -11.93,
+  "median": -19.85
+ },
+ {
+  "selection": "龙头_price1.5",
+  "method": "buy_thu_low",
+  "snapshots": 38,
+  "stocks": 73,
+  "n": 73,
+  "win": 21.9,
+  "mean": -17.21,
+  "median": -28.06
+ }
+]
