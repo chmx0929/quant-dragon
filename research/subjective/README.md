@@ -64,3 +64,5 @@ python -m research.subjective research/subjective/examples/screen.json --explore
 ## 自定义周规则实验
 
 [核心票龙头·低价长持·周规则](CORE_LEADER_WEEKLY_20261212.md) 验证“龙头+近3期次数3+价格低于3年高点1/3，周三减半、周四加倍”的想法。内置单仓框架不支持分批/加仓，因此该实验用独立脚本完成，不改变本目录引擎。
+
+可测试维度清单见 [CORE_STOCK_TEST_DIMENSIONS.md](CORE_STOCK_TEST_DIMENSIONS.md)，包括更新日/频率、角色、次数、高点窗口、价格阈值、卖出、仓位和PIT口径。

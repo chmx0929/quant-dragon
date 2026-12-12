@@ -169,7 +169,7 @@
 | `feishu_position_sync.py` | 同步 v7 持仓到飞书「持仓监控」页签：现价、涨跌幅、持有天数、还需持有、预计卖出日、卖点状态。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_docs_fix.py、archive/cleanup_20261203/artifacts_tmp/_sh.py</sub> | — | ✓ |
 | `feishu_projects.py` | 专用写入方显式指定项目。共享运行日志按环境变量、任务名、脚本名路由。 | code、doc<br><sub>scripts/blogger_common.py、scripts/check_project_isolation.py</sub> | — |  |
 | `feishu_runlog_sync.py` | 把定时任务运行结果写入飞书「运行日志」页签（最新在上，仅保留最近 7 天）。 | code、doc<br><sub>scripts/sector_hourly.py</sub> | — |  |
-| `feishu_theme_core_sync.py` | 默认发布盘中主题的核心票展示表，--dry-run 仅本地检查。 | code、doc<br><sub>scripts/check_project_isolation.py、tests/test_theme_intraday_audit.py</sub> | — |  |
+| `feishu_theme_core_sync.py` | 发布盘中主题核心票库：飞书表 + 本地CSV/meta 双写并校验。 | code、doc<br><sub>research/subjective/core_leader_weekly_pit.py、research/subjective/core_weekly_pit_backtest.py</sub> | — |  |
 | `feishu_track_sheet.py` | 推荐追踪表 v2：按「盘前/盘中」区分买入价语义，写本地 XLSX + 飞书表格。 | code、doc<br><sub>archive/cleanup_20261203/artifacts_tmp/_chk3.py、archive/cleanup_20261203/artifacts_tmp/_clean.py</sub> | — |  |
 | `feishu_v7_record.py` | 把 v7 策略口径与每日信号写入飞书表格页签（策略说明 / 每日信号）。幂等。 | code<br><sub>archive/cleanup_20261203/artifacts_tmp/_bp2.py、archive/cleanup_20261203/artifacts_tmp/_docs3.py</sub> | — |  |
 | `fetch_alt_basic.py` | 拉取 daily_basic 逐日全市场：{date: {code: {total_mv, circ_mv, turnover, vol_ratio, pe, pb}}}。 | code<br><sub>dsh-plugin-v2/lib/lab/pick_lab.py、scripts/pick_v7.py</sub> | — |  |

@@ -1,6 +1,7 @@
-"""默认发布盘中主题的核心票展示表，--dry-run 仅本地检查。
-输入为独立的静态成员波段库及人工映射。只展示已确认波段中的角色和合格人工映射，
-不产生分钟交易信号。V7 回放独立重建成员和角色，不读取飞书表格。"""
+"""发布盘中主题核心票库：飞书表 + 本地CSV/meta 双写并校验。
+输入为独立的静态成员波段库及人工映射；只展示已确认波段中的角色和合格人工映射，
+不产生分钟交易信号。默认先写飞书、读回逐行核对，再原子落盘本地，--dry-run 仅本地检查。
+V7 回放独立重建成员和角色，不读取飞书表格。"""
 
 import argparse
 import csv
@@ -302,14 +303,13 @@ def verify_remote(rows):
 
 def save_local(rows, through):
     """把飞书同一批 rows 落盘，CSV 与 meta 原子写入；返回摘要。"""
-    payload = "\n".join([",".join(HEADER)] + [",".join(str(x) for x in row) for row in rows]) + "\n"
-    digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
     tmp_csv = LOCAL_CSV.with_suffix(".csv.tmp")
     tmp_meta = LOCAL_META.with_suffix(".json.tmp")
     with tmp_csv.open("w", encoding="utf-8-sig", newline="") as fh:
         writer = csv.writer(fh)
         writer.writerow(HEADER)
         writer.writerows(rows)
+    digest = hashlib.sha256(tmp_csv.read_bytes()).hexdigest()
     meta = {
         "schema": HEADER,
         "through": through,
