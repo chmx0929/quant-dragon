@@ -190443,45 +190443,6 @@
  {
   "theme": "昨日成交前十",
   "code": "883902.TI",
-  "start": "20240403",
-  "peak": "20240408",
-  "index_gain": 12.908249328637169,
-  "cores": [
-   {
-    "role": "龙头",
-    "code": "002261.SZ",
-    "name": "拓维信息",
-    "gain": 0.015656909462219204,
-    "first": null,
-    "first_limit": null,
-    "limit_count": 0,
-    "avg_amt": 1464083.04955
-   },
-   {
-    "role": "中军",
-    "code": "603986.SH",
-    "name": "兆易创新",
-    "gain": 0.0,
-    "first": null,
-    "first_limit": null,
-    "limit_count": 0,
-    "avg_amt": 1710182.99285
-   },
-   {
-    "role": "弹性",
-    "code": "600410.SH",
-    "name": "华胜天成",
-    "gain": 0.0,
-    "first": null,
-    "first_limit": null,
-    "limit_count": 0,
-    "avg_amt": 183582.7997
-   }
-  ]
- },
- {
-  "theme": "昨日成交前十",
-  "code": "883902.TI",
   "start": "20240913",
   "peak": "20241008",
   "index_gain": 0.4324400298426272,
@@ -191430,45 +191391,6 @@
  {
   "theme": "昨日换手前十",
   "code": "883905.TI",
-  "start": "20240403",
-  "peak": "20240408",
-  "index_gain": 11011.162790697676,
-  "cores": [
-   {
-    "role": "龙头",
-    "code": "000889.SZ",
-    "name": "中嘉博创",
-    "gain": 0.05294117647058827,
-    "first": null,
-    "first_limit": null,
-    "limit_count": 0,
-    "avg_amt": 31035.1914
-   },
-   {
-    "role": "中军",
-    "code": "002771.SZ",
-    "name": "真视通",
-    "gain": 0.0015625000000001332,
-    "first": null,
-    "first_limit": null,
-    "limit_count": 0,
-    "avg_amt": 689678.22775
-   },
-   {
-    "role": "弹性",
-    "code": "002086.SZ",
-    "name": "东方海洋",
-    "gain": 0.03265306122448974,
-    "first": null,
-    "first_limit": null,
-    "limit_count": 0,
-    "avg_amt": 12412.86225
-   }
-  ]
- },
- {
-  "theme": "昨日换手前十",
-  "code": "883905.TI",
   "start": "20240923",
   "peak": "20241008",
   "index_gain": 1.096933951645581,
@@ -191755,55 +191677,6 @@
     "first_limit": "20260508",
     "limit_count": 1,
     "avg_amt": 99542.57149999999
-   }
-  ]
- },
- {
-  "theme": "昨日换手前十",
-  "code": "883905.TI",
-  "start": "20260522",
-  "peak": "20260525",
-  "index_gain": 532.203237410072,
-  "cores": [
-   {
-    "role": "龙头",
-    "code": "002642.SZ",
-    "name": "荣联科技",
-    "gain": 0.03621495327102786,
-    "first": null,
-    "first_limit": null,
-    "limit_count": 0,
-    "avg_amt": 295380.85035
-   },
-   {
-    "role": "中军",
-    "code": "600410.SH",
-    "name": "华胜天成",
-    "gain": 0.0,
-    "first": null,
-    "first_limit": null,
-    "limit_count": 0,
-    "avg_amt": 3070869.2171
-   },
-   {
-    "role": "弹性",
-    "code": "002086.SZ",
-    "name": "东方海洋",
-    "gain": 0.021739130434782483,
-    "first": null,
-    "first_limit": null,
-    "limit_count": 0,
-    "avg_amt": 93470.0527
-   },
-   {
-    "role": "前排",
-    "code": "002771.SZ",
-    "name": "真视通",
-    "gain": 0.0,
-    "first": null,
-    "first_limit": null,
-    "limit_count": 0,
-    "avg_amt": 230686.34885
    }
   ]
  },
@@ -192176,45 +192049,6 @@
     "first_limit": "20260525",
     "limit_count": 9,
     "avg_amt": 99762.226
-   }
-  ]
- },
- {
-  "theme": "昨日炸板股",
-  "code": "883918.TI",
-  "start": "20220114",
-  "peak": "20220117",
-  "index_gain": 13000.294871794871,
-  "cores": [
-   {
-    "role": "龙头",
-    "code": "002693.SZ",
-    "name": "双成药业",
-    "gain": 0.1007326007326006,
-    "first": "20220117",
-    "first_limit": "20220114",
-    "limit_count": 2,
-    "avg_amt": 56914.137
-   },
-   {
-    "role": "中军",
-    "code": "000733.SZ",
-    "name": "振华科技",
-    "gain": 0.019235768131011133,
-    "first": null,
-    "first_limit": null,
-    "limit_count": 0,
-    "avg_amt": 601117.011125
-   },
-   {
-    "role": "弹性",
-    "code": "000889.SZ",
-    "name": "中嘉博创",
-    "gain": 0.10026385224274414,
-    "first": "20220117",
-    "first_limit": "20220117",
-    "limit_count": 1,
-    "avg_amt": 168433.791125
    }
   ]
  },

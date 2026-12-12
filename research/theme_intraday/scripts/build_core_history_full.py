@@ -48,6 +48,10 @@ for code,x in D.items():
  dates=x["dates"];cl=x["close"]
  for s,e,g in eps(dates,cl):
   if g<0.15 or s not in M or e not in M:continue
+  try:
+   _i0=MD.index(s);_i1=MD.index(e)
+  except ValueError:continue
+  if _i1-_i0+1<3:continue
   ss=[z for z in (stat(c,s,e) for c in mems) if z]
   if len(ss)<3:continue
   early=[z for z in ss if z["first"]]
