@@ -1,23 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""v7 持仓卖点判定（实盘执行端）。
+"""P01 正式收盘卖点判定，规则取自 config/v7.py 与 engine/v7_exit.py。
+与 research/rebuild/topdown_v9.py 对照时，区分触发日、首次待卖日和实际成交日。
 
-收盘时使用指定交易日可见的行情、板块数据和持仓，判断大盘破位、个股破均线或放量跌、
-板块连弱、板块放量跌和板块大跌。规则及阈值取自 config/v7.py 和 engine/v7_exit.py。
-买入当天允许生成卖单，最早下一交易日卖出。情绪抑制只影响新发生的常规个股、板块信号。
-尚未成交的卖单保留其首次触发日和全部触发原因；以实际成交流水确认平仓和新仓资金。
+检查个股破 MA5、放量下跌、个股或板块失守多头、持仓峰值回撤和持有期限。
+大盘破 MA7 仅披露。上证收盘 ≥ MA7 且前日情绪 >95 时暂缓新信号，待卖订单保留。
+买入日收盘可以判卖，最早下一交易日开盘成交。fill_hint 只是收盘条件提示。
 
-每日结果分别归档，供次日开盘和历史回放使用。fill_hint 是根据当日收盘条件给出的提示，
-下一开盘成交资格及成交价在撮合时确认。逐笔和卖后诊断见 docs/BACKTEST_DETAIL.md。
-
-用法
-----
-    python scripts/exit_v7.py                       # 判定最新已完成交易日
-    python scripts/exit_v7.py --date 20261201       # 指定判定日
-    python scripts/exit_v7.py --json                # 只输出 JSON
-    python scripts/exit_v7.py --positions other.json --no-tushare   # 离线/离线校验
-
-退出码：0 正常（无论有无卖点）；2 无可判定数据；3 数据新鲜度不足；5 持仓文件缺失。
+默认按最新已完成交易日、正式持仓与缓存判断并写 reports/exit_v7.json。
+独立指定 --date、--cache 或替代持仓会走回放路径，默认另写 reports/exit_v7_replay/。
+--json 只改变控制台输出，不禁止写盘。--no-tushare 只限制指数补缺，不保证全流程离线。
+退出码 0 表示判定完成，2 为参数或数据错误，3 为无法确定日期，5 为持仓文件缺失，
+7 为不支持的研究开关。
 """
 from __future__ import annotations
 
@@ -33,7 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(r"E:/quant-dragon")
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 CACHE_GLOB = "marketx_20220104_*.pkl"
@@ -60,10 +54,10 @@ from config import v7 as V7  # noqa: F401  ← 2026-12-07 端到端演练发现�
 from engine.v7_exit import ExitState, decide, lost_bull, prior_stock_ma, quote_price
 
 DUMP_VOL_MULT = _V7.EXIT_DUMP_VOL_MULT    # 放量倍数（config 单一源，2026-12-04 起 1.5）
-SEC_WEAK_DAYS = _V7.EXIT_SEC_WEAK_DAYS    # 板块连续走弱天数
-SEC_DROP_PCT = _V7.EXIT_SEC_DROP_PCT      # 板块单日跌幅阈值（%）
+SEC_WEAK_DAYS = _V7.EXIT_SEC_WEAK_DAYS    # 旧板块连续走弱天数，P01 关闭
+SEC_DROP_PCT = _V7.EXIT_SEC_DROP_PCT      # 旧板块单日跌幅阈值，P01 关闭
 MA_WIN = _V7.EXIT_MA_WINDOW               # 破 MA 判定的均线窗口
-SENT_HOLD_MAX = _V7.SENT_HOLD_MAX         # 情绪 > 此值 ⇒ 暂缓卖出（<0 = 关闭）
+SENT_HOLD_MAX = _V7.SENT_HOLD_MAX         # 上证收盘 ≥ MA7 且滞后情绪 > 此值时暂缓普通卖点（<0 关闭）
 SENT_LAG = _V7.SENT_LAG                   # 用滞后几天的分数（1 = 前一交易日，无前视）
 
 
@@ -326,17 +320,11 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
 
     # ★ 2026-12-04：情绪抑制输入（滞后 SENT_LAG 天，与回测 `_sd = days[i-a.sent_lag]` 同口径）。
     #   缺序列时 `_hold_lock=False` ⇒ 不抑制（fail-safe：宁可卖，不赌）。
-    _SENT: dict[str, int] = {}
-    try:
-        _sp = ROOT / "data" / "sentiment" / "series.pkl"
-        if _sp.exists():
-            _SENT = {str(k): int(v) for k, v in pickle.loads(_sp.read_bytes()).items()}
-    except Exception as _e:  # noqa: BLE001
-        print(f"[情绪] 序列读取失败（{type(_e).__name__}），本次不抑制卖出", file=sys.stderr)
+    from engine.v7_universe import daily_scores
+    _SENT = daily_scores(ROOT / "data/sentiment/series.pkl")
     _sd = days[i - SENT_LAG] if i - SENT_LAG >= 0 else target
     _sent_lag = _SENT.get(str(_sd))
     # 抑制与否交给 `decide()`（同一处逻辑）；这里只保留输入，供输出展示
-    _hold_lock = (_sent_lag is not None and SENT_HOLD_MAX >= 0 and _sent_lag > SENT_HOLD_MAX)
 
     codes = sorted({c for d in all_days for c in (mkt.get(d) or {})})
     ci = {c: k for k, c in enumerate(codes)}
@@ -366,7 +354,7 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
     for t in range(5, n_d):
         vma5[t] = _quiet_nanmean(A[t - 5:t], axis=0)
 
-    # 大盘：上证 MA7 是「全体清仓」的总闸
+    # P01 仍需上证 MA7 判断能否暂缓常规卖点。
     # ★ 2026-12-06（P0-3）：改为**本地优先**取指数；`--no-tushare` 现在表示
     #   「不许联网补缺口」，而不是「干脆拿不到大盘」——离线复盘也能跑。
     market_close = market_ma7 = None
@@ -388,6 +376,8 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
     if market_close is not None and market_ma7 is not None:
         market_ok = market_close >= market_ma7   # ★ 与内核一致：等于 MA7 视为站上
 
+    _hold_lock = (market_ok is True and _sent_lag is not None and SENT_HOLD_MAX >= 0
+                  and _sent_lag > SENT_HOLD_MAX)
     # 板块序列：与 pick_v7 / topdown_v9 完全相同的构造（ETF 优先，无 ETF 退等权）
     from datahub.v7_pit import industry_for_signal, proxies_for_signal
     ind, industry_membership = industry_for_signal(target, static_file=IND,
@@ -545,7 +535,7 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             _seg = _stock_closes[_entry_i:i + 1]
             _finite = _seg[np.isfinite(_seg) & (_seg > 0)]
             if len(_finite) and np.isfinite(_stock_closes[i]):
-                _peak_dd = round((_stock_closes[i] / float(_finite.max()) - 1) * 100, 3)
+                _peak_dd = float((_stock_closes[i] / float(_finite.max()) - 1) * 100)
         _st = ExitState(
             code=code, sector=sector,
             close=float(C[i, j]) if quoted else None, pct=(float(P[i, j]) if quoted and np.isfinite(P[i, j]) else None),
@@ -617,7 +607,8 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             "rule_profile": V7.RULE_PROFILE,
             "rule_freeze_date": V7.RULE_FREEZE_DATE,
             "rule_effective_date": V7.RULE_EFFECTIVE_DATE,
-            "market_break_ma7": "上证收盘 < MA7 → 全部清仓",
+            "market_break_ma7": ("关闭（仅披露）" if "market_break" in V7.DISABLE_SELL_RULES.split(",")
+                                 else "上证收盘 < MA7 → 全部清仓"),
             # ★ 2026-12-07 审查（B1）：若已把个股卖点均线改回 MA7，则这条**必然生效**
             #   （decide() 会强制恢复），不能再按 DISABLE_SELL_RULES 的字面值报告。
             "stock_break_ma7": (int(getattr(V7, "STOCK_EXIT_MA", 7)) == 7
@@ -627,7 +618,7 @@ def judge(target: str, positions: list[dict], cache: Path, use_tushare: bool = T
             "sector_weak_days": SEC_WEAK_DAYS,
             "sector_dump": f"板块跌 + 成交额 > {DUMP_VOL_MULT}× 前5日均额",
             "sector_drop_pct": SEC_DROP_PCT,
-            "sent_hold": (f"> {SENT_HOLD_MAX} 暂缓卖出（lag={SENT_LAG}，不抑制大盘全清）"
+            "sent_hold": (f"上证收盘 ≥ MA7 且滞后 {SENT_LAG} 日情绪分 > {SENT_HOLD_MAX} 时暂缓普通卖点，已触发卖单保留"
                           if SENT_HOLD_MAX >= 0 else "关闭"),
             "stop_loss": V7.EXEC_STOP_LOSS or "不设",
             "trend_exit_stock": (f"个股失守 MA{getattr(V7, 'EXIT_STOCK_TREND_MA', ())} 多头"
@@ -696,7 +687,7 @@ def main() -> int:
 
     mk = res["market"]
     _mb_off = "market_break" in {r.strip() for r in V7.DISABLE_SELL_RULES.split(",")}
-    gate = ("大盘 MA7 之上（可持有）" if mk["ok"] else
+    gate = ("上证收盘 ≥ MA7（持仓另判卖点）" if mk["ok"] else
             ("大盘已跌破 MA7，但本档案已关闭「大盘破 MA7 全清」卖点（仅披露，不触发）"
              if _mb_off else "⚠ 大盘已跌破 MA7 → 按规则全部清仓") if mk["ok"] is False else
             f"大盘判定不可用（{mk['error']}）")
@@ -707,8 +698,8 @@ def main() -> int:
     _se = res.get("sentiment") or {}
     if _se.get("score") is not None:
         print(f"情绪温度分 {_se['score']}（{_se['date']}，lag={_se['lag']}）"
-              + (f" > {_se['hold_max']} ⇒ **强势日暂缓卖出**（个股/板块卖点被抑制，大盘全清不受影响）"
-                 if _se.get("hold_lock") else f" ≤ {_se['hold_max']} ⇒ 卖点正常执行"))
+              + (f" > {_se['hold_max']} 且上证收盘 ≥ MA7，暂缓本日普通卖点，保留已触发卖单"
+                 if _se.get("hold_lock") else f"（阈值 {_se['hold_max']}，未满足暂缓条件）⇒ 卖点正常执行"))
     else:
         print(f"情绪温度分缺失（{_se.get('date')}）⇒ 不做抑制，卖点照常执行")
     if mk["close"]:

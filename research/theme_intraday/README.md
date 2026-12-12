@@ -1,15 +1,40 @@
-# 盘中主题交易框架（独立研究）
+# 盘中主题交易框架
 
-> 独立于 P01 的研究项目：从B站“来去由心”的视频中提炼盘中主题交易规则，后续用分钟/竞价/涨停数据做可检验化。**不接入 P01，不改变 P01 参数。**
+从“来去由心”视频中提炼盘前预案、盘中确认、低吸与卖点假设。**独立研究，未进入纸面账户，不接入 P01。**
 
-## 目标
+## 当前结论
 
-1. 提炼“盘前预案—盘中确认—低吸—卖出”的主题交易流程；
-2. 把主观盘感拆成可观测变量：龙头封单、开板、前排定调、容量中军净额、分时均线、5日线、异动线；
-3. 设计可回测的假设，验证后再决定是否进入独立纸面账户；
-4. 与P01严格隔离：P01仍是收盘选股、次日开盘、主板非ST。
+[分钟回放 V7 修正版](BACKTEST_V7.md)统一了原价和跨日复权口径，按回撤确认日启用角色，按信号下一分钟成交。已观测成员只有 18 个可用信号日。历史相关性代理中，回踩后等待确认的 46 笔净胜率为 50.00%，笔均 +0.615%，去掉最佳 3 笔后均值转负，尚未证实有稳定优势。
 
-## 当前样本
+[首次回踩加分时均价下限](OPTIMIZATION_VWAP.md)以 V7 原回踩为基准，独立复核 560 条事件。代理组净胜率由 35.66% 提高到 42.34%，笔均净收益由 −0.476% 提高到 +0.142%，去最佳 3 笔后仍为 −0.076%。按预注册否决，已观测成员组也未改善。
+
+[核心票历史库](CORE_HISTORY.md)区分统计峰值与确认日。静态名单只供展示及事件比较，不能回填真实历史成员。证券主题已按行业指数代码补齐。
+
+## 离线复现
+
+在仓库根目录运行。第一条独立生成分钟结果，第三和第四条以第二条生成的本地核心库为输入。最后一条是无需行情缓存的单元测试。
+
+```powershell
+E:/anaconda3/python.exe research/theme_intraday/scripts/backtest_minute_v7.py
+E:/anaconda3/python.exe research/theme_intraday/scripts/build_core_history_full.py
+E:/anaconda3/python.exe research/theme_intraday/scripts/core_pool_methods.py
+E:/anaconda3/python.exe scripts/feishu_theme_core_sync.py --dry-run
+E:/anaconda3/python.exe -m pytest tests/test_theme_intraday_audit.py
+```
+
+第一条默认改写本目录 `backtest_v7_corrected.json`，可用 `--out` 另存。第二条改写 `artifacts/theme_intraday/core_history_full.json`，第三条更新本目录 `core_pool_corrected.json`。第四条省略 `--dry-run` 会发布「盘中主题」项目的核心票库，展示用名单没有进入 V7 分钟选股。
+
+日线、复权因子、证券主表、涨停列表、停牌区间、每日价格边界、分钟线和同花顺数据依赖本地缓存。缺少个股边界或分钟线会在回放中计数。表格脚本带 `--dry-run` 时不连接飞书。
+
+如需重建本次补充数据，在第一条命令后加 `--supplement-from 20261207`，使用项目现有 Tushare 授权与限流器读取行情。本方向新增文件位于 `data/theme_intraday/limits/`，只填共享数据缺口，不改写主系统行情。后续回放默认离线。
+
+## 研究记录
+
+- [框架原文](FRAMEWORK_V1.md)和 `theme_config.json` 留存视频中的角色示例。人工示例可能含非主板和转写错误，不作为回放股票池。
+- [V1](BACKTEST_V1.md)、[V2](BACKTEST_V2.md)、[V3](BACKTEST_V3.md)、[V4](BACKTEST_V4.md)、[V6](BACKTEST_V6.md) 和 `backtest_v1.json` 至 `backtest_v7.json` 是旧版审计证据。回测存在复权或时点问题，已移除过时的 V1 至 V6 执行入口。
+- `core_history.json`、`core_history_full.json`、`core_persistence.json`、`core_pool_methods.json` 为原版历史快照，当前脚本不再读取。现行结果文件为 `backtest_v7_corrected.json` 和 `core_pool_corrected.json`。
+
+## 视频样本（采集时快照）
 
 | 视频 | 日期 | 时长 | 主题 |
 |---|---:|---:|---|
@@ -22,54 +47,4 @@
 
 > 视频列表和转写见 `videos.json`、`transcripts/`；LLM提炼原文见 `analysis_llm.json`。
 
-## 目录
-
-```text
-research/theme_intraday/
-├── README.md
-├── FRAMEWORK_V1.md
-├── videos.json
-├── analysis_llm.json
-├── transcripts/
-└── scripts/
-    ├── fetch_up_videos.py
-    ├── asr_batch.py
-    └── distill_framework.py
-```
-
-## 核心票历史
-
-- [CORE_HISTORY.md](CORE_HISTORY.md)：Tushare补数、7273段概念核心票、过去核心票后续表现
-
-## 回测
-
-- [BACKTEST_V1.md](BACKTEST_V1.md)：分钟级可行性回测（含前视限制，不能当结论）
-
-## 核心票历史
-
-- [CORE_HISTORY.md](CORE_HISTORY.md)：Tushare补数、7273段概念核心票、过去核心票后续表现
-
-## 回测
-
-- [BACKTEST_V1.md](BACKTEST_V1.md)：可行性原型（有前视）
-- [BACKTEST_V2.md](BACKTEST_V2.md)
-- [BACKTEST_V3.md](BACKTEST_V3.md)：冷启动/竞价/角色过滤版（仍无效）
-- [BACKTEST_V4.md](BACKTEST_V4.md)：资金回流确认/多出口/训练测试（仍无稳健edge）
-- [BACKTEST_V6.md](BACKTEST_V6.md)：过去核心票池+冷启动/确认（仍为负）
-- [BACKTEST_V7.md](BACKTEST_V7.md)：最近一期核心票替换版（仍为负）：核心票/角色/分钟首板修正版（仍无效）
-
-## 使用
-
-```bash
-E:/anaconda3/python.exe research/theme_intraday/scripts/fetch_up_videos.py
-E:/anaconda3/python.exe research/theme_intraday/scripts/asr_batch.py
-E:/anaconda3/python.exe research/theme_intraday/scripts/distill_framework.py
-```
-
-## 边界
-
-- 这是“盘中主观交易”研究，不是已通过验证的策略；
-- 视频里的个股名可能有ASR误差，框架层只保留角色，不把单只票当结论；
-- 不接入P01、不自动下单、不使用P01资金。
-
-> 仅为量化研究参考，不构成投资建议。
+采集和转写脚本涉及外部数据源与模型服务，不属于离线回放步骤。显式运行 `scripts/fetch_up_videos.py` 后，可用 `scripts/asr_batch.py` 转写，再用 `scripts/distill_framework.py` 提炼框架。后两者优先读取 `DEEPSEEK_API_KEY`，视频访问沿用本地授权。指数增量更新由本目录下的 `scripts/fetch_ths_daily_full.py` 负责，支持 `--end YYYYMMDD`，接口中断时保留旧历史。

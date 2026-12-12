@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""从微博博主帖提取股票推荐、统计每日共识与博主胜率。"""
+"""旧文字提及初筛。导入即读取本地样本并写 analysis.json，t1 和 t2 为毛收益，不代表盘中台账方向准确率。"""
 import json,re,pickle,email.utils
 from pathlib import Path
 from collections import defaultdict,Counter

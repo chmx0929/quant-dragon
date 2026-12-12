@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""微博博主分类：媒体/机构/个人股票KOL。"""
+"""从本地 bloggers.json 按名称和简介生成 personal_kol 与 watch 两组。
+导入即覆盖 classified_bloggers.json，影响后续盘中扫描的订阅池。stock_score 是关键词命中数，不是准确率。"""
 import json,re
 from pathlib import Path
 K=Path(r"E:/quant-dragon/artifacts/weibo_kol");bs=json.loads((K/"bloggers.json").read_text(encoding="utf-8"))

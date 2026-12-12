@@ -1426,7 +1426,7 @@ def main():
         # ---------- ⑦ 超跌反弹信号（独立策略，T+1 卖出）----------
         #  与 engine.pick 完全分离：全市场扫描 + 当日尾盘买 + 次日开盘卖。
         #  ⚠ 2026 实测期望仅 +1.08%/笔（归因脚本 artifacts/backtest_oversold_bounce.py
-        #    已于 2026-11-02 清理移除；归因结论见 README §23，数字不变），
+        #    已于 2026-11-02 清理移除；归因结论见 旧版 README §23，数字不变），
         #    只输出候选、不并入买卖建议。
         ok, out, _e = run_step("超跌反弹扫描", [
             PY, os.path.join(ROOT, "scripts", "oversold_bounce.py"), "--scan"])

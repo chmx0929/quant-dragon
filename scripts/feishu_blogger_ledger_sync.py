@@ -1,66 +1,168 @@
-# -*- coding: utf-8 -*-
-"""飞书「博主推荐台账/博主胜率」：记录买卖方向，后续回测。"""
-import json,pickle,urllib.request,datetime,sys
-import pandas as pd
-from pathlib import Path
+"""默认刷新博主项目的推荐台账及博主胜率页。--dry-run 只读本地数据，不访问飞书。
+参考价取满足发布时间与分类完成约束的当日有效分钟。按 3 日标的毛涨跌判方向，
+未满期或缺价不进命中率统计。此处不模拟交易、资金占用和费用。"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
 from collections import defaultdict
-R=Path(r"E:/quant-dragon");sys.path.insert(0,str(R))
-from scripts.feishu_track_sheet import tenant_token
-from scripts.feishu_projects import token as project_token  # noqa: E402
-LEDGER=R/"artifacts/weibo_kol/blogger_ledger.jsonl";TOKEN=project_token()
-M=pickle.loads((R/"data/backtest/cache/marketx_live.pkl").read_bytes());MD=sorted(M)
-MC={}
-def minute_price(code,d,t):
- f=R/"data/minute/by_stock"/f"{code.replace('.','_')}.parquet"
- if not f.exists():return None,"无分钟"
- if code not in MC:
-  try:MC[code]=pd.read_parquet(f)
-  except Exception:return None,"读分钟失败"
- df=MC[code];target=datetime.datetime.strptime(d+t,"%Y%m%d%H:%M")+datetime.timedelta(minutes=10)
- sub=df[(df["trade_time"]>=str(target))&(df["trade_time"]<str(target+datetime.timedelta(days=1)))]
- if sub.empty:return None,"无T+10分钟"
- return float(sub.iloc[0]["close"]),"分钟T+10"
-def api(method,url,body=None):
- data=json.dumps(body).encode() if body is not None else None
- req=urllib.request.Request(url,data=data,method=method,headers={"Authorization":"Bearer "+tenant_token(),"Content-Type":"application/json"})
- with urllib.request.urlopen(req,timeout=30) as r:return json.loads(r.read().decode())
-def ensure(title,hdr,rows):
- meta=api("GET",f"https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/{TOKEN}/sheets/query");sheets=(meta.get("data") or {}).get("sheets") or [];tab=next((s for s in sheets if s.get("title")==title),None)
- if tab is None:
-  api("POST",f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{TOKEN}/sheets_batch_update",{"requests":[{"addSheet":{"properties":{"title":title,"index":len(sheets)}}}]})
-  meta=api("GET",f"https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/{TOKEN}/sheets/query");sheets=(meta.get("data") or {}).get("sheets") or [];tab=next(s for s in sheets if s.get("title")==title)
- sid=tab["sheet_id"];base=f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{TOKEN}/values"
- vals=[hdr]+rows+[[""]*len(hdr) for _ in range(max(0,300-len(rows)-1))]
- res=api("PUT",base,{"valueRange":{"range":f"{sid}!A1:{chr(64+len(hdr))}300","values":vals}})
- return res
-def ret(code,entry,d0,n):
- try:i=MD.index(d0)
- except ValueError:return None
- if i+n>=len(MD) or not entry:return None
- try:b=M[MD[i+n]][code]["close"]
- except Exception:return None
- return round((b/entry-1)*100,2) if b else None
-events=[]
-for line in LEDGER.read_text(encoding="utf-8").splitlines():
- try:events.append(json.loads(line))
- except Exception:pass
-rows=[];scores=defaultdict(lambda:{"buy":[],"sell":[]})
-for e in events:
- d=e["date"];code=e["code"]
- price,src=minute_price(code,d,e.get("time","") or "09:30")
- if price is None:
-  price=M[d][code]["close"] if d in M and code in M[d] else ""
-  src="日收盘(分钟缺)"
- r1=ret(code,price,d,1);r3=ret(code,price,d,3);r5=ret(code,price,d,5);r10=ret(code,price,d,10)
- status="待回测" if r3 is None else ("盈利" if (e["direction"]=="买入" and r3>0) or (e["direction"]=="卖出" and r3<0) else "亏损")
- rows.append([d,e.get("time",""),e.get("blogger",""),e.get("direction",""),e.get("name",""),code,price,src,r1,r3,r5,r10,status,e.get("url",""),e.get("quote","")[:120]])
- if r3 is not None:scores[e.get("blogger","")][e["direction"]].append(r3)
-ensure("博主推荐台账",["日期","时间","博主","方向","股票","代码","参考价","价格来源","1日%","3日%","5日%","10日%","状态","原帖URL","理由"],rows)
-srows=[]
-for b,v in scores.items():
- buys=v["buy"];sells=v["sell"]
- bw=sum(1 for x in buys if x>0);sw=sum(1 for x in sells if x<0)
- srows.append([b,len(buys),round(bw/len(buys)*100,1) if buys else "",round(sum(buys)/len(buys),2) if buys else "",len(sells),round(sw/len(sells)*100,1) if sells else "",round(sum(sells)/len(sells),2) if sells else ""])
-srows.sort(key=lambda r:-(r[2] if isinstance(r[2],float) else -1))
-ensure("博主胜率",["博主","买入样本","买入胜率%","买入3日均值%","卖出样本","卖出正确率%","卖出3日均值%"],srows)
-print(json.dumps({"ledger":len(rows),"bloggers":len(srows),"evaluated":sum(1 for r in rows if r[12]!="待回测")},ensure_ascii=False))
+from datetime import datetime, timedelta
+from functools import lru_cache
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from datahub.minute_io import load_bars
+from engine.v7_universe import stock_name
+from scripts.blogger_common import (
+    LEDGER,
+    eligible_name,
+    full_code,
+    load_pickle,
+    read_events,
+    sync_table,
+    valid_price,
+)
+
+HEADER = [
+    "日期",
+    "时间",
+    "博主",
+    "方向",
+    "股票",
+    "代码",
+    "参考价",
+    "价格来源",
+    "1日%",
+    "3日%",
+    "5日%",
+    "10日%",
+    "状态",
+    "原帖URL",
+    "理由",
+]
+SCORE_HEADER = ["博主", "买入样本", "买入胜率%", "买入3日均值%", "卖出样本", "卖出正确率%", "卖出3日均值%"]
+
+
+@lru_cache(maxsize=128)
+def day_bars(code, day):
+    return load_bars(code, day, day, adjust=False)
+
+
+def minute_price(event, code):
+    """同日首个有成交的分钟收盘。新记录不得早于分类完成或发帖满 10 分钟。"""
+    day = event["date"]
+    try:
+        posted = datetime.fromisoformat(event.get("posted_at") or day + "T" + event["time"])
+        available = datetime.fromisoformat(event["available_at"]) if event.get("available_at") else posted
+    except (KeyError, TypeError, ValueError):
+        return None, "时间缺失"
+    target = max(posted + timedelta(minutes=10), available)
+    close = datetime.strptime(day, "%Y%m%d").replace(hour=15)
+    if target > close or posted.date() != close.date():
+        return None, "当日已收盘"
+    bars = day_bars(code, day)
+    if bars is not None:
+        valid = bars.loc[
+            bars.trade_time.between(target, close) & (bars.close > 0) & (bars.vol > 0)
+        ].sort_values("trade_time")
+        for bar in valid.itertuples():
+            if valid_price(bar.close):
+                return float(bar.close), f"分钟 {bar.trade_time:%H:%M}"
+    return None, "缺有效分钟"
+
+
+def build_tables(events, market, factors, master):
+    """原始分钟价与日收盘各乘当日复权因子。涨跌为标的毛涨跌，卖出看跌为正确。"""
+    days = sorted(market)
+    index = {day: i for i, day in enumerate(days)}
+    rows = []
+    scores = defaultdict(lambda: {"买入": [], "卖出": []})
+    for event in events:
+        day, direction, blogger = event["date"], event["direction"], event["blogger"]
+        code = full_code(event["code"])
+        name = stock_name(master, code, day) if day <= master["through"] else event.get("name")
+        if not code or not eligible_name(name) or direction not in ("买入", "卖出"):
+            continue
+        price, src = minute_price(event, code)
+        i = index.get(day)
+        factor = factors.get(day, {}).get(code)
+        results = []
+        for n in (1, 3, 5, 10):
+            value = None
+            if price and valid_price(factor) and i is not None and i + n < len(days):
+                end = days[i + n]
+                close = market[end].get(code, {}).get("close")
+                adj = factors.get(end, {}).get(code)
+                if valid_price(close) and valid_price(adj):
+                    value = round((close * adj / (price * factor) - 1) * 100, 2)
+            results.append(value)
+
+        r3 = results[1]
+        status = "待回测"
+        if r3 is not None:
+            correct = r3 > 0 if direction == "买入" else r3 < 0
+            status = "方向正确" if correct else "未命中"
+            scores[blogger][direction].append(r3)
+        rows.append(
+            [
+                day,
+                event.get("time", ""),
+                blogger,
+                direction,
+                name,
+                code,
+                price,
+                src,
+                *results,
+                status,
+                event.get("url", ""),
+                (event.get("quote") or "")[:120],
+            ]
+        )
+
+    score_rows = []
+    for blogger, groups in scores.items():
+        row = [blogger]
+        for direction, sign in (("买入", 1), ("卖出", -1)):
+            returns = groups[direction]
+            n = len(returns)
+            hits = sum(sign * value > 0 for value in returns)
+            row.extend([n, round(hits / n * 100, 1) if n else "", round(sum(returns) / n, 2) if n else ""])
+        score_rows.append(row)
+    score_rows.sort(key=lambda row: row[2] if row[2] != "" else -1, reverse=True)
+    return rows, score_rows
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    events = list(read_events(LEDGER))
+    rows, score_rows = build_tables(
+        events,
+        load_pickle("data/backtest/cache/marketx_live_raw.pkl"),
+        load_pickle("data/adj/adj_factor.pkl"),
+        load_pickle("data/alt/v7_security_master.pkl"),
+    )
+    if not args.dry_run:
+        sync_table("博主推荐台账", HEADER, rows, 300)
+        sync_table("博主胜率", SCORE_HEADER, score_rows, 300)
+    print(
+        json.dumps(
+            {
+                "ledger": len(rows),
+                "excluded": len(events) - len(rows),
+                "priced": sum(r[6] is not None for r in rows),
+                "bloggers": len(score_rows),
+                "evaluated": sum(r[9] is not None for r in rows),
+                "dry_run": args.dry_run,
+            },
+            ensure_ascii=False,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

@@ -12,7 +12,7 @@ from __future__ import annotations
 import argparse, hashlib, json, pickle, time
 from pathlib import Path
 
-ROOT = Path(r"E:/quant-dragon")
+ROOT = Path(__file__).resolve().parents[1]
 OUT_JSON = ROOT / "data" / "MANIFEST.json"
 OUT_MD = ROOT / "docs" / "DATA_MANIFEST.md"
 
@@ -39,13 +39,15 @@ def _pkl_info(p: Path):
     # 日期键（8 位数字）
     if ks[0].isdigit() and len(ks[0]) == 8:
         return len(d), ks[0], ks[-1], "按日期"
+    if all(k[:8].isdigit() and k[8:9] == "_" for k in ks):
+        return len(d), ks[0][:8], ks[-1][:8], "按日期与代码"
     # 形如 {名称: {"dates": [...]}} 的序列容器
     first_v = d[ks[0]]
     if isinstance(first_v, dict) and first_v.get("dates"):
         alld = []
         for v in d.values():
             if isinstance(v, dict) and v.get("dates"):
-                alld.append(str(v["dates"][-1]))
+                alld.extend([str(v["dates"][0]), str(v["dates"][-1])])
         return len(d), min(alld) if alld else "", max(alld) if alld else "", "按成员序列"
     return len(d), ks[0], ks[-1], "按键"
 
@@ -96,7 +98,7 @@ def main() -> int:
     add("THS 指数成分", "data/ths/member_all.pkl", "pkl")
     add("概念成员（旧口径）", "data/ths/ths_member.pkl", "pkl")
     add("情绪分序列", "data/sentiment/series.pkl", "pkl")
-    add("尾盘30分钟缓存", "data/minute/tail30_cache.pkl", "pkl")
+    add("尾盘30分钟缓存", "data/minute/tail30_checked.pkl", "pkl")
     add("空仓替代 ETF 日线", "data/etf/cash_alt.pkl", "pkl", "513300/159509/513100/511010/511880")
 
     mdir = ROOT / "data" / "minute" / "by_stock"
@@ -118,7 +120,7 @@ def main() -> int:
              "> 生成时间 " + time.strftime("%Y-%m-%d %H:%M")
              + "；共 **" + str(len(items)) + "** 项，总量 **" + format(total / 1024 ** 3, ".2f") + " GB**。",
              "> 由 scripts/gen_data_manifest.py 生成；明细 JSON：data/MANIFEST.json。", "",
-             "| 数据 | 路径 | 条数/天数 | 首日 | 末日 | 体积 | 最后修改 | 备注 |",
+             "| 数据 | 路径 | 条数/天数 | 首日或首键 | 末日或末键 | 体积 | 最后修改 | 备注 |",
              "|---|---|---|---|---|---:|---|---|"]
     for x in items:
         if not x.get("exists"):

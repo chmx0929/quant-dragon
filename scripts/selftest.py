@@ -3131,7 +3131,7 @@ def _scripts_index_checks() -> None:
 
     _root = _P(__file__).resolve().parent.parent
     idx = _root / "scripts" / "README.md"
-    chk("★P2-3 存在 scripts/README.md 活性清单", idx.exists())
+    chk("★P2-3 存在 scripts/README.md 引用索引", idx.exists())
     txt = idx.read_text(encoding="utf-8") if idx.exists() else ""
 
     scripts = sorted(p.name for p in (_root / "scripts").glob("*.py"))
@@ -3141,12 +3141,12 @@ def _scripts_index_checks() -> None:
 
     chk("★P2-3 清单声明了三档规则与判据",
         all(k in txt for k in ("**A**", "**B**", "**C**",
-                               "线上活跃", "工具活跃", "疑似孤儿")))
+                               "任务或核心引用", "工具或文档引用", "疑似孤儿")))
     chk("★P2-3 清单带「已知局限」章节", "## 已知局限（必须如实写）" in txt)
     chk("★P2-3 清单声明 C 档**不等于**可以删（避免被当成删除授权）",
         "C 档不等于可以删" in txt)
-    chk("★P2-3 清单声明 DAILY_PIPELINE 是人为维护、无法自动推导",
-        "人为维护" in txt and "提示词在应用侧" in txt)
+    chk("★P2-3 清单区分预期任务配置、人为维护的配套步骤和应用侧提示词",
+        "人为维护" in txt and "提示词在应用侧" in txt and "config/v7.py::SCHEDULE" in txt)
 
     # ---- 清单必须与代码**当下**一致（否则「可查询」只是过期快照）----
     ok, note = GI.check_sync()
@@ -5600,15 +5600,15 @@ def _pit_history_checks() -> None:
 def _v7_exit_checks() -> None:
     """★ v7 卖点阈值单一源（2026-12-01 新增）——锁「三处实现不会各写一套阈值」。
 
-    背景（真实事故）：实盘卖点曾有**两份独立实现**——
+    历史背景（2026-12-01，以下时刻与规则为旧版记录）：卖点曾有两份独立实现——
       - `exit_v7.py`：6 条规则，对齐回测，接 `quant_v7.py run` 与每日推送；
       - `check_sell_v7.py`：5 条规则（**缺「板块放量下跌」**），接 11:00/14:30 盘中巡检。
     同一持仓在两处可能得出不同结论，且回测里这些阈值还是**硬编码字面量**。
-    现在阈值收到 `config/v7.py` 的 `EXIT_*`，本函数校验三方一致 + 无裸硬编码回归。
+    现行阈值在 `config/v7.py`。exit_v7 判收盘卖点，check_sell_v7 仅为手动预览，本函数校验三方一致。
 
     判据（任一不过即 FAIL，因为「口径分叉」在本项目已两次导致结论不可复现）：
       1. config 的 EXIT_* 值本身正确；
-      2. 两个实盘脚本都真正**引用**了 config 常量，而不是自己写数；
+      2. 收盘和盘中脚本都引用 config 常量；
       3. 两个脚本源码里**不出现**裸阈值字面量（行注释里的说明不算）；
       4. 回测 `topdown_v9.py` 的硬编码值与 config 一致（否则实盘改了、回测没改）；
       5. 两个脚本产物/职责互不覆盖，且 docstring 声明规则同源。
@@ -5814,9 +5814,16 @@ def _feishu_pos_layout_checks() -> None:
     chk("★预计卖出日只展示 exit_v7 的结论、不在飞书侧重算",
         "sell_date_expected" in pos and "P01_MAX_HOLD_DAYS" not in pos,
         "本地重算 = 第二套口径，正是 12-04 三处分叉的同一类事故")
+    # 解析两个净值行的列位置，格式化换行不影响判定。
+    import ast as _ast
+    nav_lines = [node.elts for node in _ast.walk(_ast.parse(nav))
+                 if isinstance(node, _ast.List) and node.elts
+                 and isinstance(node.elts[0], _ast.Constant)
+                 and str(node.elts[0].value).startswith("【净值】")]
     chk("★飞书净值块写 A/B 列、不再写 K/L 的【净值】行",
-        '["【净值】实盘已平仓' in nav and 'row = ["", "", "", "", "", "", "", "", "", "",' not in nav,
-        "净值块写错列会把收益显示在更新时间下") 
+        len(nav_lines) == 2 and all(len(row) == 2 for row in nav_lines)
+        and any(row[0].value.startswith("【净值】实盘已平仓") for row in nav_lines),
+        "净值块写错列会把收益显示在更新时间下")
     chk("★飞书卖点状态取自收盘权威 exit_v7（不用 sell_v7）",
         "exit_v7.json" in pos and "sell_v7.json" not in pos.split("def _exit_map")[1][:800],
         "盘中巡检已停用，不能作为持仓卖点状态来源") 
@@ -5924,7 +5931,7 @@ def _v7_entry_checks() -> None:
     #   并断言裸 1.095 已消失（否则改 config 仍不会改回测）。
     chk("★v7买点 回测 --abort-open-gap 参数存在且默认取 config",
         "--abort-open-gap" in bt_src and "default=V7.ABORT_OPEN_GAP_PCT" in bt_src
-        and "1 + a.abort_open_gap / 100.0" in bt_src,
+        and "high_open_blocked(px," in bt_src and "a.abort_open_gap, _scale(code, day)" in bt_src,
         "内核未参数化 ⇒ 改 config 不影响回测")
     chk("★v7买点 回测已无裸 1.095（硬编码残留）",
         "C[i, j]*1.095" not in bt_src,
@@ -6327,16 +6334,14 @@ def _v7_param_source_checks() -> None:
     #   本条把「新增键漏接」变成静态可查：只要 as_backtest_args 多一个键，
     #   而某个消费方没取它，立刻红。
     keys = list(V7.as_backtest_args().keys())
-    rev_src = (root / "scripts" / "v7_review.py").read_text(encoding="utf-8")
-    cfg_src = (root / "config" / "v7.py").read_text(encoding="utf-8")
-    _cmd_start = cfg_src.find("def as_command")
-    cmd_body = cfg_src[_cmd_start:] if _cmd_start >= 0 else ""
-
-    miss_rev = [k for k in keys if f'a["{k}"]' not in rev_src]
+    from scripts.v7_review import replay_command
+    cmd_review = replay_command("20261204", root / "marketx_live.pkl")
+    cmd_generated = V7.as_command("marketx_live.pkl", "o.json", "20261204")
+    miss_rev = [k for k in keys if "--" + k.replace("_", "-") not in cmd_review]
     chk("★v7参数 v7_review 消费 as_backtest_args 的全部键（漏接⇒复盘跑成旧口径）",
         not miss_rev, f"漏接 {miss_rev}")
 
-    miss_cmd = [k for k in keys if f"a['{k}']" not in cmd_body]
+    miss_cmd = [k for k in keys if "--" + k.replace("_", "-") not in cmd_generated.split()]
     chk("★v7参数 as_command 消费 as_backtest_args 的全部键（漏接⇒文档命令不可复现）",
         not miss_cmd, f"漏传 {miss_cmd}")
 
@@ -6413,9 +6418,11 @@ def _v7_param_source_checks() -> None:
     #   时间口径（08:05/08:25）与 STATUS/PLAYBOOK（20:00/09:00）互相矛盾，
     #   且硬编码的 automation ID 在平台上早已不存在，脚本照常打印 ⇒ 用户以为在跑，其实停了一周。
     _sched = getattr(V7, "SCHEDULE", ())
-    chk("★v7调度 SCHEDULE 与调度器实际一致（20:00/09:00/14:46/08:45）",
-        isinstance(_sched, tuple) and len(_sched) == 4
-        and {r["time"] for r in _sched} == {"工作日 20:00", "工作日 09:00", "工作日 14:46", "工作日 08:45"}
+    chk("★v7调度 SCHEDULE 涵盖 P01、H01 和博主追踪的预期入口",
+        isinstance(_sched, tuple) and len(_sched) == 8
+        and {r["time"] for r in _sched} == {
+            "工作日 20:00", "工作日 09:00", "工作日 14:46", "工作日 09:00–14:50 每10分钟",
+            "工作日 09:29", "工作日 15:00", "工作日 20:30", "工作日 20:40"}
         and all({"time", "task", "cmd", "rrule"} <= set(r) for r in _sched),
         f"条数 {len(_sched) if isinstance(_sched, tuple) else type(_sched)}")
     _miss_cmd = [r["cmd"] for r in _sched
@@ -6655,7 +6662,7 @@ def _v7_consistency_checks() -> None:
     qv7 = _src("scripts/quant_v7.py")
     rank = _src("engine/v7_rank.py")
     pick_c, bt_c = _code(pick), _code(bt)
-    sell_c, auc_c = _code(sell), _code(auc)
+    sell_c = _code(sell)
 
     # ---------------- D1 集合竞价 ----------------
     chk("★v7一致 D1 config 有 AUCTION_MAX_GAIN_PCT / AUCTION_FILTER",
@@ -6783,9 +6790,10 @@ def _v7_consistency_checks() -> None:
     chk("★v7一致 D10 参数表 dump_vol_mult 值等于 config（单一源）",
         V7.as_backtest_args().get("dump_vol_mult") == V7.EXIT_DUMP_VOL_MULT,
         f"表内={V7.as_backtest_args().get('dump_vol_mult')} config={V7.EXIT_DUMP_VOL_MULT}")
+    from scripts.v7_review import replay_command
     chk("★v7一致 D10 as_command 与 v7_review 都传 --dump-vol-mult",
         "--dump-vol-mult" in V7.as_command("c.pkl", "o.json", "20261204")
-        and 'a["dump_vol_mult"]' in _src("scripts/v7_review.py"))
+        and "--dump-vol-mult" in replay_command("20261204", _P("c.pkl")))
 
     # ★ 2026-12-06 审计（反方向漏接）：`MV_MODE` 是**只有回测消费**的旋钮
     #   （`pick_v7` 没有 --mv-mode，实现上恒等于 fixed 的「总市值 ≤ MAX_MV_YI」）。
@@ -6836,8 +6844,11 @@ def _v7_audit_fix_checks() -> None:
         "`len(... or [])` 会把缺日算成 0 家 ⇒ 实盘静默全拦、回测放行")
     chk("★v7审查 A1 产物必须能区分「放行」与「没数据」",
         '"limit_up_missing"' in pick)
-    chk("★v7审查 A1 缺日放行时必须有 stderr 提示（不得静默）",
-        "本门**放行**" in pick)
+    from engine.v7_universe import entry_blocks
+    chk("★v7审查 A1 缺涨停池拦截买入且提示，关闭该门时不拦",
+        entry_blocks(40, None, sent_min=40, min_limit_up=50) == (False, True)
+        and entry_blocks(40, None, sent_min=40, min_limit_up=0) == (False, False)
+        and "未确认达到" in pick)
 
     # A2：被情绪抑制的持仓不得写进 sells[]
     chk("★v7审查 A2 check_sell_v7 只把 action=sell 记入 sells",
@@ -7006,12 +7017,16 @@ def _kill_switch_checks() -> None:
                                  shares=10000, price=px * (1 - drop / 100)))
             _p.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
 
-        _ledger(6, 8.0)
+        _ledger(6, 7.0)
         _r = K.evaluate(fills_path=_p, positions_path=Path(_td) / "none.json", as_of="20261231")
-        chk("★kill-switch·6 笔 −8% 触发 L0 且**不停机**",
+        chk("★kill-switch·6 笔 −7% 触发 L0 且**不停机**",
             _r["level"] == "L0" and _r["block_new"] is False,
             f"{_r['level']} dd={_r['metrics']['account_dd']:.2f}")
 
+        # 初始 1.0 也在回撤曲线中。六笔毛亏 8% 叠加成本后达到 L1。
+        _ledger(6, 8.0)
+        _r = K.evaluate(fills_path=_p, positions_path=Path(_td) / "none.json", as_of="20261231")
+        chk("★kill-switch·不能漏算第一笔亏损", _r["block_new"] and _r["metrics"]["account_dd"] >= 40)
         _ledger(10, 10.0)
         _r = K.evaluate(fills_path=_p, positions_path=Path(_td) / "none.json", as_of="20261231")
         chk("★kill-switch·10 笔 −10% 触发 L1 并停机",

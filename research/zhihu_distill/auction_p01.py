@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""P01 156笔：次日集合竞价强弱 -> 交易收益分组。"""
+"""旧版 P01 156 笔冻结研究按买入日集合竞价分组，ret 为毛收益。
+固定已有交易做归因，没有重选股票或重跑单仓路径。导入即读取本地缓存并统计。"""
 import json,pickle,numpy as np
 from pathlib import Path
 R=Path(r"E:/quant-dragon")

@@ -1,40 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""自上而下 v9 回测引擎（唯一权威回测口径）：大盘 → 板块 → 个股，放量突破买点 + 6 条卖点。
+"""QuantBox 实验回测副本，供 /api/quantdragon/lab/backtest 调用。
 
-与线上 `pick_v7.py` 的参数、股票池、买点规则**逐位一致**（参数单一源 `config/v7.py`，
-`quant_v7 doctor` 会静态校验两边 argparse 默认值一致）。本脚本只是多了「历史回放」——
-按信号日逐日扫描，用 PIT 名称表（`data/alt/name_pit.pkl`）排除当时的 ST/退，
-用 T+1 开盘价成交、按 6 条卖点规则退出，累计复利。
-
-大盘：上证收盘 > MA7 才允许开仓；跌破 MA7 全部清仓。
-板块：行业 ETF（申万式 110 个，无 ETF 退等权近似）；板块需站上自身 MA7、近 20 日
-      上涨量 > 下跌量、近 5 日涨幅 >= MIN_SEC_RET5（默认 1%，只做上涨行业）。
-个股：**代码段排除走 `V7.is_excluded_code()`**（EXCLUDE_PREFIX 含 688/689/300/301/8/4/920，
-      2026-12-01 深夜补 920 北交所新段）；**ST/退按信号日 PIT 名称排除**（`--st-pit 1` 默认，
-      2026-12-01 深夜补上——此前 docstring 写「排除 ST」但代码零实现，已修，实测 0 笔变化）；
-      成交额 >= MIN_AMT（5000 万）；总市值 <= MAX_MV_YI（800 亿）；近 20 日上涨量 > 下跌量；
-      自板块近 250 交易日低点涨幅 >= 0（与 pick_v7 同规则）。
-买点 B（唯一）：今日收盘上穿 MA7、涨幅 > PCT_B（6%）、量 > VOL_B（1.2）×前 5 日均量、
-      收盘 > MA28（ENTRY_MA28）。
-赔率闸门（`--min-rr` / `--rr-veto`，**默认关闭；2026-12-02 实测后确认不建议启用**）：
-      口径 `rr_tech = (近20日最高 − 现价) / [现价 − max(MA7, MA28, 近20日最低)]`，
-      创新高时分子取 1×ATR20；全程 PIT（不用 i 之后的 K 线）。
-      起因为验证经验规则「赔率 ≥ 1.5 才做」。11 组对照**无一超过基线**：
-      rr≥1.5 换下一只 +67.04%(68 笔)、当日空仓 +7.13%(47 笔)；基线 108 笔 +770.52%。
-      统计上 rr 与收益 Spearman ρ=0.045（p=0.647）⇒ **无单调关系**，最优档反而是 rr∈[0.5,1.0)。
-      机制：B 买点要求「涨>6% + 上穿 MA7」⇒ 分子（上方空间）天然小、分母（下方空间）天然大，
-      **低赔率是买点的结构性产物**，「刚突破」与「高赔率」在定义上互斥。
-      次生结论：「换下一只」在 5 个阈值上全部劣于「当日空仓」（排序键是行业强度而非赔率
-      ⇒ 顶上来的第 2 名赔率往往更低，等于用更差的票替换更好的票）。
-      ⇒ 参数保留仅供**研究复现**，**不要接进线上选股**。完整表 `reports/rr_gate_backtest_20261202.html`。
-卖点（6 条，见 config EXIT_*）：大盘破 MA7 全清 / 个股破 MA7 / 个股放量下跌 /
-      板块连弱 2 日 / 板块放量下跌 / 板块单日跌超阈值；含 T+1（当日买入当日不卖）。
-输出：默认 research/rebuild/topdown_v9.json（`--out` 可改；当前基准产物 `reports/v7_review_data.json`）。
-
-★ 基准（2022-01-04 ~ 2026-12-01，max_pos=1，含成本 0.26%）：
-  **108 笔 / 48.1% / +770.52% / 回撤 42.69%**（排北交所 920 + PIT-ST 后）。
-  旧基准 110 笔 / +807.4% / 49.98%（含 6 笔北交所，2026-12-01 深夜作废）不可与之混算。
+历史规则与实验开关由本文件实现，部分默认值来自 config/v7.py，面板还会显式覆盖参数。
+此副本使用静态行业和概念表、独立的买卖规则及成本参数，运行时会请求上证指数数据。
+直接运行默认行情及结束日为 20261127，面板另传日期快照和结束日。默认写 reports/_lab_bt.json。
+P01 回放与复盘分别见 research/rebuild/topdown_v9.py、scripts/v7_review.py。
 """
 from __future__ import annotations
 import argparse, json, pickle, sys
@@ -42,12 +13,12 @@ from collections import defaultdict
 from pathlib import Path
 import numpy as np
 
-ROOT = Path(r"E:/quant-dragon")
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 CACHE = ROOT / "data/backtest/cache/marketx_20220104_20261127.pkl"
 IND = ROOT / "research/selection_lab/industry_map.pkl"
-OUT = ROOT / "research/rebuild/topdown_v9.json"
-from config.v7 import COST   # 单一源：项目按毛收益研究，config.COST = 0（2026-12-03 用户定）
+OUT = ROOT / "reports" / "_lab_bt.json"
+from config.v7 import COST, DIVETFS  # CLI 默认成本与 bear 实验的行业名单。面板显式传 --cost 0
 import tech as _tech  # noqa: E402  lab 侧技术信号（8 个 PIT 信号），不影响默认口径
 PIT_NAME = ROOT / "data" / "alt" / "name_pit.pkl"
 _SEG: dict = {}
@@ -95,7 +66,7 @@ def _rr_buckets(trades: list) -> dict:
 
 
 def main() -> int:
-    from config import v7 as V7  # 参数单一事实源：默认值与线上完全一致
+    from config import v7 as V7  # 只共享部分默认值，实际参数还受实验面板覆盖
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default=V7.HISTORY_START)
@@ -124,7 +95,7 @@ def main() -> int:
     ap.add_argument("--run-mode", default="bull", choices=("bull", "bear"))
     ap.add_argument("--concept-mode", type=int, default=V7.CONCEPT_MODE)
     ap.add_argument("--st-pit", type=int, default=1,
-                    help="1=按信号日 PIT 名称排除 ST/退（默认，与实盘同规则）；0=关闭（仅做对照用）")
+                    help="1=按信号日 PIT 名称排除 ST/退（默认）；0=关闭（仅做对照用）")
     ap.add_argument("--exclude-kcb", type=int, default=1, help="=1 排除科创板 688/689")
     ap.add_argument("--exclude-cyb", type=int, default=1, help="=1 排除创业板 300/301")
     ap.add_argument("--exclude-bj", type=int, default=1, help="=1 排除北交所 8x/4x/920")
@@ -153,7 +124,7 @@ def main() -> int:
     ap.add_argument("--support-near", type=float, default=3.0, help="贴支撑：距 MA28 的百分比上限")
     ap.add_argument("--require-leader-limit", type=int, default=0, help="1=仅当同板块当日有涨停(龙头封板)才买")
     ap.add_argument("--second-entry-days", type=int, default=0, help="二次上车：突破后 N 日内回踩MA7不破且再放量")
-    ap.add_argument("--tail30-max", type=float, default=getattr(V7, "TAIL30_MAX", 0.5), help="信号日尾盘30分钟涨幅上限（%），-1 关闭")
+    ap.add_argument("--tail30-max", type=float, default=getattr(V7, "TAIL30_MAX", 0.5), help="信号日尾盘30分钟涨幅上限（%%），-1 关闭")
     ap.add_argument("--dump-cands", default="")
     ap.add_argument("--exit-ma", type=int, default=7, help="个股卖出用的均线周期（默认7）")
     ap.add_argument("--max-hold", type=int, default=0, help="最长持有交易日（0=不限）")
@@ -176,8 +147,8 @@ def main() -> int:
     ap.add_argument("--rr-veto", default="candidate", choices=("candidate", "order"),
                     help="赔率闸门生效位置：candidate=换下一只；order=当日空仓")
     ap.add_argument("--rr-keep", type=int, default=0, help="仅记录用：强制记录 rr 到 trades，不过滤")
-    ap.add_argument("--cache", default="", help="行情缓存路径；默认用写死的 20261127 快照")
-    ap.add_argument("--out", default="", help="结果 JSON 路径；默认 research/rebuild/topdown_v8.json")
+    ap.add_argument("--cache", default="", help="行情缓存路径，CLI 默认 20261127 快照，改日期时同时核对 --end")
+    ap.add_argument("--out", default="", help=f"实验回测 JSON 路径（默认 {OUT.relative_to(ROOT).as_posix()}）")
     # ★ 2026-12-03 lab 同步后追加：成本可配 / 技术信号 / 情绪联动（默认全关，基线逐位不变）
     ap.add_argument("--cost", type=float, default=None, help="单笔成本（0.0026=0.26%%）；默认用 config.COST")
     ap.add_argument("--tech", default="", help="额外技术信号（逗号分隔）：" + ",".join(_tech.SIGNAL_LABELS))
@@ -573,7 +544,7 @@ def main() -> int:
     _TAIL = {}
     try:
         import pickle as _pk
-        _tp = Path(r"E:/quant-dragon/data/minute/tail30_cache.pkl")
+        _tp = ROOT / "data/minute/tail30_cache.pkl"
         if _tp.exists():
             _TAIL = _pk.loads(_tp.read_bytes())
     except Exception:
@@ -625,10 +596,7 @@ def main() -> int:
                 yearly[d[:4]]["pnl"] += ret*w/a.max_pos; yearly[d[:4]]["n"] += 1
             pos = []
             continue
-        # ★ 买入闸门（2026-12-02 修）：此前这一行统一用 market_ok，导致
-        #   --market-gate entry-off / all-off 文档里写「放开买入」，实际仍被
-        #   「上证收盘 > MA7」拦住（实测 entry-off 与 on 的交易笔数完全相同）。
-        #   gate=on 保持原口径（含 --market-ma28 收紧）；非 on 时放开买入。
+        # 只有 on 模式使用 market_ok 限制开仓，其他模式仍需满足后面的独立条件。
         _entry_gate_ok = market_ok if a.market_gate == "on" else True
         if not _entry_gate_ok and not a.market_off_bull:
             continue
@@ -761,14 +729,7 @@ def main() -> int:
                 if (a.min_list_days > 0 and _has_data[j] and _first_ok[j] > 0
                         and (i - int(_first_ok[j])) < a.min_list_days):
                     continue
-                # ★ ST/退 按**信号日 PIT 名称**排除（2026-12-01 深夜补）。
-                #   此前 docstring 写着「排除 ST」但代码**一行都没有** —— 回测可买 ST/退。
-                #   实测补齐后 110 笔 → 110 笔（0 笔变化）、挡掉 7192 个候选「个股-日」
-                #   ⇒ 历史上 ST 从未排到第 1 名，这条是**零成本的保险**。
-                #   ⚠ 但它从 2026-07 起会**真正承重**：主板 ST 涨跌幅限制在 2026-07
-                #   由 ±5% 放宽到 ±10%（逐月 max|pct| 从 5.x% 台阶跳到 10.x%，
-                #   2022-01~2026-06 的 ST 日涨幅 >6% 样本数恒为 0，2026-07 起每月上百笔），
-                #   所以「pct>6%」不再结构性排除 ST，B 买点能打到 ST 票上。
+                # 实验回测按信号日名称检查 ST 或退市标记，不依靠涨幅阈值推断。
                 if ST_PIT:
                     _nm = _name_at(c, d)
                     if ("ST" in _nm) or ("退" in _nm):
@@ -938,7 +899,7 @@ def main() -> int:
                         continue
                 score = gain_since_low
                 if a.rank == "insec":
-                    # 2026-12-03：板块内「当日涨幅最强」优先（板块第一键不变）
+                    # 取最大元组，先看板块强度，再按当日涨幅从弱到强，最后取自板块低点涨幅较大者。
                     _pr = float(P[i, j]) if np.isfinite(P[i, j]) else -9.0
                     _sv2 = sec_strength.get(s, np.full(n_d, np.nan))[i]
                     _sv2 = float(_sv2) if np.isfinite(_sv2) else -9.0

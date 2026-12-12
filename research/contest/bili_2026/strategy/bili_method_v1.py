@@ -1,4 +1,8 @@
 # -*- coding: utf-8 -*-
+"""历史 BiliMethod 日线近似。导入即读取本地日线并写同目录 bili_method_v1.json。
+使用末日股票池和静态名称，不具备逐日资格证据。entry 字段为信号日，实际买价来自次日开盘。
+末端强制退出，回撤曲线不含最后强制退出点。不可视作 P01 生产或严格时点回放。
+"""
 import pickle,re,json,numpy as np
 from pathlib import Path
 R=Path(r"E:/quant-dragon");OUT=R/"research/contest/bili_2026/strategy";m=pickle.loads((R/"data/backtest/cache/marketx_live.pkl").read_bytes());days=sorted(m);idx=pickle.loads((R/"data/index/sse_daily.pkl").read_bytes());names=pickle.loads((R/"data/live/stock_names.pkl").read_bytes())

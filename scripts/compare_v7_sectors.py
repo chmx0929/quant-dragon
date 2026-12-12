@@ -129,7 +129,7 @@ def run(source, cache, end, out_dir, industry_cache=None, frozen=None):
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / (source + ".json")
     if frozen is None:
-        cmd = shlex.split(v7.as_command(cache="CACHE", out="OUTPUT", end=end))
+        cmd = shlex.split(v7.as_command(cache="CACHE", out="OUTPUT", end=end, legacy=True))
         cmd[:1] = [sys.executable, "-X", "utf8"]
         cmd[cmd.index("CACHE")] = str(cache)
         cmd += ["--sector-source", source]

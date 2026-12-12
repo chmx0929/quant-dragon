@@ -1,4 +1,8 @@
 # -*- coding: utf-8 -*-
+"""停用的 BiliMethod 分钟试验，仅保留旧结果的生成依据。导入即回放并改写同目录 JSON。
+用当日终盘筛选 14:50 候选，直接按文件行序取价，还混用分钟原价与复权日价。
+不能用于评估胜率或构建买点，详见上级目录 MINUTE_TEST_RESULT.md。与盘中主题 V7 无关。
+"""
 import pickle,re,json,numpy as np,pandas as pd
 from pathlib import Path
 R=Path(r"E:/quant-dragon");OUT=R/"research/contest/bili_2026/minute";m=pickle.loads((R/"data/backtest/cache/marketx_live.pkl").read_bytes());days=sorted(m);idx=pickle.loads((R/"data/index/sse_daily.pkl").read_bytes());names=pickle.loads((R/"data/live/stock_names.pkl").read_bytes())
@@ -44,12 +48,12 @@ for n,c in enumerate(signals,1):
  for d,grp in g:
   if d not in want:continue
   p1450=float(grp["close"].iloc[-1]);vol=grp["vol"].sum();amt=grp["amount"].sum();vwap=amt/vol if vol else np.nan
-  # tail30 approx last30 bars
+  # 旧文件未排序。此处只输出特征 tail30，后续入场逻辑未使用。
   tail=float(grp["close"].iloc[-1]/grp["close"].iloc[-31]-1) if len(grp)>31 else np.nan
   feat[(c,d)]={"p1450":p1450,"vwap":vwap,"tail30":tail}
  if n%200==0:print("minute",n,"/",len(signals),flush=True)
 (OUT/"minute_features.json").write_text(json.dumps({f"{c}|{d}":v for (c,d),v in feat.items()},ensure_ascii=False),encoding="utf-8")
-# simulate: buy 14:50, sell next day 14:50 (or next open)
+# next_open 用后续开盘价，next_close 用后续存在特征的 p1450，未必是次日。
 def sim(mode):
  cash=1.0;pos=None;trades=[];eq=[(days[60],1.0)]
  for i in range(60,len(days)-2):
@@ -69,7 +73,7 @@ def sim(mode):
      if not(np.isfinite(fe["vwap"]) and fe["p1450"]>fe["vwap"]):continue
      if fe["p1450"]/D[c]["o"][i]-1 >=0.095 if D[c]["o"][i] else False:continue
      cs.append((D[c]["c"][i]/D[c]["c"][i-20],c,fe))
-   # need rank; signals only per code; use daily return proxy: choose highest p1450/vwap
+   # 按含当日收盘价的 20 日动量降序。p1450 高于均价只用于筛选。
    cs.sort(key=lambda x:-x[0])
    if cs:
     mom,c,fe=cs[0];pos={"code":c,"date":days[i],"px":fe["p1450"]}

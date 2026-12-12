@@ -1,42 +1,25 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""v7 自上而下选股 · 每日运营入口（唯一）。
+"""P01 每日流程。脚本生成计划、记账与通知，不向券商委托。
 
-替代已下线的 `scripts/quant_system.py`（LGBM + 题材低吸）。选股规则仍是
-`scripts/pick_v7.py`（大盘 → 行业 ETF / 概念 → 个股），卖点判定是 `scripts/exit_v7.py`，
-本脚本只负责「运营壳」：数据新鲜度 → 增量刷新 → 选股 → 卖点 → 推送 → 留痕，不复制任何业务逻辑。
+run 由数据检查进入 pick_v7 选股，正式运行还会调用 v7_shadow_daily.observe 更新
+两组独立纸面账户，核对成交流水、运行 exit_v7、评估账户风控、归档并按配置推送。
+候选能否形成次日开盘计划看 context.entry_plan。L1 阻止新仓，卖点不可用、缺流水或
+对账失败时只展示候选。分钟全市场刷新、辅助数据、飞书表格及回测净值另有脚本。
 
-子命令
-------
-  run [--date YYYYMMDD] [--no-push] [--types B] [--no-refresh] [--allow-stale]
-      （`--types` 默认取 `config.TYPES=B`；A 缩量贴线已证伪，不再支持）
-      完整每日流程：数据守卫 → 刷新日线/ETF/概念 → pick_v7（同时产出漏斗）→
-      exit_v7（持仓卖点）→ 推送（**含漏斗段**）→ 留痕
-  push [--date YYYYMMDD]
-      复用已生成产物，只重新推送（同样带卖点段 + 漏斗段）
-  doctor
-      环境与数据自检（行情/ETF/概念最新日、pick_v7 可执行性与参数一致性、推送配置）
-  schedule
-      打印定时任务说明（WorkBuddy 自动化 ID 与命令）
+  run --no-push 仅禁用本轮通知，保留写盘。--no-refresh 跳过主行情刷新，不能保证离线。
+  run --date YYYYMMDD 指定基准日。只有被标记 historical_replay 的旧日重算才进入
+      data/live/v7/replay/，不写正式计划、不推送、不以当前持仓回放旧卖点。
+  push [--date YYYYMMDD] 重推指定交易日或最近一次正式归档，不重新选股。
+  doctor 检查环境、行情、配置及复现参数。schedule 展示 config/v7.py 的预期任务，
+      不读取或改变外部调度状态。
 
-产物（与旧系统同名同义，便于守护与复盘复用）
---------------------------------------------
-  data/live/v7/pick_<as_of>_<HHMM>.json 当日选股快照（含 system=v7；与旧链路目录隔离）
-  data/live/daily_<run_date>.json      当日档案（as_of / pick_file / 计数；守护判据）
-  reports/pick_v7.json                 pick_v7 原生输出
-  reports/exit_v7.json                 持仓卖点判定（exit_v7 原生输出）
-  reports/v7_funnel_<as_of>.json       ★ 逐层漏斗（**每天必产出**，0 候选也有；同日覆盖）
-  reports/push/daily_<as_of>.md|.json  推送留痕（quant.notify.send_report）；**卖点段排在「今日新增」之前**，
-                                       漏斗段排在「今日新增/备选」之后、「数据口径」之前
-  logs/quant_v7.jsonl                  运行留痕（每次 run/push 一行，含 funnel_mode）
+正式产物包括 data/live/v7/pick_<as_of>_<时间戳>.json、data/live/daily_<run_date>.json、
+reports/pick_v7.json、reports/exit_v7.json 和 reports/v7_funnel_<as_of>.json。
+logs/quant_v7.jsonl 记录本地运行，核验推送还应查看 push_overall。
 
-退出码
-------
-  0 正常；1 运行失败（选股/推送异常）；2 参数错误；3 数据未就绪（已 fail-closed）；
-  4 回看窗口不足 252 个交易日（不出假信号）；5 市值面板缺失（不伪装成「今日 0 候选」）；
-  6 持仓台账与成交流水**确实不一致**（mismatch）或对账本身失败（failed）
-    ★ 2026-12-05 D5：推送已发出，但卖点判定不可信；
-    ★ 2026-12-06 F8：`no_ledger`（有持仓文件但无流水）**不退 6**，只留推送 ⚠ 横幅。
+run 正常返回 0，已有运行锁跳过也可返回 0。异常通常返回 1，数据未就绪或落后返回 3，
+对账 mismatch 或 failed 返回 6。no_ledger 单独不触发退码 6。子进程退出码见各自入口。
 """
 from __future__ import annotations
 
@@ -224,7 +207,7 @@ def _run_fetch(script: str, timeout: int, log) -> int:
 
 
 def ensure_aux_data(target: str, log, allow_stale: bool) -> dict:
-    """ETF / 概念日线必须覆盖 target；不覆盖则刷新，仍不覆盖则 fail-closed。"""
+    """ETF / 概念日线落后时请求刷新，仍未覆盖 target 时默认中止。allow_stale 可放行。"""
     # ★ 2026-12-06（P0-3）：上证指数本地快照也要跟着推进 —— 回测/选股/卖点三处同源，
     #   缺了它就只能联网取（不可复现）。失败只告警，因为 `load_sse()` 还有 Tushare 兜底。
     idx_d = _index_latest_date()
@@ -580,12 +563,29 @@ def build_push(rec: dict, ctx: dict, run_date: str, max_show: int = 3,
     watch = rows[1:max_show]
     date = rec["date"]
     params = rec.get("params") or {}
-    exit_period = rec.get("stock_exit_ma_period") or params.get("exit_ma") or 7  # 旧归档使用个股 MA7
-    drop_pct = ((exit_res or {}).get("rules") or {}).get("sector_drop_pct")
-    if drop_pct is None:
-        drop_pct = rec.get("exit_sec_drop", params.get("exit_sec_drop"))
-    drop_rule = (f"板块日收益率低于 {drop_pct:g}%" if drop_pct is not None
-                 else "板块单日大跌（当日阈值未留档）")
+    # 晨间推送按收盘快照的参数解释卖点，避免把已关闭的大盘、板块规则写成卖出指令。
+    frozen = V7.as_backtest_args() | params
+    disabled = set(frozen["disable_sell_rules"].split(","))
+    exit_period = rec.get("stock_exit_ma_period") or frozen["exit_ma"]
+    sell_rules = [f"个股破 MA{exit_period}"]
+    if "stock_dump" not in disabled:
+        sell_rules.append(f"个股放量跌（成交额 > {frozen['dump_vol_mult']:g}×前5日均额）")
+    for scope, label in (("stock", "个股"), ("sector", "板块")):
+        periods = frozen.get(f"exit_{scope}_trend_ma")
+        if periods and f"{scope}_lost_bull" not in disabled:
+            sell_rules.append(f"{label}失守 MA{periods.replace(',', '/')} 多头")
+    if frozen["trail_give"] > 0 and "trail_give" not in disabled:
+        sell_rules.append(f"最高收盘回撤 ≥ {frozen['trail_give']:g}%")
+    if frozen["max_hold"] > 0 and "max_hold" not in disabled:
+        sell_rules.append(f"持有满 {frozen['max_hold']} 个交易日（买入日计 0）")
+    if "market_break" not in disabled:
+        sell_rules.append("上证破 MA7")
+    if "sector_weak" not in disabled:
+        sell_rules.append(f"板块连续 {frozen['sec_weak_days']} 日走弱")
+    if "sector_dump" not in disabled:
+        sell_rules.append("板块放量跌")
+    if "sector_drop" not in disabled:
+        sell_rules.append(f"板块日收益率低于 {frozen['exit_sec_drop']:g}%")
     lines = [
         f"基准日：**{date}**（{date[:4]}-{date[4:6]}-{date[6:]} 收盘口径，信号用于下一个交易日）"
         f"｜运行日：{run_date}",
@@ -607,6 +607,12 @@ def build_push(rec: dict, ctx: dict, run_date: str, max_show: int = 3,
     if vol_b is not None and limit_up_min is not None:
         lines.append(f"买入门槛：个股成交额 > 前 5 日均额的 {vol_b:g} 倍，"
                      f"信号日全市场涨停家数 ≥ {limit_up_min} 家")
+    missing = [title for key, title in (("sent_missing", "情绪分"), ("limit_up_missing", "涨停池"))
+               if rec.get(key)]
+    if rec.get("tail30_missing"):
+        missing.append(f"尾盘分钟线（{len(rec['tail30_missing'])} 只）")
+    if missing:
+        lines.append("⚠ 数据不全，受影响候选已剔除：" + "、".join(missing))
     # ★ 持仓卖点优先展示：先决定「手上的怎么办」，再谈「要不要买新的」
     # ★ 2026-12-04 修（P1-1）：`if exit_res:` 一刀切会把「判定失败」渲染成「没有卖点」。
     #   现在按 status 区分：failed 必须显式喊出来；empty/missing 说明台账为空（本身也是隐患）。
@@ -645,8 +651,8 @@ def build_push(rec: dict, ctx: dict, run_date: str, max_show: int = 3,
         lines += ["", "## ⚠ 持仓卖点（与回测同规则）"]
         mk = exit_res.get("market") or {}
         if mk.get("ok") is False:
-            lines.append(f"- **大盘已跌破 MA7**（上证 {mk.get('close')} < MA7 {mk.get('ma7')}）"
-                         f"→ 按规则**全部清仓**")
+            action = "仅披露，不触发清仓" if "market_break" in disabled else "按规则全部清仓"
+            lines.append(f"- **大盘已跌破 MA7**（上证 {mk.get('close')} < MA7 {mk.get('ma7')}），{action}")
         elif mk.get("ok") is None:
             lines.append(f"- 大盘判定不可用：{mk.get('error') or '—'}（个股/板块卖点仍有效）")
         else:
@@ -663,7 +669,10 @@ def build_push(rec: dict, ctx: dict, run_date: str, max_show: int = 3,
         if exit_res.get("n_sell"):
             lines.append("- 执行：**次一交易日开盘卖出**（T+1）；卖点不设价格止损，只看规则")
     # ★ 2026-12-04（P1-2）：先看仓位再谈买。MAX_POS=1 时满仓仍推「今日新增」= 靠人自己想起来不买。
-    plan = ctx.get("entry_plan") or entry_plan(rec, exit_res, recon_res, kill)
+    # 补推旧档案时可能只有旧买入计划，没有风控快照。新判定的 L1 仍须生效。
+    plan = ctx.get("entry_plan")
+    if not plan or (kill or {}).get("block_new"):
+        plan = entry_plan(rec, exit_res, recon_res, kill)
     _full = plan["mode"] == "full"
     if plan["mode"] == "kill_switch":
         watch, top = rows[:max_show], []
@@ -679,8 +688,12 @@ def build_push(rec: dict, ctx: dict, run_date: str, max_show: int = 3,
     else:
         lines += ["", f"## 今日新增（开盘买入 · {_pos_desc()}）"]
     if not top:
-        if plan["mode"] == "buy":
-            lines += ["", "**今日无符合条件标的 → 空仓 / 不新增**（0 只是有效信号，不是漏报）。"]
+        if missing:
+            lines += ["", "**本次无新增买入计划，数据不全，需核对。**"]
+        elif watch:
+            lines += ["", f"**有 {len(rows)} 只候选，仅供观察，不新增买入。**"]
+        elif plan["mode"] == "buy":
+            lines += ["", "**今日无符合条件的标的，不新增仓位。**"]
         else:
             lines += ["", "**今日无新增候选**（0 只是有效信号，不是漏报）。"]
     else:
@@ -707,13 +720,13 @@ def build_push(rec: dict, ctx: dict, run_date: str, max_show: int = 3,
                 tick_note = "，向上取整到分" if rec.get("abort_open_rounding") == "ceil_cent" else ""
                 _abort_txt = (f"**开盘价 ≥ {float(_ab):.2f} 元则放弃**"
                               f"（信号日收盘 {float(_sc):.2f} × "
-                              f"{1 + V7.ABORT_OPEN_GAP_PCT/100:.3f}{tick_note}；除权日以当日官方参考价重算）")
+                              f"{1 + frozen['abort_open_gap']/100:.3f}{tick_note}；除权日以当日官方参考价重算）")
             else:
-                _abort_txt = f"开盘涨幅 ≥ +{V7.ABORT_OPEN_GAP_PCT:.1f}% 则放弃，不追高"
+                _abort_txt = f"开盘涨幅 ≥ +{frozen['abort_open_gap']:.1f}% 则放弃，不追高"
             lines += [
                 f"- 执行：买入日竞价前复核主板及风险资格，按实际开盘成交回报登记；{_abort_txt}",
-                f"- 卖出：个股破 MA{exit_period}、个股或板块放量下跌（成交额 > {V7.EXIT_DUMP_VOL_MULT:g}×前5日均额）、"
-                f"板块连续 {V7.EXIT_SEC_WEAK_DAYS} 日走弱、{drop_rule}、上证破 MA7",
+                "- 收盘卖点：" + "、".join(sell_rules),
+                f"- 上证收盘 ≥ MA7 且前一日情绪 > {frozen['sent_hold']:g} 时暂缓常规卖点。已触发卖单继续等待成交。",
                 f"- 风控：{_stop_desc()}；最多同时持有 {V7.MAX_POS} 只（{_pos_desc()}）",
             ]
     if watch:
@@ -731,7 +744,7 @@ def build_push(rec: dict, ctx: dict, run_date: str, max_show: int = 3,
         "",
         "## 数据口径",
         f"- 日线：{dd.get('daily') or '—'}（{dd.get('daily_cache') or 'marketx'}，增量刷新）",
-        f"- 行业 ETF：{dd.get('etf') or '—'}（冻结行业映射，基金价格按份额调整）",
+        f"- 行业 ETF：{dd.get('etf') or '—'}（已观测映射优先，基金价格按份额调整）",
         f"- 概念指数：{dd.get('concept') or '—'}（ge50 概念池：成员数 ≥ "
         f"{V7.CONCEPT_POOL_MIN_MEMBERS}）",
         f"- 基准日校验：{'✅ 等于最近已完成交易日' if dd.get('aligned') else '⚠ 与最近已完成交易日不一致（见 context）'}",
@@ -846,13 +859,11 @@ def cmd_doctor() -> int:
         print(f"[参数] ✓ 代码默认值与 config 一致（types={V7.TYPES} pct_b={V7.PCT_B} "
               f"vol_b={V7.VOL_B} entry_ma28={V7.ENTRY_MA28} align={V7.ALIGN_MODE} "
               f"rank={V7.RANK}/{V7.SECTOR_RANK} max_pos={V7.MAX_POS}）", flush=True)
-    # ★ 2026-12-08 审计（A1）：`as_command()` 只覆盖 `as_backtest_args()` 里的键。
-    #   P01 的六条规则（个股/板块均线排列、趋势失守、峰值回撤、持有满 3 日）由研究 harness
-    #   注入，**不在**这条命令里 ⇒ 跑出来是另一套策略。必须分两行输出，否则 doctor 会
-    #   给出一个「看起来权威、实际不等价」的复现命令。
+    # P01 买卖规则均已下沉为原生参数。仅研究脚本支持的规则会提示差异。
+    # as_command 按时点回放，禁止预支开盘卖款。冻结研究复现另见 repro_command。
     _prof = V7.as_profile_args()
     print(f"[参数] 回测命令（内核原生参数）："
-          f"{V7.as_command('marketx_live.pkl', 'reports/v7_review_data.json', target)}", flush=True)
+          f"{V7.as_command('data/backtest/cache/marketx_live.pkl', 'reports/v7_review_data.json', target)}", flush=True)
     if _prof:
         print("[参数] ⚠ 该命令**不等价于**当前档案：以下规则只由研究 harness 注入，"
               f"topdown_v9 的 argparse 不认识 ⇒ {sorted(_prof)}", flush=True)
@@ -963,13 +974,13 @@ def cmd_run(args) -> int:
 
         # 1) 数据层
         if args.date:
-            log("[data] 历史回跑：跳过刷新，使用现有缓存")
+            log("[data] 指定基准日，读取现有日线缓存。是否为历史回放另行判断")
             cache = LIVE_CACHE if LIVE_CACHE.exists() else _latest_marketx()
             if cache is None:
                 raise RuntimeError("无 marketx 缓存")
             mkt = pickle.loads(cache.read_bytes())
         elif args.no_refresh:
-            log("[data] --no-refresh：不刷新，只做新鲜度校验")
+            log("[data] --no-refresh 跳过日线刷新，辅助数据仍按需检查与更新")
             cache = LIVE_CACHE if LIVE_CACHE.exists() else _latest_marketx()
             if cache is None:
                 raise RuntimeError("无 marketx 缓存")
@@ -1152,12 +1163,12 @@ def cmd_run(args) -> int:
 
 
 def _v7_snapshots() -> list[Path]:
-    """只认 data/live/v7/pick_<as_of>_<HHMM>.json（与旧链路目录隔离）。"""
+    """只认 data/live/v7/pick_<as_of>_<时间戳>.json（与旧链路目录隔离）。"""
     return sorted((LIVE / "v7").glob("pick_*_*.json"))
 
 
 def cmd_push(args) -> int:
-    """复用当日/指定基准日产物重推（不重跑选股）。"""
+    """按文件名取最后一份正式快照重发。可指定基准日，默认不核对上一交易日。"""
     snaps = _v7_snapshots()
     if args.date:
         snaps = [p for p in snaps if p.name.split("_")[1] == args.date]
@@ -1213,16 +1224,16 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="v7 自上而下选股 · 每日运营入口")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("run", help="每日完整流程")
-    p.add_argument("--date", default=None, help="基准日 YYYYMMDD；不传=最近已完成交易日")
+    p.add_argument("--date", default=None, help="基准日 YYYYMMDD，默认最近已完成交易日。指定当期日期仍可能正式归档和推送")
     p.add_argument("--types", default=V7.TYPES,
                    help="买点类型（默认 B：只做放量突破；A=缩量贴线已实证稀释收益）")
-    p.add_argument("--no-push", action="store_true")
-    p.add_argument("--no-refresh", action="store_true", help="兼容旧调用；当前默认按需刷新")
+    p.add_argument("--no-push", action="store_true", help="关闭推送，保留本地写入")
+    p.add_argument("--no-refresh", action="store_true", help="跳过日线和当日成分刷新，辅助数据仍可能按需更新")
     p.add_argument("--allow-stale", action="store_true", help="板块层数据落后时仍出信号（产物标注）")
     sub.add_parser("doctor", help="数据与环境自检")
     sub.add_parser("schedule", help="打印定时任务说明")
     q = sub.add_parser("push", help="复用产物重推")
-    q.add_argument("--date", default=None)
+    q.add_argument("--date", default=None, help="只推送该基准日快照，默认用文件名排序最后一份，未校验是否为上一交易日")
     args = ap.parse_args()
     if args.cmd == "run":
         return cmd_run(args)

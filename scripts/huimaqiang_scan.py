@@ -1,694 +1,564 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""H01 尾盘回马枪 —— 14:50 实时扫描器 / 历史回放验证器。
+"""H01 尾盘回马枪纸面信号，独立于 P01。
 
-设计原则（与回测严格同源，避免「回测-实盘口径分叉」）
-------------------------------------------------------
-1. **数据源同源**：首板判定与涨停日基准（lowD / closeD / amountD）全部来自
-   `data/limit/limit_list.pkl` + `data/backtest/cache/marketx_live.pkl`，
-   与 `research/huimaqiang/*.py` 用的是**同一个文件**，不另拍一份。
-2. **判定逻辑同构**：`_judge()` 逐条对应 `huimaqiang.py` 的入选条件，
-   唯一区别是「当日 14:50 快照」的来源：
-     · live   : `datahub/realtime.py` 腾讯快照（price / low / amount）
-     · replay : `data/minute/by_stock/<code>.parquet` 截断到 14:50
-   回放模式的存在就是为了自证「两种取数口径给出同一批信号」。
-3. **单位守卫**：全部金额统一为**千元**（日线 amount、实时 amount_wan×10、
-   分钟 amount÷1000）。三者已实测对齐（000029.SZ 20261209：
-   日线 51498.362 = 分钟 51498362 元），若不一致本脚本直接报错退出，
-   **不允许静默继续**。
-
-口径备注（与文档不完全一致之处，已在输出里标明，不掩盖）
-------------------------------------------------------
-· 文档 §2.2 写「回调日累计**成交量** ≤ 涨停日**成交量** 1/3」，
-  回测实际用**成交额**（amount）。本扫描器沿用回测口径（成交额），
-  因为额能自动剔除价格变化的影响；但文档措辞应改。
-· 文档 §2.2 写「14:50 价格在涨停阳线**实体**上半部分」，
-  回测实际用 `low + 0.5*(close - low)`（最低价到收盘价的中位），
-  比真正的实体中位（`open + 0.5*(close-open)`）**更宽松**。本扫描器沿用回测。
-
-用法
-----
-    # 回放：某历史日在 14:50 会给出哪些信号（用于与回测对账）
-    E:/anaconda3/python.exe scripts/huimaqiang_scan.py --mode replay --date 20250612
-
-    # 实盘：今天 14:50 扫描（纸面信号，不下单）
-    E:/anaconda3/python.exe scripts/huimaqiang_scan.py --mode live
-
-    # 全区间回放自检：逐日回放到 14:50，统计能否复现回测 46 笔
-    E:/anaconda3/python.exe scripts/huimaqiang_scan.py --mode replay --start 20220110 --end 20261209
+默认 live 读取交易日历，有候选时在 14:46 至 14:50 窗口等待 14:50:05 并验证腾讯报价。
+replay 完全离线，使用原始日线和截至 14:50 的分钟线，不看当日收盘。
+两种模式都写本地 JSON，不写飞书或下单。live 和 replay 的文件结构不同。
+signals[].entry 是信号价。research/huimaqiang/huimaqiang_portfolio.py 另取下一分钟开盘价模拟成交。
 """
+
 from __future__ import annotations
 
 import argparse
+from bisect import bisect_left
+from datetime import datetime, timedelta
 import json
+import math
+from pathlib import Path
 import pickle
 import sys
-from pathlib import Path
+import time
 
-import numpy as np
-
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from config import huimaqiang as H  # noqa: E402
+from engine import v7_universe as universe  # noqa: E402
+from engine.v7_execution import trade_price  # noqa: E402
 
-EXCLUDE_PREFIX = ("688", "689", "300", "301", "302", "8", "4", "920")
-COST = 0.0036908
-MINUTE_DIR = ROOT / "data" / "minute" / "by_stock"
-LIST_DATE_PKL = ROOT / "data" / "alt" / "list_date.pkl"
-
-
-def _load_list_date() -> dict:
-    """上市日期表 {ts_code: list_date}。
-
-    ★ 为什么要单列一份：文档 §2.1 第 7 条要求「上市 ≥60 交易日」，
-      但 `first_board_ok()` 与回测 `huimaqiang.py` **都没有实现这一条**
-      （2026-12-10 实测：46 笔里有 4 笔上市不足 60 交易日，最短仅 1 个交易日）。
-      本扫描器按「标注不剔除」处理 —— 保持与回测同构，同时把事实披露出来，
-      是否收紧交由前向观察后再决定。
-    缓存优先，缺则拉 Tushare 并落盘；取不到则降级为「未知」，不当作满足。
-    """
-    if LIST_DATE_PKL.exists():
-        try:
-            got = pickle.loads(LIST_DATE_PKL.read_bytes())
-            if got:
-                return got
-        except Exception as e:  # noqa: BLE001
-            # ★ 不许静默 pass：缓存损坏要能看见，否则会以为「上市天数未知」是数据本身没有
-            print(f"[hmq] ⚠ list_date 缓存损坏（{type(e).__name__}），改为重新拉取",
-                  file=sys.stderr)
-    m: dict[str, str] = {}
-    try:
-        from scripts.backtest_ab_tx import _pro
-        pro = _pro()
-        for st in ("L", "D", "P"):
-            try:
-                df = pro.stock_basic(exchange="", list_status=st,
-                                     fields="ts_code,list_date")
-                for _, r in df.iterrows():
-                    m.setdefault(str(r["ts_code"]), str(r["list_date"]))
-            except Exception as e:  # noqa: BLE001
-                # 某一状态拉失败要留痕：否则「退市股上市日期缺失」会被当成数据本身没有
-                print(f"[hmq] ⚠ stock_basic(list_status={st}) 失败：{type(e).__name__}",
-                      file=sys.stderr)
-                continue
-    except Exception as e:  # noqa: BLE001
-        print(f"[hmq] ⚠ 上市日期取不到（{type(e).__name__}）⇒ 该条标注为未知，不视为满足",
-              file=sys.stderr)
-        return {}
-    if m:
-        LIST_DATE_PKL.parent.mkdir(parents=True, exist_ok=True)
-        LIST_DATE_PKL.write_bytes(pickle.dumps(m))
-    return m
+MINUTE_DIR = ROOT / "data/minute/by_stock"
 
 
-# ---------------------------------------------------------------- 数据装载
+def positive(*values):
+    return all(isinstance(x, (float, int)) and math.isfinite(x) and x > 0 for x in values)
+
+
+def clean_name(name):
+    name = str(name or "").strip().upper()
+    return bool(name) and "ST" not in name and "退" not in name
 
 
 class Data:
-    """一次性装载回测同源的离线缓存，并提供 14:50 快照的两种来源。"""
+    """全程只读。分钟数据为原价，日线锚点和出场也必须使用原价。"""
 
-    def __init__(self) -> None:
-        """只读加载 marketx_live / limit_list / industry_map，不做任何改写。"""
-        mk = ROOT / "data/backtest/cache/marketx_live.pkl"
-        lm = ROOT / "data/limit/limit_list.pkl"
-        im = ROOT / "research/selection_lab/industry_map.pkl"
-        for p in (mk, lm, im):
-            if not p.exists():
-                raise SystemExit(f"[fatal] 缺少缓存 {p}")
-        self.m = pickle.loads(mk.read_bytes())
-        self.lim = pickle.loads(lm.read_bytes())
-        self.ind = pickle.loads(im.read_bytes())
-        self.days = sorted(str(d) for d in self.m)
+    def __init__(self):
+        def load(path):
+            if not path.is_file():
+                raise SystemExit(f"[hmq] 缺少缓存 {path}")
+            with path.open("rb") as f:
+                return pickle.load(f)
+
+        self.master = load(universe.CACHE)
+        self.ind = load(ROOT / "research/selection_lab/industry_map.pkl")
+        self.lim = load(ROOT / "data/limit/limit_list.pkl")
+        self.m = load(ROOT / "data/backtest/cache/marketx_live_raw.pkl")
+        self.days = sorted(self.m)
         self.di = {d: i for i, d in enumerate(self.days)}
-        self.lim_days = sorted(str(d) for d in self.lim)
-        self._sec_cnt: dict[str, dict[str, int]] = {}
-        self.list_date = _load_list_date()
-        # ★ 分钟数据**不缓存**：5778 只 × 5 年 1min 全缓存会撑到 20GB（实测爆内存）。
-        #   回放按「逐股流式」处理，每只读完即释放，峰值只有单只的几 MB。
+        self._sec_cnt = {}
+        self._up = {}
 
-    # ---- 源信息（写进产物，便于事后追溯）
-    def freshness(self) -> dict:
-        """缓存覆盖到的最后交易日 —— 扫描器据此确认「T-1 数据已就位」。"""
-        return {"marketx_last": self.days[-1] if self.days else "",
-                "limit_last": self.lim_days[-1] if self.lim_days else "",
-                "marketx_start": self.days[0] if self.days else ""}
+    def freshness(self):
+        return {
+            "marketx_last": self.days[-1],
+            "marketx_start": self.days[0],
+            "limit_last": max(self.lim, default=""),
+            "master_through": self.master["through"],
+            "prices": "raw",
+        }
 
-    def bar(self, code: str, date: str) -> dict:
-        """该票该日的日线 bar（缺失返回空 dict）。"""
+    def bar(self, code, date):
         return (self.m.get(date) or {}).get(code) or {}
 
-    def up_codes(self, date: str) -> set[str]:
-        """该日涨停（limit='U'）代码集合。"""
-        return {x.get("ts_code") for x in (self.lim.get(date) or []) if x.get("limit") == "U"}
+    def up_codes(self, date):
+        if date not in self._up:
+            self._up[date] = {
+                x["ts_code"] for x in self.lim.get(date) or () if x.get("limit") == "U" and x.get("ts_code")
+            }
+        return self._up[date]
 
-    def listed_days(self, code: str, date: str) -> int | None:
-        """该票在 `date` 之前（含）的交易日数；上市日期未知返回 None。
-
-        ★ 语义是「已交易多少个交易日」，与文档「上市 ≥60 交易日」对齐。
-          `date` 不在日线轴里（如当日盘前）时，按「最后一天 + 1」估算。
-        """
-        ldate = self.list_date.get(code)
-        if not ldate:
-            return None
-        idx = None
-        for d in self.days:
-            if d >= ldate:
-                idx = self.di[d]
-                break
-        if idx is None:
-            return None
-        cur = self.di.get(date, len(self.days))
-        return cur - idx + 1
-
-    def sector_count(self, date: str) -> dict[str, int]:
-        """该日各板块涨停家数（行业映射与回测同源：industry_map.pkl）。"""
+    def sector_count(self, date):
+        """行业热度沿用全市场涨停家数，同一代码只计一次。"""
         if date not in self._sec_cnt:
-            cnt: dict[str, int] = {}
-            for x in (self.lim.get(date) or []):
-                if x.get("limit") != "U":
-                    continue
-                s = self.ind.get(x.get("ts_code"))
-                if s:
-                    cnt[s] = cnt.get(s, 0) + 1
+            cnt = {}
+            for c in self.up_codes(date):
+                sector = self.ind.get(c)
+                if sector:
+                    cnt[sector] = cnt.get(sector, 0) + 1
             self._sec_cnt[date] = cnt
         return self._sec_cnt[date]
 
 
-# ---------------------------------------------------------------- 首板筛选
-
-
 def first_board_ok(D: Data, code: str, date: str) -> tuple[bool, str, dict]:
-    """判定 `date` 是否为合格的**首板**（D 日）。返回 (是否, 原因, 基准字段)。
-
-    逐条对应 `huimaqiang.py`：
-      板块涨停≥3 / 换手5~15 / 首封≤10:30 / 全天开板0 / 阳线且非一字 / 前5日无涨停 / 主板。
-    """
-    row = None
-    for x in (D.lim.get(date) or []):
-        if x.get("ts_code") == code and x.get("limit") == "U":
-            row = x
-            break
-    if row is None:
-        return False, "D日非涨停U", {}
-    if code.startswith(EXCLUDE_PREFIX):
-        return False, "排除板块(创业/科创/北交)", {}
-    if D.sector_count(date).get(D.ind.get(code), 0) < H.SECTOR_LIMIT_MIN:
-        return False, f"板块涨停家数<{H.SECTOR_LIMIT_MIN}", {}
-    tr = row.get("turnover_ratio")
-    if tr is None:
-        return False, "换手缺失(fail-closed)", {}
-    if not (H.TURNOVER_MIN <= float(tr) <= H.TURNOVER_MAX):
-        return False, "换手不在5~15%", {}
-    ft = str(row.get("first_time") or "").strip()
-    if not ft:
-        return False, "首封时间缺失(fail-closed)", {}
-    if ft.zfill(6) > H.FIRST_TIME_MAX:
-        return False, f"首封晚于{H.FIRST_TIME_MAX}", {}
-    ot = row.get("open_times")
-    if ot is None:
-        return False, "开板次数缺失(fail-closed)", {}
-    if int(ot) > H.OPEN_TIMES_MAX:
-        return False, "有开板", {}
-    b = D.bar(code, date)
-    o, c, h, l = b.get("open"), b.get("close"), b.get("high"), b.get("low")
-    if not all(isinstance(v, (int, float)) and v > 0 for v in (o, c, h, l)):
-        return False, "D日OHLC缺失", {}
-    if not (c > o and h > l):
-        return False, "非实体阳线(一字/T字)", {}
+    """用 D 日及此前五个完整交易日筛选首板。"""
     i = D.di.get(date)
-    if i is None:
-        return False, "D日不在日线轴", {}
-    prev: set[str] = set()
-    for k in range(1, 6):
-        if i - k >= 0:
-            prev |= D.up_codes(D.days[i - k])
-    if code in prev:
-        return False, "前5日内已有涨停(非首板)", {}
-    amt = b.get("amount")
-    if not isinstance(amt, (int, float)) or amt <= 0:
-        return False, "D日成交额缺失", {}
-    return True, "ok", {
-        "code": code, "board_date": date, "lowD": float(l), "closeD": float(c),
-        "openD": float(o), "amountD": float(amt),
-        "upper": float(l) + H.UPPER_HALF * (float(c) - float(l)),  # 回测口径
-        "sector": D.ind.get(code, ""),
-        "sector_up": D.sector_count(date).get(D.ind.get(code), 0),
-        "turnover": float(tr), "first_time": ft.zfill(6),
+    if i is None or i < 5 or any(D.lim.get(d) is None for d in D.days[i - 5 : i]):
+        return False, "缺前5日涨停池", {}
+    if date > D.master["through"] or not universe.eligible(D.master, code, date):
+        return False, "无当日主板非ST资格", {}
+    row = next((x for x in D.lim.get(date) or () if x.get("ts_code") == code and x.get("limit") == "U"), None)
+    if not row or not clean_name(row.get("name")):
+        return False, "非有效涨停", {}
+    sector = D.ind.get(code)
+    count = D.sector_count(date).get(sector, 0)
+    if count < H.SECTOR_LIMIT_MIN:
+        return False, "板块涨停数不足", {}
+    try:
+        turnover, opened = float(row["turnover_ratio"]), float(row["open_times"])
+    except (KeyError, TypeError, ValueError):
+        return False, "换手率或开板次数缺失", {}
+    if not H.TURNOVER_MIN <= turnover <= H.TURNOVER_MAX:
+        return False, "换手率不合格", {}
+    if not (opened.is_integer() and 0 <= opened <= H.OPEN_TIMES_MAX):
+        return False, "开板次数不合格", {}
+    ft = str(row.get("first_time") or "").strip().zfill(6)
+    if (
+        not ft.isdigit()
+        or len(ft) != 6
+        or not "092500" <= ft <= H.FIRST_TIME_MAX
+        or ft[2:4] >= "60"
+        or ft[4:] >= "60"
+    ):
+        return False, "首封时间不合格", {}
+    b = D.bar(code, date)
+    o, c, h, low, amt = (b.get(key) for key in ("open", "close", "high", "low", "amount"))
+    if not positive(o, c, h, low, amt) or not low <= o < c <= h:
+        return False, "首板日量价无效或非阳线", {}
+    if any(code in D.up_codes(d) for d in D.days[i - 5 : i]):
+        return False, "前5日已涨停", {}
+    return (
+        True,
+        "ok",
+        {
+            "code": code,
+            "board_date": date,
+            "lowD": low,
+            "closeD": c,
+            "openD": o,
+            "amountD": amt,
+            "upper": low + H.UPPER_HALF * (c - low),
+            "sector": sector,
+            "sector_up": count,
+            "turnover": turnover,
+            "first_time": ft,
+        },
+    )
+
+
+def candidates(D: Data, date: str):
+    """回放日或实时当天，统一从严格早于当天的日线取 D+2 至 D+5。"""
+    i = bisect_left(D.days, date)
+    for k in range(H.PULLBACK_MIN_DAYS, H.PULLBACK_MAX_DAYS + 1):
+        if i < k:
+            break
+        board = D.days[i - k]
+        for code in sorted(D.up_codes(board)):
+            ok, _, base = first_board_ok(D, code, board)
+            if ok:
+                yield base, k
+
+
+def read_minutes(code, dates):
+    """按股票流式读取。仅将所需日期转换为 pandas，避免反复解析整只股票的五年分钟线。"""
+    import pyarrow as pa
+    import pyarrow.compute as pc
+    import pyarrow.parquet as pq
+
+    path = MINUTE_DIR / f"{code.replace('.', '_')}.parquet"
+    if not path.is_file():
+        return {}
+    keys = [f"{d[:4]}-{d[4:6]}-{d[6:]}" for d in sorted(set(dates))]
+    try:
+        table = pq.read_table(path, columns=["trade_time", "open", "close", "low", "high", "amount"])
+    except (OSError, pa.ArrowInvalid) as exc:
+        print(f"[hmq] 分钟文件不可用 {code} {type(exc).__name__}", file=sys.stderr)
+        return {}
+    stamps = pc.cast(table["trade_time"], pa.string())
+    mask = pc.is_in(pc.utf8_slice_codeunits(stamps, 0, 10), value_set=pa.array(keys))
+    df = table.filter(mask).to_pandas()
+    ts = df.trade_time.astype(str)
+    df["hh"] = ts.str.slice(11, 16)
+    return {
+        day.replace("-", ""): g.sort_values("hh").set_index("hh")
+        for day, g in df.groupby(ts.str.slice(0, 10))
     }
 
 
-# ---------------------------------------------------------------- 14:50 快照
+def clock_ticks(entry_time):
+    """本地分时缓存 09:30 含集合竞价，午后从 13:01 起。"""
+    return [
+        f"{m // 60:02}:{m % 60:02}"
+        for m in (*range(570, 691), *range(781, 901))
+        if f"{m // 60:02}:{m % 60:02}" <= entry_time
+    ]
 
 
-def _load_minute(code: str):
-    """读一只票的分钟线（元为单位）。失败返回 None。★ 调用方负责用完即弃。"""
-    import pandas as pd
-    p = MINUTE_DIR / f"{code.replace('.', '_')}.parquet"
-    if not p.exists():
+TICKS = clock_ticks(H.ENTRY_TIME)
+
+
+def snapshot(frame):
+    """截断后检查分钟完整性。缺分、重复、NaN 均不能用缩小的累计额触发。"""
+    if frame is None:
         return None
-    try:
-        df = pd.read_parquet(p, columns=["trade_time", "close", "low", "amount"])
-    except (OSError, ValueError):
-        # 损坏/空文件：按无分钟数据处理。
+    sub = frame[frame.index <= H.ENTRY_TIME]
+    if sub.index.tolist() != TICKS or sub[["low", "amount", "close"]].isna().any().any():
         return None
-    dt = pd.to_datetime(df["trade_time"])
-    return df, dt.dt.strftime("%Y%m%d"), dt.dt.strftime("%H:%M")
-
-
-def snapshot_from(df, ss, hh, date: str, entry_time: str = H.ENTRY_TIME) -> dict | None:
-    """从已载入的分钟线截断到 `entry_time`，构造与实时快照同构的当日未完成 bar。
-
-    返回 keys: price / low / amount_k / n_bars / px_time；无数据返回 None。
-    ★ amount 由「元」÷1000 转「千元」，与日线/实时统一（已实测对齐）。
-    """
-    sub = df.loc[(ss == date) & (hh <= entry_time)]
-    if not len(sub):
+    amount = float(sub.amount.sum())
+    if sub.amount.min() < 0 or not math.isfinite(amount):
         return None
-    return {"price": float(sub["close"].iloc[-1]),
-            "low": float(sub["low"].min()),
-            "amount_k": float(sub["amount"].sum()) / 1000.0,
-            "n_bars": int(len(sub)),
-            "px_time": str(hh[sub.index[-1]])}
-
-
-def snapshot_replay(D: Data, code: str, date: str) -> dict | None:
-    """单只/单日的 14:50 快照（读一次即弃，供单日回放用）。"""
-    got = _load_minute(code)
-    if got is None:
+    if not positive(float(sub.low.min()), float(sub.low.max()), float(sub.close.iloc[-1])):
         return None
-    return snapshot_from(got[0], got[1], got[2], date)
+    return {
+        "price": round(float(sub.close.iloc[-1]), 3),
+        "low": round(float(sub.low.min()), 3),
+        "amount_k": amount / 1000,
+        "n_bars": len(sub),
+        "px_time": H.ENTRY_TIME,
+    }
 
 
-def snapshot_live(codes: list[str]) -> tuple[dict[str, dict], dict, int]:
-    """用 datahub.realtime 取当日 14:50 快照。
-
-    ★ 数据源：腾讯行情 qt.gtimg.cn（免鉴权）。此处**显式声明**，不是静默调用。
-    ★ amount_wan（万元）×10 = 千元，与日线口径一致（realtime.build_bar 已做换算）。
-
-    返回 (快照, 状态, 退出码)：
-      · 非交易日        → 0（**合法跳过**，不算故障，避免节假日刷假告警）
-      · 交易但非盘中时段 → 0（合法跳过；定时任务设 14:46，正常不会落到这里）
-      · 盘中却拿不到行情 → 1（**真故障**，必须暴露）
-    """
-    from datahub import realtime
-    today = realtime.today_str()
-    if not realtime.is_trading_day(_base_pro(), today):
-        return {}, {"skip": "non_trading", "date": today}, 0
-    moment = realtime.market_moment()
-    if moment not in realtime.OVERLAY_MOMENTS:
-        return {}, {"skip": moment, "date": today}, 0
-    ok = realtime.enable(codes=codes)
-    if not ok:
-        return {}, {"skip": "enable_failed", "date": today}, 1
-    st = realtime.state()
-    out: dict[str, dict] = {}
-    for c in codes:
-        b = realtime.today_bar(c)
-        if not b:
-            continue
-        out[c] = {"price": float(b["close"]), "low": float(b["low"]),
-                  "amount_k": float(b["amount"]),
-                  "n_bars": -1, "px_time": st.quote_ts or ""}
-    meta = realtime.info()
-    realtime.disable()
-    if not out:
-        return {}, {"skip": "empty_quotes", **meta}, 1
-    return out, meta, 0
-
-
-def _base_pro():
-    """取裸 pro（避免叠加层递归）。仅用于交易日历判断。"""
-    from datahub import realtime
-    return realtime._base_pro()
-
-
-# ---------------------------------------------------------------- 判定
-
-
-def judge(base: dict, snap: dict, k: int) -> tuple[bool, str]:
-    """单只候选在 14:50 时点是否触发买入信号（逐条对应回测）。
-
-    ★ fail-closed：任何必填字段缺失一律不出信号，而不是当作「条件满足」。
-    """
-    if k < H.PULLBACK_MIN_DAYS or k > H.PULLBACK_MAX_DAYS:
-        return False, f"回调天数{k}不在2~5"
-    if snap is None:
-        return False, "无14:50快照"
-    amt, low, px = snap.get("amount_k"), snap.get("low"), snap.get("price")
-    if not all(isinstance(v, (int, float)) and v > 0 for v in (amt, low, px)):
-        return False, "快照字段缺失(fail-closed)"
+def judge(base, snap, k):
+    if not H.PULLBACK_MIN_DAYS <= k <= H.PULLBACK_MAX_DAYS:
+        return False, "超出回调窗口"
+    if not snap:
+        return False, "无有效快照"
+    amt, low, px = (snap.get(key) for key in ("amount_k", "low", "price"))
+    if not positive(amt, low, px) or low > px:
+        return False, "快照量价异常"
     if amt > base["amountD"] * H.VOL_SHRINK_RATIO:
-        return False, f"未缩量(额{amt:.0f}>{base['amountD']/3:.0f}千元)"
+        return False, "累计成交额过高"
     if low < base["lowD"] * H.LOW_BREAK_TOL:
-        return False, f"破涨停低点({low:.2f}<{base['lowD']*H.LOW_BREAK_TOL:.2f})"
-    if px < base["upper"]:
-        return False, f"价未回实体上半部({px:.2f}<{base['upper']:.2f})"
+        return False, "跌破首板低点容忍线"
+    if px < base["upper"] - 1e-8:
+        return False, "未达首板低点至收盘价的中点"
     return True, "signal"
 
 
-def scan_day(D: Data, date: str, snap_getter) -> tuple[list[dict], list[dict]]:
-    """扫描某一交易日的 14:50 信号。
-
-    候选池 = 该日往前 2~5 个交易日里符合首板条件的票（即 D+2~D+5 落在今天）。
-    `snap_getter(code, date) -> dict|None` 决定快照来源（回放/实时）。
-    """
-    i = D.di.get(date)
-    if i is None:
-        return [], []
-    hits: list[dict] = []
-    drops: list[dict] = []
-    for k in range(H.PULLBACK_MIN_DAYS, H.PULLBACK_MAX_DAYS + 1):
-        j = i - k
-        if j < 0:
-            continue
-        board_date = D.days[j]
-        # 只在该日涨停名单里找，避免全库遍历
-        for code in sorted(D.up_codes(board_date)):
-            ok, why, base = first_board_ok(D, code, board_date)
-            if not ok:
-                continue
-            snap = snap_getter(code, date)
-            good, reason = judge(base, snap, k)
-            if good:
-                hits.append({**base, "k": k, "entry_date": date,
-                             "entry": snap["price"], "snap_low": snap["low"],
-                             "snap_amount_k": snap["amount_k"],
-                             "px_time": snap.get("px_time", ""),
-                             "stop_px": round(snap["price"] * (1 - H.STOP_PCT / 100), 3),
-                             "target_px": round(snap["price"] * (1 + H.TARGET_PCT / 100), 3),
-                             "exit_deadline_hint": f"最长持有 {H.MAX_HOLD_DAYS} 个交易日"})
-            elif snap is not None:
-                drops.append({"code": code, "board_date": board_date, "k": k,
-                              "reason": reason})
-    return hits, drops
+def adjusted_base(D, base, completed, pre_close=None):
+    """以每日除权参考昨收折算首板价格。信号日只读取已知的昨收，不引用收盘。"""
+    scale, last = 1.0, base["closeD"]
+    for day in completed:
+        b = D.bar(base["code"], day)
+        if not positive(b.get("pre_close"), b.get("close")):
+            return None
+        scale *= b["pre_close"] / last
+        last = b["close"]
+    if pre_close is not None:
+        scale *= pre_close / last
+    return {**base, **{key: base[key] * scale for key in ("lowD", "closeD", "openD", "upper")}}
 
 
-# ---------------------------------------------------------------- 主流程
-
-
-def replay_range(D: Data, lo: str, hi: str) -> tuple[list[dict], dict]:
-    """流式回放区间内每一天的 14:50 信号（内存友好：逐股读分钟、读完即弃）。
-
-    1. 先按**涨停日**算一次首板合格名单（避免同一只票被 4 个目标日重复筛选）；
-    2. 再映射到目标日（D+2~D+5）；
-    3. 按股票分组，每只票的分钟线**只读一次**，判完释放。
-    """
-    # ---- 1) 每个交易日的合格首板（带上 2~5 天的前置余量）
-    board_ok: dict[str, list[dict]] = {}
-    for d in D.days:
-        if d > hi:
-            continue
-        lst = []
-        for code in sorted(D.up_codes(d)):
-            ok, _, base = first_board_ok(D, code, d)
-            if ok:
-                lst.append(base)
-        board_ok[d] = lst
-    # ---- 2) 目标日 → 往前 2~5 天的首板
-    events: list[dict] = []
-    for i, d in enumerate(D.days):
-        if not (lo <= d <= hi):
-            continue
-        for k in range(H.PULLBACK_MIN_DAYS, H.PULLBACK_MAX_DAYS + 1):
-            j = i - k
-            if j < 0:
-                continue
-            for base in board_ok.get(D.days[j]) or []:
-                events.append({"base": base, "k": k, "entry_date": d})
-    # ---- 3) 逐股流式判定
-    byc: dict[str, list[dict]] = {}
-    for e in events:
-        byc.setdefault(e["base"]["code"], []).append(e)
-    hits: list[dict] = []
-    drops: list[dict] = []
-    no_minute = 0
-    for code, lst in byc.items():
-        got = _load_minute(code)
-        if got is None:
-            no_minute += 1
-            continue
-        df, ss, hh = got
-        for e in lst:
-            snap = snapshot_from(df, ss, hh, e["entry_date"])
-            good, reason = judge(e["base"], snap, e["k"])
-            if good:
-                hits.append({**e["base"], "k": e["k"], "entry_date": e["entry_date"],
-                             "entry": snap["price"], "snap_low": snap["low"],
-                             "snap_amount_k": snap["amount_k"],
-                             "px_time": snap.get("px_time", "")})
-            elif snap is not None:
-                drops.append({"code": code, "board_date": e["base"]["board_date"],
-                              "k": e["k"], "entry_date": e["entry_date"], "reason": reason})
-        del df                                    # 显式释放，避免内存累积
-    meta = {"n_board_ok": sum(len(v) for v in board_ok.values()),
-            "n_events": len(events), "n_codes": len(byc),
-            "n_no_minute": no_minute, "n_hits": len(hits), "n_drops": len(drops)}
-    return hits, meta
-
-
-def precheck(D: "Data", base: dict, prev_date: str) -> dict:
-    """截至**上一交易日收盘**的相对位置（盘前就可得，用于提前提示「大概率已出局」）。
-
-    ★ 只作提示，**不改判定**：14:50 仍按当日实时快照判。
-      加这一层的理由：原先候选池只过首板筛选，会把「昨天最低价已经跌破涨停日底线 14% 」
-      的票也列成候选，看起来像还有机会，实际需要当日暴涨 10%+ 才能回到线上。
-    """
-    y = D.bar(base["code"], prev_date)
-    c, lo = y.get("close"), y.get("low")
-    if not isinstance(c, (int, float)) or not isinstance(lo, (int, float)):
+def precheck(D: Data, base, prev_date):
+    """昨日破位只标注，不改变基准信号。交易日轴起点前上市的天数是下界。"""
+    code = base["code"]
+    y = D.bar(code, prev_date)
+    start, end = D.di[base["board_date"]], D.di[prev_date]
+    anchor = adjusted_base(D, base, D.days[start + 1 : end + 1])
+    if not anchor or not positive(y.get("low"), y.get("close")):
         return {"known": False}
-    bl = base["lowD"] * H.LOW_BREAK_TOL
-    up = base["upper"]
-    n_listed = D.listed_days(base["code"], prev_date)
-    # ★ 缓存从 20220104 起：更早上市的票算出来的只是「区间内交易日数」，
-    #   真实上市天数远大于此。判断 ≥60 不受影响，但显示必须标注为下界，否则误导。
-    ldate = D.list_date.get(base["code"])
-    capped = bool(ldate and D.days and ldate < D.days[0])
+    floor, upper = anchor["lowD"] * H.LOW_BREAK_TOL, anchor["upper"]
+    listed = D.master["stocks"][code][1]
+    lower_bound = listed < D.days[0]
+    age = end - bisect_left(D.days, listed) + 1
     return {
-        "known": True, "prev_date": prev_date,
-        "prev_close": round(float(c), 3), "prev_low": round(float(lo), 3),
-        "hard_floor": round(float(bl), 3), "need_price": round(float(up), 3),
-        "broke_floor": bool(lo < bl),
-        "close_below_floor": bool(c < bl),
-        "need_gain_pct": round((up / c - 1) * 100, 2) if c > 0 else None,
-        # 判定：昨日最低已破底线 ⇒ 当日要重新站回底线之上才有戏，概率极低
-        "likely_out": bool(lo < bl),
-        # 文档 §2.1「上市 ≥60 交易日」：回测未实现，此处只标注（None=取不到，不当作满足）
-        "listed_days": n_listed,
-        "listed_days_lower_bound": capped,
-        "listed_ok": (n_listed >= 60) if n_listed is not None else None,
+        "known": True,
+        "prev_date": prev_date,
+        "prev_close": y["close"],
+        "prev_low": y["low"],
+        "hard_floor": round(floor, 3),
+        "need_price": round(upper, 3),
+        "broke_floor": y["low"] < floor,
+        "close_below_floor": y["close"] < floor,
+        "need_gain_pct": round((upper / y["close"] - 1) * 100, 2),
+        "likely_out": y["low"] < floor,
+        "listed_days": age,
+        "listed_days_lower_bound": lower_bound,
+        "listed_ok": None if lower_bound and age < 60 else age >= 60,
     }
 
 
-def evaluate_live(D: Data, cand: list[tuple[str, str, int]],
-                  snaps: dict[str, dict], pre_map: dict,
-                  today: str) -> tuple[list[dict], list[dict]]:
-    """把「候选池 + 当日 14:50 快照」判成 (信号, 剔除清单)。
+def signal(D, base, k, date, snap, *, live=False):
+    """盘中和历史回放共享同一条信号路径。当天实时资格另查腾讯个股名称。"""
+    if not snap:
+        return None, "无有效快照"
+    code = base["code"]
+    if live:
+        name, pre = snap["name"], snap["pre_close"]
+        if not clean_name(name) or not universe.eligible(D.master, code, date, exclude_st=False):
+            return None, "当日ST或退市"
+    else:
+        if date > D.master["through"] or not universe.eligible(D.master, code, date):
+            return None, "当日无主板非ST资格"
+        name = universe.stock_name(D.master, code, date)
+        pre = D.bar(code, date).get("pre_close")
+    if not positive(pre):
+        return None, "缺当日参考昨收"
+    start, end = D.di[base["board_date"]], bisect_left(D.days, date)
+    anchor = adjusted_base(D, base, D.days[start + 1 : end], pre)
+    if not anchor:
+        return None, "区间日线不完整"
+    ok, why = judge(anchor, snap, k)
+    if not ok:
+        return None, why
+    px = snap["price"]
+    if (
+        trade_price(
+            {"open": px, "pre_close": pre, "up_limit": snap.get("up_limit")},
+            side="buy",
+            code=code,
+            date=date,
+            name=name,
+        )
+        is None
+    ):
+        return None, "涨停不追"
+    return {
+        **anchor,
+        "pre_close": pre,
+        "k": k,
+        "name": name,
+        "entry_date": date,
+        "entry": px,
+        "snap_low": snap["low"],
+        "snap_amount_k": snap["amount_k"],
+        "px_time": snap["px_time"],
+        "stop_px": round(px * (1 - H.STOP_PCT / 100), 3),
+        "target_px": round(px * (1 + H.TARGET_PCT / 100), 3),
+        "precheck": precheck(D, base, D.days[end - 1]),
+        "exit_deadline_hint": f"最长计划持有 {H.MAX_HOLD_DAYS} 个交易日",
+    }, why
 
-    ★ 单独抽出来的理由：这是**唯一只在真实盘中才会走到**的代码段 ——
-      盘前/非交易日永远走 skip 分支，所以它长期是「没被任何测试覆盖的死角」。
-      抽成纯函数后可以用伪造快照注入验证（见 `--selftest-live` 与
-      `artifacts/hmq_live_path_test.py`）。
-    """
-    hits: list[dict] = []
-    drops: list[dict] = []
-    for code, bd, k in cand:
-        ok, _, base = first_board_ok(D, code, bd)
-        if not ok:
-            continue
-        snap = snaps.get(code)
-        good, reason = judge(base, snap, k)
-        if good:
-            hits.append({**base, "k": k, "entry_date": today, "entry": snap["price"],
-                         "snap_low": snap["low"], "snap_amount_k": snap["amount_k"],
-                         "px_time": snap.get("px_time", ""),
-                         "stop_px": round(snap["price"] * (1 - H.STOP_PCT / 100), 3),
-                         "target_px": round(snap["price"] * (1 + H.TARGET_PCT / 100), 3),
-                         "precheck": pre_map.get((code, bd)),
-                         "exit_deadline_hint": f"最长持有 {H.MAX_HOLD_DAYS} 个交易日"})
+
+def priority(h):
+    return h["entry_date"], -h["sector_up"], abs(h["turnover"] - 10), h["code"]
+
+
+def replay_range(D: Data, lo: str, hi: str):
+    """按股票流式回放。此处只判信号，撮合由单仓模拟独立处理。"""
+    days = [d for d in D.days if lo <= d <= hi]
+    if not days or days[-1] > D.master["through"]:
+        raise ValueError("回放无交易日或超出证券主表覆盖")
+    if any(
+        D.lim.get(d) is None for d in D.days[max(0, D.di[days[0]] - H.PULLBACK_MAX_DAYS - 5) : D.di[days[-1]]]
+    ):
+        raise ValueError("历史涨停池存在缺日")
+    by_code, boards = {}, set()
+    for date in days:
+        for base, k in candidates(D, date):
+            boards.add((base["code"], base["board_date"]))
+            by_code.setdefault(base["code"], []).append((base, k, date))
+    hits, missing, limit_up, no_amount = [], 0, 0, 0
+    n_no_minute = 0
+    for code, events in by_code.items():
+        frames = read_minutes(code, [date for _, _, date in events])
+        n_no_minute += int(not frames)
+        for base, k, date in events:
+            frame = frames.get(date)
+            snap = snapshot(frame)
+            missing += int(snap is None)
+            if snap and snap["amount_k"] == 0:
+                no_amount += 1
+                continue
+            hit, why = signal(D, base, k, date, snap)
+            limit_up += int(why == "涨停不追")
+            if hit:
+                hits.append(hit)
+    n_events = sum(map(len, by_code.values()))
+    return sorted(hits, key=priority), {
+        "n_board_ok": len(boards),
+        "n_events": n_events,
+        "n_codes": len(by_code),
+        "n_no_minute": n_no_minute,
+        "n_no_amount": no_amount,
+        "n_limit_up": limit_up,
+        "n_incomplete_snapshots": missing,
+        "n_hits": len(hits),
+        "n_drops": n_events - len(hits) - missing,
+    }
+
+
+def live_calendar(pro, today):
+    """交易日历独立核对最近 10 个交易日，防止两个缓存一起过期却互相通过。"""
+    start = (datetime.strptime(today, "%Y%m%d") - timedelta(days=40)).strftime("%Y%m%d")
+    cal = pro.trade_cal(exchange="SSE", start_date=start, end_date=today)
+    rows = {str(r.cal_date): int(r.is_open) for r in cal.itertuples()}
+    if rows.get(today) == 0:
+        return []
+    if rows.get(today) != 1:
+        raise ValueError("交易日历缺当日")
+    days = sorted(d for d, is_open in rows.items() if d < today and is_open == 1)
+    n = H.PULLBACK_MAX_DAYS + 5
+    if len(days) < n:
+        raise ValueError("交易日历覆盖不足")
+    return days[-n:]
+
+
+def stale_sources(D, dates):
+    stale = []
+    if [d for d in D.days if d <= dates[-1]][-len(dates) :] != dates or any(
+        not D.m.get(day) for day in dates
+    ):
+        stale.append("marketx_live_raw")
+    if any(day not in D.lim or D.lim[day] is None for day in dates):
+        stale.append("limit_list")
+    if D.master["through"] < dates[-1]:
+        stale.append("v7_security_master")
+    return stale
+
+
+def parse_quote(quote, today):
+    """按个股源时间取快照，避免用最新一只的时间掩盖其他过期报价。"""
+    ts = str(quote.get("quote_ts") or "")
+    if (
+        len(ts) != 14
+        or not ts.isdigit()
+        or ts[:12] != today + H.ENTRY_TIME.replace(":", "")
+        or ts[12:] >= "60"
+    ):
+        return None
+    try:
+        px, low, amt, pre = (float(quote[key]) for key in ("price", "low", "amount_wan", "pre_close"))
+        up_limit = float(quote.get("limit_up_px") or 0)
+    except (KeyError, ValueError, TypeError):
+        return None
+    name = str(quote.get("name") or "").strip()
+    if not name or not positive(px, low, amt, pre) or low > px:
+        return None
+    return {
+        "price": px,
+        "low": low,
+        "amount_k": amt * 10,
+        "pre_close": pre,
+        "px_time": ts,
+        "name": name,
+        "up_limit": up_limit if positive(up_limit) else None,
+    }
+
+
+def scan_live(D, today, now, fetch, sleep=time.sleep):
+    """调度时刻与信号时刻分离。报价缺失、过期或不完整时拒绝发整池信号。"""
+    pool = list(candidates(D, today))
+    prev = D.days[bisect_left(D.days, today) - 1]
+    candidates_out = [
+        {"code": b["code"], "board_date": b["board_date"], "k": k, "precheck": precheck(D, b, prev)}
+        for b, k in pool
+    ]
+    out_count = sum(bool(x["precheck"].get("likely_out")) for x in candidates_out)
+    unknown = sum(not x["precheck"]["known"] for x in candidates_out)
+    payload = {
+        "signals": [],
+        "candidate_pool": len(pool),
+        "candidates": candidates_out,
+        "precheck_summary": {
+            "prev_date": prev,
+            "likely_out": out_count,
+            "unknown": unknown,
+            "still_alive": len(pool) - out_count - unknown,
+        },
+        "params": {
+            "stop_pct": H.STOP_PCT,
+            "target_pct": H.TARGET_PCT,
+            "max_hold_days": H.MAX_HOLD_DAYS,
+            "entry_time": H.ENTRY_TIME,
+        },
+    }
+    start = now()
+    if start.strftime("%Y%m%d") != today or not H.START_TIME <= start.strftime("%H:%M") <= H.ENTRY_TIME:
+        return dict(payload, skipped="outside_window", note="不在尾盘扫描窗口"), 0
+    if not pool:
+        return dict(payload, note="无合格首板候选"), 0
+    hour, minute = map(int, H.ENTRY_TIME.split(":"))
+    target = start.replace(hour=hour, minute=minute, second=5, microsecond=0)
+    if start < target:
+        print(f"[hmq] 候选 {len(pool)} 条，等候 {H.ENTRY_TIME} 行情", file=sys.stderr, flush=True)
+        sleep((target - start).total_seconds())
+    if now().strftime("%Y%m%d%H:%M") != today + H.ENTRY_TIME:
+        return dict(payload, skipped="missed_window", note="错过快照窗口"), 1
+    codes = sorted({b["code"] for b, _ in pool})
+    try:
+        quotes, _ = fetch(codes)
+    except OSError as exc:
+        return dict(payload, skipped="fetch_error", note=f"行情获取失败 {type(exc).__name__}"), 1
+    snaps = {c: parse_quote(quotes.get(c) or {}, today) for c in codes}
+    missing = [c for c, snap in snaps.items() if not snap]
+    if missing:
+        return dict(
+            payload, skipped="invalid_quotes", missing=missing, note="个股报价缺失、过期或异常，未生成信号"
+        ), 1
+    hits, drops = [], []
+    for (base, k), info in zip(pool, candidates_out):
+        hit, why = signal(D, base, k, today, snaps[base["code"]], live=True)
+        if hit:
+            hits.append(hit)
         else:
-            # ★ 快照缺失也要留痕：否则「没取到行情」会被静默吞掉，用户只看到"没信号"。
-            drops.append({"code": code, "board_date": bd, "k": k, "reason": reason,
-                          "snap_missing": snap is None,
-                          "precheck": pre_map.get((code, bd))})
-    return hits, drops
+            drops.append(dict(info, reason=why))
+    payload.update(
+        signals=sorted(hits, key=priority),
+        rejected=drops,
+        snapshot={
+            "source": "tencent qt.gtimg.cn",
+            "n_quotes": len(codes),
+            "quote_ts": max(s["px_time"] for s in snaps.values()),
+        },
+    )
+    return payload, 0
+
+
+def run_live(D, today, realtime):
+    try:
+        dates = live_calendar(realtime._base_pro(), today)
+    except Exception as exc:
+        return {"skipped": "calendar_error", "note": f"交易日历不可用 {type(exc).__name__}"}, 1
+    if not dates:
+        return {"skipped": "non_trading", "note": "非交易日"}, 0
+    stale = stale_sources(D, dates)
+    if stale:
+        return {"skipped": "stale_cache", "note": f"T-1={dates[-1]} 缓存缺日 {stale}"}, 8
+    return scan_live(D, today, lambda: datetime.now(realtime.SHANGHAI), realtime.fetch_quotes)
 
 
 def main() -> int:
-    """入口：live 扫描今天 / replay 回放某日或某区间。"""
-    sys.stdout.reconfigure(encoding="utf-8")
-    ap = argparse.ArgumentParser(description="H01 尾盘回马枪 14:50 扫描器")
+    ap = argparse.ArgumentParser(description="H01 纸面信号，14:46 启动，14:50 快照")
     ap.add_argument("--mode", choices=("live", "replay"), default="live")
-    ap.add_argument("--date", default=None, help="replay 单日 YYYYMMDD")
-    ap.add_argument("--start", default=None, help="replay 区间起")
-    ap.add_argument("--end", default=None, help="replay 区间止")
-    ap.add_argument("--out", default=None, help="产物 JSON 路径")
+    ap.add_argument("--date", help="回放日 YYYYMMDD")
+    ap.add_argument("--start", help="回放起 YYYYMMDD")
+    ap.add_argument("--end", help="回放止 YYYYMMDD")
+    ap.add_argument("--out", type=Path)
     a = ap.parse_args()
-
+    if (a.mode == "live" and (a.date or a.start or a.end)) or (a.date and (a.start or a.end)):
+        ap.error("回放日期只用于 replay，单日和区间二选一")
     D = Data()
-    fr = D.freshness()
-    print(f"[hmq] 策略={H.STRATEGY_ID} 缓存 marketx→{fr['marketx_last']} "
-          f"limit→{fr['limit_last']}", file=sys.stderr)
-
     if a.mode == "live":
         from datahub import realtime
-        today = realtime.today_str()
-        dates = [d for d in D.days if d < today]
-        if not dates:
-            raise SystemExit("[fatal] 无历史交易日")
-        prev_td = dates[-1]                    # 严格早于今天的最近交易日
-        # ★ 新鲜度闸门（fail-closed）：T-1 的日线与涨停池都必须已就位，
-        #   否则候选池会缺掉「昨天刚首板」的票 —— 静默用旧数据比报错危险得多。
-        stale = [k for k, v in (("marketx", fr["marketx_last"]),
-                                ("limit_list", fr["limit_last"])) if v < prev_td]
-        if stale:
-            print(f"[hmq] ✗ 离线缓存过期：{stale} 最新只到 "
-                  f"marketx={fr['marketx_last']} limit={fr['limit_last']}，"
-                  f"而 T-1={prev_td} ⇒ 拒绝出信号。"
-                  f"先跑 scripts/refresh_market_daily.py + scripts/backfill_limit_list.py",
-                  file=sys.stderr)
-            return 8
-        # 先算候选池（不依赖当日行情）
-        cand: list[tuple[str, str, int]] = []
-        base_i = len(dates) - 1
-        for k in range(H.PULLBACK_MIN_DAYS, H.PULLBACK_MAX_DAYS + 1):
-            j = base_i - (k - 1)
-            if j < 0:
-                continue
-            bd = dates[j]
-            for code in sorted(D.up_codes(bd)):
-                ok, _, _ = first_board_ok(D, code, bd)
-                if ok:
-                    cand.append((code, bd, k))
-        if not cand:
-            print("[hmq] 候选池为空：过去 2~5 个交易日没有合格首板", file=sys.stderr)
-            payload = {"mode": "live", "date": today, "signals": [],
-                       "note": "候选池为空（无合格首板）", "source": fr}
-            out = Path(a.out) if a.out else ROOT / f"reports/hmq_live_{today}.json"
-            out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
-            print(f"[hmq] 产物 → {out}", file=sys.stderr)
-            return 0
-        codes = sorted({c for c, _, _ in cand})
-        prev_td_live = dates[-1]
-        pre_map = {}
-        for code, bd, k in cand:
-            okc, _, bc = first_board_ok(D, code, bd)
-            if okc:
-                pre_map[(code, bd)] = precheck(D, bc, prev_td_live)
-        alive = [c for c, b, k in cand if not (pre_map.get((c, b)) or {}).get("likely_out", False)]
-        likely_out_n = len(cand) - len(alive)
-        print(f"[hmq] 候选池 {len(cand)} 条 / {len(codes)} 只（取实时快照）", file=sys.stderr)
-        print(f"[hmq] 盘前初判：{len(alive)} 条仍有戏，{likely_out_n} 条"
-              f"昨日最低已跌破涨停日底线（大概率出局）", file=sys.stderr)
-        for code, bd, k in cand:
-            pc = pre_map.get((code, bd)) or {}
-            tag = "❌大概率出局" if pc.get("likely_out") else "✔仍有戏"
-            ldn = pc.get("listed_days")
-            if ldn is None:
-                ltag = "上市日未知"
-            elif pc.get("listed_days_lower_bound"):
-                ltag = f"上市≥{ldn}日(早于缓存起点)"
-            else:
-                ltag = f"上市{ldn}日"
-            if pc.get("listed_ok") is False:
-                ltag += "⚠<60日"
-            print(f"    候选 {code} 首板{bd} D+{k}  {tag}  "
-                  f"昨收{pc.get('prev_close','-')} 昨低{pc.get('prev_low','-')} "
-                  f"底线{pc.get('hard_floor','-')} 门槛{pc.get('need_price','-')} "
-                  f"{ltag}"
-                  + (f" 需涨{pc['need_gain_pct']:+.1f}%" if pc.get("need_gain_pct") is not None else ""),
-                  file=sys.stderr)
-        snaps, meta, rc = snapshot_live(codes)
-        # ★ 关键区分：**没取到数据 ≠ 没信号**。
-        #   盘前/非交易日时 snaps 为空但 rc=0，若继续往下走会输出「信号 0 只」，
-        #   被误读成「今天没机会」——这正是本策略最危险的误导形态。
-        if rc != 0 or not snaps:
-            skip = (meta or {}).get("skip", "empty_quotes")
-            if rc != 0:
-                note = f"实时行情不可用({skip})，需人工核查"
-            elif skip == "non_trading":
-                note = "非交易日，合法跳过"
-            else:
-                note = f"非盘中时段({skip})，合法跳过；本任务应在 14:46 运行"
-            print(f"[hmq] {note}", file=sys.stderr)
-            payload = {"mode": "live", "date": today, "strategy": H.STRATEGY_ID,
-                       "signals": [], "skipped": skip, "note": note,
-                       "candidate_pool": len(cand),
-                       "precheck_summary": {
-                           "prev_date": prev_td_live,
-                           "still_alive": len(alive),
-                           "likely_out": likely_out_n,
-                           "note": "likely_out = 上一交易日最低价已跌破涨停日低点容忍线，"
-                                   "当日需重新站回底线之上才有戏"},
-                       "candidates": [
-                           {"code": c, "board_date": b, "k": k,
-                            "precheck": pre_map.get((c, b))} for c, b, k in cand],
-                       "source": fr}
-            out = Path(a.out) if a.out else ROOT / f"reports/hmq_live_{today}.json"
-            out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
-            print(f"[hmq] 产物 → {out}", file=sys.stderr)
-            return rc
-        hits, drops = evaluate_live(D, cand, snaps, pre_map, today)
-        payload = {"mode": "live", "date": today, "strategy": H.STRATEGY_ID,
-                   "signals": hits, "rejected": drops,
-                   "candidate_pool": len(cand),
-                   "precheck_summary": {
-                       "prev_date": prev_td_live,
-                       "still_alive": len(alive),
-                       "likely_out": likely_out_n,
-                       "note": "likely_out = 上一交易日最低价已跌破涨停日低点容忍线，"
-                               "当日需重新站回底线之上才有戏"},
-                   "snapshot": {"source": "tencent qt.gtimg.cn (datahub.realtime)",
-                                "quote_ts": meta.get("quote_ts"),
-                                "n_quotes": meta.get("n_quotes")},
-                   "source": fr,
-                   "params": {"stop_pct": H.STOP_PCT, "target_pct": H.TARGET_PCT,
-                              "max_hold_days": H.MAX_HOLD_DAYS, "entry_time": H.ENTRY_TIME},
-                   "disclaimer": "纸面信号，未经验证；不自动下单"}
-        out = Path(a.out) if a.out else ROOT / f"reports/hmq_live_{today}.json"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
-        print(f"[hmq] 信号 {len(hits)} 只 / 候选 {len(cand)} 条 / 产物 → {out}", file=sys.stderr)
-        for h in hits:
-            print(f"  ★ {h['code']} {h['sector']} 首板{h['board_date']} "
-                  f"D+{h['k']} 入场{h['entry']:.2f} 止损{h['stop_px']:.2f} "
-                  f"止盈{h['target_px']:.2f}", file=sys.stderr)
-        return 0
 
-    # ---- replay
-    if a.date:
-        target_days = [a.date]
-        getter = lambda code, date: snapshot_replay(D, code, date)  # noqa: E731
-        all_hits: list[dict] = []
-        for d in target_days:
-            h, _ = scan_day(D, d, getter)
-            all_hits.extend(h)
-        meta = {"n_hits": len(all_hits)}
+        today = realtime.today_str()
+        part, rc = run_live(D, today, realtime)
+        out = a.out or ROOT / f"reports/hmq_live_{today}.json"
+        payload = {"date": today, "signals": [], "exit_code": rc, **part}
     else:
-        lo = a.start or D.days[0]
-        hi = a.end or D.days[-1]
-        target_days = [d for d in D.days if lo <= d <= hi]
-        all_hits, meta = replay_range(D, lo, hi)
-    print(f"[hmq] replay {len(target_days)} 日 · 首板合格 {meta.get('n_board_ok','-')} 只次"
-          f" · 待判事件 {meta.get('n_events','-')} 条 · 涉及股票 {meta.get('n_codes','-')} 只"
-          f" · 无分钟 {meta.get('n_no_minute','-')} 只", file=sys.stderr)
-    print(f"[hmq] 原始信号 {len(all_hits)} 笔（未做单仓去重）", file=sys.stderr)
-    for h in all_hits:
-        print(f"  {h['entry_date']} {h['code']} 首板{h['board_date']} D+{h['k']} "
-              f"入场{h['entry']:.2f}", file=sys.stderr)
-    payload = {"mode": "replay", "strategy": H.STRATEGY_ID,
-               "range": [target_days[0], target_days[-1]] if target_days else [],
-               "n_days": len(target_days), "meta": meta,
-               "signals": all_hits, "source": fr}
-    out = Path(a.out) if a.out else ROOT / "reports/hmq_replay.json"
+        lo, hi = a.date or a.start or D.days[0], a.date or a.end or D.days[-1]
+        signals, meta = replay_range(D, lo, hi)
+        days = [d for d in D.days if lo <= d <= hi]
+        payload = {"range": [days[0], days[-1]], "n_days": len(days), "meta": meta, "signals": signals}
+        out = a.out or ROOT / "reports/hmq_replay.json"
+        rc = 0
+    payload.update(
+        strategy=H.STRATEGY_ID, mode=a.mode, source=D.freshness(), disclaimer="纸面信号，不自动下单"
+    )
+    if a.mode == "live" and not a.out and payload.get("skipped") and out.is_file():
+        # 窗口外手动检查不能覆盖当日已落盘的正式快照。
+        existing = json.loads(out.read_text(encoding="utf-8"))
+        if not existing.get("skipped") and existing.get("date") == today:
+            out = ROOT / f"reports/hmq_skipped_{today}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"[hmq] 产物 → {out}", file=sys.stderr)
-    return 0
+    out.write_text(json.dumps(payload, ensure_ascii=False, indent=1, allow_nan=False), encoding="utf-8")
+    print(
+        f"[hmq] {payload.get('note', '')} 候选={payload.get('candidate_pool', payload.get('meta', {}).get('n_events'))}"
+        f" 信号={len(payload['signals'])} {out}",
+        file=sys.stderr,
+    )
+    return rc
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

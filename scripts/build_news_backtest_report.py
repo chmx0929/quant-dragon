@@ -141,7 +141,7 @@ def render(data: dict) -> str:
         却贡献了 {d_b2-d_b:+.2f}pp 差额 —— 这不是「消息更准」，而是「<b>门槛更松</b>」。</li>
     <li><b>放宽门槛的代价在别处</b>：见下一节，6 配置下 Δ(B2−A) 符号翻转、无单调性；
         且 B2 同样跑输上证。用「放宽风控」换来的收益不可复现，
-        <b>不能作为默认配置</b>（与 README §2 纪律「fail-closed」一致）。</li>
+        <b>不能作为默认配置</b>（与 旧版 README §2 纪律「fail-closed」一致）。</li>
     <li>B 走闸门的 {d_b:+.2f}pp 才是<b>消息纯题材发现</b>的增量：方向为正、
         但幅度远小于放宽门槛带来的数字，且同样不稳健 —— 所以消息接入的价值定位是
         <b>「多一路题材来源」</b>，不是<b>「替代涨停确认」</b>。</li>
@@ -209,7 +209,7 @@ def render(data: dict) -> str:
       </tbody>
     </table>
     <p class="dim">同一段数据、同一套规则，只因一个字段的口径不同，结论<b>符号翻转</b>。
-       与 README §2.8 的「口径变更必须重跑」是同一类教训。</p>
+       与 旧版 README §2.8 的「口径变更必须重跑」是同一类教训。</p>
     """
 
     html = f"""<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
@@ -332,7 +332,7 @@ ol,ul{{padding-left:22px;color:var(--fg2)}} li{{margin:6px 0}}
   <li><b>「强信号放行」（不等涨停）维持在「未经验证」状态</b> —— 本回测测的是放宽
       <code>min_limit</code>，与该开关相关但不完全等价，仍不足以支持启用。</li>
   <li>要在组合层拿到正收益，<b>瓶颈不在题材来源</b>，而在<b>选股与离场</b>
-      （参见 README §2.8：系统在组合层 ≈ 买入持有上证指数）。</li>
+      （参见 旧版 README §2.8：系统在组合层 ≈ 买入持有上证指数）。</li>
 </ul>
 
 <footer style="margin-top:56px;padding-top:22px;border-top:1px solid var(--line);

@@ -12,6 +12,15 @@ def high_open_cutoff(reference_price, gap_pct):
     return (reference * multiplier).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
 
 
+def high_open_blocked(price, reference, gap_pct, scale=1.0):
+    """同一前复权基准的开盘价和除权参考价，先还原到分再判定。缺报价不买。"""
+    if any(v is None or not isfinite(v) or v <= 0 for v in (price, reference, scale)):
+        return True
+    raw = Decimal(str(price / scale)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    ref = Decimal(str(reference / scale)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return raw >= high_open_cutoff(ref, gap_pct)
+
+
 class PriceScale:
     """行情缓存的价格/未复权价。按缓存生成时的末次复权因子换算。"""
 
@@ -47,7 +56,7 @@ class PriceScale:
 
 
 def trade_price(quote, *, side, code, date, name="", scale=1.0, field="open"):
-    """返回可成交的前复权价格或 None。仅使用撮合时已知的报价和除权参考价。"""
+    """返回匹配报价原单位的模拟成交价或 None。原价用 scale=1，复权行情按 scale 换算边界。"""
     if side not in ("buy", "sell"):
         raise ValueError("side 须为 buy 或 sell")
     if not quote or quote.get("is_suspended") or quote.get("trade_status") in ("停牌", "暂停交易"):
@@ -90,11 +99,12 @@ def sell_price(quote, **terms):
     return trade_price(quote, side="sell", **terms)
 
 
-def match_exit_orders(positions, day, price_for):
-    """当日撮合：返回未平持仓和已成交 (position, price)，买入日禁止成交。"""
+def match_exit_orders(positions, day, price_for, *, at_close=False):
+    """开盘只能执行前一交易日及更早的卖单。收盘对照允许同日触发，始终遵守 T+1。"""
     remaining, fills = [], []
     for position in positions:
-        if not position.get("exit_signal_date") or day <= position["date"]:
+        signal = position.get("exit_signal_date")
+        if not signal or day <= position["date"] or day < signal or (day == signal and not at_close):
             remaining.append(position)
             continue
         px = price_for(position)

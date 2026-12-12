@@ -1,28 +1,72 @@
-# -*- coding: utf-8 -*-
-"""B站首板战法简化验证：首板涨停次日开盘买，再下一日开盘卖，等权。"""
-import pickle,re,numpy as np
+"""UP B 教学规则的日线近似，从 2026-10-01 起取涨停表连板数为 1 的股票。
+次日开盘观察，再下一日开盘退出，扣每只股票十万元名义金额的估算往返费。
+仅打印统计。trades 为股票事件数，win 和 mean 均按实际入场日的等权收益计算。"""
+
 from pathlib import Path
-R=Path(r"E:/quant-dragon");m=pickle.loads((R/"data/backtest/cache/marketx_live.pkl").read_bytes());days=sorted(m);di={d:i for i,d in enumerate(days)}
-L=pickle.loads((R/"data/limit/limit_list.pkl").read_bytes())
-def run(cond,label):
- by={}
- for d,rows in L.items():
-  if d not in di or d<"20261001":continue
-  i=di[d]+1
-  if i+1>=len(days):continue
-  cs=[]
-  for r in rows:
-   if r.get("limit_times")!=1:continue
-   if not cond(r):continue
-   c=str(r.get("ts_code"))
-   O=np.array([(m[x].get(c) or {}).get("open") or np.nan for x in days],float)
-   if np.isfinite(O[i]) and O[i]>0 and np.isfinite(O[i+1]):cs.append(float((O[i+1]/O[i]-1)*100-.36908))
-  if cs:by[d]=float(np.mean(cs))
- if not by:print(label,"no trades");return
- v=np.array(list(by.values()));eq=1;peak=1;mdd=0
- for x in v:eq*=1+x/100;peak=max(peak,eq);mdd=min(mdd,eq/peak-1)
- print(label,"days",len(v),"trades",sum(1 for d,rows in L.items() if d>=min(by) and d<=max(by) for r in rows if r.get("limit_times")==1 and cond(r)),"win",round(float((v>0).mean()*100),1),"mean",round(float(v.mean()),2),"cum",round((eq-1)*100,2),"mdd",round(mdd*100,2),"range",min(by),max(by))
-run(lambda r:True,"first_board_all")
-run(lambda r:(r.get("open_times") or 0)<=2,"first_board_open<=2")
-run(lambda r:(r.get("open_times") or 0)==0,"first_board_open0")
-run(lambda r:float(r.get("amount") or 0)>=5e8,"first_board_amt>=5e8")
+import sys
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from config.fees import round_trip_pct
+from engine.v7_universe import eligible
+from scripts.blogger_common import full_code, load_pickle, valid_price
+
+
+def daily_returns(market, limits, master):
+    days = sorted(market)
+    if days[-1] > master["through"]:
+        raise ValueError("证券主表未覆盖行情末日")
+    by_day = {}
+    for i in range(1, len(days) - 1):
+        signal, entry, end = days[i - 1 : i + 2]
+        if signal < "20261001":
+            continue
+        rows = {}
+        for item in limits[signal]:
+            code = full_code(item["ts_code"])
+            if item.get("limit") != "U" or item.get("limit_times") != 1:
+                continue
+            if not code or not eligible(master, code, signal) or not eligible(master, code, entry):
+                continue
+            last = market[signal].get(code, {}).get("close")
+            buy = market[entry].get(code, {}).get("open")
+            sell = market[end].get(code, {}).get("open")
+            if not all(valid_price(px) for px in (last, buy, sell)) or buy / last >= 1.095:
+                continue
+            rows[code] = (item, (sell / buy - 1) * 100 - round_trip_pct(100_000, code))
+        if rows:
+            by_day[entry] = list(rows.values())
+    return by_day
+
+
+def run(by_day, predicate, label):
+    daily = []
+    n = 0
+    for day in sorted(by_day):
+        values = [net for item, net in by_day[day] if predicate(item)]
+        if values:
+            daily.append(np.mean(values))
+            n += len(values)
+    if not daily:
+        print(label, "no trades")
+        return
+    daily = np.array(daily)
+    equity = np.cumprod(np.r_[1, 1 + daily / 100])
+    dd = equity / np.maximum.accumulate(equity) - 1
+    print(
+        f"{label} days={len(daily)} trades={n} win={(daily > 0).mean():.1%} mean={daily.mean():+.2f}% "
+        f"cum={equity[-1] - 1:+.2%} mdd={dd.min():.2%}"
+    )
+
+
+if __name__ == "__main__":
+    by_day = daily_returns(
+        load_pickle("data/backtest/cache/marketx_live.pkl"),
+        load_pickle("data/limit/limit_list.pkl"),
+        load_pickle("data/alt/v7_security_master.pkl"),
+    )
+    run(by_day, lambda r: True, "first_board_all")
+    run(by_day, lambda r: r.get("open_times") is not None and r["open_times"] <= 2, "first_board_open<=2")
+    run(by_day, lambda r: r.get("open_times") == 0, "first_board_open0")
+    run(by_day, lambda r: float(r.get("amount") or 0) >= 5e8, "first_board_amt>=5e8")

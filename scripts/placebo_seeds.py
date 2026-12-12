@@ -11,7 +11,7 @@ CACHE = "data/backtest/cache/marketx_20220104_20261204.pkl"
 
 def run(seed):
     out = f"reports/_placebo_s{seed}.json"
-    cmd = V.as_command(cache=CACHE, out=out, end="20261204").split()
+    cmd = V.as_command(cache=CACHE, out=out, end="20261204", legacy=True).split()
     i = cmd.index("--out")
     cmd = cmd[:i] + ["--rank", "random", "--seed", str(seed)] + cmd[i:]
     r = subprocess.run(" ".join(cmd), shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace")

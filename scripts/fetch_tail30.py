@@ -3,7 +3,7 @@
 from __future__ import annotations
 import sys
 from pathlib import Path
-ROOT = Path(r"E:/quant-dragon")
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
@@ -15,10 +15,7 @@ def fetch_one(date: str, code: str):
         df = pro.stk_mins(ts_code=code, freq="1min",
                           start_date=f"{date[:4]}-{date[4:6]}-{date[6:]} 09:30:00",
                           end_date=f"{date[:4]}-{date[4:6]}-{date[6:]} 15:00:00")
-        if df is None or len(df) < 200:
-            return None
-        df = df.sort_values("trade_time")
-        px = df["close"].astype(float).values
-        return float((px[-1] / px[-30] - 1) * 100)
+        from datahub.minute_io import tail30_return
+        return tail30_return(df, date)
     except Exception:  # noqa: BLE001
         return None

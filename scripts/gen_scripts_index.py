@@ -1,45 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""★ P2-3 `scripts/` 活性清单生成器（2026-10-04）。
+"""从现行任务配置、源码引用、文档和自动化记录生成 scripts/README.md。
 
-回答的问题（Round 5 原文）
-------------------------
-「`scripts/` 里 46 个脚本没有**活性**标注。本次做冗余清理时，靠人工 grep 引用
-才挡下两起误删。→ 建议加一行头部标记或建 `scripts/README.md` 清单。
-**不改任何逻辑，但能让「能不能删」变成可查询的问题。**」
-
-★ 为什么是**生成**而不是**手写**
-----------------------------
-手写清单一定会漂移（本项目已有先例：`FINDINGS.md §B` 里的自检项数停在 521 项，
-实际已 624 项）。活性判定必须是**从代码现状机械推导**出来的，并且**可校验** ——
-所以本脚本提供 `--check`：清单与代码不一致就非零退出。
-
-分类规则（**基于证据、可解释、确定性**）
--------------------------------------
-引用来源分四类，扫描时**排除** `data/`、`reports/`、`.git`、`.archive/`、`__pycache__`：
-
-| 来源 | 含义 |
-|:--|:--|
-| `auto` | 出现在**定时任务提示词**（`.workbuddy/memory/automations/*/memory.md`）里 ⇒ **线上每日在跑** |
-| `live` | 被 `engine/` / `quant/` / `config/` / `datahub/` 的代码引用 ⇒ **在选股链路上被复用** |
-| `code` | 被其他 `.py` 引用（同目录脚本互相引用）⇒ 当库用 |
-| `doc`  | 被**当前口径文档**收录（`README` / `FINDINGS` / `V7_STRATEGY` / `STATUS` / `V7_PLAYBOOK` / `INDEX` / `交易语义`）⇒ 口径/结论的产出脚本。**刻意不含 `CHANGELOG.md`**（全量流水会让此信号恒真，见「已知局限」） |
-
-分档（优先级自上而下，命中即止）：
-
-- **A 线上活跃** — `auto` 或 `live`。**删了线上会坏**。
-- **B 工具活跃** — `code` 或 `doc` 或 被自检覆盖。**删了会丢可复现性**（回测/报告/校验口径）。
-- **C 疑似孤儿** — 以上全无。**唯一「可以考虑归档」的一档**，且归档前仍须按纪律 25 全库查引用。
-
-★ 本脚本**只读**：不移动、不归档、不删除任何文件。
-★ 判定的是「有没有被引用」，**不是**「有没有用」—— B 档里大量脚本是**实证结论的唯一产出方**，
-  删掉就等于把结论的依据丢了。**C 档也不等于可以删**（见 README 里「已知局限」）。
-
-用法
-----
-  E:/anaconda3/python.exe scripts/gen_scripts_index.py            # 生成 scripts/README.md
-  E:/anaconda3/python.exe scripts/gen_scripts_index.py --check    # 校验是否与代码一致（不一致退 3）
-  E:/anaconda3/python.exe scripts/gen_scripts_index.py --print    # 只打印，不写盘
+无参数时写索引，--check 对照当前内容，--print 预览。引用只表示用途线索。
 """
 from __future__ import annotations
 
@@ -64,32 +27,32 @@ SKIP_DIRS = {".git", ".archive", "data", "reports", "__pycache__",
              #   而这些目录都在 `.gitignore` 里 ⇒ 不排除它们会让「往 artifacts/ 丢一个
              #   临时 .py」直接把 `--check` 判红、跨副本还不可复现（纪律 32：假红比没红更危险）。
              "artifacts", "logs", "tmp"}
-#: `live` 档的引用方（真正在选股链路上的代码目录）
+# live 只代表核心目录中存在代码引用，也可能来自研究或历史流程。
 LIVE_DIRS = ("engine", "quant", "config", "datahub")
-#: 被这些文件提到算 `doc`
-#:
-#: ★ 2026-12-03 扩容：原来只收 `README.md` + `FINDINGS.md`，`docs/` 全不算 ⇒
-#:   「当前口径权威文档里写着这个脚本该跑」和「没人提过」被归成同一档，
-#:   C 档里混进了 `feishu_v7_record` / `funnel_v7` / `v7_position_add` 等**在用**脚本
-#:   （实测 C 档 64 个里有 5 个是 v7 生态的）⇒ 归档时容易误删。
-#:   现在补入「描述**当下状态**」的 5 份文档（策略 / 进度 / 手册 / 索引 / 术语）。
-#:
-#: ★★ 但**刻意排除 `docs/CHANGELOG.md`**：它是 24 万字符的全量工作流水，
-#:   几乎任何跑过一次的脚本都会被它提到 ⇒ 一旦纳入，`doc` 信号退化成恒真、
-#:   C 档直接归零，「疑似孤儿」这个判据就废了。实测纳入 CHANGELOG 会多命中 6 个
-#:   （20 vs 14），多出来的正是「只在某天流水里出现过一次」的旧脚本。
-#:   **判据**：只收「今天仍然成立」的文档，不收「历史发生过什么」的文档。
+# doc 包括运行指南和专题说明。变更流水和历史工作日志不作为现行使用证据。
 DOC_FILES = (
+    ROOT / "AGENTS.md",
     ROOT / "README.md",
-    ROOT / ".workbuddy" / "memory" / "FINDINGS.md",
-    ROOT / "docs" / "V7_STRATEGY.md",   # 现行策略唯一权威
+    ROOT / "overview.md",
+    ROOT / "docs" / "WEIBO_KOL_RADAR_V1.md",
+    ROOT / "docs" / "STRATEGY_HUIMAQIANG_V1.md",
+    ROOT / ".workbuddy" / "memory" / "MEMORY.md",
+    ROOT / "docs" / "V7_STRATEGY.md",   # P01 现行策略说明
     ROOT / "docs" / "STATUS.md",        # 进度与已证伪清单
     ROOT / "docs" / "V7_PLAYBOOK.md",   # 运维手册
     ROOT / "docs" / "INDEX.md",         # 产物与入口索引
-    ROOT / "docs" / "交易语义.md",       # 术语定义（防止口径歧义）
+    ROOT / "docs" / "PROJECTS.md",
+    ROOT / "docs" / "PIT_ARCHIVE_SOP.md",
+    ROOT / "docs" / "P01_TIMING.md",
+    ROOT / "research" / "subjective" / "README.md",
+    ROOT / "research" / "discovery" / "README.md",
+    ROOT / "docs" / "P01_KILL_SWITCH.md",
+    ROOT / "docs" / "STRATEGY_HUIMAQIANG_LIVE_SOP.md",
+    ROOT / "research" / "theme_intraday" / "README.md",
+    ROOT / "dsh-plugin-v2" / "README.md",
 )
 #: 自检/冒烟
-TEST_FILES = ("selftest.py", "smoke.py")
+TEST_FILES = ("selftest.py", "smoke.py", "smoke_v7.py")
 
 #: 引用识别：`\b<stem>\b`（stem 里可能含 `_`，`\b` 对 `_` 不成立 ⇒ 额外允许两侧为非标识符）
 _RE_TMPL = r"(?<![A-Za-z0-9_]){stem}(?![A-Za-z0-9_])"
@@ -148,22 +111,22 @@ FORCE_TIER = {
         "（纪律 18；selftest 有对应断言）"),
 }
 
-#: ★ 每日流水线脚本（**人为明列，每条都附依据**）。
-#  为什么必须明列、不能自动推导：**自动化提示词存在应用侧，仓库里只有「执行记录」**
-#  （`.workbuddy/memory/automations/*/memory.md`），记录里未必逐个提到脚本名
-#  ⇒ 只靠文本命中会把真在跑的脚本漏到 B 档（实测：build_playbook / settle_playbook /
-#  snapshot_members / check_data 全被漏判）。明列 + 附依据是**可审计**的做法。
+# 以配置列出 8 项任务的实际命令。外部编排的独立步骤仍需人为维护。
+from config.v7 import SCHEDULE  # noqa: E402
+
 DAILY_PIPELINE: dict[str, str] = {
-    "build_playbook.py": "每日计划书（自动化记录：交付 `reports/playbook-<date>.html`）",
-    "check_data.py": "P1-1 已接入**每日自动化第二步**（上游内容合理性闸门）",
-    "check_freshness.py": "出报告前的数据新鲜度门（纪律 13）",
-    "daily_guard.py": "每日心跳 + 失败告警；另有**独立看门狗**自动化",
-    "daily_panorama.py": ("**自动化唯一入口**（2026-11-05 起 08:05）：engine.pick 选股 → Tushare 27 接口取数 → "
-                          "四硬条件结论 → 交付 `reports/panorama-<date>.html`"),
-    "settle_playbook.py": "实盘结算闭环（每日推进 pending→closed）",
-    "snapshot_members.py": "每日成分快照（P0-A 前视偏差的治本路径）",
-    "smoke.py": "端到端冒烟（自动化记录：`smoke 33/33`）",
+    "check_freshness.py": "数据新鲜度与缺失检查",
+    "refresh_minutes_daily.py": "分钟覆盖核验与增量补充",
+    "refresh_aux_daily.py": "辅助与研究数据增量刷新",
+    "pick_v7.py": "P01 主流程的选股入口",
+    "exit_v7.py": "P01 收盘卖点判定",
+    "v7_shadow_daily.py": "P01 主流程调用，推进两组影子账户",
+    "v7_shadow_account.py": "P01 虚拟账户前向对照工具",
 }
+for task in SCHEDULE:
+    name = Path(task["cmd"].split()[0]).name
+    DAILY_PIPELINE[name] = " ".join(filter(None, (DAILY_PIPELINE.get(name), task["time"], task["task"])))
+
 
 #: 写入路径探测
 _RE_DATA_DIR = re.compile(r"""DATA_DIR\s*/\s*["']([^"']+)["']""")
@@ -176,7 +139,7 @@ def _code_tokens(p: Path) -> set[str] | None:
 
     为什么必须这么做（2026-10-04 实测）：用「整文件文本搜索」时，脚本名被
     **注释 / docstring 随口一提**就会被算成引用 —— `selftest.py` 因此被判成
-    「被 `datahub/` 引用」而上到 A 档（线上活跃），但真实关系只是某段说明文字。
+    「被 `datahub/` 引用」而上到 A 档（任务或核心引用），但真实关系只是某段说明文字。
     ⇒ 引用判定必须是**代码级**的，否则清单会系统性地把「提过」当成「依赖」。
 
     token 集合 = 非 docstring 的字符串常量 ∪ Name ∪ Attribute ∪ import 名。
@@ -222,7 +185,7 @@ def _iter_py_files() -> list[Path]:
     """全库 `.py` 文件（跳过 `SKIP_DIRS`：data / reports / .git / .archive 等）。
 
     ★ `SKIP_DIRS` 漏一个目录，引用扫描就会把**数据/产物里的字符串**当成代码引用，
-      档位判定会假绿（README 纪律 35 的「输入范围」那一类）。
+      可能把只在临时实验中出现的脚本判成被引用。
     """
     out = []
     for p in sorted(ROOT.rglob("*.py")):
@@ -234,24 +197,12 @@ def _iter_py_files() -> list[Path]:
 
 
 def _iter_md_files() -> list[Path]:
-    """全库 `.md` 文件（排除 `AUTOMATION_DIR`，自动化提示词单独按 `auto` 统计）。"""
-    out = []
-    for p in sorted(ROOT.rglob("*.md")):
-        rel = p.relative_to(ROOT)
-        if any(part in SKIP_DIRS for part in rel.parts):
-            continue
-        if AUTOMATION_DIR in p.parents:
-            continue          # 自动化提示词单独作为 `auto` 统计
-        out.append(p)
-    return out
+    """仅扫描 DOC_FILES 中存在的说明文档。"""
+    return [p for p in DOC_FILES if p.is_file()]
 
 
 def _automation_prompts() -> list[Path]:
-    """自动化执行记录（`.workbuddy/memory/automations/*/memory.md`）。
-
-    ★ 这是「脚本是否真在线上跑」的**唯一**可在仓库内取证的材料 ——
-      提示词本身存在应用侧，不在仓库里。
-    """
+    """历史自动化执行记录。当前外部任务的启停和提示词需要在应用侧核对。"""
     if not AUTOMATION_DIR.exists():
         return []
     return sorted(AUTOMATION_DIR.glob("*/memory.md"))
@@ -310,12 +261,10 @@ def gather() -> list[dict]:
     md_files = _iter_md_files()
     autos = _automation_prompts()
 
-    py_text = {p: p.read_text(encoding="utf-8", errors="replace") for p in py_files}
     md_text = {p: p.read_text(encoding="utf-8", errors="replace") for p in md_files}
     auto_text = {p: p.read_text(encoding="utf-8", errors="replace") for p in autos}
     # ★ 引用判定走**代码标记**（剔注释/docstring），见 `_code_tokens` 的说明。
     py_toks = {p: _code_tokens(p) for p in py_files}
-    del py_text
 
     scripts = sorted(SCRIPTS_DIR.glob("*.py"))
     rows: list[dict] = []
@@ -339,11 +288,10 @@ def gather() -> list[dict]:
             rec["code_by"].append(rel)
 
         for p, txt in md_text.items():
-            if p in DOC_FILES:
-                n = _stem_hits(txt, stem)
-                if n:
-                    rec["doc"] += n
-                    rec["doc_by"].append(p.relative_to(ROOT).as_posix())
+            n = _stem_hits(txt, stem)
+            if n:
+                rec["doc"] += n
+                rec["doc_by"].append(p.relative_to(ROOT).as_posix())
 
         for p, txt in auto_text.items():
             n = _stem_hits(txt, stem)
@@ -361,7 +309,7 @@ def gather() -> list[dict]:
             rec["forced"] = FORCE_TIER[sp.name][1]
         elif sp.name in DAILY_PIPELINE:
             rec["tier"] = "A"
-            rec["forced"] = f"每日流水线：{DAILY_PIPELINE[sp.name]}"
+            rec["forced"] = f"预期调度或配套步骤：{DAILY_PIPELINE[sp.name]}"
         elif rec["auto"] or rec["live"]:
             rec["tier"] = "A"
         elif rec["code"] or rec["doc"] or rec["selftest"]:
@@ -374,9 +322,9 @@ def gather() -> list[dict]:
 
 
 TIER_DOC = {
-    "A": ("线上活跃", "每日流水线明列 / 执行记录提及 / 选股链路代码引用 —— **删了线上会坏**"),
-    "B": ("工具活跃", "被脚本互引 / 当前口径文档收录 / 自检覆盖 —— **删了丢可复现性**"),
-    "C": ("疑似孤儿", "全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用"),
+    "A": ("任务或核心引用", "配置、执行记录或核心代码有引用，实际启停以平台为准"),
+    "B": ("工具或文档引用", "由其他脚本、专题说明或测试引用，部分脚本用于重现历史结果"),
+    "C": ("疑似孤儿", "扫描范围内未发现引用，仍须核对外部调用和复现用途"),
 }
 
 
@@ -391,14 +339,13 @@ def render(rows: list[dict]) -> str:
     n_c = sum(1 for r in rows if r["tier"] == "C")
     today = datetime.now().strftime("%Y-%m-%d")
     parts: list[str] = []
-    parts.append(f"""# `scripts/` 活性清单（自动生成，请勿手改）
+    parts.append(f"""# `scripts/` 引用索引（自动生成，请勿手改）
 
 > 由 `scripts/gen_scripts_index.py` **机械生成**（生成日 {today}）。
 > 手改会在下次生成时被覆盖；要改分类规则请改生成器。
 > 校验一致性：`E:/anaconda3/python.exe scripts/gen_scripts_index.py --check`
 
-**回答的问题（Round 5 P2-3）**：`scripts/` 里每个脚本「能不能删」。
-本次冗余清理时靠人工 grep 引用才挡下两起误删 ⇒ 把它变成**可查询**的问题。
+读项目先看 [AGENTS.md](../AGENTS.md) 和[预期任务](../docs/STATUS.md)。本表只记录脚本的引用线索，A 档也可能只命中过去的自动化记录。不能用分档判断外部任务是否在运行。
 
 ## 分类规则（基于证据，可解释）
 
@@ -406,53 +353,33 @@ def render(rows: list[dict]) -> str:
 
 | 来源 | 含义 |
 |:--|:--|
-| `auto` | 出现在**自动化执行记录**（`.workbuddy/memory/automations/*/memory.md`）⇒ 线上在跑 |
-| `live` | 被 `engine/` / `quant/` / `config/` / `datahub/` 的**代码**引用 ⇒ 在选股链路上被复用 |
+| `auto` | 出现在**自动化执行记录**（`.workbuddy/memory/automations/*/memory.md`），可能包含旧任务 |
+| `live` | 被 `engine/` / `quant/` / `config/` / `datahub/` 的代码引用，含研究和旧流程 |
 | `code` | 被其他 `.py` 的**代码**引用（注释/docstring 不计，见下）⇒ 当库用 |
-| `doc` | 被 `README.md` / `FINDINGS.md` 收录 ⇒ 口径或结论的产出脚本 |
+| `doc` | 出现在生成器 `DOC_FILES` 列出的说明或研究文档中 |
 
 ★ **引用判定走 AST 代码标记，剔除注释与文档字符串**。用「整文件文本搜索」会把
 「注释里随口一提」当成依赖（实测 `selftest.py` 因此被误判成被 `datahub/` 引用）。
 
-分档（优先级自上而下，命中即止）：
+`FORCE_TIER` 有人工说明时优先采用该分档。其余按表中顺序匹配。
 
 | 档 | 名称 | 判据 | 含义 |
 |:--|:--|:--|:--|
-| **A** | 线上活跃 | 在 `DAILY_PIPELINE` 明列里 ∨ `auto` ∨ `live` | 删了**线上会坏** |
-| **B** | 工具活跃 | `code` ∨ `doc` ∨ 自检覆盖 | 删了**丢可复现性** |
-| **C** | 疑似孤儿 | 以上全无 | 唯一「可考虑归档」的一档 |
+| **A** | 任务或核心引用 | 在 `DAILY_PIPELINE` 明列里 ∨ `auto` ∨ `live` | 需检查调度、历史记录与调用关系 |
+| **B** | 工具或文档引用 | `code` ∨ `doc` ∨ 自检覆盖 | 检查历史复现用途 |
+| **C** | 疑似孤儿 | 以上全无 | 进一步检查外部调用 |
 
-`DAILY_PIPELINE` 是**人为明列的每日流水线脚本**（每条在表里附**依据**）。必须明列的原因是：
-**自动化提示词存在应用侧，仓库里只有执行记录**，记录未必逐个提到脚本名 ——
-只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
-`snapshot_members` / `check_data` 全被漏判）。
+`DAILY_PIPELINE` 从 `config/v7.py::SCHEDULE` 汇总任务命令，另补充主流程及外部编排步骤。**提示词在应用侧**，本地执行记录不能证明任务当前处于启用状态。
 
-**统计**：共 **{len(rows)}** 个脚本 —— A 线上活跃 **{n_a}** / B 工具活跃 **{n_b}** / C 疑似孤儿 **{n_c}**。
+**统计**：共 **{len(rows)}** 个脚本 —— A 任务或核心引用 **{n_a}** / B 工具或文档引用 **{n_b}** / C 疑似孤儿 **{n_c}**。
 
 ## 已知局限（必须如实写）
 
-- 判的是「**有没有被引用**」，不是「有没有用」。B 档里大量脚本是**实证结论的唯一产出方**
-  （如 `overfit_test.py` 的 PBO/DSR、`member_audit.py` 的前视偏差量化），
-  删掉就等于把结论的依据丢了。
-- **C 档不等于可以删**：本清单是**必要证据**，不是充分证据。归档前仍须按纪律 25
-  「删除已入库产物前必查引用」全库复查，并确认没有外部（自动化提示词之外的）使用者。
-- `writes` 是从源码里**粗粒度**正则抽取的目录提示，可能漏（尤其是动态拼路径）。
-- **清单不含任何时间戳**（刻意）：它是「代码结构 + 文档收录」的**纯函数** ⇒ 才能用
-  `--check` 做一致性校验。**若改了任何脚本、或新增/删除脚本引用，必须重跑生成器**，
-  否则自检会失败。
-- **只展示「有没有引用」，不展示引用计数**（刻意）：计数会随任何文档/脚本编辑而变动，
-  清单会被文档 churn 拖着抖、自检天天报不一致，最后只能被迫放宽校验。
-  只报「有无」时，清单只在**引用关系出现/消失**时变化 —— 那才是有意义的信号。
-- `.py` 侧只数**代码标记**（剔注释/docstring），`.md` 侧是文本命中（文档里提到即算），
-  两侧口径不同 ⇒ 表中 `doc` 一列**只说明「文档提过」**，不等于被引用。
-- **`doc` 只认「当前口径文档」**（`README` / `FINDINGS` / `V7_STRATEGY` / `STATUS` /
-  `V7_PLAYBOOK` / `INDEX` / `交易语义`），**刻意不含 `docs/CHANGELOG.md`**：
-  CHANGELOG 是全量工作流水，几乎任何跑过一两次的脚本都会被它提到 ⇒ 纳入后
-  `doc` 恒真、C 档归零，「疑似孤儿」判据作废。**只收「今天仍成立」的文档，
-  不收「历史发生过什么」的文档。** 要归档某个脚本前，仍应单独 grep 一遍 CHANGELOG
-  确认它的历史结论有没有被别人依赖。
-- `DAILY_PIPELINE` 是**人为维护**的清单：它无法自动推导（提示词在应用侧）。
-  若每日流水线增删了脚本，必须同步改生成器 —— 否则 A 档会失真。
+- **C 档不等于可以删**。插件 JavaScript、站外调用、用户手动运行的工具和研究报告都可能用到未被 Python 引用的脚本。
+- `writes` 仅按源码正则提取，动态生成的路径可能漏记。核对副作用时查看实际函数。
+- Python 代码引用排除了注释和文档字符串，Markdown 文本匹配只代表提及。`doc` 只扫描 `DOC_FILES`，不含历史变更流水。
+- `--check` 忽略生成日，核对脚本、引用及说明的其余内容。修改生成源后运行 `python scripts/gen_scripts_index.py`。
+- `DAILY_PIPELINE` 中外部编排的补充步骤由**人为维护**，预期调度入口从配置读取。
 - 分类结果依赖目录结构约定（`LIVE_DIRS` / `DOC_FILES` / `AUTOMATION_DIR`），约定变了要同步改生成器。
 
 ---

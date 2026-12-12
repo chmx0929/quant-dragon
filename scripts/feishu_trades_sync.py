@@ -61,41 +61,17 @@ def _net(ret_pct: float, cost: float) -> float:
 
 
 def _live_round_trips(days: list[str], names: dict, industry: dict, cost: float) -> list[list]:
-    """从成交流水配对买入/卖出（单仓策略，按 FIFO）。"""
-    p = ROOT / "data" / "live" / "v7_fills.jsonl"
-    if not p.exists():
-        return []
+    """按持仓周期统计，部分卖出不等于平仓，跨证券流水不交叉配对。"""
+    from scripts.v7_fill import _read, _round_trips
     idx = {d: i for i, d in enumerate(days)}
-    fills = []
-    for line in p.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            fills.append(json.loads(line))
-        except json.JSONDecodeError:
-            continue
-    fills.sort(key=lambda r: (str(r.get("date") or ""), str(r.get("ts") or "")))
-    opens, out = [], []
-    for f in fills:
-        code, side = f.get("code"), f.get("side")
-        if side == "buy":
-            opens.append(f)
-        elif side == "sell" and opens:
-            b = opens.pop(0)
-            entry, exit_ = float(b.get("price") or 0), float(f.get("price") or 0)
-            if entry <= 0 or exit_ <= 0:
-                continue
-            ret = (exit_ / entry - 1) * 100
-            d0, d1 = str(b.get("date") or ""), str(f.get("date") or "")
-            hold = idx[d1] - idx[d0] if d0 in idx and d1 in idx else ""
-            reason = str(f.get("reason") or "")
-            rule = "板块单日跌<−2.5%" if "板块" in reason else "个股卖点"
-            out.append([1, d1, d0, code, names.get(code) or f.get("name") or b.get("name") or "",
-                        industry.get(code, ""), round(entry, 3), round(exit_, 3),
-                        round(ret, 2), round(_net(ret, cost), 2), hold,
-                        "板块卖点（实盘盘中执行）" if "板块" in reason else "个股卖点（实盘）",
-                        f"{rule}（实盘）"])
+    out = []
+    for trade in _round_trips(_read(ROOT / "data/live/v7_fills.jsonl")):
+        code, d0, d1 = trade["code"], trade["entry_date"], trade["exit_date"]
+        hold = idx[d1] - idx[d0] if d0 in idx and d1 in idx else ""
+        ret = trade["ret_pct"]
+        out.append([1, d1, d0, code, names.get(code) or trade["name"], industry.get(code, ""),
+                    round(trade["entry"], 3), round(trade["exit"], 3), round(ret, 2),
+                    round(_net(ret, cost), 2), hold, "实盘成交", trade["reason"] or "未登记"])
     return out
 
 
@@ -146,7 +122,7 @@ def main() -> int:
     if not live:
         rows.append(["说明", f"P01 自 {V7.RULE_EFFECTIVE_DATE} 起记账；更早的 train_net 实盘成交（002947 恒铭达 12-01→12-04）不纳入本表，"
                              "历史流水仍在 data/live/v7_fills.jsonl 留档"])
-    token, tok = fm.cfg_token()
+    token, tok = fm.cfg_token("p01")
     sid = fm.ensure_tab(token, tok, TAB, index=5)
     ok = fm.write(sid, token, tok, rows, ncol=len(COLS), nrow=400)
     print(f"{TAB}: {'ok' if ok else '失败'}（共 {len(rows)} 行：表头 + {len(rows)-2-len([r for r in rows if r and r[0] in ('口径','说明')])} 条明细 + 说明）")

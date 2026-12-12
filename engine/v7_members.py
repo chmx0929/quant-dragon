@@ -9,6 +9,8 @@ import tempfile
 from zoneinfo import ZoneInfo
 from filelock import FileLock
 
+from datahub.v7_pit import signal_day
+
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "data/member_snapshots/v7"
 CATALOG = ROOT / "data/ths/concept_daily.pkl"
@@ -28,7 +30,7 @@ def read(observed, directory=ARCHIVE):
     return blob["members"]
 
 
-def observed_updates(catalog, directory=ARCHIVE, legacy=None):
+def observed_updates(catalog, directory=ARCHIVE, legacy=None, *, cutoff=None, through=None):
     """Only actual vendor membership observations, dated by retrieval rather than requested session."""
     legacy = directory.parent if legacy is None else legacy
     code_names = {v["code"]:k for k,v in catalog.items()}
@@ -57,12 +59,15 @@ def observed_updates(catalog, directory=ARCHIVE, legacy=None):
         dt = datetime.fromisoformat(raw)
         return dt.astimezone(zone) if dt.tzinfo else dt.replace(tzinfo=zone)
     for stamp, updates in sorted(events, key=lambda pair: when(pair[0])):
+        day = signal_day(stamp, cutoff)
+        if through and day > through:
+            continue
         for name, members in updates.items():
             codes = [m["code"] if isinstance(m,dict) else m for m in members]
             if any(not isinstance(code,str) or not code for code in codes):
                 raise ValueError(f"Invalid security code in {name} observed at {stamp}")
             current[name] = sorted(set(codes))
-        result[when(stamp).strftime("%Y%m%d")] = dict(current)
+        result[day] = dict(current)
     return result
 
 
@@ -95,7 +100,7 @@ def recover_dated_archives(catalog, directory=ARCHIVE, root=ROOT):
     return out
 
 
-def capture(pro, catalog, now, directory=ARCHIVE, *, fallback=None):
+def capture(pro, catalog, now, directory=ARCHIVE, *, fallback=None, clock=None):
     """归档策略可见的成员及逐概念来源，缺失接口保留最近已知的集合。"""
     day = now.strftime("%Y%m%d")
     directory.mkdir(parents=True, exist_ok=True)
@@ -121,7 +126,11 @@ def capture(pro, catalog, now, directory=ARCHIVE, *, fallback=None):
             members[name] = codes
         if not members:
             raise ValueError("概念日线目录为空")
-        data = {"observed_at": now.isoformat(timespec="seconds"), "source": "ths_member",
+        # 调用方可注入完成时钟。批量获取不能将开始时间当作全部成员的可用时间。
+        finished = clock() if clock is not None else now
+        if finished < now or finished.strftime("%Y%m%d") != day:
+            raise ValueError("抓取跨日或完成时钟早于开始，不能发布到原日期")
+        data = {"observed_at": finished.isoformat(), "source": "ths_member",
                 "sources": sources, "concept_codes": {n: catalog[n]["code"] for n in members}, "members": members}
         with tempfile.NamedTemporaryFile("w", encoding="utf8", dir=directory, delete=False) as f:
             json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
@@ -141,7 +150,9 @@ def capture_today():
     with (ROOT / "data/backtest/cache/ths_narrow_739.pkl").open("rb") as f:
         members = pickle.load(f)
     catalog = {n: series for n, series in catalog.items() if len(members.get(n, ())) >= CONCEPT_POOL_MIN_MEMBERS}
-    return capture(get_pro(), catalog, datetime.now(ZoneInfo("Asia/Shanghai")), fallback=members)
+    def clock():
+        return datetime.now(ZoneInfo("Asia/Shanghai"))
+    return capture(get_pro(), catalog, clock(), fallback=members, clock=clock)
 
 
 if __name__ == "__main__":

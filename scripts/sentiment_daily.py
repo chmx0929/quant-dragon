@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""每日市场情绪温度分（PIT，无前视）。生产与回测**同一份口径/同一份数据**。
+"""每日市场情绪温度分。行情、涨停池和炸板池都齐全才发布。
 
   宽度   = 上涨/(上涨+下跌)      映射 [0.30,0.70]  权重 40%
   涨停   = 收盘封涨停家数        映射 [10,110]     权重 25%
@@ -18,8 +18,9 @@ from __future__ import annotations
 import argparse, json, pickle, sys
 from pathlib import Path
 
-ROOT = Path(r"E:/quant-dragon")
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from datahub.pickle_io import write_pickle  # noqa: E402
 OUT = ROOT / "reports" / "sentiment.json"
 SERIES = ROOT / "data" / "sentiment" / "series.pkl"
 
@@ -47,9 +48,11 @@ def score_of(up: int, down: int, limit_up: int, broken: int, max_board: int):
 
 def compute(d: str, mkt: dict, limits: dict, brokens: dict | None = None) -> dict:
     _warn = []
-    if d not in (limits or {}):
+    if not mkt.get(d):
+        _warn.append("行情缺失")
+    if (limits or {}).get(d) is None:
         _warn.append("涨停池缺失")
-    if brokens is not None and d not in brokens:
+    if (brokens or {}).get(d) is None:
         _warn.append("炸板池缺失")
     row = mkt.get(d) or {}
     up = sum(1 for v in row.values() if float(v.get("pct_chg") or 0) > 0)
@@ -71,7 +74,12 @@ def main() -> int:
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args()
-    mkt = pickle.loads(sorted((ROOT / "data" / "backtest" / "cache").glob("marketx_20220104_*.pkl"))[-1].read_bytes())
+    folder = ROOT / "data/backtest/cache"
+    cache = folder / "marketx_live.pkl"
+    if not cache.exists():
+        cache = max(folder.glob("marketx_20220104_*.pkl"))
+    with cache.open("rb") as fp:
+        mkt = pickle.load(fp)
     days = sorted(str(k) for k in mkt)
     lp = ROOT / "data" / "limit" / "limit_list.pkl"
     limits = pickle.loads(lp.read_bytes()) if lp.exists() else {}
@@ -83,16 +91,16 @@ def main() -> int:
     last = None
     for d in targets:
         res = compute(d, mkt, limits, brokens)
+        if res["warn"]:
+            print(f"[error] {d} {'、'.join(res['warn'])}，本次不发布情绪分", file=sys.stderr)
+            return 2
         series[d] = res["score"]
         last = res
-    SERIES.write_bytes(pickle.dumps(series))
+    write_pickle(SERIES, series)
     if last is not None:
         OUT.parent.mkdir(parents=True, exist_ok=True)
         OUT.write_text(json.dumps(last, ensure_ascii=False, indent=1), encoding="utf-8")
         if not a.quiet:
-            if last.get("warn"):
-                print(f"[warn] {last['date']} 情绪分数据不全：{'、'.join(last['warn'])}"
-                      f"（炸板缺失会被当成 0，封板率虚高；请先补 backfill_limit_z.py）", file=sys.stderr)
             print(f"情绪温度分 {last['date']} = **{last['score']}**（涨{last['up']}/跌{last['down']}，"
                   f"涨停{last['limitUp']}，炸板{last['broken']}，封板率{last['sealRate']:.0%}，最高{last['maxBoard']}板）")
     if a.all:

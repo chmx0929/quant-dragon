@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import pickle
+from math import isfinite
 from datetime import datetime
 from pathlib import Path
 
@@ -9,6 +10,31 @@ from config import v7 as V7
 from datahub.pickle_io import write_pickle
 
 CACHE = Path(__file__).resolve().parents[1] / "data/alt/v7_security_master.pkl"
+
+
+def daily_scores(path):
+    """收盘与回测只读日频得分，单日损坏不应清空整段历史。"""
+    try:
+        with path.open("rb") as fh:
+            raw = pickle.load(fh)
+    except (OSError, EOFError, pickle.UnpicklingError):
+        return {}
+    scores = {}
+    for day, value in raw.items():
+        try:
+            score = float(value)
+        except (TypeError, ValueError):
+            continue
+        if 0 <= score <= 100:
+            scores[str(day)] = int(score)
+    return scores
+
+
+def entry_blocks(score, count, *, sent_min, min_limit_up, sent_max=101):
+    """返回情绪、涨停家数两道门各自是否拦截。启用的门缺数据时不得开新仓。"""
+    missing_score = score is None or not isfinite(score)
+    blocked = (sent_min > 0 or sent_max < 100) if missing_score else not sent_min <= score <= sent_max
+    return blocked, min_limit_up > 0 and (count is None or not isfinite(count) or count < min_limit_up)
 
 
 def _snapshot(pro, through):

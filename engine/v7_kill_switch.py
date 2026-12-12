@@ -1,35 +1,27 @@
 # -*- coding: utf-8 -*-
-"""P01 kill-switch 判定：L0 告警 / L1 停机 / L2 复审告警。
+"""P01 账户风控，只返回判定。新仓计划由 scripts/quant_v7.py 的 entry_plan 生成。
 
-规则定稿见 `docs/P01_KILL_SWITCH.md`（2026-12-08）。**本模块只做判定，不改策略**：
+L1 为账户历史最大回撤 ≥ 40%，阻止新开仓和换入，已有持仓仍按原卖点退出。
+L0 为账户历史最大回撤 ≥ 30% 的告警。L2 在连续 6 个已平周期净收益 ≤ 0，或当前净值
+较最近 20 个已平周期内峰值回撤 ≥ 15% 时告警。仅 L1 设置 block_new，阈值见 config/v7.py。
 
-  · L1 停机：账户日净净值自峰值回撤 ≥ `KILL_L1_DD`(40%) ⇒ 停止新开仓，持仓仍按既有卖点退出；
-  · L0 告警：同上 ≥ `KILL_L0_DD`(30%) ⇒ 告警 + 人工复核（历史日净最大回撤 36.18%，会被触及）；
-  · L2 复审：连续亏损 ≥ `KILL_L2_LOSSES`(6) 笔，或滚动 `KILL_L2_WINDOW`(20) 笔回撤 ≥ `KILL_L2_DD`(15%)
-            ⇒ 顶格告警，**策略照跑**（实测触发点后面平均还涨 +42.56%，自动停手是自毁）。
-
-口径（必须如实标注，docs §4）
------------------------------
-· 账户级回撤优先用**日净净值序列**（`reports/v7_nav.json` 的 `net_nav`）。实盘没有这份产物，
-  退化为**已实现净值**：只按已平仓净收益累乘，**忽略持仓浮亏** ⇒ 系统性**低估**回撤，
-  只能当**下限**，不能当「没到线就安全」。返回值里 `basis` 字段显式标明用了哪一种。
-· 净收益用 `config/fees.py` 的 `buy_cash/sell_cash` 逐笔实算（含最低 5 元佣金、印花税、双边滑点），
-  不用 `COST` 那个裸字面量。
-· 台账 FIFO 配对，与 `scripts/v7_reconcile.py` 的持仓推导同一假设。
+账户回撤优先取覆盖判定日的实盘日净值，含初始净值 1。缺失时按截至该日的成交台账，
+以 config/fees.py 逐次估费，每个完整持仓周期计一笔。能取得当日价格时追加未平周期
+的已卖净回款和余股市值。估算无法还原过往每日浮动，basis 指明来源，详见 docs/P01_KILL_SWITCH.md。
 """
 from __future__ import annotations
 
 import json
-from collections import defaultdict
+from math import isfinite
 from pathlib import Path
+
+from engine.v7_ledger import replay_fills
 
 ROOT = Path(__file__).resolve().parents[1]
 
 FILLS = ROOT / "data/live/v7_fills.jsonl"
 POSITIONS = ROOT / "data/live/v7_positions.json"
-# ★ 2026-12-09 踩坑：`reports/v7_nav.json` 是**回测**日净值（`src` 指向 v7_base_latest.json），
-#   拿它算实盘账户回撤会直接误报 L0（实盘只平过 1 笔，却被算成 36.18% 回撤）。
-#   ⇒ 实盘只认**前向账户/影子账户**产出的日净值，文件名必须显式带 live 语义。
+# 仅接受实盘净值。v7_nav.json 是历史回测，影子账户也是独立模拟，两者都不能用于实盘停机判断。
 NAV = ROOT / "reports/v7_nav_live.json"
 
 
@@ -45,37 +37,18 @@ def _read_jsonl(path: Path) -> list[dict]:
 
 
 def closed_lots(fills: list[dict]) -> list[dict]:
-    """FIFO 把 buy/sell 配对成已平仓批次（与 v7_reconcile 的持仓推导同假设）。"""
-    book: dict[str, list[dict]] = defaultdict(list)
-    out: list[dict] = []
-    for f in sorted(fills, key=lambda x: (str(x.get("date") or ""), str(x.get("ts") or ""))):
-        code = str(f.get("code") or "")
-        shares = float(f.get("shares") or 0)
-        price = float(f.get("price") or 0)
-        if not code or shares <= 0 or price <= 0:
-            continue
-        if f.get("side") == "buy":
-            book[code].append(dict(date=str(f["date"]), price=price, shares=shares))
-        elif f.get("side") == "sell":
-            remain = shares
-            while remain > 1e-9 and book[code]:
-                lot = book[code][0]
-                take = min(lot["shares"], remain)
-                out.append(dict(code=code, entry=lot["date"], exit=str(f["date"]),
-                                entry_px=lot["price"], exit_px=price, shares=take))
-                lot["shares"] -= take
-                remain -= take
-                if lot["shares"] <= 1e-9:
-                    book[code].pop(0)
-    return out
+    """与对账及成交明细共享 T+1 校验，部分成交不拆成多笔满仓复利。"""
+    _, closed, errors = replay_fills(fills)
+    if errors:
+        raise ValueError(errors[0]["detail"])
+    return [dict(code=t["code"], entry=t["entry_date"], exit=t["exit_date"],
+                 entry_px=t["entry"], exit_px=t["exit"], shares=t["shares"],
+                 cash_in=t["cash_in"], cash_out=t["cash_out"]) for t in closed]
 
 
 def net_pct(lot: dict) -> float:
-    """逐笔净收益（%）= 卖出到手现金 / 买入占用现金 − 1。"""
-    from config.fees import buy_cash, sell_cash
-    cost = buy_cash(lot["entry_px"] * lot["shares"], lot["code"])
-    proceeds = sell_cash(lot["exit_px"] * lot["shares"], lot["code"])
-    return (proceeds / cost - 1.0) * 100 if cost > 0 else 0.0
+    """一笔完整持仓的净收益，按各次成交金额分别估费。"""
+    return (lot["cash_out"] / lot["cash_in"] - 1.0) * 100
 
 
 def _max_drawdown(navs: list[float]) -> float:
@@ -89,7 +62,7 @@ def _max_drawdown(navs: list[float]) -> float:
 
 def nav_series(rets: list[float]) -> list[float]:
     """净收益序列（%）→ 单位净值序列（起点 1.0）。"""
-    nav, out = 1.0, []
+    nav, out = 1.0, [1.0]
     for r in rets:
         nav *= 1.0 + r / 100.0
         out.append(nav)
@@ -114,7 +87,7 @@ def metrics_from_rets(rets: list[float]) -> dict:
         else:
             cur = 0
     window = V7.KILL_L2_WINDOW
-    tail = navs[-window:] if len(navs) >= window else navs
+    tail = navs[-(window + 1):]  # N 笔收益对应 N+1 个净值点
     tail_dd = _max_drawdown(tail) if tail else 0.0
     # 当前净值相对**窗口内峰值**的回撤：这才是「现在有多难受」，而不是窗口内历史上最深的那次
     tail_peak = max(tail) if tail else 1.0
@@ -125,25 +98,30 @@ def metrics_from_rets(rets: list[float]) -> dict:
                 net_cum=(navs[-1] - 1.0) * 100 if navs else 0.0)
 
 
-def open_pnl_pct(positions_path: Path, mkt: dict | None, as_of: str | None) -> float | None:
-    """未平仓部分的浮动盈亏（%），按 as_of 当日收盘盯市。
+def open_pnl_pct(positions_path: Path, mkt: dict | None, as_of: str | None, *,
+                 ledger_positions: list[dict] | None = None) -> float | None:
+    """未平仓持仓周期收益（%），按 as_of 当日收盘盯市。
 
-    返回 None = **无法盯市**（无持仓文件 / 无行情 / 有票缺价）⇒ 调用方必须降级并标注低估。
+    有流水时按已卖净回款加余股市值除以整轮累计买入成本，不预扣未来卖出费用。
+    无流水时保留人工持仓文件中的买入均价估算。缺行情或缺持仓记录时返回 None。
     返回 0.0 = 确实空仓（可确认）。
     """
-    p = Path(positions_path)
-    if not p.exists() or mkt is None:
+    if mkt is None:
         return None
-    try:
-        rows = json.loads(p.read_text(encoding="utf-8")).get("positions") or []
-    except (ValueError, OSError):
-        return None
+    rows = ledger_positions
+    if rows is None:
+        try:
+            rows = json.loads(Path(positions_path).read_text(encoding="utf-8")).get("positions") or []
+        except (ValueError, OSError):
+            return None
     if not rows:
         return 0.0
     days = [str(d) for d in mkt if as_of is None or str(d) <= str(as_of)]
     if not days:
         return None
     bar_date = max(days)
+    if as_of and bar_date != as_of:
+        return None
     total_cost = total_value = 0.0
     for row in rows:
         code = str(row.get("code") or "")
@@ -151,15 +129,18 @@ def open_pnl_pct(positions_path: Path, mkt: dict | None, as_of: str | None) -> f
         entry = float(row.get("entry") or 0)
         bar = (mkt.get(bar_date) or {}).get(code)
         close = bar.get("close") if isinstance(bar, dict) else None
-        if not code or shares <= 0 or entry <= 0 or not close:
+        if (not code or close is None or any(not isfinite(v) or v <= 0 for v in (entry, shares, close))
+                or (as_of and str(row.get("entry_date") or "") > as_of)):
             return None      # 任一只缺价 ⇒ 整体视为不可盯市，绝不部分相加
-        total_cost += entry * shares
+        total_cost += row["cash_in"] if ledger_positions is not None else entry * shares
         total_value += float(close) * shares
+        if ledger_positions is not None:
+            total_value += row["cash_out"]
     return (total_value / total_cost - 1.0) * 100 if total_cost > 0 else 0.0
 
 
 def daily_net_drawdown(as_of: str | None = None) -> float | None:
-    """日净净值自峰值回撤（%）；没有覆盖到 as_of 的日净值产物时返回 None。"""
+    """截至判定日的实盘日净值最大回撤（%）；没有覆盖到 as_of 的日净值产物时返回 None。"""
     if not NAV.exists():
         return None
     try:
@@ -169,12 +150,15 @@ def daily_net_drawdown(as_of: str | None = None) -> float | None:
     days, navs = d.get("days") or [], d.get("net_nav") or []
     if len(days) != len(navs) or not days:
         return None
-    if as_of:
-        keep = [v for day, v in zip(days, navs) if str(day) <= str(as_of)]
-        if not keep or str(days[0]) > str(as_of):
-            return None
-        navs = keep
-    return _max_drawdown([float(v) for v in navs])
+    if days != sorted(set(days)) or (as_of and as_of not in days):
+        return None
+    try:
+        values = [float(v) for day, v in zip(days, navs) if not as_of or day <= as_of]
+    except (TypeError, ValueError):
+        return None
+    if any(not isfinite(v) or v < 0 for v in values):
+        return None
+    return _max_drawdown([1.0, *values])
 
 
 def evaluate(*, fills_path: Path = FILLS, positions_path: Path = POSITIONS,
@@ -182,7 +166,7 @@ def evaluate(*, fills_path: Path = FILLS, positions_path: Path = POSITIONS,
     """返回 {level, block_new, alerts, metrics, basis}。
 
     level: ok | L2 | L0 | L1（L1 最高）。block_new 只在 L1 为 True。
-    mkt 传当日行情缓存时，未平仓部分会按收盘盯市；不传则账户回撤只含已实现（低估，已标注）。
+    缺少实盘净值时，传入当日行情缓存可以追加未平周期的收盘估值。缺行情则仅计完整平仓周期。
     """
     from config import v7 as V7
     if not V7.KILL_SWITCH_ENABLED:
@@ -190,7 +174,10 @@ def evaluate(*, fills_path: Path = FILLS, positions_path: Path = POSITIONS,
                     metrics=dict(n=0, account_dd=0.0, loss_streak=0))
 
     fills = _read_jsonl(Path(fills_path))
-    lots = closed_lots(fills)
+    positions, lots, errors = replay_fills(
+        [r for r in fills if not as_of or str(r["date"]) <= as_of], include_cycle_cash=True)
+    if errors:
+        raise ValueError(errors[0]["detail"])
     rets = [net_pct(lot) for lot in lots]
     m = metrics_from_rets(rets)
 
@@ -198,17 +185,14 @@ def evaluate(*, fills_path: Path = FILLS, positions_path: Path = POSITIONS,
     if daily_dd is not None:
         account_dd, basis = daily_dd, "daily_net_nav"
     else:
-        # 没有实盘日净值：用「已实现净值 + 当前持仓浮盈亏」算自峰值回撤。
-        # 仍缺的只是**历史持仓的逐日浮亏路径**，所以对历史最大回撤依旧偏乐观 ⇒ basis 如实标注。
-        unrealized = open_pnl_pct(Path(positions_path), mkt, as_of)
-        if unrealized is None:
+        # 仅使用截至判定日的流水重建周期，避免最新持仓文件提前扣掉以后的卖出。
+        open_return = open_pnl_pct(Path(positions_path), mkt, as_of,
+                                   ledger_positions=positions if fills else None)
+        if open_return is None:
             account_dd, basis = m["account_dd"], "realized_only"
         else:
             navs = nav_series(rets)
-            if navs:
-                navs[-1] *= 1.0 + unrealized / 100.0
-            else:
-                navs = [1.0 + unrealized / 100.0]
+            navs.append(navs[-1] * (1.0 + open_return / 100.0))
             account_dd, basis = _max_drawdown(navs), "realized_plus_open"
 
     alerts: list[str] = []
@@ -221,7 +205,7 @@ def evaluate(*, fills_path: Path = FILLS, positions_path: Path = POSITIONS,
         alerts.append(f"L0 告警：账户回撤 {account_dd:.2f}% ≥ {V7.KILL_L0_DD:.0f}% ⇒ 人工复核")
     if m["loss_streak"] >= V7.KILL_L2_LOSSES:
         level = level if level != "ok" else "L2"
-        alerts.append(f"L2 复审：已连续亏损 {m['loss_streak']} 笔（阈值 {V7.KILL_L2_LOSSES}）")
+        alerts.append(f"L2 复审：连续 {m['loss_streak']} 个已平周期净收益 ≤ 0（阈值 {V7.KILL_L2_LOSSES}）")
     if m["window_now_dd"] >= V7.KILL_L2_DD:
         level = level if level != "ok" else "L2"
         alerts.append(f"L2 复审：最近 {m['window']} 笔自窗口峰值回撤 {m['window_now_dd']:.2f}% "
@@ -239,10 +223,10 @@ def render(alerts: list[str], metrics: dict) -> list[str]:
     lines = ["## 🛑 Kill-Switch 告警", ""]
     lines += [f"- **{a}**" for a in alerts]
     if metrics.get("basis") == "realized_plus_open":
-        lines.append(f"- 口径：已实现（{metrics.get('closed_lots')} 笔平仓）+ 当前持仓盯市浮盈亏；"
-                     "历史持仓的逐日浮亏路径未还原 ⇒ 对历史极值仍偏乐观")
+        lines.append(f"- 已计 {metrics.get('closed_lots')} 笔完整平仓及未平周期盯市收益。"
+                     "缺少历史持仓期间的逐日估值，历史最大回撤可能被低估")
     elif metrics.get("basis") == "realized_only":
-        lines.append(f"- 口径：**仅已实现**（{metrics.get('closed_lots')} 笔平仓），"
-                     "持仓浮亏**未计入** ⇒ 回撤被低估，不可当作「安全」的证据")
+        lines.append(f"- **仅计 {metrics.get('closed_lots')} 笔完整平仓**。"
+                     "未平周期内的部分卖出与余股均未计入，回撤可能被低估")
     lines.append("- 处置见 `docs/P01_KILL_SWITCH.md` §3（冻结参数 → 核指纹 → 查三条硬指标 → 缩本金观察）")
     return lines

@@ -1,34 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""v7 卖点检查（**盘中实时巡检入口**）：对模拟盘持仓逐一判定是否触发卖点。
+"""盘中卖点预览工具，读取 data/live/v7_positions.json 并写 reports/sell_v7.json。
 
-★ 规则同源：与 `scripts/exit_v7.py`、`research/rebuild/topdown_v9.py` 是同一套 6 条卖点。
-  两者的分工：
-    - `exit_v7.py`  收盘后**权威判定**（判定日可指定、可复现），接进 `quant_v7.py run` 与每日推送
-    - `check_sell_v7.py`  本脚本，**盘中实时巡检**（11:00 / 14:30），用实时价替换当日收盘做提前预警
-  阈值由 config/v7.py 管理，两种入口复用同一套规则；盘中报价只供预警。
-
-卖点（任一命中即卖，与回测逐条对应）：
-  1. 大盘（上证）收盘 < MA7 → **全部清仓**（最高优先级）
-  2. 个股收盘 < 此前 STOCK_EXIT_MA 个交易日的有效平均收盘（盘中用当日成交价预警）
-  3. 个股放量下跌（跌 且 成交额 > EXIT_DUMP_VOL_MULT×前5日均额，现值 1.5）
-  4. 所属板块连续走弱 >= 2 个交易日（连续不在板块 MA7 之上）
-  5. 所属板块放量下跌（板块跌 且 板块成交额 > EXIT_DUMP_VOL_MULT×前5日均额，现值 1.5）
-  6. 所属板块单日收益率（%）< config.EXIT_SEC_DROP_PCT
-  7. （不使用固定止损；若 config 里 EXEC_STOP_LOSS>0 才检查）
-
-T+1：当日新仓可以接受盘中预警；收盘权威判定后最快下一交易日成交。
-
-★ 本脚本存在的理由正是「拖一天有代价」（2026-12-03 实测，`CHANGELOG` 第 96 条）：
-  把回测卖价从「触发日收盘」换成「次日开盘」后逐笔比较，三类卖点的代价差得很远 ——
-    大盘破 MA7（56 笔）    次日跳空 +0.15%   前视代价 ≈ 0（低开率 48%）
-    板块卖点（35 笔）      次日跳空 −0.91%   代价 −0.91%/笔（低开率 63%）
-    个股卖点（27 笔）      次日跳空 −0.24%   代价 −0.62%/笔（单笔主导，剔一字跌停后 −0.24%）
-  ⇒ **盘中巡检的价值集中在规则 2~6（个股/板块类）**：它们触发时个股正在跌，早半天走能少亏。
-  ⇒ 规则 1（大盘破 MA7）不必为抢价格盯盘（拖一天≈无差），但它**全部清仓**的优先级不变。
-  ⚠ 一字跌停/封死时，任何卖点信号都**执行不了**（回测未建模，118 笔里 1 笔）。
-
-输出：reports/sell_v7.json + 终端摘要
+本脚本不在预期调度清单。实时价与当日数据只用于预警，正式收盘结论见 exit_v7.py。
+盘中与收盘规则同源，都调用 engine.v7_exit.decide 并读取 config/v7.py 的开关。已发待卖优先保留。
+P01 评估个股 MA5 破位、放量跌、个股与板块多头失守、峰值回撤和持有限期。
+上证跌破 MA7 仅披露。上证 ≥ MA7 且前一交易日情绪分超过 SENT_HOLD_MAX 时才暂缓常规卖点。
+盘中估值、成交额和行业代理可能与收盘数据不同，t1_locked 标识当日买入。
 """
 from __future__ import annotations
 import json, pickle, sys
@@ -192,7 +170,7 @@ def main() -> int:
               file=sys.stderr)
         return 7
     if not POS_FILE.exists():
-        print("当前无持仓（data/live/v7_positions.json 不存在）")
+        print("持仓台账 data/live/v7_positions.json 不存在，跳过预览，无法据此确认空仓")
         OUT.parent.mkdir(parents=True, exist_ok=True)
         OUT.write_text(json.dumps({"date": None, "sells": []}, ensure_ascii=False, indent=1), encoding="utf-8")
         return 0
@@ -261,12 +239,12 @@ def main() -> int:
     market_bad = bool(np.isfinite(mkt_ma7) and np.isfinite(_idx_px) and _idx_px < mkt_ma7)
     if np.isfinite(mkt_ma7) and np.isfinite(_idx_px):
         print(f"[大盘] 上证 {_idx_px:.2f} vs MA7 {mkt_ma7:.2f} ⇒ "
-              + ("低于均线，待收盘确认" if market_bad else "站上，正常"), file=sys.stderr)
+              + ("低于均线，P01 仅披露" if market_bad else "不低于均线"), file=sys.stderr)
     else:
         print(f"[大盘] ⚠ 不可判定（指数或实时价缺失）⇒ 不清仓、其余卖点照常", file=sys.stderr)
 
 
-    # ★ 2026-12-03 情绪闸门：情绪 > SENT_HOLD_MAX 时**不卖**（强势日不因卖点下车）
+    # 情绪与上证位置共同决定暂缓，已发待卖先于本次判定处理。
     _SENT_SERIES = {}
     try:
         _sp = ROOT / "data" / "sentiment" / "series.pkl"
@@ -308,7 +286,7 @@ def main() -> int:
                   and int(_sent_lag_score) > int(V7.SENT_HOLD_MAX))
     if _hold_lock:
         print(f"[情绪] 滞后分 {_sent_lag_score}（盘中实时 {_sent_now}/{_sent_src}）> {V7.SENT_HOLD_MAX}，"
-              "大盘站上 MA7 时暂缓常规卖点")
+              "上证 ≥ MA7 时暂缓常规卖点")
     sells = []
     from scripts.exit_v7 import load_previous_exit
     previous = load_previous_exit(_judge_day) or {}

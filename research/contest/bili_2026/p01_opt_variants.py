@@ -1,4 +1,8 @@
 # -*- coding: utf-8 -*-
+"""历史试验脚本。导入即启动多个回测并写 artifacts/p01_opt/，不用于生产选股。
+Windows 路径分隔符可能令输出路径替换失效，候选未逐一核验。
+固定截止 20261210，缓存与参数会变化，不能仅凭旧文件存在断言本轮运行成功。
+"""
 import sys,subprocess,json,time
 from pathlib import Path
 sys.path.insert(0,r"E:/quant-dragon")

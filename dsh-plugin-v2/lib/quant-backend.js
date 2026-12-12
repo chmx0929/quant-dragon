@@ -1,16 +1,7 @@
 /**
- * 龙头量化 · 每日选股 — DSH host half.
- *
- * 只读地把 quant-dragon 的本地产物（data/ 与 reports/ 下的 JSON）整理成
- * 一个 /api/quantdragon/* 接口，供同源浏览器面板渲染。它**不联网、不下单、
- * 不改任何文件**；所有数据都来自本机仓库。
- *
- * 路由（只监听回环，由 DSH webServer 承载）：
- *   GET /api/quantdragon/health    -> { ok, root, version, now }
- *   GET /api/quantdragon/summary   -> 面板所需的全部数据（可选 ?date=YYYYMMDD）
- *   GET /api/quantdragon/playbook  -> 当天计划书 HTML（?date=YYYYMMDD）
- *
- * 静态安装：见 package.json 的 dsh.bundle.patch 与 scripts/install.mjs。
+ * QuantBox 的 /api/quantdragon 路由。旧版概览读取本地产物，Lab 接口启动
+ * 独立 Python 进程，可能联网补数据、更新共享缓存并写实验报告。P01 收盘任务
+ * 不经过本模块。/api/quantbox/screener 及面板快照路由见 lib/index.js。
  */
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -30,7 +21,7 @@ const DEFAULT_ROOT = "E:/quant-dragon";
 /** 运行日志只回最近 N 条。 */
 const MAX_RUNS = 15;
 
-/** 策略快照（scripts/export_strategy.py 生成，供「策略」Tab 与 quant_dragon_daily 使用）。 */
+/** 旧版概览快照来自 scripts/export_strategy.py，与 quantbox_schemes.json 分开。 */
 const STRATEGY_REL = "data/strategy/current.json";
 
 const P = {
@@ -61,7 +52,7 @@ function version() {
 
 const V7_PY = process.env.QUANT_DRAGON_PY || "E:/anaconda3/python.exe";
 
-/** 最新的行情缓存（marketx_20220104_YYYYMMDD.pkl）→ { rel, end }；回测默认跑最新一天。 */
+/** 实验回测只找日期快照，不读 marketx_live.pkl。缺少快照时沿用下方历史路径。 */
 function latestMarketx() {
   const base = resolve(String(process.env.QUANT_DRAGON_ROOT || DEFAULT_ROOT));
   const dir = join(base, "data", "backtest", "cache");
@@ -75,8 +66,9 @@ function latestMarketx() {
   return { rel: "data/backtest/cache/marketx_20220104_20261203.pkl", end: "20261203" };
 }
 function labScreenArgs(b, funnelOut) {
-  const a = [];
-  if (b.ma_period) a.push("--ma-period", String(b.ma_period));
+  // 固定实验输出，忽略请求中的路径。选股漏斗另用临时文件。
+  const a = ["--out", "reports/_lab_pick.json"];
+  if (b.ma_period) a.push("--entry-ma", String(b.ma_period));
   if (b.pct_min !== undefined) a.push("--pct-b", String(b.pct_min));
   if (b.pct_max !== undefined) a.push("--pct-max", String(b.pct_max));
   if (b.vol_ratio_min !== undefined) a.push("--vol-b", String(b.vol_ratio_min));
@@ -84,26 +76,26 @@ function labScreenArgs(b, funnelOut) {
   if (b.amt_min_wan !== undefined) a.push("--min-amt", String(Number(b.amt_min_wan) * 1e4));
   if (b.sector_gate_pct !== undefined) a.push("--min-sec-ret5", String(b.sector_gate_pct));
   if (b.max_pick !== undefined) a.push("--max-pos", String(b.max_pick));
-  // 与回测同一组方向开关：ETF 多头排列 / 概念多头（pick_v7 支持同名 flag）。
+  // 实验选股的行业和概念开关。
   if (b.align !== undefined) a.push("--align-mode", b.align ? "1" : "0");
   if (b.concept !== undefined) a.push("--concept-mode", b.concept ? "1" : "0");
-  // 与当前主系统 v7 对齐：排序 insec / 板块排序 / 尾盘过滤 / 二次上车 / MA28 前提
+  // 表单参数可覆盖实验副本的默认值，不自动跟随生产配置。
   if (b.rank !== undefined && b.rank !== "") a.push("--rank", String(b.rank));
   if (b.sector_rank !== undefined && b.sector_rank !== "") a.push("--sector-rank", String(b.sector_rank));
   if (b.tail30_max !== undefined && b.tail30_max !== "") a.push("--tail30-max", String(Number(b.tail30_max)));
   if (b.second_entry_days !== undefined) a.push("--second-entry-days", String(Number(b.second_entry_days) || 0));
   if (b.entry_ma28 !== undefined) a.push("--entry-ma28", b.entry_ma28 ? "1" : "0");
   if (b.top_sector !== undefined) a.push("--top-sector", String(Number(b.top_sector) || 0));
-  // 市场范围：板块开关 / ST / 次新股（config/v7.py 的 BOARD_PREFIXES 单一源）。
+  // 板块前缀来自共享配置，ST 与上市天数为独立开关。
   if (b.exclude_st !== undefined) a.push("--exclude-st", b.exclude_st ? "1" : "0");
   if (b.exclude_kcb !== undefined) a.push("--exclude-kcb", b.exclude_kcb ? "1" : "0");
   if (b.exclude_cyb !== undefined) a.push("--exclude-cyb", b.exclude_cyb ? "1" : "0");
   if (b.exclude_bj !== undefined) a.push("--exclude-bj", b.exclude_bj ? "1" : "0");
   if (b.min_list_days) a.push("--min-list-days", String(b.min_list_days));
   if (b.market_amt_min_yi) a.push("--market-amt-min-yi", String(b.market_amt_min_yi));
-  // 大盘闸门均线周期：0 = 不看大盘（pick_v7 默认 0 是为了不影响生产链路，面板显式传值）。
+  // 0 关闭指数均线门，不影响其他市场条件。
   if (b.market_ma !== undefined) a.push("--market-ma", String(Number(b.market_ma) || 0));
-  // 个股层：换手率区间 + 最小赔率（赔率口径与回测 --min-rr 一致）
+  // 换手率与赔率。新高时选股用平均高低价差，实验回测用 ATR。
   if (b.turn_min !== undefined && b.turn_min !== "") a.push("--turn-min", String(Number(b.turn_min)));
   if (b.turn_max !== undefined && b.turn_max !== "") a.push("--turn-max", String(Number(b.turn_max)));
   if (b.min_rr !== undefined && b.min_rr !== "" && Number(b.min_rr) > 0) a.push("--min-rr", String(Number(b.min_rr)));
@@ -133,7 +125,7 @@ function labBacktestArgs(b) {
     "--second-entry-days", String(Number(b.second_entry_days) || 0),
     "--cost", "0", "--max-pos", String(b.max_pick || 1),
     "--max-mv", String(b.mkt_max_yi || 800),
-    // 实验面板用「万元」，topdown_v9 的 --min-amt 用「元」。
+    // 实验面板用「万元」，backtest_lab.py 的 --min-amt 用「元」。
     // 直接透传 5000 等于把 5000 万的门槛变成 5000 元，等于没筛（2026-12-02 修）。
     "--min-amt", String(Number(b.amt_min_wan || 5000) * 1e4),
     "--min-sec-ret5", String(b.sector_gate_pct === undefined ? 1 : b.sector_gate_pct),
@@ -1084,7 +1076,7 @@ function makeRoutes(root, ctx) {
             //   流已消费完，'end' 不会再触发，策略页点「选股」就卡死（2026-12-02 修）。
             const body = raw;
             const isBT = pathname === P.labBacktest;
-            // ★ 实验副本（插件内，2026-12-02）：不改本地选股/回测引擎，实验参数只在副本里生效。
+            // 实验参数仅传入插件副本，行情与部分数据缓存仍与主项目共享。
             const script = isBT ? "dsh-plugin-v2/lib/lab/backtest_lab.py" : "dsh-plugin-v2/lib/lab/pick_lab.py";
             const funnelPath = isBT ? null : join(tmpdir(), "quantbox-funnel-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".json");
             const args = (isBT ? labBacktestArgs(body) : labScreenArgs(body, funnelPath)).concat(extraLabArgs(body, isBT));
@@ -1098,7 +1090,7 @@ function makeRoutes(root, ctx) {
                 sendJson(res, { ok: true, n: j.n, cum: j.cum, mdd: j.mdd, win: j.win, by_year: j.by_year, last_date: j.last_date }, 200);
               } else {
                 sendJson(res, { ok: true, date: j.date, market: j.market, n: j.n_candidates,
-                  // 大盘量能闸门（可能为空对象/缺省）+ 逐层漏斗（大盘闸门拦下时为 null，前端用 market_gate 画一层）
+                  // 大盘闸门未过时，漏斗仍可含已评估的阶段。读取失败才返回 null。
                   market_gate: j.market_gate || null,
                   market_gates: Array.isArray(j.market_gates) ? j.market_gates : (j.market_gate ? [j.market_gate] : []),
                   market_pass: j.market_pass === undefined ? null : !!j.market_pass,

@@ -1,17 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""14:45 盘中卖点扫描（个股/板块规则），作为收盘确认之前的预警。
+"""14:45 盘中预警研究工具，未列入 P01 当前任务清单。
 
-★ 2026-12-06：该定时任务已删除（回测不提升：994.6 vs 1047.8，−53pp），脚本保留为研究工具。
-
-规则边界（2026-12-06 用户要求 + 回测证据）：
-  · 只判个股 2/3 与板块 4/5/6；**大盘破 MA7 规则不在此执行**（维持收盘判定 → 次日开盘）；
-  · 回测（107 笔基准）显示把个股/板块卖点提前到 14:45 累计约 −53pp（994.6 vs 1047.8），
-    拖一天并不更亏（大盘 mean −0.06%、个股 −0.006%、板块 mean +0.29%）⇒ 本脚本定位为
-    「盘中风险预警」，20:00 exit_v7 按收盘数据确认正式卖点。
-
-数据：实时价/量（腾讯） + 前复权日线缓存（个股 STOCK_EXIT_MA / 板块及指数 MA7 / 5 日均额） + 行业 ETF 日线（板块规则）。
-输出：reports/sell_v7_1445.json；写飞书「盘中卖点」页签 + 运行日志；有触发时推送飞书。
+以实时报价、成交额进度和已缓存日线估算可用的盘中条件，调用 v7_exit.decide。
+未重建完整持仓轨迹与收盘趋势信息，不能据此覆盖收盘卖点。上证 MA7 用于判断情绪暂缓。
+默认写 reports/sell_v7_1445.json。有触发时通过已配置渠道推送，--no-push 可关闭推送。
 """
 from __future__ import annotations
 import argparse, json, pickle, sys
@@ -44,7 +37,7 @@ def main() -> int:
     today = a.date or now.strftime("%Y%m%d")
     frac = 0.9375  # 14:45：已交易 225/240 分钟（线性近似）
     res = {"date": today, "time": now.strftime("%H:%M:%S"), "positions": [], "sells": [],
-           "excluded_rule": "大盘破MA7（维持收盘判定→次日开盘）", "note": ""}
+           "excluded_rule": "上证跌破 MA7 只披露，不触发卖出", "note": ""}
     if not Path(a.positions).exists():
         res["note"] = "无持仓台账"
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)

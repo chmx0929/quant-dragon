@@ -1,56 +1,36 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-v7 选股核心（自上而下：大盘 → 行业/概念 → 个股）。通常由 `quant_v7.py run` 调用。
+"""P01 收盘候选生成器。主流程 scripts/quant_v7.py run 在此基础上核对持仓与账户风控。
 
-规则：市场涨停家数门 → 行业 ETF + 概念多头排列 → 个股放量突破
-排序：**唯一实现 `engine/v7_rank.py::rank_key()`**（与回测内核共用同一把尺子）。
-      默认 `RANK=insec`：板块强度（口径由 `--sector-rank` 定：ret5/ret1/trend）第一键，
-      同板块内按当日涨幅最弱优先，再按自板块低点涨幅。
-      ⚠ 2026-12-05 前这里与回测方向相反（实盘取最强、回测取最弱），已按「实盘向回测对齐」修正。
+默认按信号日选择沪深主板非 ST、非退市证券，核对上市交易日数、市值与成交额。
+使用按日期取到的细行业、已观测行业 ETF 与概念成员，缺 ETF 代理时按行业成员等权。
+板块收盘 > MA7 且 MA10/30/60 不构成严格空头。牛市另需行业 MA7>MA28>MA56，
+并至少属于一个多头概念。板块和个股此前 20 日上涨日成交额小于下跌日成交额时剔除，
+相等时放行，缺少可比值时本项不拦截。个股自板块低点日起涨幅须非负。
 
-大盘：开仓要求信号日全市场涨停家数达到 config.MIN_LIMIT_UP。正式配置仅在卖出侧使用上证 MA7，
-      跌破后由 `scripts/exit_v7.py` 判定清仓。
-板块：行业 ETF 优先（无 ETF 退等权近似）；需站上自身 MA7、近 20 日上涨量 > 下跌量，
-      信号日之前五个交易日的行业累计涨幅达到 MIN_SEC_RET5。
-个股：默认限定交易所主板 A 股，按信号日上市资格、历史名称排除 ST/退；
-      上市不足 MIN_LIST_DAYS=60 个交易日（约3个月）、ST、科创/创业/北交在**股票池层合并为 S0 一行**剔除；
-      当日成交额至少 MIN_AMT 元，总市值不超过 MAX_MV_YI 亿元。
-      近 20 日上涨日量能 > 下跌日量能；自板块近 250 交易日低点涨幅 **>= 0**（与回测同规则，
-      2026-12-01 审计后由运营壳下沉到本层，删掉它 1 仓口径 +807.4% → +376.0%；
-      当前基准下该条件为硬性前提（见 docs/V7_STRATEGY.md）。
-买点：**只做 B（放量突破）**——今日收盘上穿 MA7、涨幅 > PCT_B%、成交额 > VOL_B×前 5 日均成交额、
-      收盘 > MA28。A（缩量贴线）已实证稀释收益，不再提供。
-执行：每个候选输出未复权 `signal_close` 与 `abort_open_above`（信号日收盘 × (1+ABORT_OPEN_GAP_PCT/100)，向上取整到分）。
-      次日发生除权除息时，竞价复核按交易所当日参考价重算放弃线。
-      次日**开盘价 ≥ abort_open_above 即放弃**——对应回测中「次日开盘 ≥ 信号日收盘×(1+9.5%)」跳过该笔，
-      此前这条规则只写在推送文案里、无代码判定。
-      ★ 2026-12-05（D1）：09:25 竞价确认（`config.AUCTION_MAX_GAIN_PCT`）现已三处同源：
-      产物字段 `auction_max_gain` 供推送/看板展示，`scripts/auction_check.py` 执行判定，
-      回测内核 `--auction-max-gain` 做同一件事（此前回测完全没有这条规则）。
-次要开关（真实生效，勿当装饰）：`--sector-rank` 排序强度口径｜`--top-sector` 只做最强 N 个行业
-      （实测全负）｜`--max-per-sec` 同板块候选上限（多仓/换池才改变结果）｜
-      `--market-buf` / `--market-ma28` 大盘闸门的缓冲与多头排列加严。
-卖点：**不在本脚本内**。6 条卖点见 `scripts/exit_v7.py`（阈值读 config/v7.py 的 EXIT_*）。
-漏斗：`--funnel-out <path>`（诊断开关，**默认关闭**）在真实判定的每个 `continue` 处记一笔，
-      产出逐层「进入 / 通过 / 剔除 / 通过率」。**只记账、不改判定**（带/不带输出 JSON 逐字节相同）。
-      末尾自校验「各层剔除之和 + 存活数 == 全库」，不符退出码 6 拒绝出图；
-      大盘闸门拦下时记 `mode=gate_blocked`（逐票未执行、给出 `unevaluated`），不伪造完整链路。
-输出：data/live/v7/pick_<as_of>_<HHMM>.json（由 quant_v7 落盘）；本脚本直接跑则出到 reports/pick_v7.json。
-      漏斗由 `quant_v7 run` 固定写到 `reports/v7_funnel_<as_of>.json`（**每天必产出，0 候选也有**）。
-口径：回看窗口 START_TDAYS=262 个交易日，不足 252 天 fail-closed 退出码 4（不出假信号）。
+放量突破 B 要求收盘上穿 MA7、当日涨幅 > 6%、当日成交额 > 前五日均额的 1.1 倍、
+收盘 > MA28、MA5>MA20>MA60。买点均线不含信号日。信号日涨停家数 ≥ 50 且情绪 ≥ 40，
+缺值不开新仓。尾盘用 14:31 至 15:00 共 30 根分钟线的首尾收盘，涨幅 ≤ 0.75%。
+排序看 engine/v7_rank.py。高开放弃价先按信号日原价收盘估算，除权时按当日参考价重算。
+竞价过滤和二次入场在 P01 中关闭。卖点由 scripts/exit_v7.py 判断。
+
+单独运行默认写 reports/pick_v7.json。--funnel-out 可选，主流程按基准日指定输出。
+漏斗 mode=gate_blocked 表示前置指数门未通过，余额见 unevaluated。涨停与情绪门在逐股
+过滤后记录，不能仅用 market_pass 推断可开仓。完整模式要求各层剔除数与存活数合计等于全库。
+退出码 2 表示日期或参数错误，3 为数据就绪问题，4 为行业缺失或回看不足，5 为市值面板缺失，
+6 为漏斗校验失败，7 为不支持的交易模式或研究开关。
 """
 from __future__ import annotations
 import argparse
 import hashlib
 import warnings
 warnings.filterwarnings('ignore', message='Mean of empty slice')  # 忽略 nanmean 空切片告警
-import warnings as _w2, json, pickle, sys
+import json, pickle, sys
 from collections import defaultdict
 from pathlib import Path
 import numpy as np
 
-ROOT = Path(r"E:/quant-dragon")
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 CACHE_DIR = ROOT / "data" / "backtest" / "cache"
 # ★ 2026-12-06 审计（A3）：默认缓存改为 **live 优先**。
@@ -118,7 +98,7 @@ def main() -> int:
     # ★ 2026-12-05（D2）：排序键唯一实现（与回测 topdown_v9 共用，防两侧方向相反）
     from engine.v7_rank import rank_key
     from engine.v7_execution import PriceScale, high_open_cutoff
-    from engine.v7_universe import eligible, load_master, stock_name
+    from engine.v7_universe import eligible, entry_blocks, load_master, stock_name
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default=None)
@@ -158,7 +138,7 @@ def main() -> int:
     ap.add_argument("--max-per-sec", type=int, default=V7.MAX_PER_SEC,
                     help="同一板块最多保留 N 只候选（0=不限）；多仓/换池场景才会改变结果")
     ap.add_argument("--align-mode", type=int, default=V7.ALIGN_MODE,
-                    help="=1：牛市要求行业 ETF 多头排列、熊市只做红利类")
+                    help="=1 时按 run_mode 约束行业。正式 bull 仅在牛市要求板块多头，bear 实验另有限制")
     ap.add_argument("--run-mode", default="bull", choices=("bull", "bear"))
     ap.add_argument("--concept-mode", type=int, default=V7.CONCEPT_MODE)
     ap.add_argument("--rank", default=V7.RANK, choices=("sector", "gain", "conc", "insec"),
@@ -235,7 +215,7 @@ def main() -> int:
     try:
         from scripts.backtest_ab_tx import _pro
         _p = _pro()
-        from datetime import datetime as _dt, timedelta as _td
+        from datetime import datetime as _dt
         _today = _dt.now().strftime("%Y%m%d")
         _cal = _p.trade_cal(exchange="SSE", start_date=_today[:6] + "01", end_date=_today)
         _opens = sorted(str(r["cal_date"]) for _, r in _cal.iterrows() if int(r["is_open"]) == 1)
@@ -248,6 +228,9 @@ def main() -> int:
     except Exception as _e:  # noqa: BLE001
         print(f"[数据] 新鲜度检查不可用（{type(_e).__name__}），跳过", file=sys.stderr)
     ind, industry_membership = industry_for_signal(a.end, a.industry_source, static_file=IND)
+    if not ind:
+        print(f"[行业] {a.end} 缺少有效行业快照，停止选股：{industry_membership}", file=sys.stderr)
+        return 4
     days = [d for d in _all_days if a.start <= d]
     # ★ 样本池用**全区间**出现过的代码（与回测 universe 一致）；
     # 旧实现只取窗口内代码，板块成员表与回测不同 ⇒ 等权板块序列/行业强度随之漂移。
@@ -363,11 +346,10 @@ def main() -> int:
     _first_ok = np.argmax(_valid, axis=0)
     master = load_master(a.end)
     names = {code: stock_name(master, code, a.end) for code in codes}
-    # 概念层：同花顺概念指数（60 个）+ 成员表
+    # 概念层：同花顺概念指数与信号日可见的成员表
     ths_day = pickle.loads((ROOT / "data" / "ths" / "concept_daily.pkl").read_bytes())
     ths_mem, concept_membership = concept_members_for_signal(a.end, a.industry_source, ths_day)
     member_day = concept_membership["effective"]
-    # 概念池：只保留成员数 >= 50 的大概念（回测验证最优：ge50 +138.5%）
     # 概念池：只保留成员数达到 config 阈值的概念（回测 `--concept-pool ge50` 同口径）。
     # ★ 2026-12-06（P0-4）：原先这里写死 50，而 config 有 `CONCEPT_POOL_MIN_MEMBERS`
     #   ⇒ 改 config 只影响拉数、不影响过滤，是「参数空转」的又一个实例。
@@ -404,7 +386,7 @@ def main() -> int:
             continue
         for c in cs:
             code_concepts.setdefault(c, []).append(nm)
-    # 板块：优先用细分行业 ETF（成交额最大的那只），无 ETF 的行业退回等权
+    # 板块按信号日可见的行业 ETF 映射取代理，缺失时回退等权。
     from datahub.fund_prices import load_industry_etfs
     etf, industry_etf_meta = load_industry_etfs(ROOT / "data/etf/industry_etf.pkl")
     if a.industry_source == "dated":
@@ -485,7 +467,7 @@ def main() -> int:
                 ma56e[i] = seg.mean()
         sec_bull[s] = np.isfinite(ma) & np.isfinite(ma28e) & np.isfinite(ma56e) & (ma > ma28e) & (ma28e > ma56e)
         sec_bear[s] = np.isfinite(ma) & np.isfinite(ma28e) & np.isfinite(ma56e) & (ma < ma28e) & (ma28e < ma56e)
-        # P01：板块 MA10/30/60 非严格空头（买点用，窗口不含信号日）
+        # P01：板块 MA10/30/60 均有效且排除严格空头（买点用，窗口不含信号日）
         _m10 = np.full(n_d, np.nan); _m30 = np.full(n_d, np.nan); _m60 = np.full(n_d, np.nan)
         for _i in range(10, n_d):
             _seg = cl[_i-10:_i]
@@ -683,7 +665,7 @@ def main() -> int:
     sectors = {s: cs for s, cs in sectors.items() if cs}
 
     for s, cs in sectors.items():
-        # 大盘闸门（MA / 成交额）不过 ⇒ 当日直接空仓（不逐票判断）。
+        # 可选指数门不通过则跳过逐票筛选，不处理已有持仓。
         if not _mkt_pass:
             break
         # ★ 拆开只为分层：「行业成员<5」的板块压根没进 sec_above，
@@ -704,7 +686,7 @@ def main() -> int:
             if not np.isfinite(_r5) or _r5 * 100 < a.min_sec_ret5:
                 _fs("S6", cs)
                 continue
-        # align_mode=1：牛市要求行业 ETF 多头排列；熊市只做红利类（与回测 run_mode 对齐）
+        # 正式 run_mode=bull 只在牛市加严行业排列。下方红利限制仅适用 bear 实验。
         if a.align_mode:
             if a.run_mode == "bull" and mkt_bull[i]:
                 if s not in sec_bull or not bool(sec_bull[s][i]):
@@ -733,7 +715,7 @@ def main() -> int:
                 #   ⇒ 复牌股/次新股会用「1 个收盘价」当 MA7 通过本层（见 config.MIN_MA_VALID）
                 _fn("S9", c)
                 continue
-            if A[i, j] < a.min_amt:
+            if not np.isfinite(A[i, j]) or A[i, j] < a.min_amt:
                 _fn("S15", c)
                 continue
             # ★ 市值上限（亿元）：与回测 800 亿口径一致。面板缺该股 ⇒ 跳过（fail-closed）
@@ -758,8 +740,8 @@ def main() -> int:
             _mav = ma7 if a.entry_ma == 7 else _maN(a.entry_ma)
             above = C[i, j] > _mav[i, j]
             cross = above and np.isfinite(_mav[i-1, j]) and C[i-1, j] <= _mav[i-1, j]
-            # ★ 2026-12-03（用户定 A 方案）：新增第二类买点「突破后回踩再上车」
-            #   过去 SECOND_ENTRY_DAYS(10) 日内出现过「上穿MA7 + 涨幅>PCT_B」，
+            # 二次入场仅为研究对照，P01 的 SECOND_ENTRY_DAYS=0。
+            #   该开关开启时，过去指定天数内出现过「上穿MA7 + 涨幅>PCT_B」，
             #   今日：收盘>MA7 且>MA28、最低价触及 MA7*1.01、成交额>VOL_B×前5日均成交额、涨幅 0~PCT_B。
             #   与回测 research/rebuild/topdown_v9.py 的 --second-entry-days 同规则。
             _second = False
@@ -779,7 +761,7 @@ def main() -> int:
             if not cross and not _second:
                 _fn("S18", c)
                 continue
-            if not _second and P[i, j] <= a.pct_b:
+            if not np.isfinite(P[i, j]) or (not _second and P[i, j] <= a.pct_b):
                 _fn("S19", c)
                 continue
             vma = vma5[i, j]
@@ -830,17 +812,7 @@ def main() -> int:
                 _fn("S24", c)
                 continue
             gain = C[i, j]/C[lo, j] - 1 if np.isfinite(C[lo, j]) and C[lo, j] > 0 else -9
-            # ★ 与回测 `topdown_v9.py` 同规则：自板块低点涨幅必须 >= 0（2026-12-01 审计后下沉到策略层）
-            #   此前这条过滤**只写在运营壳** `quant_v7.py::_pickable()` 里，策略层没有 ⇒
-            #   直接跑 pick_v7（paper_record / 人工复核 / 换壳 / 第三方消费者）会带出 gain<0 的票。
-            #   方向必须看准（这条注释一度被人读反）：
-            #     **保留**本过滤（= 现行线上 / 回测口径） = **108 笔 / +770.52% / 回撤 42.69%**
-            #     **删掉**本过滤（= 反向对照实验）        = **111 笔 / +298.14% / 回撤 47.22%**
-            #     （旧股票池口径：保留 110 笔 / +807.4% / 50.0% ｜ 删掉 113 笔 / +376.0% / 53.5%）
-            #   ⇒ 是「删掉才腰斩」，不是「加上才下降」：多出的票改变了 2022 的持仓路径，
-            #     收益 −472pp（旧池 −431pp）、回撤还更高。所以它是收益来源的一部分，禁止为了「多出信号」删掉。
-            #   独立信号口径（`--max-pos 50` 去路径依赖）：保留 +2.085%/笔（253 笔）｜
-            #     删掉 +1.319%/笔（279 笔）⇒ 被它剔掉的 19 笔均值 **−9.16%**（典型亏损票）。
+            # 参考点是板块低点所在日的个股收盘。要求涨幅非负，参考价缺失也会剔除。
             if gain < 0:
                 _fn("S25", c)
                 continue
@@ -882,24 +854,8 @@ def main() -> int:
                                              if (np.isfinite(TR[i, j]) and np.isfinite(TR20[i, j])
                                                  and TR20[i, j] > 0) else None)})
     # ★ 2026-12-03 情绪闸门：情绪 < SENT_BUY_MIN 不开新仓（PIT，用序列里 d 当天分值）
-    _SENT_SERIES = {}
-    try:
-        _sp = ROOT / "data" / "sentiment" / "series.pkl"
-        if _sp.exists():
-            _SENT_SERIES = pickle.loads(_sp.read_bytes())
-    except Exception:
-        _SENT_SERIES = {}
-    # ★ 2026-12-04 修：原来写 str(d)，d 是循环残留变量（可能不是信号日）→ 必须用 target
-    _sent = _SENT_SERIES.get(str(target))
-    if _sent is None:
-        # ★ 2026-12-04：当日分还没生成（盘中快照/当日 20:00 前）→ 用盘中实时分兜底，
-        #   否则盘中快照选股会绕过情绪闸门（sentiment_intraday.json 由 30 分钟扫描写）
-        try:
-            _ij = json.loads((ROOT / "reports" / "sentiment_intraday.json").read_text(encoding="utf-8"))
-            if str(_ij.get("date")) == str(target):
-                _sent = int(_ij.get("score"))
-        except Exception as _e:  # noqa: BLE001
-            print(f"[warn] 盘中情绪兜底读取失败：{_e}", file=sys.stderr)
+    from engine.v7_universe import daily_scores
+    _sent = daily_scores(ROOT / "data/sentiment/series.pkl").get(target)
     _sent_blocked = False
     # ★ 2026-12-09：情绪闸门延后到涨停家数门/尾盘过滤之后执行（见下方）。
     #   原来在这里直接清空 cands，导致低情绪日漏斗看不到 S26 等后续约束；
@@ -911,37 +867,27 @@ def main() -> int:
     _lu_count = None
     try:
         _ll = pickle.loads((ROOT / "data" / "limit" / "limit_list.pkl").read_bytes())
-        # ★★ 2026-12-06 审计（A1）修：`len(_ll.get(d) or [])` 在**当日无记录**时返回 0，
-        #   而不是 None ⇒ 下面 `_lu_missing` 恒为 False，「缺日放行」这条声明**从未生效**。
-        #   后果：涨停池还没更新（Tushare 延迟、抓取失败、当日停牌）时，实盘会把它当
-        #   「0 家涨停」→ **静默拦掉全部买入**；而回测 `ladder_day.get(d)` 为 None 时是放行
-        #   ⇒ 同一天实盘空仓、回测有仓，正是本项目最忌讳的「两侧反向的静默降级」。
-        #   现在显式区分「无记录（None）」与「有记录但为 0 家」，与内核 fail-open 对齐。
+        # 区分无记录与有记录但 0 家，均不满足启用的下限。
         _lu_rows = _ll.get(str(target))
         _lu_count = (len({r["ts_code"] for r in _lu_rows if r.get("ts_code")})
                      if _lu_rows is not None else None)
     except Exception as _e:  # noqa: BLE001
         print(f"[warn] 涨停池读取失败：{_e}", file=sys.stderr)
     _lu_min = int(getattr(a, "min_limit_up", 0) or 0)
-    # P1-1（2026-12-06 审计）：缺当日记录（Tushare 延迟/停牌日）⇒ **放行**并与回测一致；
-    #   只有「有记录且家数不足」才拦。
     _lu_missing = _lu_count is None
-    if _lu_missing and _lu_min > 0:
-        print(f"[涨停家数门] ⚠ {target} 无涨停池记录 ⇒ 本门**放行**（与回测 fail-open 一致；"
-              f"若当日确有记录请先补 data/limit/limit_list.pkl）", file=sys.stderr)
-    if _lu_min > 0 and (not _lu_missing) and _lu_count < _lu_min:
+    _sent_failed, _lu_blocked = entry_blocks(
+        _sent, _lu_count, sent_min=V7.SENT_BUY_MIN, min_limit_up=_lu_min)
+    if _lu_blocked:
         if cands:
             for _c in cands:
                 _fn("S30", _c["code"])
         cands = []
-        _lu_blocked = True
-        print(f"[涨停家数门] 涨停 {_lu_count} < {_lu_min} => 今日不开新仓", file=sys.stderr)
+        print(f"[涨停家数门] 涨停 {_lu_count} 未确认达到 {_lu_min} => 今日不开新仓", file=sys.stderr)
 
-    # ★ 2026-12-03：尾盘30分钟过滤（信号日 14:30→15:00 涨幅 > TAIL30_MAX 则不买）
-    #   依据：90 笔分钟检验 corr=-0.213；剔除 >0.5% 后 74 笔/+934.5%（基准 +718.9%），
-    #   剔最赚 1/2/3 笔后优势仍 +149/+111/+86pp ⇒ 非尾部驱动。
+    # P01 比较 14:31 和 15:00 的分钟收盘价，涨幅超过配置上限或缺有效分钟即剔除。
+    tail_missing = []
     if cands and getattr(a, "tail30_max", None) not in (None, -1):
-        _tc_path = ROOT / "data" / "minute" / "tail30_cache.pkl"
+        from scripts.rebuild_tail30_cache import CACHE_PATH as _tc_path
         _tc = pickle.loads(_tc_path.read_bytes()) if _tc_path.exists() else {}
         _kept = []
         for _c in cands:
@@ -955,7 +901,7 @@ def main() -> int:
                 except (OSError, ValueError, KeyError):
                     _v = None
             if _v is None and getattr(a, "tail30_online", 1):
-                # 2026-12-03：缓存缺失时现场抓（信号日 14:30→15:00），抓到即写缓存
+                # 2026-12-03：缓存缺失时现场抓（信号日 14:31→15:00），抓到即写缓存
                 try:
                     from scripts.fetch_tail30 import fetch_one as _f30
                     _v = _f30(target, _c["code"])
@@ -968,9 +914,8 @@ def main() -> int:
                     except OSError as exc:
                         print(f"[尾盘] 缓存写入失败，采用本次已取得的行情：{exc}", file=sys.stderr)
             if _v is None or not np.isfinite(_v):
-                # ★ 2026-12-09 修复：尾盘30分钟是 P01 的买点输入，不能「缺数据就放行」。
-                #   原实现 fail-open 会让候选在分钟/VIP 不可用时**静默通过**过滤器，
-                #   与回测「有 tail30 值才过滤」的语义不一致；现改为 fail-closed：剔除并记录。
+                # 回测与选股一致，无法确认尾盘数据则不纳入排序。
+                tail_missing.append(_c["code"])
                 print(f"[尾盘] {target} {_c['code']} 无分钟数据 ⇒ 剔除（fail-closed）", file=sys.stderr)
                 if FN is not None:
                     _fn("S26", _c["code"])
@@ -985,13 +930,13 @@ def main() -> int:
 
     # ★ 2026-12-09：情绪闸门后置（原在涨停家数门之前）。低情绪日仍清空候选，
     #   但先让 S30/S26 等市场/尾盘约束跑完，漏斗不再把后续约束藏掉。
-    if _sent is not None and _sent < int(getattr(V7, "SENT_BUY_MIN", 0)):
+    if _sent_failed:
         if cands:
             for _c in cands:
                 _fn("S27", _c["code"])
         cands = []
         _sent_blocked = True
-        print(f"[情绪闸门] 温度分 {_sent} < {V7.SENT_BUY_MIN} ⇒ 今日不开新仓", file=sys.stderr)
+        print(f"[情绪闸门] 温度分 {_sent} 未确认达到 {V7.SENT_BUY_MIN} ⇒ 今日不开新仓", file=sys.stderr)
 
     # 排序：只做最强。板块强度第一键（口径随 --sector-rank），同强度按 rank 决定的次键。
     # ★ 2026-12-05（D2）：排序键改走 `engine.v7_rank.rank_key()` —— 与回测内核同一实现。
@@ -1035,15 +980,15 @@ def main() -> int:
             "S0":  (f"股票池：上市 ≥ {a.min_list_days} 交易日、非ST、非科创/创业/北交"
                     if a.min_list_days > 0 else "股票池：非ST、非科创/创业/北交"),
             "S3":  "板块站上自身 MA7",
-            "S4":  "板块近20日上涨日量能 > 下跌日",
+            "S4":  "板块前20日上涨日与下跌日成交额之比不低于 1（比值无效不拦截）",
             "S5":  f"板块在最强 {a.top_sector} 名内",
             "S6":  (f"板块近5日涨幅 ≥ {a.min_sec_ret5}%"
                     if a.min_sec_ret5 > -90 else "板块5日强度门槛（关闭）"),
             "S7":  "板块多头排列（牛市校验）",
-            "S31": ("板块 MA10/30/60 非严格空头"
+            "S31": ("板块 MA10/30/60 均有效且排除严格空头"
                     if getattr(V7, "ENTRY_SECTOR_MA_NONBEAR", ()) else "板块 MA 排列（关闭）"),
-            "S8":  "熊市只做红利板块",
-            "S9":  "有 MA7（前 7 日内有有效收盘）",
+            "S8":  "熊市只做红利板块（仅 bear 实验）",
+            "S9":  "买点均线有效且此前窗口收盘齐全",
             "S15": f"成交额 ≥ {a.min_amt/1e8:.2f} 亿",
             "S16": "市值面板有该股",
             "S17": _mv_label,
@@ -1060,14 +1005,14 @@ def main() -> int:
             "S32": ("个股 MA" + "/".join(map(str, getattr(V7, "ENTRY_STOCK_MA_BULL", ()))) + " 严格多头"
                     if getattr(V7, "ENTRY_STOCK_MA_BULL", ()) else "个股 MA 排列（关闭）"),
             "S23": "概念有多头排列（牛市校验）",
-            "S24": "近20日上涨日量能 > 下跌日",
-            "S25": "自板块低点涨幅 ≥ 0",
+            "S24": "个股前20日上涨日成交额合计不低于下跌日（两者均有效时）",
+            "S25": "个股较板块低点日的收盘涨幅 ≥ 0",
             # ★ 2026-12-04 补登记（P0-1/P0-2）。此前 S26/S27 在代码里 `_fn(...)` 了，
             #   但两张表都没登记 ⇒ 自校验 `set(FN) <= set(_LABELS)` 必然失败 → 退码 6。
             #   S26：尾盘过滤剔掉候选时触发（实测 20260525，约 18% 候选日会走到）。
             #   S27：情绪闸门清空候选时触发（实测 20261120，低情绪日占 26.9%）。
             #   ⚠ 新增任何 `_fn("Sxx", ...)` 都必须同步这两张表，selftest 已加断言锁死。
-            "S26": (f"信号日尾盘30分钟涨幅 ≤ {a.tail30_max}%"
+            "S26": (f"14:31 至 15:00 分钟首尾收盘涨幅 ≤ {a.tail30_max}%（缺值淘汰）"
                     if getattr(a, "tail30_max", None) not in (None, -1)
                     else "信号日尾盘30分钟涨幅 ≤ 不限"),
             "S27": f"大盘情绪门：温度分 ≥ {int(getattr(V7, 'SENT_BUY_MIN', 0))}（弱势日不开新仓）",
@@ -1170,12 +1115,12 @@ def main() -> int:
            "abort_open_rounding": "ceil_cent",
            "vol_b": a.vol_b, "min_amt": a.min_amt, "min_sec_ret5": a.min_sec_ret5,
            "tail30_max": a.tail30_max, "exit_sec_drop": V7.EXIT_SEC_DROP_PCT,
+           "tail30_missing": tail_missing,
            "sent_score": _sent, "sent_blocked": bool(_sent_blocked),
            # 2026-12-06 涨停家数门（市场级，与回测同规则）
            "limit_up_count": _lu_count, "limit_up_min": _lu_min,
            "limit_up_blocked": bool(_lu_blocked),
-           # ★ 2026-12-06 审计（A1）：缺记录 ⇒ 本门放行，必须能在产物里看出来，
-           #   否则「今天涨停家数够」与「今天没数据所以放行」外观完全相同。
+           "sent_missing": _sent is None or not np.isfinite(_sent),
            "limit_up_missing": bool(_lu_missing),
            # ★ 2026-12-05（D1）：竞价确认阈值随产物下发，让推送/看板显示的是**同一条规则**
            #   （此前 0.5 只写在 auction_check.py 里，选股产物完全没有这个字段）。
@@ -1213,15 +1158,18 @@ def main() -> int:
                       concept_member_observed=member_day, limit_up_count=_lu_count, sentiment=_sent,
                       market_pass=bool(_mkt_pass), limit_up_blocked=bool(_lu_blocked), sentiment_blocked=bool(_sent_blocked))
         res["_shadow_signals"] = shadow
-    # 面向飞书的摘要
+    # 此处只负责输出候选。账户对账和是否允许开仓由主流程判定。
     print(f"【v7 收盘信号 · 基准日 {target}】市场：{market_state}，多头板块 {res['sectors_bull']} 个")
     if not _mkt_pass:
         _bad = [g for g in _mkt_gates if not g["pass"]]
         print("【大盘闸门】" + "；".join(
-            f"{g['label']} 未达标（实际 {g.get('value')}）" for g in _bad) + " → 当日空仓",
+            f"{g['label']} 未达标（实际 {g.get('value')}）" for g in _bad) + " → 不新增仓位",
             file=sys.stderr)
     if not cands:
-        print("今日无符合条件标的 → 空仓/不新增")
+        if _lu_missing or _sent is None or tail_missing:
+            print("数据未齐，本次未产生可用候选。已有持仓按收盘卖点判断。")
+        else:
+            print("今日没有符合筛选条件的候选，已有持仓按收盘卖点判断。")
     else:
         _by = {}
         for c in cands:
@@ -1233,13 +1181,10 @@ def main() -> int:
                 _etf = c.get("sector_etf") or "（无对应ETF）"
                 _ecode = c.get("sector_etf_code") or ""
                 print(f"{k}. {c.get('name', c['code'])}（{c['code']}）｜信号日涨幅 {c['pct']}%｜成交额 {c['amt_yi']} 亿")
-                print(f"   行业：{c['sector']} → {_etf}（{_ecode}）")
+                suffix = f"（{_ecode}）" if _ecode else ""
+                print(f"   行业：{c['sector']} → {_etf}{suffix}")
                 print(f"   概念：{_cn}")
-        _pos = max(1, a.max_pos)
-        _w = f"{1/_pos:.0%}"
-        _sl_txt = (f"执行端止损 −{V7.EXEC_STOP_LOSS:.0f}%" if V7.EXEC_STOP_LOSS > 0 else "不设固定止损")
-        print(f"执行：次日（下一个交易日）开盘价买入，最多 {_pos} 只、单只 {_w} 仓；"
-              f"个股收盘跌破前 {V7.STOCK_EXIT_MA} 日均线触发卖点；{_sl_txt}")
+        print("以上为收盘候选。次日开盘计划以主流程核对持仓、待卖订单和账户风控后的结果为准。")
     print(json.dumps(res, ensure_ascii=False, indent=1))
     return 0
 

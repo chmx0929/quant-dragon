@@ -34,7 +34,7 @@ CASES = [
 def run(item):
     tag, extra = item
     out = f"reports/_q_{tag}.json"
-    cmd = V.as_command(cache=CACHE, out=out, end="20261204").split()
+    cmd = V.as_command(cache=CACHE, out=out, end="20261204", legacy=True).split()
     i = cmd.index("--out")
     cmd = cmd[:i] + extra + cmd[i:]
     r = subprocess.run(" ".join(cmd), shell=True, capture_output=True, text=True,

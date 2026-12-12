@@ -3533,13 +3533,13 @@ var DEFAULT_FORM = {
   // 上证成交额下限（亿元）；0=不限（大盘量能约束）
   // ② 板块
   sector_gate_pct: "3",
-  // 行业近 5 日涨幅下限 %（当前主系统 MIN_SEC_RET5=3.0）
+  // 行业近 5 日涨幅下限 %（实验表单预设，P01 关闭此项）
   align: true,
   // 牛市要求行业 ETF 多头排列
   concept: true,
   // 个股须属于至少一个概念多头
   rank: "insec",
-  // 排序键：板块强度第一键 + 板块内当日涨幅最强（当前主系统）
+  // 排序键：板块强度第一键 + 板块内当日涨幅最低优先（insec）
   sector_rank: "ret5",
   // 板块强度口径：近 5 日涨幅
   // ③ 个股
@@ -3552,7 +3552,7 @@ var DEFAULT_FORM = {
   amt_min: "5000",
   max_pick: 1,
   tail30_max: "0.5",
-  // 信号日尾盘 30 分钟涨幅上限 %（-1=关闭，主系统 0.5）
+  // 信号日尾盘 30 分钟涨幅上限 %（-1=关闭，0.5 是实验预设）
   second_entry_days: "0",
   // 二次上车窗口（0=关闭，主系统已回退关闭）
   entry_ma28: true,
@@ -3604,7 +3604,7 @@ var LAB_NUMS = [
   { k: "etf_score", label: "ETF评分(0/1)", ph: "0" },
   { k: "market_ma28", label: "加MA28闸门(0/1)", ph: "0" }
 ];
-var PANEL_STAGES = /* @__PURE__ */ new Set(["S6", "S7", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18", "S19", "S20", "S21", "S23"]);
+var PANEL_STAGES = /* @__PURE__ */ new Set(["S6", "S7", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18", "S19", "S20", "S21", "S23", "LAB_TECH", "LAB_TURN", "LAB_RR"]);
 var NUM_ROW = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: "10px 12px" };
 var PICK_OPTS = [1, 2, 3];
 var UNIVERSE_CHIPS = [
@@ -3962,7 +3962,7 @@ function StrategyTab({ onOpen }) {
           ),
           h(
             Field,
-            { key: "tail30", label: "尾盘30分 ≤ %", title: "信号日 14:30→15:00 涨幅超过该值则不买（主系统 0.5；-1=关闭）" },
+            { key: "tail30", label: "尾盘30分 ≤ %", title: "实验室尾盘涨幅上限，设为 -1 关闭。生产 P01 单独取配置。" },
             h("input", { className: "lkb-input", value: form.tail30_max, inputMode: "decimal", placeholder: "0.5", onChange: (ev) => setField("tail30_max", ev.target.value) })
           ),
           h(
@@ -3980,20 +3980,20 @@ function StrategyTab({ onOpen }) {
         h("div", { key: "enums", style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: "10px 12px" } }, [
           h(
             Field,
-            { key: "rank", label: "排序键（主系统）", title: "板块强度第一键 + 板块内当日涨幅最强（insec）；改动只影响选股/回测的排序" },
+            { key: "rank", label: "实验排序键", title: "板块强度第一键 + 板块内当日涨幅最低优先（insec）；改动只影响选股/回测的排序" },
             h(
               "select",
               { className: "lkb-input lkb-scSelect", value: form.rank, onChange: (ev) => setField("rank", ev.target.value) },
-              [["insec", "板块内涨幅最强（主系统）"], ["sector", "行业强度"], ["gain", "自板块低点涨幅"], ["conc", "概念数"]].map(([v, t]) => h("option", { key: v, value: v }, t))
+              [["insec", "板块内涨幅最低优先"], ["sector", "行业强度"], ["gain", "自板块低点涨幅"], ["conc", "概念数"]].map(([v, t]) => h("option", { key: v, value: v }, t))
             )
           ),
           h(
             Field,
-            { key: "srank", label: "板块强度口径", title: "第一排序键用的板块强度：近5日涨幅（主系统）/ 1日 / 趋势" },
+            { key: "srank", label: "板块强度口径", title: "第一排序键用的板块强度：近5日涨幅（ret5）/ 1日 / 趋势" },
             h(
               "select",
               { className: "lkb-input lkb-scSelect", value: form.sector_rank, onChange: (ev) => setField("sector_rank", ev.target.value) },
-              [["ret5", "近5日涨幅（主系统）"], ["ret1", "近1日涨幅"], ["trend", "趋势"]].map(([v, t]) => h("option", { key: v, value: v }, t))
+              [["ret5", "近5日涨幅（ret5）"], ["ret1", "近1日涨幅"], ["trend", "趋势"]].map(([v, t]) => h("option", { key: v, value: v }, t))
             )
           ),
           h(Field, { key: "ma", label: "突破均线" }, h(Seg, { value: form.ma, options: MA_OPTS, onPick: (v) => setField("ma", v), labelOf: (v) => "MA" + v })),
@@ -4050,7 +4050,7 @@ function StrategyTab({ onOpen }) {
         running ? h("span", { key: "run", className: "lkb-status", style: { marginLeft: "auto" } }, [
           h("span", { key: "s", className: "lkb-spinner" }),
           job.kind === "screen" ? "本地行情首跑约 1–2 分钟，算完自动出表" : "全区间回测约 1–3 分钟，可切走再回来"
-        ]) : h("span", { key: "hint", className: "lkb-status", style: { marginLeft: "auto" } }, "选股=收盘后 T+1 参考；回测=当前主系统 v7 全区间，毛收益（COST=0）")
+        ]) : h("span", { key: "hint", className: "lkb-status", style: { marginLeft: "auto" } }, "实验副本按表单筛选，回测展示毛收益。正式 P01 计划以主流程归档为准。")
       ])
     ]),
     // ---- 结果 ----
@@ -4092,7 +4092,7 @@ function StrategyTab({ onOpen }) {
     result !== null && job.kind === "bt" ? h("div", { key: "btres", className: "lkb-resCard" }, [
       h("div", { key: "sum", className: "lkb-resSummary" }, [
         h("span", { key: "l" }, "回测" + (result.last_date ? " · 截至 " + result.last_date : "") + " · " + (result.n ?? 0) + " 笔"),
-        h("span", { key: "r", className: "lkb-status" }, "当前主系统 v7 · 毛收益 · " + summaryText(form, techCount))
+        h("span", { key: "r", className: "lkb-status" }, "实验室回测 · 毛收益 · " + summaryText(form, techCount))
       ]),
       h("div", { key: "kpi", style: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 } }, [
         h(Kpi, { key: "cum", label: "累计收益", value: fmtPct(result.cum), tone: (result.cum || 0) >= 0 ? "#e03131" : "#0f9d6e" }),

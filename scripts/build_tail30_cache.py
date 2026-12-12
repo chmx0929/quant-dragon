@@ -1,14 +1,15 @@
 # -*- coding: utf-8 -*-
 """补齐 tail30 缓存：为所有候选 (信号日, 代码) 抓信号日分钟数据。
 
-输入 artifacts/cands.json（[[date, code], ...]），输出 data/minute/tail30_cache.pkl。
+输入 artifacts/cands.json（[[date, code], ...]），输出 data/minute/tail30_checked.pkl。
 支持断点续跑。
 """
 import json, pickle, sys, time
 from pathlib import Path
-ROOT = Path(r"E:/quant-dragon")
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-CACHE = ROOT / "data" / "minute" / "tail30_cache.pkl"
+from scripts.rebuild_tail30_cache import CACHE_PATH as CACHE, update_cache
+from datahub.minute_io import tail30_return
 
 
 def main() -> int:
@@ -25,6 +26,7 @@ def main() -> int:
         seen.add((d, c))
         uniq.append((d, c))
     print(f"候选 {len(pairs)} 唯一 {len(set(map(tuple, pairs)))} 待抓 {len(uniq)} 已有 {len(cache)}", flush=True)
+    updates = {}
     ok = fail = 0
     for n, (d, c) in enumerate(uniq, 1):
         try:
@@ -35,21 +37,19 @@ def main() -> int:
             fail += 1
             time.sleep(0.2)
             continue
-        if df is None or len(df) < 200:
+        value = tail30_return(df, d)
+        if value is None:
             fail += 1
             continue
-        df = df.sort_values("trade_time")
-        px = df["close"].astype(float).values
-        cache[f"{d}_{c}"] = float((px[-1] / px[-30] - 1) * 100)
+        updates[f"{d}_{c}"] = value
         ok += 1
         if n % 20 == 0:
-            CACHE.parent.mkdir(parents=True, exist_ok=True)
-            CACHE.write_bytes(pickle.dumps(cache))
+            update_cache(CACHE, updates)
+            updates.clear()
             print(f"  {n}/{len(uniq)}", flush=True)
         time.sleep(0.05)
-    CACHE.parent.mkdir(parents=True, exist_ok=True)
-    CACHE.write_bytes(pickle.dumps(cache))
-    print(f"[done] 新增 {ok} 失败 {fail} 缓存 {len(cache)}", flush=True)
+    total = update_cache(CACHE, updates) if ok else len(cache)
+    print(f"[done] 新增 {ok} 失败 {fail} 缓存 {total}", flush=True)
     return 0
 
 

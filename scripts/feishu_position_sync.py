@@ -6,12 +6,12 @@
 卖点状态与「预计卖出日」均取自收盘权威 reports/exit_v7.json；
 更新时间=该状态判定时间（exit_v7.generated_at）。
 ★ 2026-12-09（F1）：加「还需持有 / 预计卖出日」两列。动机是「持有满 3 日」的真实执行日
-  是**买入后第 4 个交易日开盘**，而网格里 hold=2/hold=4 都掉约 90% ⇒ 不能让人自己数日历。
+  通常是买入后第 4 个交易日开盘，信号暂缓或不能成交时会递延。
   两列都来自 exit_v7 的计算结果，本脚本只负责展示，不在本地重算（避免第二套口径）。
 净值块（实盘/回测）由 feishu_nav_sync 写在持仓下方 A/B 列；本脚本保留该块（含重读与本地重建兜底）。
 """
 from __future__ import annotations
-import argparse, json, sys, time, urllib.request
+import argparse, json, sys, time
 from datetime import datetime
 from pathlib import Path
 
@@ -23,7 +23,7 @@ from scripts.feishu_projects import token as project_token  # noqa: E402
 
 TAB = "持仓监控"
 NCOL = 11
-HEAD = ["代码", "名称", "买入日", "买入价", "现价", "涨跌%", "持仓天数", "还需持有",
+HEAD = ["代码", "名称", "买入日", "买入价", "现价", "涨跌%", "持仓交易日", "还需持有",
         "预计卖出日", "卖点状态", "更新时间"]
 
 
@@ -31,15 +31,6 @@ def _d8(v) -> str:
     """20261214 → 2026-12-14；非 8 位原样返回。"""
     s = str(v or "")
     return f"{s[:4]}-{s[4:6]}-{s[6:]}" if len(s) == 8 and s.isdigit() else s
-
-
-def api(method, url, tok, body=None):
-    data = json.dumps(body).encode("utf-8") if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method)
-    req.add_header("Authorization", "Bearer " + tok)
-    req.add_header("Content-Type", "application/json")
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.loads(r.read().decode())
 
 
 def _exit_map() -> tuple[dict, str]:
@@ -69,64 +60,33 @@ def status_of(rec: dict | None) -> str:
     return "持有（未触发）" if not reasons else "持有：" + "、".join(reasons)
 
 
-def _nav_rows_from_local() -> list[list[str]]:
-    """净值块兜底：直接读本地基准/净值产物（与 feishu_nav_sync 同格式）。"""
-    try:
-        base = json.loads((ROOT / "reports" / "v7_base_latest.json").read_text(encoding="utf-8"))
-        nav = json.loads((ROOT / "reports" / "v7_nav.json").read_text(encoding="utf-8"))
-    except Exception:  # noqa: BLE001
-        return []
-    live_ret, n_live = 0.0, 0
-    f = ROOT / "data" / "live" / "trade_log.jsonl"
-    if f.exists():
-        mult = 1.0
-        for line in f.read_text(encoding="utf-8").splitlines():
-            try:
-                r = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if r.get("ret_pct") is None:
-                continue
-            mult *= 1 + float(r["ret_pct"]) / 100.0
-            n_live += 1
-        live_ret = (mult - 1) * 100
-    return [
-        ["—— 净值闭环（实盘 / 回测；与上方持仓无关，A/B 两列）", ""],
-        ["口径", "数值"],
-        ["【净值】实盘已平仓（成交价毛收益）", f"{live_ret:+.2f}%（{n_live} 笔）"],
-        ["【净值】回测基准",
-         f"已平仓净 {base.get('net_cum', 0):+.2f}% / 含期末估值净 {nav.get('net_cum_pct', 0):+.2f}% "
-         f"/ 成本后日回撤 {nav.get('mdd_net_nav_pct', 0):.2f}%"],
-    ]
+def _nav_rows_from_local():
+    from scripts.feishu_nav_sync import nav_rows_from_local
+    return nav_rows_from_local(ROOT)
 
 
 def main() -> int:
+    from scripts import feishu_merged as fm
     ap = argparse.ArgumentParser()
     ap.add_argument("--positions", default=str(ROOT / "data" / "live" / "v7_positions.json"))
     a = ap.parse_args()
-    token, tok = project_token(), tenant_token()
-    base = "https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/" + token
-    meta = api("GET", base + "/sheets/query", tok)
-    tab = next((s for s in (meta.get("data") or {}).get("sheets") or [] if s.get("title") == TAB), None)
-    if tab is None:
-        api("POST", "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/sheets_batch_update",
-            tok, {"requests": [{"addSheet": {"properties": {"title": TAB, "index": 1}}}]})
-        meta = api("GET", base + "/sheets/query", tok)
-        tab = next(s for s in (meta.get("data") or {}).get("sheets") or [] if s.get("title") == TAB)
-    sid = tab["sheet_id"]
-    vals = "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/values"
+    pp = Path(a.positions)
+    if not pp.exists():
+        raise FileNotFoundError(f"缺持仓文件，拒绝把空表同步为已清仓：{pp}")
+    pos = json.loads(pp.read_text(encoding="utf-8"))["positions"]
+    pos = sorted(pos, key=lambda x: str(x.get("entry_date", "")), reverse=True)
+    token, tok = project_token("p01"), tenant_token()
+    sid = fm.ensure_tab(token, tok, TAB, index=1)
 
     def _read_rows():
-        rng = api("GET", vals + "/" + sid + "!A1:M400", tok)
-        return [[("" if c is None else str(c)) for c in (r + [""] * NCOL)[:NCOL]]
-                for r in rng["data"]["valueRange"]["values"]]
+        return [r for r in fm.read(sid, token, tok, ncol=NCOL) if r]
 
     cur = _read_rows()
 
     def _nav_block(rs):
-        for i, r in enumerate(rs):
-            if str(r[0]).startswith("—— 净值闭环"):
-                return [[("" if c is None else str(c)) for c in (x + [""] * NCOL)[:NCOL]] for x in rs[i:] if any(str(v).strip() for v in x)]
+        for i, row in enumerate(rs):
+            if str(row[0]).startswith("—— 净值闭环"):
+                return [r for r in rs[i:] if any(str(v).strip() for v in r)]
         return [r for r in rs if str(r[0]).startswith("【净值】")]
 
     nav_rows = _nav_block(cur)
@@ -136,11 +96,6 @@ def main() -> int:
     if not nav_rows:
         nav_rows = _nav_rows_from_local()
 
-    pos = []
-    pp = Path(a.positions)
-    if pp.exists():
-        pos = json.loads(pp.read_text(encoding="utf-8")).get("positions", [])
-    pos = sorted(pos, key=lambda x: str(x.get("entry_date", "")), reverse=True)
     ex, upd0 = _exit_map()
     codes = [p["code"] for p in pos]
     q = {}
@@ -159,12 +114,7 @@ def main() -> int:
         price = float(v.get("price") or rec.get("close") or 0)
         entry = float(p.get("entry") or p.get("entry_px") or 0)
         pct = (price / entry - 1) * 100 if price and entry else None
-        days = None
-        if len(d0) == 8:
-            try:
-                days = (datetime.now() - datetime.strptime(d0, "%Y%m%d")).days
-            except ValueError:
-                days = None
+        days = rec.get("hold_days")
         rows.append([c, p.get("name", ""), d0, entry, price or "",
                      round(pct, 2) if pct is not None else "",
                      days if days is not None else "",
@@ -174,11 +124,9 @@ def main() -> int:
     out_rows = rows + [[""] * NCOL]
     for nr in nav_rows:
         out_rows.append((nr + [""] * NCOL)[:NCOL])
-    api("PUT", vals, tok, {"valueRange": {"range": f"{sid}!A1:M400",
-                                         "values": [[""] * 13 for _ in range(400)]}})
-    r = api("PUT", vals, tok, {"valueRange": {"range": f"{sid}!A1:K{len(out_rows)}", "values": out_rows}})
-    print(f"{TAB}: {'ok' if r.get('code') == 0 else '失败'}（{len(pos)} 只持仓，净值行 {len(nav_rows)}）")
-    return 0
+    ok = fm.write(sid, token, tok, out_rows, ncol=13, nrow=400)
+    print(f"{TAB}: {'ok' if ok else '失败'}（{len(pos)} 只持仓，净值行 {len(nav_rows)}）")
+    return 0 if ok else 2
 
 
 if __name__ == "__main__":

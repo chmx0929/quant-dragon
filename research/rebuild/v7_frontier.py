@@ -172,16 +172,17 @@ def make_lots(name):
 
 
 def day_orders(rows, params):
+    from engine.v7_universe import entry_blocks
     best = {}
     for r in rows:
         if not (r["pct"] > params["pct_b"] and r["amount"] > params["vol_b"] * r["mean_amount"]
                 and r["amount"] >= params["min_amt"] and r["sector_ret5"] >= params["min_sec_ret5"]):
             continue
-        if r["tail"] is not None and r["tail"] > params["tail30_max"]:
+        if params["tail30_max"] >= 0 and (r["tail"] is None or not math.isfinite(r["tail"])
+                                           or r["tail"] > params["tail30_max"]):
             continue
-        if r["sentiment"] is not None and r["sentiment"] < params["sent_min"]:
-            continue
-        if r["limit_up"] is not None and r["limit_up"] < params["min_limit_up"]:
+        if any(entry_blocks(r["sentiment"], r["limit_up"], sent_min=params["sent_min"],
+                            min_limit_up=params["min_limit_up"])):
             continue
         old = best.get(r["buy_day"])
         if old is None or r["rank"] > old["rank"]:

@@ -43,7 +43,7 @@ def risk_flags(close, entry, lock, levels=None):
     for tr in levels["trail_give"]:
         if not tr:
             continue
-        yield ("trail_give", tr), (close < high*(1-tr/100)) & ~lock
+        yield ("trail_give", tr), (close <= high*(1-tr/100) + 1e-12) & ~lock
     for hold in levels["max_hold"]:
         if not hold:
             continue

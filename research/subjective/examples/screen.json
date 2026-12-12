@@ -1,0 +1,14 @@
+{
+  "id": "demo_screen",
+  "hypothesis": "仅演示。观察固定名单中放量且收盘高于此前五日均价的股票，三日内走弱提前退出。",
+  "start": "20260105",
+  "end": "20260331",
+  "split": "20260301",
+  "capital": 40000,
+  "codes": ["600004.SH", "600009.SH"],
+  "entry_all": [["amount_ratio_5", ">", 1.1], ["ma_gap_pct_5", ">", 0]],
+  "rank": ["amount_ratio_5", "desc"],
+  "max_gap_pct": 3,
+  "exit_any": [["ma_gap_pct_5", "<", 0], ["drawdown_pct", "<=", -5]],
+  "hold_days": 3
+}

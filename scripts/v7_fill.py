@@ -1,38 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""v7 实盘成交台账（append-only JSONL）。**记录真实成交，不参与任何策略计算。**
+"""P01 实盘成交流水登记。只记录已确认成交，不向券商下单。
 
-为什么需要它
-------------
-2026-12-04 审阅发现：项目有「信号台账」(`data/live/paper_v7.json`) 和「持仓文件」
-(`data/live/v7_positions.json`)，但**没有成交台账**。后果是回测与实盘的差异只能靠人回忆：
+add 追加 data/live/v7_fills.jsonl，默认同步受影响证券至 data/live/v7_positions.json。
+--no-sync 只追加流水。登记时间 ts 与券商成交时间 filled_at 分开记录，实盘对账和风控
+按 engine/v7_ledger.py 的 T+1 批次回放。--fill-id 可用于重复提交检查。
+list 只读展示完整持仓周期，--cost 为往返成本小数，其简化估算与账户逐次估费分开。
 
-  · 002947 恒铭达 2026-12-01 买入 47.92 → 12-04 盘中卖出 50.52（+5.43%）；
-  · 而回测（窗口止于 12-02）把这笔记成「期末 53.08 / +10.58%」——**浮盈被当成成交**。
-
-没有成交记录，这类差异永远无法量化，`v7_review` 的「实盘 vs 回测」也就无从谈起。
-
-文件
-----
-`data/live/v7_fills.jsonl`，每行一笔，**只追加**（不修改历史）。字段：
-  ts / side(buy|sell) / date / code / name / price / shares / amount / reason / note
-
-用法
-----
-    # 记买入（实盘成交价，不是推送价）
-    python scripts/v7_fill.py add --side buy --code 002947.SZ --name 恒铭达 \
-        --date 20261201 --price 47.92 --shares 100 --note 开盘价成交
-
-    # 记卖出（reason 建议直接抄 exit_v7 / check_sell_v7 给的触发原因）
-    python scripts/v7_fill.py add --side sell --code 002947.SZ --name 恒铭达 \
-        --date 20261204 --price 50.52 --shares 100 --reason "板块「元器件」单日跌 -4.26%"
-
-    # 默认会同时同步 data/live/v7_positions.json（买→加、卖→减），
-    # 这样 exit_v7 每次判卖点都有对象可判，不再依赖手工维护持仓文件。
-    python scripts/v7_fill.py list                 # 回合表 + 汇总
-    python scripts/v7_fill.py list --cost 0.00369  # 扣往返成本后的口径
-
-退出码：0 正常；2 参数/文件错误。
+买入候选与实际成交分别记录。卖出原因应对应收盘卖点及实际成交回报，盘中预警仅供观察。
 """
 from __future__ import annotations
 

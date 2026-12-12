@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""维护 v7 持仓台账（data/live/v7_positions.json）。
+"""手动维护 v7_positions.json 持仓视图，不补录成交流水。
+
+正式成交登记使用 v7_fill.py。单独修改持仓可能导致 v7_reconcile 对账不一致，阻止新仓。
 
 用法：
   python scripts/v7_position_add.py --add 002371.SZ --name 北方华创 --entry 420.5 --date 20261201 --shares 300

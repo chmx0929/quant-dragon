@@ -132,11 +132,9 @@ def prior_fine(day, directory):
 
 
 def industry_for_signal(day, mode="dated", *, directory=None, static_file=None, today=None):
-    """Resolve the close's sector universe; a historical gap may carry an earlier dated map."""
-    from datetime import timedelta, timezone
+    """Use dated assignments even on the current day. Keep today for caller compatibility."""
     directory = FINE if directory is None else directory
     static_file = ROOT / "research/selection_lab/industry_map.pkl" if static_file is None else static_file
-    today = today or datetime.now(timezone(timedelta(hours=8))).strftime("%Y%m%d")
     if mode not in ("dated", "legacy-static"):
         raise ValueError(f"Unknown industry source {mode!r}")
     if mode == "dated":
@@ -147,19 +145,18 @@ def industry_for_signal(day, mode="dated", *, directory=None, static_file=None, 
         if assignments is not None:
             return assignments, dict(earlier, fallback="prior_dated", requested_day=day,
                                      requested_quality=metadata.get("quality","unavailable"))
-        if day != today:
-            return {}, dict(metadata, fallback="no_prior_assignment", requested_day=day)
+        return {}, dict(metadata, fallback="no_prior_assignment", requested_day=day)
     return pickle.loads(static_file.read_bytes()), dict(source="legacy_static", effective=None,
-              fallback="explicit" if mode == "legacy-static" else "current_day_snapshot_missing", requested_day=day)
+              fallback="explicit", requested_day=day)
 
 
 def capture_proxies(path=None, directory=PROXIES, now=None):
     """Archive exactly the proxy mapping visible at capture time or later."""
     path = path or ROOT / "data/etf/industry_etf.pkl"
+    raw = path.read_bytes()
     now = now or datetime.now(MARKET_TZ)
     now = now.astimezone(MARKET_TZ) if now.tzinfo else now.replace(tzinfo=MARKET_TZ)
     stamp = now.strftime("%Y%m%d")
-    raw = path.read_bytes()
     data = pickle.loads(raw)
     codes = {sector: record["code"] for sector,record in data.items()}
     if not codes or not all(codes.values()):
@@ -175,11 +172,20 @@ def capture_proxies(path=None, directory=PROXIES, now=None):
                 old = pickle.loads(dest.read_bytes()) if dest.exists() else None
                 if old is None or set(old["dates"]).issubset(record["dates"]):
                     write_pickle(dest,record)
-    return freeze(directory/(stamp+".json"), dict(effective=stamp, observed_at=now.isoformat(timespec="seconds"),
+    return freeze(directory/(stamp+".json"), dict(effective=stamp, observed_at=now.isoformat(),
                   source=str(path), source_sha256=hashlib.sha256(raw).hexdigest(), mapping=codes))
 
 
-def proxy_history(directory, through):
+def signal_day(observed_at, cutoff):
+    """上海时间截止点当刻可用。只有日期或晚于截止点的记录从次日起向后查找。"""
+    dt = datetime.fromisoformat(observed_at)
+    local = dt.astimezone(MARKET_TZ) if dt.tzinfo else dt
+    if cutoff and (len(observed_at.strip()) <= 10 or local.time() > datetime.strptime(cutoff, "%H:%M:%S").time()):
+        local += timedelta(days=1)
+    return local.strftime("%Y%m%d")
+
+
+def proxy_history(directory, through, *, cutoff=None):
     history = {}
     for path in sorted(directory.glob("????????.json")):
         day = path.stem
@@ -190,7 +196,9 @@ def proxy_history(directory, through):
         stamp = (time.astimezone(MARKET_TZ) if time.tzinfo else time).strftime("%Y%m%d")
         if doc["effective"] != day or stamp > day:
             raise ValueError(f"Proxy snapshot with future observation: {day}")
-        history[day] = doc
+        available = max(day, signal_day(doc["observed_at"], cutoff))
+        if available <= through:
+            history[available] = doc
     return history
 
 

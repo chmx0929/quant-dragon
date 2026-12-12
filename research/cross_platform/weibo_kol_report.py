@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""微博财经博主荐股：每日共识、博主胜率、媒体/个人分开。"""
+"""旧版微博关键词与股票提及统计。导入即改写 analysis2.json，改变 MA20 历史试验样本。
+rows 为原始提及记录，旧 t1_net 按固定百分点扣费。现行方向账本不读取这里的博主排名。"""
 import json,re,pickle,email.utils,os
 from pathlib import Path
 from collections import defaultdict,Counter

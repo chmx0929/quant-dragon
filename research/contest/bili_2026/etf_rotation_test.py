@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""行业ETF轮动/60日线下策略快速验证（与P01同区间）。"""
+"""历史行业 ETF 轮动近似。按最短序列截尾，以同日收盘价调仓，区间与 P01 不同。"""
 import pickle,json,numpy as np
 from pathlib import Path
 R=Path(r"E:/quant-dragon");A=R/"artifacts";E=pickle.loads((R/"data/etf/industry_etf.pkl").read_bytes());names=list(E);L=min(len(E[n]["close"]) for n in names);dates=E[names[0]]["dates"][-L:];opens=np.array([E[n]["open"][-L:] for n in names],float);closes=np.array([E[n]["close"][-L:] for n in names],float)
@@ -11,7 +11,7 @@ def cost(x):return .0036908
 for i in range(60,L-1):
  # mark
  val=cash+sum((opens[j,i]-pos[j]["px"])*0+pos[j]["shares"]*closes[j,i] for j in pos)
- # rebalance every 5 days at close i, execute open i+1 (approx use close i for simplicity? use open i+1 then mark)
+ # 每 5 个观测日按同一收盘价选股与换仓，仅在卖出时扣 0.36908%。
  if i-last_reb>=5:
   ret20=(closes[:,i]/closes[:,i-20]-1)
   cand=[j for j in range(len(names)) if np.isfinite(ma60[j,i]) and closes[j,i]>ma60[j,i] and np.isfinite(ret20[j]) and ret20[j]>0]
@@ -20,7 +20,7 @@ for i in range(60,L-1):
   for j in list(pos):
    if j not in sel:
     cash+=pos[j]["shares"]*closes[j,i]*(1-cost(0));del pos[j]
-  # buy selected at close i (simplify; cost), allocate equal cash/len
+  # 仅为新纳入的标的按现金余额除以入选数分配，保留仓位不重置权重。
   if sel:
    alloc=cash/len(sel)
    for j in sel:

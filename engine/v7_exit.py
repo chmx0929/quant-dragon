@@ -1,48 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""v7 卖点判定 —— **唯一实现**。回测内核 / `exit_v7`（收盘权威）/ `check_sell_v7`（盘中）共用。
+"""P01 收盘卖点共用函数。正式判定由 scripts/exit_v7.py 提供输入，交易撮合由调用方负责。
 
-为什么要有这个模块
-------------------
-2026-12-04 审计发现：同一套卖点规则在三个地方各写一遍，阈值虽然被 selftest 锁住了，
-但**输入口径与优先级锁不住**，于是出现了三处真实分叉：
+decide() 先收集候选，再按 config.v7.DISABLE_SELL_RULES 和各项开关判定。
+常规卖点共六项，任一命中即可形成新卖单。
+  · 个股收盘低于此前 5 个交易日中的有效收盘均值。正式路径要求至少 3 个有效收盘。
+  · 个股当日下跌且成交额严格大于前 5 日均额的 1.5 倍。
+  · 个股 MA5/10/20 或板块 MA5/20/60 从严格多头转为不再严格多头，均线含判定日。
+  · 持仓最高收盘回撤至少 5%，或持有满 3 个交易日，买入日收盘算第 0 日。
 
-  1. 情绪抑制：`exit_v7` 用 lag-1 日频分，`check_sell_v7` 用盘中实时分
-     ⇒ 同一天可能一个说「卖」一个说「持有」；
-  2. MA7 有效性：`exit_v7` 要求前 7 日**全有**收盘（`.all()`），内核用 `nanmean`
-     ⇒ 停牌复牌股可能一边判破位、一边不判；
-  3. 大盘比较符：`exit_v7` 用 `>`，内核用 `>=` ⇒ 恰好相等时结论相反。
-
-本模块把规则、优先级、边界收成一处：**输入是纯数据（ExitState），输出是动作 + 原因**，
-不做任何 IO，因此可被三处调用，也可被单测直接覆盖。
-
-规则（与 `docs/V7_STRATEGY.md` 一致）
------------------------------------
-1. 大盘（上证）收盘 **< MA7** ⇒ 全部清仓（最高优先级，short-circuit，**不受情绪抑制影响**）
-1.5 灾难止损：浮亏 ≤ `-stop_loss_pct` ⇒ 卖出（**不受情绪抑制影响**）。
-   ⚠ 2026-12-06 审计补：此前本模块**没有任何止损分支**，`ExitState.entry` 字段存在但从未被读；
-   而 `check_sell_v7.py` 在模块外自己叠加了一段止损 ⇒ 收盘权威路径（`exit_v7`）与盘中路径
-   对「止损」的行为不一致：设了 `EXEC_STOP_LOSS>0` 时只有盘中会卖，收盘判定仍说「持有」。
-   现收到本模块，三处（回测 / exit_v7 / check_sell_v7）共用。
-   ⚠ 灾难止损与「情绪 > SENT_HOLD_MAX 暂缓卖出」冲突时，**止损优先**：情绪抑制的语义是
-   「强势日不因常规卖点下车」，不适用于灾难保护。回测内核已同步（`_sl_hit` 在情绪抑制之后重置）。
-2. 个股收盘严格低于此前 STOCK_EXIT_MA 个交易日的平均收盘。旧 MA7 可独立开启。
-3. 个股放量下跌：跌 且 成交额 > `EXIT_DUMP_VOL_MULT` × 前 5 日均额
-4. 板块连续走弱 ≥ `EXIT_SEC_WEAK_DAYS` 个交易日（连续不在板块 MA7 之上）
-5. 板块放量下跌：板块跌 且 成交额 > `EXIT_DUMP_VOL_MULT` × 前 5 日均额
-6. 板块单日跌幅 < `EXIT_SEC_DROP_PCT`（%）
-7. 情绪抑制：滞后 `SENT_LAG` 天的温度分 > `SENT_HOLD_MAX` ⇒ 规则 2~6 **暂缓**
-   （`SENT_HOLD_MAX < 0` 时关闭；情绪分缺失时**不抑制**，宁可卖）
-   ★ 2026-12-06 审计（D1）：抑制必须同时满足 **`market_ok is True`（大盘明确站上）**。
-     指数不可用（`market_ok=None`，数据缺口）时同样**不抑制 → 照卖**（宁可卖，不赌）；
-     回测内核已同步加上 `_idx_known` 前提（此前内核不看这个条件 ⇒ 缺口日回测抑制、实盘不抑制）。
-
-口径约定（全部在此固定，调用方不得各自解释）
-------------------------------------------
-· `sec_ret` 是**小数**（−4.26% = −0.0426），规则 6 内部 ×100 与百分比阈值比较；
-· 替代均线使用此前固定交易日窗口中的有限收盘，至少一根有效；旧 MA7 单独要求 MIN_MA_VALID 根。
-· 大盘比较用 `>=`（等于 MA7 视为站上）；
-· T+1 由调用方在外层处理（本模块不判）。
+上证收盘 ≥ MA7 且前一交易日情绪分 > 95 时暂缓新触发的上述六项。指数或情绪缺失时
+不暂缓。已经触发的待卖单由调用方保留。T+1 下最早成交时点是下一交易日开盘。
+P01 关闭大盘破位、旧个股 MA7、板块连弱、板块放量跌、板块单日大跌及固定止损。
+回测内核 topdown_v9 共用 regular_triggers，另按命令行参数处理开关、暂缓和撮合。
+sec_ret 用小数，pct 和 peak_drawdown_pct 用百分数。详见 docs/V7_STRATEGY.md。
 """
 from __future__ import annotations
 
@@ -94,7 +65,7 @@ class ExitState:
     sec_ret: float | None = None       # 板块当日涨跌幅（**小数**）
     sec_weak: int = 0                  # 板块连续不在 MA7 之上天数
     sec_dump: bool = False             # 板块放量下跌
-    market_ok: bool | None = None      # True=站上 MA7；False=跌破；None=不可用
+    market_ok: bool | None = None      # True=收盘 ≥ MA7；False=跌破；None=不可用
     market_close: float | None = None
     market_ma7: float | None = None
     sent_score: int | None = None      # 滞后 SENT_LAG 天的温度分
@@ -172,18 +143,15 @@ def prior_stock_ma(prior_closes, period):
 
 def regular_triggers(st: ExitState, *, vol_mult: float, weak_days: int, drop_pct: float,
                      ma_valid_need: int) -> list[tuple[str, str]]:
-    """收盘与回测共用的个股、板块五条规则，按展示优先级返回命中清单。"""
+    """按展示顺序收集个股与板块候选，含兼容规则。调用方还需过滤关闭项并判断回撤、期限及暂缓。"""
     trig: list[tuple[str, str]] = []
 
-    # ---- 2) 个股破均线：现行 STOCK_EXIT_MA=5（此前固定窗口的有限收盘均值）；
+    # ---- 个股破均线：现行 STOCK_EXIT_MA=5（此前固定窗口的有限收盘均值）；
     #      旧 MA7 规则保留为可独立开启的兼容分支（要求 MIN_MA_VALID 根有效收盘）。----
     if (_finite(st.close) and _finite(st.ma7) and st.ma_valid >= ma_valid_need
             and _f(st.close) < _f(st.ma7)):
         trig.append(("stock_break", f"个股收盘 {_f(st.close):.2f} < MA7 {_f(st.ma7):.2f}"))
-    # ★ 2026-12-08 审计（D1′）：`prior_stock_ma` 用 nanmean，只要求窗口长度够、不要求每根有效
-    #   ⇒ 长期停牌股可能用 1 根收盘就构成「MA5」，复牌首日一跌就被判「跌破 MA5」。
-    #   实测现行基准 156 笔里 **0 笔**处于该退化情形（前 5 日有效收盘全部为 5 根），
-    #   所以这道门槛对基准是 0 笔影响；它只防未来的停牌复牌样本。
+    # 只在此前固定窗口内取有效值。正式调用传入有效收盘数，旧接口 -1 表示不额外校验。
     _ma5_valid_ok = (st.stock_exit_ma_valid < 0
                      or st.stock_exit_ma_valid >= min(3, max(1, int(st.stock_exit_ma_period))))
     if (st.stock_exit_ma_period > 0 and st.stock_exit_ma_period != 7
@@ -192,14 +160,14 @@ def regular_triggers(st: ExitState, *, vol_mult: float, weak_days: int, drop_pct
         trig.append((f"stock_break_ma{st.stock_exit_ma_period}",
                      f"个股收盘 {_f(st.close):.2f} < MA{st.stock_exit_ma_period} {_f(st.stock_exit_ma):.2f}"))
 
-    # ---- 3) 个股放量下跌 ----
+    # ---- 个股放量下跌 ----
     if (_finite(st.pct) and _finite(st.amt) and _finite(st.vma5)
             and _f(st.pct) < 0 and _f(st.vma5) > 0 and _f(st.amt) > vol_mult * _f(st.vma5)):
         trig.append(("stock_dump",
                      f"个股放量下跌：跌 {abs(_f(st.pct)):.2f}%，"
                      f"成交额 {_f(st.amt) / max(_f(st.vma5), 1e-9):.1f}× 前 5 日均额"))
 
-    # ---- 4~6) 板块 ----
+    # 旧板块三条规则仅供兼容，P01 经禁用列表剔除。
     if st.sec_weak >= weak_days:
         trig.append(("sector_weak", f"板块「{st.sector}」连续 {st.sec_weak} 日走弱（跌出 MA7）"))
     if st.sec_dump:
@@ -245,7 +213,7 @@ def decide(st: ExitState) -> dict:
     # P01 持仓风控：最高收盘回撤 / 最长持有（与趋势卖点同属常规卖点，受情绪抑制）
     trail = float(getattr(V7, "P01_TRAIL_GIVE_PCT", 0.0) or 0.0)
     if (trail > 0 and "trail_give" not in disabled
-            and _finite(st.peak_drawdown_pct) and _f(st.peak_drawdown_pct) <= -trail):
+            and _finite(st.peak_drawdown_pct) and _f(st.peak_drawdown_pct) <= -trail + 1e-12):
         trig.append(("trail_give",
                      f"持仓最高收盘回撤 {abs(_f(st.peak_drawdown_pct)):.2f}% ≥ {trail:g}%"))
     hold = int(getattr(V7, "P01_MAX_HOLD_DAYS", 0) or 0)
@@ -267,9 +235,7 @@ def decide(st: ExitState) -> dict:
     if not trig:
         return {"action": HOLD, "rule": "none", "exit_rules": [], "reasons": [], "suppressed": []}
 
-    # ---- 7) 情绪抑制：只抑制个股/板块，不抑制大盘（上面已 short-circuit）----
-    #   `market_ok is True` 是刻意的：只有「大盘明确站上」才允许用「强势日不下车」豁免；
-    #   大盘未知（None，指数数据缺失）= 不豁免 ⇒ 照卖（宁可卖，不赌）。见模块 docstring 第 7 条。
+    # 启用时仅抑制新发生的常规卖点，指数或情绪不可用均不满足暂缓条件。
     hold_max = V7.SENT_HOLD_MAX
     suppressed: list[str] = []
     if (st.market_ok is True and hold_max >= 0 and st.sent_score is not None

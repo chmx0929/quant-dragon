@@ -1,82 +1,490 @@
-# -*- coding: utf-8 -*-
-"""V7：只用最近一期行情核心票（替换而非累计），分钟首板+回踩VWAP。"""
-import json,pickle,statistics
+"""盘中主题 V7 修正版。默认离线独立重建已确认核心池，显式 --supplement-from 会联网补行情。
+分别统计已观测成分、价格相关性代理和静态回填。每组比较回踩与确认，跨组允许重叠。
+信号后下一根连续分钟开盘入场，次日起尝试退出。收益按完成事件计，不代表单仓复利。
+默认改写 backtest_v7_corrected.json，可用 --out 另存。"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from collections import Counter, defaultdict
 from pathlib import Path
-import pandas as pd
-R=Path(r"E:/quant-dragon");M=pickle.loads((R/"data/backtest/cache/marketx_live.pkl").read_bytes());MD=sorted(M);names=pickle.loads((R/"data/live/stock_names.pkl").read_bytes())
-H=json.loads((R/"research/theme_intraday/core_history_full.json").read_text(encoding="utf-8"))
-THEMES=["华为昇腾","DeepSeek概念","AI视频","低空经济","机器人概念","证券"]
-def mainboard(c):return str(c)[:6].startswith(("600","601","603","605","000","001","002","003"))
-def load_frame(c):
- f=R/"data/minute/by_stock"/f"{c.replace('.','_')}.parquet"
- if not f.exists():return None
- try:df=pd.read_parquet(f,columns=["trade_time","open","close","vol","amount"])
- except Exception:return None
- df["trade_time"]=pd.to_datetime(df["trade_time"]);df["d"]=df["trade_time"].dt.strftime("%Y%m%d");df["hm"]=df["trade_time"].dt.strftime("%H:%M");return df
-def pct(code,d):
- try:
-  i=MD.index(d);return M[d][code]["close"]/M[MD[i-1]][code]["close"]-1
- except Exception:return None
-def max_amt(c,d,n=20):
- try:
-  i=MD.index(d);return sum((M[x].get(c) or {}).get("amount",0) or 0 for x in MD[max(0,i-n):i])/min(n,i)
- except Exception:return 0
-def first_limit(fr,code,d):
- df=fr.get(code)
- if df is None:return None
- try:i=MD.index(d)
- except ValueError:return None
- if i==0:return None
- try:pc=M[MD[i-1]][code]["close"]
- except Exception:return None
- x=df[(df["d"]==d)&(df["hm"]>="09:30")&(df["hm"]<="10:30")]
- if x.empty:return None
- hit=x[x["close"]/pc-1>=0.095]
- return None if hit.empty else hit.iloc[0]["hm"]
-def entry(df,d,front_time):
- x=df[(df["d"]==d)&(df["hm"]>=max("10:00",front_time))&(df["hm"]<="11:30")]
- if x.empty:return None
- x=x.copy();x["vwap"]=x["amount"].cumsum()/x["vol"].replace(0,float("nan")).cumsum()
- hit=x[x["close"]<=x["vwap"]*1.005]
- return None if hit.empty else (float(hit.iloc[0]["close"]),hit.iloc[0]["hm"])
-by={};trades=[]
-for theme in THEMES:
- eps=[x for x in H if x["theme"]==theme];eps.sort(key=lambda x:x["peak"])
- if len(eps)<2:continue
- # 每段行情结束后，把该段核心票加入可用池
- pool={};ptr=0;frames={}
- # 先把所有可能核心票的分钟加载
- allcodes=set(c["code"] for e in eps for c in e["cores"])
- for c in allcodes:frames[c]=load_frame(c)
- last=-999
- for i,d in enumerate(MD):
-  while ptr<len(eps) and eps[ptr]["peak"]<d:
-   pool={c["code"]:c["role"] for c in eps[ptr]["cores"]}
-   ptr+=1
-  if len(pool)<2:continue
-  if i+1>=len(MD):continue
-  if i-last<5:continue
-  front=None;ft=None
-  for c in pool:
-   if not mainboard(c):continue
-   t=first_limit(frames,c,d)
-   if t and (ft is None or t<ft):front=c;ft=t
-  if not front:continue
-  for role in ("中军","弹性"):
-   cand=[c for c,r in pool.items() if r==role and c!=front]
-   if not cand:continue
-   code=max(cand,key=lambda c:max_amt(c,d));df=frames.get(code)
-   if df is None:continue
-   mb=entry(df,d,ft)
-   if not mb:continue
-   ep,et=mb;exitp=M[MD[i+1]][code]["open"];r=exitp/ep-1-0.0037
-   trades.append({"theme":theme,"date":d,"role":role,"front":front,"front_name":names.get(front,""),"code":code,"name":names.get(code,""),"entry":ep,"entry_time":et,"ret":r})
-  last=i
-def st(rs):
- rr=[x["ret"] for x in rs]
- if not rr:return {"n":0}
- return {"n":len(rr),"win":round(sum(1 for x in rr if x>0)/len(rr)*100,1),"mean":round(statistics.mean(rr)*100,2),"sum":round(sum(rr)*100,2)}
-for t in THEMES:by[t]=st([x for x in trades if x["theme"]==t])
-out={"trades":len(trades),"overall":st(trades),"by_theme":by,"details":trades[:300]}
-(R/"research/theme_intraday/backtest_v7.json").write_text(json.dumps(out,ensure_ascii=False,indent=1,default=str),encoding="utf-8")
-print(json.dumps({"trades":len(trades),"overall":out["overall"],"by_theme":by},ensure_ascii=False,indent=1))
+from statistics import fmean, median
+
+import numpy as np
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from datahub.minute_io import load_bars
+from datahub.pickle_io import write_pickle
+from engine.v7_limits import halted_at
+from engine.v7_universe import eligible
+from research.theme_intraday.scripts.build_core_history_full import DATA, THEMES, Market, indices, load
+
+COST = 0.0037
+MODES = ("observed", "correlation", "static")
+ENTRY_MODES = ("touch", "confirm")
+
+
+def snapshots():
+    """同日采集时间不同，统一到下一交易日才允许使用。没有已知成员时不补静态名单。"""
+    events = defaultdict(dict)
+    for path in (DATA / "theme_map").glob("ths_members_????????.pkl"):
+        day = path.stem[-8:]
+        witness = path.with_name("market_theme_heat_" + day + ".json")
+        if not witness.exists():
+            continue
+        meta = json.loads(witness.read_bytes())
+        if meta.get("date") != day or meta.get("generated_at", "")[:10].replace("-", "") != day:
+            continue
+        for code, theme in load(path).items():
+            if code in THEMES and theme.get("members"):
+                events[code][day] = theme["members"]
+    cache = DATA / "plugin/quantbox_ths_members_cache.json"
+    if cache.exists():
+        data = json.loads(cache.read_bytes())
+        day = data["fetched_at"][:10].replace("-", "")
+        for code, rows in data["boards"].items():
+            if code in THEMES and rows:
+                events[code][day] = [r["code"] for r in rows]
+    return events
+
+
+def correlated(market, prices, start):
+    """用起点前 60 个交易日的收益率与已发布指数做相关性排序，取前 50 只作代理。"""
+    i = market.index[start]
+    if i < 61:
+        return []
+    dates = market.days[i - 61 : i]
+    if any(d not in prices for d in dates):
+        return []
+    x = np.array([prices[d] for d in dates])
+    x = x[1:] / x[:-1] - 1
+    x -= x.mean()
+    codes = sorted(c for c in market.raw[dates[-1]] if eligible(market.master, c, dates[-1]))
+    if not codes or not np.linalg.norm(x):
+        return []
+    y = np.array(
+        [[market.raw[d].get(c, {}).get("pct_chg", np.nan) for d in dates[1:]] for c in codes],
+        dtype=float,
+    )
+    y -= y.mean(axis=1, keepdims=True)
+    denominator = np.linalg.norm(y, axis=1) * np.linalg.norm(x)
+    valid = np.isfinite(denominator) & (denominator > 0)
+    corr = np.sum(y[valid] * x, axis=1) / denominator[valid]
+    return np.array(codes)[valid][np.argsort(-corr, kind="stable")[:50]].tolist()
+
+
+def calendar(days, histories):
+    """histories 是按成员可见日期分组的历史。快照与回撤确认均需早于信号日。"""
+    result = {}
+    stamps = sorted(histories)
+    for day in days:
+        seen = [s for s in stamps if s < day]
+        if not seen:
+            continue
+        latest = seen[-1]
+        known = [e for e in histories[latest] if e["confirmed"] and e["confirmed"] < day]
+        if known:
+            result[day] = (latest, max(known, key=lambda e: e["confirmed"]))
+    return result
+
+
+EXTRA = DATA / "theme_intraday/limits"
+
+
+def official_limits(pro, *, day=None, code=None, start=None, end=None):
+    """按交易日取市场截面，或按代码取缺失的单股历史。"""
+    spec = dict(trade_date=day) if day else dict(ts_code=code, start_date=start, end_date=end)
+    frame = pro.stk_limit(**spec, fields="trade_date,ts_code,up_limit,down_limit", limit=6000)
+    if (
+        frame is None
+        or frame.empty
+        or len(frame) >= 6000
+        or frame.duplicated(["trade_date", "ts_code"]).any()
+    ):
+        raise ValueError(f"官方边界缺失或达到分页上限 {spec}")
+    quotes = {}
+    for row in frame.itertuples():
+        if (
+            day
+            and row.trade_date != day
+            or code
+            and (row.ts_code != code or not start <= row.trade_date <= end)
+        ):
+            raise ValueError(f"官方边界不匹配 {spec}")
+        if (
+            row.down_limit
+            and row.up_limit
+            and 0 < row.down_limit < row.up_limit
+            and math.isfinite(row.up_limit)
+        ):
+            quotes[row.ts_code if day else row.trade_date] = (float(row.up_limit), float(row.down_limit))
+    if len(quotes) < (1000 if day else 1):
+        raise ValueError(f"官方边界覆盖不足 {spec}")
+    return quotes
+
+
+class Bounds:
+    """默认离线。显式补数时只新增本方向的缺口缓存，保留共享数据原值。"""
+
+    def __init__(self, days, supplement_from=None):
+        self.files = defaultdict(list)
+        self.stops = {}
+        for path in (DATA / "limit/price_bounds").glob("*_????????_????????.pkl"):
+            code, start, end = path.stem.split("_")
+            if code == "suspensions":
+                self.stops[start, end] = path
+            else:
+                self.files[code].append(path)
+        if not self.stops:
+            raise ValueError("缺少本地停牌区间")
+        self.start, self.end = max(self.stops, key=lambda span: span[1])
+        self.halts = load(self.stops[self.start, self.end])
+        self.cache = {}
+        self.daily = {}
+        self.pro = None
+        self.through = days[-1]
+        self.supplement_from = supplement_from
+        if supplement_from:
+            from datahub.rate_limit import get_pro
+
+            if supplement_from not in days:
+                raise ValueError("补数起点需为行情缓存内交易日")
+            EXTRA.mkdir(parents=True, exist_ok=True)
+            self.pro = get_pro()
+        for d in days:
+            if d > self.end:
+                path = EXTRA / f"stops_{d}.pkl"
+                if not path.exists() and self.pro and d >= supplement_from:
+                    frame = self.pro.suspend_d(
+                        trade_date=d,
+                        suspend_type="S",
+                        limit=5000,
+                        fields="ts_code,trade_date,suspend_timing,suspend_type",
+                    )
+                    if frame is None or len(frame) >= 5000:
+                        raise ValueError(f"停牌数据未就绪 {d}")
+                    pauses = {}
+                    for rec in frame.fillna("").itertuples():
+                        if rec.trade_date != d or rec.suspend_type != "S":
+                            raise ValueError(f"停牌记录不匹配 {d}")
+                        pauses.setdefault((d, rec.ts_code), []).append(rec.suspend_timing)
+                    write_pickle(path, pauses)
+                if not path.exists():
+                    break
+                self.halts.update(load(path))
+                self.end = d
+            path = EXTRA / f"limits_{d}.pkl"
+            if not path.exists() and self.pro and d >= supplement_from:
+                write_pickle(path, official_limits(self.pro, day=d))
+            if path.exists():
+                self.daily[d] = load(path)
+
+    def get(self, code, day):
+        if not self.start <= day <= self.end:
+            return None
+        if code not in self.cache:
+            quotes = {}
+            for path in sorted(EXTRA.glob(f"{code}_????????_????????.pkl")):
+                quotes.update(load(path))
+            if not quotes and not self.files[code] and self.pro:
+                path = EXTRA / f"{code}_{self.start}_{self.through}.pkl"
+                quotes = official_limits(self.pro, code=code, start=self.start, end=self.through)
+                write_pickle(path, quotes)
+            for path in sorted(self.files[code], key=lambda p: p.stem[-8:]):
+                quotes.update(load(path))
+            self.cache[code] = quotes
+        return self.cache[code].get(day) or self.daily.get(day, {}).get(code)
+
+    def missing_bars(self, code, day):
+        """仅为完全缺失的股票日补一分钟数据，不修改共享 parquet。"""
+        path = EXTRA / f"bars_{code}_{day}.pkl"
+        if path.exists():
+            return load(path)
+        if self.pro is None or day < self.supplement_from:
+            return None
+        date = f"{day[:4]}-{day[4:6]}-{day[6:]}"
+        frame = self.pro.stk_mins(
+            ts_code=code, freq="1min", start_date=f"{date} 09:30:00", end_date=f"{date} 15:00:00"
+        )
+        if frame is None or frame.empty:
+            return None
+        import pandas as pd
+
+        frame = frame.copy()
+        frame["trade_time"] = pd.to_datetime(frame["trade_time"])
+        if set(frame["ts_code"]) != {code} or set(frame["trade_time"].dt.strftime("%Y%m%d")) != {day}:
+            raise ValueError(f"分钟数据日期或证券不符 {code} {day}")
+        frame = frame.drop_duplicates("trade_time", keep="last").sort_values("trade_time")
+        bars = morning_bars(frame, {day}).get(day)
+        if bars is None or not np.array_equal(bars[:, 0], np.arange(570, 691)):
+            raise ValueError(f"上午分钟不全 {code} {day}")
+        write_pickle(path, bars)
+        return bars
+
+
+def minute_days(code, days):
+    frame = load_bars(code, min(days), max(days))
+    if frame is None or frame.empty:
+        return {}
+    return morning_bars(frame, days)
+
+
+def morning_bars(frame, days):
+    t = frame["trade_time"].dt
+    frame["day"] = t.year * 10000 + t.month * 100 + t.day
+    frame["minute"] = t.hour * 60 + t.minute
+    morning = frame.loc[frame.day.isin({int(d) for d in days}) & frame.minute.between(570, 690)]
+    return {
+        str(d): g[["minute", "open", "close", "vol", "amount"]].to_numpy(dtype=float)
+        for d, g in morning.groupby("day")
+    }
+
+
+def hm(t):
+    return f"{int(t) // 60:02d}:{int(t) % 60:02d}"
+
+
+def first_limit(bars, up):
+    """09:30 至 10:30 首次有成交且分钟收盘到达官方涨停价。"""
+    for t, _, close, vol, amount in bars:
+        if t > 630:
+            break
+        if vol > 0 and amount > 0 and abs(close - up) < 0.005:
+            return t
+    return None
+
+
+def entry(bars, front_time, bounds, mode):
+    """从开盘累计 VWAP；只买下一根连续分钟的开盘，不按信号价回填。"""
+    up, down = bounds
+    volume = amount = 0
+    touch = None
+    for i, (t, _, close, vol, value) in enumerate(bars):
+        if t != 570 + i or t >= 690 or not np.isfinite([vol, value]).all() or min(vol, value) < 0:
+            break
+        if vol <= 0 or value <= 0:
+            continue
+        volume += vol
+        amount += value
+        if t < max(600, front_time) or not down - 0.005 <= close <= up + 0.005:
+            continue
+        vwap = amount / volume
+        if touch is None:
+            if close > vwap * 1.005:
+                continue
+            touch = (t, close)
+            if mode == "confirm":
+                continue
+        elif t > touch[0] + 3:
+            break
+        elif close < vwap * 1.005 or close <= touch[1]:
+            continue
+        if i + 1 >= len(bars):
+            return None
+        next_t, price, _, next_vol, next_amount = bars[i + 1]
+        if (
+            next_t != t + 1
+            or next_t > 690
+            or not next_vol > 0
+            or not next_amount > 0
+            or not down + 0.005 < price < up - 0.005
+        ):
+            return None
+        return {"signal_time": hm(t), "entry_time": hm(next_t), "entry": round(float(price), 2)}
+    return None
+
+
+def settle(market, bounds, code, day, price):
+    """次日开盘开始尝试卖出，停牌或开盘跌停递延。无法核实的持仓单独报告。"""
+    initial = market.factors.get(day, {}).get(code)
+    if not initial or not initial > 0:
+        return {"unresolved": "entry_factor"}
+    start = market.index[day] + 1
+    for i in range(start, len(market.days)):
+        d = market.days[i]
+        if d > bounds.end:
+            break
+        if halted_at(bounds.halts.get((d, code), ()), "09:30"):
+            continue
+        quote = market.raw[d].get(code)
+        limits = bounds.get(code, d)
+        factor = market.factors.get(d, {}).get(code)
+        if not quote or not limits or not factor or not factor > 0:
+            return {"unresolved": "exit_data"}
+        p = quote.get("open")
+        if not p or not 0 < p <= limits[0] + 0.005:
+            return {"unresolved": "exit_price"}
+        if p <= limits[1] + 0.005:
+            continue
+        return dict(
+            exit_date=d,
+            exit_price=p,
+            delayed_days=i - start,
+            ret=p * factor / (price * initial) - 1 - COST,
+        )
+    return {"unresolved": "end_of_sample"}
+
+
+def simulate(market, bounds, theme, schedules, diagnostics):
+    required = defaultdict(set)
+    for schedule in schedules.values():
+        for d, (_, ep) in schedule.items():
+            for core in ep["cores"]:
+                required[core["code"]].add(d)
+    bars = {c: minute_days(c, days) for c, days in required.items()}
+    for mode, schedule in schedules.items():
+        last = -5
+        counts = diagnostics[mode]
+        for d, (observed, ep) in schedule.items():
+            i = market.index[d]
+            if i - last < 5:
+                continue
+            pool = {}
+            fronts = []
+            for c in ep["cores"]:
+                code = c["code"]
+                if not eligible(market.master, code, d):
+                    counts["ineligible"] += 1
+                    continue
+                halts = bounds.halts.get((d, code), ())
+                if "" in halts:
+                    counts["suspended"] += 1
+                    continue
+                b = bars[code].get(d)
+                limits = bounds.get(code, d)
+                if b is None and limits:
+                    b = bounds.missing_bars(code, d)
+                if b is None or not limits:
+                    counts["missing_bars" if b is None else "missing_bounds"] += 1
+                    continue
+                ft = first_limit(b, limits[0])
+                if ft is not None and not halted_at(halts, hm(ft)):
+                    fronts.append((ft, code))
+                pool[code] = (c["role"], b, limits, halts)
+            if not fronts:
+                continue
+            ft, front = min(fronts)
+            last = i
+            counts["events"] += 1
+            for code, (role, b, limits, halts) in pool.items():
+                if role not in {"中军", "弹性"} or code == front:
+                    continue
+                for strategy in ENTRY_MODES:
+                    signal = entry(b, ft, limits, strategy)
+                    if not signal or halted_at(halts, signal["entry_time"]):
+                        continue
+                    result = settle(market, bounds, code, d, signal["entry"])
+                    yield dict(
+                        theme=theme,
+                        membership=mode,
+                        observed=observed or None,
+                        confirmed=ep["confirmed"],
+                        date=d,
+                        role=role,
+                        front=front,
+                        front_time=hm(ft),
+                        code=code,
+                        strategy=strategy,
+                        **signal,
+                        **result,
+                    )
+
+
+def unique_orders(details):
+    """同一策略同日同股只采用最早的信号。同分钟并发按主题名确定归属。"""
+    seen = set()
+    for row in sorted(details, key=lambda r: (r["date"], r["entry_time"], r["theme"])):
+        key = (row["membership"], row["strategy"], row["date"], row["code"])
+        if key not in seen:
+            seen.add(key)
+            yield row
+
+
+def stats(rows):
+    rr = [x["ret"] for x in rows if "ret" in x and math.isfinite(x["ret"])]
+    return {
+        "n": len(rr),
+        "unresolved": len(rows) - len(rr),
+        "win": round(sum(r > 0 for r in rr) / len(rr) * 100, 2) if rr else None,
+        "mean": round(fmean(rr) * 100, 3) if rr else None,
+        "median": round(median(rr) * 100, 3) if rr else None,
+        "without_best3": round(fmean(sorted(rr)[:-3]) * 100, 3) if len(rr) > 3 else None,
+    }
+
+
+def run(supplement_from=None):
+    market = Market()
+    bounds = Bounds(market.days, supplement_from)
+    days = [d for d in market.days if bounds.start <= d <= bounds.end]
+    observed, members = snapshots(), load("ths/ths_member.pkl")
+    details, diagnostics, coverage = [], {m: Counter() for m in MODES}, {}
+    for code, name, prices, waves in indices():
+        if code not in THEMES:
+            continue
+
+        def history(pool):
+            return list(market.history(code, name, waves, pool))
+
+        histories = {
+            "observed": {day: history(lambda _, m=m: m) for day, m in observed[code].items()},
+            "static": {"": history(lambda _: members[code])},
+            "correlation": {"": history(lambda start: correlated(market, prices, start))},
+        }
+        schedules = {k: calendar(days[:-1], v) for k, v in histories.items()}
+        coverage[name] = {
+            "code": code,
+            "through": max(prices),
+            "observations": sorted(observed[code]),
+            "active_days": {k: len(v) for k, v in schedules.items()},
+        }
+        details.extend(simulate(market, bounds, name, schedules, diagnostics))
+    if set(coverage) != set(THEMES.values()):
+        raise ValueError(f"主题指数不完整，缺少 {set(THEMES.values()) - set(coverage)}")
+    details = list(unique_orders(details))
+    variants = {}
+    for mode in MODES:
+        for strategy in ENTRY_MODES:
+            selected = [r for r in details if r["membership"] == mode and r["strategy"] == strategy]
+            variants[f"{mode}|{strategy}"] = {
+                **stats(selected),
+                "to_2024": stats([r for r in selected if r["date"] < "20250101"]),
+                "from_2025": stats([r for r in selected if r["date"] >= "20250101"]),
+                "by_theme": {n: stats([r for r in selected if r["theme"] == n]) for n in coverage},
+            }
+    return {
+        "from": days[0],
+        "through": days[-1],
+        "cost": COST,
+        "supplement_days": sorted(bounds.daily),
+        "coverage": coverage,
+        "diagnostics": diagnostics,
+        "variants": variants,
+        "details": details,
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--supplement-from",
+        metavar="YYYYMMDD",
+        help="从指定交易日补齐官方截面、停牌区间，并补无缓存的核心股历史。默认离线。",
+    )
+    parser.add_argument(
+        "--out", type=Path, default=Path(__file__).resolve().parents[1] / "backtest_v7_corrected.json"
+    )
+    args = parser.parse_args()
+    report = run(args.supplement_from)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    # 明细一笔一行，便于逐笔对账和比较多次运行的差异。
+    details = report.pop("details")
+    head = json.dumps(report, ensure_ascii=False, indent=1, allow_nan=False)[:-2]
+    body = ",\n".join(json.dumps(row, ensure_ascii=False, allow_nan=False) for row in details)
+    args.out.write_text(head + ',\n "details": [\n' + body + "\n ]\n}\n", encoding="utf-8")
+    for label, result in report["variants"].items():
+        print(label, {k: v for k, v in result.items() if k != "by_theme"})

@@ -30,7 +30,7 @@ from scripts.build_playbook import md_bold  # noqa: E402
 from scripts.build_portfolio_report import CSS  # noqa: E402
 
 BT = DATA_DIR / "backtest"
-# 主路径定稿（README §4 / §2.8b-1）：任何改动后 V0/Z0 必须逐位复现这四个数
+# 主路径定稿（旧版 README §4 / §2.8b-1）：任何改动后 V0/Z0 必须逐位复现这四个数
 FINAL = {"ret": 146.74, "mdd": 16.63, "ntr": 100, "win": 68.0}
 
 
@@ -274,7 +274,7 @@ def build() -> str:
         + '</div>'
         '<div class="note warnc">'
         '<b>为什么"改自洽"也不行？</b>把基准改到挂单价（W1）确实消除了「止盈税」，'
-        '但它<b>同时把止损抬高了 w/2</b>。本项目 README §4 已记录「止损是本策略的弱项」'
+        '但它<b>同时把止损抬高了 w/2</b>。本项目 旧版 README §4 已记录「止损是本策略的弱项」'
         '⇒ 压缩止损空间的代价（胜率 −18.5pp）远大于止盈变远的收益。'
         '<b>现口径的"不自洽"实际上等价于给止损让出了空间</b>，而这是净正贡献。'
         '</div>'

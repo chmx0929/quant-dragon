@@ -179,12 +179,13 @@ def qualifies(r, p):
         return False
     if p["min_sec_ret5"] > -90 and (r["sector_ret5"] is None or r["sector_ret5"] < p["min_sec_ret5"]):
         return False
-    if p["tail30_max"] >= 0 and r["tail"] is not None and r["tail"] > p["tail30_max"]:
+    from engine.v7_universe import entry_blocks
+    if p["tail30_max"] >= 0 and (r["tail"] is None or not np.isfinite(r["tail"]) or r["tail"] > p["tail30_max"]):
         return False
     return (r["pct"] > p["pct_b"] and r["amount"] > p["vol_b"] * r["mean_amount"]
             and r["amount"] >= p["min_amt"]
-            and (r["sentiment"] is None or r["sentiment"] >= p["sent_min"])
-            and (r["limit_up"] is None or r["limit_up"] >= p["min_limit_up"]))
+            and not any(entry_blocks(r["sentiment"], r["limit_up"], sent_min=p["sent_min"],
+                                     min_limit_up=p["min_limit_up"])))
 
 
 def prepare_orders(base, tape):

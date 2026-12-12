@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""突破均线窗口 MA3~MA10 + 量能阈值对照（现行 107 笔基准）。"""
+"""突破均线窗口 MA3~MA10 与量能阈值实验。基于当前配置生成命令，行情截至 2026-12-04。"""
 from __future__ import annotations
 import json, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor

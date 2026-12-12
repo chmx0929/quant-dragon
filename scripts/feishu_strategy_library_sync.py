@@ -30,7 +30,7 @@ def main() -> int:
     note = ["说明", "✅=现行 P01 实际生效；—=已测试未采用/已回退；「历史」=曾用或研究对照，非现行参数。",
             "数字为各自测试口径，不可混引；以对应文档为准。"]
     out = [header, note] + [list(r) for r in rows]
-    token, tok = fm.cfg_token()
+    token, tok = fm.cfg_token("p01")
     sid = fm.ensure_tab(token, tok, TAB, index=7)
     ok = fm.write(sid, token, tok, out, ncol=len(header), nrow=400)
     print(f"{TAB}: {'ok' if ok else '失败'}（{len(rows)} 条策略/实验）")

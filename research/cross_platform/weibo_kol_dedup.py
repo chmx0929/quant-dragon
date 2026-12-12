@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+"""旧文字样本按博主、日期和股票去重。导入即计算，不适用于按帖子及方向计样本的盘中台账。"""
 import json,pickle,numpy as np,email.utils
 from pathlib import Path
 from collections import defaultdict

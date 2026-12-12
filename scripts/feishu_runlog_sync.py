@@ -6,25 +6,13 @@
   python scripts/feishu_runlog_sync.py --task "09:00 选股" --status ok --note "基准日20261202 候选0"
 """
 from __future__ import annotations
-import argparse, json, sys, urllib.request
+import argparse, sys
 from datetime import datetime
 from pathlib import Path
 
-ROOT = Path(r"E:/quant-dragon")
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from scripts.feishu_track_sheet import tenant_token  # noqa: E402
-
 TAB = "运行日志"
-HEAD = ["时间", "任务", "结果", "备注"]
-
-
-def api(method, url, tok, body=None):
-    data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method)
-    req.add_header("Authorization", "Bearer " + tok)
-    req.add_header("Content-Type", "application/json")
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.loads(r.read().decode())
 
 
 def main() -> int:
@@ -59,7 +47,7 @@ def main() -> int:
             kept.append(r)
     ok = fm.write(sid, token, tok, [["时间", "任务", "结果", "备注"]] + kept[:300], ncol=4, nrow=400)
     print(f"{TAB}: {'ok' if ok else '失败'}（{a.task} {a.status}，保留 {len(kept)} 条）", file=sys.stderr)
-    return 0
+    return 0 if ok else 2
 
 
 if __name__ == "__main__":

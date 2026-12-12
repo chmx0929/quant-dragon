@@ -1,43 +1,30 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-自上而下 v9 回测引擎（唯一权威回测口径）：大盘 → 行业/板块 → 概念 → 个股。
+P01 自上而下 v9 研究回测引擎：大盘 → 行业/板块 → 概念 → 个股。
 
-与线上 pick_v7.py / exit_v7.py 的参数、股票池、买卖点规则逐位一致
-（参数单一源 config/v7.py，quant_v7 doctor 静态校验两边 argparse 默认值）。
-本脚本只多「历史回放」：按信号日逐日扫描，PIT 名称表排除当时 ST/退，T+1 开盘价成交，复利。
+P01 档案和阈值见 config/v7.py。按信号日及开盘日分别核验沪深主板非 ST/退资格。
+标准入口 config.v7.as_command 及只传区间、行情和输出的命令采用逐日行业、已观测成分及代理、live 预热。
+高级研究参数保留历史默认，研究对照请从标准命令修改并核对 meta。
+买入要求市场涨停家数与情绪过门、行业强势且排除均线严格空头、牛市行业及概念多头、
+个股放量突破 B 与 MA5/20/60 多头。尾盘 30 根分钟线必须齐全。
+卖出看个股破 MA5、放量跌、个股或板块失守多头、峰值回撤和持有期限。
+P01 关闭大盘破 MA7 清仓；上证收盘 ≥ MA7 且前日情绪超过阈值时，常规卖点暂缓。
 
-数据：前复权日线（build_qfq_cache.py 生成 canonical；最新价=真实价）；
-      上证指数走 engine/v7_index.load_sse()（本地优先、缺口只补不覆盖）。
-
-买入（每日至多 1 只，MAX_POS=1；现行档案 train_net，自 2026-12-07 收盘信号起生效）：
-  大盘门：全市场涨停家数 >= MIN_LIMIT_UP(50)（缺当日记录时放行并留痕）；
-  板块：板块站上 MA7 + 信号日前 5 日涨幅 >= MIN_SEC_RET5(2.5%) + 近 20 日量能↑；
-  概念：CONCEPT_MODE=1 时须属于至少 1 个多头排列概念；
-  个股：放量突破 B = 上穿 MA7 + 涨幅>PCT_B(6%) + 成交额>VOL_B(1.1)×前5日均成交额 + 收盘>MA28；
-        过滤：主板非 ST/退（PIT）、成交额>=MIN_AMT(1.25亿)、市值<=MAX_MV_YI(800亿)、
-              尾盘30分钟<=TAIL30_MAX(0.75%)、换手<=TURN_RATIO_MAX(3)×20日均、情绪>=SENT_BUY_MIN(40)；
-        排序：板块强度 → 板块内当日涨幅最弱（RANK=insec）；
-        次日开盘买入；开盘涨幅 >= ABORT_OPEN_GAP_PCT(9.5%) 放弃。
-卖出（收盘判定 → 次日开盘执行，含 T+1）：
-  大盘破 MA7 全清 / 个股收盘 < STOCK_EXIT_MA(5) 个有效收盘均值（旧 MA7 由 DISABLE_SELL_RULES 关闭）/
-  个股放量下跌 / 板块连弱 / 板块放量下跌 / 板块单日涨跌幅 < EXIT_SEC_DROP_PCT / 灾难止损（默认 0=关闭）；
-  情绪 > SENT_HOLD_MAX(95) 时常规卖点暂缓（大盘规则与止损不受抑制）。
-
-成交模型：开盘按当日官方涨跌停/停牌约束撮合；涨跌停或停牌不可成交，未成交卖单跨交易日保留；
-同一开盘可先卖旧仓再买新仓。成交表仅记录真实可成交的平仓，期末持仓在 open_positions 单列估值。
+成交模型：开盘按停牌状态及价格边界撮合。涨停不买，跌停不卖，停牌不成交，未成交卖单跨日保留。
+标准回放收盘有仓时不预支卖款。旧模式允许同一开盘先卖再买。trades 记录已模拟平仓的交易，期末持仓在 open_positions 单列估值。
+未模拟成交队列和容量，未应用实盘账户停机。时点与开盘换仓复核见 p01_timing.py。
 """
 
 from __future__ import annotations
 import argparse, json, pickle, sys
-from collections import OrderedDict as _OD
 import datetime as _dt
 import subprocess
 from collections import defaultdict
 from pathlib import Path
 import numpy as np
 
-ROOT = Path(r"E:/quant-dragon")
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 CACHE_DIR = ROOT / "data/backtest/cache"
 # ★ 2026-12-06 审计（A7）：默认缓存原先写死 `marketx_20220104_20261127.pkl`，
@@ -55,8 +42,8 @@ def _default_cache() -> Path:
 CACHE = _default_cache()
 IND = ROOT / "research/selection_lab/industry_map.pkl"
 OUT = ROOT / "research/rebuild/topdown_v9.json"
-from config.v7 import (COST, EXIT_SEC_DROP_PCT, DIVETFS,
-                       EXIT_AT_NEXT_OPEN, MIN_MA_VALID)   # 单一源：项目按毛收益研究，config.COST = 0（2026-12-03 用户定）
+from config.v7 import (COST, DIVETFS,
+                       EXIT_AT_NEXT_OPEN, MIN_MA_VALID)   # 原始 ret 使用 COST，净收益另在汇总时按 config/fees.py 扣费。
 # ★ 2026-12-05（D10）：`EXIT_DUMP_VOL_MULT` 从「直接 import 常量」改为 **CLI 参数**
 #   （`--dump-vol-mult`，默认取 `V7.EXIT_DUMP_VOL_MULT`）。原因：此前这个常量被本文件
 #   **6 处直接引用、没有任何 argparse 入口** ⇒ 这条风控规则从上线至今一次 A/B 都没做过，
@@ -65,9 +52,20 @@ from config.v7 import (COST, EXIT_SEC_DROP_PCT, DIVETFS,
 # ★ 2026-12-05（D2）：排序键唯一实现（与 pick_v7 共用，杜绝「一侧取最强、一侧取最弱」）
 from engine.v7_exit import ExitState, prior_stock_ma, quote_price, regular_triggers
 from engine.v7_rank import rank_key
-from engine.v7_execution import PriceScale, has_entry_capacity, match_exit_orders, sell_price, trade_price
-from engine.v7_universe import eligible, load_master, stock_name
+from engine.v7_execution import PriceScale, high_open_blocked, has_entry_capacity, match_exit_orders, sell_price, trade_price
+from engine.v7_universe import eligible, entry_blocks, load_master, stock_name
 from engine.v7_limits import DailyPriceBounds
+
+
+def upper_quartile_close(high, low, close) -> bool:
+    """仅供研究。按同日同口径的高低收盘价判断收盘是否位于振幅上四分之一。"""
+    from decimal import Decimal
+
+    if not all(v is not None and np.isfinite(v) for v in (high, low, close)):
+        return False
+    # 用十进制比较临界点。只在所有原入选条件均通过后计算。
+    h, l, c = (Decimal(str(v)) for v in (high, low, close))
+    return 0 < l < h and l <= c <= h and 4 * (c - l) >= 3 * (h - l)
 
 
 def _git_sha() -> str:
@@ -219,7 +217,7 @@ def _lost_bull(values, window) -> np.ndarray:
 
 
 class _AlignEntry:
-    """买点：个股 MA 严格多头（不含当日）+ 板块 MA 非严格空头（不含当日）。"""
+    """买点：个股 MA 严格多头（不含当日）+ 板块 MA 均有效且排除严格空头（不含当日）。"""
 
     def __init__(self, stock_window: tuple[int, ...], sector_window: tuple[int, ...]):
         self.stock_window = tuple(stock_window)
@@ -295,11 +293,20 @@ class _HoldingRules:
             return out
         if self.trail_give > 0 and np.isfinite(close[-1]):
             peak = np.fmax.accumulate(close)[-1]
-            if np.isfinite(peak) and close[-1] < peak * (1 - self.trail_give / 100.0):
+            if np.isfinite(peak) and close[-1] <= peak * (1 - self.trail_give / 100.0) + 1e-12:
                 out.append("trail_give")
         if self.max_hold > 0 and (len(close) - 1) >= self.max_hold:
             out.append("max_hold")
         return out
+
+
+def standard_cli_defaults(argv, cache):
+    """裸跑或只给区间、输入输出时启用完整 P01。旧实验显式传策略或模式参数。"""
+    from config import v7
+    options = {arg.split("=", 1)[0] for arg in argv if arg.startswith("--")}
+    if options <= {"--start", "--end", "--cache", "--out"}:
+        return v7.as_backtest_args() | v7.replay_defaults(cache)
+    return {}
 
 
 def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel_writer=None,
@@ -458,6 +465,8 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
     ap.add_argument("--support-near", type=float, default=3.0, help="贴支撑：距 MA28 的百分比上限")
     ap.add_argument("--require-leader-limit", type=int, default=0, help="1=仅当同板块当日有涨停(龙头封板)才买")
     ap.add_argument("--second-entry-days", type=int, default=0, help="二次上车：突破后 N 日内回踩MA7不破且再放量")
+    ap.add_argument("--upper-quartile-close", type=int, choices=(0, 1), default=argparse.SUPPRESS,
+                    help="独立研究开关，1=只接受信号日收在当日振幅上四分之一的候选，默认关闭")
     ap.add_argument("--tail30-local", type=int, default=1, choices=(0, 1),
                     help="1=缓存未命中时用本地分钟 parquet 现算 tail30（默认开）。2026-12-05 发现：旧默认 0 + 缓存缺口 ⇒ 缺缓存候选被无过滤放行，而实盘会在线抓取并拦截 ⇒ 回测虚高（3169.07 → 2562.22）")
     ap.add_argument("--tail30-max", type=float, default=None,
@@ -476,7 +485,7 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
     ap.add_argument("--entry-stock-ma-bull", default="",
                     help="买点：个股均线严格多头，如 '5,20,60'（窗口不含信号日；空=不设）")
     ap.add_argument("--entry-sector-ma-nonbear", default="",
-                    help="买点：板块均线非严格空头，如 '10,30,60'（窗口不含信号日；空=不设）")
+                    help="买点：板块均线须有效且排除严格空头，如 '10,30,60'（窗口不含信号日；空=不设）")
     ap.add_argument("--exit-stock-trend-ma", default="",
                     help="卖点：个股失守该均线组严格多头，如 '5,10,20'（窗口含当日；空=不设）")
     ap.add_argument("--exit-sector-trend-ma", default="",
@@ -558,14 +567,31 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
                     help="买入日竞价内涨幅上限（%%）：超过则当日不买；-1=关闭")
     ap.add_argument("--auction-data", default=str(ROOT / "data" / "auction" / "auction_o.pkl"),
                     help="集合竞价 K 线缓存（{date: {code: {o,c,...}}}）")
+    ap.add_argument("--signal-cutoff", choices=("20:00:00", "date"), default="date",
+                    help="上海时间概念与 ETF 映射观测截止点。date 仅供旧版按自然日复现")
+    ap.add_argument("--avoid-open-rotation", type=int, choices=(0, 1), default=0,
+                    help="收盘尚有持仓就占用额度，禁止预支次日开盘卖出资金")
     a = ap.parse_args()
+    if __name__ == "__main__":
+        for key, value in standard_cli_defaults(sys.argv[1:], a.cache or CACHE).items():
+            setattr(a, key, value)
+    cutoff = a.signal_cutoff if a.signal_cutoff != "date" else None
+    if cutoff:
+        if (a.concept_members, a.sector_source, a.fine_proxies, a.warmup_mode) != ("observed", "fine-pit", "observed", "live"):
+            ap.error("按时点回放需要 observed 概念、fine-pit 行业、observed ETF、live 预热")
+        if not a.exit_at_next_open or __import__("os").environ.get("ENTRY_MODE", "open") != "open":
+            ap.error("按时点回放只允许次日开盘撮合")
+    else:
+        print("[历史研究] 未按 20:00 截断成分，静态或仅按日的结果不能视为前向实绩。", file=sys.stderr)
     observe_last_close = getattr(a, "observe_last_close", False)
     if observe_last_close and (not a.dump_cands or candidate_study is not None):
         ap.error("--observe-last-close 需要标准单仓回放和 --dump-cands")
     # ★ 2026-12-06（P2-3）：未显式给出的参数一律回落到 config（单一事实源）。
-    #   原则：**裸跑 = 现行口径**，要对照实验必须显式传参。
+    # 规则参数取配置，成分和成交假设另由入口显式选择。
     if a.market_gate is None:
         a.market_gate = V7.MARKET_GATE
+    if a.sent_lag < 0:
+        ap.error("--sent-lag 不能引用未来情绪")
     if a.sent_min is None:
         a.sent_min = float(V7.SENT_BUY_MIN)
     if a.sent_hold is None:
@@ -574,7 +600,8 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
         a.tail30_max = float(getattr(V7, "TAIL30_MAX", 0.75))
     # ★ 2026-12-06（S4）：单条卖点消融 —— 白名单校验，拼错直接报错（不许静默变成"全开"）。
     _SELL_RULES = ("market_break", "stock_break", "stock_dump",
-                   "sector_weak", "sector_dump", "sector_drop")
+                   "sector_weak", "sector_dump", "sector_drop",
+                   "stock_lost_bull", "sector_lost_bull", "trail_give", "max_hold")
     alt_ma_rule = f"stock_break_ma{a.exit_ma}" if a.exit_ma > 0 and a.exit_ma != 7 else None
     if alt_ma_rule:
         _SELL_RULES += (alt_ma_rule,)
@@ -608,6 +635,14 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
             entry_filter = _AlignEntry(_esb, _esn)
     if exit_study is None:
         _est, _ese = _parse_windows(a.exit_stock_trend_ma), _parse_windows(a.exit_sector_trend_ma)
+        if "stock_lost_bull" in _DIS:
+            _est = ()
+        if "sector_lost_bull" in _DIS:
+            _ese = ()
+        if "trail_give" in _DIS:
+            a.trail_give = 0
+        if "max_hold" in _DIS:
+            a.max_hold = 0
         if _est or _ese:
             exit_study = _TrendExit(_est, _ese, market_enabled="market_break" not in _DIS)
             if holding_rules is None and (a.trail_give > 0 or a.max_hold > 0):
@@ -630,7 +665,7 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
             raise ValueError("前置行情与交易区间重叠或日数不符")
         mkt.update(prefix)
         del prefix
-    ind = pickle.loads(IND.read_bytes())
+    ind = {} if a.sector_source == "fine-pit" else pickle.loads(IND.read_bytes())
 
     # 2026-12-06 PIT 敏感性：行业归属随机置换（保板块规模，破对应关系）
     if a.sector_shuffle > 0:
@@ -645,6 +680,9 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
         a.end = max(mkt)
         print(f"[backtest] --end 未指定 ⇒ 使用缓存最后一天 {a.end}"
               f"（要复现历史请显式传 --end）", file=sys.stderr)
+    use_quartile = bool(getattr(a, "upper_quartile_close", 0))
+    if use_quartile and not V7.research_allowed(a.end, "tuning")[0]:
+        raise ValueError("收盘位置试验不能使用封存期行情")
     days, evaluation_i, first_signal_i = market_window(mkt, a.start, a.end, a.warmup_mode)
     master = load_master(days[-1])
     price_bounds = DailyPriceBounds(min(a.start, V7.HISTORY_START), days[-1])
@@ -763,7 +801,6 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
     seal_day: dict[str, dict] = {}
     try:
         _lim = pickle.loads((ROOT / "data" / "limit" / "limit_list.pkl").read_bytes())
-        _zl = pickle.loads((ROOT / "data" / "limit" / "limit_list_z.pkl").read_bytes())
         _dl = sorted(_lim)
         _prev_idx = {}
         _height: dict[str, int] = {}
@@ -786,7 +823,6 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
                       if _prev_firsts else float("nan"))
             ladder_day[_d] = {"limit_up": len(_codes),
                               "max_height": int(max(_hs)) if _hs else 0,
-                              "broken": len(_zl.get(_d) or []),
                               "promo": _promo}
             _prev_firsts = _firsts
             # 研究用：涨停封板时间/开板次数（只对当日涨停候选生效）
@@ -803,7 +839,7 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
                     _ot = 0
                 seal_day.setdefault(_d, {})[_rc] = (_ft, _ot)
     except Exception as _e:  # noqa: BLE001
-        print(f"[ladder] 读取失败（{type(_e).__name__}）⇒ 梯队门不生效", file=sys.stderr)
+        print(f"[ladder] 读取失败（{type(_e).__name__}）⇒ 启用了涨停家数门时禁止开新仓", file=sys.stderr)
         ladder_day = {}
         seal_day = {}
 
@@ -822,7 +858,8 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
         _hot_stocks = {d: set(codes or []) for d, codes in (_blob.get("stocks") or {}).items()}
     # 概念层：同花顺概念指数（60 个）+ 成员表
     if a.concept_src == "narrow":
-        ths_mem = pickle.loads((ROOT / "data" / "backtest" / "cache" / "ths_narrow_739.pkl").read_bytes())
+        ths_mem = {} if a.concept_members == "observed" else pickle.loads(
+            (ROOT / "data" / "backtest" / "cache" / "ths_narrow_739.pkl").read_bytes())
         concept_file = prefix_dir / "concept.pkl" if prehistory else ROOT / "data/ths/concept_daily.pkl"
         ths_day = pickle.loads(concept_file.read_bytes())
     else:
@@ -928,7 +965,7 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
         if a.mv_mode == "sec":
             raise ValueError("Fine-industry comparison requires fixed stock-level size constraints")
         sector_panel = FinePanel(a.sector_source, days, codes, etf, C, P, A,
-                                 [not V7.is_excluded_code(c,_excl) for c in codes],proxy_mode=a.fine_proxies)
+                                 [not V7.is_excluded_code(c,_excl) for c in codes],proxy_mode=a.fine_proxies, cutoff=cutoff)
         fine_panel = sector_panel
         sectors,etf = sector_panel.sectors,sector_panel.quotes
     elif a.sector_source in SOURCES:
@@ -995,7 +1032,8 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
         except Exception as _e:  # noqa: BLE001
             print(f"[份额] 读取失败（{type(_e).__name__}），资金流指标不可用", file=sys.stderr)
     for s, cs in sectors.items():
-        if len(cs) < 5:
+        # 逐日行业在买点按当日成员数过滤。卖点不能依赖全期曾加入该行业的股票数。
+        if len(cs) < 5 and fine_panel is None:
             continue
         e = etf.get(s) if a.sector_source == "etf" or sector_panel is not None else None
         if e:
@@ -1276,76 +1314,22 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
         v = float(_seg[_ok].mean()) if _ok.sum() >= 60 else float("nan")
         _amt250_cache[k] = v
         return v
-    _SENT = {}
-    try:
-        import pickle as _pk
-        _sp = Path(r"E:/quant-dragon/data/sentiment/series.pkl")   # 生产同源（sentiment_daily.py）
-        if _sp.exists():
-            _SENT = {str(k): int(v) for k, v in _pk.loads(_sp.read_bytes()).items()}
-        else:
-            import json as _js
-            _pj = Path(r"E:/quant-dragon/dsh-plugin-v2/lib/lab/sentiment_hist.json")
-            if _pj.exists():
-                _SENT = {r["date"]: r["score"] for r in _js.loads(_pj.read_text(encoding="utf-8"))["rows"]}
-    except Exception:
-        _SENT = {}
+    from engine.v7_universe import daily_scores
+    _SENT = daily_scores(ROOT / "data/sentiment/series.pkl")
     _CAND_DUMP = []
     _TAIL = {}
-    _min_cache: dict = {}
-    _ta_cache: dict = {}      # P1-6：tail30 本地现算缓存，限长防内存膨胀
-    _TA_CACHE_MAX = 20000
-
-    def _tail30_from_local(day: str, code: str):
-        _ck = (day, code)
-        if _ck in _ta_cache:
-            return _ta_cache[_ck]
-        _v = _tail30_from_local_impl(day, code)
-        if len(_ta_cache) >= _TA_CACHE_MAX:
-            _ta_cache.pop(next(iter(_ta_cache)))
-        _ta_cache[_ck] = _v
-        return _v
-
-    def _tail30_from_local_impl(day: str, code: str):
-        """从本地分钟 parquet 现算 tail30（与 build_tail30_cache 同口径：收盘/第30根收盘 − 1）。"""
-        try:
-            import pandas as _pd
-            if code not in _min_cache:
-                if entry_filter is not None and len(_min_cache) >= 96:
-                    _min_cache.pop(next(iter(_min_cache)))
-                _p = Path(r"E:/quant-dragon/data/minute/by_stock") / (code.replace(".", "_") + ".parquet")
-                if not _p.exists():
-                    _min_cache[code] = None
-                else:
-                    _df = _pd.read_parquet(_p, columns=["trade_time", "close"])
-                    _df["trade_time"] = _pd.to_datetime(_df["trade_time"])
-                    _min_cache[code] = _df.sort_values("trade_time")
-            _df = _min_cache.get(code)
-            if _df is None or len(_df) == 0:
-                return None
-            times = _df["trade_time"]
-            start = _pd.Timestamp(day, tz=times.dt.tz)
-            lo = times.searchsorted(start)
-            hi = times.searchsorted(start + _pd.DateOffset(days=1))
-            _sub = _df.iloc[lo:hi]
-            if len(_sub) < 200:
-                return None
-            _px = _sub["close"].astype(float).values
-            return float((_px[-1] / _px[-30] - 1) * 100)
-        except Exception:  # noqa: BLE001
-            return None
-
-    try:
-        import pickle as _pk
-        _tp = Path(r"E:/quant-dragon/data/minute/tail30_cache.pkl")
-        if _tp.exists():
-            _TAIL = _pk.loads(_tp.read_bytes())
-    except Exception:
-        _TAIL = {}
+    # 旧缓存按行号取值，无法区分缺失的尾盘或重复 bar。只信任校验时间戳后的缓存。
+    from scripts.rebuild_tail30_cache import CACHE_PATH, tail30
+    if CACHE_PATH.exists():
+        with CACHE_PATH.open("rb") as fh:
+            _TAIL = pickle.load(fh)
+    tail_missing = 0
+    quartile_checked = quartile_rejected = 0
     idx_day = {dd: _k for _k, dd in enumerate(days)}
     pos = []
     trades = []
     eq = 1.0
-    mv_missing: set[str] = set()   # 市值面板整日缺失的交易日（这些日不筛市值）
+    mv_missing: set[str] = set()   # 市值面板整日缺失的交易日（这些日不开仓）
     # ★ 2026-12-04：市值约束可选口径（fixed/pct/sec/off）
     _mv_pct_lim: dict[str, float] = {}
     _mv_sec_med: dict[tuple[str, str], float] = {}
@@ -1371,7 +1355,13 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
     pending_buy = None
     blocked_exit_attempts = 0
     blocked_conditional_buys = 0
-    _scale = PriceScale(cache_path, ROOT / "data" / "adj" / "adj_factor.pkl")
+    price_scale = PriceScale(cache_path, ROOT / "data" / "adj" / "adj_factor.pkl")
+    cache_end = max(mkt)
+
+    def _scale(code, day):
+        # 冻结行情的锚可能早于当前因子文件的最后一天。
+        return price_scale(code, day) / price_scale(code, cache_end)
+
     if exit_panel_writer is not None:
         exit_panel_writer(days, sec_close, sec_weak, sec_ret, sec_dump, icl, ima_gate, _SENT, industry_etf_meta)
         return 0
@@ -1386,7 +1376,7 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
             return sell_price(quote, code=code, date=day,
                               name=stock_name(master, code, day), scale=_scale(code, day), field=field)
 
-        pos, fills = match_exit_orders(pos, day, fill_price)
+        pos, fills = match_exit_orders(pos, day, fill_price, at_close=field == "close")
         blocked_exit_attempts += sum(bool(p.get("exit_signal_date")) and p["date"] < day for p in pos)
         for p, px in fills:
             _record_exit(p, px, day, "09:30" if field == "open" else "15:00")
@@ -1427,7 +1417,7 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
             quote = price_bounds.quote(code, day, (mkt.get(day) or {}).get(code))
             px = trade_price(quote, side="buy", code=code, date=day,
                              name=stock_name(master, code, day), scale=_scale(code, day))
-            if px is None or px >= C[i-1, j] * (1 + a.abort_open_gap / 100.0):
+            if px is None or high_open_blocked(px, quote.get("pre_close"), a.abort_open_gap, _scale(code, day)):
                 return
         if not np.isfinite(px) or px <= 0:
             return
@@ -1448,7 +1438,7 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
                     and not a.concept_shuffle and a.sector_source != "concept" else [])
     strict_members = None
     if a.concept_members == "observed":
-        strict_members = v7_members.observed_updates(ths_day)
+        strict_members = v7_members.observed_updates(ths_day, cutoff=cutoff, through=days[-1])
         member_dates = sorted(strict_members)
         code_concepts = defaultdict(list)
     member_day = None
@@ -1510,16 +1500,13 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
         market_break = (a.market_gate != "all-off" and _idx_known_i and not market_ok
                         and "market_break" not in _DIS)
         _sent = _SENT.get(d)
-        _sent_block_buy = (_sent is not None
-                           and not (a.sent_min <= _sent <= a.sent_max))
-        # ★ 2026-12-06：涨停梯队门（只挡买入，不挡卖出）
+        # 市场门只拦截新买单，不妨碍已有仓位执行退出。
         _ladder = ladder_day.get(d)
-        _ladder_block = False
-        if _ladder is not None:
-            if a.min_limit_up > 0 and _ladder["limit_up"] < a.min_limit_up:
-                _ladder_block = True
-            if a.min_board_height > 0 and _ladder["max_height"] < a.min_board_height:
-                _ladder_block = True
+        _sent_block_buy, _ladder_block = entry_blocks(
+            _sent, (_ladder or {}).get("limit_up"), sent_min=a.sent_min,
+            sent_max=a.sent_max, min_limit_up=a.min_limit_up)
+        if a.min_board_height > 0 and (_ladder is None or _ladder["max_height"] < a.min_board_height):
+            _ladder_block = True
         _entry_gate_ok = market_ok if a.market_gate == "on" else True
         _promo = _ladder.get("promo") if _ladder is not None else None
         _promo_block = (a.promo_min > 0
@@ -1554,25 +1541,25 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
             hits = [rule for rule, _ in regular_triggers(
                 state, vol_mult=a.dump_vol_mult, weak_days=a.sec_weak_days,
                 drop_pct=a.exit_sec_drop, ma_valid_need=a.min_ma_valid) if rule not in _DIS]
+            _sl_hit = (a.stop_loss > 0 and np.isfinite(C[i, j])
+                       and C[i, j] <= p["entry"] * (1 - a.stop_loss / 100))
             if exit_study is not None:
-                lag_score = _SENT.get(days[i - a.sent_lag])
+                lag_score = _SENT.get(days[i - a.sent_lag]) if i >= a.sent_lag else None
                 hold = (_idx_known_i and market_ok and a.sent_hold >= 0 and lag_score is not None
-                        and lag_score > a.sent_hold)
+                        and lag_score > a.sent_hold and not _sl_hit)
                 decision = exit_study.decide(i, code, s, C[:, j], sec_close.get(s), hits, market_break, hold)
                 if holding_rules is not None:
                     decision += holding_rules(C[idx_day[p["date"]]:i+1, j], p["entry"], hold)
+                if _sl_hit and "stop_loss" not in decision:
+                    decision.insert(int("market_break" in decision), "stop_loss")
                 if decision:
-                    p.update(exit_signal_date=d, exit_rules=decision, why=exit_study.reason(decision))
+                    why = "止损" if decision[0] == "stop_loss" else exit_study.reason(decision)
+                    p.update(exit_signal_date=d, exit_rules=decision, why=why)
                 continue
             _bad_break = "stock_break" in hits
             _bad_dump = "stock_dump" in hits
             alt_ma_hit = alt_ma_rule in hits
             bad_stock = _bad_break or alt_ma_hit or _bad_dump
-            # ★ 2026-12-06 审计：止损单独记标志，因为它**不受情绪抑制**。
-            #   原实现把止损写进 bad_stock，随后被 `sent_hold` 抑制置回 False
-            #   ⇒ 「情绪 > 95 的强势日」灾难止损会失效。与 engine/v7_exit.py 的修复同步。
-            _sl_hit = (a.stop_loss > 0 and np.isfinite(C[i, j])
-                       and C[i, j] <= p["entry"] * (1 - a.stop_loss / 100))
             if market_break:
                 p.update(exit_signal_date=d, exit_rules=["market_break"] + (["stop_loss"] if _sl_hit else [])
                          + hits, why=f"大盘破MA{a.market_ma}")
@@ -1600,7 +1587,7 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
             if a.trail_give > 0 and np.isfinite(C[i, j]):
                 _ei = idx_day.get(p["date"], i)
                 _hk = [float(C[_t, j]) for _t in range(_ei, i+1) if np.isfinite(C[_t, j])]
-                if _hk and C[i, j] < max(_hk) * (1 - a.trail_give/100.0):
+                if _hk and C[i, j] <= max(_hk) * (1 - a.trail_give/100.0) + 1e-12:
                     bad_stock = True
             # ★ 2026-12-06（S4）：板块三条卖点同样拆开，便于单条消融。
             _bad_weak = False
@@ -1654,7 +1641,7 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
         if candidate_study is not None and candidate_study.reuses_entries:
             continue
         # 收盘只拟候选；明早先撮合卖出，仅在真实仓位允许时执行该候选。
-        projected = [p for p in pos if not (a.exit_at_next_open and p.get("exit_signal_date"))]
+        projected = [p for p in pos if a.avoid_open_rotation or not (a.exit_at_next_open and p.get("exit_signal_date"))]
         if candidate_study is not None:
             # Independent hypothetical lots price each candidate. The study later replays the single account.
             projected = []
@@ -1728,7 +1715,7 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
                     continue
                 # ★ 2026-12-04：MA7 必须由 7 个真实收盘价算出（与 pick_v7 同口径）。
                 #   此前 nanmean 只要 1 天有值就非 NaN ⇒ 复牌/次新股可用「1 个收盘价」当 MA7。
-                #   实测现行 89 笔中受影响 0 笔，故收紧后基准不变（config.MIN_MA_VALID）。
+                #   历史 89 笔对照中受影响 0 笔，故收紧后基准不变（config.MIN_MA_VALID）。
                 if int(np.isfinite(C[max(0, i - V7.MIN_MA_VALID):i, j]).sum()) < V7.MIN_MA_VALID:
                     continue
                 if V7.is_excluded_code(c, _excl):
@@ -1759,20 +1746,15 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
                     if not (np.isfinite(_av) and _av > 0 and A[i, j] >= a.min_amt_ratio * _av):
                         continue
                 else:
-                    if A[i, j] < a.min_amt:
+                    if not np.isfinite(A[i, j]) or A[i, j] < a.min_amt:
                         continue
-                # ★ 市值上限（亿元）。2026-12-01 修正三处：
-                #   1) 原 `--max-mv` 与 `--mv-max` 重复，代码只读后者且默认 0=不限
-                #      ⇒ 800 亿上限自上线起**从未生效**；
-                #   2) 面板 `total_mv/1e4` 已是亿元，旧默认值 800e8 是元，单位不一致；
-                #   3) 面板只覆盖 2024-01 起，早期交易日整日缺市值 —— 旧逻辑会把这些
-                #      日子的**全部个股**跳过，等于砍掉区间。改为「整日缺失则本日不筛市值」。
+                # 市值面板缺失、覆盖不足或个股值无效时拒绝新仓。
                 if a.mv_mode != "off" and (a.mv_min > 0 or a.max_mv > 0 or a.mv_mode in ("pct", "sec")):
                     _day_mv = MV.get(d) or {}
                     if len(_day_mv) >= 1000:
                         _mvv = _day_mv.get(c)
                         _mv = float(_mvv) if _mvv else None
-                        if _mv is None:
+                        if _mv is None or not np.isfinite(_mv) or _mv <= 0:
                             continue
                         if a.mv_min > 0 and _mv < a.mv_min:
                             continue
@@ -1988,13 +1970,15 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
                     if not _lim:
                         continue
                 _tv = None
-                if _TAIL is not None and a.tail30_max >= 0:
+                if a.tail30_max >= 0:
                     _tv = _TAIL.get(f"{d}_{c}")
-                    if _tv is None and a.tail30_local:
-                        _tv = _tail30_from_local(d, c)
-                    if _tv is not None and _tv > a.tail30_max:
+                    if (_tv is None or not np.isfinite(_tv)) and a.tail30_local:
+                        _tv = tail30(d, c)
+                    if _tv is None or not np.isfinite(_tv):
+                        tail_missing += 1
                         continue
-                score = gain_since_low
+                    if _tv > a.tail30_max:
+                        continue
                 if a.rank == "random":
                     # 以 (seed, i, j) 为种子取一个均匀随机数 ⇒ 与遍历顺序无关、可复现。
                     # 注意：确定性排序键（insec 等）与随机键不可混用，这里直接短路。
@@ -2051,6 +2035,12 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
                         market_bull=bool(mkt_bull[i]), sector_bull=bool(sec_bull[s][i]),
                         bull_count=_bull_n, turnover=_tr, prior_turnover=TR20[i, j]):
                     continue
+                if use_quartile:
+                    # 在选择最高排序候选之前过滤，允许同日次选，保留原持仓和退出路径。
+                    quartile_checked += 1
+                    if not upper_quartile_close(H[i, j], L[i, j], C[i, j]):
+                        quartile_rejected += 1
+                        continue
                 if a.dump_cands:
                     _CAND_DUMP.append((d, c))
                 if candidate_study is not None:
@@ -2116,6 +2106,8 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
         "generated_at": _dt.datetime.now().isoformat(timespec="seconds"),
         "git_sha": _git_sha(),
         "kernel": "research/rebuild/topdown_v9.py",
+        "observation_cutoff": cutoff,
+        "rotation": "wait_for_cash" if a.avoid_open_rotation else "conditional_same_open",
         "cache": str(cache_path), "cache_mtime": _cm,
         "start": a.start, "end": a.end,
         **({"prehistory": prehistory} if prehistory else {}),
@@ -2151,6 +2143,9 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
         "index_source": _idx_info,
         # ★ 2026-12-06 审计（D3）：缺口日与「卖出退回收盘」都必须可审计，
         #   否则又回到「数字怎么来的没人知道」的老路。
+        "tail30_missing_candidates": tail_missing,
+        **({"close_filter": {"checked": quartile_checked, "rejected": quartile_rejected}}
+           if use_quartile else {}),
         "index_missing": {"n": len(_idx_gap), "first": (_idx_gap[:10] if _idx_gap else []),
                           "note": "缺口日不判大盘跌破（与 exit_v7 的 market_ok=None 同口径）"},
         "exit_close_fallback": {"n": 0, "note": "未成交的卖单保留持仓，不回退到信号收盘价"},
@@ -2170,7 +2165,7 @@ def main(*, candidate_study=None, entry_filter=None, exit_study=None, exit_panel
             "hold_if_profit_above": a.hold_if_profit_above,
         },
     }
-    # ★ 2026-12-06（P0-2）：**成本口径**。此前只输出毛收益（`COST=0`，用户 2026-12-03 定），
+    # ★ 2026-12-06（P0-2）：**成本口径**。旧引擎只输出毛收益（`COST=0`，用户 2026-12-03 定），
     #   但对外标题一直引用毛收益 ⇒ 高估。这里用 `config/fees.py::round_trip_pct(100万)`
     #   实算「全成本往返」= 双边佣金 + 沪市过户费 + 印花税 + **双边滑点 0.15%/边**，
     #   与 gross 并列输出；**对外只允许引用 net**。

@@ -1,4 +1,8 @@
-"""收盘后更新两组隔离的前向模拟账户。委托只读取当时已经冻结的收盘信号。"""
+"""收盘后更新两组隔离的前向模拟账户。委托只读取当时已经冻结的收盘信号。
+
+组名 train_net 沿用历史键，实际采用当日冻结档案。stock_bull_7_28_56 另加均线过滤。
+两组与实盘账户独立，估值不能用于实盘停机。
+"""
 from __future__ import annotations
 
 import json
@@ -10,7 +14,7 @@ from filelock import FileLock
 
 from config import v7 as V7
 from config.fees import round_trip_pct
-from engine.v7_execution import PriceScale, trade_price
+from engine.v7_execution import PriceScale, high_open_blocked, trade_price
 from engine.v7_exit import quote_price
 from engine.v7_limits import DailyPriceBounds
 from engine.v7_universe import eligible, load_master, stock_name
@@ -76,7 +80,9 @@ def _opening(group, day, market, fill, side_factor):
         events.append(dict(action="buy_cancel", code=code, reason="资金在竞价前尚被原持仓占用"))
         return
     px, raw, reason = fill(code, day, "buy")
-    if px is None or raw >= order["abort_open_above"]:
+    # 旧档案在无参考价的测试/自定义撮合器中仍按冻结价核验。正式撮合已按当日参考价重算。
+    ref = (market[day].get(code) or {}).get("pre_close")
+    if px is None or (not ref and raw >= order["abort_open_above"]):
         events.append(dict(action="buy_cancel", code=code, reason=reason or "达到高开放弃价"))
         return
     invested = group["cash"]
@@ -141,6 +147,8 @@ def _fill_reader(market, cache, through):
                          scale=factor)
         if px is None:
             return None, None, "停牌、缺开盘价或触及该方向的价格边界"
+        if side == "buy" and high_open_blocked(px, quote.get("pre_close"), V7.ABORT_OPEN_GAP_PCT, factor):
+            return None, None, "缺除权参考价或达到当日高开放弃价"
         return px, scale.raw_close(code, day, px, end), None
 
     return fill

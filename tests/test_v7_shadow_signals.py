@@ -68,6 +68,8 @@ def test_industry_lookup_uses_only_prior_dated_assignments(tmp_path):
     assert read("20261204")[0] == {"code": "a"}
     assert read("20261204")[1]["fallback"] == "prior_dated"
     assert read("20261130")[0] == {}
+    missing, meta = industry_for_signal("20261130", directory=tmp_path, static_file=static, today="20261130")
+    assert not missing and meta["fallback"] == "no_prior_assignment"
     assert read("20261130", "legacy-static")[0] == {"code": "z"}
 
 

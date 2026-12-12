@@ -1,10 +1,5 @@
 # 知乎经验蒸馏 ZH-DISTILL-v1
 
-- 语料：`artifacts/zhihu_corpus/`（本次 34 条高相关回答/文章，402 候选，部分 API 失败）；
-- `auction_p01.py`：P01 156 笔的次日集合竞价分组；
-- `huimaqiang.py`：涨停回马枪（收盘确认版）；
-- `huimaqiang_1450.py`：14:50 分钟价入场版；
-- `huimaqiang_1450_real.py`：14:50 前可见数据复核；
-- `huimaqiang_nextopen.py`：次日开盘入场对照；
-- 结果：`reports/zhihu_huimaqiang*.json`；
-- 结论：仅“涨停回马枪+尾盘入场”有初步正收益；样本 46，不进入 P01；详见 `docs/ZHIHU_DISTILL_V1.md`。
+原始语料位于 `artifacts/zhihu_corpus/`，本次筛得 34 条高相关回答或文章。[auction_p01.py](auction_p01.py) 保留当时的 P01 次日竞价分组研究。
+
+回马枪回测已统一至 [H01](../huimaqiang/README.md)。旧版收盘预筛、当日卖出及重复回测脚本已移除，旧报告只供追溯。见 [知乎蒸馏记录](../../docs/ZHIHU_DISTILL_V1.md)。

@@ -8,7 +8,7 @@ from datahub import v7_pit
 
 class FinePanel:
     def __init__(self, source, days, codes, etf, close, pct, amount, board_ok,
-                 fine_dir=v7_pit.FINE, proxy_dir=v7_pit.PROXIES, proxy_mode="observed"):
+                 fine_dir=v7_pit.FINE, proxy_dir=v7_pit.PROXIES, proxy_mode="observed", cutoff=None):
         if source not in {"fine-static", "fine-pit"} or proxy_mode not in {"static", "observed"}:
             raise ValueError(f"Unsupported fine-industry source {source!r} or proxy mode {proxy_mode!r}")
         self.codes = np.asarray(codes, dtype=object)
@@ -23,7 +23,7 @@ class FinePanel:
         assignment = np.full(close.shape, -1, np.int16)
         missing = []
         carried = {}
-        static, _ = v7_pit.query_fine(days[-1],fine_dir)
+        static = v7_pit.query_fine(days[-1], fine_dir)[0] if source == "fine-static" else None
         if source == "fine-static" and static is None:
             raise ValueError("Static comparison requires the endpoint's dated listing")
         for i,d in enumerate(days):
@@ -37,7 +37,7 @@ class FinePanel:
             for code, name in mapping.items():
                 if code in col:
                     assignment[i,col[code]] = group(name)
-        history = v7_pit.proxy_history(proxy_dir, days[-1])
+        history = v7_pit.proxy_history(proxy_dir, days[-1], cutoff=cutoff)
         stamps = sorted(history)
         by_code = {v["code"]:v for v in etf.values()}
         current = {s:v["code"] for s,v in etf.items()}

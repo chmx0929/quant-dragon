@@ -49,12 +49,13 @@ import os
 import tempfile
 from filelock import FileLock
 import sys
-from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+
+from engine.v7_ledger import replay_fills
 
 FILLS = ROOT / "data" / "live" / "v7_fills.jsonl"
 POS = ROOT / "data" / "live" / "v7_positions.json"
@@ -98,65 +99,6 @@ def _read_positions(path: Path) -> list[dict] | None:
     except json.JSONDecodeError as e:
         raise SystemExit(f"[reconcile] {path.name} 不是合法 JSON：{e}")
     return list(d.get("positions") or [])
-
-
-def replay_fills(rows: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
-    """按成交日期和流水顺序回放。卖出仅消耗上一交易日及更早的 FIFO 批次。"""
-    lots = defaultdict(list)
-    cycles, closed, errors = {}, [], []
-    ordered = sorted(rows, key=lambda r: (str(r.get("date") or ""), str(r.get("ts") or ""))
-                     if isinstance(r, dict) else ("", ""))
-    for r in ordered:
-        try:
-            code, date = str(r["code"]), str(r["date"])
-            qty, price = int(r["shares"]), float(r["price"])
-            if not code or not r.get("side") or float(r["shares"]) != qty:
-                raise ValueError
-            if datetime.strptime(date, "%Y%m%d").strftime("%Y%m%d") != date:
-                raise ValueError
-        except (KeyError, TypeError, ValueError, OverflowError):
-            errors.append({"kind": "invalid_fill", "detail": "成交记录的证券、日期、方向、股数或价格无效"})
-            continue
-        if qty <= 0 or not (0 < price < float("inf")):
-            errors.append({"kind": "invalid_fill", "code": code, "detail": f"{date} 成交数量或价格无效"})
-            continue
-        if r["side"] == "buy":
-            lots[code].append({"entry_date": date, "entry": price, "shares": qty})
-            cycle = cycles.setdefault(code, {"code": code, "name": r.get("name") or "",
-                                             "entry_date": date, "shares": 0, "cost": 0., "proceeds": 0.})
-            cycle["shares"] += qty
-            cycle["cost"] += qty * price
-            continue
-        available = sum(lot["shares"] for lot in lots[code] if lot["entry_date"] < date)
-        if r["side"] != "sell" or qty > available:
-            errors.append({"kind": "invalid_fill", "code": code,
-                           "detail": f"{date} 申报卖出 {qty} 股，流水中 T+1 可卖 {available} 股"})
-            continue
-        remain = qty
-        while remain:
-            lot = lots[code][0]
-            take = min(remain, lot["shares"])
-            lot["shares"] -= take
-            remain -= take
-            if not lot["shares"]:
-                lots[code].pop(0)
-        cycle = cycles[code]
-        cycle["proceeds"] += qty * price
-        if not lots[code]:
-            avg_in = cycle["cost"] / cycle["shares"]
-            avg_out = cycle["proceeds"] / cycle["shares"]
-            closed.append({**cycle, "exit_date": date, "entry": avg_in, "exit": avg_out,
-                           "reason": r.get("reason"), "note": r.get("note") or "",
-                           "ret_pct": (avg_out / avg_in - 1) * 100})
-            del cycles[code]
-    positions = []
-    for code in sorted(cycles):
-        remaining = lots[code]
-        qty = sum(lot["shares"] for lot in remaining)
-        positions.append({"code": code, "name": cycles[code]["name"],
-                          "entry_date": remaining[0]["entry_date"], "shares": qty,
-                          "entry": sum(lot["shares"] * lot["entry"] for lot in remaining) / qty})
-    return positions, closed, errors
 
 
 def derive_positions(rows: list[dict]) -> list[dict]:

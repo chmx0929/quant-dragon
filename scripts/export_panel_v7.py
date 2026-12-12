@@ -46,19 +46,19 @@ def _ma(vals, n):
 
 def write_schemes(market_date: str) -> None:
     """更新本地策略说明。行情日期与采用这组规则的首个收盘日期分别记录。"""
+    from engine.v7_layers import _layers
+
+    market, sector, concept, stock = _layers()
+    # 与 README 和飞书策略页共享展示规则。插件实验室的预设不会覆盖这里的参数。
     schemes = [
-        {"key": "v7_breakout", "name": "v7 放量突破", "desc": (
-            f"市场涨停至少{V7.MIN_LIMIT_UP}家，情绪分≥{V7.SENT_BUY_MIN}。个股上穿MA7且收盘>MA28，"
-            f"涨幅>{V7.PCT_B:g}%，成交额≥{V7.MIN_AMT/1e8:g}亿元且>前五日均额的{V7.VOL_B:g}倍，"
-            f"尾盘涨幅≤{V7.TAIL30_MAX:g}%"), "slots": V7.MAX_POS, "enabled": True},
-        {"key": "v7_sector", "name": "行业五日强度排序", "desc": (
-            f"行业ETF优先，无覆盖时用行业等权代理。站上MA7，信号日前五日累计涨幅≥{V7.MIN_SEC_RET5:g}%。"
-            "优先强行业，同一行业取当日涨幅较低的合格股票"), "enabled": True},
-        {"key": "v7_concept", "name": "概念多头排列", "desc": "牛市中须属于至少一个成员数≥50且多头排列的概念", "enabled": bool(V7.CONCEPT_MODE)},
-        {"key": "v7_exit", "name": "规则卖点", "desc": (
-            f"个股收盘低于此前{V7.STOCK_EXIT_MA}个交易日有效收盘均值、大盘破MA{V7.EXIT_MA_WINDOW}、"
-            f"个股或行业放量下跌、行业连弱{V7.EXIT_SEC_WEAK_DAYS}日或当日涨幅<{V7.EXIT_SEC_DROP_PCT:g}%。"
-            "收盘确认，次一可成交开盘卖出"), "enabled": True},
+        {"key": "v7_breakout", "name": "P01 放量突破",
+         "desc": market["buy"] + "。" + stock["buy"], "slots": V7.MAX_POS, "enabled": True},
+        {"key": "v7_sector", "name": "行业过滤与强度排序",
+         "desc": sector["buy"] + "。按板块强度排序，板块内优先当日涨幅最低者。", "enabled": True},
+        {"key": "v7_concept", "name": "概念多头排列",
+         "desc": concept["buy"] + "。" + concept["buy_why"], "enabled": bool(V7.CONCEPT_MODE)},
+        {"key": "v7_exit", "name": "收盘卖点",
+         "desc": "。".join((stock["sell"], sector["sell"], market["sell"])), "enabled": True},
     ]
     _write("quantbox_schemes.json", {"generated_at": NOW, "market_date": market_date,
                                      "target_trade_date": max(market_date, V7.RULE_EFFECTIVE_DATE),
@@ -88,6 +88,22 @@ def _index_metrics(closes):
             "ma7": rounded(m7), "ma28": rounded(m28), "ma56": rounded(m56),
             "aboveMa7": cur >= m7 if cur is not None and m7 is not None else None,
             "regime": regime}
+
+
+def _market_text(above_ma7):
+    """指数位置只说明市场环境。是否触发清仓由生效的卖点开关决定。"""
+    note = "此前 7/28/56 日上证均线排列判定牛熊，供行业及概念筛选。"
+    disabled = {rule.strip() for rule in V7.DISABLE_SELL_RULES.split(",")}
+    if "market_break" in disabled:
+        trade = {None: "上证与 MA7 的关系未知", True: "上证收盘 ≥ MA7",
+                 False: "上证收盘 < MA7，仅披露"}[above_ma7]
+        note += (f"上证跌破 MA7 不触发卖出。上证收盘 ≥ MA7 且前一日情绪分 > {V7.SENT_HOLD_MAX} "
+                 "才暂缓常规卖点，既有待卖继续保留。")
+    else:
+        trade = {None: "指数清仓条件未知", True: "指数清仓条件未触发",
+                 False: "指数清仓条件触发，按持仓卖出规则执行"}[above_ma7]
+        note += "上证收盘严格低于此前 7 日均线触发大盘清仓。"
+    return trade, note
 
 
 def write_market_panels(days, mkt):
@@ -123,16 +139,14 @@ def write_market_panels(days, mkt):
     amt = sum(float(v.get("amount") or 0) for v in mkt[d].values()) / 1e5
     avg = np.mean([sum(float(v.get("amount") or 0) for v in mkt[x].values()) / 1e5
                    for x in days[-21:-1]]) if len(days) >= 21 else None
-    trade = {None: "指数清仓条件未知", True: "指数清仓条件未触发",
-             False: "指数清仓条件触发，按持仓卖出规则执行"}[sse["aboveMa7"]]
+    trade, note = _market_text(sse["aboveMa7"])
     _write("quantbox_regime.json", {"generated_at": NOW, "date": d, "target_trade_date": d,
                                     "engine": "v7-local", "sse_source": source["source"],
                                     "regime": sse["regime"], "trade": trade,
                                     "stats": {"indexAboveMa7": sse["aboveMa7"],
                                               "amountYi": round(amt, 1),
                                               "amountVs20d": round(amt / avg, 2) if avg else None},
-                                    "note": "此前7/28/56日上证均线排列判定牛熊，供行业及概念筛选。"
-                                            "上证收盘严格低于此前7日均线触发大盘清仓。"})
+                                    "note": note})
     return len(indices), sse["regime"]
 
 

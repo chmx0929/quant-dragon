@@ -1,27 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""按日 mark-to-market 计算 v7 的净值曲线与**真实净值回撤**（区别于逐笔已实现回撤）。
+"""根据单仓模拟成交重建逐日盯市净值，默认读 reports/v7_base_latest.json 并写 reports/v7_nav.json。
 
-为什么需要它
-------------
-`topdown_v9.py` 的最大回撤是**逐笔累乘**算的：`curve.append(curve[-1]*(1+ret))`。
-它只在「平仓那一刻」记账，**持仓期的浮亏完全不可见**。2026-12-04 审计发现：
-对外报的 13.12%（修复后 15.76%）是「已实现回撤」，而实盘账户看到的是净值回撤 ——
-两者可以差一倍以上（旧文档自己记过：已实现 42.69% vs 自助法 p95 62.7%）。
+买入日从成交价估至收盘，退出日按成交价结算。空仓保留现金，停牌或缺价延用前值。
+期末未平仓只扣已发生的买入成本。mdd_net_nav_pct 是扣费日净值最大回撤，
+mdd_realized_pct 为仅看平仓点的毛回撤。此报告不能代替实盘风控的 reports/v7_nav_live.json。
 
-本脚本用**日频估值**重建：
-  · 持仓日：`close(d) / close(d-1) - 1`（入场日按买入价起算，出场日按卖出价结算）；
-  · 空仓日：0（满仓单标的，空仓即现金）；
-  · 停牌/缺价：沿用前值（0 收益），不插值。
-输出净值序列、净值最大回撤、已实现回撤（对照）、年化、Calmar。
-
-用法
-----
-    python scripts/v7_nav.py                                  # 用现行基准产物
-    python scripts/v7_nav.py --src reports/xxx.json --json
-    python scripts/v7_nav.py --src reports/xxx.json --out reports/v7_nav.json
-
-退出码：0 正常；2 输入缺失。
+--src 指定回放，--cache 指定行情，--out 可另存。--json 不禁止写盘。输入缺失或无效返回 2。
 """
 from __future__ import annotations
 

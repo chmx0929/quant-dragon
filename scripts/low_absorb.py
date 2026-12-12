@@ -74,7 +74,7 @@ from quant.screen.selector import (SELECTOR_CALM, SELECTOR_RANDOM,  # noqa: E402
 # ⚠️ 它**不改变「该不该买」**：OOS 段整策略仍是亏的（small −1.89%、随机 −10.79%），
 #   只是少亏 9pp。环境/仓位开关（由用户自行安排）比选股更重要。
 # ⚠️ 回滚：改回 `SELECTOR_RANDOM` 一行即退；`small_select` 缺特征时也会自动退回随机。
-# 完整证据见 README §22.14~22.15 与 reports/selector-alpha-20261020.html。
+# 完整证据见 旧版 README §22.14~22.15 与 reports/selector-alpha-20261020.html。
 SELECT_MODE = SELECTOR_SMALL
 
 LEVEL_DIR = DATA_DIR / "levels"

@@ -1,86 +1,104 @@
-# -*- coding: utf-8 -*-
-"""UP 95391373 可量化规则的初筛：首板缩量次日 / 倍量阳，持有 3/5/10 日。"""
-import pickle,json,numpy as np
+"""用 UP 95391373 教学视频提炼的规则对本地日线做事件初筛，不解析标题荐股。
+按入场后第 3、5、10 个交易日开盘价及十万元名义成本算各组笔均净收益和净胜率。
+按事件统计，允许重叠，不处理跌停排队。与 B 站标题观察池、微博方向台账分别统计。"""
+
+from collections import defaultdict
 from pathlib import Path
-R=Path(r"E:/quant-dragon")
-m=pickle.loads((R/"data/backtest/cache/marketx_live.pkl").read_bytes()); days=sorted(m); di={d:i for i,d in enumerate(days)}
-lim=pickle.loads((R/"data/limit/limit_list.pkl").read_bytes())
-master=pickle.loads((R/"data/alt/v7_security_master.pkl").read_bytes()) if (R/"data/alt/v7_security_master.pkl").exists() else {}
-# 可交易股票池：主板、非ST/退、上市>=60、排除688/300/8/4/920
-codes=set()
-for d,rec in m.items():
- for c in rec: codes.add(c)
-def ok(c):
- if c.startswith(("688","689","300","301","302","8","4","920")): return False
- n=(master.get(c) or [None])[0] if master else None
- if isinstance(n,tuple): n=n[0]
- if n and ("ST" in str(n) or "退" in str(n)): return False
- return True
-codes=[c for c in codes if ok(c)]
-print("codes",len(codes))
-C={c:np.array([(m[d].get(c) or {}).get("close") or np.nan for d in days],float) for c in codes}
-O={c:np.array([(m[d].get(c) or {}).get("open") or np.nan for d in days],float) for c in codes}
-V={c:np.array([((m[d].get(c) or {}).get("amount") or np.nan) for d in days],float) for c in codes}
-A={c:np.array([((m[d].get(c) or {}).get("amount") or np.nan)*1000 for d in days],float) for c in codes}
-P={c:np.array([(m[d].get(c) or {}).get("pct_chg") or np.nan for d in days],float) for c in codes}
-H={c:np.array([(m[d].get(c) or {}).get("high") or np.nan for d in days],float) for c in codes}
-L={c:np.array([(m[d].get(c) or {}).get("low") or np.nan for d in days],float) for c in codes}
-limU={d:{x.get("ts_code") for x in (lim.get(d) or []) if x.get("limit")=="U"} for d in days}
-cost=0.0036908
-def fwd(c,e,n):
- j=e+n
- if j>=len(days): return None
- o=O[c][j]
- if not np.isfinite(o) or o<=0: return None
- return o/O[c][e]*(1-cost)-1
-def add(events,c,d,e): 
- for n in (3,5,10):
-  r=fwd(c,e,n)
-  if r is not None: events.setdefault(n,[]).append(r*100)
-def stats(v):
- v=np.array(v,float); return {"n":int(len(v)),"mean":round(float(v.mean()),3),"median":round(float(np.median(v)),3),"win":round(float((v>0).mean()*100),1)}
-# 数据集 2022-01 ~ 2026-12
-start=di.get("20220104",0); end=len(days)-11
-sig1={}; sig1_ctl={}; sig2={}
-for i in range(start,end):
- d=days[i]; U=limU.get(d) or set()
- for c in codes:
-  Cc=C[c]; Oc=O[c]; Vc=V[c]; Pc=P[c]; Ac=A[c]
-  if not np.isfinite(Cc[i]) or not np.isfinite(Vc[i]) or Vc[i]<=0: continue
-  # 倍量阳
-  if i>0 and np.isfinite(Vc[i-1]) and Vc[i-1]>0 and Vc[i]>=2*Vc[i-1] and Pc[i]>=5 and Cc[i]>Oc[i]:
-   if np.isfinite(Oc[i+1]) and Oc[i+1]>0 and Oc[i+1]/Cc[i]-1<0.095:
-    add(sig2,c,i,i+1)
-  if c in U:
-   # 首板：前5日无涨停
-   prev=set()
-   for k in range(1,6):
-    prev |= limU.get(days[i-k]) or set()
-   if c in prev: continue
-   # 当日放量 >=1.5倍前5日均量
-   v5=np.nanmean(Vc[i-5:i]) if i>=5 else np.nan
-   if not np.isfinite(v5) or Vc[i]<1.5*v5: continue
-   # 次日缩量 <=2/3、非涨停、涨跌幅在[-5,5]
-   if i+1>=len(days): continue
-   if not np.isfinite(Vc[i+1]) or Vc[i+1]>2/3*Vc[i]: continue
-   if c in (limU.get(days[i+1]) or set()): continue
-   if not (-5<=Pc[i+1]<=5): continue
-   # 入场 D+2 开盘
-   if i+2>=len(days) or not np.isfinite(Oc[i+2]) or Oc[i+2]<=0: continue
-   if Oc[i+2]/Cc[i+1]-1>=0.095: continue
-   add(sig1,c,i,i+2)
-   # control: 次日不缩量
-   if Vc[i+1]>Vc[i] and np.isfinite(Oc[i+2]) and Oc[i+2]>0 and Oc[i+2]/Cc[i+1]-1<0.095:
-    add(sig1_ctl,c,i,i+2)
-print("首板缩量次日",{k:stats(v) for k,v in sig1.items()})
-print("首板不缩量对照",{k:stats(v) for k,v in sig1_ctl.items()})
-print("倍量阳",{k:stats(v) for k,v in sig2.items()})
-# 基线：每20个交易日抽样全池，下一开盘买入，持有3/5/10
-base={}
-for i in range(start,end,20):
- if i+11>=len(days): break
- for c in codes:
-  if not np.isfinite(O[c][i+1]) or O[c][i+1]<=0: continue
-  add(base,c,i,i+1)
-print("基线",{k:stats(v) for k,v in base.items()})
-(R/"reports/up95391373_candidate_screen.json").write_text(json.dumps({"sig1":{k:stats(v) for k,v in sig1.items()},"sig1_ctl":{k:stats(v) for k,v in sig1_ctl.items()},"sig2":{k:stats(v) for k,v in sig2.items()},"base":{k:stats(v) for k,v in base.items()}},ensure_ascii=False,indent=1),encoding="utf-8")
+import sys
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from config.fees import round_trip_pct
+from engine.v7_universe import eligible
+from scripts.blogger_common import full_code, load_pickle, valid_price
+
+
+def screen(market, limits, master):
+    days = sorted(market)
+    if days[-1] > master["through"]:
+        raise ValueError("证券主表未覆盖研究结束日")
+    # 明确区分缺失的涨停表与空涨停表。
+    # 早期日线没有成交量 vol 字段，全窗口统一使用成交额 amount 代理量能。
+    boards = [{x["ts_code"] for x in limits[day] if x.get("limit") == "U"} for day in days]
+    results = defaultdict(lambda: {3: [], 5: [], 10: []})
+
+    def quote(code, i, key):
+        return market[days[i]].get(code, {}).get(key)
+
+    def add(label, code, i):
+        # 所有分组含基线共用交易日主板、上市满 60 个交易日、非 ST 和跳空限制。
+        entry = quote(code, i, "open")
+        last = quote(code, i - 1, "close")
+        if not valid_price(entry) or not valid_price(last) or entry / last >= 1.095:
+            return
+        if not eligible(master, code, days[i]) or master["stocks"][code][1] > days[i - 60]:
+            return
+        cost = round_trip_pct(100_000, code)
+        for hold, values in results[label].items():
+            if i + hold >= len(days):
+                continue
+            out = quote(code, i + hold, "open")
+            if valid_price(out):
+                values.append((out / entry - 1) * 100 - cost)
+
+    for i in range(60, len(days) - 4):
+        day = days[i]
+        prior = set().union(*boards[i - 5 : i])
+        for code in boards[i] - prior:
+            if not full_code(code) or not eligible(master, code, day):
+                continue
+            add("首板一进二", code, i + 1)
+            if code in boards[i + 1] or not eligible(master, code, days[i + 1]):
+                continue
+            amounts = [quote(code, k, "amount") for k in range(i - 5, i + 2)]
+            pct = quote(code, i + 1, "pct_chg")
+            if not all(valid_price(v) for v in amounts) or pct is None or not -5 <= pct <= 5:
+                continue
+            if amounts[5] < 1.5 * sum(amounts[:5]) / 5:
+                continue
+            if amounts[6] <= 2 / 3 * amounts[5]:
+                add("首板缩量次日", code, i + 2)
+            elif amounts[6] > amounts[5]:
+                add("首板放量对照", code, i + 2)
+
+        for code, bar in market[day].items():
+            if not code.startswith(("00", "60")):
+                continue
+            if i % 20 == 0 and full_code(code) and eligible(master, code, day):
+                add("基线", code, i + 1)
+            if (bar.get("pct_chg") or 0) < 5 or not full_code(code) or not eligible(master, code, day):
+                continue
+            prev_amount, amount = quote(code, i - 1, "amount"), bar.get("amount")
+            if not valid_price(prev_amount) or not valid_price(amount) or amount < 2 * prev_amount:
+                continue
+            if (
+                not valid_price(bar.get("close"))
+                or not valid_price(bar.get("open"))
+                or bar["close"] <= bar["open"]
+            ):
+                continue
+            add("倍量阳", code, i + 1)
+            low = bar.get("low")
+            lows = [quote(code, k, "low") for k in range(i + 1, i + 4)]
+            if valid_price(low) and all(valid_price(v) and v >= low for v in lows):
+                add("倍量不穿", code, i + 4)
+    return results
+
+
+def main():
+    results = screen(
+        load_pickle("data/backtest/cache/marketx_live.pkl"),
+        load_pickle("data/limit/limit_list.pkl"),
+        load_pickle("data/alt/v7_security_master.pkl"),
+    )
+    for label, groups in results.items():
+        print(label)
+        for hold, returns in groups.items():
+            v = np.array(returns)
+            if len(v):
+                print(f"  {hold}日 n={len(v)} 均值={v.mean():+.3f}% 胜率={(v > 0).mean():.1%}")
+
+
+if __name__ == "__main__":
+    main()

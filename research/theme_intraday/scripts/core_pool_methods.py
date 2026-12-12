@@ -1,44 +1,95 @@
-# -*- coding: utf-8 -*-
-"""比较核心票池的几种取法：全部历史/最近一期/最近两期/重复出现/最近+重复/衰减。"""
-import json,pickle,statistics,collections
+"""事后事件研究。以同一主板非 ST 成员基准比较历史核心池，不是交易回测。"""
+
+import json
+import sys
+from collections import Counter, defaultdict
 from pathlib import Path
-R=Path(r"E:/quant-dragon背");R=Path(r"E:/quant-dragon");M=pickle.loads((R/"data/backtest/cache/marketx_live.pkl").read_bytes());MD=sorted(M);names=pickle.loads((R/"data/live/stock_names.pkl").read_bytes())
-H=json.loads((R/"research/theme_intraday/core_history_full.json").read_text(encoding="utf-8"));TM=pickle.loads((R/"data/ths/ths_member.pkl").read_bytes())
-def ret(c,s,e):
- try:return M[e][c]["close"]/M[s][c]["close"]-1
- except Exception:return None
-themes={}
-for x in H:themes.setdefault(x["theme"],[]).append(x)
-methods=["all_prior","latest","last2","repeat2","latest_plus_repeat","decay"]
-agg={m:[] for m in methods}
-for theme,eps in themes.items():
- eps.sort(key=lambda x:x["start"])
- for j in range(2,len(eps)):
-  x=eps[j];prior=eps[:j]
-  counts=collections.Counter()
-  for e in prior:
-   for c in e["cores"]:counts[c["code"]]+=1
-  pools={
-   "all_prior":set(counts),
-   "latest":{c["code"] for c in prior[-1]["cores"]},
-   "last2":{c["code"] for e in prior[-2:] for c in e["cores"]},
-   "repeat2":{c for c,n in counts.items() if n>=2},
-   "latest_plus_repeat":{c["code"] for c in prior[-1]["cores"]}|{c for c,n in counts.items() if n>=2},
-  }
-  # 衰减：越近权重越高，取前4
-  score=collections.defaultdict(float)
-  for age,e in enumerate(reversed(prior)):
-   for c in e["cores"]:score[c["code"]]+=0.5**age
-  pools["decay"]=set(sorted(score,key=score.get,reverse=True)[:4])
-  try:base=[ret(c,x["start"],x["peak"]) for c in TM.get(x.get("code",""),[]) if c in names]
-  except Exception:continue
-  base=[z for z in base if z is not None]
-  if not base:continue
-  for m,codes in pools.items():
-   rr=[ret(c,x["start"],x["peak"]) for c in codes];rr=[z for z in rr if z is not None]
-   if rr:agg[m].append({"theme":theme,"diff":statistics.mean(rr)-statistics.mean(base),"core":statistics.mean(rr),"all":statistics.mean(base)})
-out={}
-for m,rs in agg.items():
- out[m]={"n":len(rs),"core":round(statistics.mean([x["core"] for x in rs])*100,2),"all":round(statistics.mean([x["all"] for x in rs])*100,2),"diff":round(statistics.mean([x["diff"] for x in rs])*100,2),"win":round(sum(1 for x in rs if x["diff"]>0)/len(rs)*100,1)}
-print(json.dumps(out,ensure_ascii=False,indent=1))
-(R/"research/theme_intraday/core_pool_methods.json").write_text(json.dumps(out,ensure_ascii=False,indent=1),encoding="utf-8")
+from statistics import fmean
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from engine.v7_universe import eligible
+from research.theme_intraday.scripts.build_core_history_full import OUTPUT, Market, load
+
+
+def pools(history):
+    counts = Counter(code for wave in history for code in wave)
+    repeat = {code for code, n in counts.items() if n >= 2}
+    score = defaultdict(float)
+    for age, wave in enumerate(reversed(history)):
+        for code in wave:
+            score[code] += 0.5**age
+    return {
+        "all_prior": set(counts),
+        "latest": history[-1],
+        "last2": history[-1] | history[-2],
+        "repeat2": repeat,
+        "latest_plus_repeat": history[-1] | repeat,
+        "decay": set(sorted(score, key=lambda c: (-score[c], c))[:4]),
+    }
+
+
+def compare(market, members, history):
+    """仅按指数代码分组。起点当天收盘已明确的上一段才参与，当前段仍含事后选择。"""
+    groups = defaultdict(list)
+    for wave in history:
+        if wave["confirmed"]:
+            groups[wave["code"]].append(wave)
+    outcomes = defaultdict(list)
+    for index, waves in groups.items():
+        for current in sorted(waves, key=lambda x: x["start"]):
+            s, e = current["start"], current["peak"]
+            prior = [
+                {r["code"] for r in w["cores"]}
+                for w in sorted(waves, key=lambda x: x["confirmed"])
+                if w["confirmed"] <= s
+            ]
+            if not prior:
+                continue
+            returns = {}
+            for code in members[index]:
+                if not eligible(market.master, code, s) or not eligible(market.master, code, e):
+                    continue
+                base, end = market.adjusted(code, s), market.adjusted(code, e)
+                if base and end:
+                    returns[code] = end / base - 1
+            if not returns:
+                continue
+            candidates = {"prior_1plus": set.union(*prior)}
+            if len(prior) >= 2:
+                candidates.update(pools(prior))
+            benchmark = fmean(returns.values())
+            for method, codes in candidates.items():
+                valid = sorted(codes & returns.keys())
+                if valid:
+                    outcomes[method].append((fmean(returns[c] for c in valid), benchmark))
+    return {
+        key: {
+            "n": len(values),
+            "core": round(100 * fmean(a for a, b in values), 3),
+            "all": round(100 * fmean(b for a, b in values), 3),
+            "excess_pp": round(100 * fmean(a - b for a, b in values), 3),
+            "outperform_pct": round(100 * fmean(a > b for a, b in values), 2),
+        }
+        for key, values in outcomes.items()
+    }
+
+
+if __name__ == "__main__":
+    if not OUTPUT.exists():
+        raise SystemExit("请先运行 build_core_history_full.py")
+    history = json.loads(OUTPUT.read_bytes())
+    market = Market()
+    if history["through"] != market.days[-1]:
+        raise SystemExit("日期不一致，请重建核心库")
+    output = {
+        "through": history["through"],
+        "membership": "static",
+        "results": compare(market, load("ths/ths_member.pkl"), history["rows"]),
+    }
+    text = json.dumps(output, ensure_ascii=False, indent=1)
+    print(text)
+    Path(__file__).resolve().parents[1].joinpath("core_pool_corrected.json").write_text(
+        text + "\n", encoding="utf-8"
+    )

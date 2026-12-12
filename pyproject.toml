@@ -40,6 +40,7 @@ dependencies = [
     "numpy==2.3.5",
     "tushare==1.4.29",
     "filelock==3.20.0",
+    "pyarrow==21.0.0",
 ]
 
 [tool.setuptools.packages.find]

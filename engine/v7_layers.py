@@ -1,11 +1,8 @@
 # -*- coding: utf-8 -*-
-"""各层买卖点单一事实源（供 README / Feishu / 审计脚本共用）。
+"""P01 规则说明，供项目文档、策略页和 QuantBox 共用。
 
-原则
-----
-· 每一条都对应代码里真实存在的开关；validate() 会检查引用的 config 常量存在且值可格式化。
-· 回测（topdown_v9.py）与实盘（pick_v7.py / exit_v7.py）消费同一份 config，本模块只做「文字映射」，
-  不参与计算，避免文档与代码再次漂移。
+阈值取 config.v7，买卖决策仍由选股、卖点与账户代码计算。
+validate 只检查配置名，生成一致性不能替代行为测试。
 """
 from __future__ import annotations
 
@@ -16,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from config import v7 as V  # noqa: E402
+from config.fees import SLIPPAGE, round_trip_pct  # noqa: E402
 
 
 def _layers() -> list[dict]:
@@ -24,15 +22,13 @@ def _layers() -> list[dict]:
         {
             "layer": "大盘（市场）",
             "buy": (f"全市场涨停家数 ≥ {V.MIN_LIMIT_UP} 家"
-                    f" 且 情绪温度分 ≥ {V.SENT_BUY_MIN}（弱势日不开新仓）"),
+                    f" 且 情绪温度分 ≥ {V.SENT_BUY_MIN}（未达标或缺数据不开新仓）"),
             "buy_why": (
-                "涨停家数是市场赚钱效应/主线的直接度量。低于门槛说明市场没有主线、没有赚钱效应，"
-                "此时的放量突破多为孤立噪声（次日无法持续）；达到门槛说明有资金在做多、有接力，"
-                "突破更容易兑现。数据取信号日收盘后的全市场涨停池（PIT，不含未来信息）。"
-                f"情绪温度分是市场级广度指标：< {V.SENT_BUY_MIN} 视为弱势日，同样不开新仓（PIT，lag=1 用于卖出侧）。"
+                "买点同时读取信号日涨停池的去重代码数和信号日情绪。两者只限制新增候选。"
+                "卖点暂缓使用前一交易日的情绪，不能用当天分数代替。"
             ),
             "sell": ("P01 关闭「上证收盘 < MA7 全部清仓」，仅保留披露；"
-                     f"情绪温度分 > {V.SENT_HOLD_MAX} 时个股/板块常规卖点暂缓"),
+                     f"上证收盘 ≥ MA7 且前一日情绪温度分 > {V.SENT_HOLD_MAX} 时个股/板块常规卖点暂缓"),
             "sell_why": (
                 "P01 把组合风控下放到个股/板块趋势失守与持仓回撤/限时，不再用大盘均线做全清；"
                 "大盘跌破 MA7 仍会展示给用户，但不作为卖点触发。"
@@ -42,29 +38,26 @@ def _layers() -> list[dict]:
         {
             "layer": "行业 / 板块",
             "buy": (
-                "板块站上自身 MA7；近 20 日上涨日量能 > 下跌日量能；"
+                "板块收盘 > MA7。前 20 日上涨日与下跌日成交额合计之比仅在有限且 < 1 时剔除。"
                 + (f"信号日前 5 个交易日累计涨幅 ≥ {V.MIN_SEC_RET5:g}%；" if getattr(V, "MIN_SEC_RET5", 0) > -90
                    else "P01 关闭「板块 5 日涨幅」门槛；")
-                # ★ 2026-12-08 审计（B1）：`ALIGN_MODE=1` 时牛市还要求板块 MA7>MA28>MA56
-                #   严格多头（pick_v7 的 S7 / 内核 `sector_bull`）。此前层表**完全没写**这条，
-                #   读者会以为板块层只有「站上 MA7 + 量能 + 非严格空头」⇒ 低估了买点约束。
+                # 正式 run_mode=bull 在牛市加验板块排列。
                 + (f"牛市时板块 MA7>MA28>MA56 严格多头（ALIGN_MODE={V.ALIGN_MODE}）；"
                    if getattr(V, "ALIGN_MODE", 0) else "")
-                + f"板块 MA{'/'.join(map(str, getattr(V, 'ENTRY_SECTOR_MA_NONBEAR', ()) or ()))} 非严格空头；"
+                + f"板块 MA{'/'.join(map(str, getattr(V, 'ENTRY_SECTOR_MA_NONBEAR', ()) or ()))} 均须有效，排除短均线 < 中均线 < 长均线的严格空头排列。"
                 "只做满足条件的板块（板块内再排序取票）"
             ),
             "buy_why": (
-                "个股突破需要板块共振才有持续性：板块趋势向上（站上 MA7 + 20 日量能）说明资金在行业层面流入，"
-                "20 日量能对比用于排除缩量反弹。行业用对应 ETF 代表（无 ETF 的行业用等权成员合成），"
-                "ETF 是实盘可直接交易的代理，避免只做「纸面板块」。"
+                "板块优先用已知行业 ETF 复权序列，缺少可用代理时用成员等权。"
+                "量能窗口不含信号日。上涨和下跌日成交额合计相等时通过，下跌日合计为零时该项不拦截。"
             ),
             "sell": (
                 f"板块失守 MA{'/'.join(map(str, getattr(V, 'EXIT_SECTOR_TREND_MA', ()) or ()))} 严格多头排列（P01 趋势卖点）；"
-                "原 P01 关闭板块连弱/放量跌/单日大跌三条"
+                "P01 已关闭板块连弱、板块放量跌和板块单日大跌三条旧规则"
             ),
             "sell_why": (
-                "P01 把板块从「三条短周期卖点」改成「失守 5/20/60 多头排列」：只在中长期趋势破坏时下车，"
-                "不被单日噪声洗出；该规则与个股趋势卖点同属普通卖点，情绪 > SENT_HOLD_MAX 时暂缓。"
+                "失守要求上一交易日严格多头、当日不再严格多头。两次排列均包含各自判定日的收盘价。"
+                "持续不满足排列本身不会每天生成新的失守信号。"
             ),
             "code": "EXIT_SECTOR_TREND_MA / SENT_HOLD_MAX",
         },
@@ -72,15 +65,11 @@ def _layers() -> list[dict]:
             "layer": "概念",
             "buy": f"个股须属于至少 1 个「多头排列」概念（CONCEPT_MODE={V.CONCEPT_MODE}，牛市校验）",
             "buy_why": (
-                "概念是题材资金的载体：个股有概念共振说明有题材资金关注，突破更容易被接力。"
-                "只要求「至少一个多头概念」而不是更多，是因为实测加严（≥2 个）会砍掉大量合格信号"
-                "（概念扩散度作过滤/排序均实测为负）。概念池取成员数 ≥ 50 的 68 个窄概念。"
+                f"概念池门槛为 {V.CONCEPT_POOL_MIN_MEMBERS} 名成员。只有牛市才额外要求至少一个所属概念多头。"
+                "历史对照必须说明使用信号日前的可用快照还是事后名单。"
             ),
-            "sell": "概念层不直接触发卖出（只作买入前置过滤；卖出由大盘/板块/个股三条链决定）",
-            "sell_why": (
-                f"概念热度减弱时，持仓继续跟踪板块是否连弱、个股是否跌破此前 {V.STOCK_EXIT_MA} 日均线；"
-                "若直接按概念退潮卖出，会在强势股回调时过早下车（实测把卖点交给价格更稳）。"
-            ),
+            "sell": "概念不直接触发卖出。",
+            "sell_why": "概念热度变化不会撤销已产生的待卖计划。",
             "code": "CONCEPT_MODE / CONCEPT_POOL_MIN_MEMBERS",
         },
         {
@@ -90,38 +79,33 @@ def _layers() -> list[dict]:
                 f" + 当日涨幅 > {V.PCT_B:g}%"
                 f" + 成交额 > {V.VOL_B:g} × 前5日均成交额"
                 f" + 收盘 > MA28（ENTRY_MA28={int(getattr(V, 'ENTRY_MA28', 1))}）"
-                f"；过滤：主板非 ST/退 · 成交额 ≥ {V.MIN_AMT/1e8:g} 亿 · 总市值 ≤ {V.MAX_MV_YI:g} 亿"
-                f" · 尾盘30分钟涨幅 ≤ {V.TAIL30_MAX:g}%"
+                f"；过滤：主板非 ST/退 · 上市满 {V.MIN_LIST_DAYS} 个交易日 · 成交额 ≥ {V.MIN_AMT/1e8:g} 亿 · 总市值 ≤ {V.MAX_MV_YI:g} 亿"
+                f" · 尾盘30根分钟线首尾收盘涨幅（14:31 至 15:00）≤ {V.TAIL30_MAX:g}%"
                 + (f" · 换手率 ≤ {V.TURN_RATIO_MAX:g} × 20日均换手" if getattr(V, "TURN_RATIO_MAX", 1e9) < 1e8
                    else " · P01 关闭换手率上限")
                 + f" · 个股 MA{'/'.join(map(str, getattr(V, 'ENTRY_STOCK_MA_BULL', ()) or ()))} 严格多头"
                 + f" · 情绪分 ≥ {V.SENT_BUY_MIN}"
+                "。前 20 日上涨与下跌日成交额合计均有效时，前者须 ≥ 后者。个股收盘须 ≥ 板块低点日对应个股收盘"
                 "；排序：先按板块强度，再在板块内取当日涨幅最弱的一只（RANK=insec）"
             ),
             "buy_why": (
-                f"MA7 上穿确认短期趋势，涨幅超过 {V.PCT_B:g}% 确认强度，成交额超过前 5 日均额的 {V.VOL_B:g} 倍确认放量，"
-                f"收盘站上 MA28 确认中期结构。成交额下限为 {V.MIN_AMT/1e8:g} 亿元，"
-                f"总市值上限为 {V.MAX_MV_YI:g} 亿元，尾盘涨幅上限为 {V.TAIL30_MAX:g}%，"
-                + (f"换手上限为 20 日均换手的 {V.TURN_RATIO_MAX:g} 倍。" if getattr(V, "TURN_RATIO_MAX", 1e9) < 1e8
-                   else "P01 关闭换手率上限。")
-                + f"个股 MA{'/'.join(map(str, getattr(V, 'ENTRY_STOCK_MA_BULL', ()) or ()))} 必须严格多头（信号日前收盘计算）。"
-                + f"情绪分低于 {V.SENT_BUY_MIN} 时不开新仓。"
-                "同板块有多个合格候选时，优先选择当日涨幅较低者。旧 131 笔基准的 41 组可成交配对在 1、3、5 日的相对收益方向不一致。"
+                "买点均线使用判定日之前的窗口，上穿分别比较昨天和今天各自的均线。"
+                f"在信号日及此前 {V.LOOKBACK_TDAYS} 个交易日的板块累计收益序列中定位首次最低点，"
+                "比较的是同一只股票在低点日与信号日的收盘。低点日股价缺失时剔除。"
             ),
             "sell": (
-                f"A. 个股收盘 < 此前 {V.STOCK_EXIT_MA} 个交易日的有效收盘均值（MA{V.STOCK_EXIT_MA}，不含当日）；"
+                f"A. 个股收盘 < 此前 {V.STOCK_EXIT_MA} 个交易日的有效收盘均值（MA{V.STOCK_EXIT_MA}，不含当日，至少 3 个有效值）；"
                 f"B. 个股放量下跌：当日跌 且 成交额 > {V.EXIT_DUMP_VOL_MULT:g} × 前5日均额；"
-                "C. 灾难止损：关闭；"
-                f"D. 个股失守 MA{'/'.join(map(str, getattr(V, 'EXIT_STOCK_TREND_MA', ()) or ()))} 严格多头（P01 趋势卖点）；"
-                f"E. 持仓最高收盘回撤 ≥ {getattr(V, 'P01_TRAIL_GIVE_PCT', 0):g}%；"
-                f"F. 持有满 {getattr(V, 'P01_MAX_HOLD_DAYS', 0)} 个交易日（买入日收盘=0）；"
-                "无固定止盈；卖出统一在触发日次一交易日开盘执行（T+1）"
+                f"C. 个股失守 MA{'/'.join(map(str, getattr(V, 'EXIT_STOCK_TREND_MA', ()) or ()))} 严格多头（P01 趋势卖点）；"
+                f"D. 持仓最高收盘回撤 ≥ {getattr(V, 'P01_TRAIL_GIVE_PCT', 0):g}%；"
+                f"E. 持有满 {getattr(V, 'P01_MAX_HOLD_DAYS', 0)} 个交易日（买入日收盘=0）；"
+                "固定止损与止盈均关闭。卖出最早在触发后的下一交易日开盘执行（T+1）"
             ),
             "sell_why": (
-                f"个股收盘跌破此前 {V.STOCK_EXIT_MA} 日均值、放量下跌、失守 5/10/20 多头、峰值回撤 5% 或持有满 3 日时，记录收盘卖点。"
-                "卖单在下一可成交开盘执行。旧 131 笔口径的分钟止损回放曾提前卖出随后上涨的持仓。"
+                "个股五条加板块趋势一条，共六条普通卖点。破均线用此前窗口，失守排列则比较昨天与今天各自含当日的均线。"
+                "买入日可以在收盘判卖，受阻的卖单保留到后续可成交开盘。"
             ),
-            "code": "PCT_B / VOL_B / ENTRY_MA28 / MIN_AMT / MAX_MV_YI / TAIL30_MAX / ENTRY_STOCK_MA_BULL / SENT_BUY_MIN / STOCK_EXIT_MA / EXIT_DUMP_VOL_MULT / EXIT_STOCK_TREND_MA / P01_TRAIL_GIVE_PCT / P01_MAX_HOLD_DAYS",
+            "code": "LOOKBACK_TDAYS / PCT_B / VOL_B / ENTRY_MA28 / MIN_AMT / MAX_MV_YI / TAIL30_MAX / ENTRY_STOCK_MA_BULL / SENT_BUY_MIN / STOCK_EXIT_MA / EXIT_DUMP_VOL_MULT / EXIT_STOCK_TREND_MA / P01_TRAIL_GIVE_PCT / P01_MAX_HOLD_DAYS",
         },
     ]
 
@@ -131,26 +115,31 @@ def execution_rows() -> list[dict]:
     gap = getattr(V, "ABORT_OPEN_GAP_PCT", 9.5)
     return [
         {"item": "规则生效", "rule": f"自 {V.RULE_EFFECTIVE_DATE[:4]}-{V.RULE_EFFECTIVE_DATE[4:6]}-{V.RULE_EFFECTIVE_DATE[6:]} 收盘信号起执行 {V.RULE_PROFILE}",
-         "why": "已生成的收盘计划沿用当日归档的阈值；次日开盘执行原计划。"},
-        {"item": "买入时点", "rule": "信号日收盘后选股 → 次一交易日 开盘买入",
+         "why": "归档保留信号日阈值。候选须通过持仓、对账、风控和实际成交条件。"},
+        {"item": "买入时点", "rule": "信号日收盘后选股 → 次一交易日开盘按计划尝试买入",
          "why": "收盘信号需要收盘价才能确认，无法在当日收盘前得知；次日开盘是实盘可执行口径。"},
         {"item": "高开放弃", "rule": f"次日开盘涨幅 ≥ {gap:g}% 放弃该笔（不追高、不换票）",
-         "why": "大幅高开意味着买点已被抢跑，次日开盘买入的赔率显著变差；实盘也无法在涨停板上成交。"},
+         "why": "用买入日官方参考价计算放弃线，向上取整到分。除权时重新核对，开盘价达到放弃线就跳过。"},
         {"item": "T+1", "rule": "T 日买入，T 日收盘可判卖，最早 T+1 交易日卖出",
          "why": "同一开盘先处理旧仓成交，再按释放的资金执行新仓。未成交旧仓继续持有并保留卖单。"},
-        {"item": "卖出时点", "rule": "收盘判定卖点 → 次一交易日开盘卖出",
+        {"item": "卖出时点", "rule": "收盘判定卖点 → 次一交易日开盘尝试卖出",
          "why": "收盘后确认规则。开盘卖单未成交时保留原仓位和原始卖出信号。"},
         {"item": "仓位", "rule": f"MAX_POS={V.MAX_POS}：单只满仓，不加杠杆，空仓是常态",
          "why": "用户 2026-12-01 定：只做最强、不做分散；收益与回撤都集中在这一只上。"},
-        {"item": "情绪抑制", "rule": f"前一日情绪分 > {V.SENT_HOLD_MAX} 时，个股/板块卖点暂缓（含趋势失守与回撤/限时）",
-         "why": "P01 风控仍沿用强势日暂缓，避免在情绪极强日被单一回撤触发洗出。"},
+        {"item": "情绪抑制", "rule": f"上证收盘 ≥ MA7 且前一日情绪分 > {V.SENT_HOLD_MAX} 时，个股/板块卖点暂缓（含趋势失守与回撤/限时）",
+         "why": "只暂缓新触发的常规卖点。此前已产生的待卖仍保留，账户停机另行判断。"},
         {"item": "持仓风控", "rule": (f"最高收盘回撤 ≥ {getattr(V, 'P01_TRAIL_GIVE_PCT', 0):g}% 或 "
-                                      f"持有满 {getattr(V, 'P01_MAX_HOLD_DAYS', 0)} 个交易日 ⇒ 收盘卖点，次日开盘卖"),
+                                      f"持有满 {getattr(V, 'P01_MAX_HOLD_DAYS', 0)} 个交易日 ⇒ 收盘卖点，次日开盘尝试卖出"),
          "why": "P01 在趋势卖点之外叠加峰值回撤与最长持有；买入日收盘计为第 0 天。"},
         {"item": "空仓资金", "rule": "默认现金（不配置 ETF/国债）",
          "why": "2026-12-06 研究：黄金风险调整略优但回撤 +4pp 且 regime 依赖；银行/白酒五年负收益；用户决定不落地。"},
-        {"item": "成本口径", "rule": "毛收益用于研究对照；对外只引用净额（往返 0.3691%，含双边滑点）",
-         "why": "COST=0 是项目研究口径；实盘规划必须用净额，且滑点假设 0.15%/边。"},
+        {"item": "账户风控", "rule": (
+            f"截至判定日的账户最大回撤 ≥ {V.KILL_L0_DD:g}% 告警，≥ {V.KILL_L1_DD:g}% 停止新开仓。"
+            f"连续 {V.KILL_L2_LOSSES} 个完整周期净收益 ≤ 0 或相对最近 {V.KILL_L2_WINDOW} 笔峰值回撤 ≥ {V.KILL_L2_DD:g}% 触发复审条件"),
+         "why": "仅 L1 自动拦截新开仓，已有持仓照常判卖。缺实盘日净值时按成交流水估算并注明来源。"},
+        {"item": "成本口径", "rule": (
+            f"P01 冻结研究按 100 万元名义成交额估算往返 {round_trip_pct(1_000_000):.5f}%，含单边滑点 {SLIPPAGE*100:g}%"),
+         "why": "以回放产物记录的实际成本计算扣费净值。账户逐笔估费和成交价毛收益另行列示。"},
     ]
 
 

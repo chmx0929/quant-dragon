@@ -1,31 +1,120 @@
-# -*- coding: utf-8 -*-
-"""批量ASR来去由心视频。"""
-import json,re,requests,subprocess,tempfile
+"""批量转写来去由心视频。任一音频片段失败时不保存部分转写。"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor,as_completed
-import imageio_ffmpeg
-A=Path(r"E:/quant-dragon/artifacts");P=Path(r"E:/quant-dragon/research/theme_intraday");T=P/"transcripts";T.mkdir(exist_ok=True)
-vids=json.loads((P/"videos.json").read_text(encoding="utf-8"))
-key=re.search(r'"apiKey"\s*:\s*"(sk-[A-Za-z0-9]+)"',Path(r"C:/Users/chmx0/.dsh/.quantbox-analysis.json").read_text(encoding="utf-8",errors="ignore")).group(1)
-ff=imageio_ffmpeg.get_ffmpeg_exe()
-def job(v):
- bv=v["bvid"];out=T/f"{bv}.json"
- if out.exists():return bv,"skip"
- try:
-  s=requests.Session();s.headers.update({"User-Agent":"Mozilla/5.0","Referer":"https://www.bilibili.com/"})
-  for c in json.loads((A/"bili_logged_cookies.json").read_text(encoding="utf-8")):s.cookies.set(c["name"],c["value"],domain=c.get("domain","").lstrip("."),path=c.get("path","/"))
-  j=s.get("https://api.bilibili.com/x/web-interface/view",params={"bvid":bv},timeout=20).json();d=j["data"];cid=str(d["cid"])
-  p=s.get("https://api.bilibili.com/x/player/playurl",params={"bvid":bv,"cid":cid,"fnval":16,"qn":64},timeout=20).json();au=p["data"]["dash"]["audio"];au.sort(key=lambda x:x.get("bandwidth",0),reverse=True)
-  r=s.get(au[0]["baseUrl"],headers={"Referer":f"https://www.bilibili.com/video/{bv}/"},timeout=90);ap=Path(tempfile.gettempdir())/f"{bv}.m4s";ap.write_bytes(r.content)
-  texts=[];dur=int(d.get("duration") or 0)
-  for st in range(0,dur,60):
-   w=Path(tempfile.gettempdir())/f"{bv}_{st}.wav";subprocess.run([ff,"-y","-i",str(ap),"-ss",str(st),"-t","60","-ac","1","-ar","16000",str(w)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-   if not w.exists():continue
-   rr=requests.post("https://api.deepseek.com/v1/tools/asr",headers={"Authorization":f"Bearer {key}"},files={"file":("a.wav",w.read_bytes(),"audio/wav")},timeout=120)
-   if rr.status_code==200:texts.append(rr.json().get("text",""))
-  out.write_text(json.dumps({"bvid":bv,"title":d.get("title"),"duration":dur,"pubdate":d.get("pubdate"),"transcript":"\n".join(texts)},ensure_ascii=False,indent=1),encoding="utf-8")
-  return bv,"ok"
- except Exception as e:return bv,"ERR "+type(e).__name__
-print("queue",len(vids),flush=True)
-with ThreadPoolExecutor(max_workers=3) as ex:
- for f in as_completed([ex.submit(job,v) for v in vids]):print(f.result(),flush=True)
+
+import requests
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from research.theme_intraday.scripts.fetch_up_videos import PROJECT, bili_session
+
+
+def api_key():
+    key = os.environ.get("DEEPSEEK_API_KEY")
+    if key:
+        return key
+    path = Path.home() / ".dsh/.quantbox-analysis.json"
+    if path.exists():
+        match = re.search(r'"apiKey"\s*:\s*"(sk-[A-Za-z0-9_-]+)"', path.read_text(encoding="utf-8"))
+        if match:
+            return match.group(1)
+    raise RuntimeError("未设置 DEEPSEEK_API_KEY")
+
+
+def transcribe(video):
+    import imageio_ffmpeg
+
+    bv = video["bvid"]
+    if not re.fullmatch(r"BV[0-9A-Za-z]+", bv):
+        raise ValueError("视频编号无效")
+    out = PROJECT / "transcripts" / f"{bv}.json"
+    if out.exists() and json.loads(out.read_bytes()).get("transcript", "").strip():
+        return "skip"
+    key = api_key()
+    with bili_session() as session, tempfile.TemporaryDirectory() as tmp:
+        session.headers.update({"Referer": "https://www.bilibili.com/"})
+        info = session.get(
+            "https://api.bilibili.com/x/web-interface/view", params={"bvid": bv}, timeout=20
+        ).json()["data"]
+        audio = session.get(
+            "https://api.bilibili.com/x/player/playurl",
+            params={"bvid": bv, "cid": info["cid"], "fnval": 16, "qn": 64},
+            timeout=20,
+        ).json()["data"]["dash"]["audio"]
+        url = max(audio, key=lambda x: x.get("bandwidth", 0))["baseUrl"]
+        response = session.get(
+            url, headers={"Referer": f"https://www.bilibili.com/video/{bv}/"}, timeout=90
+        )
+        response.raise_for_status()
+        source, wav = Path(tmp) / "a.m4s", Path(tmp) / "a.wav"
+        source.write_bytes(response.content)
+        texts = []
+        duration = int(info["duration"])
+        for start in range(0, duration, 60):
+            subprocess.run(
+                [
+                    imageio_ffmpeg.get_ffmpeg_exe(),
+                    "-y",
+                    "-i",
+                    str(source),
+                    "-ss",
+                    str(start),
+                    "-t",
+                    "60",
+                    "-ac",
+                    "1",
+                    "-ar",
+                    "16000",
+                    str(wav),
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            result = requests.post(
+                "https://api.deepseek.com/v1/tools/asr",
+                headers={"Authorization": "Bearer " + key},
+                files={"file": ("a.wav", wav.read_bytes(), "audio/wav")},
+                timeout=120,
+            )
+            result.raise_for_status()
+            texts.append(result.json()["text"])
+        text = "\n".join(texts).strip()
+        if not text:
+            raise ValueError("转写为空")
+        record = dict(
+            bvid=bv,
+            title=info.get("title"),
+            duration=duration,
+            pubdate=info.get("pubdate"),
+            transcript=text,
+        )
+        out.parent.mkdir(exist_ok=True)
+        out.write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+        return "ok"
+
+
+def main():
+    videos = json.loads((PROJECT / "videos.json").read_bytes())
+    failed = False
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        jobs = [(video["bvid"], executor.submit(transcribe, video)) for video in videos]
+        for video, job in jobs:
+            try:
+                print(video, job.result(), flush=True)
+            except Exception as exc:
+                failed = True
+                print(video, "ERR", type(exc).__name__, flush=True)
+    return int(failed)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

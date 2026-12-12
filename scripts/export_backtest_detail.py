@@ -111,7 +111,7 @@ def main() -> int:
     cum = float(d["cum"]); mdd = float(d["mdd"]); win = float(d["win"])
 
     L = []
-    L.append(f"# v7 回测逐笔明细（{len(rows)} 笔已平仓）")
+    L.append(f"# P01 冻结研究逐笔明细（{len(rows)} 笔已平仓，含事后成分）")
     L.append("")
     L.append("> 数据源 " + str(SRC.relative_to(ROOT)).replace(chr(92), "/")
              + "，由 scripts/export_backtest_detail.py 自动生成，请勿手改。")
@@ -134,10 +134,10 @@ def main() -> int:
         ma_txt += "，个股 " + ">".join("MA" + x for x in _st.split("_")[1:]) + " 严格多头"
     _ind = str(study.get("industry") or "")
     if _ind.startswith("nonbear_"):
-        ma_txt += "，板块 " + ">".join("MA" + x for x in _ind.split("_")[1:]) + " 非严格空头"
+        ma_txt += "，排除板块 " + " < ".join("MA" + x for x in _ind.split("_")[1:]) + " 的严格空头"
     L.append(f"> 信号日全市场涨停家数≥{p['min_limit_up']}，情绪分≥{p['sent_min']:g}；{sec5}；"
              f"个股上穿 MA{p['breakout_ma']}、涨幅>{p['pct_b']:g}%、成交额≥{p['min_amt']/1e8:g}亿元且>{p['vol_b']:g}×前五日均成交额、收盘高于 MA28{ma_txt}；"
-             f"{turn}。按板块强度及板块内当日涨幅排序（{p['rank']}）。尾盘三十分钟涨幅≤{p['tail30_max']:g}%。次日开盘买入，最多持有 {p['max_pos']} 只。")
+             f"{turn}。按板块强度及板块内当日涨幅排序（{p['rank']}）。14:31 至 15:00 的分钟收盘涨幅≤{p['tail30_max']:g}%。次日开盘买入，最多持有 {p['max_pos']} 只。")
     _dis = {x.strip() for x in str(p.get("disable_sell_rules") or "").split(",") if x.strip()}
     _sell_profile = str(study.get("sell") or "")
     if _sell_profile.startswith("m06"):
@@ -164,8 +164,9 @@ def main() -> int:
         _sells.append(f"持仓最高收盘回撤≥{risk['trail_give']:g}%")
     if int(risk.get("max_hold") or 0) > 0:
         _sells.append(f"持有满 {risk['max_hold']} 个交易日")
-    L.append("> 收盘卖点：" + "、".join(_sells) + f"；滞后 {p['sent_lag']} 日情绪分>{p['sent_hold']:g} 时暂缓常规卖点；"
+    L.append("> 收盘卖点：" + "、".join(_sells) + f"；上证收盘 ≥ MA7 且滞后 {p['sent_lag']} 个交易日的情绪分 >{p['sent_hold']:g} 时暂缓常规卖点；"
              "卖单在下一可成交开盘执行，未成交时继续占仓。P01 研究口径含事后名单/全额成交假设；逐笔表列毛收益。")
+    L.append("> 本表只复现冻结研究，未模拟实盘账户停机。[按当时可知成分重放](PIT_IMPACT_20261211.md)为另一口径。")
     L.append("")
     L.append("## 总览")
     L.append("")

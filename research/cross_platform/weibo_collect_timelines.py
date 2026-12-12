@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""抓取微博财经博主最近时间线（用于荐股共性与胜率）。"""
+"""历史语料采集。导入时使用本地登录态联网并写 posts/，不负责盘中追踪或方向台账。"""
 import requests,json,time,re
 from pathlib import Path
 R=Path(r"E:/quant-dragon");A=R/"artifacts";OUT=A/"weibo_kol";POSTS=OUT/"posts";POSTS.mkdir(parents=True,exist_ok=True)

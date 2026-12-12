@@ -1,29 +1,24 @@
-# lib/lab — 策略实验副本（插件专用）
+# QuantBox 策略实验室
 
-这个目录是**插件内的实验引擎**，目的是让「策略」Tab 可以试组合、跑回测，
-而**绝不改动本地选股/回测系统**。
+`lib/quant-backend.js` 把面板请求转换为命令行参数，再从子进程标准输出读取结果。实验脚本分别源自选股和回测历史实现，后续分开维护。之前的比对数字仅对应当时的数据与代码。即使结果中的 `rule_profile` 显示 `p01_net`，也只表明读取了该配置，实际过滤条件、成交假设和数据仍可能不同。
 
-## 来源与纪律
+| 操作 | 路由与实现 | 默认报告 | 行情与执行 |
+|---|---|---|---|
+| 实验选股 | `/api/quantdragon/lab/screen` → `pick_lab.py` | `reports/_lab_pick.json` | 优先 `marketx_live.pkl`，缺失时取最新日期快照。只生成候选 |
+| 实验回测 | `/api/quantdragon/lab/backtest` → `backtest_lab.py` | `reports/_lab_bt.json` | 路由取最新 `marketx_20220104_YYYYMMDD.pkl`，找不到时尝试 20261203 历史路径。面板传 `--cost 0`，结果按毛收益计算 |
 
-| 文件 | 来源（快照） | 说明 |
-|---|---|---|
-| `pick_lab.py` | `scripts/pick_v7.py`（2026-12-02 23:08 快照） | 选股实验副本；比原版多 `--tech` |
-| `backtest_lab.py` | `research/rebuild/topdown_v9.py`（同一时刻快照） | 回测实验副本；比原版多 `--tech` |
-| `tech.py` | 新写 | 技术信号计算（MACD/KDJ/RSI/MA60/量能/新高/连涨/布林） |
+直接运行 `backtest_lab.py` 时，默认缓存和 `--end` 固定在 20261127。更换窗口需同时核对 `--cache` 和 `--end`。选股默认按日期解析行业及成员，实验回测使用静态行业和概念表。`insec` 排序先看板块强度，再取当日涨幅较弱的个股，最后取自板块低点涨幅较大的个股。
 
-规则：
+## 与主项目的边界
 
-1. **只读本地引擎，不回写。** 本地 `pick_v7.py` / `topdown_v9.py` 的任何改动都
-   不会自动进入这里；需要同步时**重新拷贝**并在本文件记录日期，再叠回 `--tech` 补丁。
-2. **数据与参数来源。** 副本读取仓库行情、概念及行业表，并同时使用插件内的实验预设。生产账户的成交与卖出规则以主项目为准。
-3. **快照校验日期。** 2026-12-02 同参数对照时，选股同票，2026 区间回测同为 15 笔、+32.69%、最大回撤 18.65%。生产 `full_net` 的五年复盘请使用 `scripts/v7_review.py`。
-4. **实验参数只影响面板。** 生产链路（quant_v7、飞书、每日自动选股）仍然调用
-   `scripts/pick_v7.py`，不会经过这个目录。
+- `/api/quantbox/screener` 的本地分支使用 `scripts/screen_v7.py` 转调 `scripts/pick_v7.py`，输出到临时路径。P01 正式收盘任务走 `scripts/quant_v7.py run`。`scripts/v7_review.py` 使用 `research/rebuild/topdown_v9.py` 做正式复盘。`full_net` 是历史配置。
+- `data/plugin/quantbox_schemes.json` 是面板快照，V7 版本由 `scripts/export_panel_v7.py` 导出。修改面板实验表单不会更新该快照。`bt*.json` 与 `sentiment_hist.json` 为插件历史实验文件，后者供实验回测情绪参数读取。
+- 两个路由固定实验报告路径，每次成功运行会覆盖各自上次结果。选股漏斗写临时文件并在请求结束时清理。CLI 允许直接指定 `--out`、`--funnel-out` 或 `--dump-cands`，参数指向哪里就写哪里，勿指向正式产物。
+- 脚本共享本地行情、行业、概念和部分配置。选股可能联网查交易日、补市值与分钟数据，更新 `data/alt/basic_daily_<日期>.pkl`、`data/minute/tail30_cache.pkl`。回测会在线请求上证指数日线。两个脚本从自身所在目录向上定位仓库根目录，需保留 `dsh-plugin-v2/lib/lab/` 目录层级。
 
-## 技术信号口径
+## 技术信号与漏斗
 
-`tech.py` 输入矩阵：C 收盘、H 最高、L 最低、A 成交额（元），全部 PIT：
-第 i 行只用 <= i 的数据，与 v7 买点同日判定、次日开盘成交，无未来函数。
+`tech.py` 对收盘、最高、最低和成交额矩阵按信号日计算指标。选股和回测均将多选条件按 AND 组合。
 
 | key | 条件 |
 |---|---|
@@ -36,23 +31,10 @@
 | upStreak | 连涨 >= 3 日 |
 | bollBreak | 收盘 > 布林上轨（20, 2σ） |
 
-勾选多个 = **AND**（全部满足），在 pick_lab 里各自记一层漏斗（S26..S33）。
+实验选股按首次不通过的条件剔除，每只股票只计一次。技术条件合并记在 `LAB_TECH`，换手区间记在 `LAB_TURN`，技术赔率记在 `LAB_RR`。无剔除的层不显示。大盘闸门未过时，原始诊断的 `check.mode` 为 `gate_blocked`，`unevaluated` 表示尚未逐票评估的数量。接口仅返回简化计数。
 
-## 个股层新增过滤（选股 + 回测）
+## 参数差异
 
-| 参数 | 口径 | 选股 | 回测 |
-|---|---|---|---|
-| 换手率区间 | 信号日 `turnover_rate`（%），留空 = 不限 | pick_lab `--turn-min/--turn-max` | topdown `--turn-min/--turn-max`（原生） |
-| 最小赔率 | (压力−现价)/(现价−支撑)：压力=近20日最高，创新高用 1×ATR20 外推；支撑=MA7/MA28/近20日最低中低于现价者；0=不限 | pick_lab `--min-rr` | topdown `--min-rr`（原生，veto=candidate） |
-
-赔率函数在 pick_lab 里是 topdown `_rr_tech` 的逐行复制，保证两边同口径。
-选股结果表会直接显示每只票的「换手 / 赔率」。
-
-## 进阶回测参数（仅回测）
-
-后端白名单透传：`entry_mode`、`breakout_mode`、`rank`、`sector_rank`、
-`exit_mode`、`exit_ma56`、`exit_false_break`、`exit_resistance`、
-`turn_min/max`、`min_rr`、`rr_veto`、`etf_score`、`min_resonance`、
-`min_share_chg`、`max_per_sec`、`market_buf`、`concept_pool`、`bear_mode`、`market_ma28`。
-
-留空 = 不下发 = 跟随基线。
+- `ma_period` 只在实验选股映射为 `--entry-ma`。实验回测的突破定义由 `--breakout-mode` 控制。
+- `--turn-min`、`--turn-max` 按信号日换手率百分数过滤。`--min-rr` 默认 0，启用后比较上行空间与下行空间的比值。支撑取 MA7、MA28 和前 20 日最低价中低于现价的最高值。前 20 日高点高于现价时用其差值作上行空间，否则选股用此前 20 日平均高低价差，回测用含当日的 ATR20。回测还可用 `--rr-veto` 选择候选或下单阶段。
+- 进阶回测参数由 `quant-backend.js` 的 `LAB_CHOICES`、`LAB_NUM` 过滤，包括形态、排序、卖出模式、共振和板块上限等。留空时先看宿主是否显式传值，再看脚本默认值。

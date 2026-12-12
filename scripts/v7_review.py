@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import pickle
+import shlex
 import statistics
 import subprocess
 import sys
@@ -40,72 +41,34 @@ def _latest_cache() -> Path:
     return files[-1]
 
 
-def run_backtest(end: str, cache: Path, log) -> dict:
-    """用 `config/v7.py` 生成参数，保证复盘口径 = 实盘口径（禁止手写参数）。"""
+def replay_command(end: str, cache: Path) -> list[str]:
+    """复盘复用标准回放命令。占位符替换让 Windows 含空格路径也可用。"""
     from config import v7 as V7
-    a = V7.as_backtest_args()
-    cmd = [PY, str(ROOT / "research" / "rebuild" / "topdown_v9.py"),
-           "--start", V7.HISTORY_START, "--end", end, "--warmup-mode", "live",
-           "--types", a["types"],
-           "--pct-b", str(a["pct_b"]), "--pct-max", str(a["pct_max"]),
-           "--vol-b", str(a["vol_b"]),
-           "--entry-ma28", str(a["entry_ma28"]), "--align-mode", str(a["align_mode"]),
-           "--concept-mode", str(a["concept_mode"]), "--concept-pool", a["concept_pool"],
-           "--rank", a["rank"], "--sector-rank", a["sector_rank"],
-           "--top-sector", str(a["top_sector"]), "--min-sec-ret5", str(a["min_sec_ret5"]),
-           "--min-share-chg", str(a["min_share_chg"]), "--min-resonance", str(a["min_resonance"]),
-           "--max-pos", str(a["max_pos"]), "--max-per-sec", str(a["max_per_sec"]),
-           "--min-amt", str(a["min_amt"]), "--max-mv", str(a["max_mv"]),
-           "--min-limit-up", str(a["min_limit_up"]),
-           "--abort-open-gap", str(a["abort_open_gap"]),
-           "--sec-weak-days", str(a["sec_weak_days"]),
-           "--min-ma-valid", str(a["min_ma_valid"]),
-           "--exit-sec-drop", str(a["exit_sec_drop"]),
-           "--exit-ma", str(a["exit_ma"]),
-           # ★ 2026-12-02：三个可选闸门显式传，不再依赖 topdown_v9 的 argparse 默认值
-           #   （值与原默认一致：market_ma=7 / 0.0 / 0 ⇒ 复盘数字不变）
-           "--market-ma", str(a["market_ma"]),
-            "--market-gate", str(a["market_gate"]),
-            "--sent-min", str(a["sent_min"]),
-            "--sent-hold", str(a["sent_hold"]),
-            "--sent-lag", str(a["sent_lag"]),
-            "--mv-mode", str(a["mv_mode"]),
-           "--market-amt-min-yi", str(a["market_amt_min_yi"]),
-           "--min-list-days", str(a["min_list_days"]),
-           "--stop-loss", str(a["stop_loss"]),
-           # ★ 2026-12-03：二次上车买点参数。此处曾漏传 ⇒ 复盘跑成 109 笔 / +860.39%，
-           #   而线上口径是 130 笔 / +1494.42%（end=20261202）。与 `as_command()` 同类事故，
-           #   已由 selftest 的「as_backtest_args 键全覆盖」检查锁死。
-           "--second-entry-days", str(a["second_entry_days"]),
-        "--tail30-max", str(a["tail30_max"]),
-           # ★ 2026-12-05 采纳：换手率/20日均换手上限（买点规则，默认为 3.0）。
-           #   这是本文件第 4 次「加了参数忘接下游」的高危位 —— as_backtest_args 一旦
-           #   多出键，此处与 as_command 都必须同改，否则 selftest 的键全覆盖检查会红。
-           "--turn-ratio-max", str(a["turn_ratio_max"]),
-           # ★ 2026-12-05（D10）：放量倍数参数化后必须在这里传 —— 否则复盘跑的是
-           #   「config 默认值」而非「本次参数表」，与 as_command 静默分叉。
-           "--dump-vol-mult", str(a["dump_vol_mult"]),
-           "--exit-at-next-open", str(a["exit_at_next_open"]),
-           # ★ 2026-12-05（D1）：竞价确认进回测内核。此处曾漏传 ⇒ 复盘跑成「竞价关」，
-           #   与实盘（AUCTION_FILTER）口径不一致。已由 selftest 键全覆盖检查锁死。
-           "--auction-max-gain", str(a["auction_max_gain"]),
-           # ★ 2026-12-06 审查后（S1/S4/S5 研究开关）。默认 abs/""/-1 ⇒ 与现行等价；
-           #   仍必须显式传，避免「config 改了、复盘没跟上」的第 5 次复发。
-           "--pct-b-mode", str(a["pct_b_mode"]),
-           "--pct-b-pctile", str(a["pct_b_pctile"]),
-           "--disable-sell-rules", str(a["disable_sell_rules"]),
-           "--hold-if-profit-above", str(a["hold_if_profit_above"]),
-           # ★★ 2026-12-09（六规则下沉）：P01 六条规则已进内核 argparse，这六个键
-           #   必须在这里同传 —— 否则复盘跑的是「内核默认值」而不是「P01 档案」，
-           #   即本文件第 6 次「加了参数忘接下游」。selftest 的键全覆盖检查会直接红。
-           "--max-hold", str(a["max_hold"]),
-           "--trail-give", str(a["trail_give"]),
-           "--entry-stock-ma-bull", str(a["entry_stock_ma_bull"]),
-           "--entry-sector-ma-nonbear", str(a["entry_sector_ma_nonbear"]),
-           "--exit-stock-trend-ma", str(a["exit_stock_trend_ma"]),
-           "--exit-sector-trend-ma", str(a["exit_sector_trend_ma"]),
-           "--exit-mode", "all",
-           "--cache", str(cache), "--out", str(DATA_OUT)]
+    cmd = shlex.split(V7.as_command(cache.as_posix(), "OUTPUT", end))
+    cmd[0] = PY
+    cmd[cmd.index("--cache") + 1] = str(cache)
+    cmd[cmd.index("--out") + 1] = str(DATA_OUT)
+    return cmd
+
+
+def check_replay(res, cache: Path, end: str):
+    """拒绝误用旧口径报告，以及行情更新后用新行情替旧交易重新估值。"""
+    from config import v7 as V7
+    meta = res.get("meta") or {}
+    params = meta.get("params") or {}
+    expected = V7.as_backtest_args() | V7.replay_defaults(cache.name) | dict(start=V7.HISTORY_START, end=end)
+    expected.pop("industry_etf_cache", None)  # 该路径位于 meta 顶层，冻结包另有摘要。
+    stale = [key for key, value in expected.items() if params.get(key) != value]
+    if (ROOT / meta.get("cache", "")).resolve() != cache.resolve() or res.get("last_date") != end:
+        stale.append("cache/end")
+    if meta.get("observation_cutoff") != "20:00:00" or meta.get("rotation") != "wait_for_cash":
+        stale.append("时点或换仓方式")
+    if stale:
+        raise ValueError("复盘数据与当前口径不符，请重跑 " + ", ".join(stale))
+
+
+def run_backtest(end: str, cache: Path, log) -> dict:
+    cmd = replay_command(end, cache)
     log(f"[review] 回测：{' '.join(cmd[1:])}")
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
                        encoding="utf-8", errors="replace", timeout=1800,
@@ -142,14 +105,25 @@ def main() -> int:
         print(msg, flush=True)
 
     cache = _latest_cache()
+    end = a.end
+    if not end:
+        with cache.open("rb") as fp:
+            end = max(str(k) for k in pickle.load(fp))
     if a.no_run:
         if not DATA_OUT.exists():
             print("没有可复用的回测结果", file=sys.stderr)
             return 3
+        if DATA_OUT.stat().st_mtime_ns < cache.stat().st_mtime_ns:
+            print("行情已更新，不能复用旧复盘结果", file=sys.stderr)
+            return 3
         res = json.loads(DATA_OUT.read_text(encoding="utf-8"))
     else:
-        end = a.end or max(str(k) for k in pickle.loads(cache.read_bytes()))
         res = run_backtest(end, cache, log)
+    try:
+        check_replay(res, cache, end)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 3
 
     trades = res.get("trades") or []
     closed = [{"ret": float(t["ret"]) / 100.0, "exit_date": t.get("x"),
@@ -175,6 +149,10 @@ def main() -> int:
     lines = [f"# v7 每周复盘 {day}", "",
              "> 收益与期末持仓来自当期策略参数的历史回测。B 类信号次日开盘买入，"
              "最多满仓持有一只。毛收益按成交价格计算，净收益计入交易成本。" + fee_note,
+             "> 逐日行业，ETF 映射和概念成员仅用上海时间 20:00 前（含）已观测记录。"
+             "收盘有持仓时不预支次日开盘卖款。该资金约束比线上条件换仓更保守。",
+             f"> 首个可判定信号日 {meta['warmup']['first_eligible_signal'] or '无'}，"
+             f"区间内预热空仓 {meta['warmup']['cash_only_warmup_sessions']} 日。历史含选参期，未模拟整手与排队。",
              "> 最近五个信号日的候选数来自当时的纸面信号台账。", "",
              f"回测区间 {meta.get('start') or '20220104'} ~ {res.get('last_date')}｜已平仓 {len(closed)} 笔｜"
              f"已平仓累计 {res.get('cum')}%（毛） / {(str(round(float(res['net_cum']), 2)) + '%（净）') if res.get('net_cum') is not None else '—'}｜"
