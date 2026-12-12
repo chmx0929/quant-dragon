@@ -7731,3 +7731,9 @@ D10 报告 HTML 的 `<h2>` 反引号改 `<code>`、bootstrap 行旧数（99.6%/p
   · 每周五 20:45：fetch_ths_daily_full → build_core_history_full → feishu_theme_core_sync；
   · 只更新「盘中主题」核心票库，不接P01、不下单；
   · 当前调度总数9项（8项生产/追踪 + 1项主题研究）。
+
+334. **区分部分失败与真失败；THS增量补数默认部分成功（2026-12-12 21:10）**
+
+  · fetch_ths_daily_full 对865xxx等无权限指数长期返回1，调度被误标失败；
+  · 新增 --strict；默认 updated>0 时返回0并WARN，只有完全无更新才失败；
+  · 文档说明：PowerShell NativeCommandError/辅助数据WARN/无候选均不等于真失败；P01未改。

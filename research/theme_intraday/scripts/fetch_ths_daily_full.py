@@ -29,6 +29,9 @@ def main():
     parser.add_argument(
         "--end", default=datetime.datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y%m%d")
     )
+    parser.add_argument(
+        "--strict", action="store_true", help="部分指数无权限时报失败；默认部分成功视为成功"
+    )
     args = parser.parse_args()
     datetime.datetime.strptime(args.end, "%Y%m%d")
     path = DATA / "ths/ths_daily_full.pkl"
@@ -53,8 +56,11 @@ def main():
     if not updated:
         raise RuntimeError("没有返回有效指数数据，原缓存保持不变")
     write_pickle(path, out)
+    if errors:
+        print(f"WARN {errors} 个指数拉取失败（多为无权限/已失效），已保留其余更新")
     print("updated", updated, "total", len(out), "errors", errors)
-    return int(errors > 0)
+    # 默认部分成功即成功；调度任务不应因少量无权限指数被标成失败。
+    return int(bool(args.strict and errors))
 
 
 if __name__ == "__main__":
