@@ -4,6 +4,7 @@
 
 import argparse
 import json
+import pickle
 import sys
 import urllib.request
 from collections import Counter, defaultdict
@@ -106,11 +107,85 @@ CLASS = [
     "MSCI",
     "富时",
     "标普",
+    "中字头",
+    "一元股",
+    "上证",
+    "中证",
+    "沪深300",
+    "成份股",
+    "成分股",
+    "样本股",
+    "全收益",
+    "中国AI 50",
+    "A50",
+    "A500",
+    "低市盈率",
+    "高市盈率",
+    "低市净率",
+    "高市净率",
+    "低估值",
+    "高估值",
+    "低盈利",
+    "高盈利",
+    "低动量",
+    "高动量",
+    "低波",
+    "红利",
+    "业绩",
+    "预增",
+    "预减",
+    "预盈",
+    "预亏",
+    "扭亏",
+    "中报",
+    "年报",
+    "减持",
+    "增持",
+    "回购",
+    "解禁",
+    "历史新高",
+    "近期新高",
+    "昨日",
+    "涨停",
+    "成交",
+    "换手",
+    "振幅",
+    "资金",
+    "龙虎榜",
+    "调研",
+    "股东户数",
+    "质押",
+    "融资融券",
+    "可转债",
+    "次新",
+    "高送转",
+    "举牌",
+    "参股",
+    "定增",
+    "增发",
+    "分拆",
+    "壳资源",
+    "摘帽",
+    "退市",
+    "高股息",
+    "国家大基金",
+    "股权",
+    "员工持股",
 ]
+TYPE_EXCLUDE = {"R", "S", "BB", "ST", "TH"}
+INDEX_MARKERS = ["指数", "成份股", "成分股", "样本股", "全收益", "(A股)", "（A股）", "Ⅱ", "Ⅲ", "Ⅳ", "同花顺"]
+REGION_EXTRA = ["横琴新区", "海峡两岸", "西部大开发", "自由贸易港", "共同富裕示范区"]
+TYPE_KEEP = {"同花顺算力主题精选"}
+TYPE_BY_CODE = {}
 
 
-def excluded(name):
-    if any(k in name for k in REGION):
+def excluded(name, code=""):
+    typ = TYPE_BY_CODE.get(code, "")
+    if name not in TYPE_KEEP and typ in TYPE_EXCLUDE:
+        return True
+    if name not in TYPE_KEEP and any(k in name for k in INDEX_MARKERS):
+        return True
+    if any(k in name for k in REGION + REGION_EXTRA):
         return True
     if name.startswith("地方国企") and "指数" in name:
         return True
@@ -144,7 +219,7 @@ def build_rows(history, master, day):
         raise ValueError("证券资格过期，不能写入")
     groups = defaultdict(list)
     for x in history:
-        if x.get("confirmed") and x["confirmed"] <= day and not excluded(x["theme"]):
+        if x.get("confirmed") and x["confirmed"] <= day and not excluded(x["theme"], x.get("code","")):
             groups[(x["theme"], x["code"])].append(x)
     names = Counter(n for n, _ in groups)
     out = []
@@ -262,6 +337,9 @@ def main():
     if not OUTPUT.exists():
         raise SystemExit("请先运行 research/theme_intraday/scripts/build_core_history_full.py")
     data = json.loads(OUTPUT.read_bytes())
+    global TYPE_BY_CODE
+    meta = pickle.loads((Path(__file__).resolve().parents[1] / "data/ths/ths_index.pkl").read_bytes())
+    TYPE_BY_CODE = {str(x.get("ts_code")): x.get("type") for x in meta}
     rows = build_rows(data["rows"], load("alt/v7_security_master.pkl"), data["through"])
     if not options.dry_run:
         publish(rows)
