@@ -1,6 +1,6 @@
 # `scripts/` 活性清单（自动生成，请勿手改）
 
-> 由 `scripts/gen_scripts_index.py` **机械生成**（生成日 2026-12-11）。
+> 由 `scripts/gen_scripts_index.py` **机械生成**（生成日 2026-12-12）。
 > 手改会在下次生成时被覆盖；要改分类规则请改生成器。
 > 校验一致性：`E:/anaconda3/python.exe scripts/gen_scripts_index.py --check`
 
@@ -34,7 +34,7 @@
 只靠文本命中会把真在跑的脚本漏判到 B 档（实测 `build_playbook` / `settle_playbook` /
 `snapshot_members` / `check_data` 全被漏判）。
 
-**统计**：共 **331** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **163** / C 疑似孤儿 **143**。
+**统计**：共 **332** 个脚本 —— A 线上活跃 **25** / B 工具活跃 **163** / C 疑似孤儿 **144**。
 
 ## 已知局限（必须如实写）
 
@@ -266,7 +266,7 @@
 | `weibo_intraday_scan.py` | 盘中微博扫描：每10分钟取最新帖子，OCR+LLM判断是否为前瞻推荐，更新飞书表。 | code<br><sub>scripts/check_project_isolation.py</sub> | — |  |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code、doc<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（143 个）
+## C 档 · 疑似孤儿（144 个）
 
 全库无引用 —— **唯一「可考虑归档」的一档**，归档前仍须查引用
 
@@ -316,6 +316,7 @@
 | `feishu_hmq_sync.py` | 把 H01 尾盘回马枪最新扫描结果写入飞书「回马枪信号」页签（只读信号，不下单）。 | —<br><sub>—</sub> | — |  |
 | `feishu_shadow_sync.py` | 飞书「前向对照」页签：两个前向纸面账户（组名 train_net / stock_bull_7_28_56）。 | —<br><sub>—</sub> | — |  |
 | `feishu_strategy_library_sync.py` | 飞书「策略实验清单」页签：列出已测试的买卖点/参数/风控策略，标出当前应用（✅）。 | —<br><sub>—</sub> | — |  |
+| `feishu_theme_core_sync.py` | 把各概念核心票按龙头/中军/小弟/弹性写入盘中主题表「核心票库」。 | —<br><sub>—</sub> | — |  |
 | `feishu_trades_sync.py` | 飞书「逐笔明细」页签：实盘真实成交 + 回测已平仓逐笔，按买入日倒序（近的在上）。 | —<br><sub>—</sub> | — |  |
 | `fetch_basic_panel.py` | 拉取 `daily_basic` 的估值/股息/总市值面板（2022 起全历史）。 | —<br><sub>—</sub> | — |  |
 | `fetch_cash_alt.py` | 抓取空仓资金替代工具的日线（ETF）：纳指100 / 纳指科技 / 国债 / 货币。 | —<br><sub>—</sub> | — |  |
