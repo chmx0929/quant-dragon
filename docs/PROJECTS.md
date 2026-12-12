@@ -31,7 +31,7 @@
 - 表格：**盘中主题**
 - 链接：https://my.feishu.cn/sheets/D0mssNBjChz8cgtdQOBcRjYQntd
 - 页签：框架说明 / 视频清单 / 研究假设 / 核心票库 / 运行日志
-- 无交易调度；每周五 20:45 更新核心票库（非交易、不接P01）；远端表与本地 research/theme_intraday/core_stock_library.csv 同步。
+- 无交易调度；每周二 20:45 更新核心票库（非交易、不接P01）；远端表与本地 research/theme_intraday/core_stock_library.csv 同步。
 
 ## 共享资源
 
