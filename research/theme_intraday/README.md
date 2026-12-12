@@ -37,9 +37,17 @@ research/theme_intraday/
     └── distill_framework.py
 ```
 
+## 核心票历史
+
+- [CORE_HISTORY.md](CORE_HISTORY.md)：Tushare补数、7273段概念核心票、过去核心票后续表现
+
 ## 回测
 
 - [BACKTEST_V1.md](BACKTEST_V1.md)：分钟级可行性回测（含前视限制，不能当结论）
+
+## 核心票历史
+
+- [CORE_HISTORY.md](CORE_HISTORY.md)：Tushare补数、7273段概念核心票、过去核心票后续表现
 
 ## 回测
 

@@ -7647,3 +7647,10 @@ D10 报告 HTML 的 `<h2>` 反引号改 `<code>`、bootstrap 行旧数（99.6%/p
   · funnel_v7 survivors 变为dict后 feishu_funnel_sync._fmt 只接受str，TypeError；
   · _fmt兼容str/dict，漏斗页签恢复写入；20:00 P01候选1好当家；
   · P01参数/策略未改。
+
+324. **Tushare补数+概念核心票历史（2026-12-12 09:35）**
+
+  · refresh_aux_daily 补齐龙虎榜/资金流/竞价/THS/两融等，全部到20261211；
+  · Tushare ths_daily 补1489个概念日线；核心票历史7273段/947概念；
+  · 过去核心票后续行情超额+1.27pp/胜率57.7%，DeepSeek+19.37pp但仅4段；
+  · V5直接用过去核心票做分钟交易仍-2.88%；不接入P01。
