@@ -61,7 +61,7 @@ for r in sorted(rows,key=lambda x:(x[5]!="视频/人工对齐",x[0],ROLE_ORDER.i
  k=(r[0],r[1],r[2])
  if k in seen:continue
  seen.add(k);out.append(r)
-header=["概念/板块","角色","代码","名称","最近行情段","来源","近3期出现次数"]
+header=["概念/板块","角色","代码","名称","最近行情段","来源","近3期核心次数(自动)"]
 # 创建/获取tab
 def api(method,url,body=None):
  data=json.dumps(body).encode() if body is not None else None
