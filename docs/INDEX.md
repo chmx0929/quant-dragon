@@ -15,7 +15,9 @@
 | [P01 时点与资金复核](P01_TIMING.md) | 默认回放、同开盘换仓对照、截断验证、整手与滑点、剩余偏差 |
 | [主观研究](../research/subjective/README.md) | 手工信号、条件配置、委托与回测结果 |
 | [核心票测试维度](../research/subjective/CORE_STOCK_TEST_DIMENSIONS.md) | 更新日/频率、角色、次数、高点窗口、价格阈值、卖出与PIT口径 |
-| [核心票龙头周规则](../research/subjective/CORE_LEADER_WEEKLY_20261212.md) | 静态/动态PIT选池、周三减仓/周四加仓、无前视每周快照结果 |
+| [给CodeX的全维度回测说明](../research/subjective/CODEX_CORE_GRID_BRIEF.md) | 收盘后更新、主网格90,720组、扩展维度、评估与验收标准 |
+| [核心票盘后回放](../research/subjective/CORE_REPLAY.md) | 观测成员与价格代理分列、复权、次日开盘、对照与参数比较 |
+| [核心票龙头周规则旧稿](../research/subjective/CORE_LEADER_WEEKLY_20261212.md) | 原始想法和受静态成分影响的旧实验，已撤回其预测结论 |
 | [自主策略研究](../research/discovery/README.md) | D01、D02 新买卖规则、开发与复核、复现命令 |
 | [上轮优化对照](OPTIMIZATION_20261212.md) | 三项预注册结论、四方向复现命令和样本限制，未切换生效档案 |
 | [四方向审计与复现](../overview.md) | 2026-12-12 的信号时点、成交、风险、优化试验与清理记录 |

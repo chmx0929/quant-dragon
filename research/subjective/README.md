@@ -61,8 +61,8 @@ python -m research.subjective research/subjective/examples/screen.json --explore
 
 维护入口为[规则校验及指标](rules.py)、[数据与撮合](market.py)、[单仓回放](backtest.py)、[命令行与报告](__main__.py)。可运行 `python -m pytest tests/test_subjective.py -q` 验收。
 
-## 自定义周规则实验
+## 核心票盘后研究
 
-[核心票龙头·低价长持·周规则](CORE_LEADER_WEEKLY_20261212.md) 验证“龙头+近3期次数3+价格低于3年高点1/3，周三减半、周四加倍”的想法。内置单仓框架不支持分批/加仓，因此该实验用独立脚本完成，不改变本目录引擎。
+[核心票盘后回放](CORE_REPLAY.md)独立比较[原始想法](CORE_LEADER_WEEKLY_20261212.md)与[参数维度](CORE_STOCK_TEST_DIMENSIONS.md)。在项目根运行 `python -m research.subjective.core_data`、`python -m research.subjective.core_pool observed proxy`、`python -m research.subjective.core_grid`、`python -m research.subjective.core_controls`。本机结果在 `artifacts/subjective/core_20261212/REPORT.md`。
 
-可测试维度清单见 [CORE_STOCK_TEST_DIMENSIONS.md](CORE_STOCK_TEST_DIMENSIONS.md)，包括更新日/频率、角色、次数、高点窗口、价格阈值、卖出、仓位和PIT口径。
+本实验不限资金和股数，不计成本，不沿用上文的单仓与费用。名单盘后生成，交易最早在下一交易日开盘。观测成员重建、相关性代理和真实发布表分开解释。原 `*weekly*` 实验用过静态成员或当日收盘成交，保留作历史记录。
