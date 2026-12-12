@@ -45,7 +45,7 @@ P01 只接受沪深主板合格证券。买入要求涨停家数 ≥50 且情绪
 
 ## 三、任务配置
 
-仓库的 `config/v7.py::SCHEDULE` 列出 8 项生产/追踪任务；另有 1 项盘中主题核心票库周更（周二20:45，供周三/周四交易），共 9 项。`python scripts/quant_v7.py schedule` 只展示配置中的 8 项，实际启停和最近运行结果须以调度平台为准。时间均为北京时间，交易信号遵循交易日历。
+仓库的 `config/v7.py::SCHEDULE` 列出 8 项生产/追踪任务；另有 1 项盘中主题核心票库周更，共 9 项。`python scripts/quant_v7.py schedule` 只展示配置中的 8 项，实际启停和最近运行结果须以调度平台为准。时间均为北京时间，交易信号遵循交易日历。
 
 | 项目 | 工作日时间 | 预期入口 | 用途 |
 |---|---|---|---|
@@ -57,7 +57,7 @@ P01 只接受沪深主板合格证券。买入要求涨停家数 ≥50 且情绪
 | 博主 | 15:00 | `scripts/weibo_intraday_scan.py` | 收官扫描 |
 | 博主 | 20:30 | `scripts/feishu_sector_tracker_sync.py` | 板块追踪 |
 | 博主 | 20:40 | `scripts/feishu_blogger_ledger_sync.py` | 推荐台账与胜率 |
-| 盘中主题 | 周二 20:45 | `fetch_ths_daily_full.py` → `build_core_history_full.py` → `feishu_theme_core_sync.py` | 核心票库周更，非交易、不接P01 |
+| 盘中主题 | 周五 20:45 | `fetch_ths_daily_full.py` → `build_core_history_full.py` → `feishu_theme_core_sync.py` | 核心票库周更，非交易、不接P01 |
 
 - `run` 正常日常路径在选股后调用 `scripts/v7_shadow_daily.py::observe` 推进两组影子账户，随后对账、判收盘卖点并结合风控形成计划。历史回放跳过影子账户更新。`--date` 仅指定基准日，指定当期日期仍可能走正式流程并推送。`--no-push` 保留本地写入。
 - 全市场分钟刷新、辅助数据刷新、P01 飞书表格同步和回测日净值生成有独立入口。外部任务需要另行编排这些步骤。H01 实时扫描本身只写本地，写表需要单独同步。
