@@ -10,6 +10,15 @@ if not names:
  import pickle;names=pickle.loads((R/"data/live/stock_names.pkl").read_bytes())
 CFG=json.loads((R/"config/feishu_projects.json").read_text(encoding="utf-8"));TOKEN=CFG["theme"]["spreadsheet_token"];tok=tenant_token()
 TAB="核心票库";ROLE_ORDER=["龙头","中军","小弟","弹性"]
+
+REGION=["北京","上海","深圳","广东","浙江","江苏","山东","福建","四川","湖北","湖南","河南","河北","安徽","江西","陕西","山西","辽宁","吉林","黑龙江","内蒙古","广西","云南","贵州","甘肃","青海","宁夏","新疆","西藏","海南","天津","重庆","香港","澳门","台湾","雄安","长三角","珠三角","京津冀","成渝","粤港澳","自贸区","都市圈","城市群","一体化","沿黄"]
+CLASS=["小市值","微盘","大盘","中盘","小盘","超大盘","低价股","高价股","百元股","ST","次新","高送转","破净","预盈","预亏","扭亏","壳资源","举牌","定增","参股","融资融券","可转债","新股","同花顺漂亮","基金重仓","社保重仓","QFII","券商重仓","保险重仓","信托重仓","汇金","证金","机构重仓","沪股通","深股通","MSCI","富时","标普"]
+def excluded(name):
+    if any(k in name for k in REGION):return True
+    if name.startswith("地方国企") and "指数" in name:return True
+    if any(k in name for k in CLASS):return True
+    return False
+
 manual={
  "华为昇腾":[("龙头","000158.SZ"),("中军","600839.SH"),("弹性","300339.SZ"),("小弟","002261.SZ")],
  "DeepSeek概念":[("龙头","000818.SZ"),("中军","600126.SH"),("弹性","300766.SZ"),("小弟","600797.SH")],
@@ -22,6 +31,7 @@ themes={}
 for x in H:themes.setdefault(x["theme"],[]).append(x)
 rows=[]
 for theme,eps in themes.items():
+ if excluded(theme):continue
  eps.sort(key=lambda x:x["start"])
  latest=eps[-1]
  if theme in manual:
@@ -65,7 +75,7 @@ if tab is None:
  meta=api("GET",base+"/sheets/query");tab=next(s for s in (meta.get("data") or {}).get("sheets") or [] if s.get("title")==TAB)
 sid=tab["sheet_id"]
 url=f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{TOKEN}/values"
-api("PUT",url,{"valueRange":{"range":f"{sid}!A1:Z{max(200,len(out)+20)}","values":[[""]*7 for _ in range(max(200,len(out)+20))]}})
+api("PUT",url,{"valueRange":{"range":f"{sid}!A1:Z4000","values":[[""]*7 for _ in range(4000)]}})
 api("PUT",url,{"valueRange":{"range":f"{sid}!A1:G1","values":[header]}})
 for i in range(0,len(out),400):
  chunk=out[i:i+400];api("PUT",url,{"valueRange":{"range":f"{sid}!A{i+2}:G{i+1+len(chunk)}","values":chunk}})
