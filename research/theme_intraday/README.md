@@ -54,7 +54,8 @@ research/theme_intraday/
 - [BACKTEST_V1.md](BACKTEST_V1.md)：可行性原型（有前视）
 - [BACKTEST_V2.md](BACKTEST_V2.md)
 - [BACKTEST_V3.md](BACKTEST_V3.md)：冷启动/竞价/角色过滤版（仍无效）
-- [BACKTEST_V4.md](BACKTEST_V4.md)：资金回流确认/多出口/训练测试（仍无稳健edge）：核心票/角色/分钟首板修正版（仍无效）
+- [BACKTEST_V4.md](BACKTEST_V4.md)：资金回流确认/多出口/训练测试（仍无稳健edge）
+- [BACKTEST_V6.md](BACKTEST_V6.md)：过去核心票池+冷启动/确认（仍为负）：核心票/角色/分钟首板修正版（仍无效）
 
 ## 使用
 
