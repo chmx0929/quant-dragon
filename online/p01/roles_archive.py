@@ -32,17 +32,22 @@ def digest(value):
     return hashlib.sha256(encoded(value)).hexdigest()
 
 
-def archive_book(book, path, *, bootstrap=False):
-    """留存本日和仍在候选窗的历史成员。正式服务每晚从原始输入完整重算。"""
+def archive_book(book, path, *, bootstrap=False, full=False):
+    """留存本日和仍在候选窗的历史成员；full 时保存全部历史情节。"""
     p = book.p
     first = len(p.days) - 1 - rule.MAX_AGE
-    recent = [book.freeze(w) for w in book.waves if w.confirmed >= first]
+    recent = [
+        book.freeze(w)
+        for w in book.waves
+        if full or w.confirmed >= first
+    ]
     raw = dict(
         date=p.days[-1],
         bootstrap=bootstrap,
         profile=rule.RULE_PROFILE,
         sha256=rule.params_snapshot()["sha256"],
         waves=recent,
+        full=bool(full),
         total=len(book.waves),
     )
     data = gzip.compress(encoded(raw), mtime=0)
@@ -193,6 +198,11 @@ def commit(root, rec, funnel, ctx, book, now):
     bpath = live / "v7" / "roles" / f"book_{day}.json.gz"
     ctx["role_book"] = dict(
         archive_book(book, bpath), file=bpath.relative_to(root).as_posix()
+    )
+    hpath = live / "v7" / "roles" / f"book_history_{day}.json.gz"
+    ctx["role_history"] = dict(
+        archive_book(book, hpath, full=True),
+        file=hpath.relative_to(root).as_posix(),
     )
     payload = dict(
         rec,

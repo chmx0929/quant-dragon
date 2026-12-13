@@ -42,6 +42,19 @@ SIGNALS, FUNNEL, POSITIONS, STRATEGY, TRADES, SHADOW, LIBRARY, LOG = TABS
 ROLE_TAB = "角色库"
 ROLE_COLUMNS = ["基准日", "行情段", "起点日", "确认日", "成员数", "代码", "名称", "角色", "锚点", "区间涨幅%"]
 ROLE_WAVES = 20
+ROLE_HISTORY_TAB = "角色历史"
+ROLE_HISTORY_COLUMNS = [
+    "行情段",
+    "起点日",
+    "确认日",
+    "成员数",
+    "区间涨幅%",
+    "锚点",
+    "龙头",
+    "中军",
+    "弹性",
+    "小弟",
+]
 HISTORY = "切换前历史（不执行）"
 ORIGINAL_ORDERS = (
     ROOT
@@ -138,7 +151,7 @@ class Workbook:
         )
         tabs = fm.list_tabs(self.key, self.token)
         self.tabs = {x["title"]: x for x in tabs}
-        extra = set(self.tabs) - set(TABS) - {ROLE_TAB}
+        extra = set(self.tabs) - set(TABS) - {ROLE_TAB, ROLE_HISTORY_TAB}
         if not set(TABS).issubset(self.tabs) or extra:
             raise ValueError("P01 页签不符，拒绝写入")
 
@@ -149,9 +162,15 @@ class Workbook:
         fm.ensure_tab(self.key, self.token, ROLE_TAB, len(self.tabs))
         self.tabs = {x["title"]: x for x in fm.list_tabs(self.key, self.token)}
 
-    def ensure_role_capacity(self, needed):
-        """角色库多成员展开可能超过默认行数；只向末尾追加空行。"""
-        tab = self.tabs[ROLE_TAB]
+    def ensure_tab(self, name):
+        if name in self.tabs:
+            return
+        fm.ensure_tab(self.key, self.token, name, len(self.tabs))
+        self.tabs = {x["title"]: x for x in fm.list_tabs(self.key, self.token)}
+
+    def ensure_extra_capacity(self, name, needed):
+        """附加页多行展开可能超过默认行数；只向末尾追加空行。"""
+        tab = self.tabs[name]
         grid = (tab or {}).get("grid_properties") or {}
         size = int(grid.get("row_count") or 0)
         if size <= 0 or not tab.get("sheet_id"):
@@ -170,6 +189,9 @@ class Workbook:
                 },
             )
         self.tabs = {x["title"]: x for x in fm.list_tabs(self.key, self.token)}
+
+    def ensure_role_capacity(self, needed):
+        self.ensure_extra_capacity(ROLE_TAB, needed)
 
     def get(self, name):
         tab = self.tabs[name]
@@ -227,6 +249,44 @@ class Workbook:
             self.token,
             {"valueRange": {"range": area, "values": rows}},
         )
+        if not equal(self.get(name), after):
+            raise ValueError(f"{name} 写入后回读不一致")
+
+    def put_chunked(self, name, before, after, *, chunk=500):
+        """大表分块写入，避免单次请求过大；整表回读仍做一致性校验。"""
+        after = compact(after)
+        if equal(before, after):
+            return
+        tab = self.tabs[name]
+        width, count = self.check_capacity(name, before, after)
+        if before and not equal(self.get(name), before):
+            raise ValueError(f"{name} 同时被修改，暂停写入")
+        for start in range(0, len(after), chunk):
+            block = after[start : start + chunk]
+            rows = [r + [""] * (width - len(r)) for r in block]
+            area = (
+                f"{tab['sheet_id']}!A{start + 1}:"
+                f"{chr(64 + width)}{start + len(rows)}"
+            )
+            fm.api(
+                "PUT",
+                self.base,
+                self.token,
+                {"valueRange": {"range": area, "values": rows}},
+            )
+        if len(after) < len(before):
+            for start in range(len(after), len(before), chunk):
+                n = min(chunk, len(before) - start)
+                area = (
+                    f"{tab['sheet_id']}!A{start + 1}:"
+                    f"{chr(64 + width)}{start + n}"
+                )
+                fm.api(
+                    "PUT",
+                    self.base,
+                    self.token,
+                    {"valueRange": {"range": area, "values": [[""] * width for _ in range(n)]}},
+                )
         if not equal(self.get(name), after):
             raise ValueError(f"{name} 写入后回读不一致")
 
@@ -656,8 +716,54 @@ def role_rows(waves, day):
     return [ROLE_COLUMNS] + rows
 
 
+def role_history_rows(waves, day):
+    """全部确认情节：一行一段，列出各角色成员。"""
+    master = v7_universe.load_master(min(day, datetime.now(SH).strftime("%Y%m%d")))
+
+    def stock(code):
+        return f"{v7_universe.stock_name(master, code, day)}({code})"
+
+    rows = []
+    for w in sorted(waves, key=lambda x: (x["confirmed"], x["wave"]), reverse=True):
+        if str(w.get("confirmed") or "") < "20220104":
+            continue
+        members = w.get("members") or {}
+        anchor = w.get("anchor")
+        buckets = [[] for _ in rule.NAMES]
+        for code, mask in members.items():
+            for i in range(len(rule.NAMES)):
+                if int(mask) & (1 << i):
+                    buckets[i].append(stock(code))
+        rows.append(
+            [
+                w.get("wave"),
+                w.get("start"),
+                w.get("confirmed"),
+                len(members),
+                round(float(w.get("move") or 0) * 100, 2),
+                stock(anchor) if anchor else "",
+                *["、".join(x) for x in buckets],
+            ]
+        )
+    return [ROLE_HISTORY_COLUMNS] + rows
+
+
+def write_extra(wb, name, rows):
+    wb.ensure_tab(name)
+    wb.ensure_extra_capacity(name, len(rows) + 10)
+    try:
+        old = wb.get(name)
+    except ValueError:
+        old = []
+    if len(rows) > 500:
+        wb.put_chunked(name, old, rows)
+    else:
+        wb.put(name, old, rows, check_first=bool(old))
+
+
 def sync_role(payload=None, book=None, day=None):
-    """角色库页：生产取当日归档；验收可传 live Book。"""
+    """角色库与角色历史：生产取当日归档；验收可传 live Book。"""
+    recent = history = None
     if payload is not None:
         rb = (payload.get("context") or {}).get("role_book") or {}
         path = ROOT / str(rb.get("file") or "")
@@ -665,19 +771,24 @@ def sync_role(payload=None, book=None, day=None):
             return
         with gzip.open(path, "rt", encoding="utf8") as f:
             raw = json.load(f)
-        rows = role_rows(raw.get("waves") or [], payload["date"])
+        day = payload["date"]
+        recent = role_rows(raw.get("waves") or [], day)
+        hist = (payload.get("context") or {}).get("role_history") or {}
+        hpath = ROOT / str(hist.get("file") or "")
+        if hist and hpath.is_file():
+            with gzip.open(hpath, "rt", encoding="utf8") as f:
+                hraw = json.load(f)
+            history = role_history_rows(hraw.get("waves") or [], day)
     elif book is not None and day:
-        rows = role_rows([book.freeze(w) for w in book.waves], day)
+        waves = [book.freeze(w) for w in book.waves]
+        recent = role_rows(waves, day)
+        history = role_history_rows(waves, day)
     else:
         return
     wb = Workbook()
-    wb.ensure_role_tab()
-    wb.ensure_role_capacity(len(rows) + 10)
-    try:
-        old = wb.get(ROLE_TAB)
-    except ValueError:
-        old = []
-    wb.put(ROLE_TAB, old, rows, check_first=bool(old))
+    write_extra(wb, ROLE_TAB, recent)
+    if history is not None:
+        write_extra(wb, ROLE_HISTORY_TAB, history)
 
 
 def position_rows(payload):
