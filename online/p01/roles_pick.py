@@ -47,7 +47,8 @@ LABELS = {
     "S19": "信号日涨幅 >5.5% 且 ≤9.5%，成交额至少 1 亿元",
     "S20": "市值不超过 800 亿元，前 60 日收盘有效且 MA5>20>60",
     "S22": "放量上穿 MA7，收盘高于 MA28，前 20 日上涨成交额不少于下跌",
-    "S3": "逐日行业与量价、非空头，牛市叠加板块和概念多头",
+    "S3板块": "逐日行业与量价、非空头",
+    "S3概念": "多头市场至少一个多头概念",
     "S24": "自板块 250 日窗口低点以来个股涨幅非负",
     "S26": "最后 30 根分钟线齐全，首尾涨幅 ≤0.75%",
     "R1": "剔除弹性组或小弟组走弱的候选",
@@ -155,8 +156,11 @@ def choose(m, book, day, *, details=True):
             group = groups[sector]
             concepts = f["members"].get(c, [])
             rising = [k for k in concepts if k in f["bullish"]]
-            if not group or (f["bull"] and not rising):
-                cuts["S3"].append(c)
+            if not group:
+                cuts["S3板块"].append(c)
+                continue
+            if f["bull"] and not rising:
+                cuts["S3概念"].append(c)
                 continue
             ref = p.adj[group["low"], j]
             if not (np.isfinite(ref) and px >= ref > 0):

@@ -477,9 +477,9 @@ def test_sheet_writes_are_idempotent_and_scoped(tmp_path, monkeypatch):
     sheet.sync(rec, label="09:00 晨间提醒", status="ok")
     assert calls == [sheet.LOG]
     assert len(current[sheet.SIGNALS]) == 3 and current[sheet.SIGNALS][2][0] == PREV
-    assert current[sheet.FUNNEL][-1] == ["留存"] and current[sheet.POSITIONS][-1] == [
-        "留存"
-    ]
+    assert current[sheet.FUNNEL][-1][1] == "个股层"
+    assert ["留存"] not in current[sheet.FUNNEL]
+    assert current[sheet.POSITIONS][-1] == ["留存"]
     assert len(current[sheet.TRADES]) == 3
     with pytest.raises(ValueError):
         sheet.funnel_rows(rec, dict(funnel, universe=2))

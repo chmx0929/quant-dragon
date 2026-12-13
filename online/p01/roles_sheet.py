@@ -479,7 +479,9 @@ def verify(wb):
     ):
         if history and not equal(tabs[name][-len(history) :], history):
             raise ValueError(f"{name} 迁移前历史记录核验失败")
-    for name in (POSITIONS, FUNNEL):
+    # 2026-12-13 用户要求选股漏斗改按层级展示并删除旧历史；
+    # 其余页仍保留迁移前记录。
+    for name in (POSITIONS,):
         if not equal(tabs[name][-len(old[name]) :], old[name]):
             raise ValueError(f"{name} 缺少迁移前记录")
     # 迁移时不得预填计划。以后每一行都须来自本机已经提交的当日快照。
@@ -565,6 +567,20 @@ def fmt_stock(row):
     return f"{label}·{sector}" if sector else label
 
 
+FUNNEL_LEVEL = {
+    "S1": "选股池",
+    "S3板块": "板块层",
+    "S24": "板块层",
+    "S3概念": "概念层",
+    "R1": "概念层",
+    "S19": "个股层",
+    "S20": "个股层",
+    "S22": "个股层",
+    "S26": "个股层",
+}
+FUNNEL_ORDER = {"选股池": 0, "大盘层": 1, "板块层": 2, "概念层": 3, "个股层": 4}
+
+
 def funnel_rows(payload, funnel):
     if (
         digest(funnel) != payload["funnel_sha256"]
@@ -573,10 +589,21 @@ def funnel_rows(payload, funnel):
     ):
         raise ValueError("漏斗与正式计划不一致")
     day = payload["date"]
-    rows = [
+    rows = []
+    for st in funnel["stages"]:
+        detail = (
+            "、".join(fmt_stock(c) for c in st["codes"])
+            if st["cut"] <= 9
+            else f"{st['cut']} 只"
+        )
+        level = FUNNEL_LEVEL.get(str(st["stage"]), "个股层")
+        rows.append(
+            [day, level, f"{st['stage']} {st['label']}", st["remain"], detail, PROFILE]
+        )
+    gate_rows = [
         [
             day,
-            "市场门",
+            "大盘层",
             g["label"],
             f"实际 {g['actual']}",
             "通过" if g["passed"] else "未通过",
@@ -585,24 +612,21 @@ def funnel_rows(payload, funnel):
         for g in funnel["gates"]
     ]
     if funnel["mode"] == "gate_blocked":
-        rows.append([day, "未评估", "市场门未过", funnel["unevaluated"], "", PROFILE])
-    for st in funnel["stages"]:
-        detail = (
-            "、".join(fmt_stock(c) for c in st["codes"])
-            if st["cut"] <= 9
-            else f"{st['cut']} 只"
+        gate_rows.append(
+            [day, "大盘层", "市场门未过", funnel["unevaluated"], "", PROFILE]
         )
-        rows.append([day, st["stage"], st["label"], st["remain"], detail, PROFILE])
+    rows = gate_rows + rows
     rows.append(
         [
             day,
-            "最终候选",
-            "仅候选，拟买须另查开盘计划",
+            "个股层",
+            "最终候选 仅候选，拟买须另查开盘计划",
             payload["n_candidates"],
             "、".join(fmt_stock(r) for r in payload["candidates"]),
             PROFILE,
         ]
     )
+    rows.sort(key=lambda r: FUNNEL_ORDER.get(str(r[1]), 9))
     return rows
 
 
@@ -767,6 +791,8 @@ def updated(name, old, payload, *, funnel=None, actual=None):
             + actual
             + [r for r in old[1:] if not r or r[0] != "已登记" or len(r) < 18]
         )
+    if name == FUNNEL:
+        return [old[0]] + funnel_rows(payload, funnel)
     cut = next((i for i, r in enumerate(old) if r and r[0] == HISTORY), None)
     if cut is None:
         raise ValueError(f"{name} 缺历史分隔，拒绝覆盖")
