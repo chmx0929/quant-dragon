@@ -14,13 +14,13 @@
 | 是否真的计划开仓 | [账户](online/p01/roles_account.py)、[判定](online/p01/roles_exit.py) | 只认 `context.entry_plan.buy_code`。收盘空仓且对账、风控、输入均通过。官方参考价上浮 3% 向上取整到分，开盘达到即放弃，不换仓、不递补 |
 | 为什么卖出或保留 | [买卖规则](docs/V7_STRATEGY.md)、[操作手册](docs/V7_PLAYBOOK.md)、[账户停机](docs/P01_KILL_SWITCH.md) | 锁定信号日行情群，弹性或小弟组走弱独立卖出。情绪保护仅暂缓回撤 5% 或含买入日满 4 个交易日，旧待卖继续。原仓按旧档处理 |
 | 是否实际成交、账户还有什么 | `data/live/v7_fills.jsonl`、`data/live/v7_positions.json` 和 [流水回放](engine/v7_ledger.py) | 前者是已登记成交，后者是持仓视图。记录缺失不说明空仓。以券商实际回报复核，保留登记时间与成交时间的区别 |
-| 在哪里查看或对比回测 | [方案回测与实盘追踪](dashboard.html)、[完整回测看板](artifacts/backtests/dashboard.html)、[使用与重建](research/dashboard/README.md) | 单页汇总1,819方案、历史信号、登记成交与持仓；完整看板保留逐笔与参数。按交易日截取会沿用旧仓，事件没有账户净值。查看同一行的费用、来源与偏差提示 |
+| 在哪里查看或对比回测 | [方案回测与实盘追踪](dashboard.html)、[使用与重建](research/dashboard/README.md) | 完整 Codex 看板：项目总览/策略回放/方案对比/参数实验/实盘追踪/研究索引。按交易日截取会沿用旧仓，事件没有账户净值。查看同一行的费用、来源与偏差提示 |
 | 怎样复算角色单仓 | [回放验收](research/p01/verify_online.py)、[研究索引](research/p01/roles/FILTERS.md) | `--extra 12 4 19` 对应 96 笔、+1,255.99%。`--grid` 和 `--extra 0 4 19` 是其他方案。生产不读取研究订单。2026 年已参与选参 |
 | 旧结果如何比较 | [P01 时点复核](docs/P01_TIMING.md)、[研究约束](docs/RESEARCH_GOVERNANCE.md) | 原 156 笔含事后成分，133 笔允许同开盘换仓，114 笔按 20:00 截止且收盘空仓才新增。研究收益不能作实盘业绩 |
 
 ## 两个业务入口
 
-1. [线上系统](online/README.md)使用 [roles_run](online/p01/roles_run.py)，原 `scripts/quant_v7.py` 路径兼容转发。初装迁移 P01 8 个页签，日常收盘同步信号、漏斗、持仓、逐笔和日志，保留旧影子及旧回测历史。禁止把旧 pick、exit、paper、shadow 和独立写表脚本串成新的生产链。系统无券商自动下单。
+1. [线上系统](online/README.md)使用 [roles_run](online/p01/roles_run.py)，原 `scripts/quant_v7.py` 路径兼容转发。初装迁移 P01 原8页，现加角色库/角色历史共10页；日常收盘同步信号、漏斗、持仓、逐笔、角色页和日志，保留旧影子及旧回测历史。禁止把旧 pick、exit、paper、shadow 和独立写表脚本串成新的生产链。系统无券商自动下单。
 2. [策略研究](research/README.md)按 [registry.py](research/registry.py) 区分在研与留档。[概念角色](research/concept_roles/README.md)和 [P01 改进](research/p01/README.md)继续研究。待早晚任务和远端表验证通过后再移除 7 项研究调度，回马枪、博主推荐、盘中主题的历史表均保留，周更展示与价格角色库相互独立。门槛试验、手选股票及日线条件工具按研究文档使用，研究排名不能修改线上参数。
 
 - `config/`、`datahub/`、`engine/`、`scripts/`、`quant/`、插件与测试是支撑代码。整理代码不能批量删除或搬迁 `data/`、`research/selection_lab/` 等混有本地行情和缓存的目录。`industry_map.pkl` 仍有生产与复核依赖。

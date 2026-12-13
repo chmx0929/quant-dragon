@@ -19,6 +19,7 @@ from . import (
     external,
     hmq,
     legacy_models,
+    live,
     p01,
     packs,
     role_lab,
@@ -40,6 +41,7 @@ ASSETS = [
     "studies.js",
     "grids.js",
     "sections.js",
+    "live.js",
     "query.js",
 ]
 LOCAL = timezone(timedelta(hours=8))
@@ -120,6 +122,7 @@ def payload(b, large):
             tags=accounts.TAGS, sources=accounts.SOURCES, periods=accounts.PERIODS
         ),
         index=list(b.sse.items()),
+        live=live.data(),
         catalog=b.catalog,
         created=datetime.now(LOCAL).strftime("%Y-%m-%d %H:%M"),
         through=max(p["end"] for p in b.profiles),

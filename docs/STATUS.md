@@ -14,7 +14,7 @@
 | 参数和状态 | [角色配置](../config/roles_online.py)、[线上路由](../config/v7.py) 的 `online_snapshot(as_of)`、[收盘与晨间程序](../online/p01/roles_run.py) |
 | 历史基础配置 | `p01_net`，2026-12-08 收盘采用，指纹 `0c8b2d25e984d2e2`。保留 `config.v7.params_snapshot()`、旧仓卖点和旧档复算 |
 | 策略研究 | [研究目录](../research/README.md)。线上的方案来自 [12/4/19 事后试验](../research/p01/roles/FILTERS.md)，与独立角色库、第 7 项核心优先及周更展示分开。其他研究无定时投递 |
-| 历史比较 | [方案回测与实盘追踪](../dashboard.html)、[完整回测看板](../artifacts/backtests/dashboard.html)和[口径说明](../research/dashboard/README.md)。旧版 P01 对照项按各自档案解释，部署结果以验收记录为准 |
+| 历史比较 | [方案回测与实盘追踪](../dashboard.html)和[口径说明](../research/dashboard/README.md)。Codex 全项目看板含实盘追踪；旧版 P01 对照项按各自档案解释，部署结果以验收记录为准 |
 
 ## 二、同期对照
 

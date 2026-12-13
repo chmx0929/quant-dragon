@@ -1,10 +1,10 @@
 # 全项目交互式回测看板
 
-[方案回测与实盘追踪](../../dashboard.html) · [打开项目看板](../../artifacts/backtests/dashboard.html) · [产物清单](../../artifacts/backtests/manifest.json) · [原核心角色看板](../../artifacts/subjective/roles_20261213/dashboard.html) · [项目状态](../../docs/STATUS.md)
+[方案回测与实盘追踪](../../dashboard.html) · [打开项目看板](../../artifacts/backtests/dashboard.html) · [实盘追踪页](../../artifacts/backtests/dashboard.html#page=live) · [产物清单](../../artifacts/backtests/manifest.json) · [原核心角色看板](../../artifacts/subjective/roles_20261213/dashboard.html) · [项目状态](../../docs/STATUS.md)
 
 在项目根目录双击 `artifacts/backtests/dashboard.html`，用新版 Edge 或 Chrome 打开。无需服务、账号或网络。原核心角色看板和签名文件保持原位。
 
-看板展示本机已经计算的回测、事件与参数试验。拖动曲线会对已有路径做区间统计。要改变选股条件、重新撮合或扩展日期，先在对应研究里生成新结果，随后重建看板。页面没有下单、消息、实盘账本或调度入口。
+看板展示本机已经计算的回测、事件与参数试验，并新增只读「实盘追踪」页（历史信号、登记成交、持仓）。拖动曲线会对已有路径做区间统计。要改变选股条件、重新撮合或扩展日期，先在对应研究里生成新结果，随后重建看板。页面没有下单、消息、下单入口或调度入口；实盘页不作为成交凭据。
 
 ## 从哪里开始
 

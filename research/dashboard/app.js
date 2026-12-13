@@ -5,7 +5,7 @@ const compressed = JSON.parse($("#trace-data").textContent);
 $("#head-data").remove();
 $("#trace-data").remove();
 const profiles = DB.profiles, byId = new Map(profiles.map(p=>[p.id,p]));
-const tabs = {home:"项目总览",study:"策略回放", compare:"方案对比", grids:"参数实验", library:"研究索引"};
+const tabs = {home:"项目总览",study:"策略回放", compare:"方案对比", grids:"参数实验", live:"实盘追踪", library:"研究索引"};
 const directions = DB.groups;
 const dataTables = [...DB.tables,...DB.packs.map(p=>({...p,large:true,id:p.key,files:p.source}))];
 const tableMap = new Map(dataTables.map(t=>[t.id,t]));
@@ -253,6 +253,7 @@ async function paint(top=false,push=false){
     if(S.page==="study"||S.page==="compare")await paintStudies(seq);
     else if(S.page==="home")await overview(seq);
     else if(S.page==="grids")await paintGrid(seq);
+    else if(S.page==="live")livePage();
     else library();
     if(top&&seq===paintTick)window.scrollTo({top:0,behavior:"instant"});
   }catch(e){if(seq===paintTick)fatal(e);}

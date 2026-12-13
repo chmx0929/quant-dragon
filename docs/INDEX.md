@@ -11,7 +11,7 @@
 | [线上系统](../online/README.md) | P01 唯一执行代码、调度兼容、计划和成交核对 |
 | [策略研究](../research/README.md) | 候选目录与研究边界 |
 | [结项经验](../research/LESSONS.md) | 否决、仅追踪、已移除脚本和复查条件 |
-| [方案回测与实盘追踪](../dashboard.html) · [完整回测看板](../artifacts/backtests/dashboard.html) · [口径与重建](../research/dashboard/README.md) | 单页查1,819个方案、历史信号、登记成交和持仓；完整看板对比原档/同期账户、筛参数及导出 |
+| [方案回测与实盘追踪](../dashboard.html) · [口径与重建](../research/dashboard/README.md) | Codex 全项目看板：1,819个方案、策略回放/对比/参数实验、实盘追踪、历史信号、登记成交和持仓 |
 
 ## 线上系统与公共设施
 

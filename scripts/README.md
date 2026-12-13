@@ -30,7 +30,7 @@
 
 `DAILY_PIPELINE` 从 `config/v7.py::SCHEDULE` 汇总任务命令，另补充角色引擎的日更与维护步骤。[目标提示词](../docs/P01_ROLES_HARNESS.md)供外部平台配置。实际提示词在应用侧核对，本地执行记录不能证明任务当前处于启用状态。
 
-**统计**：共 **333** 个脚本 —— A 任务或核心引用 **37** / B 工具或文档引用 **155** / C 疑似孤儿 **141**。
+**统计**：共 **332** 个脚本 —— A 任务或核心引用 **37** / B 工具或文档引用 **155** / C 疑似孤儿 **140**。
 
 ## 已知局限（必须如实写）
 
@@ -249,7 +249,7 @@
 | `weibo_intraday_scan.py` | [研究实现](../research/blogger/weibo_intraday_scan.py) · 每次运行只扫描一次微博，外部调度控制频率。默认取截至最近整十分钟的 10 分钟窗口。 | code、doc<br><sub>scripts/__init__.py、scripts/check_project_isolation.py</sub> | — |  |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（141 个）
+## C 档 · 疑似孤儿（140 个）
 
 扫描范围内未发现引用，仍须核对外部调用和复现用途
 
@@ -282,7 +282,6 @@
 | `build_tail30_cache.py` | 补齐 tail30 缓存：为所有候选 (信号日, 代码) 抓信号日分钟数据。 | —<br><sub>—</sub> | — |  |
 | `build_theme_hhi.py` | 生成「题材 → 成分股行业集中度(HHI)」缓存，供排除闸门使用。 | —<br><sub>—</sub> | — |  |
 | `build_ths_pool.py` | 把 THS 全量数据整理成回测可用的概念池（N 概念 + TH 主题 + S 特色）。 | —<br><sub>—</sub> | — |  |
-| `build_trading_dashboard.py` | 生成 P01 方案回测与实盘追踪单页看板。只读本机证据，不联网、不下单、不改策略。 | —<br><sub>—</sub> | data/live/ |  |
 | `build_walkforward_report.py` | 滚动窗口样本外检验报告。 | —<br><sub>—</sub> | data/backtest |  |
 | `capacity_study.py` | 容量与成本敏感性：这套策略能装多少钱、滑点翻倍后还剩多少。 | —<br><sub>—</sub> | — |  |
 | `chase_filter_test.py` | “不追高”过滤器回测：在同一 Ridge 选股上，加入候选层硬过滤后效果如何。 | —<br><sub>—</sub> | — |  |
