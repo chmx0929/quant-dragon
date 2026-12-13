@@ -1,6 +1,6 @@
 # 文档地图
 
-新会话先读 [AGENTS.md](../AGENTS.md) 和 [STATUS.md](STATUS.md)。P01 原档为 `p01_net`，本地目标为 `p01_peer_12_4_19`，计划自 2026-12-14 收盘生效。外部切换状态见[交接记录](P01_ROLES_RELEASE.md)。判断当前行为时查配置及其调用方，判断某天计划时查当时归档，判断成交时查已登记流水与券商回报。
+新会话先读 [AGENTS.md](../AGENTS.md) 和 [STATUS.md](STATUS.md)。P01 原档为 `p01_net`，当前线上为 `p01_peer_12_4_19`，自 2026-12-14 收盘信号起生效。部署回读见[交接记录](P01_ROLES_RELEASE.md)。判断当前行为时查配置及其调用方，判断某天计划时查当时归档，判断成交时查已登记流水与券商回报。
 
 `reports/` 和部分数据仅在本机保留。文中引用的实验产物可能无法从干净检出直接读取。按日期命名的报告保留当时的口径，“当前”和“实盘”均指原日期。更新说明以明确标注的复核日期为准。
 
@@ -11,7 +11,7 @@
 | [线上系统](../online/README.md) | P01 唯一执行代码、调度兼容、计划和成交核对 |
 | [策略研究](../research/README.md) | 候选目录与研究边界 |
 | [结项经验](../research/LESSONS.md) | 否决、仅追踪、已移除脚本和复查条件 |
-| [交互回测看板](../artifacts/backtests/dashboard.html) · [口径与重建](../research/dashboard/README.md) | 对比原档和同期同费率账户、查成交、筛选参数及导出 |
+| [方案回测与实盘追踪](../dashboard.html) · [完整回测看板](../artifacts/backtests/dashboard.html) · [口径与重建](../research/dashboard/README.md) | 单页查1,819个方案、历史信号、登记成交和持仓；完整看板对比原档/同期账户、筛参数及导出 |
 
 ## 线上系统与公共设施
 

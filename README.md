@@ -1,6 +1,6 @@
 # Quant-Dragon · P01 角色单仓
 
-[项目入口](AGENTS.md) · [当前状态](docs/STATUS.md) · [任务正文](docs/P01_ROLES_HARNESS.md) · [部署与回滚](docs/P01_ROLES_RELEASE.md) · [文档地图](docs/INDEX.md)
+[项目入口](AGENTS.md) · [当前状态](docs/STATUS.md) · [任务正文](docs/P01_ROLES_HARNESS.md) · [部署与回滚](docs/P01_ROLES_RELEASE.md) · [方案回测与实盘追踪](dashboard.html) · [文档地图](docs/INDEX.md)
 
 **P01 角色单仓 `p01_peer_12_4_19` 已于 2026-12-13 17:19（上海时间）完成 Harness 与 P01 飞书工作簿切换。** 仅保留工作日 09:00、20:00 两项线上任务；7 项研究任务已退出调度，历史表、代码和数据保留。原基础档 `p01_net`（2026-12-08 收盘启用）保留作旧仓退出、基础参数和历史复核。
 
@@ -117,7 +117,8 @@ tests/           离线回归与验收
 
 - [概念角色](research/concept_roles/README.md)：继续研究角色库和 P01 联动；不自动改线上。
 - [P01 改进](research/p01/README.md)：历史归因、角色回放和参数边界。
-- [交互式看板](artifacts/backtests/dashboard.html)：本机研究快照，不等于线上业绩。
+- [方案回测与实盘追踪](dashboard.html)：自包含交互页，汇总1,819个回测方案、历史信号、登记成交与持仓；不联网、不下单。
+- [完整回测看板](artifacts/backtests/dashboard.html)：本机研究快照，不等于线上业绩；需相邻 artifacts/backtests 资源。
 - 回马枪、博主推荐、盘中主题只保留历史表和研究文件，已退出调度。
 - 2026 年已参与选参；角色历史含静态成员和规则搜索，不等于未来收益。
 

@@ -40,7 +40,7 @@ E:/anaconda3/python.exe -X utf8 -m online.p01.roles_sheet verify
 E:/anaconda3/python.exe -X utf8 scripts/check_project_isolation.py
 ```
 
-- `install` 会写远端。其余两条核对页签、版本和指定内容。初装只迁移原 [P01选股](https://my.feishu.cn/sheets/RYZzse5orhB0YAtpFtIcg82wnRT) 8 页，其他 3 张工作簿只核对页签；2026-12-13 19:40 另加「角色库」页（最近20段已确认行情中的角色成员），不改变原8页备份和迁移凭证。读回要求 `ok=true`、`replay=96`、`previous_backtest=156`、指纹一致。每日信号保留旧行并标记历史不执行，不得预填下一交易日的持仓或信号。
+- `install` 会写远端。其余两条核对页签、版本和指定内容。初装只迁移原 [P01选股](https://my.feishu.cn/sheets/RYZzse5orhB0YAtpFtIcg82wnRT) 8 页，其他 3 张工作簿只核对页签；2026-12-13 另加「角色库」「角色历史」两页（最近20段和2022年以来完整行情），不改变原8页备份和迁移凭证。读回要求 `ok=true`、`replay=96`、`previous_backtest=156`、指纹一致。每日信号保留旧行并标记历史不执行，不得预填下一交易日的持仓或信号。
 - 本机备份在 `artifacts/role_live_20261213/deployment/p01_before.json`，初装成功后生成 `p01_installed.json`。日常同步须通过原工作簿与这两份凭证的核对。首个正式收盘前应有 `archived_signals=0`，此后的每条新信号都要有对应本机正式归档。不把令牌、原始成交明细或完整备份粘贴到聊天。若接口部分成功，先预览，只有与备份或预期目标一致的区域才能继续。发现用户新增内容应停止覆盖。
 - 再从平台重新打开两个任务，核对完整正文、时间与原会话、下一次运行、是否启用。表格迁移通过不能替代任务回读。平台配置核验和首次真正执行分别记录。
 

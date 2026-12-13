@@ -1,6 +1,6 @@
 # 全项目交互式回测看板
 
-[打开项目看板](../../artifacts/backtests/dashboard.html) · [产物清单](../../artifacts/backtests/manifest.json) · [原核心角色看板](../../artifacts/subjective/roles_20261213/dashboard.html) · [项目状态](../../docs/STATUS.md)
+[方案回测与实盘追踪](../../dashboard.html) · [打开项目看板](../../artifacts/backtests/dashboard.html) · [产物清单](../../artifacts/backtests/manifest.json) · [原核心角色看板](../../artifacts/subjective/roles_20261213/dashboard.html) · [项目状态](../../docs/STATUS.md)
 
 在项目根目录双击 `artifacts/backtests/dashboard.html`，用新版 Edge 或 Chrome 打开。无需服务、账号或网络。原核心角色看板和签名文件保持原位。
 
