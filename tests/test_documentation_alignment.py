@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from config import v7
+from config import roles_online, v7
 from engine import v7_layers
 from engine.v7_feishu_rows import _bench_by_year
 
@@ -28,6 +28,7 @@ def test_current_entry_points_follow_config():
         if name != "AGENTS.md":
             assert re.search(r"\]\((?:\.\./)*AGENTS\.md\)", doc), name
     assert v7.params_snapshot()["sha256"] in status
+    assert roles_online.params_snapshot()["sha256"] in status
 
 
 def test_schedule_table_uses_configured_times_and_commands():
@@ -38,14 +39,15 @@ def test_schedule_table_uses_configured_times_and_commands():
         assert f"{len(expected)} 项" in _read(name)
 
 
-def test_same_strategy_text_in_docs_panel_and_sheet(tmp_path, monkeypatch):
+@pytest.mark.parametrize("version", [v7, roles_online])
+def test_same_strategy_text_in_docs_panel_and_sheet(tmp_path, monkeypatch, version):
     from scripts import export_panel_v7, feishu_v7_record
 
     monkeypatch.setattr(export_panel_v7, "DATA", tmp_path)
-    export_panel_v7.write_schemes(v7.RULE_EFFECTIVE_DATE)
+    export_panel_v7.write_schemes(version.RULE_EFFECTIVE_DATE)
     panel = json.loads((tmp_path / "quantbox_schemes.json").read_text(encoding="utf-8"))
-    assert panel["rule_profile"] == v7.RULE_PROFILE
-    assert panel["rule_effective_date"] == v7.RULE_EFFECTIVE_DATE
+    assert panel["rule_profile"] == version.RULE_PROFILE
+    assert panel["rule_effective_date"] == version.RULE_EFFECTIVE_DATE
     schemes = {s["key"]: s["desc"] for s in panel["schemes"]}
     rows = feishu_v7_record.strategy_rows()
     layers = v7_layers._layers()
@@ -53,7 +55,7 @@ def test_same_strategy_text_in_docs_panel_and_sheet(tmp_path, monkeypatch):
         assert [layer[k] for k in ("layer", "buy", "sell", "buy_why", "sell_why")] in rows
     for name in ("README.md", "docs/V7_STRATEGY.md"):
         assert v7_layers.markdown().strip() in _read(name)
-    market, sector, concept, stock = layers
+    market, sector, concept, stock = v7_layers._layers(version.RULE_EFFECTIVE_DATE)
     for layer in (market, stock):
         assert layer["buy"] in schemes["v7_breakout"]
     assert sector["buy"] in schemes["v7_sector"]

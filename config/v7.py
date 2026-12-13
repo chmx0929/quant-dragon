@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""P01 主系统生产参数及回测命令，末尾另列四方向的预期调度。
+"""P01 基础档案和调度。线上收盘档案由 online_snapshot 选择。
 
-参数变更需复核完整交易路径、更新 docs/V7_STRATEGY.md 和自动生成的分层表。
-选参采用五年全样本净收益，2026 年参与筛选。对照与前向证据分开记录。
-回测命令及参数快照不包含实盘持仓、资金、成交队列或账户停机状态。
+p01_net 供旧仓、旧日、冻结复核和原影子组。价格联动的生产覆盖见 config.roles_online。
+基础档案快照保持可复现，不能用 as_command() 或 RULE_PROFILE 单独判定线上角色规则。
 """
 from __future__ import annotations
 
@@ -12,7 +11,7 @@ from pathlib import Path
 import hashlib
 import json
 
-# P01 使用全期选择的 p01_net。train_net / full_net 为历史档案，影子组的同名键不表示切换参数。
+# 切换前的 P01 基础档案为 p01_net。train_net / full_net 为历史档案，影子组的同名键不表示切换参数。
 # reports/v7_base_latest.json 和 reports/v7_nav.json 为冻结研究，使用事后成分与开盘足额成交。
 # 逐日行业、已观测 ETF 与概念的重放见 research/rebuild/p01_pit_audit.py，不能混用两组收益。
 # 旧实验和参数依据见 docs/CHANGELOG.md、docs/STRATEGY_LIBRARY.md 及 docs/V7_STRATEGY.md。
@@ -20,9 +19,9 @@ import json
 # 信号日收盘按放量突破 B 筛选，正式入口仅接受 B。
 RULE_PROFILE = "p01_net"
 RULE_FREEZE_DATE = "20261208"
-RULE_EFFECTIVE_DATE = "20261208"  # 此交易日收盘起生成新规则的计划（P01 全期冠军）
+RULE_EFFECTIVE_DATE = "20261208"  # 原 p01_net 的首个收盘信号日。新单用 online_snapshot
 TYPES = "B"          # 只做放量突破 B，正式入口不接受 A/C
-PCT_B = 6.0          # 信号日涨幅必须严格大于该百分数
+PCT_B = 6.0          # 基础档下限。角色单仓另用 roles_online.PCT_B 及 PCT_MAX
 VOL_B = 1.1          # 当日成交额必须严格大于此前 5 个交易日平均成交额的此倍数
                      # ⚠ 是成交额(amount)不是成交量(vol/shares)；门槛 1.0~2.0 实测见 CHANGELOG 172/174。
 ENTRY_MA28 = 1       # 要求当日收盘严格高于此前 28 日均线
@@ -34,7 +33,7 @@ TURN_RATIO_MAX = 1e9  # P01：关闭换手率上限（原 train_net 为 3.0）
 
 # 高开放弃线是开盘约束。用当日官方参考价计算并向上取整至分，达到或超过即放弃。
 # 信号日先按原始收盘价给出提示，除权日按新参考价重算。对照试验见 overview.md。
-ABORT_OPEN_GAP_PCT = 9.5
+ABORT_OPEN_GAP_PCT = 9.5  # 旧档。角色版开盘读取 roles_online.ABORT_OPEN_GAP_PCT（3%）
 # 独立的竞价涨幅过滤器默认关闭。不要把其研究阈值当作高开放弃线。
 AUCTION_MAX_GAIN_PCT = 0.5
 AUCTION_FILTER = 0        # 0=关闭（2026-12-05 用户口径：默认不拦）；1=启用（仅作对照实验）
@@ -416,7 +415,7 @@ def as_command(cache: str, out: str, end: str, *, legacy: bool = False) -> str:
 
 
 def params_snapshot() -> dict:
-    """当前档案的**可核验参数快照**（含 sha256），用于把 RULE_FREEZE_DATE 从「标签」变成「指纹」。
+    """基础 p01_net 的**可核验参数快照**（含 sha256），用于把 RULE_FREEZE_DATE 从「标签」变成「指纹」。
 
     2026-12-07/08 两轮审计都指出：`RULE_FREEZE_DATE` 只是个日期字符串，
     它并不物理冻结参数 —— 之后改任何常量，"同一冻结档案"的回放就会变，而没人能发现。
@@ -445,32 +444,18 @@ SCHEDULE_TELEMETRY_NOTE = (
     "本机 logs/quant_v7.jsonl 记录**在项目目录下执行**的 run 和 push 等事件；"
     "若任务在外部 harness 运行且产出不回写本目录，留痕停更属正常，须到 harness 侧核对。"
 )
-# 仅记录预期命令，不证明外部调度的实际状态。盘中主题没有交易调度。
+def online_snapshot(as_of=None):
+    """按信号日期选择档案，未指定日期时返回本机目标。另查平台确认实际部署。"""
+    from config import roles_online
+    return roles_online.params_snapshot() if as_of is None or roles_online.active(as_of) else params_snapshot()
+
+
+# 仅列预期调度。Harness 转发程序返回的单份文本，程序负责写 P01 表。
 SCHEDULE: tuple[dict, ...] = (
-    {"time": "工作日 20:00", "task": "主选股（数据、情绪、选股、影子账户、对账、收盘卖点、账户风控与推送）",
-     "cmd": "scripts/quant_v7.py run",
-     "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=20;BYMINUTE=0"},
-    {"time": "工作日 09:00", "task": "晨间提醒（重推按文件名排序的最后一份正式快照，需核对基准日）",
-     "cmd": "scripts/quant_v7.py push",
+    {"time": "工作日 09:00", "task": "P01 角色单仓晨间核对，上个交易日必须有正式计划，切换日只报提示",
+     "cmd": "scripts/quant_v7.py push --harness",
      "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0"},
-    {"time": "工作日 14:46", "task": "H01 尾盘回马枪纸面扫描（等待 14:50 报价并写本地结果，表格同步另行执行）",
-     "cmd": "scripts/huimaqiang_scan.py --mode live",
-     "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=14;BYMINUTE=46",
-     "paper_only": True},
-    {"time": "工作日 09:00–14:50 每10分钟", "task": "微博博主盘中扫描",
-     "cmd": "scripts/weibo_intraday_scan.py",
-     "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9,10,11,12,13,14;BYMINUTE=0,10,20,30,40,50",
-     "paper_only": True},
-    {"time": "工作日 09:29", "task": "微博 09:20 起专项扫描",
-     "cmd": "scripts/weibo_intraday_scan.py --since 09:20",
-     "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=29", "paper_only": True},
-    {"time": "工作日 15:00", "task": "微博收官扫描",
-     "cmd": "scripts/weibo_intraday_scan.py",
-     "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=15;BYMINUTE=0", "paper_only": True},
-    {"time": "工作日 20:30", "task": "博主推荐板块追踪",
-     "cmd": "scripts/feishu_sector_tracker_sync.py",
-     "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=20;BYMINUTE=30", "paper_only": True},
-    {"time": "工作日 20:40", "task": "博主推荐台账及胜率更新",
-     "cmd": "scripts/feishu_blogger_ledger_sync.py",
-     "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=20;BYMINUTE=40", "paper_only": True},
+    {"time": "工作日 20:00", "task": "P01 角色建库、选股、对账、卖点、风控、归档与飞书",
+     "cmd": "scripts/quant_v7.py run --harness",
+     "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=20;BYMINUTE=0"},
 )

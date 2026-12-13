@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>核心角色研究 · 组合对照</title>
+<style>
+:root{--ink:#182e3d;--body:#3b5061;--light:#617586;--line:#dde5e8;--blue:#165dba;--base:#f3f6f7;--pos:#aa3b28;--neg:#16705e;--shadow:0 1px 3px #18384d09}
+*{box-sizing:border-box}body{margin:0;background:var(--base);font:14px/1.6 "Microsoft YaHei UI","PingFang SC",Arial,sans-serif;color:var(--body);font-variant-numeric:tabular-nums}main{max-width:1312px;margin:0 auto;padding:24px 32px 52px}
+h1,h2,h3,strong,b{color:var(--ink);margin:0}h1{font-size:30px;letter-spacing:1px}h2{font-size:17px}p{margin:0}.small,small,footer{font-size:12px;color:var(--light)}.num{font-family:"Segoe UI",Arial,sans-serif}.row,.top,.controls,.pills,.links{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.top{justify-content:space-between}
+.eyebrow{color:#2b6964;font-size:12px;font-weight:bold;letter-spacing:1.2px}.note{color:#8e3b1d;background:#fff4e5;border:1px solid #efd9b9;padding:12px 16px;border-radius:9px;margin:18px 0}
+.card{border:1px solid var(--line);background:white;box-shadow:var(--shadow);border-radius:12px;min-width:0;padding:18px 20px}.controls{justify-content:space-between;margin:14px 0}.pills{background:#e4e9ee;border-radius:9px;gap:2px;padding:3px}
+button,select{font:inherit;color:#43596b;cursor:pointer;border:1px solid var(--line);background:white;border-radius:7px;padding:6px 10px;font-size:13px}
+.pills button{background:none;border:none}.pills button.on{background:var(--ink);color:white;box-shadow:0 2px 4px #16304422}
+button:hover,select:hover{color:var(--blue)}button:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}.kpis .card{padding:12px 16px}.value{color:var(--ink);font-size:27px;font-weight:650;display:block;line-height:1.48}.up{color:var(--pos)}.down{color:var(--neg)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 335px;gap:16px;margin-top:16px}.legend{font-size:12px}.dot{display:inline-block;background:var(--blue);height:3px;width:16px;margin:0 5px;vertical-align:middle}.hint{background:#f1f6f8;border-radius:7px;padding:9px 12px;font-size:13px;color:#32546a}.tip{height:24px;font-size:13px;margin:7px 0 2px}
+svg{display:block;max-width:100%;width:100%;height:auto;overflow:visible}svg text{font:12px "Segoe UI","Microsoft YaHei",sans-serif;fill:#607382}#chart{cursor:crosshair;touch-action:pan-y}#hover{pointer-events:none}
+dl{display:grid;grid-template-columns:1fr 1.7fr;gap:5px 10px;font-size:13px;margin:10px 0 12px}dt{color:var(--light)}dd{margin:0;text-align:right;color:var(--ink);font-weight:550}.scroll{overflow:auto}table{min-width:100%;text-align:right;border-collapse:collapse;font-size:13px;white-space:nowrap}td,th{padding:9px 12px;border-bottom:1px solid #e7ecee}td:first-child,th:first-child{text-align:left}th{font-weight:500;font-size:12px;color:#637686;background:#f7f9fb}tbody tr:hover{background:#f3f8fd}tbody tr.active{background:#eaf4ff}tbody tr:last-child td{border-bottom:none}table button{font-weight:bold;border:none;background:none;padding:0;color:#1857a2}
+.wide{margin-top:16px}.wide>p,.wide>.top{margin-bottom:10px}a{color:#1459aa;text-decoration:none}a:hover{text-decoration:underline}.links{gap:5px 15px;font-size:13px}.lead{padding-top:5px}footer{margin-top:20px}.chip{background:#e6f2f0;color:#176858;padding:2px 7px;font-size:12px;border-radius:5px}.band{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.hidden{display:none!important}#evidence{margin-top:11px}#totals{font-weight:600;color:#304d60}
+@media(max-width:1000px){main{padding:20px}.split{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(3,1fr)}dl{grid-template-columns:1fr 1.6fr 1fr 1.6fr;column-gap:16px}}
+@media(max-width:640px){main{padding:13px 10px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kpis .card{padding:10px 11px}.kpis .card:last-child{grid-column:span 2}.value{font-size:23px}.card{padding:12px}.kpis .small{font-size:11px}dl{grid-template-columns:1fr 1.8fr}.tip{height:auto;min-height:24px;font-size:11px}h1{font-size:25px}.legend{font-size:11px}button,select{font-size:12px;padding:5px 7px}.note{font-size:13px}.pills{gap:0}.split{gap:12px}.row{gap:5px}#chart text{font-size:18px}}
+@media print{.card{box-shadow:none;break-inside:avoid}.split{grid-template-columns:1fr}.scroll{overflow:visible}main{padding:0}td,th{padding:3px;font-size:10px}}
+</style>
+<main>
+<header class="top"><div><div class="eyebrow">主观研究 &nbsp; / &nbsp; 沪深主板非 ST</div><h1>核心角色选股 · 组合对照</h1></div>
+<div><div id="totals"></div><p class="small">2022-01-04 至 2026-12-11 &nbsp;·&nbsp; 1,197 个交易日 &nbsp;·&nbsp; 零费用</p></div></header>
+<div class="note"><b>冻结方案未通过复核。</b> 2026 年申万累计 −26.69%，胜率 35.00%。其余方案均在看过全期后挑选。表中胜率只算已结交易，收益包含未平仓。没有已验证的实盘方案。</div>
+<div class="controls"><div class="pills" id="tabs"></div><div class="row"><select id="source" aria-label="分类来源"></select><select id="period" aria-label="回放区间"></select></div></div>
+<div id="kpis" class="kpis"></div>
+<section class="split">
+<div class="card"><div class="top"><h2>收盘净值</h2><div class="legend"><span class="dot"></span><b id="chosen"></b> <span class="dot" style="background:#a2b1bb"></span><span id="other"></span></div></div>
+<div class="tip num" id="tip"></div><svg id="chart" role="img" aria-label="净值与回撤曲线" viewBox="0 0 800 277" tabindex="0"></svg>
+<div class="hint" id="hint"></div>
+<div class="links" id="evidence"></div></div>
+<div class="card"><div class="top"><h2>11 项规则</h2><span class="chip" id="kind"></span></div><dl id="profile"></dl>
+<p class="small band">按角色最近一次确认计算日龄。收盘才定方向，下一交易日开盘尝试。买单须严格低于上限，不追补。极端价格与停牌可能延迟卖出。</p></div>
+</section>
+<section class="card wide"><div class="top"><h2 id="tabletitle"></h2><span class="small">点方案名切换曲线 &nbsp;·&nbsp; 红色为正收益，绿色为负收益</span></div><div class="scroll" id="compare"></div></section>
+<section class="card wide"><div class="top"><h2>每年空仓重启</h2><span class="small" id="yrtag"></span></div>
+<p class="small">每年重置账户、委托与复入记录，保留此前已知的行业和指标。各年收益不能拼成连续账户。</p><div class="scroll" id="years"></div></section>
+<section class="card wide"><div class="top"><h2>只改变一个参数</h2><div class="row"><select id="axis" aria-label="观察维度"></select><select id="window" aria-label="观察期间"></select></div></div><p class="small" id="context"></p><div class="scroll" id="trial"></div></section>
+<section class="card wide"><div class="top"><h2>弹性股持有 1 日 · 星期对照</h2><select id="jointperiod" aria-label="星期对照区间"><option value="review">2026 重启</option><option value="long">连续全期</option></select></div>
+<p class="small">单独检验周五观察组。每个信号星期交叉 81 种板块定义和 729 种个股或委托参数，共 59,049 组。下表列收益和已结胜率的中位数，以及同时符合两套行业的组合比例。组合共享交易日。</p><div class="scroll" id="joint"></div></section>
+<section class="card wide"><div class="top"><h2>参数分布</h2><div class="row"><select id="dimension" aria-label="分布维度"></select></div></div><p class="small" id="dist_note"></p><div class="scroll" id="dist"></div></section>
+<section class="card wide"><div class="top"><h2>复查与下载</h2><span class="small">本地归档 · 文件需放在同一目录结构中</span></div>
+<div class="links"><a href="REPORT.md">文件索引</a><a href="focus.csv">重点参数和分期</a><a href="组合参数与分年表现.csv">1,964 组中文参数与分年表现</a><a href="pooled.csv">合表原始行</a><a href="single_axis.csv">单维度替换</a><a href="wait_accounts.csv">等下一轮的账户</a><a href="wait_entries.csv">相同买点的个股</a><a href="joint_summary.csv">星期对照</a><a href="prefix_checks.csv">截断复核</a><a href="factor_summary.csv">复权检查</a><a href="open_summary.csv">开盘检查</a><a href="matched_intervals.csv">同业配对区间</a></div></section>
+<footer>以当日原价和当时因子计价。上限使用执行日的官方参考昨收，向下取整到分。历史行业分类有事后修订风险。没有将今天的概念名单填回过去。日线开盘成交仍是模拟，未考虑盘口深度、本金规模与整手。</footer>
+</main>
+<script>
+const data=/*CONTENT*/;
+const $=id=>document.getElementById(id),tags=Object.keys(data.labels), number=(x,k=2)=>Number(x).toFixed(k), pct=(v,sign=false)=>v==null?'—':(sign&&v>0?'+':'')+number(v)+'%', colored=v=>'<span class="'+(v>0?'up':v<0?'down':'')+'">'+pct(v,true)+'</span>', date=n=>String(n).replace(/^(....)(..)(..)$/, '$1-$2-$3');
+const options=obj=>Object.entries(obj).map(([key,v])=>'<option value="'+key+'">'+v+'</option>').join('');
+const btn=(tag,extra='')=>'<button type="button" data-tag="'+tag+'" '+extra+'>'+data.labels[tag]+'</button>';
+const by=(tag,src,w)=>data.blocks[[tag,src,w].join('-')];
+const hints={
+frozen:'只在查看 2026 年结果之前冻结了这一行。申万及细分行业复核都亏损，47 日的小样本反弹不能推翻它。',
+balanced:'把冻结行的开盘上限收紧到参考昨收的 100%。申万连续账户 345 次委托中有 175 次未成交，结果依赖严格低开。',
+annual:'周二收盘选股。两个行业口径每年重启都上涨，但 2026 年周围 2,187 组参数的收益中位数均为负。',
+friday:'通常周一开盘买、周二开盘卖。申万全期只有 106 个入场日。信号延后一个交易日，累计变成 −16.65%。',
+wave:'等待原板块再出现同类行情，最迟 10 日退出。申万全期 172 笔平仓只有 15 笔由行情触发，其余为到期卖出。',
+return:'这是主表极值，申万全期仅 18 笔平仓，细分行业亏损 48.28%。加入等待组后的最高累计为 +2,571.03%，细分行业仍亏 38.43%。',
+win:'两个来源都至少有 150 笔已结和 75 个入场日，再比较较低胜率。申万全期末还有 20 个仓位，胜率遗漏浮亏风险。'};
+let tag='friday',src='sw',w='long',focus=0;
+$('source').innerHTML=options(data.sources);$('period').innerHTML=options(data.periods);
+$('window').innerHTML=options({long:'连续全期',review:'2026 重启',short:'最近 47 日'});
+$('axis').innerHTML=options({...data.fields,wait:'等下一轮的卖法'});$('axis').value='day';
+$('dimension').innerHTML=options(data.fields);$('dimension').value='entry';
+$('totals').textContent=data.base.toLocaleString()+' 组主搜索  +  '+data.extra.toLocaleString()+' 组等行情';
+const table=(heads,rows)=>'<table><thead><tr>'+heads.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+rows.map(([on,...cells])=>'<tr class="'+(on?'active':'')+'">'+cells.map(k=>'<td>'+k+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+function draw(b,c){
+ const nav=b.nav,d=data.dates[w],n=nav.length,dd=[];let high=1;
+ for(let v of nav){high=Math.max(high,v);dd.push((v/high-1)*100)}
+ const l=58,r=779,top=13,end=172,h=end-top,x=i=>l+i*(r-l)/(n-1),array=[...nav,...c.nav,1],lo=Math.min(...array),hi=Math.max(...array),span=Math.max(.01,hi-lo),y=v=>end-(v-lo)*h/span,db=Math.max(1,-Math.min(...dd)),yd=v=>199-v*46/db;
+ const txt=(x,y,k,anc='end')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anc+'">'+k+'</text>';
+ const line=(x,y,u,v,color,dash='')=>'<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+color+'" stroke-dasharray="'+dash+'"/>';
+ const curve=(arr,scale,color,width)=>'<polyline points="'+arr.map((v,i)=>x(i).toFixed(2)+','+scale(v).toFixed(2)).join(' ')+'" fill="none" stroke="'+color+'" stroke-linejoin="round" stroke-width="'+width+'"/>';
+ let html='';
+ for(let j=0;j<=4;j++){let t=lo+span*j/4;html+=line(l,y(t),r,y(t),'#e8edef')+txt(l-8,y(t)+4,number(t,span<.1?3:2))}
+ html+=line(l,y(1),r,y(1),'#94aabd','5 4')+curve(c.nav,y,'#a2b1bb',1.5)+curve(nav,y,'#165dba',2.2);
+ html+=txt(l-8,203,'回撤')+txt(l-8,245,'−'+number(db,1)+'%')+line(l,199,r,199,'#bbc6cd')+'<polygon fill="#f4dfd1" points="'+l+',199 '+dd.map((v,i)=>x(i).toFixed(2)+','+yd(v).toFixed(2)).join(' ')+' '+r+',199"/>'+curve(dd,yd,'#b46439',1.2);
+ for(let i=0;i<=4;i++){let j=Math.round(i*(n-1)/4);html+=txt(x(j),269,date(d[j]).slice(2),i===0?'start':i===4?'end':'middle')}
+ $('chart').innerHTML=html+'<g id="hover"></g>';
+ function hover(i){focus=Math.min(n-1,Math.max(0,i));let v=nav[focus];$('tip').textContent=date(d[focus])+'　净值 '+number(v,4)+'　回撤 '+pct(-dd[focus])+'　持仓 '+b.hold[focus]+' 只';$('hover').innerHTML=line(x(focus),top,x(focus),246,'#637d91','3 3')+'<circle cx="'+x(focus)+'" cy="'+y(v)+'" r="4" stroke="white" stroke-width="2" fill="#165dba"/>'}
+ $('chart').onpointermove=e=>{let box=$('chart').getBoundingClientRect();hover(Math.round(((e.clientX-box.left)*800/box.width-l)*(n-1)/(r-l)))};
+ $('chart').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();hover(focus+(e.key==='ArrowLeft'?-1:1))}};
+ hover(n-1);
+}
+function trials(){
+ let axis=$('axis').value,sub=$('window').value,wait=axis==='wait',app=data.focus.includes(tag)||tag==='wave';
+ if(tag==='wave'&&wait){$('axis').value=axis='exit';wait=false}
+ $('axis').querySelector('[value=wait]').disabled=tag==='wave';
+ $('axis').disabled=$('window').disabled=!app;
+ $('context').textContent=app?data.sources[src]+' · '+data.labels[tag]+' · '+data.periods[sub]+'。'+(wait?'同一入场逻辑，卖法改变会影响后续空位和入场。':'高亮为原参数，其他条件全部保持一致。'):'两项极值只作反例。可切换到另外五个方案查看单参数试验。';
+ let rows=(wait?data.waiting:data.trials).filter(o=>o.source===src&&o.period===sub&&o.strategy===tag&&(wait||o.dimension===axis));
+ $('trial').innerHTML=app?table(['选项','累计收益','胜率','已结笔数','期末持仓','最大回撤'],rows.map(o=>[wait?o.policy==='原退出':o.default,wait?o.policy:o.label,colored(o.total),pct(o.win),o.closed,o.open,pct(o.dd)])):'';
+}
+function joint(){
+ let series=data.joint.filter(v=>v.period===$('jointperiod').value);
+ $('joint').innerHTML=table(['信号日','两边均正','均正且胜率均≥55%','申万累计','申万胜率','细分累计','细分胜率'],series.map(v=>[v.day===5,'周'+'一二三四五'[v.day-1],pct(100*v.positive/v.count),pct(100*v.positive_and_win55/v.count),colored(v.sw_median),pct(v.sw_win),colored(v.fine_median),pct(v.fine_win)]))
+}
+function distributions(){
+ let axis=$('dimension').value,rows=data.dimensions.filter(o=>o.dimension===axis);
+ $('dist_note').textContent=(Object.keys(data.fields).indexOf(axis)<6?'主搜索完整基础网格。':'主搜索开发入围的 96 个选股条件，完整细化执行参数。')+'收益和胜率为两种行业均平仓至少 75 笔的行中位数。达标数按主搜索全期门槛统计。';
+ $('dist').innerHTML=table(['选项','组合数','满足 75 笔','申万累计','申万胜率','细分累计','细分胜率','历史达标数'],rows.map(o=>[false,o.label,o.n.toLocaleString(),o.liquid.toLocaleString(),colored(o.sw_total),pct(o.sw_win),colored(o.fine_total),pct(o.fine_win),o.pass_all]));
+}
+function render(){
+ const b=by(tag,src,w),k=b.stats,d=data.dates[w],other=tag==='frozen'?'friday':'frozen';
+ $('tabs').innerHTML=tags.map(t=>btn(t,'class="'+(tag===t?'on':'')+'" aria-pressed="'+(tag===t)+'"')).join('');
+ const sse=data.bench.find(v=>v.period===w&&v.source==='sse');
+ const items=[['累计收益',colored(k.total),'同期上证 '+pct(sse.total,true)],['已结胜率',pct(k.win),k.wins+' 胜 / '+k.closed+' 笔已结'],['最大回撤',pct(k.dd),'按每日收盘净值'],['平均仓位',pct(k.exposure),'期末 '+k.open+' 只未结'],['已结入场日',k.entry_days+' 天',d.length+' 个交易日']];
+ $('kpis').innerHTML=items.map(([a,v,c])=>'<div class="card"><span>'+a+'</span><strong class="num value">'+v+'</strong><span class="small">'+c+'</span></div>').join('');
+ $('chosen').textContent=data.labels[tag];$('other').textContent=data.labels[other];$('hint').textContent=hints[tag];
+ $('profile').innerHTML=Object.entries(data.fields).map(([f,v])=>'<dt>'+v+'</dt><dd>'+data.choice[tag][f]+'</dd>').join('');
+ $('kind').textContent=tag==='frozen'?'冻结 · 未通过':'事后比较';
+ $('evidence').innerHTML=Object.entries({nav:'日净值',trades:'逐笔成交',orders:'收盘委托',missed:'受阻明细',...(w==='long'&&(data.focus.includes(tag)||tag==='wave')?{candidates:'候选排名'}:{})}).map(([key,v])=>'<a href="'+b.folder+'/'+key+'.csv">'+v+' ↗</a>').join('')+'<a href="roles_'+src+'.csv">历史角色 ↗</a>';
+ $('tabletitle').textContent=data.sources[src]+' · '+date(d[0])+' 至 '+date(d[d.length-1]);
+ $('compare').innerHTML=table(['研究方案','累计收益','已结胜率','胜 / 已结','期末持仓','最大回撤','去最佳日','买入未成','平均持有日'],tags.map(t=>{let a=by(t,src,w).stats;return [t===tag,btn(t),colored(a.total),pct(a.win),a.wins+' / '+a.closed,a.open,pct(a.dd),colored(a.ex_best),a.blocked_buys,a.closed?number(a.avg_hold,1):'—']}));
+ $('yrtag').textContent=data.sources[src]+' · '+data.labels[tag];
+ $('years').innerHTML=table(['年度','累计收益','已结胜率','胜 / 已结','入场日','期末持仓','最大回撤'],data.reset.filter(a=>a.strategy===tag&&a.source===src).map(a=>[false,a.year,colored(a.total),pct(a.win),a.wins+' / '+a.closed,a.entry_days,a.open,pct(a.dd)]));
+ draw(b,by(other,src,w));trials();
+}
+document.addEventListener('click',e=>{let t=e.target.dataset.tag;if(t){tag=t;render()}});
+$('source').onchange=e=>{src=e.target.value;render()};$('period').onchange=e=>{w=e.target.value;if(['long','short','review'].includes(w))$('window').value=w;render()};$('axis').onchange=$('window').onchange=trials;$('dimension').onchange=distributions;
+$('jointperiod').onchange=joint;render();distributions();joint();
+</script></html>

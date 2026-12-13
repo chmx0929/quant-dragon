@@ -1,4 +1,10 @@
-# 微博文字提及的买点探索
+# 策略研究 · 博主推荐
+
+**旧文字规则退出候选。** 新 P01 两项任务与飞书核验后移除原 5 项追踪调度，保留历史表与研究工具。见[交接](../../docs/P01_ROLES_RELEASE.md)。历史流程看[盘中扫描](../../research/blogger/weibo_intraday_scan.py)与[台账](../../docs/WEIBO_KOL_RADAR_V1.md)。[结项依据](../LESSONS.md)和下方文字样本不能代替当前台账。
+
+`scripts/weibo_intraday_scan.py` 和 `scripts/blogger_common.py` 分别转到本目录的[扫描器](weibo_intraday_scan.py)与[台账公共函数](blogger_common.py)。原采集、重试、去重、飞书表及状态文件路径均保留。
+
+## 微博文字提及的历史买点探索
 
 2026-12-12。本次仅在本机做探索性对照，不占用预注册名额，不纳入策略档案，不接入盘中扫描或飞书。正式台账与旧版文字样本的差别见[博主追踪说明](../../docs/WEIBO_KOL_RADAR_V1.md)。
 

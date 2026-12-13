@@ -1,275 +1,141 @@
 """发布盘中主题核心票库：飞书表 + 本地CSV/meta 双写并校验。
-输入为独立的静态成员波段库及人工映射；只展示已确认波段中的角色和合格人工映射，
-不产生分钟交易信号。默认先写飞书、读回逐行核对，再原子落盘本地，--dry-run 仅本地检查。
+输入为独立的静态成员波段库及人工映射。近三次已确认行情按角色和证券保留重叠，
+正式发布前核对收盘时点、交易日和行情。飞书读回一致后更新本地表并追加观测档案。--dry-run 仅读本地。
 V7 回放独立重建成员和角色，不读取飞书表格。"""
 
 import argparse
 import csv
 import hashlib
 import json
-import pickle
 import sys
 import urllib.request
-from datetime import datetime, timedelta, timezone
-from collections import Counter, defaultdict
+from datetime import datetime, timedelta
 from pathlib import Path
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from engine.v7_universe import eligible, stock_name
-from research.theme_intraday.scripts.build_core_history_full import OUTPUT, load
+from research.theme_intraday.library_table import HEADER, build_rows as library_rows
+from research.theme_intraday.library_filter import excluded as exclude_theme
+from research.theme_intraday.role_rules import RULESET
+from research.theme_intraday.scripts.build_core_history_full import (
+    DATA,
+    SHANGHAI,
+    OUTPUT,
+    close_time,
+    daily_digest,
+    load,
+    source_stamps,
+    sources_digest,
+)
 
 TAB = "核心票库"
-ROLE_ORDER = ["龙头", "中军", "小弟", "弹性"]
-HEADER = ["概念/板块", "角色", "代码", "名称", "最近已确认行情段", "来源", "近3期核心次数(自动)"]
-LOCAL_CSV = Path(__file__).resolve().parents[1] / "research/theme_intraday/core_stock_library.csv"
-LOCAL_META = Path(__file__).resolve().parents[1] / "research/theme_intraday/core_stock_library.meta.json"
+LOCAL_CSV = (
+    Path(__file__).resolve().parents[1]
+    / "research/theme_intraday/core_stock_library.csv"
+)
+LOCAL_META = (
+    Path(__file__).resolve().parents[1]
+    / "research/theme_intraday/core_stock_library.meta.json"
+)
 
-REGION = [
-    "北京",
-    "上海",
-    "深圳",
-    "广东",
-    "浙江",
-    "江苏",
-    "山东",
-    "福建",
-    "四川",
-    "湖北",
-    "湖南",
-    "河南",
-    "河北",
-    "安徽",
-    "江西",
-    "陕西",
-    "山西",
-    "辽宁",
-    "吉林",
-    "黑龙江",
-    "内蒙古",
-    "广西",
-    "云南",
-    "贵州",
-    "甘肃",
-    "青海",
-    "宁夏",
-    "新疆",
-    "西藏",
-    "海南",
-    "天津",
-    "重庆",
-    "香港",
-    "澳门",
-    "台湾",
-    "雄安",
-    "长三角",
-    "珠三角",
-    "京津冀",
-    "成渝",
-    "粤港澳",
-    "自贸区",
-    "都市圈",
-    "城市群",
-    "一体化",
-    "沿黄",
-]
-CLASS = [
-    "小市值",
-    "微盘",
-    "大盘",
-    "中盘",
-    "小盘",
-    "超大盘",
-    "低价股",
-    "高价股",
-    "百元股",
-    "ST",
-    "次新",
-    "高送转",
-    "破净",
-    "预盈",
-    "预亏",
-    "扭亏",
-    "壳资源",
-    "举牌",
-    "定增",
-    "参股",
-    "融资融券",
-    "可转债",
-    "新股",
-    "同花顺漂亮",
-    "基金重仓",
-    "社保重仓",
-    "QFII",
-    "券商重仓",
-    "保险重仓",
-    "信托重仓",
-    "汇金",
-    "证金",
-    "机构重仓",
-    "沪股通",
-    "深股通",
-    "MSCI",
-    "富时",
-    "标普",
-    "中字头",
-    "一元股",
-    "上证",
-    "中证",
-    "沪深300",
-    "成份股",
-    "成分股",
-    "样本股",
-    "全收益",
-    "中国AI 50",
-    "A50",
-    "A500",
-    "低市盈率",
-    "高市盈率",
-    "低市净率",
-    "高市净率",
-    "低估值",
-    "高估值",
-    "低盈利",
-    "高盈利",
-    "低动量",
-    "高动量",
-    "低波",
-    "红利",
-    "业绩",
-    "预增",
-    "预减",
-    "预盈",
-    "预亏",
-    "扭亏",
-    "中报",
-    "年报",
-    "减持",
-    "增持",
-    "回购",
-    "解禁",
-    "历史新高",
-    "近期新高",
-    "昨日",
-    "涨停",
-    "成交",
-    "换手",
-    "振幅",
-    "资金",
-    "龙虎榜",
-    "调研",
-    "股东户数",
-    "质押",
-    "融资融券",
-    "可转债",
-    "次新",
-    "高送转",
-    "举牌",
-    "参股",
-    "定增",
-    "增发",
-    "分拆",
-    "壳资源",
-    "摘帽",
-    "退市",
-    "高股息",
-    "国家大基金",
-    "股权",
-    "员工持股",
-]
-TYPE_EXCLUDE = {"R", "S", "BB", "ST", "TH"}
-INDEX_MARKERS = ["指数", "成份股", "成分股", "样本股", "全收益", "(A股)", "（A股）", "Ⅱ", "Ⅲ", "Ⅳ", "同花顺"]
-REGION_EXTRA = ["横琴新区", "海峡两岸", "西部大开发", "自由贸易港", "共同富裕示范区"]
-TYPE_KEEP = {"同花顺算力主题精选"}
+SNAPSHOTS = DATA / "theme_intraday/core_library"
 TYPE_BY_CODE = {}
 
 
 def excluded(name, code=""):
-    typ = TYPE_BY_CODE.get(code, "")
-    if name not in TYPE_KEEP and typ in TYPE_EXCLUDE:
-        return True
-    if name not in TYPE_KEEP and any(k in name for k in INDEX_MARKERS):
-        return True
-    if any(k in name for k in REGION + REGION_EXTRA):
-        return True
-    if name.startswith("地方国企") and "指数" in name:
-        return True
-    if any(k in name for k in CLASS):
-        return True
-    return False
-
-
-manual = {
-    "华为昇腾": [("龙头", "000158.SZ"), ("中军", "600839.SH"), ("小弟", "002261.SZ")],
-    "DeepSeek概念": [("龙头", "000818.SZ"), ("中军", "600126.SH"), ("小弟", "600797.SH")],
-    "AI视频": [("龙头", "603721.SH"), ("中军", "002555.SZ"), ("小弟", "603598.SH")],
-    "低空经济": [
-        ("龙头", "002085.SZ"),
-        ("中军", "001696.SZ"),
-        ("弹性", "600843.SH"),
-        ("小弟", "000099.SZ"),
-    ],
-    "机器人概念": [
-        ("龙头", "002050.SZ"),
-        ("中军", "601689.SH"),
-        ("弹性", "603728.SH"),
-        ("小弟", "002896.SZ"),
-    ],
-    "证券": [("龙头", "601162.SH"), ("中军", "600030.SH"), ("弹性", "000750.SZ"), ("小弟", "601099.SH")],
-}
+    return exclude_theme(name, code, TYPE_BY_CODE)
 
 
 def build_rows(history, master, day):
-    if master["through"] < day:
-        raise ValueError("证券资格过期，不能写入")
-    groups = defaultdict(list)
-    for x in history:
-        if x.get("confirmed") and x["confirmed"] <= day and not excluded(x["theme"], x.get("code","")):
-            groups[(x["theme"], x["code"])].append(x)
-    names = Counter(n for n, _ in groups)
-    out = []
-    for (theme, index), waves in sorted(
-        groups.items(), key=lambda item: (item[0][0] not in manual, item[0])
+    return library_rows(history, master, day, TYPE_BY_CODE)
+
+
+def check_calendar(day, now, provider):
+    """当日开市就必须等当天收盘，休市补跑只允许最近的实际交易日。"""
+    now = now.astimezone(SHANGHAI)
+    closed = close_time(day)
+    if now < closed:
+        raise ValueError(f"{day} 尚未收盘，不更新核心票库")
+    today = now.strftime("%Y%m%d")
+    frame = provider.trade_cal(exchange="SSE", start_date=day, end_date=today)
+    if frame is None or frame.empty:
+        raise ValueError("上交所交易日历不可用")
+    dates = {str(r.cal_date): int(r.is_open) for r in frame.itertuples()}
+    expected = {
+        (closed + timedelta(days=i)).strftime("%Y%m%d")
+        for i in range((now.date() - closed.date()).days + 1)
+    }
+    if (
+        len(frame) != len(dates)
+        or dates.keys() != expected
+        or not set(dates.values()) <= {0, 1}
     ):
-        recent = sorted(waves, key=lambda x: x["confirmed"])[-3:]
-        latest = recent[-1]
-        label = theme if names[theme] == 1 else f"{theme} ({index})"
-        count = Counter(code for ep in recent for code in {c["code"] for c in ep["cores"]})
-        choices = {}
-        used = set()
+        raise ValueError("上交所交易日历不完整，不能确认目标日期")
+    if dates[today] and now < close_time(today):
+        raise ValueError("当日尚未收盘，不能用上一日快照发布")
+    if {d for d, is_open in dates.items() if is_open} != {day}:
+        raise ValueError(f"{day} 并非最近交易日，须先取得完整行情并重建核心票库")
 
-        def add(role, code, source):
-            if (
-                role in ROLE_ORDER
-                and role not in choices
-                and code not in used
-                and eligible(master, code, day)
-            ):
-                choices[role] = code, source
-                used.add(code)
 
-        for role, code in manual.get(theme, []):
-            add(role, code, "视频/人工对齐")
-        for wave in reversed(recent):
-            for core in wave["cores"]:
-                role = "小弟" if core["role"] == "前排" else core["role"]
-                add(role, core["code"], "历史自动")
-        for role in ROLE_ORDER:
-            if role in choices:
-                code, source = choices[role]
-                out.append(
-                    [
-                        label,
-                        role,
-                        code,
-                        stock_name(master, code, day),
-                        f"{latest['start']}~{latest['peak']}",
-                        source,
-                        count[code],
-                    ]
-                )
-    return out
+def source_rows(frame, day, label):
+    """只核对来源，不刷新缓存。日期错、缺值、重复或接口不可用时禁止发布。"""
+    if frame is None or frame.empty:
+        raise ValueError(f"{day} {label}未就绪")
+    rows = {str(r["ts_code"]): r for r in frame.to_dict("records")}
+    if len(rows) != len(frame) or any(
+        str(r.get("trade_date")) != day for r in rows.values()
+    ):
+        raise ValueError(f"{day} {label}日期不符或证券重复")
+    return rows
+
+
+def check_publication(history, now, provider):
+    """本地历史库只提供构建证据。发布还须核对最近交易日及当天盘后源数据。"""
+    day = history["through"]
+    proof = history.get("checks") or {}
+    if not proof.get("index_closes") or not proof.get("started_at"):
+        raise ValueError("缺少盘后构建证据，请先重新构建核心票历史库")
+    started = datetime.fromisoformat(proof["started_at"])
+    if started.tzinfo is None or not close_time(day) <= started <= now:
+        raise ValueError("核心票历史构建时间无效或早于收盘")
+    check_calendar(day, now, provider)
+    quotes = source_rows(provider.daily(trade_date=day), day, "原价日线")
+    factors = source_rows(provider.adj_factor(trade_date=day), day, "复权因子")
+    if (
+        len(quotes) != proof["stocks"]
+        or daily_digest(
+            quotes, {c: row.get("adj_factor") for c, row in factors.items()}
+        )
+        != proof["daily_sha256"]
+    ):
+        raise ValueError(f"{day} 本地日线、复权因子与盘后原表不一致")
+    up = source_rows(
+        provider.limit_list_d(trade_date=day, limit_type="U"), day, "涨停池"
+    )
+    if sorted(up) != proof["limit_up"] or any(
+        r.get("limit") != "U" for r in up.values()
+    ):
+        raise ValueError(f"{day} 本地涨停池与盘后原表不一致")
+    indices = source_rows(provider.ths_daily(trade_date=day), day, "同花顺指数")
+    # 更新器允许部分失败。同日较早缓存不能凭文件修改时间冒充最终收盘。
+    mismatch = [
+        code
+        for code, close in proof["index_closes"].items()
+        if indices.get(code, {}).get("close") != close
+    ]
+    if mismatch:
+        raise ValueError(f"{day} 指数收盘尚未齐备或与盘后原表不一致 {mismatch[:10]}")
+    if proof.get("sources") != sources_digest(source_stamps()):
+        raise ValueError("本地行情版本已变动，须重新构建核心票库")
+    return {
+        "started_at": proof["started_at"],
+        "stocks": proof["stocks"],
+        "indices": len(proof["index_closes"]),
+        "limit_up": len(up),
+        "sources": proof["sources"],
+        "daily_sha256": proof["daily_sha256"],
+    }
 
 
 def verify_remote(rows):
@@ -288,20 +154,68 @@ def verify_remote(rows):
     tab = next(s for s in info["data"]["sheets"] if s["title"] == TAB)
     sid = tab["sheet_id"]
     end = len(rows) + 1
-    req = urllib.request.Request(
-        f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{token}/values/{sid}!A1:G{end}",
-        headers={"Authorization": "Bearer " + auth},
-    )
-    with urllib.request.urlopen(req, timeout=60) as response:
-        values = json.load(response)["data"]["valueRange"]["values"]
+    values = []
+    for first in range(1, end + 1, 400):
+        last = min(end, first + 399)
+        req = urllib.request.Request(
+            f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{token}/values/{sid}!A{first}:G{last}",
+            headers={"Authorization": "Bearer " + auth},
+        )
+        with urllib.request.urlopen(req, timeout=60) as response:
+            values.extend(json.load(response)["data"]["valueRange"]["values"])
     expected = [HEADER] + [[str(x) for x in row] for row in rows]
     actual = [[str(x) for x in row] for row in values]
     if actual != expected:
-        raise RuntimeError(f"飞书与本地行不一致: remote={len(actual)} local={len(expected)}")
+        raise RuntimeError(
+            f"飞书与本地行不一致: remote={len(actual)} local={len(expected)}"
+        )
     return end
 
 
-def save_local(rows, through):
+def append_snapshot(content, meta):
+    """每次真实发布保留一个观测版本。目录只创建一次，元数据最后就位。"""
+    stamp = datetime.fromisoformat(meta["generated_at"])
+    if stamp.tzinfo is None or stamp < close_time(meta["through"]):
+        raise ValueError("核心票归档须使用盘后带时区的实际观测时间")
+    if hashlib.sha256(content).hexdigest() != meta["csv_sha256"]:
+        raise ValueError("核心票归档校验失败")
+    key = (
+        stamp.astimezone(SHANGHAI).strftime("%Y%m%dT%H%M%S%f%z")
+        + "_"
+        + meta["csv_sha256"][:12]
+    )
+    folder = SNAPSHOTS / meta["through"] / key
+    folder.mkdir(parents=True, exist_ok=False)
+    archive = {
+        k: meta[k]
+        for k in ("schema", "through", "rows", "themes", "csv_sha256", "generated_at")
+    }
+    archive.update(
+        ruleset=RULESET,
+        observed_at=meta["generated_at"],
+        source="static_members_and_manual",
+        checks={
+            k: meta["checks"][k]
+            for k in (
+                "started_at",
+                "stocks",
+                "indices",
+                "limit_up",
+                "sources",
+                "daily_sha256",
+            )
+        },
+    )
+    (folder / "core_stock_library.csv").write_bytes(content)
+    temporary = folder / "core_stock_library.meta.tmp"
+    temporary.write_text(
+        json.dumps(archive, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    temporary.rename(folder / "core_stock_library.meta.json")
+    return folder
+
+
+def save_local(rows, through, checks):
     """把飞书同一批 rows 落盘，CSV 与 meta 原子写入；返回摘要。"""
     tmp_csv = LOCAL_CSV.with_suffix(".csv.tmp")
     tmp_meta = LOCAL_META.with_suffix(".json.tmp")
@@ -309,21 +223,60 @@ def save_local(rows, through):
         writer = csv.writer(fh)
         writer.writerow(HEADER)
         writer.writerows(rows)
-    digest = hashlib.sha256(tmp_csv.read_bytes()).hexdigest()
+    content = tmp_csv.read_bytes()
+    digest = hashlib.sha256(content).hexdigest()
     meta = {
+        "ruleset": RULESET,
         "schema": HEADER,
         "through": through,
         "rows": len(rows),
         "themes": len({row[0] for row in rows}),
         "csv_sha256": digest,
-        "generated_at": datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds"),
-        "remote_token": __import__("scripts.feishu_projects", fromlist=["token"]).token("theme"),
+        "generated_at": datetime.now(SHANGHAI).isoformat(),
+        "checks": checks,
+        "remote_token": __import__("scripts.feishu_projects", fromlist=["token"]).token(
+            "theme"
+        ),
         "sheet": TAB,
     }
-    tmp_meta.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp_meta.write_text(
+        json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    archived = append_snapshot(content, meta)
     tmp_csv.replace(LOCAL_CSV)
     tmp_meta.replace(LOCAL_META)
-    return {"path": str(LOCAL_CSV), "sha256": digest, "rows": len(rows), "themes": meta["themes"]}
+    return {
+        "path": str(LOCAL_CSV),
+        "sha256": digest,
+        "rows": len(rows),
+        "themes": meta["themes"],
+        "archive": str(archived),
+    }
+
+
+def ensure_room(api, url, tab, needed):
+    """多角色展开后可能超出原工作表容量。仅在正式发布时向末尾追加空行，不删整行。"""
+    grid = (tab or {}).get("grid_properties") or {}
+    size = int(grid.get("row_count") or 0)
+    if (
+        size <= 0
+        or not tab.get("sheet_id")
+        or int(grid.get("column_count") or 0) < len(HEADER)
+    ):
+        raise ValueError("无法确认核心票库工作表容量，未写入内容")
+    for start in range(size, needed, 5000):
+        api(
+            "POST",
+            url + "/dimension_range",
+            {
+                "dimension": {
+                    "sheetId": tab["sheet_id"],
+                    "majorDimension": "ROWS",
+                    "length": min(needed - start, 5000),
+                }
+            },
+        )
+    return size
 
 
 def publish(rows):
@@ -341,19 +294,25 @@ def publish(rows):
             url,
             data=data,
             method=method,
-            headers={"Authorization": "Bearer " + auth, "Content-Type": "application/json"},
+            headers={
+                "Authorization": "Bearer " + auth,
+                "Content-Type": "application/json",
+            },
         )
         with urllib.request.urlopen(req, timeout=60) as response:
             payload = json.load(response)
         if payload.get("code") != 0:
-            raise RuntimeError(f"飞书写入失败 {payload.get('code')} {payload.get('msg')}")
+            raise RuntimeError(
+                f"飞书写入失败 {payload.get('code')} {payload.get('msg')}"
+            )
         return payload["data"]
 
     url = f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{token}"
 
     def find_tab():
         info = api(
-            "GET", f"https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/{token}/sheets/query"
+            "GET",
+            f"https://open.feishu.cn/open-apis/sheets/v3/spreadsheets/{token}/sheets/query",
         )
         return next((s for s in info["sheets"] if s["title"] == TAB), None)
 
@@ -365,16 +324,21 @@ def publish(rows):
             {"requests": [{"addSheet": {"properties": {"title": TAB, "index": 3}}}]},
         )
         tab = find_tab()
-    sid = tab["sheet_id"]
-    old_size = int((tab.get("grid_properties") or {}).get("row_count") or 0)
     # 新数据写完才清理多余行，始终限制在本脚本管理的七列。
     values = [HEADER, *rows]
+    old_size = ensure_room(api, url, tab, len(values))
+    sid = tab["sheet_id"]
     for i in range(0, len(values), 400):
         chunk = values[i : i + 400]
         api(
             "PUT",
             url + "/values",
-            {"valueRange": {"range": f"{sid}!A{i + 1}:G{i + len(chunk)}", "values": chunk}},
+            {
+                "valueRange": {
+                    "range": f"{sid}!A{i + 1}:G{i + len(chunk)}",
+                    "values": chunk,
+                }
+            },
         )
     for i in range(len(values), old_size, 400):
         n = min(400, old_size - i)
@@ -395,17 +359,24 @@ def main():
     parser.add_argument("--dry-run", action="store_true")
     options = parser.parse_args()
     if not OUTPUT.exists():
-        raise SystemExit("请先运行 research/theme_intraday/scripts/build_core_history_full.py")
+        raise SystemExit(
+            "请先运行 research/theme_intraday/scripts/build_core_history_full.py"
+        )
     data = json.loads(OUTPUT.read_bytes())
     global TYPE_BY_CODE
-    meta = pickle.loads((Path(__file__).resolve().parents[1] / "data/ths/ths_index.pkl").read_bytes())
+    meta = load("ths/ths_index.pkl")
     TYPE_BY_CODE = {str(x.get("ts_code")): x.get("type") for x in meta}
     rows = build_rows(data["rows"], load("alt/v7_security_master.pkl"), data["through"])
     local = None
     if not options.dry_run:
+        if data.get("ruleset") != RULESET:
+            raise ValueError("缺少多角色版盘后构建证据，旧版单角色库仅供核对，请先重建")
+        from datahub.rate_limit import get_pro
+
+        checks = check_publication(data, datetime.now(SHANGHAI), get_pro(cache_ttl=0))
         publish(rows)
         verify_remote(rows)
-        local = save_local(rows, data["through"])
+        local = save_local(rows, data["through"], checks)
     print(
         json.dumps(
             {
@@ -413,7 +384,9 @@ def main():
                 "rows": len(rows),
                 "themes": len({r[0] for r in rows}),
                 "through": data["through"],
+                "ruleset": data.get("ruleset", "legacy-single"),
                 "dry_run": options.dry_run,
+                "source_verified": not options.dry_run,
                 "local": local,
             },
             ensure_ascii=False,

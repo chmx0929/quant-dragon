@@ -1,4 +1,4 @@
-"""第六方向只用合成数据验证时点、交易、选取与封存。"""
+"""Codex 自主策略的复核只用合成数据验证时点、交易、选取与封存。"""
 from datetime import date, timedelta
 
 import numpy as np

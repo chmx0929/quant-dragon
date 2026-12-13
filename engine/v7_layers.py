@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """P01 规则说明，供项目文档、策略页和 QuantBox 共用。
 
-阈值取 config.v7，买卖决策仍由选股、卖点与账户代码计算。
+阈值取 config.v7 和 config.roles_online，买卖决策仍由选股、卖点与账户代码计算。
 validate 只检查配置名，生成一致性不能替代行为测试。
 """
 from __future__ import annotations
@@ -12,11 +12,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from config import v7 as V  # noqa: E402
+from config import roles_online as R, v7 as V  # noqa: E402
 from config.fees import SLIPPAGE, round_trip_pct  # noqa: E402
 
 
-def _layers() -> list[dict]:
+def _legacy_layers() -> list[dict]:
     """四层 × 买卖点（顺序即展示顺序）。"""
     return [
         {
@@ -110,36 +110,70 @@ def _layers() -> list[dict]:
     ]
 
 
-def execution_rows() -> list[dict]:
-    """执行与风控层（跨四层的共同口径）。"""
-    gap = getattr(V, "ABORT_OPEN_GAP_PCT", 9.5)
+def _layers(as_of: str | None = None) -> list[dict]:
+    """默认显示部署方案。旧快照的面板按信号日回看基础规则。"""
+    if as_of is not None and not R.active(as_of):
+        return _legacy_layers()
     return [
-        {"item": "规则生效", "rule": f"自 {V.RULE_EFFECTIVE_DATE[:4]}-{V.RULE_EFFECTIVE_DATE[4:6]}-{V.RULE_EFFECTIVE_DATE[6:]} 收盘信号起执行 {V.RULE_PROFILE}",
-         "why": "归档保留信号日阈值。候选须通过持仓、对账、风控和实际成交条件。"},
-        {"item": "买入时点", "rule": "信号日收盘后选股 → 次一交易日开盘按计划尝试买入",
-         "why": "收盘信号需要收盘价才能确认，无法在当日收盘前得知；次日开盘是实盘可执行口径。"},
-        {"item": "高开放弃", "rule": f"次日开盘涨幅 ≥ {gap:g}% 放弃该笔（不追高、不换票）",
-         "why": "用买入日官方参考价计算放弃线，向上取整到分。除权时重新核对，开盘价达到放弃线就跳过。"},
-        {"item": "T+1", "rule": "T 日买入，T 日收盘可判卖，最早 T+1 交易日卖出",
-         "why": "同一开盘先处理旧仓成交，再按释放的资金执行新仓。未成交旧仓继续持有并保留卖单。"},
-        {"item": "卖出时点", "rule": "收盘判定卖点 → 次一交易日开盘尝试卖出",
-         "why": "收盘后确认规则。开盘卖单未成交时保留原仓位和原始卖出信号。"},
-        {"item": "仓位", "rule": f"MAX_POS={V.MAX_POS}：单只满仓，不加杠杆，空仓是常态",
-         "why": "用户 2026-12-01 定：只做最强、不做分散；收益与回撤都集中在这一只上。"},
-        {"item": "情绪抑制", "rule": f"上证收盘 ≥ MA7 且前一日情绪分 > {V.SENT_HOLD_MAX} 时，个股/板块卖点暂缓（含趋势失守与回撤/限时）",
-         "why": "只暂缓新触发的常规卖点。此前已产生的待卖仍保留，账户停机另行判断。"},
-        {"item": "持仓风控", "rule": (f"最高收盘回撤 ≥ {getattr(V, 'P01_TRAIL_GIVE_PCT', 0):g}% 或 "
-                                      f"持有满 {getattr(V, 'P01_MAX_HOLD_DAYS', 0)} 个交易日 ⇒ 收盘卖点，次日开盘尝试卖出"),
-         "why": "P01 在趋势卖点之外叠加峰值回撤与最长持有；买入日收盘计为第 0 天。"},
-        {"item": "空仓资金", "rule": "默认现金（不配置 ETF/国债）",
-         "why": "2026-12-06 研究：黄金风险调整略优但回撤 +4pp 且 regime 依赖；银行/白酒五年负收益；用户决定不落地。"},
-        {"item": "账户风控", "rule": (
-            f"截至判定日的账户最大回撤 ≥ {V.KILL_L0_DD:g}% 告警，≥ {V.KILL_L1_DD:g}% 停止新开仓。"
-            f"连续 {V.KILL_L2_LOSSES} 个完整周期净收益 ≤ 0 或相对最近 {V.KILL_L2_WINDOW} 笔峰值回撤 ≥ {V.KILL_L2_DD:g}% 触发复审条件"),
-         "why": "仅 L1 自动拦截新开仓，已有持仓照常判卖。缺实盘日净值时按成交流水估算并注明来源。"},
-        {"item": "成本口径", "rule": (
-            f"P01 冻结研究按 100 万元名义成交额估算往返 {round_trip_pct(1_000_000):.5f}%，含单边滑点 {SLIPPAGE*100:g}%"),
-         "why": "以回放产物记录的实际成本计算扣费净值。账户逐笔估费和成交价毛收益另行列示。"},
+        dict(
+            layer="大盘（市场）",
+            buy=f"当日去重涨停家数 ≥ {V.MIN_LIMIT_UP}，当日情绪分 ≥ {V.SENT_BUY_MIN}。任一不足或缺失均不新增。",
+            buy_why="市场门只约束新增。上证前 7、28、56 日均线严格多头时，加验板块及概念多头。",
+            sell=f"前一交易日情绪 > {V.SENT_HOLD_MAX} 且上证收盘 ≥ 前 7 日均价时，暂缓回撤和到期两项。",
+            sell_why="上证跌破 MA7 不单独清仓。保护不会撤销同群走弱卖点或已发待卖单。",
+            code="MIN_LIMIT_UP / SENT_BUY_MIN / SENT_HOLD_MAX",
+        ),
+        dict(
+            layer="行业 / 板块",
+            buy="行业至少 5 只。板块收盘 > 前 7 日均线，前 10/30/60 日均线不能严格空头。"
+                "前 20 日上涨日成交额合计 ≥ 下跌日。多头市场还须板块 MA7>MA28>MA56。",
+            buy_why="使用逐日行业，优先采用截至 20:00 已知且可用的行业 ETF。无代理时用行业等权。"
+                    "不设板块 5 日涨幅下限。",
+            sell="板块均线失守不触发角色单仓卖出。",
+            sell_why="板块只参与买前筛选和同档排序。切换前持仓按原档案管理。",
+            code="ENTRY_SECTOR_MA_NONBEAR",
+        ),
+        dict(
+            layer="概念与价格联动",
+            buy=f"多头市场须有至少 1 个多头概念，成员数 ≥ {V.CONCEPT_POOL_MIN_MEMBERS}。"
+                "排除弹性或小弟组走弱的候选。其余同群强者优先，无同群也能候选。",
+            buy_why=f"概念成员按 20:00 前已见名单。联动群由价格历史独立构造，只用此前 1 至 {R.MAX_AGE} 个交易日"
+                    "确认的行情，剔除自身。同群至少 4 只、上涨占比 ≥60% 且均涨 ≥1% 为强。",
+            sell="锁定信号日同一段行情。弹性组或小弟组任一走弱即触发卖点，买入日收盘起判断。",
+            sell_why="每组分别排除本人后至少 2 只、下跌占比 ≥60% 且平均收益 ≤−1% 为弱。"
+                     "无样本不视为弱。同股可兼任，持有期间不换群。",
+            code="CONCEPT_POOL_MIN_MEMBERS / roles.MAX_AGE / roles.STRONG_N / roles.WEAK_N / roles.SHARE / roles.MOVE",
+        ),
+        dict(
+            layer="个股",
+            buy=f"主板非 ST/退，上市满 {V.MIN_LIST_DAYS} 个交易日。放量突破 B，{R.PCT_B:g}% < 涨幅 ≤ {R.PCT_MAX:g}%，"
+                f"成交额 ≥ {V.MIN_AMT/1e8:g} 亿且 > 前 5 日均额 × {V.VOL_B:g}，总市值 ≤ {V.MAX_MV_YI:g} 亿。"
+                "MA5>MA20>MA60，昨收 ≤ 昨日 MA7，今收 > MA7 且 > MA28。前 20 日上涨日成交额合计 ≥ 下跌日。"
+                f"收盘不低于板块低点日个股收盘，尾盘 30 分钟首尾涨幅 ≤ {V.TAIL30_MAX:g}%。",
+            buy_why=f"买点均线不含判断日。板块低点取当日和此前 {V.LOOKBACK_TDAYS} 个交易日累计收益首次最低值。"
+                    "同群强弱分档后依次比较板块前 5 日涨幅高、个股当日涨幅低、个股自低点日涨幅高者。",
+            sell=f"买入以来最高可比收盘回撤 ≥ {R.TRAIL:.0%} 或含买入日在内满 {R.HOLD_SESSIONS} 个交易日。"
+                 "另有独立的同群走弱卖点。",
+            sell_why="收盘判定，下一交易日开盘尝试卖出。买入日收盘为第 1 天。"
+                     "已触发的卖单跨日保留，部分成交只更新余股。",
+            code="MIN_LIST_DAYS / MIN_AMT / MAX_MV_YI / VOL_B / LOOKBACK_TDAYS / TAIL30_MAX / roles.PCT_B / roles.PCT_MAX / roles.TRAIL / roles.HOLD_SESSIONS",
+        ),
+    ]
+
+
+def execution_rows() -> list[dict]:
+    return [
+        dict(item="版本", rule=f"{R.RULE_PROFILE}，自 2026-12-14 收盘信号起，单仓。", why="12 月 14 日早晨仅发切换说明，旧计划作废。"),
+        dict(item="收盘决策", rule="仅收盘空仓、成交对账一致、风控放行、输入完整时拟买首选。", why="有仓或待卖不换仓。纸面信号不视为成交。"),
+        dict(item="开盘核验", rule=f"次日以官方除权参考价上浮 {R.ABORT_OPEN_GAP_PCT:g}% 后向上取整到分。开盘达到该价或涨停即放弃买入。",
+             why="复核主板非 ST、停牌、限价与账户可用资金。跳过不递补。跌停、停牌或未全部成交时余股继续待卖。"),
+        dict(item="价量", rule="真实报价、官方涨跌停和当日参考价判断成交。比较跨日价格用各日原价乘当日因子。",
+             why="尾盘按 14:31 至 15:00 的 30 根 1 分钟线。数据不足时不出新买单。"),
+        dict(item="账户风控", rule=f"账户回撤 ≥ {V.KILL_L0_DD:g}% 告警，≥ {V.KILL_L1_DD:g}% 停止新增。"
+             f"连续 {V.KILL_L2_LOSSES} 笔净收益 ≤ 0 或近 {V.KILL_L2_WINDOW} 笔峰值回撤 ≥ {V.KILL_L2_DD:g}% 提示复审。",
+             why="已有待卖继续。流水、持仓或账户状态无法核实时暂停新增。"),
+        dict(item="回测成本", rule=f"每笔按名义 100 万元往返 {round_trip_pct(1_000_000):.5f}%，含单边滑点 {SLIPPAGE*100:g}%。",
+             why="仅用于历史策略比较。未模拟真实排队、容量和逐笔成交，线上另有账户风控。"),
     ]
 
 
@@ -149,7 +183,7 @@ def validate() -> list[str]:
     for row in _layers():
         for key in str(row.get("code") or "").split("/"):
             name = key.strip()
-            if name and not hasattr(V, name):
+            if name and not hasattr(R if name.startswith("roles.") else V, name.removeprefix("roles.")):
                 bad.append(f"{row['layer']}: config 缺少 {name}")
     return bad
 
@@ -165,9 +199,9 @@ def markdown() -> str:
     out.append('### 每条规则的依据')
     out.append('')
     for r in rows:
-        out.append(f"**{r['layer']} · 买点**：{r['buy_why']}")
+        out.append(f"**{r['layer']} · 买点**　{r['buy_why']}")
         out.append('')
-        out.append(f"**{r['layer']} · 卖点**：{r['sell_why']}")
+        out.append(f"**{r['layer']} · 卖点**　{r['sell_why']}")
         out.append('')
     out.append('### 执行与风控（跨层共同口径）')
     out.append('')

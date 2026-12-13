@@ -1,5 +1,7 @@
 # Tushare 37 因子诊断报告（2026-11-16）
 
+> [结项记录](../LESSONS.md)保留原结果和否决依据。两份旧的诊断程序已退役，以下建议为当时的研究记录。
+
 ## 结论先行
 
 - 37 因子覆盖率高：平均 94.6% ~ 99.6%，没有低覆盖因子。
@@ -152,7 +154,6 @@
 
 ## 七、产物
 
-- research/factor_lab/run_factor_diagnostics.py
 - research/factor_lab/coverage.json
 - research/factor_lab/correlation.json
 - research/factor_lab/backtest.json

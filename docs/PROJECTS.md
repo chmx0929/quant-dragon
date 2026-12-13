@@ -1,45 +1,48 @@
-# 四项目隔离与飞书表格（2026-12-11 分表）
+# 两个业务入口与四张飞书工作簿
 
-六个方向中四个项目各自使用独立飞书表格。旧单表已归档，仅保留迁移说明。下列时间按[仓库配置](STATUS.md)列出，外部启停状态须另查。运行前先看[项目入口](../AGENTS.md)。
+[线上系统](../online/README.md)只运行 P01。[策略研究](../research/README.md)按假设和证据组织。下列四个名称是 2026-12-11 分表后保留的写入目标，不能据此推断有四套线上系统。旧单表已归档，调度启停状态要查外部平台。先读[项目入口](../AGENTS.md)和[当前配置](STATUS.md)。
 
-## 1. P01选股
+## 1. 线上系统 · P01选股
 
 - 表格：**P01选股**
 - 链接：https://my.feishu.cn/sheets/RYZzse5orhB0YAtpFtIcg82wnRT
 - 页签：每日信号 / 选股漏斗 / 持仓监控 / 策略说明 / 逐笔明细 / 前向对照 / 策略实验清单 / 运行日志
 - 调度：09:00晨间、20:00主选股
-- 唯一主系统，`p01_net`。参数摘要见[当前状态](STATUS.md)。`run` 推进影子账户，写表由外部编排。
+- 已切换为 `p01_peer_12_4_19`（指纹 `5fd30d26240fba23`）。仅由 `roles_sheet` 负责 P01 写表，Harness 原会话转发正文。前向对照保留原影子历史，不用旧净值代表角色方案。
+- 2026-12-13 17:19 已完成 P01 工作簿 install+verify；7 项研究调度已退出，所有历史工作簿与页签保留。
 
-## 2. 回马枪
+## 2. 策略研究 · 回马枪纸面记录
 
 - 表格：**回马枪**
 - 链接：https://my.feishu.cn/sheets/LMGvsnjlZhrzBItTwHccdAocnIb
 - 页签：回马枪信号 / 运行日志
-- 调度：14:46 启动，14:50 纸面快照，14:51 分钟开盘价仅供模拟
+- 原调度为 14:46 启动，14:50 纸面快照，14:51 分钟开盘价仅供模拟
 - 扫描仅写本地纸面信号。单独执行 `scripts/feishu_hmq_sync.py` 才写表，按行追加，重复调用不去重。
 
-## 3. 博主推荐
+## 3. 策略研究 · 博主推荐追踪
 
 - 表格：**博主推荐**
 - 链接：https://my.feishu.cn/sheets/CSPJsC6sKhVHs2ttZDJcvmEfnEf
 - 页签：博主荐股追踪 / 博主推荐台账 / 博主胜率 / 板块追踪 / 运行日志
-- 调度：盘中每10分钟、09:29、15:00、20:30板块追踪、20:40台账
+- 原调度为盘中每10分钟、09:29、15:00、20:30板块追踪、20:40台账
 - 上述扫描面向微博。B 站、知乎为独立历史研究，板块追踪用于观察市场环境。
 
-## 4. 盘中主题
+## 4. 策略研究 · 概念角色的盘中主题展示
 
 - 表格：**盘中主题**
 - 链接：https://my.feishu.cn/sheets/D0mssNBjChz8cgtdQOBcRjYQntd
 - 页签：框架说明 / 视频清单 / 研究假设 / 核心票库 / 运行日志
-- 无交易调度；每周五 20:45 更新核心票库（非交易、不接P01）；远端表与本地 research/theme_intraday/core_stock_library.csv 同步。
+- 原周五 20:45 任务用于更新[展示库](../research/theme_intraday/CORE_HISTORY.md)。只在交易日盘后、通过行情完整性检查并核对远端读回后才落地正式 CSV。仅供查阅。多角色本机预览与已发布的文件分离。
 
 ## 共享资源
 
-- 行情位于 `data/backtest/cache/marketx_live.pkl` 和 `data/minute`。各研究方向读取共享行情，数据维护脚本负责更新。
+同名命令与实现的对应关系见 [scripts/__init__.py](../scripts/__init__.py)。P01 位于 `online/p01/`，回马枪纸面扫描位于 `research/huimaqiang/`，博主扫描与台账工具位于 `research/blogger/`。外部编排仍使用原 `scripts/` 路径。
+
+- 角色单仓用 `data/backtest/cache/marketx_live_raw.pkl` 和逐日因子，原前复权行情位于 `data/backtest/cache/marketx_live.pkl` 和 `data/minute`。各研究方向读取共享行情，数据维护脚本负责更新。
 - `scripts/feishu_track_sheet.py`：飞书token；
 - `scripts/feishu_projects.py`：业务脚本固定对应项目。共享运行日志先看 `FEISHU_PROJECT`，再看任务名和脚本名。备注不参与路由，缺失或重复的表格标识会报错；
 - `scripts/feishu_runlog_sync.py`：运行日志自动路由到对应项目表；
-- `config/v7.py`：P01 参数与四项目的 8 项预期调度配置；
+- `config/v7.py` 定义 2 项目标调度，`config/roles_online.py` 固定单仓规则。飞书原版独立写入脚本已停写。
 
 ## 插件与实验
 
@@ -53,9 +56,12 @@
 4. P01参数改动必须全路径验证；
 5. 离线检查用 `python scripts/check_project_isolation.py --offline`，去掉 `--offline` 会读取远程页签核验。
 
-## 本地研究
+## 本地研究和原始资料
 
-[主观研究](../research/subjective/README.md)和[自主策略研究](../research/discovery/README.md)只有本地入口。前者由用户提供假设或具体股票与日期，后者按固定候选和开发、筛选、复核三段探索。共用行情、证券资格与费用函数，分别输出到 `artifacts/subjective/`（正式运行另用 `reports/subjective/`）和 `artifacts/discovery/`。没有远程表格、推送、影子持仓或交易调度。离线检查还核对两处入口和生产资源引用。
+- [概念角色](../research/concept_roles/README.md)日线的[独立选股](../research/concept_roles/rotation/README.md)和 [P01 联动](../research/p01/roles/README.md)保存在 `artifacts/role_lab_20261213/verified/`。[附加买卖点](../research/p01/roles/FILTERS.md)存于其下 `interaction/conditioned/`，只用于历史回放。早期第 5 项 [corelab](../research/subjective/CORE_METHOD.md) 在 `artifacts/subjective/`。第 5 至 7 项均未通过。盘中主题有单独展示表，不能从中回填日线历史名单。
+- [P01 改进](../research/p01/README.md)与正式计划分离。回放内核或归因脚本可能写本机研究报告，不得作为生产入口。
+- [普通 JSON 试验](../research/subjective/README.md)可写 `artifacts/subjective/` 或 `reports/subjective/`。[Codex 自主策略](../research/discovery/README.md)保留 D01、D02 否决结果及 `artifacts/discovery/`。这两套工具不接远端、影子账户或交易调度。
+- 工作区保留原数据和输出路径。`research/selection_lab/industry_map.pkl` 是共享的静态行业映射，使用范围取决于回放模式。不得把该目录连同数据作为淘汰代码移除。
 
 ## 旧表
 

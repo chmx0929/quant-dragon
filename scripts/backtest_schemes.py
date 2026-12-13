@@ -2,10 +2,12 @@
 # -*- coding: utf-8 -*-
 """Walk-forward (single-window) backtest for QuantBox schemes.
 
-Generates point-in-time signals for low_absorb/chase/limit_board and the three
+Scores daily signals for low_absorb/chase/limit_board and the three
 master families (value/trend/emotion) from local marketx, simulates T+1 open /
 hold 3 / open exit with config fees, and reports return/drawdown/win + rank IC +
-TopK spread. News is not backtested because local news history starts 2026-09.
+TopK spread. Names and industry tags come from one metadata snapshot. The ST
+filter and industry mapping therefore carry historical bias. News has a separate
+short-window report because local news history starts 2026-09.
 """
 from __future__ import annotations
 
@@ -118,10 +120,22 @@ def metrics(curve, trades):
 def main() -> int:
     mkt_path = sorted(CACHE.glob("marketx_20220104_*.pkl"))[-1]
     mkt = pickle.loads(mkt_path.read_bytes())
-    days = sorted(d for d in mkt if d >= START_DATE)
     meta = pickle.loads((CACHE / "pit_stock_meta.pkl").read_bytes())["stocks"]
     idx = pickle.loads(next(CACHE.glob("index_000001SH_*.pkl")).read_bytes())
-    idx_days = sorted(idx)
+    out, _ = replay(mkt, meta, idx, mkt_path.name)
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps(out, ensure_ascii=False, indent=1)[:4000])
+    return 0
+
+
+def replay(mkt, meta, idx, market_name, *, require_fund=False):
+    """复用面板研究的原始评分和撮合。返回汇总和逐笔回放，调用方决定是否写面板文件。
+
+    meta 仍为旧版名称与行业快照，不能据此声称逐日排除了历史 ST。
+    """
+    days = sorted(d for d in mkt if d >= START_DATE)
+    details = {}
 
     MASTER_SCHEMES = ("masters_value", "masters_trend", "masters_emotion")
     schemes = {"low_absorb": [], "chase": [], "limit_board": [],
@@ -131,6 +145,8 @@ def main() -> int:
         try:
             pit = PitFund()
         except Exception as e:  # noqa: BLE001
+            if require_fund:
+                raise
             print(f"[bt] PIT 财报不可用（{type(e).__name__}），价值三规则退回价格代理",
                   file=sys.stderr)
     ics = {"low_absorb": [], "chase": [], **{k: [] for k in MASTER_SCHEMES}}
@@ -139,9 +155,7 @@ def main() -> int:
 
     for i, day in enumerate(days):
         if i < 21 or i + 4 >= len(days): continue
-        # ★ 2026-11-16：当日每只票的 21 日窗口只建一次，四个方案共用。
-        #   原实现每个方案各算一遍 hist()（3 次全市场扫描）；这里是等价重构，
-        #   结果逐位一致，但少扫 2 遍 —— 加「大佬经验」后总耗时反而下降。
+        # 六个日线方案共用每只股票当日的 21 日窗口。未来三日收益只用于下方的分数诊断。
         ret5s = []
         feats = {}
         for code, q in mkt[day].items():
@@ -210,7 +224,7 @@ def main() -> int:
                                                - statistics.fmean(x[1] for x in ex[-k:]))
 
     out = {"generated_at": datetime.now().isoformat(timespec="seconds"),
-           "period": [days[0], days[-1]], "market": mkt_path.name,
+           "period": [days[0], days[-1]], "market": market_name,
            "proxy_note": "limit_board 历史回测用 pct>=9.8 代理涨停，非 limit_list_d 板数",
            "schemes": {}}
     for scheme, sig in signals.items():
@@ -221,16 +235,14 @@ def main() -> int:
         cfg = ShortConfig(hold_days=3, capital=1_000_000, max_positions=3, per_theme=10,
                           stop_pct=EXEC_STOP_PCT, exit_mode=EXEC_EXIT_MODE)
         res = simulate(days, mkt, sig, cfg, start=start, end=len(days))
+        details[scheme] = res
         m = metrics(res["equity_curve"], res["trades"])
         m["top1_ic"] = round(statistics.fmean(ics[scheme]), 4) if scheme in ics and ics[scheme] else None
         m["top_minus_bottom_pct"] = round(statistics.fmean(spreads[scheme]) * 100, 3) if scheme in spreads and spreads[scheme] else None
         m["ic_days"] = len(ics[scheme]) if scheme in ics else 0
         out["schemes"][scheme] = {"ok": True, **m}
     out["schemes"]["news"] = {"ok": False, "reason": "本地 news 历史仅 2026-09 起，不足覆盖回测区间"}
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps(out, ensure_ascii=False, indent=1)[:4000])
-    return 0
+    return out, details
 
 
 if __name__ == "__main__":

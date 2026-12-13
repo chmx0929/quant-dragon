@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""生产端超额排序：每日候选按「预测 T+3 相对上证超额」降序。
+"""旧模型的超额排序。P01 统一使用 engine.v7_rank。
 
 2026-11-29 最终生产模型为 winmax LGBM h1：18 个 v5 生产兼容特征，预测 T+1 开盘→T+2
 开盘（持有 1 日）相对上证超额；训练脚本 `research/selection_lab/final_winmax_validation.py`。

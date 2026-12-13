@@ -1,15 +1,17 @@
 # 机构式系统（研究归档）
 
+> 文中的 A、B 及其生产对照均指当时的研究。现行线上入口为 [P01](../../online/README.md)。
+
 > **状态：研究归档，不参与生产。**
 > 2026-11-08 从 `scripts/` 与 `docs/` 移入，目的是保持主项目整洁、避免研究代码
-> 影响生产链路。生产入口仍是 `scripts/quant_system.py` + `engine/pick`。
+> 影响生产链路。当时使用的旧执行链已退出线上。
 
 ## 这是什么
 
 PIT 全市场股票池 + 49 维特征 + 三折 walk-forward 的机构式基线（B），
 用于与线上龙头策略（A）做同口径对比。
 
-## 最终结论（详见 `docs/FACTOR_LIBRARY.md`）
+## 原研究结论
 
 - 最好单点：**+85.1% / 回撤 34.5%**（49 维、异构、hl120、主板）；
 - 但半衰期 60/120/250 = **+29.1% / +85.1% / −14.4%**，参数极不稳定；
@@ -50,5 +52,4 @@ E:/anaconda3/python.exe research/institutional/institutional_model.py \
 ## 纪律
 
 - 本目录的代码、结论**不进入推送、不进入定时任务**；
-- 若要重新启用，先过 `docs/FACTOR_LIBRARY.md` 的稳定性闸门，再改
-  `scripts/quant_system.py` 与 `config/strategy.py`。
+- 重新验证时按[研究约束](../../docs/RESEARCH_GOVERNANCE.md)登记，保留对照与失败样本。现行 P01 参数不由该目录维护。

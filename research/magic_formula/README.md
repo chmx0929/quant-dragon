@@ -46,10 +46,4 @@ EV/EBIT = EV / operate_profit        （无折旧摊销数据，用营业利润�
 - 年度调仓，未考虑季度财报更新；
 - 未扣佣金/滑点（年度调仓，成本影响 < 1pp）。
 
-## 复现
-
-```bash
-E:/anaconda3/python.exe research/magic_formula/backtest.py
-```
-
-产物：`artifacts/magic_formula_backtest.json`。
+旧回测脚本已退役，保留原始报告。见[结项记录](../LESSONS.md)。

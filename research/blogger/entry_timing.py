@@ -16,7 +16,7 @@ from engine.v7_execution import trade_price
 from engine.v7_limits import CACHE, halted_at
 from engine.v7_universe import eligible, stock_name
 from research.cross_platform.weibo_kol_portfolio import replay as old_replay, stats as old_stats
-from scripts.blogger_common import ROOT, KOL, full_code, load_pickle, valid_price
+from research.blogger.blogger_common import ROOT, KOL, full_code, load_pickle, valid_price
 
 START, SPLIT, END = "20220104", "20261001", "20261211"
 OUT = ROOT / "artifacts/optimization_20261212/blogger"

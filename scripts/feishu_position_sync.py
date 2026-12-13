@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""同步 v7 持仓到飞书「持仓监控」页签：现价、涨跌幅、持有天数、还需持有、预计卖出日、卖点状态。
+"""切换前归档工具。原 CLI 已停写。以下为旧版实现说明。
+
+同步 v7 持仓到飞书「持仓监控」页签：现价、涨跌幅、持有天数、还需持有、预计卖出日、卖点状态。
 
 只记价格与涨跌幅，不记股数/金额。
 卖点状态与「预计卖出日」均取自收盘权威 reports/exit_v7.json；
@@ -66,6 +68,11 @@ def _nav_rows_from_local():
 
 
 def main() -> int:
+    print("旧版独立写表已停用。由 P01 角色任务统一写入，核验用 python -m online.p01.roles_sheet verify。")
+    return 2
+
+
+def _legacy_main() -> int:
     from scripts import feishu_merged as fm
     ap = argparse.ArgumentParser()
     ap.add_argument("--positions", default=str(ROOT / "data" / "live" / "v7_positions.json"))

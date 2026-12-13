@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""飞书「逐笔明细」页签：实盘真实成交 + 回测已平仓逐笔，按买入日倒序（近的在上）。
+"""切换前归档工具。原 CLI 已停写。以下为旧版实现说明。
+
+飞书「逐笔明细」页签：实盘真实成交 + 回测已平仓逐笔，按买入日倒序（近的在上）。
 
 数据源：
   · 实盘：data/live/v7_fills.jsonl（buy/sell 配对，真实成交价/数量）
@@ -76,6 +78,11 @@ def _live_round_trips(days: list[str], names: dict, industry: dict, cost: float)
 
 
 def main() -> int:
+    print("旧版独立写表已停用。由 P01 角色任务统一写入，核验用 python -m online.p01.roles_sheet verify。")
+    return 2
+
+
+def _legacy_main() -> int:
     base = json.loads((ROOT / "reports" / "v7_base_latest.json").read_text(encoding="utf-8"))
     mkt = pickle.loads((ROOT / "data" / "backtest" / "cache" / "marketx_live.pkl").read_bytes())
     days = sorted(mkt)

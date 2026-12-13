@@ -1055,19 +1055,19 @@ def _plan_parity_checks() -> None:
     for k in sig_keys:
         chk(f"源码锁·指纹含 {k}", f'"{k}":' in src)
 
-    # ---- 5. 用一个真实小样本验证「指纹不同 → 一定重算」----
-    cache = PP._plan_cache_path(99.0, 99.0, 3)
-    try:
+    # ---- 5. 指纹不同必须重算。隔离写入，避免覆盖或删除同名的用户缓存。----
+    from tempfile import TemporaryDirectory
+    from unittest.mock import patch
+
+    with TemporaryDirectory() as td, patch.object(PP, "CACHE_DIR", Path(td)):
+        cache = PP._plan_cache_path(99.0, 99.0, 3)
+        if cache.parent != Path(td):
+            raise AssertionError("计划自检未使用临时目录")
         cache.write_bytes(pickle.dumps(
             {"days": 1, "plan": {0: [{"code": "X"}]}}))     # 模拟无指纹旧格式
         got = PP.build_plans(["d"], {}, {}, {}, {}, use_cache=True,
                              tp_mult=99.0, stop_mult=99.0)
         chk("无指纹缓存必须被丢弃并重算", got == {}, got)
-    finally:
-        try:
-            cache.unlink()
-        except OSError:
-            pass
 
 
 def _playbook_checks() -> None:
@@ -2612,8 +2612,12 @@ def _freeze_checks() -> None:
     chk("★freeze·内容比对剔除 generated_at（否则每次重跑都「像变了」）", _a == _b)
     chk("freeze·VOLATILE_KEYS 含 generated_at", "generated_at" in F.VOLATILE_KEYS)
 
-    # ---- 行为：跨日拒绝 / 当日放行 / force 覆盖 ----
-    with tempfile.TemporaryDirectory() as td:
+    # 主动制造的跨日冲突及日志只留在本次自检的临时目录。
+    from unittest.mock import patch
+
+    with tempfile.TemporaryDirectory() as td, patch.object(
+        F, "CONFLICT_LOG_TEST", Path(td) / "conflicts-selftest.log"
+    ):
         t = Path(td) / "x.json"
         s1, _ = F.frozen_write_json(t, {"a": 1, "generated_at": "1"},
                                     label="t", artifact_date="20260930")
@@ -5647,8 +5651,8 @@ def _v7_exit_checks() -> None:
                 out.append(s)
         return out
 
-    exit_src = _src("scripts/exit_v7.py")
-    sell_src = _src("scripts/check_sell_v7.py")
+    exit_src = _src("online/p01/exit_v7.py")
+    sell_src = _src("online/p01/check_sell_v7.py")
     bt_src = _src("research/rebuild/topdown_v9.py")
     eng = _src("engine/v7_exit.py")
 
@@ -5667,7 +5671,7 @@ def _v7_exit_checks() -> None:
 
     # 3) 无裸硬编码回归
     bad = []
-    for name in ("scripts/exit_v7.py", "scripts/check_sell_v7.py"):
+    for name in ("online/p01/exit_v7.py", "online/p01/check_sell_v7.py"):
         for i, ln in enumerate(_code_lines(_src(name)), 1):
             if re.search(r"[\s(]1\.3\s*[*]", ln) or re.search(r"[*]\s*1\.3\b", ln):
                 bad.append(f"{name}:{i}(1.3 硬编码)")
@@ -5791,7 +5795,7 @@ def _intraday_units_checks() -> None:
 def _script_import_checks() -> None:
     """2026-12-07 端到端演练：脚本正文引用 V7.* 但只导入 _V7 ⇒ NameError。"""
     import re as _re
-    src = (ROOT / "scripts" / "exit_v7.py").read_text(encoding="utf-8")
+    src = (ROOT / "online" / "p01" / "exit_v7.py").read_text(encoding="utf-8")
     body = _re.sub(r"#[^\n]*", "", src)
     chk("★exit_v7 的 V7.* 引用有别名导入（20:00 收盘卖点 NameError 回归）",
         ("from config import v7 as V7" in src)
@@ -5831,7 +5835,7 @@ def _feishu_pos_layout_checks() -> None:
 def _ladder_gate_checks() -> None:
     """2026-12-06 采纳：涨停家数门（市场级）单一源 + 回测/实盘同规则。"""
     bt = (ROOT / "research" / "rebuild" / "topdown_v9.py").read_text(encoding="utf-8")
-    pick = (ROOT / "scripts" / "pick_v7.py").read_text(encoding="utf-8")
+    pick = (ROOT / "online" / "p01" / "pick_v7.py").read_text(encoding="utf-8")
     import config.v7 as V7
     chk("★涨停家数门 config 单一源 + 回测默认取 config",
         V7.MIN_LIMIT_UP == 50 and "default=V7.MIN_LIMIT_UP" in bt,
@@ -5856,8 +5860,8 @@ def _after_t1_fix_checks() -> None:
     """2026-12-06 P0-1 账本 / P0-2 净额 / P0-3 指数本地化 / P1-2 DIVETFS 守卫。"""
     bt = (ROOT / "research" / "rebuild" / "topdown_v9.py").read_text(encoding="utf-8")
     cfg = (ROOT / "config" / "v7.py").read_text(encoding="utf-8")
-    pick = (ROOT / "scripts" / "pick_v7.py").read_text(encoding="utf-8")
-    sell = (ROOT / "scripts" / "exit_v7.py").read_text(encoding="utf-8")
+    pick = (ROOT / "online" / "p01" / "pick_v7.py").read_text(encoding="utf-8")
+    sell = (ROOT / "online" / "p01" / "exit_v7.py").read_text(encoding="utf-8")
     from engine.v7_execution import match_exit_orders
     buy = {"date": "20261201", "exit_signal_date": "20261201"}
     keep, fills = match_exit_orders([buy], "20261201", lambda p: 10.)
@@ -5919,8 +5923,8 @@ def _v7_entry_checks() -> None:
     from config import v7 as V7
 
     root = _P(__file__).resolve().parent.parent
-    pick_src = (root / "scripts" / "pick_v7.py").read_text(encoding="utf-8")
-    qv7_src = (root / "scripts" / "quant_v7.py").read_text(encoding="utf-8")
+    pick_src = (root / "online" / "p01" / "pick_v7.py").read_text(encoding="utf-8")
+    qv7_src = (root / "online" / "p01" / "quant_v7.py").read_text(encoding="utf-8")
     bt_src = (root / "research" / "rebuild" / "topdown_v9.py").read_text(encoding="utf-8")
 
     # 1) config 值 + 回测硬编码一致
@@ -6006,7 +6010,7 @@ def _v7_universe_checks() -> None:
     from config import v7 as V7
 
     root = _P(__file__).resolve().parent.parent
-    pick_src = (root / "scripts" / "pick_v7.py").read_text(encoding="utf-8")
+    pick_src = (root / "online" / "p01" / "pick_v7.py").read_text(encoding="utf-8")
     bt_src = (root / "research" / "rebuild" / "topdown_v9.py").read_text(encoding="utf-8")
     bare = '("688", "689", "300", "301", "8", "4")'
 
@@ -6257,9 +6261,9 @@ def _v7_param_source_checks() -> None:
     from config import v7 as V7
 
     root = _P(__file__).resolve().parent.parent
-    pick_src = (root / "scripts" / "pick_v7.py").read_text(encoding="utf-8")
+    pick_src = (root / "online" / "p01" / "pick_v7.py").read_text(encoding="utf-8")
     bt_src = (root / "research" / "rebuild" / "topdown_v9.py").read_text(encoding="utf-8")
-    qv7_src = (root / "scripts" / "quant_v7.py").read_text(encoding="utf-8")
+    qv7_src = (root / "online" / "p01" / "quant_v7.py").read_text(encoding="utf-8")
 
     def _defaults(src: str) -> dict[str, str]:
         """抽出 argparse 默认值的**源码形态**：'V7.X' / '字面量:0' / '表达式'。
@@ -6407,7 +6411,7 @@ def _v7_param_source_checks() -> None:
 
     # ★ 2026-12-08 审计（C1）：盘中巡检必须装 P01 的四个 ExitState 字段，
     #   否则「持有满 3 日」「峰值回撤」等卖点在盘中永远不提示，与收盘判定分叉。
-    cs_src = (root / "scripts" / "check_sell_v7.py").read_text(encoding="utf-8")
+    cs_src = (root / "online" / "p01" / "check_sell_v7.py").read_text(encoding="utf-8")
     miss_fields = [f for f in ("_st.stock_trend_lost", "_st.sector_trend_lost",
                                "_st.peak_drawdown_pct", "_st.hold_days")
                    if f not in cs_src]
@@ -6418,11 +6422,12 @@ def _v7_param_source_checks() -> None:
     #   时间口径（08:05/08:25）与 STATUS/PLAYBOOK（20:00/09:00）互相矛盾，
     #   且硬编码的 automation ID 在平台上早已不存在，脚本照常打印 ⇒ 用户以为在跑，其实停了一周。
     _sched = getattr(V7, "SCHEDULE", ())
-    chk("★v7调度 SCHEDULE 涵盖 P01、H01 和博主追踪的预期入口",
-        isinstance(_sched, tuple) and len(_sched) == 8
-        and {r["time"] for r in _sched} == {
-            "工作日 20:00", "工作日 09:00", "工作日 14:46", "工作日 09:00–14:50 每10分钟",
-            "工作日 09:29", "工作日 15:00", "工作日 20:30", "工作日 20:40"}
+    chk("★v7调度 仅保留 P01 角色单仓早晚两项，无研究或重复投递",
+        isinstance(_sched, tuple) and len(_sched) == 2
+        and {(r["time"], r["cmd"]) for r in _sched} == {
+            ("工作日 20:00", "scripts/quant_v7.py run --harness"),
+            ("工作日 09:00", "scripts/quant_v7.py push --harness")}
+        and all(not r.get("paper_only") for r in _sched)
         and all({"time", "task", "cmd", "rrule"} <= set(r) for r in _sched),
         f"条数 {len(_sched) if isinstance(_sched, tuple) else type(_sched)}")
     _miss_cmd = [r["cmd"] for r in _sched
@@ -6456,16 +6461,32 @@ def _v7_param_source_checks() -> None:
     if "market_break" in _dis_now:
         chk("★v7手册 大盘破位已关闭 ⇒ PLAYBOOK 不得把「全部清仓」写成生效动作",
             not _bad_full, f"未标注关闭的行 {_bad_full}")
-    _want_lines = [
-        f"个股收盘 < MA{V7.STOCK_EXIT_MA}",
-        f"× {V7.EXIT_DUMP_VOL_MULT:g}",
+    # 切换前已登记的旧仓仍用原六条卖点。原规则须能在旧日规则层完整复原。
+    from engine.v7_layers import _layers as _display_layers
+    from config import roles_online as _roles
+    _legacy_sells = "\n".join(row["sell"] for row in _display_layers("20261211"))
+    _legacy_lines = [
+        f"个股收盘 < 此前 {V7.STOCK_EXIT_MA} 个交易日的有效收盘均值",
+        f"成交额 > {V7.EXIT_DUMP_VOL_MULT:g} × 前5日均额",
         "MA" + "/".join(map(str, V7.EXIT_STOCK_TREND_MA)),
         "MA" + "/".join(map(str, V7.EXIT_SECTOR_TREND_MA)),
         f"回撤 ≥ {V7.P01_TRAIL_GIVE_PCT:g}%",
         f"持有满 {V7.P01_MAX_HOLD_DAYS} 个交易日",
     ]
+    _missing_legacy = [s for s in _legacy_lines if s not in _legacy_sells]
+    chk("★v7旧仓 六条卖点与基础档常量一致", not _missing_legacy, f"旧规则层缺 {_missing_legacy}")
+    _want_lines = [
+        f"第 {_roles.HOLD_SESSIONS} 个交易日收盘到期",
+        f"最高可比收盘回撤达到 {_roles.TRAIL:.0%}",
+        f"前一交易日情绪 >{V7.SENT_HOLD_MAX}",
+        "弹性或小弟组走弱独立触发",
+        f"至少 {_roles.WEAK_N} 个有效样本",
+        f"至少 {_roles.SHARE:.0%} 下跌",
+        f"均涨幅 ≤−{_roles.MOVE:.0%}",
+        "其他候选不递补",
+    ]
     _miss_pb = [s for s in _want_lines if s not in pb]
-    chk("★v7手册 PLAYBOOK 的六条卖点与 config 常量逐字一致（改参数不入手册 ⇒ 红）",
+    chk("★v7手册 PLAYBOOK 的角色单仓卖点与 config 常量一致",
         not _miss_pb, f"手册缺 {_miss_pb}")
 
     # ★ 2026-12-08 审计（D2′）：DISABLE_SELL_RULES 两类静默失败
@@ -6539,8 +6560,8 @@ def _v7_funnel_checks() -> None:
     from pathlib import Path as _P
 
     root = _P(__file__).resolve().parent.parent
-    qv7 = (root / "scripts" / "quant_v7.py").read_text(encoding="utf-8")
-    pick = (root / "scripts" / "pick_v7.py").read_text(encoding="utf-8")
+    qv7 = (root / "online" / "p01" / "quant_v7.py").read_text(encoding="utf-8")
+    pick = (root / "online" / "p01" / "pick_v7.py").read_text(encoding="utf-8")
 
     chk("★v7漏斗 产物路径为 reports/v7_funnel_<as_of>.json",
         'FUNNEL_DIR = ROOT / "reports"' in qv7
@@ -6655,11 +6676,11 @@ def _v7_consistency_checks() -> None:
         return "\n".join(ln.split("#", 1)[0].rstrip()
                          for ln in t.splitlines() if ln.split("#", 1)[0].strip())
 
-    pick = _src("scripts/pick_v7.py")
+    pick = _src("online/p01/pick_v7.py")
     bt = _src("research/rebuild/topdown_v9.py")
     auc = _src("scripts/auction_check.py")
-    sell = _src("scripts/check_sell_v7.py")
-    qv7 = _src("scripts/quant_v7.py")
+    sell = _src("online/p01/check_sell_v7.py")
+    qv7 = _src("online/p01/quant_v7.py")
     rank = _src("engine/v7_rank.py")
     pick_c, bt_c = _code(pick), _code(bt)
     sell_c = _code(sell)
@@ -6738,7 +6759,7 @@ def _v7_consistency_checks() -> None:
         "vals[-6:] + [float(live)]" not in sell_c)
 
     # ---------------- D5 持仓对账 ----------------
-    _rec = _src("scripts/v7_reconcile.py")
+    _rec = _src("online/p01/v7_reconcile.py")
     chk("★v7一致 D5 v7_reconcile.py 存在且以流水为唯一事实源",
         bool(_rec) and "v7_fills.jsonl" in _rec and "def derive_positions(" in _rec)
     chk("★v7一致 D5 quant_v7 在判卖点**之前**对账（顺序错了等于没对账）",
@@ -6758,9 +6779,9 @@ def _v7_consistency_checks() -> None:
     # 5 日强度中位 −0.97（正常 ±0.05）、卖点「板块单日跌>2.5%」变成「板块跌就卖」。
     # 实盘与回测**同一个错** ⇒ 两侧一致性检查查不出来，只能靠单位守卫。
     # 判据：三处都必须「除以 100」且不得残留旧写法；`sec_ret` 一律小数口径。
-    _exv7_c = _code(_src("scripts/exit_v7.py"))
-    for _rel, _c in (("scripts/pick_v7.py", pick_c),
-                     ("scripts/exit_v7.py", _exv7_c),
+    _exv7_c = _code(_src("online/p01/exit_v7.py"))
+    for _rel, _c in (("online/p01/pick_v7.py", pick_c),
+                     ("online/p01/exit_v7.py", _exv7_c),
                      ("research/rebuild/topdown_v9.py", bt_c)):
         chk(f"★v7一致 D7 {_rel} 无 ETF 板块收益率除以 100（与 ETF 分支同口径）",
             re.search(r"np\.nanmean\(P\[:,\s*js\],\s*axis=1\)\s*/\s*100\.0", _c) is not None,
@@ -6768,7 +6789,7 @@ def _v7_consistency_checks() -> None:
         chk(f"★v7一致 D7 {_rel} 不存在漏除 100 的旧写法",
             re.search(r"np\.nanmean\(P\[:,\s*js\],\s*axis=1\)(?!\s*/)", _c) is None)
     chk("★v7一致 D7 sec_ret 一律小数口径（卖点用 ×100 与 % 阈值比）",
-        "regular_triggers(" in bt_c and "sec_ret[sector][i]" in _code(_src("scripts/exit_v7.py")))
+        "regular_triggers(" in bt_c and "sec_ret[sector][i]" in _code(_src("online/p01/exit_v7.py")))
     chk("★v7一致 D7 engine/v7_exit 的第 6 条规则按小数 ×100 比较",
         re.search(r"\*\s*100\s*<\s*drop_pct",
                   _code(_src("engine/v7_exit.py"))) is not None)
@@ -6800,7 +6821,7 @@ def _v7_consistency_checks() -> None:
     #   若把它改成 pct/sec/off，回测口径会变而实盘不变 ⇒ 又是一处静默分叉。
     #   在 pick_v7 支持之前，这里把「只能是 fixed」钉死。
     chk("★v7一致 MV_MODE 必须 fixed（pick_v7 只实现 fixed；改它会造成实盘/回测分叉）",
-        V7.MV_MODE == "fixed" and "mv_mode" not in _src("scripts/pick_v7.py"),
+        V7.MV_MODE == "fixed" and "mv_mode" not in _src("online/p01/pick_v7.py"),
         f"MV_MODE={V7.MV_MODE}；若要让实盘也支持，先给 pick_v7 加 --mv-mode 再解锁本条")
 
     # ★ 2026-12-06 审计 F7/F8/F6：三处「口径不一致」的锁。
@@ -6809,12 +6830,12 @@ def _v7_consistency_checks() -> None:
     chk("★v7一致 F7 内核板块 MA 用「有效数 ≥ min_ma_valid」（不再是 seg.all()）",
         "& (ma_cnt >= int(a.min_ma_valid))" in _src("research/rebuild/topdown_v9.py"))
     chk("★v7一致 F7 pick_v7 / exit_v7 板块 MA 同样用有效数门槛（与内核一致）",
-        "_ma_cnt >= int(getattr(V7, \"MIN_MA_VALID\", 7))" in _src("scripts/pick_v7.py")
-        and "_ma_cnt >= int(getattr(V7, \"MIN_MA_VALID\", 7))" in _src("scripts/exit_v7.py"))
+        "_ma_cnt >= int(getattr(V7, \"MIN_MA_VALID\", 7))" in _src("online/p01/pick_v7.py")
+        and "_ma_cnt >= int(getattr(V7, \"MIN_MA_VALID\", 7))" in _src("online/p01/exit_v7.py"))
     #   F8：no_ledger（有持仓文件但无流水）不该天天退 6，6 只留给真不一致/对账失败。
     chk("★v7一致 F8 退码 6 只给 mismatch/failed（no_ledger 走 0 + 推送横幅）",
         '_recon_bad = (recon_res or {}).get("status") in ("mismatch", "failed")'
-        in _src("scripts/quant_v7.py"))
+        in _src("online/p01/quant_v7.py"))
     #   F6：check_sell_v7 不是孤儿 —— sector_hourly 每 30 分钟调它。删/归档前必须先解除这条依赖。
     chk("★v7一致 F6 check_sell_v7 的调用方是 sector_hourly（删/归档前须先解除）",
         '"check_sell_v7.py"' in _src("scripts/sector_hourly.py"))
@@ -6831,9 +6852,9 @@ def _v7_audit_fix_checks() -> None:
         p = ROOT / rel
         return p.read_text(encoding="utf-8") if p.exists() else ""
 
-    pick = _src("scripts/pick_v7.py")
-    sell = _src("scripts/check_sell_v7.py")
-    rec = _src("scripts/v7_reconcile.py")
+    pick = _src("online/p01/pick_v7.py")
+    sell = _src("online/p01/check_sell_v7.py")
+    rec = _src("online/p01/v7_reconcile.py")
     bt = _src("research/rebuild/topdown_v9.py")
 
     # A1：涨停池「缺当日记录」必须能与「有记录但 0 家」区分
@@ -6915,15 +6936,15 @@ def _v7_audit_fix_checks() -> None:
         ">= 200" in bt and "_pct_thr" in bt)
     chk("★v7实验 S5 浮盈抑制只关常规卖点（止损随后恢复）",
         "_hold_profit" in bt and "if _sl_hit:" in bt)
-    exit_src = _src("scripts/exit_v7.py")
+    exit_src = _src("online/p01/exit_v7.py")
     chk("★v7实验 S6 exit_v7 输出可成交性提示（不改 action）",
         "_fill_hint(" in exit_src and '"fill_hint"' in exit_src)
 
     # ---- 2026-12-07 审查（B1~B3）：规则回退与研究开关的接线陷阱 ----
     eng = _src("engine/v7_exit.py")
-    pick_src = _src("scripts/pick_v7.py")
-    exit_src = _src("scripts/exit_v7.py")
-    sell_src = _src("scripts/check_sell_v7.py")
+    pick_src = _src("online/p01/pick_v7.py")
+    exit_src = _src("online/p01/exit_v7.py")
+    sell_src = _src("online/p01/check_sell_v7.py")
     chk("★v7审查 B1 个股均线回退到 7 时不得同时关掉唯一均线卖点（实盘）",
         "STOCK_EXIT_MA" in eng and 'disabled.discard("stock_break")' in eng,
         "period==7 且 config 禁用 stock_break ⇒ 个股没有任何均线卖点")
@@ -6945,12 +6966,19 @@ def _v7_audit_fix_checks() -> None:
         "只跑最近一个月做验证时会 IndexError")
 
     # ---- 2026-12-07 落地 train_net（训练期冠军）----
-    chk("★v7落地 P01 档案名与情绪下限 40",
+    chk("★v7落地 P01 基础档案名与情绪下限 40",
         _V.RULE_PROFILE == "p01_net" and int(_V.SENT_BUY_MIN) == 40,
         f"profile={_V.RULE_PROFILE} sent_min={_V.SENT_BUY_MIN}")
-    chk("★v7落地 飞书口径从 config 取情绪值（不得再写死 35）",
-        "SENT_BUY_MIN=35" not in _src("engine/v7_feishu_rows.py")
-        and "V.SENT_BUY_MIN" in _src("engine/v7_feishu_rows.py"))
+    from scripts.feishu_v7_record import strategy_rows
+    _p01_live = _V.online_snapshot()
+    _sheet_spec = str(strategy_rows())
+    chk("★v7落地 飞书说明展示已验收的角色档案、市场情绪门及高开放弃线",
+        _p01_live["profile"] == "p01_peer_12_4_19"
+        and _p01_live["sha256"] == "5fd30d26240fba23"
+        and all(key in _sheet_spec for key in (
+            _p01_live["profile"], _p01_live["sha256"], f"当日情绪分 ≥ {_V.SENT_BUY_MIN}",
+            f"上浮 {_p01_live['abort_open_gap']:g}%"))
+        and "V.SENT_BUY_MIN" in _src("engine/v7_layers.py"))
     _base = ROOT / "reports/v7_frontier/exhaustive_direct/train_net.json"
     if _base.exists():
         _bj = json.loads(_base.read_text(encoding="utf-8"))
@@ -6994,7 +7022,7 @@ def _kill_switch_checks() -> None:
     chk("★kill-switch·NAV 不指向回测 v7_nav.json", K.NAV.name != "v7_nav.json", K.NAV.name)
 
     # ④ 接线：推送顶格 + 停机进 entry_plan（否则「停机」只存在于注释里）
-    _src = (ROOT / "scripts/quant_v7.py").read_text(encoding="utf-8")
+    _src = (ROOT / "online/p01/quant_v7.py").read_text(encoding="utf-8")
     chk("★kill-switch·build_push 接收 kill 并置顶渲染",
         "kill: dict | None = None" in _src and "_render_kill(kill[\"alerts\"]" in _src)
     chk("★kill-switch·entry_plan 有 kill_switch 分支（优先级最高）",

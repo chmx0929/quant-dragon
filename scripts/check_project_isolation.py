@@ -1,4 +1,4 @@
-"""核对四个飞书项目及两个本地研究方向的隔离、参数指纹和调度入口。--offline 跳过飞书只读验证。"""
+"""核对线上 P01 与策略研究的隔离、四张飞书工作簿、参数和调度。--offline 不访问飞书。"""
 
 import argparse
 import json
@@ -7,8 +7,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from config.v7 import SCHEDULE, params_snapshot
-from scripts import feishu_projects
+from config.v7 import SCHEDULE, params_snapshot, online_snapshot  # noqa: E402
+from research.registry import DIRECTIONS, ongoing  # noqa: E402
+from scripts import COMMAND_PACKAGES, feishu_projects  # noqa: E402
 
 EXP = {
     "p01": {
@@ -41,10 +42,24 @@ def audit(*, offline):
     digest = params_snapshot()["sha256"]
     if digest != "0c8b2d25e984d2e2":
         errors.append("P01 参数 hash 变化 " + digest)
+    active = online_snapshot()
+    if active["profile"] != "p01_peer_12_4_19" or active["sha256"] != "5fd30d26240fba23":
+        errors.append("角色单仓部署版本与验收不一致")
     for task in SCHEDULE:
         if not (ROOT / task["cmd"].split()[0]).is_file():
             errors.append("缺失调度入口 " + task["cmd"])
-    local = ("subjective", "discovery")
+    production = [task["cmd"] for task in SCHEDULE if not task.get("paper_only")]
+    if sorted(production) != ["scripts/quant_v7.py push --harness", "scripts/quant_v7.py run --harness"]:
+        errors.append("线上任务应仅包括 P01 运行和推送")
+    if any(
+        task.get("paper_only") and task["cmd"].startswith("scripts/quant_v7.py")
+        for task in SCHEDULE
+    ):
+        errors.append("研究追踪任务不可执行 P01")
+    for direction in DIRECTIONS:
+        if not (ROOT / direction.guide).is_file():
+            errors.append("缺失研究说明 " + direction.guide)
+    local = ("concept_roles", "subjective", "discovery")
     for name in local:
         package = ROOT / "research" / name
         if not all((package / file).is_file() for file in ("__main__.py", "README.md")):
@@ -52,8 +67,16 @@ def audit(*, offline):
         if any(name in task["cmd"] for task in SCHEDULE):
             errors.append("本地研究不应进入调度 " + name)
         for path in package.rglob("*.py"):
-            for marker in ("data/live/", "feishu_", "quant_v7", "v7_positions", "v7_fills"):
-                if marker in path.read_text(encoding="utf-8"):
+            source = path.read_text(encoding="utf-8")
+            for marker in (
+                "data/live/",
+                "feishu_",
+                "quant_v7",
+                "online.p01",
+                "v7_positions",
+                "v7_fills",
+            ):
+                if marker in source:
                     errors.append(f"{name}/{path.name} 引用生产资源 {marker}")
     others = [
         ROOT / "scripts" / name
@@ -68,16 +91,34 @@ def audit(*, offline):
         )
     ]
     others.extend((ROOT / "research/theme_intraday/scripts").glob("*.py"))
+    others.extend((ROOT / "research/concept_roles/intraday").glob("*.py"))
     others.extend((ROOT / "research/huimaqiang").glob("*.py"))
-    p01 = [
-        ROOT / "scripts" / name for name in ("pick_v7.py", "exit_v7.py", "quant_v7.py")
-    ]
+    others.extend((ROOT / "research/blogger").glob("*.py"))
+    p01 = sorted((ROOT / "online/p01").glob("*.py"))
+    for stem, package in COMMAND_PACKAGES.items():
+        command = ROOT / "scripts" / (stem + ".py")
+        impl = ROOT.joinpath(*package.split("."), command.name)
+        if not impl.is_file() or not command.is_file():
+            errors.append("命令或实现缺失 " + stem)
+        elif f"from {package} import {stem} as _impl" not in command.read_text("utf-8"):
+            errors.append("兼容入口未指向对应实现 " + stem)
     for files, forbidden in (
         (
             others,
             ("pick_v7.py", "v7_positions.json", "reports/pick_v7", "topdown_v9.py"),
         ),
-        (p01, ("theme_intraday", "weibo_intraday", "huimaqiang", "blogger_ledger")),
+        (
+            p01,
+            (
+                "theme_intraday",
+                "weibo_intraday",
+                "huimaqiang",
+                "blogger_ledger",
+                "research.concept_roles",
+                "research.discovery",
+                "research.subjective",
+            ),
+        ),
     ):
         for path in files:
             source = path.read_text(encoding="utf-8")
@@ -99,8 +140,13 @@ def audit(*, offline):
             if tabs != expected["tabs"]:
                 errors.append(f"{key} 页签差异 {sorted(tabs ^ expected['tabs'])}")
     return dict(
-        p01_hash=digest,
-        projects=projects, local_research=local,
+        p01_hash=active["sha256"],
+        p01_profile=active["profile"],
+        baseline_hash=digest,
+        projects=projects,
+        local_research=local,
+        production_commands=production,
+        research_candidates=[item.key for item in ongoing()],
         online=not offline,
         errors=errors,
         ok=not errors,

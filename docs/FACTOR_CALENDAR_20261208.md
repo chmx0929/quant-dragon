@@ -10,7 +10,7 @@
 - 节前：按相邻交易日间隔 >3 个自然日识别长假，取节前最后 1/2/3/5 个交易日的收益；
 - P01：156 笔平仓，按买入日/卖出日/信号日星期分组，看单笔扣费净收益；
 - 日历过滤：笔级近似（跳过某类买入日），不是完整路径回测；
-- 数据与脚本：`research/attr_calendar.py`，产物 `reports/calendar_effects.json`。
+- 数据与脚本：`research/p01/attr_calendar.py`，产物 `reports/calendar_effects.json`。
 
 ## 2. 指数层面
 

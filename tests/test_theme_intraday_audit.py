@@ -184,6 +184,33 @@ def test_bounds_merge_only_fills_gaps_and_respects_end_of_halt_coverage(tmp_path
     assert bounds.get("X", days[2]) is None
 
 
+def test_offline_auxiliary_official_bounds_crosscheck(tmp_path, monkeypatch):
+    import json
+    import pytest
+    from datahub.pickle_io import write_pickle
+    from research.theme_intraday.scripts import backtest_minute_v7 as replay
+
+    shared = tmp_path / "limit/price_bounds"
+    shared.mkdir(parents=True)
+    aux = tmp_path / "subjective_inputs/limits"
+    aux.mkdir(parents=True)
+    monkeypatch.setattr(replay, "DATA", tmp_path)
+    monkeypatch.setattr(replay, "EXTRA", tmp_path / "empty")
+    days = ["20261207", "20261208", "20261209"]
+    write_pickle(shared / "suspensions_20261207_20261209.pkl", {})
+    write_pickle(shared / "X_20261207_20261207.pkl", {days[0]: (11, 9)})
+    quotes = {days[0]: [11, 9], days[1]: [22, 18], days[2]: [99999.999, 0.01]}
+    (aux / "X.json").write_text(json.dumps(quotes))
+    reader = replay.Bounds(days)
+    assert reader.get("X", days[1]) == (22, 18)
+    assert reader.get("X", days[2]) is None
+    assert reader.aux_checks == 1 and reader.auxiliary == {"X"}
+    quotes[days[0]] = [12, 9]
+    (aux / "X.json").write_text(json.dumps(quotes))
+    with pytest.raises(ValueError, match="冲突"):
+        replay.Bounds(days).get("X", days[0])
+
+
 def test_supplement_rejects_mislabeled_official_limits():
     import pandas as pd
     from research.theme_intraday.scripts.backtest_minute_v7 import official_limits

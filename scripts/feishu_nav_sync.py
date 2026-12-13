@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""把「实盘已实现 + 回测基准净值」写到飞书「持仓监控」页签末尾（每日闭环）。
+"""切换前归档工具。原 CLI 已停写。以下为旧版实现说明。
+
+把「实盘已实现 + 回测基准净值」写到飞书「持仓监控」页签末尾（每日闭环）。
 
 口径分离，绝不混算：
   · 实盘已实现：来自 data/live/v7_fills.jsonl（真实成交，逐笔累乘）；
@@ -77,6 +79,11 @@ def nav_rows_from_local(root=ROOT):
 
 
 def main() -> int:
+    print("旧版独立写表已停用。由 P01 角色任务统一写入，核验用 python -m online.p01.roles_sheet verify。")
+    return 2
+
+
+def _legacy_main() -> int:
     import time
     from scripts import feishu_merged as fm
 

@@ -21,7 +21,7 @@
 
 **方法**：不改策略，只在既有 harness 上把风险阈值参数化，直跑官方内核。
 30 格 = hold ∈ {2,3,4,5,6} × trail ∈ {0,3,4,5,6,7}（trail=0 为关闭）。
-脚本 `research/attr_hold_trail_grid.py`，产物 `reports/v7_hold_trail/h{h}_t{t}.json`
+脚本 `research/p01/attr_hold_trail_grid.py`，产物 `reports/v7_hold_trail/h{h}_t{t}.json`
 + `summary.json`。单格约 108 秒（4 分片并行时约 3 分钟/格）。
 
 **先验证 harness 改动无副作用**：`(3,5)` 与 `reports/v7_base_latest.json`
@@ -120,7 +120,7 @@ selftest 新增断言 `K.NAV.name != "v7_nav.json"` 锁死这条。
 
 **实验**：直接用 `V7.as_command()`（doctor 打印的那条）补上内核原生的
 `--max-hold 3 --trail-give 5`，跑同一窗口（`end=20261204`）。
-脚本 `research/attr_doctor_parity.py`，产物 `reports/_parity_doctor.json` / `reports/doctor_parity.json`。
+脚本 `research/p01/attr_doctor_parity.py`，产物 `reports/_parity_doctor.json` / `reports/doctor_parity.json`。
 
 | | 笔数 | 毛累计 | 净累计 | 已实现回撤 | 胜率 |
 |---|---:|---:|---:|---:|---:|
@@ -186,7 +186,7 @@ selftest 新增断言 `K.NAV.name != "v7_nav.json"` 锁死这条。
 | `pytest` | **234 / 234 通过**（收集 234 项，`100%` 全绿）<br>⚠ 退出码为 1，**不是测试失败**：atexit 清理 `%TEMP%\pytest-of-*` 时触发本机 shim 的批量删除守卫（`SAFE_DELETE_BULK_CONFIRM_REQUIRED`，93 条目 > 阈值 50）。属环境限制，与代码无关。 |
 
 改动清单：
-- 新增 `engine/v7_kill_switch.py`、`research/attr_hold_trail_grid.py`、`research/attr_doctor_parity.py`
+- 新增 `engine/v7_kill_switch.py`、`research/p01/attr_hold_trail_grid.py`、`research/p01/attr_doctor_parity.py`
 - 改 `config/v7.py`（kill-switch 阈值；`as_command` 引号改双引号——单引号在 cmd.exe 下会被拆成两个参数）
 - 改 `scripts/quant_v7.py`（kill 接线：`build_push` / `entry_plan` / `cmd_run` / `cmd_push`）
 - 改 `research/rebuild/exit_risk_factorial.py`（`risk_flags` 支持自定义阈值，0 关闭不再依赖切片位置）

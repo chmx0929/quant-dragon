@@ -1,14 +1,16 @@
-# 盘中主题交易框架
+# 概念角色 · 盘中证据与周更展示库
 
-从“来去由心”视频中提炼盘前预案、盘中确认、低吸与卖点假设。**独立研究，未进入纸面账户，不接入 P01。**
+[策略研究 / 概念角色](../concept_roles/README.md)统一管理日线与盘中检验。盘中独立买点因真实成员样本不足退出候选。本目录保留原周更脚本、输入、结果和历史表。新 P01 两任务与飞书回读通过后移除原周更调度。角色单仓每天按价格联动重建，不依赖这张展示表，详见[交接](../../docs/P01_ROLES_RELEASE.md)。回放代码见[分钟回放](../concept_roles/intraday/backtest_minute_v7.py)、[增量验证](../concept_roles/intraday/optimize_touch_vwap.py)和[历史事件对照](../concept_roles/intraday/core_pool_methods.py)。
+
+从“来去由心”视频中提炼盘前预案、盘中确认、低吸与卖点假设。**仅作研究证据，未进入交易账户。**
 
 ## 当前结论
 
-[分钟回放 V7 修正版](BACKTEST_V7.md)统一了原价和跨日复权口径，按回撤确认日启用角色，按信号下一分钟成交。已观测成员只有 18 个可用信号日。历史相关性代理中，回踩后等待确认的 46 笔净胜率为 50.00%，笔均 +0.615%，去掉最佳 3 笔后均值转负，尚未证实有稳定优势。
+[分钟回放 V7 多角色](BACKTEST_V7.md)按回撤确认日启用角色，同股可同时担任多个角色，按信号下一分钟成交。已观测成员只有 18 个可用交易日。再确认 266 笔来自 10 个入场日，净胜率 42.48%，笔均 −0.204%。价格相关性代理 1,194 笔，净胜率 35.26%，笔均 −0.499%。两者都未建立优势。原单角色代理的 46 笔只供追溯。
 
-[首次回踩加分时均价下限](OPTIMIZATION_VWAP.md)以 V7 原回踩为基准，独立复核 560 条事件。代理组净胜率由 35.66% 提高到 42.34%，笔均净收益由 −0.476% 提高到 +0.142%，去最佳 3 笔后仍为 −0.076%。按预注册否决，已观测成员组也未改善。
+[首次回踩加分时均价下限](OPTIMIZATION_VWAP.md)以历史单角色 V7 原回踩为基准，独立复核 560 条事件。代理组净胜率由 35.66% 提高到 42.34%，笔均净收益由 −0.476% 提高到 +0.142%，去最佳 3 笔后仍为 −0.076%。按预注册否决，已观测成员组也未改善。
 
-[核心票历史库](CORE_HISTORY.md)区分统计峰值与确认日。静态名单只供展示及事件比较，不能回填真实历史成员。证券主题已按行业指数代码补齐。 飞书核心票库同时落盘到 [core_stock_library.csv](core_stock_library.csv)、[core_stock_library.meta.json](core_stock_library.meta.json)，发布后读回逐行校验。
+[核心票历史库](CORE_HISTORY.md)区分统计峰值与确认日。静态名单只供展示及事件比较。周五 20:45 在当日收盘和完整行情通过核验后才允许发布，读回逐行校验后归档。上次本地发布见 [CSV](core_stock_library.csv) 和 [元数据](core_stock_library.meta.json)。新多角色库截至 12-11 的[本地预览](../../artifacts/role_lab_20261213/verified/display/preview.csv)未发布。[独立选股](../concept_roles/rotation/README.md)与 [P01 联动](../p01/roles/README.md)另行逐日建库。
 
 ## 离线复现
 
@@ -22,7 +24,7 @@ E:/anaconda3/python.exe scripts/feishu_theme_core_sync.py --dry-run
 E:/anaconda3/python.exe -m pytest tests/test_theme_intraday_audit.py
 ```
 
-第一条默认改写本目录 `backtest_v7_corrected.json`，可用 `--out` 另存。第二条改写 `artifacts/theme_intraday/core_history_full.json`，第三条更新本目录 `core_pool_corrected.json`。第四条省略 `--dry-run` 会发布「盘中主题」项目的核心票库，展示用名单没有进入 V7 分钟选股。
+第一条默认写本目录 `backtest_v7_multirole.json`，用 `--out` 另存。第二条在通过盘后检查后改写 `artifacts/theme_intraday/core_history_full.json`。第三条默认生成 `core_pool_multirole.json`，支持 `--input` 和 `--out`。第四条仅读取默认历史库预览，旧库会标识为 `legacy-single`。省略 `--dry-run` 将尝试正式发布，不能用于离线自检。
 
 日线、复权因子、证券主表、涨停列表、停牌区间、每日价格边界、分钟线和同花顺数据依赖本地缓存。缺少个股边界或分钟线会在回放中计数。表格脚本带 `--dry-run` 时不连接飞书。
 
@@ -32,7 +34,7 @@ E:/anaconda3/python.exe -m pytest tests/test_theme_intraday_audit.py
 
 - [框架原文](FRAMEWORK_V1.md)和 `theme_config.json` 留存视频中的角色示例。人工示例可能含非主板和转写错误，不作为回放股票池。
 - [V1](BACKTEST_V1.md)、[V2](BACKTEST_V2.md)、[V3](BACKTEST_V3.md)、[V4](BACKTEST_V4.md)、[V6](BACKTEST_V6.md) 和 `backtest_v1.json` 至 `backtest_v7.json` 是旧版审计证据。回测存在复权或时点问题，已移除过时的 V1 至 V6 执行入口。
-- `core_history.json`、`core_history_full.json`、`core_persistence.json`、`core_pool_methods.json` 为原版历史快照，当前脚本不再读取。现行结果文件为 `backtest_v7_corrected.json` 和 `core_pool_corrected.json`。
+- `core_history.json`、`core_history_full.json`、`core_persistence.json`、`core_pool_methods.json` 为原版历史快照，当前脚本不再读取。 单角色复核 `backtest_v7_corrected.json` 和 `core_pool_corrected.json` 也按历史结果保留。多角色本机归档为 [minute.json](../../artifacts/role_lab_20261213/verified/display/minute.json) 和 [core_events.json](../../artifacts/role_lab_20261213/verified/display/core_events.json)。
 
 ## 视频样本（采集时快照）
 

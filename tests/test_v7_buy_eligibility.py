@@ -30,8 +30,8 @@ def test_high_open_threshold_uses_actual_price_before_ceiling(tmp_path):
 def test_auction_checks_actual_tick_at_and_below_cutoff(tmp_path, monkeypatch):
     class Time:
         @staticmethod
-        def now():
-            return datetime(2026, 12, 7, 9, 25)
+        def now(tz=None):
+            return datetime(2026, 12, 7, 9, 25, tzinfo=tz)
 
     class Provider:
         def trade_cal(self, **kwargs):

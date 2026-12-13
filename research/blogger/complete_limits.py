@@ -5,7 +5,7 @@ from math import isfinite
 
 from config.v7 import research_allowed
 from research.blogger.entry_timing import END, OUT, START
-from scripts.blogger_common import full_code
+from research.blogger.blogger_common import full_code
 
 
 def missing(rows):

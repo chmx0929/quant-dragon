@@ -1,5 +1,7 @@
 # 深度时序模型 + LLM 规则 v2（selection_lab/llm_deep_v2）
 
+> 已结项的历史试验。文中的生产与计划仅指当时，旧源码名称只供查证。[退役范围与版本](../../LESSONS.md)。
+
 **任务**：每日最多 Top1、最长持有 3 个交易日、最多 1 仓、不设止损；
 walk-forward 三折（2024→2025H1、2024-2025H1→2025H2、2024-2025→2026），
 评价 = 相对上证胜率（trade 收益 > 同一持有期上证开盘收益）+ n + 累计 + MDD。
@@ -103,28 +105,3 @@ llm_rules_v2.py：**只读复用** v1 的 9 条日级闸门 + 8 条个股/题材
    极稀疏信号上信噪比不足（已实测），这是本方向最核心的失败点。
 5. **统计功效**：即便真实胜率 55%，n=129 的标准误也约 4.4pp；61.3% 与 55% 的差异需要 n 约 300+
    才能稳健识别。在「每日 Top1、1 仓、仅 461 个测试交易日」的约束下，本指标对模型进步的识别力有限。
-
-## 5. 文件与复现
-
-| 文件 | 作用 |
-|---|---|
-| build_rows_hist.py → rows_hist.pkl | 用生产 build_plans 重建 2022-2026 候选行（pt1 + pt3 超集） |
-| data_v2.py → cand_v2.pkl | 候选映射到 panel 索引；训练池 23,559 行 / 测试 7,443 行 |
-| model_v2.py → deep_preds_recent.pkl | 深度排序模型（rank-MSE+BCE+listwise 辅助、5 seed 集成、滚动重训/近端加权）→ 三折 OOS 分数 |
-| llm_rules_v2.py | LLM 生成规则 v2（复用 v1 + 5 日闸门 + 5 过滤，含推理依据） |
-| daygate_v2.py → daygate_preds.pkl | walk-forward 学习型日级闸门 |
-| run_v2.py → results_v2.json / proxy_v2.json | 三折 walk-forward 评测（先代理筛选，再真实 short_horizon.simulate） |
-| deep_preds_v2.pkl | mw（近端加权）变体的 2025 两折预测（2026 折训练被中断，未纳入结论） |
-
-复现：
-
-    E:/anaconda3/python.exe research/selection_lab/llm_deep_v2/build_rows_hist.py
-    E:/anaconda3/python.exe research/selection_lab/llm_deep_v2/data_v2.py
-    E:/anaconda3/python.exe research/selection_lab/llm_deep_v2/model_v2.py --fold all --variant recent --seeds 5 --pre-epochs 8 --ft-epochs 10 --out research/selection_lab/llm_deep_v2/deep_preds_recent.pkl
-    E:/anaconda3/python.exe research/selection_lab/llm_deep_v2/daygate_v2.py
-    E:/anaconda3/python.exe research/selection_lab/llm_deep_v2/run_v2.py
-
-> 评测口径与生产一致：quant.backtest.short_horizon.simulate（含真实费率、涨停不可买、1 仓）、
-> 相对上证胜率用「成交价/离场价」与同持有期上证开盘收益比较（llm_deep/eval_lib.py）。
-> 只读复用 research/selection_lab/llm_deep/、scripts/、生产配置；**未修改任何生产文件、
-> models、engine、scripts，未推送任何配置**。

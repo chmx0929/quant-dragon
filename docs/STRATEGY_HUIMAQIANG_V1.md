@@ -1,5 +1,7 @@
 # H01 尾盘回马枪研究记录
 
+> [策略研究 / 尾盘回马枪](../research/huimaqiang/README.md)已停止选参。保留纸面记录和原有外部接口。命令中的 `live` 表示实时扫描，不向券商下单。
+
 [温和缩量试验](../research/huimaqiang/VOLUME_BAND_20261212.md)未通过预登记条件，继续使用原纸面规则。
 
 更新于 2026-12-12，策略标识为 `H01-HUIMAQIANG-v1`。**单仓模拟 13 笔，胜率 23.08%，扣费累计 −37.85%。** 保留纸面观察，不自动下单，不进入 P01 的候选、持仓或收益。
@@ -15,7 +17,7 @@
 
 ## 2. 统一信号
 
-参数位于 [config/huimaqiang.py](../config/huimaqiang.py)。[扫描器](../scripts/huimaqiang_scan.py) 的实时和历史回放共用同一套首板和回调函数。
+参数位于 [config/huimaqiang.py](../config/huimaqiang.py)。[扫描器](../research/huimaqiang/huimaqiang_scan.py) 的实时和历史回放共用同一套首板和回调函数。
 
 **首板日 D**
 

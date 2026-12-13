@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 from config import fees, huimaqiang as H  # noqa: E402
 from engine.v7_execution import trade_price  # noqa: E402
 from engine.v7_universe import stock_name  # noqa: E402
-from scripts.huimaqiang_scan import (  # noqa: E402
+from research.huimaqiang.huimaqiang_scan import (  # noqa: E402
     Data,
     clock_ticks,
     positive,

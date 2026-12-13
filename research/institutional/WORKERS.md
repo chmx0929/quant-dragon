@@ -13,9 +13,9 @@
 
 | Worker | 环节 | 交付文件 | 状态 |
 |---|---|---|---|
-| `universe-worker` | Universe | `scripts/workers/universe_quality.py` + `artifacts/workers/universe_quality.json` | ✅ 完成 |
+| `universe-worker` | Universe | `research/institutional/workers/universe_quality.py` + `artifacts/workers/universe_quality.json` | ✅ 完成 |
 | `alpha-worker` | Alpha / 数据 | `artifacts/workers/alpha_probe.json` | ✅ 完成（md 未生成） |
-| `portfolio-worker` | Portfolio | `scripts/workers/portfolio_opt.py` + 自测输出 | ✅ 完成 |
+| `portfolio-worker` | Portfolio | `research/institutional/workers/portfolio_opt.py` + 自测输出 | ✅ 完成 |
 
 ### 首批结果（2026-11-08）
 
@@ -53,7 +53,7 @@
 预测分歧度、目标价空间、评级迁移、首次覆盖），时点用 `report_date`、T+1 开盘建仓。
 
 **Portfolio 优化器原型（最终版：主场景通过）**
-- `scripts/workers/portfolio_opt.py`，880 行；接口
+- `research/institutional/workers/portfolio_opt.py`，880 行；接口
   `optimize_portfolio(alpha, cov, industry, w0=None, cfg=PortfolioConfig())`；
 - **场景 1（20 只/5 行业/随机 w0）SLSQP status=0 正常收敛**，约束独立复核全 PASS：
   单票最大 0.1807、行业 ≤0.30、L1 换手 **0.5000 顶格**；
@@ -67,7 +67,7 @@
 
 ### 职责边界（写死，避免冲突）
 
-- 每个 worker **只创建自己的文件**，不改 `scripts/institutional_model.py`、`docs/FACTOR_LIBRARY.md`；
+- 每个 worker **只创建自己的文件**，不改 原研究主文件（现存于 `research/institutional/institutional_model.py`）；
 - 不跑全量回测（>2 分钟）；
 - 不静默吞异常；
 - 完成后回传「做了什么、验证结果、已知限制」，由主 Agent 汇总并决定是否接入主流程。
@@ -85,7 +85,7 @@
 ## 四、运行方式
 
 - **并行启动**：主 Agent 用 `Agent` 工具同时 spawn 多个 worker（各自 `name` 唯一、`run_in_background: true`）；
-- **单独复跑**：`E:/anaconda3/python.exe scripts/workers/<name>.py`；
+- **单独复跑**：`E:/anaconda3/python.exe research/institutional/workers/<name>.py`；
 - **结果汇总**：`artifacts/workers/*.json`，主 Agent 读后决定是否进主流程；
 - **不自动上线**：worker 产出必须经过一次主流程回测对比，才可能替换线上。
 

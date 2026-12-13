@@ -1,5 +1,7 @@
 # LLM + 深度时序选股：2026 分布漂移专项（selection_lab/llm_deep_regime）
 
+> 已结项的历史试验。文中的生产与计划仅指当时，旧源码名称只供查证。[退役范围与版本](../../LESSONS.md)。
+
 **任务**：每日最多买 Top1、最长持有 3 个交易日、最多 1 仓、不设止损；
 评价 = **相对上证胜率**（trade 收益 > 同一持有期上证开盘收益）+ 累计收益 / MDD / 笔数。
 **判胜条件**：`n >= 80` 且相对上证胜率 **> 61.3%**（LGBM 单种子基线）。
@@ -61,19 +63,6 @@ k>=2 且 n>=80 的最好集成只有 **57.5%**（n=80，CI [46.2, 68.8]），5-s
 | `preds_roll12_s8..s11.pkl` | v3_roll12 的 seed 8~11 深度 OOS 预测（seed 7 在 `regime_preds.pkl`） |
 | `diag_drift.json`、`diag_selection.json`、`diag_stability.json`、`baseline_strict.json` | 诊断与基线证据 |
 | `preds_s8..s11.pkl` + `regime_preds.pkl` | 5 个 seed 的深度 OOS 预测（v3_regbal，三折） |
-
-复现：
-
-    E:/anaconda3/python.exe research/selection_lab/llm_deep_regime/diag_drift.py
-    E:/anaconda3/python.exe research/selection_lab/llm_deep_regime/diag_selection.py
-    E:/anaconda3/python.exe research/selection_lab/llm_deep_regime/baseline_strict.py
-    E:/anaconda3/python.exe research/selection_lab/llm_deep_regime/drift_model.py --variants v3_regbal --folds all --seeds 7
-    # 其余种子（可并行）：
-    E:/anaconda3/python.exe research/selection_lab/llm_deep_regime/drift_model.py --variants v3_regbal --seeds 8 --out .../preds_s8.pkl
-    E:/anaconda3/python.exe research/selection_lab/llm_deep_regime/ensemble_eval.py
-    E:/anaconda3/python.exe research/selection_lab/llm_deep_regime/cmp_lgbm_fair.py
-    E:/anaconda3/python.exe research/selection_lab/llm_deep_regime/run_regime.py --top-variants 1
-    E:/anaconda3/python.exe research/selection_lab/llm_deep_regime/diag_stability.py
 
 ---
 
@@ -251,7 +240,7 @@ p50 从 +0.003 掉到 **-0.050**），固定阈值（>0）覆盖率会漂移。
 
 ---
 
-## 10. 验证 newdata 候选：v3_roll12 + 60 分钟线规则
+## 9. 验证 newdata 候选：v3_roll12 + 60 分钟线规则
 
 **被验证的候选**（来自另一研究目录 `research/selection_lab/newdata/intraday_grid.json`）：
 `v3_roll12 | gate_baseline | f_no_chase5 | rc1 | vl>vf&day>0`，单 seed 7，n=80，62.5%。
@@ -261,7 +250,7 @@ p50 从 +0.003 掉到 **-0.050**），固定阈值（>0）覆盖率会漂移。
 **复现结果：完全一致**（`verify_roll12.py`，`reproduce_ok=true`）：
 n=80，62.5%，累计 +56.79%，MDD -13.67%，2025H1/2025H2/2026 = 42.1 / 65.2 / 71.1。
 
-### 10.1 每 seed（同折同配置，v3_roll12 重新训练 seed 8/9/10/11）
+### 9.1 每 seed（同折同配置，v3_roll12 重新训练 seed 8/9/10/11）
 
 | seed | n | 胜率 | 2025H1 | 2025H2 | 2026 | 累计 | MDD |
 |---|---|---|---|---|---|---|---|
@@ -275,7 +264,7 @@ n=80，62.5%，累计 +56.79%，MDD -13.67%，2025H1/2025H2/2026 = 42.1 / 65.2 /
 **seed 方差**：51.4 ~ 62.5（极差 **11.1pp**）。62.5% 是 5 个 seed 里的最大值，比均值高 6.6pp。
 （这是本线工作中**最高的 seed 均值**：先前 v3_regbal 候选是 50.2±5.1，5-seed LGBM 是 50.9±3.6。）
 
-### 10.2 5-seed 集成（同折逐日分数平均）
+### 9.2 5-seed 集成（同折逐日分数平均）
 
 | 集成 | n | 胜率 | 2025H1 | 2025H2 | 2026 | 累计 | MDD |
 |---|---|---|---|---|---|---|---|
@@ -289,7 +278,7 @@ n=80，62.5%，累计 +56.79%，MDD -13.67%，2025H1/2025H2/2026 = 42.1 / 65.2 /
 → **k>=2 且 n>=80 的最好集成 = 57.5%（n=80，CI [46.2, 68.8]，vs 61.3% 的单侧 p=0.79）**；
 5-seed 集成 47.4%（分数平均）/ 51.2%（rank 平均）。**均未超过 61.3%。**
 
-### 10.3 2025H1 是否仍差——是，而且是这条候选的系统性短板
+### 9.3 2025H1 是否仍差——是，而且是这条候选的系统性短板
 
 - 每 seed 的 2025H1：42.1 / 35.3 / 30.8 / 40.0 / 50.0（均值 **39.6%**），
   且**5 个 seed 的 2025H1 累计收益全为负**（-11.8 / -15.2 / -8.1 / -4.2 / -1.6%）。
@@ -298,7 +287,7 @@ n=80，62.5%，累计 +56.79%，MDD -13.67%，2025H1/2025H2/2026 = 42.1 / 65.2 /
 - 与之相对，这条候选的 **2026 折在 5 个 seed 上全部 >55%**（55.6~71.1，均值 62.6）——
   与先前 v3_regbal 候选（2026 均值约 52）相反。即它**换了一个坏折**，没有消除坏折。
 
-### 10.4 60 分钟线规则的增量（跨 seed 一致性检验）
+### 9.4 60 分钟线规则的增量（跨 seed 一致性检验）
 
 同分数（rc1）、同闸门过滤，只切换是否加 `vl>vf&day>0`：
 
@@ -314,7 +303,7 @@ n=80，62.5%，累计 +56.79%，MDD -13.67%，2025H1/2025H2/2026 = 42.1 / 65.2 /
 **5 个 seed 全部同号（正）**，是本研究里少见的、跨种子一致的增量来源。
 但它只有 +4.5pp，不足以把 50% 拉到 61.3%。
 
-### 10.5 判定：**不是稳定候选**
+### 9.5 判定：**不是稳定候选**
 
 判定标准（先定后算）：`n>=80` 且**集成**（k>=2）胜率 > 61.3%。结果：
 
@@ -324,7 +313,7 @@ n=80，62.5%，累计 +56.79%，MDD -13.67%，2025H1/2025H2/2026 = 42.1 / 65.2 /
 - **补充警告**：该配置本身是从 `newdata` 的 17482 组 OOS 网格里挑出来的，
   62.5% 还叠加了多重检验偏差；55.9% 的 seed 均值是更公平的估计。
 
-## 9. 限制与未完成
+## 10. 限制与未完成
 
 - 未跑完的深度变体：`v3_rec250`（近端加权）、`v3_listwise`（当日池 listwise top-1 损失）、
   `v3_nofinetune`（只预训练）。其中「近端加权无效」已被 LGBM 试验台结论覆盖；

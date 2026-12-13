@@ -21,19 +21,22 @@ OUT = SCRIPTS_DIR / "README.md"
 AUTOMATION_DIR = ROOT / ".workbuddy" / "memory" / "automations"
 
 #: 扫描引用时跳过的目录（相对 ROOT）
-SKIP_DIRS = {".git", ".archive", "data", "reports", "__pycache__",
+SKIP_DIRS = {".git", "archive", ".archive", "data", "reports", "__pycache__",
              "node_modules", ".venv", "venv",
              # ★ R7-1：本项目惯例是「临时脚本 / 日志一律写 artifacts/、logs/、tmp/」，
              #   而这些目录都在 `.gitignore` 里 ⇒ 不排除它们会让「往 artifacts/ 丢一个
              #   临时 .py」直接把 `--check` 判红、跨副本还不可复现（纪律 32：假红比没红更危险）。
              "artifacts", "logs", "tmp"}
 # live 只代表核心目录中存在代码引用，也可能来自研究或历史流程。
-LIVE_DIRS = ("engine", "quant", "config", "datahub")
+LIVE_DIRS = ("online", "engine", "quant", "config", "datahub")
 # doc 包括运行指南和专题说明。变更流水和历史工作日志不作为现行使用证据。
 DOC_FILES = (
+    ROOT / "online" / "README.md",
+    ROOT / "research" / "README.md",
+    ROOT / "research" / "p01" / "README.md",
+    ROOT / "research" / "concept_roles" / "README.md",
     ROOT / "AGENTS.md",
     ROOT / "README.md",
-    ROOT / "overview.md",
     ROOT / "docs" / "WEIBO_KOL_RADAR_V1.md",
     ROOT / "docs" / "STRATEGY_HUIMAQIANG_V1.md",
     ROOT / ".workbuddy" / "memory" / "MEMORY.md",
@@ -111,17 +114,19 @@ FORCE_TIER = {
         "（纪律 18；selftest 有对应断言）"),
 }
 
-# 以配置列出 8 项任务的实际命令。外部编排的独立步骤仍需人为维护。
+# 按配置列出 2 项角色任务。以下补充步骤由角色引擎调用，不单独调度。
 from config.v7 import SCHEDULE  # noqa: E402
+from scripts import COMMAND_PACKAGES  # noqa: E402
 
 DAILY_PIPELINE: dict[str, str] = {
-    "check_freshness.py": "数据新鲜度与缺失检查",
+    "refresh_market_daily.py": "收盘原价及前复权缓存更新",
+    "fetch_industry_etf.py": "逐日行业代理行情更新",
+    "fetch_sse_daily.py": "补齐上证指数逐日日线",
+    "check_pit_archive.py": "核对收盘时点的成分归档",
     "refresh_minutes_daily.py": "分钟覆盖核验与增量补充",
     "refresh_aux_daily.py": "辅助与研究数据增量刷新",
-    "pick_v7.py": "P01 主流程的选股入口",
-    "exit_v7.py": "P01 收盘卖点判定",
-    "v7_shadow_daily.py": "P01 主流程调用，推进两组影子账户",
-    "v7_shadow_account.py": "P01 虚拟账户前向对照工具",
+    "export_quantbox_rank.py": "刷新本地 QuantBox 行情排名",
+    "export_panel_v7.py": "本地 QuantBox 面板",
 }
 for task in SCHEDULE:
     name = Path(task["cmd"].split()[0]).name
@@ -188,12 +193,10 @@ def _iter_py_files() -> list[Path]:
       可能把只在临时实验中出现的脚本判成被引用。
     """
     out = []
-    for p in sorted(ROOT.rglob("*.py")):
-        rel = p.relative_to(ROOT)
-        if any(part in SKIP_DIRS for part in rel.parts):
-            continue
-        out.append(p)
-    return out
+    for folder, dirs, files in ROOT.walk():
+        dirs[:] = [name for name in dirs if name not in SKIP_DIRS]
+        out.extend(folder / name for name in files if name.endswith(".py"))
+    return sorted(out)
 
 
 def _iter_md_files() -> list[Path]:
@@ -270,8 +273,16 @@ def gather() -> list[dict]:
     rows: list[dict] = []
     for sp in scripts:
         stem = sp.stem
-        rec = {"stem": stem, "file": sp.name, "summary": _docstring_summary(sp),
-               "writes": _writes(sp), "auto": 0, "live": 0, "code": 0, "doc": 0,
+        # 按实际执行源码生成说明与落盘提示。兼容入口本身没有业务逻辑。
+        package = COMMAND_PACKAGES.get(stem)
+        target = ROOT.joinpath(*package.split("."), sp.name) if package else sp
+        description = _docstring_summary(target)
+        if package:
+            kind = "线上" if package.startswith("online.") else "研究"
+            source = target.relative_to(ROOT).as_posix()
+            description = f"[{kind}实现](../{source}) · {description}"
+        rec = {"stem": stem, "file": sp.name, "summary": description,
+               "writes": _writes(target), "auto": 0, "live": 0, "code": 0, "doc": 0,
                "live_by": [], "code_by": [], "doc_by": [], "auto_by": []}
 
         for p, toks in py_toks.items():
@@ -281,7 +292,7 @@ def gather() -> list[dict]:
             if not n:
                 continue
             rel = p.relative_to(ROOT).as_posix()
-            if p.parent.name in LIVE_DIRS or p.parent.parent.name in LIVE_DIRS:
+            if p.relative_to(ROOT).parts[0] in LIVE_DIRS:
                 rec["live"] += n
                 rec["live_by"].append(rel)
             rec["code"] += n
@@ -345,16 +356,16 @@ def render(rows: list[dict]) -> str:
 > 手改会在下次生成时被覆盖；要改分类规则请改生成器。
 > 校验一致性：`E:/anaconda3/python.exe scripts/gen_scripts_index.py --check`
 
-读项目先看 [AGENTS.md](../AGENTS.md) 和[预期任务](../docs/STATUS.md)。本表只记录脚本的引用线索，A 档也可能只命中过去的自动化记录。不能用分档判断外部任务是否在运行。
+项目分为[线上系统](../online/README.md)与[策略研究](../research/README.md)。P01 的兼容命令指向 `online/p01/` 的同一份实现。读项目先看 [AGENTS.md](../AGENTS.md) 和[预期任务](../docs/STATUS.md)。本表只记录脚本的引用线索，A 档也可能只命中过去的自动化记录。不能用分档判断外部任务是否在运行。
 
 ## 分类规则（基于证据，可解释）
 
-引用来源四类（扫描时排除 `data/`、`reports/`、`.git`、`.archive/`、`__pycache__`）：
+引用来源按下表区分。扫描排除 `data/`、`reports/`、`archive/`、`.archive/`、`artifacts/` 等目录。P01 兼容入口的说明和落盘线索取自正式实现，落盘列为空也不能推断只读。
 
 | 来源 | 含义 |
 |:--|:--|
 | `auto` | 出现在**自动化执行记录**（`.workbuddy/memory/automations/*/memory.md`），可能包含旧任务 |
-| `live` | 被 `engine/` / `quant/` / `config/` / `datahub/` 的代码引用，含研究和旧流程 |
+| `live` | 被根目录下 `online/`、`engine/`、`quant/`、`config/` 或 `datahub/` 引用，可能包括研究和旧流程 |
 | `code` | 被其他 `.py` 的**代码**引用（注释/docstring 不计，见下）⇒ 当库用 |
 | `doc` | 出现在生成器 `DOC_FILES` 列出的说明或研究文档中 |
 
@@ -369,7 +380,7 @@ def render(rows: list[dict]) -> str:
 | **B** | 工具或文档引用 | `code` ∨ `doc` ∨ 自检覆盖 | 检查历史复现用途 |
 | **C** | 疑似孤儿 | 以上全无 | 进一步检查外部调用 |
 
-`DAILY_PIPELINE` 从 `config/v7.py::SCHEDULE` 汇总任务命令，另补充主流程及外部编排步骤。**提示词在应用侧**，本地执行记录不能证明任务当前处于启用状态。
+`DAILY_PIPELINE` 从 `config/v7.py::SCHEDULE` 汇总任务命令，另补充角色引擎的日更与维护步骤。[目标提示词](../docs/P01_ROLES_HARNESS.md)供外部平台配置。实际提示词在应用侧核对，本地执行记录不能证明任务当前处于启用状态。
 
 **统计**：共 **{len(rows)}** 个脚本 —— A 任务或核心引用 **{n_a}** / B 工具或文档引用 **{n_b}** / C 疑似孤儿 **{n_c}**。
 
@@ -379,7 +390,7 @@ def render(rows: list[dict]) -> str:
 - `writes` 仅按源码正则提取，动态生成的路径可能漏记。核对副作用时查看实际函数。
 - Python 代码引用排除了注释和文档字符串，Markdown 文本匹配只代表提及。`doc` 只扫描 `DOC_FILES`，不含历史变更流水。
 - `--check` 忽略生成日，核对脚本、引用及说明的其余内容。修改生成源后运行 `python scripts/gen_scripts_index.py`。
-- `DAILY_PIPELINE` 中外部编排的补充步骤由**人为维护**，预期调度入口从配置读取。
+- `DAILY_PIPELINE` 中角色引擎的补充步骤由**人为维护**，预期调度入口从配置读取。
 - 分类结果依赖目录结构约定（`LIVE_DIRS` / `DOC_FILES` / `AUTOMATION_DIR`），约定变了要同步改生成器。
 
 ---

@@ -1,47 +1,66 @@
 # 文档地图
 
-新会话先读 [AGENTS.md](../AGENTS.md) 和 [STATUS.md](STATUS.md)。P01 自 2026-12-08 收盘起使用 `p01_net`。判断当前行为时查配置及其调用方，判断某天计划时查当时归档，判断成交时查已登记流水与券商回报。
+新会话先读 [AGENTS.md](../AGENTS.md) 和 [STATUS.md](STATUS.md)。P01 原档为 `p01_net`，本地目标为 `p01_peer_12_4_19`，计划自 2026-12-14 收盘生效。外部切换状态见[交接记录](P01_ROLES_RELEASE.md)。判断当前行为时查配置及其调用方，判断某天计划时查当时归档，判断成交时查已登记流水与券商回报。
 
 `reports/` 和部分数据仅在本机保留。文中引用的实验产物可能无法从干净检出直接读取。按日期命名的报告保留当时的口径，“当前”和“实盘”均指原日期。更新说明以明确标注的复核日期为准。
 
-## 项目、运行与 P01
+## 两个业务入口
+
+| 位置 | 阅读范围 |
+|---|---|
+| [线上系统](../online/README.md) | P01 唯一执行代码、调度兼容、计划和成交核对 |
+| [策略研究](../research/README.md) | 候选目录与研究边界 |
+| [结项经验](../research/LESSONS.md) | 否决、仅追踪、已移除脚本和复查条件 |
+| [交互回测看板](../artifacts/backtests/dashboard.html) · [口径与重建](../research/dashboard/README.md) | 对比原档和同期同费率账户、查成交、筛选参数及导出 |
+
+## 线上系统与公共设施
 
 | 文档 | 阅读范围 |
 |---|---|
+| [P01_ROLES_RELEASE.md](P01_ROLES_RELEASE.md) | 本地验收、用户交接指令、外部任务与飞书核对顺序 |
+| [P01_ROLES_HARNESS.md](P01_ROLES_HARNESS.md) | 两项任务的完整正文、运行边界和异常处理 |
 | [项目入口](../AGENTS.md) | 按问题定位配置、实现和当日凭证，明确写入及推送边界 |
 | [WorkBuddy 工作记忆](../.workbuddy/memory/MEMORY.md) | 本地协作约定，旧记忆仅供追溯 |
 | [脚本索引](../scripts/README.md) | 运行与研究入口、生成来源 |
 | [QuantBox](../dsh-plugin-v2/README.md) | 本地面板、独立筛选器、实验选股与回测 |
-| [P01 时点与资金复核](P01_TIMING.md) | 默认回放、同开盘换仓对照、截断验证、整手与滑点、剩余偏差 |
-| [主观研究](../research/subjective/README.md) | 手工信号、条件配置、委托与回测结果 |
-| [核心票测试维度](../research/subjective/CORE_STOCK_TEST_DIMENSIONS.md) | 更新日/频率、角色、次数、高点窗口、价格阈值、卖出与PIT口径 |
-| [给CodeX的全维度回测说明](../research/subjective/CODEX_CORE_GRID_BRIEF.md) | 收盘后更新、主网格90,720组、扩展维度、评估与验收标准 |
-| [核心票盘后回放](../research/subjective/CORE_REPLAY.md) | 观测成员与价格代理分列、复权、次日开盘、对照与参数比较 |
-| [核心票龙头周规则旧稿](../research/subjective/CORE_LEADER_WEEKLY_20261212.md) | 原始想法和受静态成分影响的旧实验，已撤回其预测结论 |
-| [自主策略研究](../research/discovery/README.md) | D01、D02 新买卖规则、开发与复核、复现命令 |
-| [上轮优化对照](OPTIMIZATION_20261212.md) | 三项预注册结论、四方向复现命令和样本限制，未切换生效档案 |
-| [四方向审计与复现](../overview.md) | 2026-12-12 的信号时点、成交、风险、优化试验与清理记录 |
 | [../README.md](../README.md) | 项目总览、数据口径、规则层表与冻结研究 |
-| [PROJECTS.md](PROJECTS.md) | 四大项目隔离边界、共享资源、调度/页签映射 |
+| [PROJECTS.md](PROJECTS.md) | 四张飞书工作簿的隔离边界、共享资源、调度/页签映射 |
 | [STATUS.md](STATUS.md) | 当前状态速查（基准/方案/数据/调度/风险） |
 | [P01_KILL_SWITCH.md](P01_KILL_SWITCH.md) | 账户净值最大回撤触发 L0 告警或 L1 停新仓，L2 按完整平仓的净收益与近期回撤提示复审 |
-| [RESEARCH_GOVERNANCE.md](RESEARCH_GOVERNANCE.md) | 研究治理：2027 起封存为验证集、实验预算与预注册、R1~R4 硬规则、已发生违例清单 |
 | [PIT_IMPACT_20261211.md](PIT_IMPACT_20261211.md) | P01 同期回放，冻结事后成分 +8221.63%，按可见成分重放 +33.46%，均为样本内 |
 | [PIT_ARCHIVE_SOP.md](PIT_ARCHIVE_SOP.md) | 行业、行业 ETF 及概念的可见日期、归档和缺口处理 |
-| [STRATEGY_LIBRARY.md](STRATEGY_LIBRARY.md) | 实验策略清单（脚本生成；飞书「策略实验清单」同源，✅=现行应用） |
 | [V7_STRATEGY.md](V7_STRATEGY.md) | P01 生效条件、买卖规则、窗口定义、排序和适用范围 |
 | [V7_PLAYBOOK.md](V7_PLAYBOOK.md) | 实盘操作手册（买/卖/异常处理） |
-| [BACKTEST_DETAIL.md](BACKTEST_DETAIL.md) | 冻结研究的 156 笔回测明细（脚本生成，含事后成分） |
 | [DATA_MANIFEST.md](DATA_MANIFEST.md) | 数据资产清单（脚本生成） |
 
-## 盘中主题、博主推荐与尾盘回马枪
+## 策略研究
+
+| 文档 | 阅读范围 |
+|---|---|
+| [概念角色](../research/concept_roles/README.md) | 合并核心票日线和盘中成分复核，保留原指纹和独立收益单位 |
+| [多角色与独立选股](../research/concept_roles/rotation/README.md) | 两套按收盘确认的历史库、同轮兼任、名单匹配、低位和持有期、失败判定 |
+| [P01 候选、买点和卖点联合研究](../research/p01/roles/README.md) | 核心优先、同群替代、龙头封板、弹性与小弟、成交和风险。[保留 P01 原价格条件与逐项贡献](../research/p01/roles/EFFECTS.md) · [买前避弱、强群优先与固定入场对照](../research/p01/roles/FILTERS.md) · [复算](../research/p01/roles/REPLAY.md) |
+| [P01 改进](../research/p01/README.md) | 对照信号涨幅上限，复查单项归因与成交敏感性 |
+| [P01 时点与资金复核](P01_TIMING.md) | 默认回放、同开盘换仓对照、截断验证、整手与滑点、剩余偏差 |
+| [主观想法验证工具](../research/subjective/README.md) | 手工信号、条件配置、委托与回测结果 |
+| [核心票研究结论](../research/subjective/CORE_RESULTS.md) | 事前冻结与全期回看、跨年度对照、失败结论及限制 |
+| [核心票方法与复现](../research/subjective/CORE_METHOD.md) | 角色重叠、成分时点、组合参数、交易顺序、数据检查和离线查询 |
+| [核心票试验协议](../research/subjective/CORE_PROTOCOL.md) | 第 5 项开发、筛选、冻结与复核标准 |
+| [Codex 自主策略归档](../research/discovery/README.md) | D01、D02 已否决的规则、开发与复核、复现命令 |
+| [上轮优化对照](OPTIMIZATION_20261212.md) | 三项预注册结论、四方向复现命令和样本限制，未切换生效档案 |
+| [四方向审计与复现](../overview.md) | 2026-12-12 的信号时点、成交、风险、优化试验与清理记录 |
+| [RESEARCH_GOVERNANCE.md](RESEARCH_GOVERNANCE.md) | 研究治理：2027 起封存为验证集、实验预算与预注册、R1~R4 硬规则、已发生违例清单 |
+| [STRATEGY_LIBRARY.md](STRATEGY_LIBRARY.md) | 实验策略清单（脚本生成；飞书「策略实验清单」同源，✅=现行应用） |
+| [BACKTEST_DETAIL.md](BACKTEST_DETAIL.md) | 冻结研究的 156 笔回测明细（脚本生成，含事后成分） |
+
+### 盘中证据、博主追踪与回马枪留档
 
 | 文档 | 阅读范围 |
 |---|---|
 | [回踩与分时均价](../research/theme_intraday/OPTIMIZATION_VWAP.md) | 价格相关性代理、已观测与静态回填三组分开统计 |
 | [微博入场时间](../research/blogger/README.md) | 旧语料开盘限价与延时确认的探索方法，单独补齐价格边界 |
 | [回马枪缩量区间](../research/huimaqiang/VOLUME_BAND_20261212.md) | 单仓扣费、持仓顺延、成交限制和压力检验 |
-| [../research/theme_intraday/README.md](../research/theme_intraday/README.md) | 盘中主题独立研究，参见[分钟回放 V7](../research/theme_intraday/BACKTEST_V7.md) |
+| [../research/theme_intraday/README.md](../research/theme_intraday/README.md) | 概念角色的盘中成员与成交对照，参见[分钟回放 V7](../research/theme_intraday/BACKTEST_V7.md) |
 | [STRATEGY_HUIMAQIANG_LIVE_SOP.md](STRATEGY_HUIMAQIANG_LIVE_SOP.md) | H01 纸面操作 SOP，14:46 启动，14:50 取快照 |
 | [STRATEGY_HUIMAQIANG_V1.md](STRATEGY_HUIMAQIANG_V1.md) | H01 回马枪按下一分钟撮合，单仓 13 笔，累计 −37.85%，旧结果停用 |
 | [WEIBO_KOL_RADAR_V1.md](WEIBO_KOL_RADAR_V1.md) | 微博盘中追踪与日终台账，旧文字样本的 MA20 分段试验 |
@@ -55,7 +74,7 @@
 | [../research/contest/bili_2026/P01_OPTIMIZATION.md](../research/contest/bili_2026/P01_OPTIMIZATION.md) | P01优化四项全路径：全部跑输，不采用 |
 | [../research/contest/bili_2026/SIMILAR_UP_SCAN.md](../research/contest/bili_2026/SIMILAR_UP_SCAN.md) | 类似UP扫描：306作者/406视频，15候选/45ASR，ETF轮动近似失败 |
 | [UP_RADAR_V1.md](UP_RADAR_V1.md) | B站炒股UP策略雷达：299位UP初筛、25位候选、验证优先级与硬性准入 |
-| [QL_DISTILL_V1.md](QL_DISTILL_V1.md) | 擒龙先生 260条视频/252条字幕经验蒸馏、标题市场状态指数初筛与 QL-DISTILL-v1 观察版（不进入生产） |
+| [QL_DISTILL_V1.md](QL_DISTILL_V1.md) | 擒龙先生 260条视频/252条字幕经验蒸馏、标题市场状态指数初筛与 QL-DISTILL-v1 历史观察记录（已结项） |
 | [UP_DISTILL_V1.md](UP_DISTILL_V1.md) | UP主「陈小群o」112条视频经验蒸馏、可编码规则初筛与 UP-DISTILL-v1 观察版（不进入生产） |
 
 ## 历史研究和审计

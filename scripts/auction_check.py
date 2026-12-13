@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """09:25 竞价与买入资格复核。
 
-默认按上一交易日已归档的账户计划输出新仓、条件换仓或观察。
+按上一交易日正式归档核对开盘条件。角色单仓禁止换仓，切换日不读旧单。
 指定 --code 只查看行情。集合竞价涨幅门由 config.AUCTION_FILTER 控制。
 输出：reports/auction_check.json
 """
@@ -20,6 +20,7 @@ from config import v7 as V7  # noqa: E402  阈值单一源
 from engine.v7_execution import high_open_cutoff
 from engine.v7_universe import eligible, load_master
 from engine.v7_limits import halted_at
+from online.p01.exit_v7 import _atomic_json
 TH = float(V7.AUCTION_MAX_GAIN_PCT)      # 竞价内涨幅上限（%），与回测同一常量
 FILTER_ON = bool(int(getattr(V7, "AUCTION_FILTER", 1)))
 
@@ -52,6 +53,14 @@ def opening_checks(pro, code, day, signal_day):
 
 def archived_candidate(day, now):
     """读取盘前可见的最新生产快照；旧快照和单独选股产物只能用于行情观察。"""
+    from config import roles_online
+    if roles_online.active(now.strftime("%Y%m%d")):
+        if not roles_online.active(day):
+            return "", "quote_only", []
+        from online.p01.roles_run import morning
+        payload, _ = morning(dict(day=now.strftime("%Y%m%d"), previous=day), ROOT)
+        plan = payload["context"]["entry_plan"]
+        return (plan["buy_code"] or "", "buy" if plan["buy_code"] else "quote_only", [])
     cutoff = min(now, now.replace(hour=9, minute=25, second=0, microsecond=0))
     directory = ROOT / "data/live/v7"
     latest = None
@@ -81,6 +90,13 @@ def archived_candidate(day, now):
     return "", "quote_only", []
 
 
+def _stop(day, code, status, reason):
+    """非买入结果也须原子覆盖，防止沿用上次检查通过的旧报价。"""
+    _atomic_json(OUT, {"date": day, "code": code, "verdict": status, "reason": reason})
+    print(f"{code} {reason}")
+    return 2 if status == "pending" else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--code", default="")
@@ -88,13 +104,16 @@ def main() -> int:
                     help=f"竞价内涨幅上限（%%），默认取 config.AUCTION_MAX_GAIN_PCT={TH:g}")
     a = ap.parse_args()
     from scripts.backtest_ab_tx import _pro
-    now = datetime.now()
+    from zoneinfo import ZoneInfo
+    now = datetime.now(ZoneInfo("Asia/Shanghai")).replace(tzinfo=None)
     d = now.strftime("%Y%m%d")
     code, mode, sell_codes = a.code, "quote_only", []
     try:
         pro = _pro()
         cal = pro.trade_cal(exchange="SSE", start_date=d, end_date=d)
-        if cal.empty or not int(cal.iloc[0]["is_open"]):
+        if cal is None or len(cal) != 1 or str(cal.iloc[0].get("cal_date", d)) != d:
+            status, reason = "pending", "交易日历缺失或日期不符"
+        elif not int(cal.iloc[0]["is_open"]):
             status, reason = "skip", "当日非交易日"
         else:
             signal_day = str(cal.iloc[0]["pretrade_date"])
@@ -108,33 +127,42 @@ def main() -> int:
                 status, reason = "no_candidate", "上一交易日没有可核对的候选"
         if not status:
             df = pro.stk_auction_o(trade_date=d, ts_code=code)
-            limits = pro.stk_limit(trade_date=d, ts_code=code, fields="trade_date,pre_close,up_limit")
-            if (df is None or df.empty or limits is None or limits.empty
+            limits = pro.stk_limit(trade_date=d, ts_code=code, fields="trade_date,ts_code,pre_close,up_limit,down_limit")
+            if (df is None or len(df) != 1 or limits is None or len(limits) != 1
                     or str(df.iloc[0].get("trade_date")) != d
                     or str(limits.iloc[0].get("trade_date")) != d):
                 status, reason = "pending", "开盘竞价或当日除权参考价未就绪"
     except Exception as exc:
         status, reason = "pending", f"开盘资格查询失败（{type(exc).__name__}）"
     if status:
-        OUT.write_text(json.dumps({"date": d, "code": code, "verdict": status, "reason": reason},
-                                  ensure_ascii=False, indent=1), encoding="utf-8")
-        print(f"{code} {reason}")
-        return 2 if status == "pending" else 0
-    r = df.iloc[0]
-    o, c = float(r["open"]), float(r["close"])
-    auc = (c / o - 1) * 100 if o > 0 else 0.0
-    # config.AUCTION_FILTER=0 ⇒ 闸门关闭（仍打印竞价涨幅，避免"看不见发生了什么"）
-    prev = float(limits.iloc[0]["pre_close"])
-    upper = float(limits.iloc[0]["up_limit"])
-    if not (all(isfinite(v) and v > 0 for v in (upper, prev, c)) and
-            (not FILTER_ON or (isfinite(o) and o > 0))):
-        OUT.write_text(json.dumps({"date": d, "code": code, "verdict": "pending",
-                                   "reason": "竞价或除权参考价无效"}, ensure_ascii=False), encoding="utf-8")
-        return 2
+        return _stop(d, code, status, reason)
+    from config import roles_online
+    role = roles_online.active(signal_day)
+    r, band = df.iloc[0], limits.iloc[0]
+    try:
+        o, c = float(r["open"]), float(r["close"])
+        prev, upper = float(band["pre_close"]), float(band["up_limit"])
+        lower = float(band["down_limit"]) if role else None
+    except (TypeError, ValueError, KeyError, OverflowError):
+        return _stop(d, code, "pending", "竞价或官方价格字段缺失")
+    if not all(isfinite(v) and v > 0 for v in (o, c, prev, upper)):
+        return _stop(d, code, "pending", "竞价或除权参考价无效")
+    auc = (c / o - 1) * 100
     # 除权日使用买入日官方参考价。整分报价恰等于门槛时也要放弃。
-    cutoff = high_open_cutoff(prev, V7.ABORT_OPEN_GAP_PCT)
+    gap = roles_online.ABORT_OPEN_GAP_PCT if role else V7.ABORT_OPEN_GAP_PCT
+    cutoff = high_open_cutoff(prev, gap)
     high_open = Decimal(str(c)) >= cutoff
     locked = c >= upper
+    if role:
+        from online.p01.roles_data import regular
+        from online.p01.roles_exit import opening_allowed
+        if (str(r.get("ts_code")) != code or str(band.get("ts_code")) != code
+                or not regular(upper, lower) or not lower <= c <= upper
+                or not lower <= prev <= upper):
+            return _stop(d, code, "pending", "证券或当日价格边界无法核实，暂停新增")
+        allowed = opening_allowed("buy", c, prev, upper, lower, eligible=True, halted=False)
+        if allowed != (not high_open and not locked):
+            return _stop(d, code, "pending", "竞价检查与角色单仓开盘条件不一致")
     verdict = "skip" if high_open or locked or (FILTER_ON and auc > a.threshold) else "buy"
     if mode == "quote_only":
         verdict = "quote_only"
@@ -146,7 +174,7 @@ def main() -> int:
            "filter_on": FILTER_ON, "open_gap_pct": round((c / prev - 1) * 100, 3),
            "reference_price": prev, "abort_open_above": float(cutoff),
            "high_open": high_open, "at_upper_limit": locked, "verdict": verdict}
-    OUT.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    _atomic_json(OUT, res)
     print(f"{code} 竞价：开 {o:.2f} → 收 {c:.2f}（{auc:+.2f}%）")
     if verdict == "quote_only":
         print("仅展示竞价行情。可执行提示仅适用于盘前确认窗口内已核对的账户计划。")
@@ -155,10 +183,9 @@ def main() -> int:
     elif locked:
         print(f"结论：开盘达到当日涨停价 {upper:.2f} 元，今日放弃买入")
     elif high_open:
-        print(f"结论：高开达到 {V7.ABORT_OPEN_GAP_PCT:g}% 放弃线，今日放弃买入")
+        print(f"结论：高开达到 {gap:g}% 放弃线，今日放弃买入")
     elif not FILTER_ON:
-        print(f"结论：竞价闸门已关闭（config.AUCTION_FILTER=0）→ **按计划开盘买入**；"
-              f"仅记录竞价涨幅 {auc:+.2f}%")
+        print(f"竞价涨幅 {auc:+.2f}%，未触发高开放弃线。请再核对仓位、可用资金与真实成交，程序不下单。")
     elif verdict == "buy":
         print(f"结论：竞价未走强（≤{a.threshold}%）→ **按计划开盘买入**")
     else:

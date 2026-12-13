@@ -1,5 +1,7 @@
 # llm_deep_v4 - 5-seed preregistered deep ensemble with Tushare VIP flow features
 
+> 已结项的历史试验。文中的生产与计划仅指当时，旧源码名称只供查证。[退役范围与版本](../../LESSONS.md)。
+
 ## 状态
 FAILED, not a candidate.
 
@@ -26,10 +28,9 @@ Sequences: existing 20-day price sequence; static branch concatenated.
 panel_v4: 1187 days x 2217 codes x 23 static features (12 original + 11 flow).
 Folds: 2025H1 / 2025H2 / 2026 walk-forward.
 
-## 复现
-E:/anaconda3/python.exe research/selection_lab/llm_deep_v4/build_panel_v4.py
-for seed in 7 8 9 10 11: train_v4.py --seed $seed (OMP_NUM_THREADS=2)
-E:/anaconda3/python.exe research/selection_lab/llm_deep_v4/eval_v4.py
+## 原始记录
+
+配置和结果见本目录的 `PREREGISTERED.json` 与 `results.json`。
 
 ## 结果
 seed 7: n82 win50.0 cum-0.31 mdd22.72
@@ -42,6 +43,3 @@ ensemble: n82 win52.4 cum+44.78 mdd22.37
 ## 结论
 Flow features raised seed mean to about 46.8% and ensemble to 52.4%, still far below 61.3%; 2025H1 only 25.0%.
 No production change, no deployment.
-
-## 文件
-build_panel_v4.py, train_v4.py, eval_v4.py, PREREGISTERED.json, panel_v4.pkl, preds_s7..s11.pkl, results.json

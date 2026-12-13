@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 
 from config import fees, huimaqiang as H, v7  # noqa: E402
 from research.huimaqiang import huimaqiang_portfolio as model  # noqa: E402
-from scripts import huimaqiang_scan as scan  # noqa: E402
+from research.huimaqiang import huimaqiang_scan as scan  # noqa: E402
 
 START, SPLIT, END = "20220104", "20250101", "20261211"
 LOW, HIGH = 1 / 3, 2 / 3

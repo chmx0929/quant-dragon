@@ -48,21 +48,22 @@ def write_schemes(market_date: str) -> None:
     """更新本地策略说明。行情日期与采用这组规则的首个收盘日期分别记录。"""
     from engine.v7_layers import _layers
 
-    market, sector, concept, stock = _layers()
+    profile = V7.online_snapshot(market_date)
+    market, sector, concept, stock = _layers(market_date)
     # 与 README 和飞书策略页共享展示规则。插件实验室的预设不会覆盖这里的参数。
     schemes = [
         {"key": "v7_breakout", "name": "P01 放量突破",
          "desc": market["buy"] + "。" + stock["buy"], "slots": V7.MAX_POS, "enabled": True},
         {"key": "v7_sector", "name": "行业过滤与强度排序",
-         "desc": sector["buy"] + "。按板块强度排序，板块内优先当日涨幅最低者。", "enabled": True},
+         "desc": sector["buy"] + " " + stock["buy_why"], "enabled": True},
         {"key": "v7_concept", "name": "概念多头排列",
          "desc": concept["buy"] + "。" + concept["buy_why"], "enabled": bool(V7.CONCEPT_MODE)},
         {"key": "v7_exit", "name": "收盘卖点",
-         "desc": "。".join((stock["sell"], sector["sell"], market["sell"])), "enabled": True},
+         "desc": " ".join((stock["sell"], concept["sell"], sector["sell"], market["sell"])), "enabled": True},
     ]
     _write("quantbox_schemes.json", {"generated_at": NOW, "market_date": market_date,
-                                     "target_trade_date": max(market_date, V7.RULE_EFFECTIVE_DATE),
-                                     "rule_profile": V7.RULE_PROFILE, "rule_effective_date": V7.RULE_EFFECTIVE_DATE,
+                                     "target_trade_date": max(market_date, profile["effective_date"]),
+                                     "rule_profile": profile["profile"], "rule_effective_date": profile["effective_date"],
                                      "engine": "v7-local", "schemes": schemes})
 
 
@@ -98,7 +99,7 @@ def _market_text(above_ma7):
         trade = {None: "上证与 MA7 的关系未知", True: "上证收盘 ≥ MA7",
                  False: "上证收盘 < MA7，仅披露"}[above_ma7]
         note += (f"上证跌破 MA7 不触发卖出。上证收盘 ≥ MA7 且前一日情绪分 > {V7.SENT_HOLD_MAX} "
-                 "才暂缓常规卖点，既有待卖继续保留。")
+                 "才暂缓常规卖点。角色方案只暂缓回撤与到期，跟随组走弱和既有待卖继续生效。")
     else:
         trade = {None: "指数清仓条件未知", True: "指数清仓条件未触发",
                  False: "指数清仓条件触发，按持仓卖出规则执行"}[above_ma7]

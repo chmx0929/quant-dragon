@@ -1,4 +1,8 @@
-# 主观研究
+# 主观想法验证工具
+
+[策略研究](../README.md)的通用 JSON 工具。原核心票库研究已归入[概念角色](../concept_roles/README.md)，其冻结代码和证据路径不变。看待验证的方案先读该方向入口。
+
+**先区分普通想法与核心角色研究。** 核心票单独使用 [研究结果](CORE_RESULTS.md)、[参数与复现](CORE_METHOD.md)和[试验方案](CORE_PROTOCOL.md)。第 5 项冻结组合未通过复核，全期与跨年排名只作历史对照。没有已验证的执行参数或日更入口。以下 JSON 单仓规则和成本只适用于普通想法。
 
 用一个 JSON 文件复盘“当时按这个想法做会怎样”。支持手工记录信号，也支持按日线条件筛选。仅模拟沪深主板非 ST 股票，单仓、收盘决策。不会写入 P01、实盘账户、影子账户或其他研究方向，也不下载数据、推送消息或新增定时任务。
 
@@ -60,9 +64,3 @@ python -m research.subjective research/subjective/examples/screen.json --explore
 6. 数据来自 `data/backtest/cache/marketx_raw_*.pkl`、`data/index/sse_daily.pkl`、`data/adj/adj_factor.pkl`、`data/alt/v7_security_master.pkl` 和 `data/limit/price_bounds/`，缺口按本机 `data/theme_intraday/limits/` 补充停牌及价格边界。只读本地缓存。缺价格边界导致的样本偏差、手工日期和名单的事后选择、历史数据修订都可能影响结论。分段只是用于比较，同一批历史反复试验后不能再称为独立验证。
 
 维护入口为[规则校验及指标](rules.py)、[数据与撮合](market.py)、[单仓回放](backtest.py)、[命令行与报告](__main__.py)。可运行 `python -m pytest tests/test_subjective.py -q` 验收。
-
-## 核心票盘后研究
-
-[核心票盘后回放](CORE_REPLAY.md)独立比较[原始想法](CORE_LEADER_WEEKLY_20261212.md)与[参数维度](CORE_STOCK_TEST_DIMENSIONS.md)。在项目根运行 `python -m research.subjective.core_data`、`python -m research.subjective.core_pool observed proxy`、`python -m research.subjective.core_grid`、`python -m research.subjective.core_controls`。本机结果在 `artifacts/subjective/core_20261212/REPORT.md`。
-
-本实验不限资金和股数，不计成本，不沿用上文的单仓与费用。名单盘后生成，交易最早在下一交易日开盘。观测成员重建、相关性代理和真实发布表分开解释。原 `*weekly*` 实验用过静态成员或当日收盘成交，保留作历史记录。

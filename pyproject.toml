@@ -25,7 +25,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "quant-dragon"
 version = "0.1.0"
-description = "A 股主板题材轮动 + 龙头选股 + 买卖点 + 分时执行的研究系统"
+description = "Quant-Dragon A 股主板非 ST，线上系统 P01 与策略研究"
 # Python 版本下限 = 3.12，不是「随便写的保守值」：
 # `engine/pick.py` 的 f-string 表达式里用了转义引号（`f'{"<span class=\"x\">"}'`），
 # 该语法自 3.12 才合法；线上解释器为 3.13.9。写成 >=3.10 会让 CI/新机器
@@ -47,7 +47,16 @@ dependencies = [
 # 只装"可 import 的包"。artifacts/ 与 .archive/ 不在其中：
 #   artifacts/ 是取证区（含 3 个以 subprocess 执行、按文件名调用的脚本），
 #   它不是包，也不该被 import。
-include = ["config*", "datahub*", "engine*", "quant*", "scripts*", "tests*"]
+include = [
+    "online", "online.p01", "research", "research.p01", "research.concept_roles",
+    "research.concept_roles.intraday", "research.dashboard", "research.subjective", "research.subjective.corelab",
+    "research.theme_intraday", "research.theme_intraday.scripts", "research.discovery",
+    "research.blogger", "research.huimaqiang", "research.rebuild", "research.frontier",
+    "config*", "datahub*", "engine*", "quant*", "scripts*", "tests*",
+]
+
+[tool.setuptools.package-data]
+"research.dashboard" = ["*.html", "*.js", "*.css"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

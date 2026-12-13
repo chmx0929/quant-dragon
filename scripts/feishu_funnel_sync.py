@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""把选股漏斗写入飞书「选股漏斗」页签（最新基准日在上）。
+"""切换前归档工具。原 CLI 已停写。以下为旧版实现说明。
+
+把选股漏斗写入飞书「选股漏斗」页签（最新基准日在上）。
 
 列：基准日 | 层级 | 规则 | 剩余 | 本层剔除（≤9 只时列出，附所属板块）
 
@@ -38,6 +40,11 @@ def _fmt(codes) -> str:
 
 
 def main() -> int:
+    print("旧版独立写表已停用。由 P01 角色任务统一写入，核验用 python -m online.p01.roles_sheet verify。")
+    return 2
+
+
+def _legacy_main() -> int:
     fp = ROOT / "reports" / "funnel_v7.json"
     if not fp.exists():
         print("缺 reports/funnel_v7.json，先跑 funnel_v7.py", file=sys.stderr)

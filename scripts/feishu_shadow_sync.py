@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""飞书「前向对照」页签：两个前向纸面账户（组名 train_net / stock_bull_7_28_56）。
+"""切换前归档工具。原 CLI 已停写。以下为旧版实现说明。
+
+飞书「前向对照」页签：两个前向纸面账户（组名 train_net / stock_bull_7_28_56）。
 
 ★ 组名是**稳定标识**，不是档案名：`train_net` 这一组的含义是「现行档候选池」。
   档案会换（2026-12-08 起 train_net → p01_net），组名不变，否则历史归档全部对不上。
@@ -60,6 +62,11 @@ def _group_rows(day, acc, sig):
 
 
 def main() -> int:
+    print("旧版独立写表已停用。由 P01 角色任务统一写入，核验用 python -m online.p01.roles_sheet verify。")
+    return 2
+
+
+def _legacy_main() -> int:
     acc_dir, sig_dir = DIR / "accounts", DIR / "signals"
     if not acc_dir.exists():
         print("尚无前向账户归档（先跑 scripts/v7_shadow_daily.py）", file=sys.stderr)

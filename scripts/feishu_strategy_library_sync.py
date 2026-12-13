@@ -5,7 +5,7 @@
 数据源：docs/STRATEGY_LIBRARY.json（唯一事实源，便于审阅/版本化）。
 对应仓库文档：docs/STRATEGY_LIBRARY.md（由 scripts/gen_strategy_library_doc.py 生成）。
 口径：
-  · ✅ = 现行 P01（p01_net）实际生效的规则/组件；
+  · ✅ = 线上角色单仓实际采用的规则/组件；
   · — = 已测试但未采用或已回退；
   · 「历史」= 曾使用/研究对照，不代表当前参数。
 本页只做归档展示，不参与选股/卖点计算。
@@ -23,17 +23,21 @@ TAB = "策略实验清单"
 COLS = ["编号", "类别", "策略/实验", "核心规则/参数", "测试口径", "结果/证据", "结论", "是否应用", "备注/文档"]
 
 
-def main() -> int:
+def library_rows() -> list[list]:
     data = json.loads((ROOT / "docs" / "STRATEGY_LIBRARY.json").read_text(encoding="utf-8"))
     header = data.get("header") or COLS
     rows = data.get("rows") or []
-    note = ["说明", "✅=现行 P01 实际生效；—=已测试未采用/已回退；「历史」=曾用或研究对照，非现行参数。",
+    note = ["说明", "✅ 为本地 P01 角色方案采用的规则，外部运行状态另查 Harness。「历史」仅作追溯，— 为未采用或已回退。",
             "数字为各自测试口径，不可混引；以对应文档为准。"]
-    out = [header, note] + [list(r) for r in rows]
+    return [header, note] + [list(r) for r in rows]
+
+
+def main() -> int:
+    out = library_rows()
     token, tok = fm.cfg_token("p01")
     sid = fm.ensure_tab(token, tok, TAB, index=7)
-    ok = fm.write(sid, token, tok, out, ncol=len(header), nrow=400)
-    print(f"{TAB}: {'ok' if ok else '失败'}（{len(rows)} 条策略/实验）")
+    ok = fm.write(sid, token, tok, out, ncol=len(out[0]), nrow=len(out))
+    print(f"{TAB}: {'ok' if ok else '失败'}（{len(out) - 2} 条策略/实验）")
     return 0 if ok else 2
 
 

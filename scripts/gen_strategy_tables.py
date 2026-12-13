@@ -24,7 +24,7 @@ TARGETS = [ROOT / 'README.md', ROOT / 'docs' / 'V7_STRATEGY.md']
 
 def _block() -> str:
     head = ('## 二·补、各层买卖点一览（大盘 / 行业板块 / 概念 / 个股）\n\n'
-            '> 本表由 engine/v7_layers.py 生成，参数直接取 config/v7.py，与回测/实盘同源；'
+            '> 本表由 engine/v7_layers.py 生成，读取 config/roles_online.py 和 config/v7.py。'
             '修改参数后跑 python scripts/gen_strategy_tables.py --write 重生成。\n')
     return head + '\n' + v7_layers.markdown() + '\n'
 

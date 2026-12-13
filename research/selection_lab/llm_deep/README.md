@@ -1,5 +1,7 @@
 # LLM + 深度时序选股研究（selection_lab/llm_deep）
 
+> 已结项的历史试验。文中的生产与计划仅指当时，旧源码名称只供查证。[退役范围与版本](../../LESSONS.md)。
+
 **任务**：每日最多买 Top1、最长持有 3 个交易日、最多 1 仓、不设止损；
 评价 = 相对上证胜率（trade return > 同一持有期上证收益）+ 累计收益/回撤/笔数。
 **判胜条件**：相对上证胜率 **> 61.3% 且 n>=80**。
@@ -140,27 +142,3 @@
 - **E. 深度多种子集成**（3~5 seeds 平均）降低预测方差；当前差距小于模型自身方差。
 - **F. 统计功效**：真实胜率 53% 时，95%/80% 功效下区分 61.3% 约需 **n≈216**；
   n>=80 只能识别 >5pp 的真实差异，无法支撑 61.3% 级门槛的判定。
-
-## 8. 文件与复现
-
-| 文件 | 作用 |
-|---|---|
-| `panel.py` → `panel.pkl` | 2022-2026 面板：8 序列 + 12 静态横截面特征、h1/2/3 超额标签、市场上下文、候选索引 |
-| `deep_model.py` | 深度模型：预训练 + 候选微调，输出三折 OOS 分数（`deep_preds.pkl`） |
-| `llm_rules.py` | LLM 生成的 9 条日级闸门 + 8 条个股/题材规则（含推理依据） |
-| `eval_lib.py` | 与生产一致的 1 仓短线回测 + 相对上证胜率 |
-| `run_deep.py` | 2205 组配置网格 → `deep_results.json` |
-| `baseline_repro.py` | 基线复现 → `baseline_repro.json` |
-| `make_summary.py` | 汇总 → `summary.json` / `top_configs_n80.json` |
-| `diag_ic.py` | 深度 OOS rankIC 与基线种子敏感性诊断 |
-
-复现命令（Windows / anaconda）：
-
-    E:/anaconda3/python.exe research/selection_lab/llm_deep/panel.py
-    E:/anaconda3/python.exe research/selection_lab/llm_deep/deep_model.py --fold all
-    E:/anaconda3/python.exe research/selection_lab/llm_deep/run_deep.py --grid full
-    E:/anaconda3/python.exe research/selection_lab/llm_deep/baseline_repro.py
-    E:/anaconda3/python.exe research/selection_lab/llm_deep/make_summary.py
-
-> 所有实验均为研究口径，未修改 data/models、config、engine、scripts 生产文件，
-> 未新增/改动生产模型或推送配置。

@@ -1,0 +1,50 @@
+# 策略研究
+
+研究区负责提出、验证或否决可能改进或替代 [线上 P01](../online/README.md) 的假设。价格联动 12/4/19 单仓已实现为[本地线上目标](../docs/P01_ROLES_RELEASE.md)，外部部署另行核对。状态由 [registry.py](registry.py) 维护，研究状态与外部任务状态分别核对。
+
+## 继续验证
+
+| 研究方向 | 当前问题 | 下一步需要的证据 |
+|---|---|---|
+| [概念角色](concept_roles/README.md) | 历史同涨群的角色能否复用，真实成分与价格联动有多大差别 | [同轮多角色](concept_roles/rotation/README.md)第 6 项未通过。独立回稳策略、原主表均衡及周五缩量均属事后探索。盘中仅验证成员和成交 |
+| [P01 改进](p01/README.md) | 观察旧同行能否改善买点与卖点 | [候选、买卖与分仓对照](p01/roles/README.md)。第 7 项核心优先未通过。[对照买前避弱、强群优先与跟随弱退出](p01/roles/FILTERS.md)。12/4/19 单仓为本地目标，其他组留作对照 |
+
+## 查入口
+
+在项目根运行。前四条只读。最后一条会更新本机离线看板。
+
+```powershell
+python -m research
+python -m research --all
+python -m research.concept_roles
+python -m research.p01.roles
+python -m research.dashboard
+```
+
+- `python -m research --json` 仅返回继续验证的项目。加 `--all` 包含结项及追踪状态。`python -m online` 查看真正运行的档案。
+- [全项目交互式回测看板](../artifacts/backtests/dashboard.html)及[使用说明](dashboard/README.md)汇总可核对的曲线、事件、原表与已撤回结论。看板不触发交易或采集。
+- [主观想法工具](subjective/README.md)支持手选日期与股票、按条件筛选的 JSON 试验。旧的日线核心票研究保留在 `subjective/corelab/`，盘中历史数据和展示库保留在 `theme_intraday/`。两者的选股研究由概念角色统一管理。通用工具本身不占一个研究方向。
+- [研究约束](../docs/RESEARCH_GOVERNANCE.md)适用于所有方向。2026 年已参与选参，2027 年起封存。保持假设、选择、复核和事后分析可区分。不要将回测持仓当成当前计划。
+
+## 仅供追踪或复查
+
+[结项依据与经验](LESSONS.md)记录每一批淘汰的原因、证据与恢复历史源码的位置。以下项目不进入默认研究列表。
+
+| 方向 | 处理方式 | 保留边界 |
+|---|---|---|
+| [尾盘回马枪 H01](huimaqiang/README.md) | 停止选参 | 纸面扫描和修正后回放 |
+| [博主推荐](blogger/README.md) | 仅追踪 | 时间戳、去重、结算与历史样本对照 |
+| [Codex 自主策略](discovery/README.md) | D01、D02 已结项 | 冻结复现和失败分段 |
+
+## 其余目录按用途查找
+
+| 位置 | 保留用途 |
+|---|---|
+| `rebuild/`、`frontier/` | P01 回放内核与历史参数试验。标准入口为 [p01_timing](rebuild/p01_timing.py) |
+| `subjective/`、`theme_intraday/` | 日线冻结试验、主观想法工具、成分与周更展示的原始资料。回放和解释先查[概念角色](concept_roles/README.md) |
+| `contest/`、`cross_platform/`、`*_distill/`、`up_radar/` | 博主旧样本、采集工具、规则来源和对照。不能合并计算现行微博台账胜率。部分脚本会联网 |
+| [selection_lab/](selection_lab/README.md)、`institutional/`、`legacy/` | 共享输入、旧选股研究、机构模型与技术形态对照。保留的源码不代表在研候选 |
+| `factor_lab/`、`magic_formula/` | 因子及价值研究的否决报告与留存数据 |
+| `dashboard/` | 本地交互回测工具。读取证据，写入 `artifacts/backtests/` |
+
+其余资料见[文档地图](../docs/INDEX.md)。`selection_lab/` 等目录混有被线上和研究共用的行情及映射，不能整目录清空。数据路径与工作区隔离见[运行边界](../docs/PROJECTS.md)。

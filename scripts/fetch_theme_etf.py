@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""生成精选主题 → 最大 ETF 映射（config/theme_etfs.py 的自动候选）。
+"""旧主题研究的 ETF 候选清单。该清单不参与线上 P01 的行业映射。
 
 对每个主题：在 ETF 名称里按关键词匹配（排除跨境/主动/期货），
 按近 40 日成交额取最大的一只；同时找同花顺概念代码（供成分股使用）。
-输出：data/etf/theme_etf_candidates.json（人工确认后写入 config/theme_etfs.py）
+执行会联网并写 data/etf/theme_etf_candidates.json，不更新 P01 配置。
 """
 from __future__ import annotations
 import json, re, sys, time
