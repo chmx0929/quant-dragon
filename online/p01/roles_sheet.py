@@ -40,7 +40,20 @@ TABS = (
 )
 SIGNALS, FUNNEL, POSITIONS, STRATEGY, TRADES, SHADOW, LIBRARY, LOG = TABS
 ROLE_TAB = "角色库"
-ROLE_COLUMNS = ["基准日", "行情段", "起点日", "确认日", "成员数", "代码", "名称", "角色", "锚点", "区间涨幅%"]
+ROLE_COLUMNS = [
+    "基准日",
+    "行情段",
+    "起点日",
+    "确认日",
+    "成员数",
+    "代码",
+    "名称",
+    "角色",
+    "锚点",
+    "区间涨幅%",
+    "行业",
+    "核心主题",
+]
 ROLE_WAVES = 20
 ROLE_HISTORY_TAB = "角色历史"
 ROLE_HISTORY_COLUMNS = [
@@ -54,7 +67,11 @@ ROLE_HISTORY_COLUMNS = [
     "中军",
     "弹性",
     "小弟",
+    "行业分布",
+    "核心主题",
 ]
+CORE_LIBRARY = ROOT / "research/selection_lab/core_annotations.csv"
+INDUSTRY_MAP = ROOT / "research/selection_lab/industry_map.pkl"
 HISTORY = "切换前历史（不执行）"
 ORIGINAL_ORDERS = (
     ROOT
@@ -631,14 +648,14 @@ FUNNEL_LEVEL = {
     "S1": "选股池",
     "S3板块": "板块层",
     "S24": "板块层",
-    "S3概念": "概念层",
-    "R1": "概念层",
+    "S3概念": "板块层",
+    "R1": "板块层",
     "S19": "个股层",
     "S20": "个股层",
     "S22": "个股层",
     "S26": "个股层",
 }
-FUNNEL_ORDER = {"选股池": 0, "大盘层": 1, "板块层": 2, "概念层": 3, "个股层": 4}
+FUNNEL_ORDER = {"选股池": 0, "大盘层": 1, "板块层": 2, "个股层": 3}
 
 
 def funnel_rows(payload, funnel):
@@ -690,9 +707,48 @@ def funnel_rows(payload, funnel):
     return rows
 
 
+def load_annotations():
+    """当前静态行业映射与核心票库标签，仅作展示解释，不参与建群。"""
+    try:
+        industries = read(INDUSTRY_MAP)
+    except (OSError, ValueError, EOFError):
+        industries = {}
+    core = {}
+    if CORE_LIBRARY.is_file():
+        with CORE_LIBRARY.open(encoding="utf-8-sig", newline="") as f:
+            for row in csv.DictReader(f):
+                code = str(row.get("代码") or "")
+                theme = str(row.get("概念/板块") or "")
+                role = str(row.get("角色") or "")
+                if code and theme:
+                    core.setdefault(code, []).append(f"{theme}·{role}" if role else theme)
+    return industries, core
+
+
+def wave_annotations(members, industries, core):
+    ind, theme = {}, {}
+    for code in members:
+        name = industries.get(code)
+        if name:
+            ind[name] = ind.get(name, 0) + 1
+        for label in core.get(code, []):
+            topic = label.split("·", 1)[0]
+            theme[topic] = theme.get(topic, 0) + 1
+    ind_text = "、".join(
+        f"{k}({v})" for k, v in sorted(ind.items(), key=lambda x: -x[1])[:3]
+    )
+    theme_text = "、".join(
+        f"{k}({v})"
+        for k, v in sorted(theme.items(), key=lambda x: -x[1])[:3]
+        if v >= 2
+    )
+    return ind_text, theme_text
+
+
 def role_rows(waves, day):
     """最近确认行情中，有角色的成员与锚点；一成员一行。"""
     master = v7_universe.load_master(min(day, datetime.now(SH).strftime("%Y%m%d")))
+    industries, core = load_annotations()
     rows = []
     for w in sorted(waves, key=lambda x: x["confirmed"], reverse=True)[:ROLE_WAVES]:
         members = w.get("members") or {}
@@ -712,6 +768,8 @@ def role_rows(waves, day):
                 "、".join(names) if names else "成员",
                 "锚点" if code == anchor else "",
                 round(float(w.get("move") or 0) * 100, 2),
+                industries.get(code) or "",
+                "、".join(core.get(code, [])[:3]),
             ])
     return [ROLE_COLUMNS] + rows
 
@@ -719,6 +777,7 @@ def role_rows(waves, day):
 def role_history_rows(waves, day):
     """全部确认情节：一行一段，列出各角色成员。"""
     master = v7_universe.load_master(min(day, datetime.now(SH).strftime("%Y%m%d")))
+    industries, core = load_annotations()
 
     def stock(code):
         return f"{v7_universe.stock_name(master, code, day)}({code})"
@@ -734,6 +793,7 @@ def role_history_rows(waves, day):
             for i in range(len(rule.NAMES)):
                 if int(mask) & (1 << i):
                     buckets[i].append(stock(code))
+        ind_text, theme_text = wave_annotations(members, industries, core)
         rows.append(
             [
                 w.get("wave"),
@@ -743,6 +803,8 @@ def role_history_rows(waves, day):
                 round(float(w.get("move") or 0) * 100, 2),
                 stock(anchor) if anchor else "",
                 *["、".join(x) for x in buckets],
+                ind_text,
+                theme_text,
             ]
         )
     return [ROLE_HISTORY_COLUMNS] + rows
