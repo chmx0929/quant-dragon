@@ -56,11 +56,36 @@ LABELS = {
 
 
 def funnel_for(p, day, rec, f, cuts, passed):
-    """认领每个剔除项。市场门拦截时只计未评估数，避免误报全市场落选。"""
+    """认领每个剔除项。先完成选股池，再看大盘；大盘拦截时只计未评估数。"""
     universe = len(p.codes)
     stages, left = [], universe
+    if "S1" in cuts:
+        rows = [
+            dict(
+                code=c,
+                name=stock_name(p.master, c, day),
+                sector=f["sector"]["industries"].get(c),
+            )
+            for c in cuts["S1"]
+        ]
+        n = left - len(rows)
+        stages.append(
+            dict(
+                stage="S1",
+                label=LABELS["S1"],
+                enter=left,
+                passed=n,
+                remain=n,
+                cut=len(rows),
+                pass_rate=round(100 * n / left, 1) if left else 0,
+                codes=rows,
+            )
+        )
+        left = n
     if passed:
         for stage, label in LABELS.items():
+            if stage == "S1":
+                continue
             rows = [
                 dict(
                     code=c,
@@ -98,7 +123,7 @@ def funnel_for(p, day, rec, f, cuts, passed):
         }
         for c in rec["all_candidates"]
     ]
-    unseen = 0 if passed else universe
+    unseen = 0 if passed else left
     mode = "full" if passed else "gate_blocked"
     if left != unseen + len(survivors):
         raise ValueError("角色漏斗未能对齐候选")
@@ -128,10 +153,10 @@ def choose(m, book, day, *, details=True):
     peer_weak = 0
     before_peer = 0
     cuts = defaultdict(list)
+    quoted = p.available[t]
+    if details:
+        cuts["S1"] = [p.codes[j] for j in np.flatnonzero(~quoted)]
     if passed:
-        quoted = p.available[t]
-        if details:
-            cuts["S1"] = [p.codes[j] for j in np.flatnonzero(~quoted)]
         for j in np.flatnonzero(quoted):
             c = p.codes[j]
             sector = ctx["industries"].get(c)
