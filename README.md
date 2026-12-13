@@ -1,26 +1,23 @@
-# Quant-Dragon · A 股主板非 ST 选股与策略研究
+# Quant-Dragon · P01 角色单仓
 
-[项目入口](AGENTS.md) · [当前状态](docs/STATUS.md) · [给 DeepSeek Harness 的交接指令](docs/P01_ROLES_RELEASE.md) · [文档地图](docs/INDEX.md)
+[项目入口](AGENTS.md) · [当前状态](docs/STATUS.md) · [任务正文](docs/P01_ROLES_HARNESS.md) · [部署与回滚](docs/P01_ROLES_RELEASE.md) · [文档地图](docs/INDEX.md)
 
-**P01 角色单仓已于 2026-12-13 17:19（上海时间）完成 Harness 与飞书切换。** 09:00/20:00 两项任务已原位更新并回读，P01 工作簿 install+verify 通过，指纹 `5fd30d26240fba23`。7 项研究调度已退出，全部历史表、代码和文件保留。任务配置、外部调度和券商成交是三件事，分别查档。
+**P01 角色单仓 `p01_peer_12_4_19` 已于 2026-12-13 17:19（上海时间）完成 Harness 与 P01 飞书工作簿切换。** 仅保留工作日 09:00、20:00 两项线上任务；7 项研究任务已退出调度，历史表、代码和数据保留。原基础档 `p01_net`（2026-12-08 收盘启用）保留作旧仓退出、基础参数和历史复核。
 
-| 入口 | 当前职责 | 只读命令 |
-|---|---|---|
-| [线上系统](online/README.md) | P01，已切换为 `p01_peer_12_4_19`，自 2026-12-14 收盘信号起，单仓。原 `p01_net`（2026-12-08 收盘启用）保留作基础对照 | `python -m online --json` |
-| [策略研究](research/README.md) | 继续验证[概念角色](research/concept_roles/README.md)和 [P01 改进](research/p01/README.md)。其他方向的否决与追踪范围见[结项记录](research/LESSONS.md) | `python -m research --all` |
+| 项目 | 当前状态 |
+|---|---|
+| 线上档案 | `p01_peer_12_4_19`，参数指纹 `5fd30d26240fba23` |
+| 生效 | 2026-12-14 收盘信号起；首晨只发切换提示 |
+| 仓位 | 单仓，只生成研究计划，不连接券商下单 |
+| P01 工作簿 | 8 页签，install + verify 通过，指纹一致，replay=96，previous_backtest=156 |
+| 任务 | 09:00 push --harness；20:00 run --harness |
+| 历史对照 | 2022-01-04 至 2026-12-04，96 笔，净胜率 56.25%，累计 +1,255.99%，最大回撤 21.62% |
 
-**[打开交互式回测看板](artifacts/backtests/dashboard.html)** · [使用与重建](research/dashboard/README.md) · [角色单仓验收](docs/P01_ROLES_RELEASE.md)
+## 一、当前交易规则
 
-## 一、数据与执行
+[角色配置](config/roles_online.py) · [选股](online/p01/roles_pick.py) · [账户](online/p01/roles_account.py) · [卖点](online/p01/roles_exit.py) · [操作手册](docs/V7_PLAYBOOK.md) · [完整规则](docs/V7_STRATEGY.md)
 
-- 角色单仓使用 `data/backtest/cache/marketx_live_raw.pkl` 和 `data/adj/adj_factor.pkl`。开盘和官方涨跌停按当日原价核验，跨交易日的收盘比较用每个交易日原价乘当日因子。旧版复权缓存和实盘流水保留。
-- 只在完整收盘后生成角色库。当天确认的行情最早下一交易日收盘才能选用。行业按当日记录，ETF 映射和概念成员按上海时间 20:00 的观测截止点。价格联动群由历史行情独立计算，不读展示表或研究订单。
-- 只依赖两个原工作日任务。12 月 14 日早晨仅报切换，不使用旧单。晚间判断收盘后的实际登记仓位，空仓且其他核验通过才拟买首选。买入和卖出最早在下一交易日开盘尝试，成交以券商回报为准。
-- 本机行情、历史归档和实际账户数据不会随代码克隆而完整复制。核对[数据清单](docs/DATA_MANIFEST.md)、[时点留存](docs/PIT_ARCHIVE_SOP.md)、[工作簿隔离](docs/PROJECTS.md)。
-
-## 二、P01 目标买卖规则
-
-[角色配置](config/roles_online.py)、[选股器](online/p01/roles_pick.py)、[卖点](online/p01/roles_exit.py)、[风控](docs/P01_KILL_SWITCH.md)、[操作手册](docs/V7_PLAYBOOK.md)。下表、QuantBox 与飞书共用[层表](engine/v7_layers.py)。
+当前线上使用 **价格联动角色单仓**：主板非 ST，完整收盘后建库，信号日 5.5% < 涨幅 ≤ 9.5%，买前剔除弹性或小弟组走弱，同群强优先，次日开盘涨幅达到 +3% 放弃；持仓后锁定信号日行情群，弹性/小弟组走弱触发独立卖点，保留回撤 5% 和满 4 个交易日退出。当天确认的行情不能当天使用。
 
 <!-- LAYERS:BEGIN（由 scripts/gen_strategy_tables.py 生成，勿手改） -->
 ## 二·补、各层买卖点一览（大盘 / 行业板块 / 概念 / 个股）
@@ -65,34 +62,64 @@
 
 <!-- LAYERS:END -->
 
-## 三、同期比较
+## 二、两个线上入口
 
-2022-01-04 至 2026-12-04，共 1,192 个交易日。单仓，比例费用按名义 100 万元往返 0.36908%，日净值最大回撤。历史撮合假定可成交时开盘足额成交，未叠加实盘停机。
+| 时间 | 任务 | 唯一命令 |
+|---|---|---|
+| 工作日 09:00 | 晨间核对 | `scripts/quant_v7.py push --harness` |
+| 工作日 20:00 | 收盘计划、角色建库、选股、卖点、核仓、归档、飞书 | `scripts/quant_v7.py run --harness` |
 
-| 口径 | 平仓 | 净胜率 | 累计净收益 | 最大回撤 |
-|---|---:|---:|---:|---:|
-| **价格联动 12/4/19 单仓** | **96** | **56.25%** | **+1,255.99%** | **21.62%** |
-| 基础 P01，20:00 截止，收盘空仓才新增 | 114 | 41.23% | +10.31% | 70.64% |
-| 基础 P01，按日取成员，允许同开盘换仓 | 133 | 39.85% | +33.46% | 67.77% |
-| 冻结旧研究，含事后成员 | 156 | 46.79% | +8,221.63% | 36.18% |
+- 2026-12-14 首晨只发切换提示，不重发 12 月 11 日旧计划。
+- 第一份新计划来自 2026-12-14 完整收盘，供 12 月 15 日开盘核对。
+- 正式任务禁止指定旧日、跳过刷新或放宽时点；离线验收用 `roles_run check`。
+- `run --harness`、`push --harness` 会产生正式归档/飞书写入，不要为检查而运行。
 
-2026 年已参与选参。早期成员证据有限，行业包含按历史日期补采。价格角色也存在事后选择偏差。研究净收益不是未来回报承诺。原版差异见[时点复核](docs/P01_TIMING.md)，入选方案来自[追加试验](research/p01/roles/FILTERS.md)。
+## 三、飞书与账户证据
 
-## 四、运行与核对
+P01 工作簿：**每日信号 / 选股漏斗 / 持仓监控 / 策略说明 / 逐笔明细 / 前向对照 / 策略实验清单 / 运行日志**。
 
-[程序入口](scripts/quant_v7.py)保留旧路径。[两段完整任务正文](docs/P01_ROLES_HARNESS.md)只调用早晚两个 `--harness` 命令。它们有正式归档或飞书写入副作用。不要为检查而运行生产命令。只读核对使用以下命令。
+- 本次迁移保留历史行，未预填下一交易日持仓或信号；飞书回读 `ok=true`，`archived_signals=0`。
+- 实际成交以 `data/live/v7_fills.jsonl` 为准，持仓以 `data/live/v7_positions.json` 和 [流水回放](engine/v7_ledger.py) 核对；缺记录不能推断为空仓。
+- 回马枪、博主推荐、盘中主题的历史工作簿和页签全部保留，不再有定时任务。
+
+## 四、项目结构
+
+```text
+online/          线上入口：roles_run、角色建库、选股、卖点、账户
+research/        策略研究：concept_roles、p01、dashboard、历史归档
+config/          参数源：roles_online、v7、fees、settings
+engine/          共用交易规则：universe、rank、exit、execution、ledger
+data/            行情、PIT、成交和持仓本地数据
+scripts/         兼容命令与数据维护入口
+docs/            状态、规则、部署、审计和操作手册
+tests/           离线回归与验收
+```
+
+## 五、当前研究状态
+
+- [概念角色](research/concept_roles/README.md)：继续研究角色库和 P01 联动；不自动改线上。
+- [P01 改进](research/p01/README.md)：历史归因、角色回放和参数边界。
+- [交互式看板](artifacts/backtests/dashboard.html)：本机研究快照，不等于线上业绩。
+- 回马枪、博主推荐、盘中主题只保留历史表和研究文件，已退出调度。
+- 2026 年已参与选参；角色历史含静态成员和规则搜索，不等于未来收益。
+
+## 六、数据与运行边界
+
+- 角色单仓使用 `marketx_live_raw.pkl`、`adj_factor.pkl`，开盘/涨跌停按当日原价核验，跨日比较用各日原价乘因子。
+- 行业按当日记录，ETF 映射和概念成员按 20:00 已知名单；价格联动群由历史行情独立计算，不读展示表或研究订单。
+- 本机行情、历史归档和账户数据不会随代码克隆完整复制；核对[数据清单](docs/DATA_MANIFEST.md)、[时点留存](docs/PIT_ARCHIVE_SOP.md)。
+
+## 七、只读核对
 
 ```powershell
 python -m online --json
 python scripts/quant_v7.py schedule
 python -m online.p01.roles_run check --date 20261211
+python -m online.p01.roles_sheet verify
 python scripts/check_project_isolation.py --offline
-python scripts/gen_strategy_tables.py --check
-python scripts/gen_strategy_library_doc.py --check
-python scripts/gen_scripts_index.py --check
 python -m pytest
 ```
 
-完整角色回放用 `python -m research.p01.verify_online`，会刷新本机验收结果。`config.v7.as_command()`、`params_snapshot()` 和 [旧版审计](overview.md)保留为原 P01 复核工具。新方案按 `config.v7.online_snapshot()` 读取，选股与持仓均使用 [online/p01](online/p01/) 的角色引擎。
+[脚本索引](scripts/README.md) · [策略实验](docs/STRATEGY_LIBRARY.md) · [变更记录](docs/CHANGELOG.md) · [历史审计](overview.md)
 
-[脚本索引](scripts/README.md) · [策略实验](docs/STRATEGY_LIBRARY.md) · [变更记录](docs/CHANGELOG.md) · [主观想法工具](research/subjective/README.md)
+> 仅为量化研究参考，不构成投资建议。
