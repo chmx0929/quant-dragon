@@ -522,6 +522,15 @@ def signal_row(payload):
     ]
 
 
+def fmt_stock(row):
+    """漏斗展示：名称(代码)·板块；缺字段时退回代码。"""
+    code = str(row.get("code") or "")
+    name = str(row.get("name") or "")
+    sector = str(row.get("sector") or "")
+    label = f"{name}({code})" if name else code
+    return f"{label}·{sector}" if sector else label
+
+
 def funnel_rows(payload, funnel):
     if (
         digest(funnel) != payload["funnel_sha256"]
@@ -545,7 +554,7 @@ def funnel_rows(payload, funnel):
         rows.append([day, "未评估", "市场门未过", funnel["unevaluated"], "", PROFILE])
     for st in funnel["stages"]:
         detail = (
-            "、".join(c["code"] for c in st["codes"])
+            "、".join(fmt_stock(c) for c in st["codes"])
             if st["cut"] <= 9
             else f"{st['cut']} 只"
         )
@@ -556,7 +565,7 @@ def funnel_rows(payload, funnel):
             "最终候选",
             "仅候选，拟买须另查开盘计划",
             payload["n_candidates"],
-            "、".join(r["code"] for r in payload["candidates"]),
+            "、".join(fmt_stock(r) for r in payload["candidates"]),
             PROFILE,
         ]
     )
