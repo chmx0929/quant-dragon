@@ -44,14 +44,14 @@ def order(candidates):
 
 LABELS = {
     "S1": "主板当日有真实报价、非 ST/退市且上市满 60 个交易日",
+    "S3板块": "逐日行业与量价、非空头",
+    "S24": "自板块 250 日窗口低点以来个股涨幅非负",
+    "S3概念": "多头市场至少一个多头概念",
+    "R1": "剔除弹性组或小弟组走弱的候选",
     "S19": "信号日涨幅 >5.5% 且 ≤9.5%，成交额至少 1 亿元",
     "S20": "市值不超过 800 亿元，前 60 日收盘有效且 MA5>20>60",
     "S22": "放量上穿 MA7，收盘高于 MA28，前 20 日上涨成交额不少于下跌",
-    "S3板块": "逐日行业与量价、非空头",
-    "S3概念": "多头市场至少一个多头概念",
-    "S24": "自板块 250 日窗口低点以来个股涨幅非负",
     "S26": "最后 30 根分钟线齐全，首尾涨幅 ≤0.75%",
-    "R1": "剔除弹性组或小弟组走弱的候选",
 }
 
 
@@ -125,15 +125,44 @@ def choose(m, book, day, *, details=True):
     limit_blocked = f["count"] < v7.MIN_LIMIT_UP
     passed = not sent_blocked and not limit_blocked
     base, missing, groups = [], [], {}
+    peer_weak = 0
+    before_peer = 0
     cuts = defaultdict(list)
     if passed:
         quoted = p.available[t]
-        liquid = rise_pass(p.pct[t]) & (p.amount[t] * 1000 >= v7.MIN_AMT)
         if details:
             cuts["S1"] = [p.codes[j] for j in np.flatnonzero(~quoted)]
-            cuts["S19"] = [p.codes[j] for j in np.flatnonzero(quoted & ~liquid)]
-        for j in np.flatnonzero(quoted & liquid):
+        for j in np.flatnonzero(quoted):
             c = p.codes[j]
+            sector = ctx["industries"].get(c)
+            if sector not in groups:
+                groups[sector] = m.sectors.signal(ctx, sector, f["bull"])
+            group = groups[sector]
+            concepts = f["members"].get(c, [])
+            rising = [k for k in concepts if k in f["bullish"]]
+            if not group:
+                cuts["S3板块"].append(c)
+                continue
+            ref = p.adj[group["low"], j]
+            px = p.adj[t, j]
+            if not (np.isfinite(ref) and px >= ref > 0):
+                cuts["S24"].append(c)
+                continue
+            if f["bull"] and not rising:
+                cuts["S3概念"].append(c)
+                continue
+            lock = book.link(day, c)
+            peer = book.measure(day, c, lock)
+            if peer["weak"]:
+                cuts["R1"].append(c)
+                peer_weak += 1
+                continue
+            liquid = rise_pass(np.array([p.pct[t, j]]))[0] and (
+                p.amount[t, j] * 1000 >= v7.MIN_AMT
+            )
+            if not liquid:
+                cuts["S19"].append(c)
+                continue
             mv = f["mv"].get(c)
             z = p.adj[t - 60 : t, j]
             if not (
@@ -145,26 +174,9 @@ def choose(m, book, day, *, details=True):
             ):
                 cuts["S20"].append(c)
                 continue
-            px = p.adj[t, j]
             a, r = p.amount[t - 20 : t, j], p.pct[t - 20 : t, j]
             if not setup(z, px, a, r, p.amount[t, j]):
                 cuts["S22"].append(c)
-                continue
-            sector = ctx["industries"].get(c)
-            if sector not in groups:
-                groups[sector] = m.sectors.signal(ctx, sector, f["bull"])
-            group = groups[sector]
-            concepts = f["members"].get(c, [])
-            rising = [k for k in concepts if k in f["bullish"]]
-            if not group:
-                cuts["S3板块"].append(c)
-                continue
-            if f["bull"] and not rising:
-                cuts["S3概念"].append(c)
-                continue
-            ref = p.adj[group["low"], j]
-            if not (np.isfinite(ref) and px >= ref > 0):
-                cuts["S24"].append(c)
                 continue
             tail = m.tail_pct(day, c)
             if tail is None:
@@ -178,10 +190,7 @@ def choose(m, book, day, *, details=True):
             rank = rank_key(
                 v7.RANK, sector_strength=strength, in_sec_pct=pct, gain_since_low=gain
             )
-            lock = book.link(day, c)
-            peer = book.measure(day, c, lock)
-            if peer["weak"]:
-                cuts["R1"].append(c)
+            before_peer += 1
             base.append(
                 dict(
                     code=c,
@@ -237,7 +246,7 @@ def choose(m, book, day, *, details=True):
         candidates=rows[:10],
         all_candidates=rows,
         n_candidates=len(rows),
-        before_peer=len(base),
-        peer_excluded=[x for x in base if x["peer"]["weak"]],
+        before_peer=before_peer,
+        peer_excluded=peer_weak,
     )
     return rec, (funnel_for(p, day, rec, f, cuts, passed) if details else None), base
