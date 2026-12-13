@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import csv
 from datetime import datetime
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -38,6 +39,9 @@ TABS = (
     "运行日志",
 )
 SIGNALS, FUNNEL, POSITIONS, STRATEGY, TRADES, SHADOW, LIBRARY, LOG = TABS
+ROLE_TAB = "角色库"
+ROLE_COLUMNS = ["基准日", "行情段", "起点日", "确认日", "成员数", "代码", "名称", "角色", "锚点", "区间涨幅%"]
+ROLE_WAVES = 20
 HISTORY = "切换前历史（不执行）"
 ORIGINAL_ORDERS = (
     ROOT
@@ -134,8 +138,38 @@ class Workbook:
         )
         tabs = fm.list_tabs(self.key, self.token)
         self.tabs = {x["title"]: x for x in tabs}
-        if len(tabs) != len(TABS) or self.tabs.keys() != set(TABS):
+        extra = set(self.tabs) - set(TABS) - {ROLE_TAB}
+        if not set(TABS).issubset(self.tabs) or extra:
             raise ValueError("P01 页签不符，拒绝写入")
+
+    def ensure_role_tab(self):
+        """角色库为附加页；不存在时新建，不改变原 8 页迁移凭证。"""
+        if ROLE_TAB in self.tabs:
+            return
+        fm.ensure_tab(self.key, self.token, ROLE_TAB, len(self.tabs))
+        self.tabs = {x["title"]: x for x in fm.list_tabs(self.key, self.token)}
+
+    def ensure_role_capacity(self, needed):
+        """角色库多成员展开可能超过默认行数；只向末尾追加空行。"""
+        tab = self.tabs[ROLE_TAB]
+        grid = (tab or {}).get("grid_properties") or {}
+        size = int(grid.get("row_count") or 0)
+        if size <= 0 or not tab.get("sheet_id"):
+            raise ValueError("无法确认角色库页容量")
+        for start in range(size, needed, 5000):
+            fm.api(
+                "POST",
+                f"https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/{self.key}/dimension_range",
+                self.token,
+                {
+                    "dimension": {
+                        "sheetId": tab["sheet_id"],
+                        "majorDimension": "ROWS",
+                        "length": min(needed - start, 5000),
+                    }
+                },
+            )
+        self.tabs = {x["title"]: x for x in fm.list_tabs(self.key, self.token)}
 
     def get(self, name):
         tab = self.tabs[name]
@@ -572,6 +606,56 @@ def funnel_rows(payload, funnel):
     return rows
 
 
+def role_rows(waves, day):
+    """最近确认行情中，有角色的成员与锚点；一成员一行。"""
+    master = v7_universe.load_master(min(day, datetime.now(SH).strftime("%Y%m%d")))
+    rows = []
+    for w in sorted(waves, key=lambda x: x["confirmed"], reverse=True)[:ROLE_WAVES]:
+        members = w.get("members") or {}
+        anchor = w.get("anchor")
+        for code, mask in members.items():
+            if not mask and code != anchor:
+                continue
+            names = [name for i, name in enumerate(rule.NAMES) if int(mask) & (1 << i)]
+            rows.append([
+                day,
+                w.get("wave"),
+                w.get("start"),
+                w.get("confirmed"),
+                len(members),
+                code,
+                v7_universe.stock_name(master, code, day),
+                "、".join(names) if names else "成员",
+                "锚点" if code == anchor else "",
+                round(float(w.get("move") or 0) * 100, 2),
+            ])
+    return [ROLE_COLUMNS] + rows
+
+
+def sync_role(payload=None, book=None, day=None):
+    """角色库页：生产取当日归档；验收可传 live Book。"""
+    if payload is not None:
+        rb = (payload.get("context") or {}).get("role_book") or {}
+        path = ROOT / str(rb.get("file") or "")
+        if not rb or not path.is_file():
+            return
+        with gzip.open(path, "rt", encoding="utf8") as f:
+            raw = json.load(f)
+        rows = role_rows(raw.get("waves") or [], payload["date"])
+    elif book is not None and day:
+        rows = role_rows([book.freeze(w) for w in book.waves], day)
+    else:
+        return
+    wb = Workbook()
+    wb.ensure_role_tab()
+    wb.ensure_role_capacity(len(rows) + 10)
+    try:
+        old = wb.get(ROLE_TAB)
+    except ValueError:
+        old = []
+    wb.put(ROLE_TAB, old, rows, check_first=bool(old))
+
+
 def position_rows(payload):
     ctx = payload["context"]
     rows = []
@@ -716,6 +800,8 @@ def sync(payload, *, label, status):
                 old = wb.get(name) if name != SIGNALS else current
                 new = updated(name, old, payload, funnel=funnel, actual=actual)
                 wb.put(name, old, new)
+        if hasattr(wb, "ensure_role_tab"):
+            sync_role(payload=payload)
         note = f"{day} · {PROFILE} · 候选 {payload['n_candidates']} · {signal_row(payload)[11]}"
         log_result(label, status, note, wb=wb)
 

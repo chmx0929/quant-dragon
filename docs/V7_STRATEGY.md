@@ -14,7 +14,7 @@
 ## 二、角色单仓规则表
 
 <!-- LAYERS:BEGIN（由 scripts/gen_strategy_tables.py 生成，勿手改） -->
-## 二·补、各层买卖点一览（大盘 / 行业板块 / 概念 / 个股）
+## 二、各层买卖点一览（大盘 / 行业板块 / 概念 / 个股）
 
 > 本表由 engine/v7_layers.py 生成，读取 config/roles_online.py 和 config/v7.py。修改参数后跑 python scripts/gen_strategy_tables.py --write 重生成。
 
