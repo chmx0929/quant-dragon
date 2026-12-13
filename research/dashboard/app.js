@@ -251,7 +251,7 @@ async function paint(top=false,push=false){
   document.title=(S.page==="study"?byId.get(S.id).title:tabs[S.page])+" · 全项目回测看板";
   try{
     if(S.page==="study"||S.page==="compare")await paintStudies(seq);
-    else if(S.page==="home")await overview(seq);
+    else if(S.page==="home"){await overview(seq);streamlineHome();}
     else if(S.page==="grids")await paintGrid(seq);
     else if(S.page==="live")livePage();
     else library();

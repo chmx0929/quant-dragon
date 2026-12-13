@@ -40,3 +40,37 @@ function livePage(){
     '<thead><tr><th>代码</th><th>名称</th><th>股数</th><th>买入价</th></tr></thead><tbody>' + pos + '</tbody></table></div></section>' +
     '<div class="note">完整角色数据和历史在 P01 工作簿「角色库」「角色历史」；本页是只读追踪，不是交易指令。</div>';
 }
+
+// 首页精简：只保留当前线上卡和实盘卡；完整研究仍在导航页签。
+function streamlineHome(){
+  var w = $("#workspace");
+  if (!w) return;
+  var p01 = w.querySelector("#feature-p01");
+  if (!p01) return;
+  w.querySelectorAll(".home-card").forEach(function(node){
+    if (node.id !== "feature-p01") node.remove();
+  });
+  ["#role-cost", "#same-cost", "#retired-research"].forEach(function(sel){
+    var node = w.querySelector(sel);
+    if (node) node.remove();
+  });
+  var research = w.querySelector(".research-area");
+  if (research) research.remove();
+  var archive = w.querySelector(".archive-card");
+  if (archive) archive.remove();
+  var select = p01.querySelector(".home-select");
+  if (select) select.remove();
+  var landing = w.querySelector(".landing");
+  if (landing) {
+    var h = landing.querySelector("h1");
+    if (h) h.textContent = "P01 总览";
+    var p = landing.querySelector("p");
+    if (p) p.textContent = "先看当前线上与实盘；完整回测、参数和研究档案在顶部导航。";
+  }
+  var L = DB.live || {}, fills = L.fills || [], days = L.days || [], positions = L.positions || [];
+  p01.insertAdjacentHTML("afterend",
+    '<section class="card home-card" id="feature-live"><div class="top"><h2>实盘追踪</h2><span class="pill">只读</span></div>' +
+    '<p class="muted">' + fmt(days.length) + ' 个历史信号快照 · ' + fmt(fills.length) + ' 笔登记成交 · ' + fmt(positions.length) + ' 个持仓</p>' +
+    '<p class="muted">旧 p01_net 样本与新角色单仓分开；缺流水不代表空仓。</p>' +
+    '<div class="row">' + btn("page", "打开实盘追踪", "live", "primary") + '</div></section>');
+}
