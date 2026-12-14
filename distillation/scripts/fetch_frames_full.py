@@ -39,7 +39,7 @@ def work(p):
  if len(d.get("frames") or [])>=5:return d["bvid"],"skip",len(d.get("frames") or [])
  view=jget("https://api.bilibili.com/x/web-interface/view",{"bvid":d["bvid"]}).get("data") or {};d["frames"]=frames(d["bvid"],str(view.get("cid")));p.write_text(json.dumps(d,ensure_ascii=False,indent=1),encoding="utf-8");return d["bvid"],"ok",len(d["frames"])
 files=[]
-for uid in ["3546929266952873","11430504","1593359860","3706972811561025","471949556","3706966528494365","1124741569","625315686","95391373","415328137"]:
+for uid in ["3546929266952873","11430504","1593359860","3706972811561025","471949556","3706966528494365","1124741569","625315686","95391373","415328137","1730633213"]:
  files+=sorted((OUT/uid).glob("*.json"))
 print("files",len(files),flush=True)
 with ThreadPoolExecutor(max_workers=8) as ex:
