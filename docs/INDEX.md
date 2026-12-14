@@ -66,16 +66,18 @@
 | [WEIBO_KOL_RADAR_V1.md](WEIBO_KOL_RADAR_V1.md) | 微博盘中追踪与日终台账，旧文字样本的 MA20 分段试验 |
 | [CROSS_PLATFORM_RADAR_V1.md](CROSS_PLATFORM_RADAR_V1.md) | 跨平台经验雷达 CROSS-RADAR-v1：B站/知乎/微博/贴吧采集、弱转强验证、可靠性分级（13018篇；无P01增量） |
 | [ZHIHU_DISTILL_V1.md](ZHIHU_DISTILL_V1.md) | 知乎经验蒸馏 ZH-DISTILL-v1：34条高相关长文、涨停回马枪尾盘策略初筛（不接入P01） |
-| [../docs/BILI_UP_3706966528494365_20261210.md](BILI_UP_3706966528494365_20261210.md) | 向阳阳阳阳单视频ASR：科技诱多/红利银行白酒；不构成建议 |
+| [../distillation/reports/legacy/BILI_UP_3706966528494365_20261210.md](../distillation/reports/legacy/BILI_UP_3706966528494365_20261210.md) | 向阳阳阳阳单视频ASR：科技诱多/红利银行白酒；不构成建议 |
 | [../research/contest/bili_2026/FINAL_RESULT.md](../research/contest/bili_2026/FINAL_RESULT.md) | B 站标题代理研究，51 笔，胜率 39.2%，累计 −9.07%。与微博追踪分开 |
 | [../research/contest/bili_2026/STRATEGY_METHOD_V1.md](../research/contest/bili_2026/STRATEGY_METHOD_V1.md) | BiliMethod 日线近似，183 笔，历史股票资格以当前名称近似，不能视为当时已知 |
 | [../research/contest/bili_2026/MINUTE_TEST_RESULT.md](../research/contest/bili_2026/MINUTE_TEST_RESULT.md) | 旧 512 笔分钟结果已撤回。提前用了收盘信息，分钟排序和复权口径也有问题 |
 | [../research/contest/bili_2026/METHOD_LAYERS.md](../research/contest/bili_2026/METHOD_LAYERS.md) | 大盘、板块 ETF、个股、仓位四层研究假设，未接入 P01 |
 | [../research/contest/bili_2026/P01_OPTIMIZATION.md](../research/contest/bili_2026/P01_OPTIMIZATION.md) | P01优化四项全路径：全部跑输，不采用 |
 | [../research/contest/bili_2026/SIMILAR_UP_SCAN.md](../research/contest/bili_2026/SIMILAR_UP_SCAN.md) | 类似UP扫描：306作者/406视频，15候选/45ASR，ETF轮动近似失败 |
-| [UP_RADAR_V1.md](UP_RADAR_V1.md) | B站炒股UP策略雷达：299位UP初筛、25位候选、验证优先级与硬性准入 |
-| [QL_DISTILL_V1.md](QL_DISTILL_V1.md) | 擒龙先生 260条视频/252条字幕经验蒸馏、标题市场状态指数初筛与 QL-DISTILL-v1 历史观察记录（已结项） |
-| [UP_DISTILL_V1.md](UP_DISTILL_V1.md) | UP主「陈小群o」112条视频经验蒸馏、可编码规则初筛与 UP-DISTILL-v1 观察版（不进入生产） |
+| [distillation/README.md](../distillation/README.md) | 博主研究独立目录：六位UP全量视频/文本/关键帧与多博主经验蒸馏（只读研究，不改P01） |
+| [六位UP全量视频与蒸馏](../distillation/reports/UP_VIDEO_FULL_6UP_20261214.md) | 2494条视频、2456条文本、多UP市场状态/题材/风控语料与选股候选假设 |
+| [UP_RADAR_V1.md](../distillation/reports/legacy/UP_RADAR_V1.md) | B站炒股UP策略雷达：299位UP初筛、25位候选、验证优先级与硬性准入 |
+| [QL_DISTILL_V1.md](../distillation/reports/legacy/QL_DISTILL_V1.md) | 擒龙先生 260条视频/252条字幕经验蒸馏、标题市场状态指数初筛与 QL-DISTILL-v1 历史观察记录（已结项） |
+| [UP_DISTILL_V1.md](../distillation/reports/legacy/UP_DISTILL_V1.md) | UP主「陈小群o」112条视频经验蒸馏、可编码规则初筛与 UP-DISTILL-v1 观察版（不进入生产） |
 
 ## 历史研究和审计
 

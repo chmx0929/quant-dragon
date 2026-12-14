@@ -1,0 +1,5 @@
+data/videos/
+data/subtitles/
+analysis/frames_full.log
+__pycache__/
+*.pyc
