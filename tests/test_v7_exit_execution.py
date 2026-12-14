@@ -156,6 +156,8 @@ def test_intraday_ma5_includes_yesterdays_close_without_reusing_its_quote(tmp_pa
     monkeypatch.setattr("datahub.realtime.fetch_quotes", lambda codes: (quotes, 0))
     monkeypatch.setattr("scripts.exit_v7.load_previous_exit", lambda day: None)
     monkeypatch.setattr("engine.v7_index.load_sse", lambda days: ([100] * len(days), [], {}))
+    from config import roles_online
+    monkeypatch.setattr(roles_online, "active", lambda as_of: False)
     assert preview.main() == 0
     result = json.loads(preview.OUT.read_text(encoding="utf8"))
     assert result["date"] == day and len(result["sells"]) == 1

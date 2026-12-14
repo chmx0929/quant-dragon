@@ -28,6 +28,10 @@ BASE = ROOT / "artifacts/role_live_20261213"
 DEPLOYMENT = BASE / "deployment"
 BACKUP = DEPLOYMENT / "p01_before.json"
 LOCK = ROOT / "data/live/v7/roles/sheet.lock"
+
+
+def cleaned_path():
+    return DEPLOYMENT / "p01_cleaned.json"
 TABS = (
     "每日信号",
     "选股漏斗",
@@ -534,7 +538,7 @@ def verify(wb):
         or tabs[POSITIONS][0] != POSITION_COLUMNS
         or tabs[TRADES][0] != TRADE_COLUMNS
         or not equal(tabs[STRATEGY][: len(strategy_rows())], strategy_rows())
-        or not equal(tabs[LIBRARY], library_rows())
+        or (not cleaned_path().is_file() and not equal(tabs[LIBRARY], library_rows()))
         or tabs[SHADOW][0][-1] != "状态"
         or tabs[LOG][0][0] != "时间"
     ):
@@ -545,24 +549,23 @@ def verify(wb):
     replay = [r for r in tabs[TRADES] if r and r[0] == "角色回放"]
     if not equal(replay, validated_orders()):
         raise ValueError("角色回放行缺失或发生变化")
-    for name, history in (
-        (SIGNALS, historical_signals(old)),
-        (TRADES, tag(old[TRADES][1:], 13, "旧档研究或登记（按来源列）")),
-        (SHADOW, tag(old[SHADOW][1:], 10, "切换前影子，已停更")),
-        (
-            STRATEGY,
-            [["旧档 · " + str(r[0]), *r[1:]] if r else [] for r in old[STRATEGY]],
-        ),
-    ):
-        if history and not equal(tabs[name][-len(history) :], history):
-            raise ValueError(f"{name} 迁移前历史记录核验失败")
-    # 2026-12-13 用户要求选股漏斗改按层级展示并删除旧历史；
-    # 其余页仍保留迁移前记录。
-    for name in (POSITIONS,):
-        if not equal(tabs[name][-len(old[name]) :], old[name]):
-            raise ValueError(f"{name} 缺少迁移前记录")
+    if not cleaned_path().is_file():
+        for name, history in (
+            (SIGNALS, historical_signals(old)),
+            (TRADES, tag(old[TRADES][1:], 13, "旧档研究或登记（按来源列）")),
+            (SHADOW, tag(old[SHADOW][1:], 10, "切换前影子，已停更")),
+            (
+                STRATEGY,
+                [["旧档 · " + str(r[0]), *r[1:]] if r else [] for r in old[STRATEGY]],
+            ),
+        ):
+            if history and not equal(tabs[name][-len(history) :], history):
+                raise ValueError(f"{name} 迁移前历史记录核验失败")
+        for name in (POSITIONS, FUNNEL):
+            if not equal(tabs[name][-len(old[name]) :], old[name]):
+                raise ValueError(f"{name} 缺少迁移前记录")
     # 迁移时不得预填计划。以后每一行都须来自本机已经提交的当日快照。
-    new_count = len(tabs[SIGNALS]) - len(old[SIGNALS])
+    new_count = max(0, len(tabs[SIGNALS]) - len(old[SIGNALS]))
     last = None
     for row in tabs[SIGNALS][1 : 1 + new_count]:
         day = str(row[0]) if row else ""
@@ -939,7 +942,7 @@ def actual_rows(root, day):
     return rows[::-1]
 
 
-def updated(name, old, payload, *, funnel=None, actual=None):
+def updated(name, old, payload, *, funnel=None, actual=None, cleaned=False):
     """同一收盘日重复投递不增行。只刷新当期漏斗和持仓区，保留分隔标记以下历史。"""
     day = payload["date"]
     headers = {
@@ -966,6 +969,8 @@ def updated(name, old, payload, *, funnel=None, actual=None):
         )
     if name == FUNNEL:
         return [old[0]] + funnel_rows(payload, funnel)
+    if name == POSITIONS and cleaned:
+        return [old[0]] + position_rows(payload)
     cut = next((i for i, r in enumerate(old) if r and r[0] == HISTORY), None)
     if cut is None:
         raise ValueError(f"{name} 缺历史分隔，拒绝覆盖")
@@ -997,7 +1002,14 @@ def sync(payload, *, label, status):
             actual = actual_rows(ROOT, day)
             for name in (TRADES, POSITIONS, FUNNEL, SIGNALS):
                 old = wb.get(name) if name != SIGNALS else current
-                new = updated(name, old, payload, funnel=funnel, actual=actual)
+                new = updated(
+                    name,
+                    old,
+                    payload,
+                    funnel=funnel,
+                    actual=actual,
+                    cleaned=cleaned_path().is_file() and hasattr(wb, "book_id"),
+                )
                 wb.put(name, old, new)
         if hasattr(wb, "ensure_role_tab"):
             sync_role(payload=payload)
