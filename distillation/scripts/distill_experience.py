@@ -2,8 +2,8 @@
 """把六UPTop主题/规则整理为候选假设清单；只读分析文件，不改生产。"""
 import json
 from pathlib import Path
-D=Path(__file__).resolve().parents[1];a=json.loads((D/"analysis/analysis_6up.json").read_text(encoding="utf-8"))
-out={"version":"distillation-v1","generated_at":"2026-12-14","production":False,"base26":a.get("base26"),"common6_dates":a.get("common6_dates"),"hypotheses":[
+D=Path(__file__).resolve().parents[1];a=json.loads((D/"analysis/analysis_9up.json").read_text(encoding="utf-8"))
+out={"version":"distillation-v2","generated_at":"2026-12-14","production":False,"base26":a.get("base26"),"common9_dates":a.get("common9_dates"),"hypotheses":[
  {"id":"D1","name":"多UP风险共识","source":["擒龙先生","来去由心","牛散赵哥","土豆看财报","海螺复盘","_向阳阳阳阳"],"mapping":"P01市场门/仓位节流","status":"research","priority":"P1","evidence":"2026各UP风险词样本；六UP共同日仅9日","test":"2026文本标签→2022-2026全路径/样本外；只做降风险，不做硬清仓"},
  {"id":"D2","name":"国家队/韭菜指数市场情绪","source":["土豆看财报","海螺复盘"],"mapping":"P01市场门/情绪","status":"research","priority":"P1","evidence":"土豆2026韭菜/国家队词95/17；海螺国家队38","test":"先把口述数据转日序列（持仓/散户数/变化），再做PIT与增量"},
  {"id":"D3","name":"中军净额/龙头开板提前","source":["来去由心","牛散赵哥","_向阳阳阳阳"],"mapping":"角色R1/R2退出或买前避弱","status":"research","priority":"P1","evidence":"来去中军/开板；赵哥炸板/开板；向阳开板/放量","test":"moneyflow净额+limit_list.open_times；对比同群弱卖点增量"},
@@ -11,6 +11,9 @@ out={"version":"distillation-v1","generated_at":"2026-12-14","production":False,
  {"id":"D5","name":"分时抗跌/主动修复","source":["来去由心","_向阳阳阳阳"],"mapping":"开盘买前确认","status":"research","priority":"P2","evidence":"来去分时/回流；向阳放量/缩量/盘面","test":"分钟PIT；只做买前过滤或开盘放弃"},
  {"id":"D6","name":"观察清单/关注度","source":["_向阳阳阳阳","牛散赵哥"],"mapping":"排序/标签","status":"research","priority":"P3","evidence":"向阳每日观察清单；非推荐","test":"文本提及频次与角色同群对照；避免当股票池"},
  {"id":"D7","name":"5日线/MA5/7金叉死叉","source":["来去由心","牛散赵哥"],"mapping":"买卖点","status":"rejected","priority":"—","evidence":"MA5/7回测：替代卖点+296%、叠加+642%、金叉过滤+15.63%，均弱于基准+1255.99%","test":"不再重复"},
- {"id":"D8","name":"标题情绪指数择时","source":["擒龙先生"],"mapping":"市场门","status":"rejected","priority":"—","evidence":"标题情绪3日衰减；样本小、事后标签","test":"不再重复"}
+ {"id":"D8","name":"标题情绪指数择时","source":["擒龙先生"],"mapping":"市场门","status":"rejected","priority":"—","evidence":"标题情绪3日衰减；样本小、事后标签","test":"不再重复"},
+ {"id":"D9","name":"放量/缩量过左峰突破质量","source":["陈小群o"],"mapping":"个股买点/排序","status":"research","priority":"P1","evidence":"陈小群116条：涨停65、放量42、缩量35、左峰13；已有UP_DISTILL简单规则未通过","test":"左峰=N日高点；量能/前N日均量；过峰后3/5/10日；对比P01放量突破增量"},
+ {"id":"D10","name":"汇金/国家队卖出风险","source":["股林盟主_","土豆看财报","海螺复盘"],"mapping":"市场门","status":"research","priority":"P1","evidence":"股林25条：汇金4、国家队4、机构15、ETF14；土豆/海螺国家队语料","test":"结构化国家队持仓/汇金变动；做PIT市场门增量"},
+ {"id":"D11","name":"涨停/炸板/连板温度","source":["桃哥复盘-","牛散赵哥","来去由心"],"mapping":"市场门/角色情绪","status":"research","priority":"P1","evidence":"桃哥1500条：涨停136、炸板23、开板13、连板6；与P01情绪门重叠","test":"对比已有涨停家数/情绪门；只测增量，不重复加门"}
 ]}
 (D/"analysis/distilled_rules.json").write_text(json.dumps(out,ensure_ascii=False,indent=1),encoding="utf-8");print("saved",D/"analysis/distilled_rules.json")
