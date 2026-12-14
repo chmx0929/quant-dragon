@@ -55,10 +55,10 @@
   "uid": "471949556",
   "videos": 1319,
   "transcripts": 1292,
-  "frames5": 282,
-  "frames_any": 309,
+  "frames5": 402,
+  "frames_any": 432,
   "transcript_chars": 1855536,
-  "frame_ocr_chars": 40252,
+  "frame_ocr_chars": 60668,
   "dates": [
    "20200501",
    "20261214"
@@ -131,14 +131,14 @@
  },
  "新晋作手": {
   "uid": "1730633213",
-  "videos": 207,
-  "transcripts": 207,
+  "videos": 561,
+  "transcripts": 561,
   "frames5": 0,
   "frames_any": 0,
-  "transcript_chars": 452879,
+  "transcript_chars": 1241759,
   "frame_ocr_chars": 0,
   "dates": [
-   "20251218",
+   "20220730",
    "20261214"
   ]
  }
