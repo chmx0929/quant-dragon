@@ -49,11 +49,13 @@ def write_schemes(market_date: str) -> None:
     from engine.v7_layers import _layers
 
     profile = V7.online_snapshot(market_date)
-    market, sector, concept, stock = _layers(market_date)
+    layers = _layers(market_date)
+    pool = layers[0] if len(layers) == 5 else None
+    market, sector, concept, stock = layers[-4:]
     # 与 README 和飞书策略页共享展示规则。插件实验室的预设不会覆盖这里的参数。
     schemes = [
         {"key": "v7_breakout", "name": "P01 放量突破",
-         "desc": market["buy"] + "。" + stock["buy"], "slots": V7.MAX_POS, "enabled": True},
+         "desc": ((pool["buy"] + "。") if pool else "") + market["buy"] + "。" + stock["buy"], "slots": V7.MAX_POS, "enabled": True},
         {"key": "v7_sector", "name": "行业过滤与强度排序",
          "desc": sector["buy"] + " " + stock["buy_why"], "enabled": True},
         {"key": "v7_concept", "name": "概念多头排列",

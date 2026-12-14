@@ -644,11 +644,14 @@ def fmt_stock(row):
     name = str(row.get("name") or "")
     sector = str(row.get("sector") or "")
     label = f"{name}({code})" if name else code
-    return f"{label}·{sector}" if sector else label
+    text = f"{label}·{sector}" if sector else label
+    reason = str(row.get("reason") or "")
+    return f"{text}（{reason}）" if reason else text
 
 
 FUNNEL_LEVEL = {
     "S1": "选股池",
+    "S1R": "选股池",
     "S3板块": "板块层",
     "S24": "板块层",
     "S3概念": "板块层",

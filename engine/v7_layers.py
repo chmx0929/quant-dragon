@@ -116,6 +116,14 @@ def _layers(as_of: str | None = None) -> list[dict]:
         return _legacy_layers()
     return [
         dict(
+            layer="选股池",
+            buy="主板非 ST/退、上市满 60 个交易日；\u673a\u5668\u98ce\u9669\u6392\u9664：\u672a\u6765 30 \u4e2a\u81ea\u7136\u65e5\u5185\u89e3\u7981\uff08\u6bd4\u4f8b\u2265 1% \u6216\u672a\u62ab\u9732\uff09\u6216\u516c\u53f8/\u63a7\u80a1\u80a1\u4e1c/\u5b9e\u63a7\u4eba\u8bc1\u76d1\u4f1a\u672a\u7ed3\u6848\u7684\u80a1\u7968\u3002\u81ea 2026-12-15 \u6536\u76d8\u4fe1\u53f7\u8d77\u751f\u6548\u3002",
+            buy_why="\u98ce\u9669\u6392\u9664\u53ea\u4f7f\u7528\u4fe1\u53f7\u65e5\u6536\u76d8\u524d\u5df2\u516c\u544a\u7684\u4fe1\u606f\uff1a\u89e3\u7981\u7528 ann_date/float_date/float_ratio\uff0c\u8bc1\u76d1\u4f1a\u7528\u516c\u544a\u65e5\u6eda\u52a8\u8ddf\u8e2a\u7acb\u6848\u4e0e\u7ed3\u6848/\u5904\u7f5a\u3002\u4e3b\u677f\u4ee5\u5916\u3001ST\u3001\u9000\u5e02\u4ecd\u7531\u539f\u6765\u9009\u80a1\u6c60\u89c4\u5219\u6392\u9664\u3002\u6570\u636e\u672a\u5c31\u7eea\u65f6\u6682\u505c\u65b0\u589e\u3002",
+            sell="\u98ce\u9669\u6392\u9664\u4ec5\u7ea6\u675f\u65b0\u589e\uff0c\u4e0d\u89e6\u53d1\u6301\u4ed3\u5356\u51fa\u3002",
+            sell_why="\u5df2\u6301\u4ed3\u6309\u539f\u6709\u540c\u7fa4\u8d70\u5f31\u3001\u56de\u64a4\u4e0e\u5230\u671f\u89c4\u5219\u7ba1\u7406\u3002",
+            code="roles.UNLOCK_WINDOW_DAYS / roles.UNLOCK_MIN_RATIO / roles.RISK_EFFECTIVE_DATE",
+        ),
+        dict(
             layer="大盘（市场）",
             buy=f"当日去重涨停家数 ≥ {V.MIN_LIMIT_UP}，当日情绪分 ≥ {V.SENT_BUY_MIN}。任一不足或缺失均不新增。",
             buy_why="市场门只约束新增。上证前 7、28、56 日均线严格多头时，加验板块及概念多头。",
@@ -174,6 +182,8 @@ def execution_rows() -> list[dict]:
              why="已有待卖继续。流水、持仓或账户状态无法核实时暂停新增。"),
         dict(item="回测成本", rule=f"每笔按名义 100 万元往返 {round_trip_pct(1_000_000):.5f}%，含单边滑点 {SLIPPAGE*100:g}%。",
              why="仅用于历史策略比较。未模拟真实排队、容量和逐笔成交，线上另有账户风控。"),
+        dict(item="风险排除", rule="选股池先排除未来 30 个自然日内解禁（比例≥1%或未披露）、公司/控股股东/实控人证监会未结案；数据未就绪暂停新增。",
+             why="仅使用信号日收盘前已公告信息；解禁比例小于 1% 且已知的不误杀；不触发持仓卖出。"),
     ]
 
 

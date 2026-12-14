@@ -19,6 +19,10 @@ WINDOW, MIN_CORR, MAX_SIZE, FIRST = 60, 0.30, 30, 140
 MAX_AGE, STRONG_N, WEAK_N = 120, 4, 2
 MOVE, SHARE = 0.01, 0.60
 NAMES = ("龙头", "中军", "弹性", "小弟")
+# 选股池风险排除层（2026-12-15 收盘信号起生效；不进入 params_snapshot 指纹）
+UNLOCK_WINDOW_DAYS = 30
+UNLOCK_MIN_RATIO = 1.0
+RISK_EFFECTIVE_DATE = "20261215"
 
 
 def active(as_of: str) -> bool:

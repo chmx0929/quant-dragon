@@ -14,6 +14,7 @@ from config import roles_online as rule
 from datahub.rate_limit import get_pro
 from engine.v7_peer import Book
 from . import roles_refresh as refresh
+from . import roles_risk
 from .exit_v7 import _atomic_json
 from .roles_account import context, fingerprint
 from .roles_archive import archive_book, commit, snapshot
@@ -63,6 +64,9 @@ def render(payload, *, morning=False):
         f"避弱前 {payload['before_peer']} 只，入选 {payload['n_candidates']} 只。",
     ]
     rows.extend(ctx["kill_switch"].get("alerts", []))
+    risk = payload.get("risk") or {}
+    if risk.get("cut"):
+        rows.append(f"选股池风险排除 {risk['cut']} 只（解禁/证监会未结案）。")
     if payload.get("tail30_missing"):
         rows.append("尾盘数据不全，暂停新增，请核对。")
     for x in pos:
@@ -157,7 +161,12 @@ def evening(pro, cal, log):
             lambda: refresh.fetch_close(pro, day), "全市场收盘数据", log
         )
         refresh.sync_close(pro, cal, inputs, log)
+        refresh.ready(
+            lambda: roles_risk.refresh(day, pro), "风险排除数据", log
+        )
         prepared = build(cal, inputs=inputs, fetch_tail=True)
+        if not prepared[2].get("risk", {}).get("available"):
+            raise ValueError("风险排除数据未就绪，暂停新增")
         record = publish(cal, prepared)
     return record, render(record)
 
@@ -175,6 +184,7 @@ def check(day, online, bootstrap):
         if cal is None:
             raise ValueError("该日休市")
         inputs = refresh.fetch_close(pro, day)
+        refresh.ready(lambda: roles_risk.refresh(day, pro), "风险排除数据", log=lambda *a, **k: None)
     else:
         from .roles_data import calendar
 
@@ -184,6 +194,8 @@ def check(day, online, bootstrap):
     m, book, rec, funnel = build(cal, inputs=inputs)
     if rec["tail30_missing"]:
         raise ValueError("尾盘数据不全，验收未通过")
+    if not rec.get("risk", {}).get("available"):
+        raise ValueError("风险排除数据未就绪，验收未通过")
     info = dict(
         mode="只读预检",
         as_of=day,
@@ -197,6 +209,7 @@ def check(day, online, bootstrap):
         etf_as_of=rec["industry_etf"]["available"],
         members_as_of=rec["concept_member_observed"],
         funnel=funnel["check"],
+        risk=rec.get("risk"),
     )
     if bootstrap:
         if not online or rule.active(day):

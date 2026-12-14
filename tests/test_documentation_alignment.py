@@ -55,7 +55,8 @@ def test_same_strategy_text_in_docs_panel_and_sheet(tmp_path, monkeypatch, versi
         assert [layer[k] for k in ("layer", "buy", "sell", "buy_why", "sell_why")] in rows
     for name in ("README.md", "docs/V7_STRATEGY.md"):
         assert v7_layers.markdown().strip() in _read(name)
-    market, sector, concept, stock = v7_layers._layers(version.RULE_EFFECTIVE_DATE)
+    layers_eff = v7_layers._layers(version.RULE_EFFECTIVE_DATE)
+    market, sector, concept, stock = layers_eff[-4:]
     for layer in (market, stock):
         assert layer["buy"] in schemes["v7_breakout"]
     assert sector["buy"] in schemes["v7_sector"]

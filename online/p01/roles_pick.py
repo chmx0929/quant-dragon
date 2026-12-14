@@ -11,6 +11,7 @@ from config import roles_online as rule, v7
 from engine.v7_execution import high_open_cutoff
 from engine.v7_rank import rank_key
 from engine.v7_universe import stock_name
+from . import roles_risk
 
 
 def above(value, reference):
@@ -44,6 +45,7 @@ def order(candidates):
 
 LABELS = {
     "S1": "主板当日有真实报价、非 ST/退市且上市满 60 个交易日",
+    "S1R": roles_risk.LABEL,
     "S3板块": "逐日行业与量价、非空头",
     "S24": "自板块 250 日窗口低点以来个股涨幅非负",
     "S3概念": "多头市场至少一个多头概念",
@@ -82,9 +84,37 @@ def funnel_for(p, day, rec, f, cuts, passed):
             )
         )
         left = n
+    if "S1R" in cuts:
+        why = {
+            x["code"]: "；".join(x.get("reasons") or [])
+            for x in (rec.get("risk") or {}).get("excluded", [])
+        }
+        rows = [
+            dict(
+                code=c,
+                name=stock_name(p.master, c, day),
+                sector=f["sector"]["industries"].get(c),
+                reason=why.get(c, ""),
+            )
+            for c in cuts["S1R"]
+        ]
+        n = left - len(rows)
+        stages.append(
+            dict(
+                stage="S1R",
+                label=LABELS["S1R"],
+                enter=left,
+                passed=n,
+                remain=n,
+                cut=len(rows),
+                pass_rate=round(100 * n / left, 1) if left else 0,
+                codes=rows,
+            )
+        )
+        left = n
     if passed:
         for stage, label in LABELS.items():
-            if stage == "S1":
+            if stage in ("S1", "S1R"):
                 continue
             rows = [
                 dict(
@@ -156,8 +186,13 @@ def choose(m, book, day, *, details=True):
     quoted = p.available[t]
     if details:
         cuts["S1"] = [p.codes[j] for j in np.flatnonzero(~quoted)]
+    rflags = roles_risk.flags(day, p.codes)
+    quoted_codes = {p.codes[j] for j in np.flatnonzero(quoted)}
+    risk_cut = {c for c in quoted_codes if c in rflags["cuts"]}
+    cuts["S1R"] = sorted(risk_cut)
+    pool = np.array([j for j in np.flatnonzero(quoted) if p.codes[j] not in risk_cut])
     if passed:
-        for j in np.flatnonzero(quoted):
+        for j in pool:
             c = p.codes[j]
             sector = ctx["industries"].get(c)
             if sector not in groups:
@@ -273,5 +308,15 @@ def choose(m, book, day, *, details=True):
         n_candidates=len(rows),
         before_peer=before_peer,
         peer_excluded=peer_weak,
+        risk=dict(
+            available=rflags["available"],
+            as_of=rflags["as_of"],
+            window_days=rflags["window"],
+            min_ratio=rflags["min_ratio"],
+            cut=len(risk_cut),
+            excluded=[
+                dict(code=c, reasons=rflags["cuts"][c]) for c in sorted(risk_cut)
+            ],
+        ),
     )
     return rec, (funnel_for(p, day, rec, f, cuts, passed) if details else None), base
