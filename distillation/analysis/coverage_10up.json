@@ -55,10 +55,10 @@
   "uid": "471949556",
   "videos": 1319,
   "transcripts": 1292,
-  "frames5": 135,
-  "frames_any": 163,
+  "frames5": 173,
+  "frames_any": 200,
   "transcript_chars": 1855536,
-  "frame_ocr_chars": 18602,
+  "frame_ocr_chars": 23861,
   "dates": [
    "20200501",
    "20261214"
@@ -118,14 +118,14 @@
  },
  "财经导师大将之风": {
   "uid": "415328137",
-  "videos": 12,
-  "transcripts": 12,
+  "videos": 161,
+  "transcripts": 161,
   "frames5": 0,
   "frames_any": 0,
-  "transcript_chars": 30357,
+  "transcript_chars": 225877,
   "frame_ocr_chars": 0,
   "dates": [
-   "20261031",
+   "20240830",
    "20261214"
   ]
  }
