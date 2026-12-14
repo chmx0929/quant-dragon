@@ -75,6 +75,7 @@
 | [../research/contest/bili_2026/SIMILAR_UP_SCAN.md](../research/contest/bili_2026/SIMILAR_UP_SCAN.md) | 类似UP扫描：306作者/406视频，15候选/45ASR，ETF轮动近似失败 |
 | [distillation/README.md](../distillation/README.md) | 博主研究独立目录：六位UP全量视频/文本/关键帧与多博主经验蒸馏（只读研究，不改P01） |
 | [distillation/DISTILLATION_V2.md](../distillation/DISTILLATION_V2.md) | 九位UP经验蒸馏V2：D9过左峰/D10国家队/D11涨停温度；只做候选假设 |
+| [distillation/DISTILLATION_V3.md](../distillation/DISTILLATION_V3.md) | 十位UP视频×行情结合：情绪/涨停/均线状态下的条件化标签与选股应用 |
 | [六位UP全量视频与蒸馏](../distillation/reports/UP_VIDEO_FULL_6UP_20261214.md) | 2494条视频、2456条文本、多UP市场状态/题材/风控语料与选股候选假设 |
 | [UP_RADAR_V1.md](../distillation/reports/legacy/UP_RADAR_V1.md) | B站炒股UP策略雷达：299位UP初筛、25位候选、验证优先级与硬性准入 |
 | [QL_DISTILL_V1.md](../distillation/reports/legacy/QL_DISTILL_V1.md) | 擒龙先生 260条视频/252条字幕经验蒸馏、标题市场状态指数初筛与 QL-DISTILL-v1 历史观察记录（已结项） |

@@ -1,0 +1,132 @@
+{
+ "擒龙先生": {
+  "uid": "3546929266952873",
+  "videos": 263,
+  "transcripts": 263,
+  "frames5": 263,
+  "frames_any": 263,
+  "transcript_chars": 685017,
+  "frame_ocr_chars": 74936,
+  "dates": [
+   "20251002",
+   "20261214"
+  ]
+ },
+ "来去由心": {
+  "uid": "11430504",
+  "videos": 16,
+  "transcripts": 16,
+  "frames5": 16,
+  "frames_any": 16,
+  "transcript_chars": 62169,
+  "frame_ocr_chars": 2146,
+  "dates": [
+   "20250215",
+   "20261214"
+  ]
+ },
+ "牛散赵哥": {
+  "uid": "1593359860",
+  "videos": 436,
+  "transcripts": 436,
+  "frames5": 436,
+  "frames_any": 436,
+  "transcript_chars": 1625488,
+  "frame_ocr_chars": 113004,
+  "dates": [
+   "20230321",
+   "20261214"
+  ]
+ },
+ "土豆看财报": {
+  "uid": "3706972811561025",
+  "videos": 244,
+  "transcripts": 233,
+  "frames5": 243,
+  "frames_any": 243,
+  "transcript_chars": 462229,
+  "frame_ocr_chars": 79187,
+  "dates": [
+   "20260419",
+   "20261214"
+  ]
+ },
+ "海螺复盘": {
+  "uid": "471949556",
+  "videos": 1319,
+  "transcripts": 1292,
+  "frames5": 135,
+  "frames_any": 163,
+  "transcript_chars": 1855536,
+  "frame_ocr_chars": 18602,
+  "dates": [
+   "20200501",
+   "20261214"
+  ]
+ },
+ "_向阳阳阳阳": {
+  "uid": "3706966528494365",
+  "videos": 216,
+  "transcripts": 216,
+  "frames5": 0,
+  "frames_any": 30,
+  "transcript_chars": 403793,
+  "frame_ocr_chars": 1288,
+  "dates": [
+   "20260409",
+   "20261214"
+  ]
+ },
+ "股林盟主_": {
+  "uid": "1124741569",
+  "videos": 25,
+  "transcripts": 25,
+  "frames5": 0,
+  "frames_any": 0,
+  "transcript_chars": 82782,
+  "frame_ocr_chars": 0,
+  "dates": [
+   "20260922",
+   "20261214"
+  ]
+ },
+ "桃哥复盘-": {
+  "uid": "625315686",
+  "videos": 1500,
+  "transcripts": 1424,
+  "frames5": 0,
+  "frames_any": 0,
+  "transcript_chars": 1219210,
+  "frame_ocr_chars": 0,
+  "dates": [
+   "20200809",
+   "20261214"
+  ]
+ },
+ "陈小群o": {
+  "uid": "95391373",
+  "videos": 116,
+  "transcripts": 115,
+  "frames5": 0,
+  "frames_any": 0,
+  "transcript_chars": 238101,
+  "frame_ocr_chars": 0,
+  "dates": [
+   "20260909",
+   "20261212"
+  ]
+ },
+ "财经导师大将之风": {
+  "uid": "415328137",
+  "videos": 12,
+  "transcripts": 12,
+  "frames5": 0,
+  "frames_any": 0,
+  "transcript_chars": 30357,
+  "frame_ocr_chars": 0,
+  "dates": [
+   "20261031",
+   "20261214"
+  ]
+ }
+}
