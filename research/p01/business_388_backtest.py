@@ -23,22 +23,39 @@ ROOT=Path(__file__).resolve().parents[2];OUT=ROOT/"artifacts/p01_business_388_ba
 data=Data()
 rows=json.loads((ROOT/"distillation/analysis/business_elastic_250/business_position_tickets.json").read_text(encoding="utf-8"))
 valid=[x["name"] for x in rows if x["status"]=="ok"]
-# concept index from ths_daily_full by taxonomy code/name
+# concept index: actual THS index via taxonomy aliasOf; fallback construct from current members
 full=pickle.loads((ROOT/"data/ths/ths_daily_full.pkl").read_bytes());name_to_code={}
 for code,v in full.items():name_to_code.setdefault(v.get("name"),code)
-series={}
+tax_by_name={v["name"]:v for v in data.tax.values() if v.get("type")=="concept"}
+series={};construct=[]
 for nm in valid:
- code=data.tax_by_name.get(nm) if hasattr(data,"tax_by_name") else None
- code=code or name_to_code.get(nm)
- if code and code in full:series[nm]=(code,full[code])
-print("valid",len(valid),"with concept index",len(series),flush=True)
+ b=tax_by_name.get(nm,{});code=b.get("code");base=b.get("aliasOf") or nm;found=None
+ cand=[code]
+ bb=tax_by_name.get(base)
+ if bb:cand.append(bb.get("code"))
+ cand += [name_to_code.get(base),name_to_code.get(nm)]
+ for c in cand:
+  if c and c in full:found=(c,full[c]);break
+ if found:series[nm]=found
+ else:construct.append(nm)
+print("valid",len(valid),"with historical THS index",len(series),"to construct",len(construct),construct,flush=True)
 # current 346 concept membership (invert)
 valid_set=set(series);code_concepts=defaultdict(list)
 for nm in valid_set:
  for c in data.CM.get(nm,()):code_concepts[c].append(nm)
 print("codes in current valid concepts",len(code_concepts),flush=True)
-# align concept close and bull
+# align concept close and bull; construct missing concepts from current members
 p=panel();daypos={d:i for i,d in enumerate(p.days)}
+Z=np.load(ROOT/"artifacts/subjective/roles_20261213/prices.npz",allow_pickle=False)
+ZDAYS=[str(x) for x in Z["days"]];ZCODES=[str(x) for x in Z["codes"]];ZPOS={d:i for i,d in enumerate(ZDAYS)};ZCPOS={c:i for i,c in enumerate(ZCODES)};ZPCT=Z["pct_chg"]
+for nm in construct:
+ cols=[ZCPOS[c] for c in data.CM.get(nm,()) if c in ZCPOS]
+ if not cols:continue
+ ret=np.nanmean(ZPCT[:,cols],axis=1)
+ close=np.cumprod(1+np.nan_to_num(ret))*100.0
+ dates=ZDAYS
+ series[nm]=(f"constructed:{nm}",dict(dates=dates,close=close.tolist(),name=nm))
+print("with constructed total",len(series),flush=True)
 bull_by_day=defaultdict(set);concept_dates={}
 for nm,(code,rec) in series.items():
  closes=dict(zip(rec["dates"],rec["close"]));arr=np.array([closes.get(d,np.nan) for d in p.days],dtype=float);concept_dates[nm]=arr

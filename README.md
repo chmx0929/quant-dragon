@@ -125,7 +125,7 @@ tests/           离线回归与验收
 - [概念角色](research/concept_roles/README.md)：继续研究角色库和 P01 联动；不自动改线上。
 - [P01 改进](research/p01/README.md)：历史归因、角色回放和参数边界。
 - [2023-2026 同群主线主题图](distillation/analysis/theme_cycles/README.md)：93个行业/概念单主题图（同群龙头+中军为主），[PDF](distillation/analysis/theme_cycles/theme_cycles_2023_2026.pdf)；更细颗粒度见 [62个细概念图](distillation/analysis/fine_theme_cycles/README.md)（[PDF](distillation/analysis/fine_theme_cycles/fine_theme_cycles_2023_2026.pdf)）；2023/2026时间线见 [同群时间线](distillation/REPORT_2025_2026_SAME_GROUP_TIMELINE.md)。
-- [388/346业务概念扩展回测](research/p01/BUSINESS_388_BACKTEST.md)：基线96笔/+1255.99%/21.62%；替换346业务概念门A 70笔/+475.05%/32.94%；A+业务过滤B 61笔/+190.44%/34.08%；探索性代理（当前成员/业务有前视），无提升证据；P01未改。
+- [388/346业务概念扩展回测](research/p01/BUSINESS_388_BACKTEST.md)：基线96笔/+1255.99%/21.62%；替换346业务概念门A 70笔/+475.05%/32.94%；A+业务过滤B 61笔/+190.44%/34.08%；补回7个缺失概念历史指数后A/B逐笔不变；探索性代理（当前成员/业务有前视），无提升证据；P01未改。
 - [业务过滤回测（无法验证）](research/p01/BUSINESS_BACKTEST.md)：基线96笔/+1255.99%/21.62%；叠加业务过滤后完全相同；因历史概念成员仅2026-10起、96笔候选无概念数据，业务过滤未触发，非提升证据；P01未改。
 - [全量388概念业务相关弹性票版](research/p01/BUSINESS_ELASTIC_250.md)：先按同群+**业务相关**剔除无关成员（如白酒里的巨力索具），再取同群弹性票；346个有效概念，250日区间位置+最多/最少代表票+近250日走势图（[PDF](distillation/analysis/business_elastic_250/business_elastic_250d_trend.pdf)、[图索引](distillation/analysis/business_elastic_250/README.md)）。旧版未做业务过滤的弹性结果已删除。
 - [方案回测与实盘追踪](dashboard.html)：完整 Codex 全项目看板，含项目总览、策略回放、方案对比、参数实验、**实盘追踪**和研究索引；汇总1,819个回测方案、历史信号、登记成交与持仓。
