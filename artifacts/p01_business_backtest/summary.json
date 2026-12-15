@@ -1,0 +1,32 @@
+{
+ "baseline": {
+  "mode": "baseline",
+  "orders": 96,
+  "wins": 54,
+  "win_pct": 56.25,
+  "net_pct": 1255.9893403428143,
+  "dd_pct": 21.615473511444804,
+  "stats": {}
+ },
+ "business": {
+  "mode": "business",
+  "orders": 96,
+  "wins": 54,
+  "win_pct": 56.25,
+  "net_pct": 1255.9893403428143,
+  "dd_pct": 21.615473511444804,
+  "stats": {
+   "cand_total": 470,
+   "cand_kept": 470,
+   "cand_dropped": 0,
+   "buys": 98,
+   "top_has_biz": 98
+  }
+ },
+ "only_baseline": 0,
+ "only_business": 0,
+ "same": 98,
+ "only_baseline_rows": [],
+ "only_business_rows": [],
+ "business_concepts_used": 0
+}
