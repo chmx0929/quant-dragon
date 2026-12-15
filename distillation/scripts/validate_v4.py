@@ -63,7 +63,7 @@ def load_limit():
 
 def price_arrays():
     z=np.load(PRICES,allow_pickle=False);days=[str(x) for x in z["days"]];codes=[str(x) for x in z["codes"]]
-    return dict(days=days,codes=codes,pos={d:i for i,d in enumerate(days)},col={c:j for j,c in enumerate(codes)},open=z["open"],close=z["close"],high=z["high"],low=z["low"],amount=z["amount"],factor=z["factor"],pct_chg=z["pct_chg"],valid=z["valid"],seasoned=z["seasoned"],buy=z["buy"] if "buy" in z.files else None)
+    return dict(days=days,codes=codes,pos={d:i for i,d in enumerate(days)},col={c:j for j,c in enumerate(codes)},open=z["open"],close=z["close"],high=z["high"],low=z["low"],pre_close=z["pre_close"],amount=z["amount"],factor=z["factor"],pct_chg=z["pct_chg"],valid=z["valid"],seasoned=z["seasoned"],buy=z["buy"] if "buy" in z.files else None)
 
 def candidate_frame():
     dec=pd.read_csv(E/"decisions.csv");dec=dec[dec.source=="peer"].copy();dec["signal"]=dec.signal.astype(str);dec["next_day"]=dec.next_day.astype(str)

@@ -1,5 +1,5 @@
 {
- "version": "distillation-v8",
+ "version": "distillation-v9",
  "generated_at": "2026-12-15",
  "production": false,
  "base26": {
@@ -40,10 +40,11 @@
     "海螺复盘"
    ],
    "mapping": "P01市场门/情绪",
-   "status": "research",
+   "status": "rejected",
    "priority": "P1",
    "evidence": "土豆2026韭菜/国家队词95/17；海螺国家队38",
-   "test": "先把口述数据转日序列（持仓/散户数/变化），再做PIT与增量"
+   "test": "先把口述数据转日序列（持仓/散户数/变化），再做PIT与增量",
+   "v9": "宽基ETF份额、两融余额、散户资金代理均无可用市场门；账户跳过均变差；真实汇金/开户/股吧数据仍缺"
   },
   {
    "id": "D3",
@@ -154,7 +155,8 @@
    "evidence": "股林25条：汇金4、国家队4、机构15、ETF14；土豆/海螺国家队语料",
    "test": "结构化国家队持仓/汇金变动；做PIT市场门增量",
    "v4": "V4：本机缺汇金/国家队持仓、宽基ETF申赎或可追溯卖出数据",
-   "v5": "宽基ETF份额代理方向不支持下跌风险；仍需真实汇金/国家队持仓或申赎数据"
+   "v5": "宽基ETF份额代理方向不支持下跌风险；仍需真实汇金/国家队持仓或申赎数据",
+   "v9": "真实数据仍缺；ETF份额代理在D2/D10方向均不支持买入/卖出风险门"
   },
   {
    "id": "D11",
@@ -180,10 +182,11 @@
     "财经导师大将之风"
    ],
    "mapping": "分时/开盘确认",
-   "status": "research",
+   "status": "rejected",
    "priority": "P2",
    "evidence": "大将之风161条：竞价抓涨停、主力运作图形、空中盘旋等；主观性强",
-   "test": "只提取可量化竞价/分时字段；先做事件研究，不做个股池"
+   "test": "只提取可量化竞价/分时字段；先做事件研究，不做个股池",
+   "v9": "信号日竞价无稳定增量；买入日竞价涨幅>=0反而更差；竞价跳过账户均少赚；仅OHLCV代理无盘口/委托"
   },
   {
    "id": "D13",
@@ -208,5 +211,7 @@
  "v7_validation": "analysis/v7_validation.json",
  "v7_report": "DISTILLATION_V7.md",
  "v8_validation": "analysis/v8_validation.json",
- "v8_report": "DISTILLATION_V8.md"
+ "v8_report": "DISTILLATION_V8.md",
+ "v9_validation": "analysis/v9_validation.json",
+ "v9_report": "DISTILLATION_V9.md"
 }
