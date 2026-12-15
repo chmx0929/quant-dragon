@@ -5,7 +5,7 @@ from pathlib import Path
 from datetime import datetime,timezone,timedelta
 import numpy as np
 R=Path(__file__).resolve().parents[2];D=R/"distillation";OUT=D/"data/videos";C=timezone(timedelta(hours=8))
-idx=pickle.load(open(R/"data/index/sse_daily.pkl","rb"));sent=pickle.load(open(R/"data/sentiment/series.pkl","rb"));lim=pickle.load(open(R/"data/limit/limit_list.pkl","rb"))
+idx=pickle.load(open(R/"data/index/sse_daily.pkl","rb"));sent=pickle.load(open(R/"data/sentiment/series.pkl","rb"));lim=pickle.load(open(R/"data/limit/limit_list.pkl","rb"));limz=pickle.load(open(R/"data/limit/limit_list_z.pkl","rb"));limd=pickle.load(open(R/"data/limit/limit_list_d.pkl","rb"))
 days=sorted(idx)
 # 宽度用研究面板到2026-12-04；更晚日期用指数/涨停/情绪替代
 try:
@@ -31,7 +31,7 @@ def ctx(day):
  if m7 and m20 and m56:
   if m7>m20>m56:reg="bull"
   elif m7<m20<m56:reg="bear"
- lims=lim.get(day,[]);up=sum(1 for r in lims if r.get("limit")=="U");down=sum(1 for r in lims if r.get("limit")=="D");broken=sum(1 for r in lims if r.get("limit")=="Z")
+ lims=[r for r in lim.get(day,[]) if r.get("limit")=="U"];up=len(lims);down=len(limd.get(day,[]));broken=len(limz.get(day,[]))
  bup,bdn,amt=breadth(day)
  # outcomes
  nx=days[i+1] if i+1<len(days) else None
