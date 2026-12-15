@@ -94,6 +94,13 @@
 
 详见 `DISTILLATION_V9.md` 和 `analysis/v9_validation.json`。
 
+## 2023年至今单个概念/行业波动
+
+- 机器人概念2023-2026等权指数+同群热度（高潮/低谷）：`REPORT_2023_2026_CONCEPT_CYCLES.md`；
+- 图：`analysis/2023_2026_机器人概念_cycle.png`；8个概念对照：`analysis/2023_2026_concept_cycles_gallery.png`；
+- 脚本支持任意概念/行业：`scripts/plot_concept_cycles.py --concept 机器人概念`、`--sector 电力`；
+- 数据：`analysis/2023_2026_robot_concept_index.csv`、`analysis/2023_2026_robot_concept_heat.csv`。
+
 ## 2023年至今波动折线图
 
 - 上证指数2023-01-03至2026-12-14波动折线：`REPORT_2023_2026_VOLATILITY_CHART.md`；
