@@ -114,6 +114,11 @@
 - 索引：`analysis/theme_cycles/README.md`；PDF：`analysis/theme_cycles/theme_cycles_2023_2026.pdf`；机器人：`analysis/theme_cycles/concepts/robot.png`；
 - 报告：`REPORT_2023_2026_THEME_CYCLES.md`；脚本：`scripts/build_theme_cycles.py`；数据：`analysis/theme_cycles/theme_cycles.json`。
 
+## 概念区间位置与弹性票
+
+- 报告：research/p01/CONCEPT_RANGE_POSITION_250.md；图：analysis/elastic_theme_cycles/range_position_250.png；数据：analysis/elastic_theme_cycles/range_position_250.json；
+- 250日窗口高低点；当前位置=(当前-低)/(高-低)；63个细概念；弹性票按当前简称剔除ST/退市；
+
 ## 概念距250日窗口高点
 
 - 线上核对：线上无250日高点规则；250交易日用于板块低点；回撤高点是买入以来；

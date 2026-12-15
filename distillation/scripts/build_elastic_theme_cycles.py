@@ -18,6 +18,16 @@ for f in (OUT/"concepts").glob("*.png"):f.unlink()
 W=json.load(gzip.open(R/"data/live/v7/roles/book_history_20261214.json.gz","rt",encoding="utf-8"))["waves"]
 W=[x for x in W if "20230101"<=x["confirmed"]<="20261214"]
 TAX=json.loads((R/"data/plugin/quantbox_taxonomy.json").read_text(encoding="utf-8"));BOARDS=TAX["boards"]
+MASTER=json.loads((R/"data/alt/v7_security_master.pkl").read_text(encoding="utf-8")) if False else None
+try:
+ import pickle
+ MASTER=pickle.loads((R/"data/alt/v7_security_master.pkl").read_bytes());NAMES=MASTER.get("names") or {}
+except Exception:
+ NAMES={}
+def nm(c):
+ for a,b,n in NAMES.get(c,()):
+  if a<="20261215" and (not b or "20261215"<=b):return n
+ return c
 con={};CM=collections.defaultdict(set)
 for k,v in BOARDS.items():
  if v.get("type")!="concept":continue
@@ -89,6 +99,8 @@ def build_theme(name):
   if day not in tw:continue
   for c in codes:
    if c in members:rc[c]+=1;ecodes.add(c)
+ # exclude current ST/delisted names (online P01 excludes ST/delisted; research note: hindsight filter)
+ ecodes={c for c in ecodes if not any(k in nm(c) for k in ("ST","退"))}
  # top 20 by full-period realized vol (elastic role only)
  ranked=sorted(ecodes,key=lambda c:-vol_of([c]));basket=ranked[:20]
  idx=index_basket(basket);idx=idx[idx.index>=pd.Timestamp("2023-01-03")]
@@ -96,7 +108,7 @@ def build_theme(name):
  pks,trs=extrema(idx);top_pk=sorted(pks,key=lambda x:-x[1])[:2];top_tr=sorted(trs,key=lambda x:x[1])[:2]
  hpk,_=find_peaks(hs.fillna(0).rolling(5,center=True,min_periods=2).mean().values,distance=40,prominence=5);heat_pk=sorted([(hs.index[i],float(hs.iloc[i])) for i in hpk],key=lambda x:-x[1])[:2]
  dd=idx/idx.cummax()-1
- return dict(name=name,ths_n=len(members),elastic_n=len(ecodes),basket_n=len(basket),basket_vol=round(vol_of(basket),1),waves=len(tw),idx=idx,heat=hs,top_pk=top_pk,top_tr=top_tr,heat_pk=heat_pk,q80=q80,q20=q20,ret=float((idx.iloc[-1]/idx.iloc[0]-1)*100),maxdd=float(dd.min()*100),mdd_dt=str(dd.idxmin().date()),hi=(str(idx.idxmax().date()),round(float(idx.max()),1)),lo=(str(idx.idxmin().date()),round(float(idx.min()),1)))
+ return dict(name=name,ths_n=len(members),elastic_n=len(ecodes),basket_n=len(basket),basket_codes=basket,basket_vol=round(vol_of(basket),1),waves=len(tw),idx=idx,heat=hs,top_pk=top_pk,top_tr=top_tr,heat_pk=heat_pk,q80=q80,q20=q20,ret=float((idx.iloc[-1]/idx.iloc[0]-1)*100),maxdd=float(dd.min()*100),mdd_dt=str(dd.idxmin().date()),hi=(str(idx.idxmax().date()),round(float(idx.max()),1)),lo=(str(idx.idxmin().date()),round(float(idx.min()),1)))
 def draw(r,pdf,path):
  idx=r["idx"];hs=r["heat"].reindex(idx.index).fillna(0);x=idx.index
  fig=plt.figure(figsize=(12,7.2),dpi=140);gs=fig.add_gridspec(2,1,height_ratios=[2.4,1.0],hspace=0.16,left=0.08,right=0.95,top=0.90,bottom=0.09)
@@ -136,6 +148,14 @@ for r in res:
  hd.append(dict(name=r["name"],current=round(cur,1),high=round(hi,1),high_date=hdt,distance_pct=round(dist,2),window_start=str(win.index[0].date()),window_end=str(win.index[-1].date()),window_n=len(win),basket_n=r["basket_n"],basket_vol=r["basket_vol"],path=r["path"]))
 hd.sort(key=lambda x:-x["distance_pct"])
 (OUT/"high_distance_250.json").write_text(json.dumps(hd,ensure_ascii=False,indent=1),encoding="utf-8")
+# 区间位置：同窗口 i-250..i 低点=窗口累计收益首次最低（=收盘最低首次），高点=收盘最高
+rp=[]
+for r in res:
+ idx=r["idx"];win=idx.iloc[-251:];hi=float(win.max());hidx=win.idxmax();lo=float(win.min());lidx=win.idxmin();cur=float(idx.iloc[-1]);pos=(cur-lo)/(hi-lo)*100 if hi>lo else 50.0
+ tickets=[dict(code=c,name=nm(c)) for c in r["basket_codes"]]
+ rp.append(dict(name=r["name"],current=round(cur,1),high=round(hi,1),high_date=str(hidx.date()),low=round(lo,1),low_date=str(lidx.date()),position_pct=round(pos,2),distance_high_pct=round((cur/hi-1)*100,2),basket_n=r["basket_n"],basket_vol=r["basket_vol"],window_start=str(win.index[0].date()),window_end=str(win.index[-1].date()),elastic_tickets=tickets))
+rp.sort(key=lambda x:-x["position_pct"])
+(OUT/"range_position_250.json").write_text(json.dumps(rp,ensure_ascii=False,indent=1),encoding="utf-8")
 lines=["# 2023-2026 细概念弹性票图（同群弹性角色为主，高波动篮子）","","只取同群波段中的弹性角色；再按2023-2026年化波动率取前20只（不足全取）；同花顺细概念仅作归类；上证指数仅作波动参考。","","- PDF：elastic_theme_cycles_2023_2026.pdf；单图在 concepts/；数据：elastic_theme_cycles.json","","| 细概念 | 同花顺成员 | 同群弹性票 | 高波动篮子 | 篮子波动 | 区间收益 | 区间高 | 区间低 | 图 |","|---|---:|---:|---:|---:|---:|---|---|---|"]
 for r in js:lines.append(f"| {r['name']} | {r['ths_n']} | {r['elastic_n']} | {r['basket_n']} | {r['basket_vol']:.0f}% | {r['ret']:+.1f}% | {r['hi'][0]} {r['hi'][1]:.0f} | {r['lo'][0]} {r['lo'][1]:.0f} | [{r['path']}]({r['path']}) |")
 (OUT/"README.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
