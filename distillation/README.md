@@ -119,6 +119,11 @@
 - 报告：research/p01/CONCEPT_RANGE_POSITION_250.md；图：analysis/elastic_theme_cycles/range_position_250.png；数据：analysis/elastic_theme_cycles/range_position_250.json；
 - 250日窗口高低点；当前位置=(当前-低)/(高-低)；63个细概念；弹性票按当前简称剔除ST/退市；
 
+## 全量388个同花顺概念（同群过滤）
+
+- 388概念：同群相关（任一角色）→同群弹性（mask&4，剔除ST/退市）→高波动前20篮子；250日区间位置；代表弹性票（市值≤800亿，388表内出现次数最多/最少，同次数取波动率更大）；
+- 387个有效；1个无同群相关（科创次新股）；报告：research/p01/ALL_CONCEPTS_250.md；数据：analysis/all_concepts_250/all_concepts_position_tickets.json；
+
 ## 更细题材（华为链/AI/算力，19个）
 
 - 华为昇腾、华为鲲鹏、华为欧拉、华为海思、华为盘古、华为数字能源、华为手机、鸿蒙、DeepSeek、智谱AI、多模态AI、AI语料、AI PC、AI手机、AI视频、AI眼镜、英伟达、AIGC、AIDC；
