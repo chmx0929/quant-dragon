@@ -78,6 +78,14 @@
 
 详见 `DISTILLATION_V7.md` 和 `analysis/v7_validation.json`。
 
+## V8 候选验证：D5分时抗跌/主动修复
+
+- 信号日分时特征（close_loc、VWAP溢价、下午、尾盘、低点修复）均无稳定区分；96笔也无优势；
+- 次日开盘30分钟确认只能用于延迟买入；按10:00入场后first30强弱无优势；开盘价口径的强结果属于机械相关/单位问题，已纠正；
+- 不通过；未改P01；D12竞价/D2国家队留待后续。
+
+详见 `DISTILLATION_V8.md` 和 `analysis/v8_validation.json`。
+
 ## 目录
 
 | 路径 | 内容 |

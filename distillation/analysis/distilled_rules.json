@@ -1,5 +1,5 @@
 {
- "version": "distillation-v7",
+ "version": "distillation-v8",
  "generated_at": "2026-12-15",
  "production": false,
  "base26": {
@@ -81,11 +81,12 @@
     "_向阳阳阳阳"
    ],
    "mapping": "开盘买前确认",
-   "status": "research",
+   "status": "rejected",
    "priority": "P2",
    "evidence": "来去分时/回流；向阳放量/缩量/盘面",
    "test": "分钟PIT；只做买前过滤或开盘放弃",
-   "v7": "本地分钟parquet 5780个存在；D5留待下一轮单独做；不混入D13"
+   "v7": "本地分钟parquet 5780个存在；D5留待下一轮单独做；不混入D13",
+   "v8": "信号日分时特征无稳定增量；次日first30只能延迟到10:00，修正入场后亦无优势；不接入"
   },
   {
    "id": "D6",
@@ -205,5 +206,7 @@
  "v6_validation": "analysis/v6_validation.json",
  "v6_report": "DISTILLATION_V6.md",
  "v7_validation": "analysis/v7_validation.json",
- "v7_report": "DISTILLATION_V7.md"
+ "v7_report": "DISTILLATION_V7.md",
+ "v8_validation": "analysis/v8_validation.json",
+ "v8_report": "DISTILLATION_V8.md"
 }
