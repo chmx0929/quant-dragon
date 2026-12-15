@@ -1,0 +1,425 @@
+{
+ "version": "v5",
+ "generated_at": "2026-12-15",
+ "D10_proxy": {
+  "source": "宽基ETF份额代理：510300/159919/510350/510390/515380/510050/510850六只核心宽基ETF总份额；不等于汇金持仓",
+  "dates": 1605,
+  "last": "20261023",
+  "coverage": 494,
+  "base": {
+   "n": 494,
+   "net1": {
+    "n": 494,
+    "mean": 0.004,
+    "median": -0.002,
+    "win": 46.4
+   },
+   "net3": {
+    "n": 494,
+    "mean": 0.014,
+    "median": 0.006,
+    "win": 55.7
+   },
+   "gross1": {
+    "n": 494,
+    "mean": 0.008,
+    "median": 0.002,
+    "win": 51.6
+   },
+   "gross3": {
+    "n": 494,
+    "mean": 0.018,
+    "median": 0.01,
+    "win": 57.5
+   }
+  },
+  "variants": {
+   "chg5<0": {
+    "flagged": {
+     "n": 286,
+     "net1": {
+      "n": 286,
+      "mean": 0.006,
+      "median": -0.002,
+      "win": 47.6
+     },
+     "net3": {
+      "n": 286,
+      "mean": 0.018,
+      "median": 0.008,
+      "win": 57.3
+     },
+     "gross1": {
+      "n": 286,
+      "mean": 0.009,
+      "median": 0.002,
+      "win": 53.1
+     },
+     "gross3": {
+      "n": 286,
+      "mean": 0.021,
+      "median": 0.012,
+      "win": 58.7
+     }
+    },
+    "not": {
+     "n": 208,
+     "net1": {
+      "n": 208,
+      "mean": 0.002,
+      "median": -0.004,
+      "win": 44.7
+     },
+     "net3": {
+      "n": 208,
+      "mean": 0.009,
+      "median": 0.001,
+      "win": 53.4
+     },
+     "gross1": {
+      "n": 208,
+      "mean": 0.006,
+      "median": 0.0,
+      "win": 49.5
+     },
+     "gross3": {
+      "n": 208,
+      "mean": 0.013,
+      "median": 0.005,
+      "win": 55.8
+     }
+    }
+   },
+   "chg5_bottom20": {
+    "flagged": {
+     "n": 99,
+     "net1": {
+      "n": 99,
+      "mean": 0.009,
+      "median": -0.001,
+      "win": 48.5
+     },
+     "net3": {
+      "n": 99,
+      "mean": 0.019,
+      "median": 0.011,
+      "win": 64.6
+     },
+     "gross1": {
+      "n": 99,
+      "mean": 0.013,
+      "median": 0.003,
+      "win": 55.6
+     },
+     "gross3": {
+      "n": 99,
+      "mean": 0.023,
+      "median": 0.015,
+      "win": 65.7
+     }
+    },
+    "not": {
+     "n": 395,
+     "net1": {
+      "n": 395,
+      "mean": 0.003,
+      "median": -0.002,
+      "win": 45.8
+     },
+     "net3": {
+      "n": 395,
+      "mean": 0.013,
+      "median": 0.005,
+      "win": 53.4
+     },
+     "gross1": {
+      "n": 395,
+      "mean": 0.007,
+      "median": 0.001,
+      "win": 50.6
+     },
+     "gross3": {
+      "n": 395,
+      "mean": 0.017,
+      "median": 0.008,
+      "win": 55.4
+     }
+    }
+   },
+   "chg20<0": {
+    "flagged": {
+     "n": 305,
+     "net1": {
+      "n": 305,
+      "mean": 0.007,
+      "median": -0.001,
+      "win": 48.9
+     },
+     "net3": {
+      "n": 305,
+      "mean": 0.022,
+      "median": 0.013,
+      "win": 60.7
+     },
+     "gross1": {
+      "n": 305,
+      "mean": 0.011,
+      "median": 0.003,
+      "win": 55.4
+     },
+     "gross3": {
+      "n": 305,
+      "mean": 0.026,
+      "median": 0.017,
+      "win": 62.3
+     }
+    },
+    "not": {
+     "n": 189,
+     "net1": {
+      "n": 189,
+      "mean": -0.0,
+      "median": -0.005,
+      "win": 42.3
+     },
+     "net3": {
+      "n": 189,
+      "mean": 0.002,
+      "median": -0.004,
+      "win": 47.6
+     },
+     "gross1": {
+      "n": 189,
+      "mean": 0.004,
+      "median": -0.001,
+      "win": 45.5
+     },
+     "gross3": {
+      "n": 189,
+      "mean": 0.005,
+      "median": 0.0,
+      "win": 49.7
+     }
+    }
+   },
+   "chg20_bottom20": {
+    "flagged": {
+     "n": 99,
+     "net1": {
+      "n": 99,
+      "mean": 0.011,
+      "median": 0.002,
+      "win": 51.5
+     },
+     "net3": {
+      "n": 99,
+      "mean": 0.029,
+      "median": 0.019,
+      "win": 65.7
+     },
+     "gross1": {
+      "n": 99,
+      "mean": 0.015,
+      "median": 0.005,
+      "win": 55.6
+     },
+     "gross3": {
+      "n": 99,
+      "mean": 0.033,
+      "median": 0.022,
+      "win": 65.7
+     }
+    },
+    "not": {
+     "n": 395,
+     "net1": {
+      "n": 395,
+      "mean": 0.003,
+      "median": -0.003,
+      "win": 45.1
+     },
+     "net3": {
+      "n": 395,
+      "mean": 0.01,
+      "median": 0.005,
+      "win": 53.2
+     },
+     "gross1": {
+      "n": 395,
+      "mean": 0.006,
+      "median": 0.001,
+      "win": 50.6
+     },
+     "gross3": {
+      "n": 395,
+      "mean": 0.014,
+      "median": 0.008,
+      "win": 55.4
+     }
+    }
+   },
+   "chg1<0": {
+    "flagged": {
+     "n": 253,
+     "net1": {
+      "n": 253,
+      "mean": 0.007,
+      "median": 0.0,
+      "win": 50.2
+     },
+     "net3": {
+      "n": 253,
+      "mean": 0.024,
+      "median": 0.013,
+      "win": 62.1
+     },
+     "gross1": {
+      "n": 253,
+      "mean": 0.011,
+      "median": 0.004,
+      "win": 54.9
+     },
+     "gross3": {
+      "n": 253,
+      "mean": 0.027,
+      "median": 0.017,
+      "win": 63.2
+     }
+    },
+    "not": {
+     "n": 241,
+     "net1": {
+      "n": 241,
+      "mean": 0.001,
+      "median": -0.004,
+      "win": 42.3
+     },
+     "net3": {
+      "n": 241,
+      "mean": 0.004,
+      "median": -0.0,
+      "win": 49.0
+     },
+     "gross1": {
+      "n": 241,
+      "mean": 0.004,
+      "median": 0.0,
+      "win": 48.1
+     },
+     "gross3": {
+      "n": 241,
+      "mean": 0.008,
+      "median": 0.003,
+      "win": 51.5
+     }
+    }
+   }
+  },
+  "selected": {
+   "coverage": 95,
+   "base": {
+    "n": 96,
+    "mean": 0.031,
+    "median": 0.017,
+    "win": 56.2
+   },
+   "chg5<0": {
+    "flagged": {
+     "n": 46,
+     "mean": 0.04,
+     "median": 0.024,
+     "win": 60.9
+    },
+    "not": {
+     "n": 50,
+     "mean": 0.023,
+     "median": 0.011,
+     "win": 52.0
+    }
+   },
+   "chg5_bottom20": {
+    "flagged": {
+     "n": 19,
+     "mean": 0.031,
+     "median": 0.022,
+     "win": 57.9
+    },
+    "not": {
+     "n": 77,
+     "mean": 0.032,
+     "median": 0.016,
+     "win": 55.8
+    }
+   },
+   "chg20<0": {
+    "flagged": {
+     "n": 45,
+     "mean": 0.042,
+     "median": 0.025,
+     "win": 62.2
+    },
+    "not": {
+     "n": 51,
+     "mean": 0.022,
+     "median": 0.006,
+     "win": 51.0
+    }
+   }
+  }
+ },
+ "D11_account": {
+  "baseline": {
+   "n": 96,
+   "net_pct": 1255.99,
+   "dd_pct": 18.31,
+   "win_pct": 56.2
+  },
+  "D11_skip_limit_up_lt80": {
+   "n": 40,
+   "net_pct": 363.68,
+   "dd_pct": 16.51,
+   "win_pct": 57.5,
+   "skipped": 56
+  },
+  "D11_skip_max_board_ge10": {
+   "n": 84,
+   "net_pct": 1304.31,
+   "dd_pct": 16.01,
+   "win_pct": 59.5,
+   "skipped": 12
+  },
+  "D11_skip_broken_ge30": {
+   "n": 73,
+   "net_pct": 696.75,
+   "dd_pct": 17.06,
+   "win_pct": 57.5,
+   "skipped": 23
+  },
+  "D11_skip_broken_rate_ge0.34": {
+   "n": 89,
+   "net_pct": 1395.34,
+   "dd_pct": 17.06,
+   "win_pct": 58.4,
+   "skipped": 7
+  },
+  "D1_skip_risk_ge2": {
+   "n": 80,
+   "net_pct": 393.48,
+   "dd_pct": 18.31,
+   "win_pct": 51.2,
+   "skipped": 16
+  },
+  "D1_skip_stage_risk": {
+   "n": 84,
+   "net_pct": 655.18,
+   "dd_pct": 18.31,
+   "win_pct": 54.8,
+   "skipped": 12
+  }
+ },
+ "notes": [
+  "D10是宽基ETF份额代理，不是汇金真实持仓或申赎明细；只能作为方向性线索。",
+  "D11账户检验为96笔订单按“跳过当日新开仓、不递补”复合；回撤按逐笔净值，不含持仓期间日回撤。",
+  "未改P01。"
+ ]
+}
