@@ -32,7 +32,7 @@ for x in d:
   no_cap+=1;pick=None;least=None
  else:
   pick=sorted(cand,key=lambda z:(-z["occurrences"],-z["vol"],z["code"]))[0]
-  least=sorted(cand,key=lambda z:(z["occurrences"],z["vol"],z["code"]))[0]
+  least=sorted(cand,key=lambda z:(z["occurrences"],-z["vol"],z["code"]))[0]
  rows.append(dict(name=x["name"],position_pct=x["position_pct"],current=x["current"],high=x["high"],low=x["low"],high_date=x["high_date"],low_date=x["low_date"],ticket=pick,least_ticket=least,eligible_n=len(cand)))
 rows.sort(key=lambda z:(-z["position_pct"],z["name"]))
 (A/"ticket_selection_250.json").write_text(json.dumps(rows,ensure_ascii=False,indent=1),encoding="utf-8")
