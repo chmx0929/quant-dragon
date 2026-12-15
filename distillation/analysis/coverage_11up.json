@@ -55,10 +55,10 @@
   "uid": "471949556",
   "videos": 1319,
   "transcripts": 1292,
-  "frames5": 402,
-  "frames_any": 432,
+  "frames5": 1289,
+  "frames_any": 1312,
   "transcript_chars": 1855536,
-  "frame_ocr_chars": 60668,
+  "frame_ocr_chars": 190598,
   "dates": [
    "20200501",
    "20261214"
@@ -68,10 +68,10 @@
   "uid": "3706966528494365",
   "videos": 216,
   "transcripts": 216,
-  "frames5": 0,
-  "frames_any": 30,
+  "frames5": 215,
+  "frames_any": 216,
   "transcript_chars": 403793,
-  "frame_ocr_chars": 1288,
+  "frame_ocr_chars": 26710,
   "dates": [
    "20260409",
    "20261214"
@@ -81,10 +81,10 @@
   "uid": "1124741569",
   "videos": 25,
   "transcripts": 25,
-  "frames5": 0,
-  "frames_any": 0,
+  "frames5": 25,
+  "frames_any": 25,
   "transcript_chars": 82782,
-  "frame_ocr_chars": 0,
+  "frame_ocr_chars": 6064,
   "dates": [
    "20260922",
    "20261214"
@@ -94,10 +94,10 @@
   "uid": "625315686",
   "videos": 1500,
   "transcripts": 1424,
-  "frames5": 0,
-  "frames_any": 0,
+  "frames5": 1377,
+  "frames_any": 1490,
   "transcript_chars": 1219210,
-  "frame_ocr_chars": 0,
+  "frame_ocr_chars": 37129,
   "dates": [
    "20200809",
    "20261214"
@@ -107,10 +107,10 @@
   "uid": "95391373",
   "videos": 116,
   "transcripts": 115,
-  "frames5": 0,
-  "frames_any": 0,
+  "frames5": 91,
+  "frames_any": 112,
   "transcript_chars": 238101,
-  "frame_ocr_chars": 0,
+  "frame_ocr_chars": 23754,
   "dates": [
    "20260909",
    "20261212"
@@ -120,10 +120,10 @@
   "uid": "415328137",
   "videos": 161,
   "transcripts": 161,
-  "frames5": 0,
-  "frames_any": 0,
+  "frames5": 120,
+  "frames_any": 132,
   "transcript_chars": 225877,
-  "frame_ocr_chars": 0,
+  "frame_ocr_chars": 6403,
   "dates": [
    "20240830",
    "20261214"
@@ -133,10 +133,10 @@
   "uid": "1730633213",
   "videos": 561,
   "transcripts": 561,
-  "frames5": 0,
-  "frames_any": 0,
+  "frames5": 559,
+  "frames_any": 559,
   "transcript_chars": 1241759,
-  "frame_ocr_chars": 0,
+  "frame_ocr_chars": 33565,
   "dates": [
    "20220730",
    "20261214"
