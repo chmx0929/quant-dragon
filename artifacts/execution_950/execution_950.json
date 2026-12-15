@@ -1,0 +1,210 @@
+{
+ "p01": {
+  "n": 96,
+  "coverage_entry": 96,
+  "coverage_exit": 96,
+  "counts": {
+   "low_entry": 52,
+   "high_entry": 34,
+   "flat_entry": 10,
+   "low_exit": 57,
+   "high_exit": 31,
+   "flat_exit": 8,
+   "high_holding_trades": 58
+  },
+  "baseline": {
+   "n": 96,
+   "comp": 1255.99,
+   "dd": 18.31,
+   "win": 56.2,
+   "mean": 3.15
+  },
+  "price_effects": {
+   "entry_950_vs_open_all": 0.48,
+   "entry_950_vs_open_low": 0.43,
+   "entry_950_vs_open_high": 0.73,
+   "exit_950_vs_open_all": 0.02,
+   "exit_950_vs_open_high": -0.13,
+   "cost_median": 0.377
+  },
+  "variants": {
+   "all_950_entry_exit": {
+    "n": 96,
+    "comp": 783.87,
+    "dd": 24.11,
+    "win": 51.0,
+    "mean": 2.65
+   },
+   "entry_low_950": {
+    "n": 96,
+    "comp": 1006.88,
+    "dd": 21.06,
+    "win": 57.3,
+    "mean": 2.88
+   },
+   "entry_high_950": {
+    "n": 96,
+    "comp": 976.66,
+    "dd": 16.7,
+    "win": 53.1,
+    "mean": 2.87
+   },
+   "entry_all_950": {
+    "n": 96,
+    "comp": 794.24,
+    "dd": 20.42,
+    "win": 52.1,
+    "mean": 2.63
+   },
+   "exit_high_950": {
+    "n": 96,
+    "comp": 1189.3,
+    "dd": 20.81,
+    "win": 56.2,
+    "mean": 3.09
+   },
+   "exit_low_950": {
+    "n": 96,
+    "comp": 1214.31,
+    "dd": 21.48,
+    "win": 55.2,
+    "mean": 3.12
+   },
+   "exit_all_950": {
+    "n": 96,
+    "comp": 1240.25,
+    "dd": 24.98,
+    "win": 56.2,
+    "mean": 3.17
+   },
+   "combo_lowEntry_highExit": {
+    "n": 96,
+    "comp": 952.4,
+    "dd": 21.36,
+    "win": 55.2,
+    "mean": 2.84
+   },
+   "skip_high_entry": {
+    "n": 62,
+    "comp": 222.69,
+    "dd": 20.99,
+    "win": 54.8,
+    "mean": 2.21
+   },
+   "skip_high_entry_low950": {
+    "n": 62,
+    "comp": 163.41,
+    "dd": 21.42,
+    "win": 56.5,
+    "mean": 1.8
+   },
+   "early_high_open_exit_any_day": {
+    "n": 96,
+    "comp": 314.39,
+    "dd": 24.67,
+    "win": 57.3,
+    "mean": 1.71
+   }
+  },
+  "candidate": null
+ },
+ "candidates": {
+  "n": 495,
+  "coverage950": 495,
+  "low": 290,
+  "high": 154,
+  "flat": 51,
+  "all": {
+   "base1": {
+    "n": 495,
+    "mean": 0.43,
+    "win": 46.5
+   },
+   "base3": {
+    "n": 495,
+    "mean": 1.41,
+    "win": 55.6
+   },
+   "q1": {
+    "n": 495,
+    "mean": -0.08,
+    "win": 40.4
+   },
+   "q3": {
+    "n": 495,
+    "mean": 0.88,
+    "win": 50.1
+   }
+  },
+  "low_open": {
+   "base1": {
+    "n": 290,
+    "mean": 0.49,
+    "win": 48.3
+   },
+   "q1": {
+    "n": 290,
+    "mean": -0.03,
+    "win": 42.1
+   },
+   "base3": {
+    "n": 290,
+    "mean": 1.29,
+    "win": 55.2
+   },
+   "q3": {
+    "n": 290,
+    "mean": 0.76,
+    "win": 50.7
+   }
+  },
+  "high_open": {
+   "base1": {
+    "n": 154,
+    "mean": 0.2,
+    "win": 42.9
+   },
+   "q1": {
+    "n": 154,
+    "mean": -0.3,
+    "win": 37.0
+   },
+   "base3": {
+    "n": 154,
+    "mean": 1.32,
+    "win": 53.2
+   },
+   "q3": {
+    "n": 154,
+    "mean": 0.79,
+    "win": 46.1
+   }
+  },
+  "skip_high_base1": {
+   "n": 341,
+   "mean": 0.53,
+   "win": 48.1
+  },
+  "low950_else_open": {
+   "n": 495,
+   "mean": 0.12,
+   "win": 42.8
+  },
+  "low950_else_open_train": {
+   "n": 272,
+   "mean": -0.18,
+   "win": 38.6
+  },
+  "low950_else_open_review": {
+   "n": 223,
+   "mean": 0.48,
+   "win": 48.0
+  }
+ },
+ "notes": [
+  "P01基线为信号日收盘->次日开盘买、卖出信号日收盘->次日开盘卖；96笔已平仓、2笔未成交不计。",
+  "低开/高开=开盘价相对前收；9:50为分钟数据09:50收盘价。",
+  "仅替换成交价，未做完整资金/递补重放；early/skip不递补。",
+  "候选池495为可成交且过市场门的peer候选；非生产推荐。"
+ ]
+}
