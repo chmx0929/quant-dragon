@@ -94,6 +94,12 @@
 
 详见 `DISTILLATION_V9.md` 和 `analysis/v9_validation.json`。
 
+## 2026年同群行情时间线
+
+按角色库同群波段，整理2026-01-05至2026-12-14的行业/概念对照：8个阶段 + 12个月明细，含代表龙头、锚点与口径。
+
+详见 `REPORT_2026_SAME_GROUP_TIMELINE.md` 和 `analysis/2026_timeline.json`（脚本 `scripts/build_2026_timeline.py`）。
+
 ## 目录
 
 | 路径 | 内容 |
