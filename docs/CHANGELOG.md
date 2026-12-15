@@ -1,5 +1,13 @@
 # 变更与复盘流水（从 README 拆出）
 
+398. **B方案全维度叉乘寻参：仍打不过基线（2026-12-15）**
+
+  - 3888组全因子：role base/fast/slow × rank insec/gain/sector/conc × strong on/off × PCT_B4.5/5.5/6.5 × PCT_MAX9.5/10.5 × gap2/3/4 × trail4/5/6% × hold3/4/5；
+  - B最好：72笔/+348.46%/回撤28.64%/train+44.57%/test+210.20%；基线：96笔/+1255.99%/21.62%/train+162.93%/test+415.72%；基线全面胜出；
+  - 按train选B最优：train+134.06%/test+68.25%；基线train+162.93%/test+415.72%；
+  - 事件级回放精确复现基线；B默认事件级62笔/+166.31%与逐日choose 61笔/+190.44%差1笔；B最优仍远低基线；
+  - 结论：B问题在过滤维度而非参数；非PIT；3888组多重比较；未改P01；报告：research/p01/BUSINESS_388_GRID.md；脚本：research/p01/business_388_grid.py；数据：artifacts/p01_business_388_grid/。
+
 397. **388/346业务概念回测变差诊断（2026-12-15）**
 
   - 基线96笔sum302；A剔除40笔基线(+97.0%)，B再剔除14笔not_business(+92.9%,平均+6.6%)；A-only 18笔(+92.2%)被B换为9笔(+15.7%)；

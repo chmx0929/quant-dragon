@@ -125,6 +125,7 @@ tests/           离线回归与验收
 - [概念角色](research/concept_roles/README.md)：继续研究角色库和 P01 联动；不自动改线上。
 - [P01 改进](research/p01/README.md)：历史归因、角色回放和参数边界。
 - [2023-2026 同群主线主题图](distillation/analysis/theme_cycles/README.md)：93个行业/概念单主题图（同群龙头+中军为主），[PDF](distillation/analysis/theme_cycles/theme_cycles_2023_2026.pdf)；更细颗粒度见 [62个细概念图](distillation/analysis/fine_theme_cycles/README.md)（[PDF](distillation/analysis/fine_theme_cycles/fine_theme_cycles_2023_2026.pdf)）；2023/2026时间线见 [同群时间线](distillation/REPORT_2025_2026_SAME_GROUP_TIMELINE.md)。
+- [B方案全维度叉乘寻参](research/p01/BUSINESS_388_GRID.md)：3888组全因子（3角色库×4排序×强群2×PCT_B3×PCT_MAX2×高开3×TRAIL3×HOLD3）；B最好+348.46%/回撤28.64%，基线+1255.99%/21.62%；基线上涨/回撤/train/test全面胜出；非PIT代理；P01未改。
 - [388/346业务概念回测变差诊断](research/p01/BUSINESS_388_BACKTEST_DIAGNOSIS.md)：被过滤掉的是基线大赢家（宏和科技+33.7%、中闽能源+29.6%等）；概念门滞后、业务过滤筛掉跨界弹性票、交易/仓位下降、收益高度集中；非“更精准=更好”；P01未改。
 - [388/346业务概念扩展回测](research/p01/BUSINESS_388_BACKTEST.md)：基线96笔/+1255.99%/21.62%；替换346业务概念门A 70笔/+475.05%/32.94%；A+业务过滤B 61笔/+190.44%/34.08%；补回7个缺失概念历史指数后A/B逐笔不变；探索性代理（当前成员/业务有前视），无提升证据；P01未改。
 - [业务过滤回测（无法验证）](research/p01/BUSINESS_BACKTEST.md)：基线96笔/+1255.99%/21.62%；叠加业务过滤后完全相同；因历史概念成员仅2026-10起、96笔候选无概念数据，业务过滤未触发，非提升证据；P01未改。
