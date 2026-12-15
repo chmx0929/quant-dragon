@@ -94,6 +94,12 @@
 
 详见 `DISTILLATION_V9.md` 和 `analysis/v9_validation.json`。
 
+## 2023年至今波动折线图
+
+- 上证指数2023-01-03至2026-12-14波动折线：`REPORT_2023_2026_VOLATILITY_CHART.md`；
+- 单图：`analysis/2023_2026_sse_line.png`；组合图（走势+20日滚动波动率+同群热度）：`analysis/2023_2026_market_volatility.png`；
+- 脚本：`scripts/plot_2023_2026_volatility.py`；序列：`analysis/2023_2026_market_series.csv`、`analysis/2023_2026_same_group_daily.csv`。
+
 ## 2025→2026年同群行情时间线
 
 按角色库同群波段，整理2025-01-02至2026-12-14的行业/概念对照：
