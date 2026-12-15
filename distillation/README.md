@@ -94,6 +94,13 @@
 
 详见 `DISTILLATION_V9.md` 和 `analysis/v9_validation.json`。
 
+## 2023-2026 细概念弹性票图（67个）
+
+- 只取同群弹性角色（mask&4），按全区间年化波动率取前20只高波动篮子；上证指数虚线作波动参考；
+- 篮子波动普遍55%-96%（上证15%），与大盘明显分化；
+- 索引：`analysis/elastic_theme_cycles/README.md`；PDF：`analysis/elastic_theme_cycles/elastic_theme_cycles_2023_2026.pdf`；人形机器人：`analysis/elastic_theme_cycles/concepts/humanoid_robot.png`；
+- 报告：`REPORT_2023_2026_ELASTIC_THEME_CYCLES.md`；脚本：`scripts/build_elastic_theme_cycles.py`；数据：`analysis/elastic_theme_cycles/elastic_theme_cycles.json`。
+
 ## 2023-2026 更细颗粒度概念图（62个）
 
 - 细概念池：同花顺概念成员1-600只，剔除机器人1256/AI1095/新能源车1086/华为1012等宽概念；
