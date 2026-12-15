@@ -1,5 +1,5 @@
 {
- "version": "distillation-v6",
+ "version": "distillation-v7",
  "generated_at": "2026-12-15",
  "production": false,
  "base26": {
@@ -84,7 +84,8 @@
    "status": "research",
    "priority": "P2",
    "evidence": "来去分时/回流；向阳放量/缩量/盘面",
-   "test": "分钟PIT；只做买前过滤或开盘放弃"
+   "test": "分钟PIT；只做买前过滤或开盘放弃",
+   "v7": "本地分钟parquet 5780个存在；D5留待下一轮单独做；不混入D13"
   },
   {
    "id": "D6",
@@ -190,10 +191,11 @@
     "新晋作手"
    ],
    "mapping": "市场门/题材阶段",
-   "status": "research",
+   "status": "rejected",
    "priority": "P2",
    "evidence": "新晋作手561条：AI140、半导体115、涨停127、放量118、缩量94；标题含指数/成交额/板块",
-   "test": "把标题中的指数/成交额/板块转为日度结构化；只测市场门/题材增量；后台补齐后重算"
+   "test": "把标题中的指数/成交额/板块转为日度结构化；只测市场门/题材增量；后台补齐后重算",
+   "v7": "指数/成交额/行业主线/扩散/轮动未形成稳定市场门增量；扩散前20%训练/检验符号翻转；账户跳过不稳定"
   }
  ],
  "v4_validation": "analysis/v4_validation.json",
@@ -201,5 +203,7 @@
  "v5_validation": "analysis/v5_validation.json",
  "v5_report": "DISTILLATION_V5.md",
  "v6_validation": "analysis/v6_validation.json",
- "v6_report": "DISTILLATION_V6.md"
+ "v6_report": "DISTILLATION_V6.md",
+ "v7_validation": "analysis/v7_validation.json",
+ "v7_report": "DISTILLATION_V7.md"
 }
