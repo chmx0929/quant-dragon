@@ -29,13 +29,14 @@ for x in d:
   if 0<m<=800:
    cand.append(dict(code=c,name=t["name"],occurrences=int(occ[c]),vol=round(vol(c),1),mv_yi=round(m,1)))
  if not cand:
-  no_cap+=1;pick=None
+  no_cap+=1;pick=None;least=None
  else:
   pick=sorted(cand,key=lambda z:(-z["occurrences"],-z["vol"],z["code"]))[0]
- rows.append(dict(name=x["name"],position_pct=x["position_pct"],current=x["current"],high=x["high"],low=x["low"],high_date=x["high_date"],low_date=x["low_date"],ticket=pick,eligible_n=len(cand)))
+  least=sorted(cand,key=lambda z:(z["occurrences"],z["vol"],z["code"]))[0]
+ rows.append(dict(name=x["name"],position_pct=x["position_pct"],current=x["current"],high=x["high"],low=x["low"],high_date=x["high_date"],low_date=x["low_date"],ticket=pick,least_ticket=least,eligible_n=len(cand)))
 rows.sort(key=lambda z:(-z["position_pct"],z["name"]))
 (A/"ticket_selection_250.json").write_text(json.dumps(rows,ensure_ascii=False,indent=1),encoding="utf-8")
 print("n",len(rows),"no_cap",no_cap)
 for nm in ["PEEK材料","减速器","人形机器人","信创","黄金","铜"]:
- x=next((r for r in rows if r["name"]==nm),None); print(nm,x["ticket"] if x else None)
+ x=next((r for r in rows if r["name"]==nm),None); print(nm,"MOST",x["ticket"] if x else None,"LEAST",x["least_ticket"] if x else None)
 print("top",[(r["name"],r["ticket"]["name"],r["ticket"]["occurrences"],r["ticket"]["vol"],r["ticket"]["mv_yi"]) for r in rows[:8]])

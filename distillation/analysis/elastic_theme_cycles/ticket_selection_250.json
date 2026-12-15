@@ -14,6 +14,13 @@
    "vol": 62.2,
    "mv_yi": 148.7
   },
+  "least_ticket": {
+   "code": "002164.SZ",
+   "name": "宁波东力",
+   "occurrences": 1,
+   "vol": 55.5,
+   "mv_yi": 136.4
+  },
   "eligible_n": 20
  },
  {
@@ -30,6 +37,13 @@
    "occurrences": 13,
    "vol": 63.9,
    "mv_yi": 116.0
+  },
+  "least_ticket": {
+   "code": "600345.SH",
+   "name": "长江通信",
+   "occurrences": 3,
+   "vol": 57.5,
+   "mv_yi": 112.1
   },
   "eligible_n": 20
  },
@@ -48,6 +62,13 @@
    "vol": 62.2,
    "mv_yi": 148.7
   },
+  "least_ticket": {
+   "code": "603370.SH",
+   "name": "华新精科",
+   "occurrences": 1,
+   "vol": 246.5,
+   "mv_yi": 58.2
+  },
   "eligible_n": 18
  },
  {
@@ -64,6 +85,13 @@
    "occurrences": 13,
    "vol": 63.9,
    "mv_yi": 116.0
+  },
+  "least_ticket": {
+   "code": "600228.SH",
+   "name": "返利科技",
+   "occurrences": 3,
+   "vol": 62.3,
+   "mv_yi": 34.7
   },
   "eligible_n": 20
  },
@@ -82,6 +110,13 @@
    "vol": 63.1,
    "mv_yi": 26.6
   },
+  "least_ticket": {
+   "code": "000798.SZ",
+   "name": "中水渔业",
+   "occurrences": 1,
+   "vol": 46.1,
+   "mv_yi": 32.6
+  },
   "eligible_n": 20
  },
  {
@@ -98,6 +133,13 @@
    "occurrences": 13,
    "vol": 63.9,
    "mv_yi": 116.0
+  },
+  "least_ticket": {
+   "code": "600593.SH",
+   "name": "大连圣亚",
+   "occurrences": 1,
+   "vol": 59.0,
+   "mv_yi": 45.6
   },
   "eligible_n": 20
  },
@@ -116,6 +158,13 @@
    "vol": 60.9,
    "mv_yi": 106.8
   },
+  "least_ticket": {
+   "code": "603285.SH",
+   "name": "键邦股份",
+   "occurrences": 1,
+   "vol": 102.1,
+   "mv_yi": 39.9
+  },
   "eligible_n": 20
  },
  {
@@ -132,6 +181,13 @@
    "occurrences": 13,
    "vol": 59.0,
    "mv_yi": 47.0
+  },
+  "least_ticket": {
+   "code": "002889.SZ",
+   "name": "东方嘉盛",
+   "occurrences": 1,
+   "vol": 52.5,
+   "mv_yi": 56.8
   },
   "eligible_n": 20
  },
@@ -150,6 +206,13 @@
    "vol": 63.9,
    "mv_yi": 116.0
   },
+  "least_ticket": {
+   "code": "000681.SZ",
+   "name": "视觉中国",
+   "occurrences": 2,
+   "vol": 56.2,
+   "mv_yi": 100.2
+  },
   "eligible_n": 20
  },
  {
@@ -166,6 +229,13 @@
    "occurrences": 12,
    "vol": 65.6,
    "mv_yi": 322.2
+  },
+  "least_ticket": {
+   "code": "603125.SH",
+   "name": "常青科技",
+   "occurrences": 1,
+   "vol": 57.9,
+   "mv_yi": 64.7
   },
   "eligible_n": 19
  },
@@ -184,6 +254,13 @@
    "vol": 60.9,
    "mv_yi": 106.8
   },
+  "least_ticket": {
+   "code": "000628.SZ",
+   "name": "高新发展",
+   "occurrences": 1,
+   "vol": 60.1,
+   "mv_yi": 167.8
+  },
   "eligible_n": 20
  },
  {
@@ -200,6 +277,13 @@
    "occurrences": 13,
    "vol": 61.6,
    "mv_yi": 96.9
+  },
+  "least_ticket": {
+   "code": "603803.SH",
+   "name": "瑞斯康达",
+   "occurrences": 5,
+   "vol": 59.7,
+   "mv_yi": 36.5
   },
   "eligible_n": 18
  },
@@ -218,6 +302,13 @@
    "vol": 62.2,
    "mv_yi": 148.7
   },
+  "least_ticket": {
+   "code": "603211.SH",
+   "name": "晋拓股份",
+   "occurrences": 2,
+   "vol": 57.1,
+   "mv_yi": 44.4
+  },
   "eligible_n": 19
  },
  {
@@ -234,6 +325,13 @@
    "occurrences": 16,
    "vol": 62.2,
    "mv_yi": 148.7
+  },
+  "least_ticket": {
+   "code": "002636.SZ",
+   "name": "金安国纪",
+   "occurrences": 1,
+   "vol": 62.0,
+   "mv_yi": 360.9
   },
   "eligible_n": 18
  },
@@ -252,6 +350,13 @@
    "vol": 61.6,
    "mv_yi": 96.9
   },
+  "least_ticket": {
+   "code": "002843.SZ",
+   "name": "泰嘉股份",
+   "occurrences": 1,
+   "vol": 58.9,
+   "mv_yi": 40.2
+  },
   "eligible_n": 20
  },
  {
@@ -268,6 +373,13 @@
    "occurrences": 13,
    "vol": 63.9,
    "mv_yi": 116.0
+  },
+  "least_ticket": {
+   "code": "002952.SZ",
+   "name": "亚世光电",
+   "occurrences": 3,
+   "vol": 57.4,
+   "mv_yi": 26.3
   },
   "eligible_n": 20
  },
@@ -286,6 +398,13 @@
    "vol": 59.0,
    "mv_yi": 47.0
   },
+  "least_ticket": {
+   "code": "002355.SZ",
+   "name": "兴民智通",
+   "occurrences": 1,
+   "vol": 54.1,
+   "mv_yi": 25.1
+  },
   "eligible_n": 20
  },
  {
@@ -302,6 +421,13 @@
    "occurrences": 13,
    "vol": 59.0,
    "mv_yi": 47.0
+  },
+  "least_ticket": {
+   "code": "002575.SZ",
+   "name": "群兴玩具",
+   "occurrences": 1,
+   "vol": 54.7,
+   "mv_yi": 26.1
   },
   "eligible_n": 20
  },
@@ -320,6 +446,13 @@
    "vol": 62.2,
    "mv_yi": 148.7
   },
+  "least_ticket": {
+   "code": "002362.SZ",
+   "name": "汉王科技",
+   "occurrences": 1,
+   "vol": 53.4,
+   "mv_yi": 36.8
+  },
   "eligible_n": 19
  },
  {
@@ -336,6 +469,13 @@
    "occurrences": 13,
    "vol": 59.0,
    "mv_yi": 101.3
+  },
+  "least_ticket": {
+   "code": "600661.SH",
+   "name": "昂立教育",
+   "occurrences": 1,
+   "vol": 49.6,
+   "mv_yi": 22.2
   },
   "eligible_n": 20
  },
@@ -354,6 +494,13 @@
    "vol": 60.9,
    "mv_yi": 106.8
   },
+  "least_ticket": {
+   "code": "603920.SH",
+   "name": "世运电路",
+   "occurrences": 1,
+   "vol": 56.4,
+   "mv_yi": 261.9
+  },
   "eligible_n": 20
  },
  {
@@ -370,6 +517,13 @@
    "occurrences": 13,
    "vol": 63.9,
    "mv_yi": 116.0
+  },
+  "least_ticket": {
+   "code": "600234.SH",
+   "name": "科新发展",
+   "occurrences": 2,
+   "vol": 57.1,
+   "mv_yi": 40.2
   },
   "eligible_n": 20
  },
@@ -388,6 +542,13 @@
    "vol": 60.9,
    "mv_yi": 106.8
   },
+  "least_ticket": {
+   "code": "002130.SZ",
+   "name": "沃尔核材",
+   "occurrences": 1,
+   "vol": 52.1,
+   "mv_yi": 195.0
+  },
   "eligible_n": 20
  },
  {
@@ -404,6 +565,13 @@
    "occurrences": 13,
    "vol": 60.9,
    "mv_yi": 106.8
+  },
+  "least_ticket": {
+   "code": "001229.SZ",
+   "name": "魅视科技",
+   "occurrences": 1,
+   "vol": 54.3,
+   "mv_yi": 41.8
   },
   "eligible_n": 17
  },
@@ -422,6 +590,13 @@
    "vol": 62.2,
    "mv_yi": 148.7
   },
+  "least_ticket": {
+   "code": "001373.SZ",
+   "name": "翔腾新材",
+   "occurrences": 1,
+   "vol": 61.1,
+   "mv_yi": 16.0
+  },
   "eligible_n": 19
  },
  {
@@ -438,6 +613,13 @@
    "occurrences": 13,
    "vol": 63.9,
    "mv_yi": 116.0
+  },
+  "least_ticket": {
+   "code": "600693.SH",
+   "name": "东百集团",
+   "occurrences": 1,
+   "vol": 56.4,
+   "mv_yi": 74.5
   },
   "eligible_n": 20
  },
@@ -456,6 +638,13 @@
    "vol": 60.9,
    "mv_yi": 106.8
   },
+  "least_ticket": {
+   "code": "603068.SH",
+   "name": "博通集成",
+   "occurrences": 1,
+   "vol": 52.8,
+   "mv_yi": 48.3
+  },
   "eligible_n": 19
  },
  {
@@ -472,6 +661,13 @@
    "occurrences": 16,
    "vol": 62.2,
    "mv_yi": 148.7
+  },
+  "least_ticket": {
+   "code": "002861.SZ",
+   "name": "瀛通通讯",
+   "occurrences": 2,
+   "vol": 60.9,
+   "mv_yi": 21.6
   },
   "eligible_n": 19
  },
@@ -490,6 +686,13 @@
    "vol": 63.9,
    "mv_yi": 116.0
   },
+  "least_ticket": {
+   "code": "600986.SH",
+   "name": "浙文互联",
+   "occurrences": 1,
+   "vol": 53.8,
+   "mv_yi": 94.3
+  },
   "eligible_n": 20
  },
  {
@@ -506,6 +709,13 @@
    "occurrences": 16,
    "vol": 62.2,
    "mv_yi": 148.7
+  },
+  "least_ticket": {
+   "code": "603131.SH",
+   "name": "上海沪工",
+   "occurrences": 2,
+   "vol": 55.7,
+   "mv_yi": 44.7
   },
   "eligible_n": 20
  },
@@ -524,6 +734,13 @@
    "vol": 62.2,
    "mv_yi": 148.7
   },
+  "least_ticket": {
+   "code": "002892.SZ",
+   "name": "科力尔",
+   "occurrences": 1,
+   "vol": 51.3,
+   "mv_yi": 75.0
+  },
   "eligible_n": 19
  },
  {
@@ -540,6 +757,13 @@
    "occurrences": 16,
    "vol": 62.2,
    "mv_yi": 148.7
+  },
+  "least_ticket": {
+   "code": "002837.SZ",
+   "name": "英维克",
+   "occurrences": 2,
+   "vol": 60.1,
+   "mv_yi": 444.3
   },
   "eligible_n": 19
  },
@@ -558,6 +782,13 @@
    "vol": 126.5,
    "mv_yi": 143.6
   },
+  "least_ticket": {
+   "code": "001326.SZ",
+   "name": "联域股份",
+   "occurrences": 2,
+   "vol": 61.5,
+   "mv_yi": 40.7
+  },
   "eligible_n": 20
  },
  {
@@ -574,6 +805,13 @@
    "occurrences": 16,
    "vol": 62.2,
    "mv_yi": 148.7
+  },
+  "least_ticket": {
+   "code": "603002.SH",
+   "name": "宏昌电子",
+   "occurrences": 1,
+   "vol": 57.3,
+   "mv_yi": 138.7
   },
   "eligible_n": 17
  },
@@ -592,6 +830,13 @@
    "vol": 62.2,
    "mv_yi": 148.7
   },
+  "least_ticket": {
+   "code": "002903.SZ",
+   "name": "宇环数控",
+   "occurrences": 2,
+   "vol": 57.0,
+   "mv_yi": 31.6
+  },
   "eligible_n": 20
  },
  {
@@ -608,6 +853,13 @@
    "occurrences": 8,
    "vol": 58.0,
    "mv_yi": 139.5
+  },
+  "least_ticket": {
+   "code": "002652.SZ",
+   "name": "扬子新材",
+   "occurrences": 1,
+   "vol": 50.5,
+   "mv_yi": 17.6
   },
   "eligible_n": 19
  },
@@ -626,6 +878,13 @@
    "vol": 60.4,
    "mv_yi": 147.2
   },
+  "least_ticket": {
+   "code": "603005.SH",
+   "name": "晶方科技",
+   "occurrences": 1,
+   "vol": 50.0,
+   "mv_yi": 134.5
+  },
   "eligible_n": 20
  },
  {
@@ -642,6 +901,13 @@
    "occurrences": 12,
    "vol": 65.6,
    "mv_yi": 322.2
+  },
+  "least_ticket": {
+   "code": "600418.SH",
+   "name": "江淮汽车",
+   "occurrences": 1,
+   "vol": 52.6,
+   "mv_yi": 431.7
   },
   "eligible_n": 20
  },
@@ -660,6 +926,13 @@
    "vol": 60.3,
    "mv_yi": 464.8
   },
+  "least_ticket": {
+   "code": "603399.SH",
+   "name": "永杉锂业",
+   "occurrences": 1,
+   "vol": 53.7,
+   "mv_yi": 50.4
+  },
   "eligible_n": 19
  },
  {
@@ -676,6 +949,13 @@
    "occurrences": 13,
    "vol": 61.6,
    "mv_yi": 96.9
+  },
+  "least_ticket": {
+   "code": "600468.SH",
+   "name": "百利电气",
+   "occurrences": 1,
+   "vol": 48.8,
+   "mv_yi": 58.2
   },
   "eligible_n": 19
  },
@@ -694,6 +974,13 @@
    "vol": 62.2,
    "mv_yi": 148.7
   },
+  "least_ticket": {
+   "code": "001387.SZ",
+   "name": "雪祺电气",
+   "occurrences": 1,
+   "vol": 78.7,
+   "mv_yi": 18.5
+  },
   "eligible_n": 19
  },
  {
@@ -710,6 +997,13 @@
    "occurrences": 3,
    "vol": 55.0,
    "mv_yi": 281.4
+  },
+  "least_ticket": {
+   "code": "002399.SZ",
+   "name": "海普瑞",
+   "occurrences": 1,
+   "vol": 30.7,
+   "mv_yi": 125.7
   },
   "eligible_n": 13
  },
@@ -728,6 +1022,13 @@
    "vol": 64.8,
    "mv_yi": 213.2
   },
+  "least_ticket": {
+   "code": "002882.SZ",
+   "name": "金龙羽",
+   "occurrences": 1,
+   "vol": 54.6,
+   "mv_yi": 84.3
+  },
   "eligible_n": 20
  },
  {
@@ -744,6 +1045,13 @@
    "occurrences": 13,
    "vol": 61.6,
    "mv_yi": 96.9
+  },
+  "least_ticket": {
+   "code": "001267.SZ",
+   "name": "汇绿生态",
+   "occurrences": 1,
+   "vol": 61.4,
+   "mv_yi": 153.5
   },
   "eligible_n": 16
  },
@@ -762,6 +1070,13 @@
    "vol": 62.2,
    "mv_yi": 148.7
   },
+  "least_ticket": {
+   "code": "002837.SZ",
+   "name": "英维克",
+   "occurrences": 2,
+   "vol": 60.1,
+   "mv_yi": 444.3
+  },
   "eligible_n": 18
  },
  {
@@ -778,6 +1093,13 @@
    "occurrences": 13,
    "vol": 60.9,
    "mv_yi": 106.8
+  },
+  "least_ticket": {
+   "code": "001270.SZ",
+   "name": "铖昌科技",
+   "occurrences": 1,
+   "vol": 57.4,
+   "mv_yi": 186.2
   },
   "eligible_n": 20
  },
@@ -796,6 +1118,13 @@
    "vol": 61.6,
    "mv_yi": 96.9
   },
+  "least_ticket": {
+   "code": "601208.SH",
+   "name": "东材科技",
+   "occurrences": 1,
+   "vol": 57.2,
+   "mv_yi": 291.8
+  },
   "eligible_n": 20
  },
  {
@@ -812,6 +1141,13 @@
    "occurrences": 13,
    "vol": 61.6,
    "mv_yi": 96.9
+  },
+  "least_ticket": {
+   "code": "002927.SZ",
+   "name": "泰永长征",
+   "occurrences": 1,
+   "vol": 56.1,
+   "mv_yi": 28.2
   },
   "eligible_n": 20
  },
@@ -830,6 +1166,13 @@
    "vol": 58.5,
    "mv_yi": 64.4
   },
+  "least_ticket": {
+   "code": "000421.SZ",
+   "name": "南京公用",
+   "occurrences": 1,
+   "vol": 43.9,
+   "mv_yi": 28.4
+  },
   "eligible_n": 18
  },
  {
@@ -846,6 +1189,13 @@
    "occurrences": 3,
    "vol": 50.7,
    "mv_yi": 178.5
+  },
+  "least_ticket": {
+   "code": "002923.SZ",
+   "name": "润都股份",
+   "occurrences": 1,
+   "vol": 44.2,
+   "mv_yi": 29.0
   },
   "eligible_n": 20
  },
@@ -864,6 +1214,13 @@
    "vol": 62.2,
    "mv_yi": 148.7
   },
+  "least_ticket": {
+   "code": "002796.SZ",
+   "name": "世嘉科技",
+   "occurrences": 2,
+   "vol": 63.1,
+   "mv_yi": 41.8
+  },
   "eligible_n": 17
  },
  {
@@ -880,6 +1237,13 @@
    "occurrences": 5,
    "vol": 63.2,
    "mv_yi": 30.5
+  },
+  "least_ticket": {
+   "code": "002465.SZ",
+   "name": "海格通信",
+   "occurrences": 1,
+   "vol": 44.3,
+   "mv_yi": 225.8
   },
   "eligible_n": 10
  },
@@ -898,6 +1262,13 @@
    "vol": 63.9,
    "mv_yi": 116.0
   },
+  "least_ticket": {
+   "code": "603887.SH",
+   "name": "城地香江",
+   "occurrences": 1,
+   "vol": 56.7,
+   "mv_yi": 47.0
+  },
   "eligible_n": 19
  },
  {
@@ -914,6 +1285,13 @@
    "occurrences": 5,
    "vol": 63.2,
    "mv_yi": 30.5
+  },
+  "least_ticket": {
+   "code": "600774.SH",
+   "name": "汉商集团",
+   "occurrences": 1,
+   "vol": 46.7,
+   "mv_yi": 17.7
   },
   "eligible_n": 20
  },
@@ -932,6 +1310,13 @@
    "vol": 62.2,
    "mv_yi": 148.7
   },
+  "least_ticket": {
+   "code": "603353.SH",
+   "name": "和顺石油",
+   "occurrences": 1,
+   "vol": 57.8,
+   "mv_yi": 40.4
+  },
   "eligible_n": 19
  },
  {
@@ -948,6 +1333,13 @@
    "occurrences": 13,
    "vol": 61.6,
    "mv_yi": 96.9
+  },
+  "least_ticket": {
+   "code": "000880.SZ",
+   "name": "潍柴重机",
+   "occurrences": 1,
+   "vol": 54.4,
+   "mv_yi": 85.5
   },
   "eligible_n": 18
  },
@@ -966,6 +1358,13 @@
    "vol": 57.9,
    "mv_yi": 170.4
   },
+  "least_ticket": {
+   "code": "600980.SH",
+   "name": "北矿科技",
+   "occurrences": 1,
+   "vol": 40.1,
+   "mv_yi": 34.1
+  },
   "eligible_n": 19
  },
  {
@@ -982,6 +1381,13 @@
    "occurrences": 4,
    "vol": 57.9,
    "mv_yi": 186.4
+  },
+  "least_ticket": {
+   "code": "002155.SZ",
+   "name": "湖南黄金",
+   "occurrences": 1,
+   "vol": 49.6,
+   "mv_yi": 279.7
   },
   "eligible_n": 20
  },
@@ -1000,6 +1406,13 @@
    "vol": 56.7,
    "mv_yi": 72.3
   },
+  "least_ticket": {
+   "code": "002709.SZ",
+   "name": "天赐材料",
+   "occurrences": 1,
+   "vol": 49.3,
+   "mv_yi": 494.4
+  },
   "eligible_n": 20
  },
  {
@@ -1016,6 +1429,13 @@
    "occurrences": 13,
    "vol": 59.0,
    "mv_yi": 47.0
+  },
+  "least_ticket": {
+   "code": "000948.SZ",
+   "name": "南天信息",
+   "occurrences": 1,
+   "vol": 46.3,
+   "mv_yi": 55.1
   },
   "eligible_n": 20
  },
@@ -1034,6 +1454,13 @@
    "vol": 57.9,
    "mv_yi": 186.4
   },
+  "least_ticket": {
+   "code": "600301.SH",
+   "name": "华锡有色",
+   "occurrences": 1,
+   "vol": 53.5,
+   "mv_yi": 290.5
+  },
   "eligible_n": 19
  },
  {
@@ -1051,6 +1478,13 @@
    "vol": 50.7,
    "mv_yi": 178.5
   },
+  "least_ticket": {
+   "code": "000513.SZ",
+   "name": "丽珠集团",
+   "occurrences": 1,
+   "vol": 25.7,
+   "mv_yi": 271.0
+  },
   "eligible_n": 10
  },
  {
@@ -1067,6 +1501,13 @@
    "occurrences": 3,
    "vol": 55.4,
    "mv_yi": 44.4
+  },
+  "least_ticket": {
+   "code": "002324.SZ",
+   "name": "普利特",
+   "occurrences": 2,
+   "vol": 44.4,
+   "mv_yi": 89.9
   },
   "eligible_n": 2
  }

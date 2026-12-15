@@ -121,7 +121,7 @@
 
 ## 概念代表弹性票
 
-- 每细概念只保留1只代表弹性票：市值≤800亿；在63概念弹性票表中出现次数最多；同次数取波动率更大；
+- 每细概念只保留1只代表弹性票：市值≤800亿；在63概念弹性票表中出现次数最多；同次数取波动率更大；并增加“出现最少”列（同候选池、次数最少、并列取波动率更小）；
 - 数据：analysis/elastic_theme_cycles/ticket_selection_250.json；脚本：research/p01/select_representative_tickets.py；详见 CONCEPT_RANGE_POSITION_250.md；
 
 ## 概念距250日窗口高点
