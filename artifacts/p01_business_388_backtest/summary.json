@@ -1,0 +1,47 @@
+{
+ "baseline": {
+  "mode": "baseline",
+  "orders": 96,
+  "wins": 54,
+  "win_pct": 56.25,
+  "net_pct": 1255.9893403428143,
+  "dd_pct": 21.615473511444804,
+  "stats": {
+   "buys": 98
+  }
+ },
+ "concept": {
+  "mode": "concept",
+  "orders": 70,
+  "wins": 36,
+  "win_pct": 51.42857142857143,
+  "net_pct": 475.0466030489687,
+  "dd_pct": 32.940185207026914,
+  "stats": {
+   "cand_total": 470,
+   "cand_kept": 341,
+   "cand_dropped": 129,
+   "buys": 72,
+   "top_changed": 17
+  },
+  "only_vs_baseline": 15,
+  "same_as_baseline": 57
+ },
+ "concept_business": {
+  "mode": "concept_business",
+  "orders": 61,
+  "wins": 28,
+  "win_pct": 45.90163934426229,
+  "net_pct": 190.4438555119647,
+  "dd_pct": 34.08250088774185,
+  "stats": {
+   "cand_total": 470,
+   "cand_kept": 261,
+   "cand_dropped": 209,
+   "buys": 64,
+   "top_changed": 26
+  },
+  "only_vs_baseline": 22,
+  "same_as_baseline": 42
+ }
+}
