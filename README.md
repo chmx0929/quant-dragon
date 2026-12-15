@@ -125,6 +125,7 @@ tests/           离线回归与验收
 - [概念角色](research/concept_roles/README.md)：继续研究角色库和 P01 联动；不自动改线上。
 - [P01 改进](research/p01/README.md)：历史归因、角色回放和参数边界。
 - [2023-2026 同群主线主题图](distillation/analysis/theme_cycles/README.md)：93个行业/概念单主题图（同群龙头+中军为主），[PDF](distillation/analysis/theme_cycles/theme_cycles_2023_2026.pdf)；更细颗粒度见 [62个细概念图](distillation/analysis/fine_theme_cycles/README.md)（[PDF](distillation/analysis/fine_theme_cycles/fine_theme_cycles_2023_2026.pdf)）；**弹性票版**见 [67个细概念弹性票图](distillation/analysis/elastic_theme_cycles/README.md)（[PDF](distillation/analysis/elastic_theme_cycles/elastic_theme_cycles_2023_2026.pdf)）；2023/2026时间线见 [同群时间线](distillation/REPORT_2025_2026_SAME_GROUP_TIMELINE.md)。
+- [各细概念距250日窗口高点](research/p01/CONCEPT_HIGH_DISTANCE_250.md)：先核对线上无250日高点规则（250日是板块低点；回撤高点是买入以来），再按250日窗口给弹性篮子距离。
 - [方案回测与实盘追踪](dashboard.html)：完整 Codex 全项目看板，含项目总览、策略回放、方案对比、参数实验、**实盘追踪**和研究索引；汇总1,819个回测方案、历史信号、登记成交与持仓。
 - 看板为本地静态研究快照，不联网、不下单、不等于线上业绩；完整逐笔和参数需 adjacent `artifacts/backtests/` 资源。
 - 回马枪、博主推荐、盘中主题只保留历史表和研究文件，已退出调度。

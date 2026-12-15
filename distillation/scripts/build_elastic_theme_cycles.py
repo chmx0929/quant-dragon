@@ -129,6 +129,13 @@ js=[]
 for r in res:
  js.append(dict(name=r["name"],ths_n=r["ths_n"],elastic_n=r["elastic_n"],basket_n=r["basket_n"],basket_vol=r["basket_vol"],waves=r["waves"],path=r["path"],ret=round(r["ret"],1),maxdd=round(r["maxdd"],1),mdd_dt=r["mdd_dt"],hi=(r["hi"][0],r["hi"][1]),lo=(r["lo"][0],r["lo"][1]),peaks=[(str(d.date()),round(v,1)) for d,v in r["top_pk"]],troughs=[(str(d.date()),round(v,1)) for d,v in r["top_tr"]],heat_peaks=[(str(d.date()),round(v,1)) for d,v in r["heat_pk"]]))
 (OUT/"elastic_theme_cycles.json").write_text(json.dumps(js,ensure_ascii=False,indent=1),encoding="utf-8")
+# 250交易日窗口高点（i-250..i，与线上板块低点窗口同边界）
+hd=[]
+for r in res:
+ idx=r["idx"];win=idx.iloc[-251:];hi=float(win.max());hdt=str(win.idxmax().date());cur=float(idx.iloc[-1]);dist=(cur/hi-1)*100
+ hd.append(dict(name=r["name"],current=round(cur,1),high=round(hi,1),high_date=hdt,distance_pct=round(dist,2),window_start=str(win.index[0].date()),window_end=str(win.index[-1].date()),window_n=len(win),basket_n=r["basket_n"],basket_vol=r["basket_vol"],path=r["path"]))
+hd.sort(key=lambda x:-x["distance_pct"])
+(OUT/"high_distance_250.json").write_text(json.dumps(hd,ensure_ascii=False,indent=1),encoding="utf-8")
 lines=["# 2023-2026 细概念弹性票图（同群弹性角色为主，高波动篮子）","","只取同群波段中的弹性角色；再按2023-2026年化波动率取前20只（不足全取）；同花顺细概念仅作归类；上证指数仅作波动参考。","","- PDF：elastic_theme_cycles_2023_2026.pdf；单图在 concepts/；数据：elastic_theme_cycles.json","","| 细概念 | 同花顺成员 | 同群弹性票 | 高波动篮子 | 篮子波动 | 区间收益 | 区间高 | 区间低 | 图 |","|---|---:|---:|---:|---:|---:|---|---|---|"]
 for r in js:lines.append(f"| {r['name']} | {r['ths_n']} | {r['elastic_n']} | {r['basket_n']} | {r['basket_vol']:.0f}% | {r['ret']:+.1f}% | {r['hi'][0]} {r['hi'][1]:.0f} | {r['lo'][0]} {r['lo'][1]:.0f} | [{r['path']}]({r['path']}) |")
 (OUT/"README.md").write_text("\n".join(lines)+"\n",encoding="utf-8")

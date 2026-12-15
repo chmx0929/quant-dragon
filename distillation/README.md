@@ -114,6 +114,11 @@
 - 索引：`analysis/theme_cycles/README.md`；PDF：`analysis/theme_cycles/theme_cycles_2023_2026.pdf`；机器人：`analysis/theme_cycles/concepts/robot.png`；
 - 报告：`REPORT_2023_2026_THEME_CYCLES.md`；脚本：`scripts/build_theme_cycles.py`；数据：`analysis/theme_cycles/theme_cycles.json`。
 
+## 概念距250日窗口高点
+
+- 线上核对：线上无250日高点规则；250交易日用于板块低点；回撤高点是买入以来；
+- 报告：`research/p01/CONCEPT_HIGH_DISTANCE_250.md`；数据：`analysis/elastic_theme_cycles/high_distance_250.json`（65个细概念弹性篮子，按250交易日窗口 i-250..i 最高收盘）；
+
 ## 2023年至今单个概念/行业波动
 
 - 机器人概念2023-2026等权指数+同群热度（高潮/低谷）：`REPORT_2023_2026_CONCEPT_CYCLES.md`；
