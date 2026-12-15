@@ -427,6 +427,10 @@
 | 石墨电极 | 26 | 17 | 16 | 16 | 41% | 81.5 | 126.0 | 79.0 | 5.37% | 福鞍股份(603315.SH)×6 | 尚太科技(001301.SZ)×1 |
 | 科创次新股 | 33 | 0 | 0 | 0 | — | — | — | — | — | — | — |
 
+## 3.5 近250交易日区间走势折线图
+
+- 387个有效概念各1张：distillation/analysis/all_concepts_250/charts/；PDF：all_concepts_250d_trend.pdf；索引：TREND_250D_README.md；说明：research/p01/ALL_CONCEPTS_250D_CHARTS.md。
+
 ## 四、限制
 
 - 同群相关=同群任意角色/成员出现过；同群弹性只取弹性角色；THS概念只作归类；不是PIT组合；

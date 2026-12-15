@@ -119,6 +119,11 @@
 - 报告：research/p01/CONCEPT_RANGE_POSITION_250.md；图：analysis/elastic_theme_cycles/range_position_250.png；数据：analysis/elastic_theme_cycles/range_position_250.json；
 - 250日窗口高低点；当前位置=(当前-低)/(高-低)；63个细概念；弹性票按当前简称剔除ST/退市；
 
+## 全量388概念近250交易日区间走势图
+
+- 387张单图：analysis/all_concepts_250/charts/；PDF：analysis/all_concepts_250/all_concepts_250d_trend.pdf（387页）；索引：analysis/all_concepts_250/TREND_250D_README.md；报告：research/p01/ALL_CONCEPTS_250D_CHARTS.md；
+- 窗口 i-250..i（251交易日）；同群弹性篮子指数；标250日高/低/当前与区间位置；
+
 ## 全量388个同花顺概念（同群过滤）
 
 - 388概念：同群相关（任一角色）→同群弹性（mask&4，剔除ST/退市）→高波动前20篮子；250日区间位置；代表弹性票（市值≤800亿，388表内出现次数最多/最少，同次数取波动率更大）；

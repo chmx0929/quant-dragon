@@ -55,14 +55,14 @@ for name in sorted(CM):
 occ=collections.Counter()
 for it in items:
  for c in it["basket"]:occ[c]+=1
-rows=[]
+rows=[];daily={}
 for it in items:
  name=it["name"];basket=it["basket"];elas=it["elas"]
  rec=dict(name=name,ths_n=it["ths_n"],related_n=it["related_n"],elastic_n=it["elastic_n"],basket_n=len(basket),basket_vol=0.0,current=None,high=None,low=None,high_date=None,low_date=None,position_pct=None,distance_high_pct=None,ret=None,maxdd=None,mdd_dt=None,ticket=None,least_ticket=None,eligible_n=0,status="ok")
  if not it["related_n"]:rec["status"]="no_related"
  elif not elas:rec["status"]="no_elastic"
  if basket and elas:
-  idx=idx_basket(basket);idx=idx[idx.index>=pd.Timestamp("2023-01-03")];win=idx.iloc[-251:]
+  idx=idx_basket(basket);idx=idx[idx.index>=pd.Timestamp("2023-01-03")];win=idx.iloc[-251:];daily[name]=idx
   hi=float(win.max());hidx=win.idxmax();lo=float(win.min());lidx=win.idxmin();cur=float(idx.iloc[-1]);pos=(cur-lo)/(hi-lo)*100 if hi>lo else 50.0
   # use all elastic stock days for range? no; index from basket only
   rec.update(basket_vol=round(float(np.mean([vol(c) for c in basket])),1),current=round(cur,1),high=round(hi,1),low=round(lo,1),high_date=str(hidx.date()),low_date=str(lidx.date()),position_pct=round(pos,2),distance_high_pct=round((cur/hi-1)*100,2),ret=round(float((idx.iloc[-1]/idx.iloc[0]-1)*100),1),maxdd=round(float((idx/idx.cummax()-1).min()*100),1),mdd_dt=str((idx/idx.cummax()-1).idxmin().date()))
@@ -77,6 +77,8 @@ for it in items:
  rows.append(rec)
 rows.sort(key=lambda x:(-(x["position_pct"] if x["position_pct"] is not None else -999),x["name"]))
 (OUT/"all_concepts_position_tickets.json").write_text(json.dumps(rows,ensure_ascii=False,indent=1),encoding="utf-8")
+# daily index series for 250d charts
+df=pd.DataFrame(daily);df.index=pd.to_datetime(df.index);df.to_csv(OUT/"all_concepts_index_daily.csv",encoding="utf-8-sig")
 from collections import Counter
 print("total",len(rows),"status",Counter(x["status"] for x in rows),"no_ticket",sum(1 for x in rows if x["ticket"] is None),"valid_pos",sum(1 for x in rows if x["position_pct"] is not None))
 for nmx in ["机器人概念","DeepSeek概念","华为昇腾","PEEK材料","黄金","CPO","AI手机"]:
