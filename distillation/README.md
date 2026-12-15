@@ -94,6 +94,13 @@
 
 详见 `DISTILLATION_V9.md` 和 `analysis/v9_validation.json`。
 
+## 2023-2026 更细颗粒度概念图（62个）
+
+- 细概念池：同花顺概念成员1-600只，剔除机器人1256/AI1095/新能源车1086/华为1012等宽概念；
+- 同群龙头+中军为主，THS只作归类；机器人拆成人形机器人/减速器/传感器/机器视觉/工业母机/PEEK材料等；
+- 索引：`analysis/fine_theme_cycles/README.md`；PDF：`analysis/fine_theme_cycles/fine_theme_cycles_2023_2026.pdf`；减速器：`analysis/fine_theme_cycles/concepts/reducer.png`；
+- 报告：`REPORT_2023_2026_FINE_THEME_CYCLES.md`；脚本：`scripts/build_fine_theme_cycles.py`；数据：`analysis/fine_theme_cycles/fine_theme_cycles.json`。
+
 ## 2023-2026 同群主线主题全量图（93个）
 
 - 以同群龙头+中军为主、同花顺概念/行业仅作归类；93个主题（44概念+49行业）单图 + PDF；
