@@ -125,11 +125,7 @@ tests/           离线回归与验收
 - [概念角色](research/concept_roles/README.md)：继续研究角色库和 P01 联动；不自动改线上。
 - [P01 改进](research/p01/README.md)：历史归因、角色回放和参数边界。
 - [2023-2026 同群主线主题图](distillation/analysis/theme_cycles/README.md)：93个行业/概念单主题图（同群龙头+中军为主），[PDF](distillation/analysis/theme_cycles/theme_cycles_2023_2026.pdf)；更细颗粒度见 [62个细概念图](distillation/analysis/fine_theme_cycles/README.md)（[PDF](distillation/analysis/fine_theme_cycles/fine_theme_cycles_2023_2026.pdf)）；2023/2026时间线见 [同群时间线](distillation/REPORT_2025_2026_SAME_GROUP_TIMELINE.md)。
-- [B方案全维度叉乘寻参](research/p01/BUSINESS_388_GRID.md)：3888组全因子（3角色库×4排序×强群2×PCT_B3×PCT_MAX2×高开3×TRAIL3×HOLD3）；B最好+348.46%/回撤28.64%，基线+1255.99%/21.62%；基线上涨/回撤/train/test全面胜出；非PIT代理；P01未改。
-- [388/346业务概念回测变差诊断](research/p01/BUSINESS_388_BACKTEST_DIAGNOSIS.md)：被过滤掉的是基线大赢家（宏和科技+33.7%、中闽能源+29.6%等）；概念门滞后、业务过滤筛掉跨界弹性票、交易/仓位下降、收益高度集中；非“更精准=更好”；P01未改。
-- [388/346业务概念扩展回测](research/p01/BUSINESS_388_BACKTEST.md)：基线96笔/+1255.99%/21.62%；替换346业务概念门A 70笔/+475.05%/32.94%；A+业务过滤B 61笔/+190.44%/34.08%；补回7个缺失概念历史指数后A/B逐笔不变；探索性代理（当前成员/业务有前视），无提升证据；P01未改。
-- [业务过滤回测（无法验证）](research/p01/BUSINESS_BACKTEST.md)：基线96笔/+1255.99%/21.62%；叠加业务过滤后完全相同；因历史概念成员仅2026-10起、96笔候选无概念数据，业务过滤未触发，非提升证据；P01未改。
-- [全量388概念业务相关弹性票版](research/p01/BUSINESS_ELASTIC_250.md)：先按同群+**业务相关**剔除无关成员（如白酒里的巨力索具），再取同群弹性票；346个有效概念，250日区间位置+最多/最少代表票+近250日走势图（[PDF](distillation/analysis/business_elastic_250/business_elastic_250d_trend.pdf)、[图索引](distillation/analysis/business_elastic_250/README.md)）。旧版未做业务过滤的弹性结果已删除。
+- **P01业务相关研究（未接入）**：[388概念业务弹性票与图](research/p01/BUSINESS_ELASTIC_250.md)（[PDF](distillation/analysis/business_elastic_250/business_elastic_250d_trend.pdf)、[图索引](distillation/analysis/business_elastic_250/README.md)）、[业务过滤回测](research/p01/BUSINESS_BACKTEST.md)、[346业务概念扩展回测](research/p01/BUSINESS_388_BACKTEST.md)、[变差诊断](research/p01/BUSINESS_388_BACKTEST_DIAGNOSIS.md)、[3888组全维度寻参](research/p01/BUSINESS_388_GRID.md)。结论：业务相关硬门槛+概念门扩展无提升，3888组寻参最好+348%仍低于基线+1256%；诊断见报告；均为非PIT代理，P01未改。旧版未做业务过滤的弹性结果已删除。
 - [方案回测与实盘追踪](dashboard.html)：完整 Codex 全项目看板，含项目总览、策略回放、方案对比、参数实验、**实盘追踪**和研究索引；汇总1,819个回测方案、历史信号、登记成交与持仓。
 - 看板为本地静态研究快照，不联网、不下单、不等于线上业绩；完整逐笔和参数需 adjacent `artifacts/backtests/` 资源。
 - 回马枪、博主推荐、盘中主题只保留历史表和研究文件，已退出调度。

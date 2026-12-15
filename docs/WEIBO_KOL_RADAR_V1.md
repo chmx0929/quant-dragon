@@ -4,7 +4,7 @@
 
 [旧语料入场时间研究](../research/blogger/README.md)独立于日终台账，结果仅供探索。
 
-2026-12-12 核对。微博追踪独立于 P01，飞书只写「博主推荐」项目。B 站和知乎保留独立研究脚本，详见 [B 站教学规则](UP_DISTILL_V1.md)、[标题观察池](../research/contest/bili_2026/UP_A_TITLE_BACKTEST.md) 和 [知乎研究](ZHIHU_DISTILL_V1.md)。本页只记录当前口径和能核对的数据。
+2026-12-12 核对。微博追踪独立于 P01，飞书只写「博主推荐」项目。B 站和知乎保留独立研究脚本，详见 [B 站教学规则](../distillation/reports/legacy/UP_DISTILL_V1.md)、[标题观察池](../research/contest/bili_2026/UP_A_TITLE_BACKTEST.md) 和 [知乎研究](ZHIHU_DISTILL_V1.md)。本页只记录当前口径和能核对的数据。
 
 ## 运行入口
 

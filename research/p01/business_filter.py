@@ -1,6 +1,16 @@
 # -*- coding: utf-8 -*-
 """业务相关性过滤：THS成员 -> 同群相关 -> 业务相关 -> 同群弹性 -> 篮子。
-业务相关 = 主营描述含概念关键词 OR 所属行业属于概念核心行业 OR 概念内总市值前10%龙头。
+
+业务相关 = 主营描述含概念关键词 OR 所属行业属于概念核心行业（成员占比>=10%）
+          OR 概念内总市值前10%龙头（至少3只、最多10只）且公司简介提及该业务。
+
+数据依赖（本地缓存，Tushare 2026-12-15 快照）：
+  data/alt/stock_company_{SSE,SZSE,BSE}_20261215.json
+  data/alt/stock_basic_20261215.json
+  data/alt/basic_daily_20261214.pkl（当前总市值）
+  data/live/v7/roles/book_history_20261214.json.gz（同群角色）
+  data/plugin/quantbox_taxonomy.json（THS 388概念当前成员）
+注意：成员/业务/市值均为当前快照，用于历史回测有前视；仅研究，不改P01。
 """
 from __future__ import annotations
 import gzip,json,re,collections,pickle

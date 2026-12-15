@@ -57,7 +57,7 @@
 
 ## 3. 博主推荐
 
-[微博信号定义与分段](docs/WEIBO_KOL_RADAR_V1.md) · [B 站标题观察](research/contest/bili_2026/UP_A_TITLE_BACKTEST.md) · [UP 教学规则](docs/UP_DISTILL_V1.md)
+[微博信号定义与分段](docs/WEIBO_KOL_RADAR_V1.md) · [B 站标题观察](research/contest/bili_2026/UP_A_TITLE_BACKTEST.md) · [UP 教学规则](distillation/reports/legacy/UP_DISTILL_V1.md)
 
 统一股票代码、名称、交易所及当日主板非 ST 资格。区分明确买卖、持仓回顾和新闻，多股帖只计可核实的点名标的，失败分类保留同日重试。台账在发帖满 10 分钟和分类完成两者较晚时点后，取当日首个有效分钟收盘价，无数据保留待核。3 日方向按买入看涨、卖出看跌计，零变动不算命中。17 条历史记录含 15 买、2 卖，历史分类延迟无法完全复原。
 

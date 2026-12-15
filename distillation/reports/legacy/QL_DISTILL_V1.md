@@ -111,7 +111,7 @@
 | artifacts/bili_up_3546929266952873_videos.json | 260 条视频元数据 |
 | artifacts/bili_subtitles_3546929266952873/ | 252 条官方 AI 字幕 |
 | artifacts/bili_subtitle_status_3546929266952873.json | 抓取状态 |
-| [标题研究](../research/ql_distill/README.md) | 历史结论，原脚本已退役 |
+| [标题研究](../../../research/ql_distill/README.md) | 历史结论，原脚本已退役 |
 | reports/ql_title_index.json | 标题逐条指数收益 |
 | reports/ql_title_index_summary.json | 汇总 |
 

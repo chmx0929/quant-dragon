@@ -2,6 +2,8 @@
 """重做：全量388同花顺概念的业务相关弹性票、250日区间位置与近250日走势图。
 pipeline: THS成员 -> 同群相关 -> 业务相关 -> 同群弹性 -> 高波动篮子(<=20)
 业务相关 = 主营直接含概念关键词 OR 核心行业(成员占比>=10%) OR (概念内总市值前10%龙头 AND 简介提及业务)
+非PIT：概念成员/业务/市值均为2026-12当前快照；仅研究，不改P01。
+输出：distillation/analysis/business_elastic_250/（346张图、PDF、JSON、CSV、README）。
 """
 from __future__ import annotations
 import json,re,collections,math

@@ -1,7 +1,7 @@
 # 跨平台经验雷达 CROSS-RADAR-v1
 
 > 范围：B站、知乎、微博、贴吧；目标不是“找更多战法”，而是判断哪些经验在 A 股数据上**可编码、可复现、有增量**。
-> 本文记录历史语料和初筛结果，登录情况及样本数字均为采集时快照。现行口径见 [博主追踪](WEIBO_KOL_RADAR_V1.md)、[教学形态复核](UP_DISTILL_V1.md) 与 [回马枪](STRATEGY_HUIMAQIANG_V1.md)。
+> 本文记录历史语料和初筛结果，登录情况及样本数字均为采集时快照。现行口径见 [博主追踪](WEIBO_KOL_RADAR_V1.md)、[教学形态复核](../distillation/reports/legacy/UP_DISTILL_V1.md) 与 [回马枪](STRATEGY_HUIMAQIANG_V1.md)。
 
 ## 0. 一句话结论
 

@@ -1,5 +1,12 @@
 # 变更与复盘流水（从 README 拆出）
 
+399. **项目整理：文档迁移引用、研究索引、脚本注释与临时文件清理（2026-12-15）**
+
+  - 旧博主/UP视频文档已移至 distillation/reports/legacy 与 distillation/reports；同步修正 overview、docs、research、dashboard 中旧 docs/ 路径引用（CHANGELOG 历史保留）；
+  - 新增 P01业务相关研究索引：research/p01/README.md、research/README.md、docs/INDEX.md；根 README 合并为一条总览；
+  - 业务过滤脚本补数据依赖/非PIT/结论注释；报告与产物保留；清理调试脚本和日志；
+  - 未改P01。
+
 398. **B方案全维度叉乘寻参：仍打不过基线（2026-12-15）**
 
   - 3888组全因子：role base/fast/slow × rank insec/gain/sector/conc × strong on/off × PCT_B4.5/5.5/6.5 × PCT_MAX9.5/10.5 × gap2/3/4 × trail4/5/6% × hold3/4/5；

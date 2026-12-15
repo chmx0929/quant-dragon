@@ -10,4 +10,4 @@
 - **价格口径**。分钟为原价，日线为前复权价。两者直接比较会影响跳空过滤、跨日收益和估值。日内按物理行序取最后一行，遇到倒序文件时取到的可能是早盘价格。
 - **样本与退出**。末日股票池和当前名称无法证明历史非 ST 资格。`next_open` 尝试按后续开盘价退出，`next_close` 依赖再次进入候选的分钟特征，无法保证按次日收盘卖出。交易约束不完整。
 
-该脚本原先在导入时即执行，并改写同目录 `minute_features.json` 和 `minute_strategy.json`。2026-12-13 已移除脚本，保留[审计依据](../../LESSONS.md)。当前可核对的 B 站研究见[标题观察池](UP_A_TITLE_BACKTEST.md)和[教学规则](../../../docs/UP_DISTILL_V1.md)。[盘中主题 V7](../../theme_intraday/BACKTEST_V7.md)与[尾盘回马枪](../../../docs/STRATEGY_HUIMAQIANG_V1.md)分别有独立的分钟回放。
+该脚本原先在导入时即执行，并改写同目录 `minute_features.json` 和 `minute_strategy.json`。2026-12-13 已移除脚本，保留[审计依据](../../LESSONS.md)。当前可核对的 B 站研究见[标题观察池](UP_A_TITLE_BACKTEST.md)和[教学规则](../../../distillation/reports/legacy/UP_DISTILL_V1.md)。[盘中主题 V7](../../theme_intraday/BACKTEST_V7.md)与[尾盘回马枪](../../../docs/STRATEGY_HUIMAQIANG_V1.md)分别有独立的分钟回放。

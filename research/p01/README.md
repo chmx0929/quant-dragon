@@ -22,6 +22,18 @@
 
 [本机对照与压力测试](../../artifacts/further_20261212/README.md) · [候选回放](../../artifacts/further_20261212/p01/no_limit.json) · [看板详情](../../artifacts/backtests/dashboard.html#page=study&id=p01-no_limit)
 
+## 业务相关过滤研究（2026-12-15，未接入）
+
+把同花顺388概念按“同群相关→业务相关→同群弹性”过滤（剔除ST/摘帽/次新/自贸区/区域/指数/控股/创投/高股息等42个非业务概念），得到346个业务概念，并做业务弹性票、区间走势和P01回测。**结论是业务相关硬门槛没有提升P01，均未接入线上，P01未改。**
+
+- 业务相关弹性票与图：[BUSINESS_ELASTIC_250.md](BUSINESS_ELASTIC_250.md)；数据 distillation/analysis/business_elastic_250/；
+- 96笔原回放叠加业务过滤：[BUSINESS_BACKTEST.md](BUSINESS_BACKTEST.md)（业务过滤未触发，结果与基线相同）；
+- 346业务概念门/业务过滤扩展回测：[BUSINESS_388_BACKTEST.md](BUSINESS_388_BACKTEST.md)（A 70笔/+475.05%、B 61笔/+190.44%，均低于基线96笔/+1255.99%；补7个缺失指数后不变）；
+- 变差原因：[BUSINESS_388_BACKTEST_DIAGNOSIS.md](BUSINESS_388_BACKTEST_DIAGNOSIS.md)（过滤掉基线大赢家、概念门滞后、业务过滤筛掉跨界弹性票、仓位/交易下降、收益高度集中）；
+- 全维度叉乘寻参：[BUSINESS_388_GRID.md](BUSINESS_388_GRID.md)（3888组，B最好+348.46%/回撤28.64%，基线+1255.99%/21.62%；基线全面胜出）；
+- 脚本：business_filter.py、build_business_elastic.py、business_backtest.py、business_388_backtest.py、diagnose_388_backtest.py、business_388_grid.py；产物 artifacts/p01_business_*；
+- 限制：成员/业务/市值/概念内龙头均为2026-12当前快照，历史回测存在前视；均不能作为上线依据。
+
 ## 核对入口
 
 - [标准回放](../rebuild/p01_timing.py)和[底层内核](../rebuild/topdown_v9.py)按[时点说明](../../docs/P01_TIMING.md)使用。标准口径、同开盘换仓和含事后名单的 156 笔冻结口径必须分开。

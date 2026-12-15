@@ -1,6 +1,6 @@
 # `scripts/` 引用索引（自动生成，请勿手改）
 
-> 由 `scripts/gen_scripts_index.py` **机械生成**（生成日 2026-12-13）。
+> 由 `scripts/gen_scripts_index.py` **机械生成**（生成日 2026-12-15）。
 > 手改会在下次生成时被覆盖；要改分类规则请改生成器。
 > 校验一致性：`E:/anaconda3/python.exe scripts/gen_scripts_index.py --check`
 
@@ -30,7 +30,7 @@
 
 `DAILY_PIPELINE` 从 `config/v7.py::SCHEDULE` 汇总任务命令，另补充角色引擎的日更与维护步骤。[目标提示词](../docs/P01_ROLES_HARNESS.md)供外部平台配置。实际提示词在应用侧核对，本地执行记录不能证明任务当前处于启用状态。
 
-**统计**：共 **332** 个脚本 —— A 任务或核心引用 **37** / B 工具或文档引用 **155** / C 疑似孤儿 **140**。
+**统计**：共 **333** 个脚本 —— A 任务或核心引用 **37** / B 工具或文档引用 **156** / C 疑似孤儿 **140**。
 
 ## 已知局限（必须如实写）
 
@@ -87,7 +87,7 @@
 | `v7_shadow_account.py` | [线上实现](../online/p01/v7_shadow_account.py) · 收盘后更新两组隔离的前向模拟账户。委托只读取当时已经冻结的收盘信号。 | auto、live、code<br><sub>f04bbcbd、online/p01/v7_shadow_daily.py</sub> | — |  |
 | `v7_shadow_daily.py` | [线上实现](../online/p01/v7_shadow_daily.py) · P01 收盘信号归档与两组隔离的影子账户更新。此命令会写本地影子记录。 | auto、live、code<br><sub>f04bbcbd、online/p01/quant_v7.py</sub> | — |  |
 
-## B 档 · 工具或文档引用（155 个）
+## B 档 · 工具或文档引用（156 个）
 
 由其他脚本、专题说明或测试引用，部分脚本用于重现历史结果
 
@@ -193,6 +193,7 @@
 | `fetch_lhb_inst.py` | 拉取龙虎榜席位明细 top_inst 与业绩快报 express（逐日）。 | code<br><sub>scripts/refresh_aux_daily.py、scripts/selftest.py</sub> | — | ✓ |
 | `fetch_margin.py` | 拉取融资融券明细（按日批量），供「去杠杆/爆仓风险」因子验证。 | code<br><sub>scripts/backtest_plan_portfolio.py</sub> | — |  |
 | `fetch_mins_agg.py` | 分钟级聚合拉取：每只股票每天算「开盘到 10:00 / 10:30 的量价特征」，压缩存储。 | code<br><sub>scripts/selftest.py</sub> | — | ✓ |
+| `fetch_risk_data.py` | 拉取完整风险数据：限售解禁（float_date/ann_date/ratio）与证监会公告事件，供P01风险排除层。 | doc<br><sub>—</sub> | data/alt/ |  |
 | `fetch_stk_factor.py` | 拉取 Tushare `stk_factor_pro` 技术因子（按日全市场，只保留候选股）。 | code<br><sub>research/institutional/institutional_model.py、scripts/update_stk_factor.py</sub> | — |  |
 | `fetch_ts_factors.py` | 拉取 Tushare 因子库的月度截面（factor_value），供模型对比与组合回测。 | code<br><sub>tests/test_fetch_audit.py、tests/test_fetch_partial_guard.py</sub> | — |  |
 | `funnel_v7.py` | P01 漏斗展示工具，读取 pick_v7 记录的剔除明细。 | code<br><sub>scripts/feishu_funnel_sync.py、tests/test_p01_repush.py</sub> | — |  |

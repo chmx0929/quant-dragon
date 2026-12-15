@@ -25,6 +25,6 @@
 | `selection_lab/newdata/` 特征与阈值搜索 31 个 | 从 17,482 组中选出的优胜者在[多种子复核](selection_lab/llm_deep_regime/README.md)中失效。保留采集、建表、缓存和已落盘试验结果 |
 | `contest/bili_2026/` 的分钟脚本及两个 P01 变体 | [分钟研究](contest/bili_2026/MINUTE_TEST_RESULT.md)使用收盘信息在盘中成交且混用价格口径。[P01 变体](contest/bili_2026/P01_OPTIMIZATION.md)导入即运行，失败后可能误读旧报告。当前回放见 [P01 时点核对](../docs/P01_TIMING.md) |
 | `cross_platform/` 的两版旧微博重算 | 多个版本用不同的作者和帖子集合，保留[第三版历史样本](cross_platform/weibo_verified_recalc3.py)供复查。当前追踪另看[台账](../docs/WEIBO_KOL_RADAR_V1.md) |
-| `factor_lab/`、`magic_formula/`、`ql_distill/` 共 6 个 | [37 因子](factor_lab/report.md)未发现显著正向多空因子，[神奇公式](magic_formula/README.md)四年累计 −22.9%，[标题关键词](../docs/QL_DISTILL_V1.md)不能支持独立交易。报告与原结果继续可查 |
+| `factor_lab/`、`magic_formula/`、`ql_distill/` 共 6 个 | [37 因子](factor_lab/report.md)未发现显著正向多空因子，[神奇公式](magic_formula/README.md)四年累计 −22.9%，[标题关键词](../distillation/reports/legacy/QL_DISTILL_V1.md)不能支持独立交易。报告与原结果继续可查 |
 
 这里的 129 个文件不含迁移到 `online/p01/`、`research/p01/` 或 `research/legacy/` 的实现。历史报告中的旧脚本名只用于识别当时版本。不要按目录名批量清理 `selection_lab/` 或 `theme_intraday/`，它们仍含本地共享输入。

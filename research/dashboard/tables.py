@@ -841,7 +841,7 @@ def topical(book):
         [source, "research/anan_distill/README.md"],
     )
     # 教学规则新版只在文档中保存重算汇总，旧版 JSON 条件不同，不得混用。
-    source = "docs/UP_DISTILL_V1.md"
+    source = "distillation/reports/legacy/UP_DISTILL_V1.md"
     rows = []
     for line in (ROOT / source).read_text("utf8").splitlines():
         parts = [x.strip() for x in line.strip("|").split("|")]
@@ -872,7 +872,7 @@ def topical(book):
             for k, v in load_json(source)["labels"].items()
         ],
         "标题标签存在事后分类，仅观察次日上证指数。",
-        [source, "docs/QL_DISTILL_V1.md"],
+        [source, "distillation/reports/legacy/QL_DISTILL_V1.md"],
     )
     source = "artifacts/magic_formula_backtest.json"
     book.table(

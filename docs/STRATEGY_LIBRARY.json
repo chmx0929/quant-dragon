@@ -625,7 +625,7 @@
    "首板缩量次日 155 笔，3 日均值 +0.393%、胜率 46.5%，5 日均值 +0.079%、胜率 44.5%",
    "不采用；不进入RULE_PROFILE",
    "❌",
-   "见 docs/UP_DISTILL_V1.md；P01参数未改"
+   "见 distillation/reports/legacy/UP_DISTILL_V1.md；P01参数未改"
   ],
   [
    "Q01",
@@ -636,7 +636,7 @@
    "全部视频日+0.15%/61.8%；看空+0.32%；看多+0.19%；反弹+0.40%/74.2%(n31)；新低+0.50%(n15)；3日均衰减；同期基线+0.10%/57.9%",
    "不采用；不进入RULE_PROFILE",
    "❌",
-   "见 docs/QL_DISTILL_V1.md；P01参数未改"
+   "见 distillation/reports/legacy/QL_DISTILL_V1.md；P01参数未改"
   ],
   [
    "Z01",
