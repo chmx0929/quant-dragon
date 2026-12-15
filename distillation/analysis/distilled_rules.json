@@ -1,5 +1,5 @@
 {
- "version": "distillation-v5",
+ "version": "distillation-v6",
  "generated_at": "2026-12-15",
  "production": false,
  "base26": {
@@ -54,10 +54,11 @@
     "_向阳阳阳阳"
    ],
    "mapping": "角色R1/R2退出或买前避弱",
-   "status": "research",
+   "status": "rejected",
    "priority": "P1",
    "evidence": "来去中军/开板；赵哥炸板/开板；向阳开板/放量",
-   "test": "moneyflow净额+limit_list.open_times；对比同群弱卖点增量"
+   "test": "moneyflow净额+limit_list.open_times；对比同群弱卖点增量",
+   "v6": "候选/持仓均不支持风险或提前卖；龙头开板候选偏正，方向相反"
   },
   {
    "id": "D4",
@@ -66,10 +67,11 @@
     "六位"
    ],
    "mapping": "P01板块/概念层",
-   "status": "research",
+   "status": "rejected",
    "priority": "P2",
    "evidence": "六位共同高频：AI/算力/半导体/机器人/消费",
-   "test": "THS概念+行业ETF PIT映射；阶段标签作为过滤/排序，不做硬门"
+   "test": "THS概念+行业ETF PIT映射；阶段标签作为过滤/排序，不做硬门",
+   "v6": "行业代理阶段训练/检验符号翻转；早期无稳定增量；仅行业代理，未验证概念题材"
   },
   {
    "id": "D5",
@@ -166,7 +168,8 @@
    "evidence": "桃哥1500条：涨停136、炸板23、开板13、连板6；与P01情绪门重叠",
    "test": "对比已有涨停家数/情绪门；只测增量，不重复加门",
    "v4": "V4：无干净增量门；涨停≥80偏正但训练段走平，最高连板≥10偏负、样本少；炸板率不稳定",
-   "v5": "账户跳过最高连板>=10为84笔+1304.31%/回撤16.01%，但集中于2022、2026反向、阈值敏感，不稳定；不接入"
+   "v5": "账户跳过最高连板>=10为84笔+1304.31%/回撤16.01%，但集中于2022、2026反向、阈值敏感，不稳定；不接入",
+   "v6": "V5账户级高连板线索集中2022、2026反向、阈值敏感；不接入"
   },
   {
    "id": "D12",
@@ -196,5 +199,7 @@
  "v4_validation": "analysis/v4_validation.json",
  "v4_report": "DISTILLATION_V4.md",
  "v5_validation": "analysis/v5_validation.json",
- "v5_report": "DISTILLATION_V5.md"
+ "v5_report": "DISTILLATION_V5.md",
+ "v6_validation": "analysis/v6_validation.json",
+ "v6_report": "DISTILLATION_V6.md"
 }
