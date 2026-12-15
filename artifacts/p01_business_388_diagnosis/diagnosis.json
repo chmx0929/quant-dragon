@@ -1,0 +1,266 @@
+{
+ "baseline": {
+  "n": 96,
+  "wins": 54,
+  "win": 56.2,
+  "avg": 3.15,
+  "median": 1.66,
+  "sum_net": 302.0,
+  "best": 38.9,
+  "worst": -13.0
+ },
+ "inA": {
+  "n": 56,
+  "wins": 30,
+  "win": 53.6,
+  "avg": 3.66,
+  "median": 0.56,
+  "sum_net": 204.9,
+  "best": 38.9,
+  "worst": -10.1
+ },
+ "notA": {
+  "n": 40,
+  "wins": 24,
+  "win": 60.0,
+  "avg": 2.43,
+  "median": 2.1,
+  "sum_net": 97.0,
+  "best": 21.9,
+  "worst": -13.0
+ },
+ "inB": {
+  "n": 41,
+  "wins": 19,
+  "win": 46.3,
+  "avg": 2.93,
+  "median": -0.19,
+  "sum_net": 120.1,
+  "best": 38.9,
+  "worst": -10.1
+ },
+ "notB": {
+  "n": 55,
+  "wins": 35,
+  "win": 63.6,
+  "avg": 3.31,
+  "median": 1.99,
+  "sum_net": 181.8,
+  "best": 33.7,
+  "worst": -13.0
+ },
+ "reasons": {
+  "allowed": 45,
+  "no_bullish_concept": 32,
+  "not_business": 14,
+  "no_current_concept": 5
+ },
+ "reason_stats": {
+  "allowed": {
+   "count": 45,
+   "sum": 1.1457,
+   "mean": 0.0255
+  },
+  "no_bullish_concept": {
+   "count": 32,
+   "sum": 0.7185,
+   "mean": 0.0225
+  },
+  "no_current_concept": {
+   "count": 5,
+   "sum": 0.2262,
+   "mean": 0.0452
+  },
+  "not_business": {
+   "count": 14,
+   "sum": 0.9293,
+   "mean": 0.0664
+  }
+ },
+ "top_baseline": [
+  {
+   "signal": "20240924",
+   "code": "002797.SZ",
+   "net": 0.3894955092857146,
+   "entry": "20240925",
+   "exit": "20241008",
+   "reason": "allowed",
+   "inA": true,
+   "inB": true,
+   "n_bull": 2,
+   "concepts": "区块链、期货概念"
+  },
+  {
+   "signal": "20260209",
+   "code": "603256.SH",
+   "net": 0.3373671886428573,
+   "entry": "20260210",
+   "exit": "20260224",
+   "reason": "not_business",
+   "inA": true,
+   "inB": false,
+   "n_bull": 7,
+   "concepts": "华为概念、芯片概念、消费电子概念、PCB概念、数据中心(AIDC)"
+  },
+  {
+   "signal": "20260324",
+   "code": "600163.SH",
+   "net": 0.2960836495575221,
+   "entry": "20260325",
+   "exit": "20260327",
+   "reason": "not_business",
+   "inA": true,
+   "inB": false,
+   "n_bull": 3,
+   "concepts": "化债概念(AMC概念)、充电桩、风电、生物质能发电、光伏概念"
+  },
+  {
+   "signal": "20260616",
+   "code": "002491.SZ",
+   "net": 0.2851663675220222,
+   "entry": "20260617",
+   "exit": "20260624",
+   "reason": "allowed",
+   "inA": true,
+   "inB": true,
+   "n_bull": 2,
+   "concepts": "数字水印、网络安全、数据安全、数据中心(AIDC)、5G"
+  },
+  {
+   "signal": "20250929",
+   "code": "600490.SH",
+   "net": 0.2300113580246912,
+   "entry": "20250930",
+   "exit": "20251013",
+   "reason": "allowed",
+   "inA": true,
+   "inB": true,
+   "n_bull": 7,
+   "concepts": "锂电池概念、小金属概念、黄金概念、金属镍、金属锌"
+  },
+  {
+   "signal": "20260427",
+   "code": "603156.SH",
+   "net": 0.2186920194341242,
+   "entry": "20260428",
+   "exit": "20260507",
+   "reason": "no_current_concept",
+   "inA": false,
+   "inB": false,
+   "n_bull": 0,
+   "concepts": ""
+  },
+  {
+   "signal": "20230609",
+   "code": "002281.SZ",
+   "net": 0.1989542105336101,
+   "entry": "20230612",
+   "exit": "20230616",
+   "reason": "allowed",
+   "inA": true,
+   "inB": true,
+   "n_bull": 2,
+   "concepts": "量子科技、华为概念、东数西算(算力)、百度概念、阿里巴巴概念"
+  },
+  {
+   "signal": "20260417",
+   "code": "001267.SZ",
+   "net": 0.1641204677339349,
+   "entry": "20260420",
+   "exit": "20260424",
+   "reason": "allowed",
+   "inA": true,
+   "inB": true,
+   "n_bull": 3,
+   "concepts": "CPO、共封装光学(CPO)、污水处理、铜缆高速连接、土壤修复"
+  },
+  {
+   "signal": "20250516",
+   "code": "002345.SZ",
+   "net": 0.1590330472945891,
+   "entry": "20250519",
+   "exit": "20250523",
+   "reason": "allowed",
+   "inA": true,
+   "inB": true,
+   "n_bull": 1,
+   "concepts": "IP经济(谷子经济)、培育钻石、小金属概念、黄金概念、NFT概念"
+  },
+  {
+   "signal": "20221226",
+   "code": "000428.SZ",
+   "net": 0.1501133646655232,
+   "entry": "20221227",
+   "exit": "20230103",
+   "reason": "not_business",
+   "inA": true,
+   "inB": false,
+   "n_bull": 1,
+   "concepts": "预制菜、职业教育、物业管理"
+  },
+  {
+   "signal": "20220328",
+   "code": "002603.SZ",
+   "net": 0.1333517305220886,
+   "entry": "20220329",
+   "exit": "20220406",
+   "reason": "no_bullish_concept",
+   "inA": false,
+   "inB": false,
+   "n_bull": 0,
+   "concepts": "阿尔茨海默概念、养老概念、幽门螺杆菌概念、医药电商、流感"
+  },
+  {
+   "signal": "20240418",
+   "code": "605198.SH",
+   "net": 0.1304567322239036,
+   "entry": "20240419",
+   "exit": "20240423",
+   "reason": "no_bullish_concept",
+   "inA": false,
+   "inB": false,
+   "n_bull": 0,
+   "concepts": "人民币贬值受益"
+  },
+  {
+   "signal": "20220610",
+   "code": "002518.SZ",
+   "net": 0.1282648184888888,
+   "entry": "20220613",
+   "exit": "20220616",
+   "reason": "no_bullish_concept",
+   "inA": false,
+   "inB": false,
+   "n_bull": 0,
+   "concepts": "比亚迪概念、东数西算(算力)、人工智能、阿里巴巴概念、抖音概念(字节概念)"
+  },
+  {
+   "signal": "20220207",
+   "code": "601789.SH",
+   "net": 0.1151350678899083,
+   "entry": "20220208",
+   "exit": "20220214",
+   "reason": "no_bullish_concept",
+   "inA": false,
+   "inB": false,
+   "n_bull": 0,
+   "concepts": "东数西算(算力)、低空经济、百度概念、区块链、国资云"
+  },
+  {
+   "signal": "20220310",
+   "code": "600272.SH",
+   "net": 0.1085571360698693,
+   "entry": "20220311",
+   "exit": "20220315",
+   "reason": "no_bullish_concept",
+   "inA": false,
+   "inB": false,
+   "n_bull": 0,
+   "concepts": "民营医院、医疗器械概念、医药电商"
+  }
+ ],
+ "extraA": 15,
+ "extraB": 22,
+ "onlyA": 18,
+ "onlyB": 10
+}
