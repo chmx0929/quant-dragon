@@ -94,6 +94,12 @@
 
 详见 `DISTILLATION_V9.md` 和 `analysis/v9_validation.json`。
 
+## 2023-2026 同群主线主题全量图（93个）
+
+- 以同群龙头+中军为主、同花顺概念/行业仅作归类；93个主题（44概念+49行业）单图 + PDF；
+- 索引：`analysis/theme_cycles/README.md`；PDF：`analysis/theme_cycles/theme_cycles_2023_2026.pdf`；机器人：`analysis/theme_cycles/concepts/robot.png`；
+- 报告：`REPORT_2023_2026_THEME_CYCLES.md`；脚本：`scripts/build_theme_cycles.py`；数据：`analysis/theme_cycles/theme_cycles.json`。
+
 ## 2023年至今单个概念/行业波动
 
 - 机器人概念2023-2026等权指数+同群热度（高潮/低谷）：`REPORT_2023_2026_CONCEPT_CYCLES.md`；
