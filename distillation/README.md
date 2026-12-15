@@ -119,6 +119,11 @@
 - 报告：research/p01/CONCEPT_RANGE_POSITION_250.md；图：analysis/elastic_theme_cycles/range_position_250.png；数据：analysis/elastic_theme_cycles/range_position_250.json；
 - 250日窗口高低点；当前位置=(当前-低)/(高-低)；63个细概念；弹性票按当前简称剔除ST/退市；
 
+## 概念代表弹性票
+
+- 每细概念只保留1只代表弹性票：市值≤800亿；在63概念弹性票表中出现次数最多；同次数取波动率更大；
+- 数据：analysis/elastic_theme_cycles/ticket_selection_250.json；脚本：research/p01/select_representative_tickets.py；详见 CONCEPT_RANGE_POSITION_250.md；
+
 ## 概念距250日窗口高点
 
 - 线上核对：线上无250日高点规则；250交易日用于板块低点；回撤高点是买入以来；

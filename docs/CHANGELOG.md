@@ -1,5 +1,13 @@
 # 变更与复盘流水（从 README 拆出）
 
+386. **每细概念只保留1只代表弹性票（2026-12-15）**
+
+  - 规则：市值≤800亿；在63概念弹性票表中出现次数最多；同次数取波动率更大；每概念1只；
+  - PEEK材料按示例保留中欣氟材（3次）而非普利特（2次）；
+  - 结果高度集中：63概念只对应21只股票；博杰股份16概念、天娱数科9、特发信息7、合锻智能7；
+  - 报告：research/p01/CONCEPT_RANGE_POSITION_250.md；数据：distillation/analysis/elastic_theme_cycles/ticket_selection_250.json；脚本：research/p01/select_representative_tickets.py；
+  - 未改P01。
+
 385. **修复区间位置报告Markdown表格渲染（2026-12-15）**
 
   - 原因：表格分隔行与首行之间多了空行，GitHub GFM 中断表格，行被当普通文本；
