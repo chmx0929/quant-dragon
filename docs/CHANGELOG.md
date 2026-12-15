@@ -1,5 +1,14 @@
 # 变更与复盘流水（从 README 拆出）
 
+392. **业务相关过滤重做：388概念弹性票与图（2026-12-15）**
+
+  - 旧版污染：只做THS+同群弹性，未验业务；白酒概念把巨力索具（主营索具/机械基件）当代表票；旧版同群龙头口径也无法区分（白酒48只均带龙头/中军标签）；
+  - 新管线：THS→同群相关→业务相关→同群弹性→篮子；业务相关=Tushare主营含概念词 OR 核心行业≥10% OR 概念内市值前10%龙头且简介提及；
+  - 白酒：48→46→26→24→20，巨力索具剔除；代表最多金种子酒×2、最少皇台酒业×1；
+  - 388概念：346有效，42 style剔除；有效区间中位数19.46%，最高净水概念69.81%，最低特钢5.09%；
+  - 删除旧错误目录/报告/脚本（all_concepts_250、elastic_theme_cycles、subtheme_cycles、CONCEPT_*、ALL_CONCEPTS_*、REPORT_...ELASTIC等）；保留非弹性fine_theme_cycles/theme_cycles；
+  - 新：research/p01/BUSINESS_ELASTIC_250.md、distillation/analysis/business_elastic_250/（346图+PDF+JSON+CSV）、research/p01/business_filter.py、build_business_elastic.py；未改P01。
+
 391. **387个同花顺概念近250交易日区间走势折线图（2026-12-15）**
 
   - 387个有效概念各1张：窗口i-250..i（251交易日）；同群弹性票篮子指数；粉带250日高低区间；标高点/低点/当前/区间位置；页脚带代表最多/最少票；

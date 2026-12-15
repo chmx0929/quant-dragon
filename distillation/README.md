@@ -94,12 +94,12 @@
 
 详见 `DISTILLATION_V9.md` 和 `analysis/v9_validation.json`。
 
-## 2023-2026 细概念弹性票图（67个）
+## 业务相关弹性票版（全量388概念，2026-12-15重做）
 
-- 只取同群弹性角色（mask&4），按全区间年化波动率取前20只高波动篮子；上证指数虚线作波动参考；
-- 篮子波动普遍55%-96%（上证15%），与大盘明显分化；
-- 索引：`analysis/elastic_theme_cycles/README.md`；PDF：`analysis/elastic_theme_cycles/elastic_theme_cycles_2023_2026.pdf`；人形机器人：`analysis/elastic_theme_cycles/concepts/humanoid_robot.png`；
-- 报告：`REPORT_2023_2026_ELASTIC_THEME_CYCLES.md`；脚本：`scripts/build_elastic_theme_cycles.py`；数据：`analysis/elastic_theme_cycles/elastic_theme_cycles.json`。
+- 管线：THS成员→同群相关→**业务相关**→同群弹性→高波动篮子；业务相关=主营描述含概念关键词 OR 核心行业（成员≥10%）OR 概念内总市值前10%龙头且简介提及业务；
+- 388概念：346个有效业务弹性概念，42个非业务/风格/区域/指数（ST、摘帽、自贸区、区域、指数、参股等）剔除；白酒48→46→26→24→20，巨力索具被剔除；
+- 报告：research/p01/BUSINESS_ELASTIC_250.md；PDF：analysis/business_elastic_250/business_elastic_250d_trend.pdf（346页）；单图：analysis/business_elastic_250/charts/；索引：analysis/business_elastic_250/README.md；数据：business_position_tickets.json；
+- 旧版未做业务过滤的弹性图/表（elastic_theme_cycles、all_concepts_250、subtheme_cycles、CONCEPT_*、ALL_CONCEPTS_*）已删除，保留非弹性同群龙头+中军基线（fine_theme_cycles、theme_cycles）。
 
 ## 2023-2026 更细颗粒度概念图（62个）
 
@@ -113,37 +113,6 @@
 - 以同群龙头+中军为主、同花顺概念/行业仅作归类；93个主题（44概念+49行业）单图 + PDF；
 - 索引：`analysis/theme_cycles/README.md`；PDF：`analysis/theme_cycles/theme_cycles_2023_2026.pdf`；机器人：`analysis/theme_cycles/concepts/robot.png`；
 - 报告：`REPORT_2023_2026_THEME_CYCLES.md`；脚本：`scripts/build_theme_cycles.py`；数据：`analysis/theme_cycles/theme_cycles.json`。
-
-## 概念区间位置与弹性票
-
-- 报告：research/p01/CONCEPT_RANGE_POSITION_250.md；图：analysis/elastic_theme_cycles/range_position_250.png；数据：analysis/elastic_theme_cycles/range_position_250.json；
-- 250日窗口高低点；当前位置=(当前-低)/(高-低)；63个细概念；弹性票按当前简称剔除ST/退市；
-
-## 全量388概念近250交易日区间走势图
-
-- 387张单图：analysis/all_concepts_250/charts/；PDF：analysis/all_concepts_250/all_concepts_250d_trend.pdf（387页）；索引：analysis/all_concepts_250/TREND_250D_README.md；报告：research/p01/ALL_CONCEPTS_250D_CHARTS.md；
-- 窗口 i-250..i（251交易日）；同群弹性篮子指数；标250日高/低/当前与区间位置；
-
-## 全量388个同花顺概念（同群过滤）
-
-- 388概念：同群相关（任一角色）→同群弹性（mask&4，剔除ST/退市）→高波动前20篮子；250日区间位置；代表弹性票（市值≤800亿，388表内出现次数最多/最少，同次数取波动率更大）；
-- 387个有效；1个无同群相关（科创次新股）；报告：research/p01/ALL_CONCEPTS_250.md；数据：analysis/all_concepts_250/all_concepts_position_tickets.json；
-
-## 更细题材（华为链/AI/算力，19个）
-
-- 华为昇腾、华为鲲鹏、华为欧拉、华为海思、华为盘古、华为数字能源、华为手机、鸿蒙、DeepSeek、智谱AI、多模态AI、AI语料、AI PC、AI手机、AI视频、AI眼镜、英伟达、AIGC、AIDC；
-- 报告：research/p01/CONCEPT_SUBTHEMES_250.md；图：analysis/subtheme_cycles/subtheme_cycles_2023_2026.pdf；索引：analysis/subtheme_cycles/README.md；
-- 同群弹性角色全波段 + 高波动篮子 + 250日区间位置 + 代表弹性票（最多/最少）；
-
-## 概念代表弹性票
-
-- 每细概念只保留1只代表弹性票：市值≤800亿；在63概念弹性票表中出现次数最多；同次数取波动率更大；并增加“出现最少”列（同候选池、次数最少、并列取波动率更大）；
-- 数据：analysis/elastic_theme_cycles/ticket_selection_250.json；脚本：research/p01/select_representative_tickets.py；详见 CONCEPT_RANGE_POSITION_250.md；
-
-## 概念距250日窗口高点
-
-- 线上核对：线上无250日高点规则；250交易日用于板块低点；回撤高点是买入以来；
-- 报告：`research/p01/CONCEPT_HIGH_DISTANCE_250.md`；数据：`analysis/elastic_theme_cycles/high_distance_250.json`（65个细概念弹性篮子，按250交易日窗口 i-250..i 最高收盘）；
 
 ## 2023年至今单个概念/行业波动
 
