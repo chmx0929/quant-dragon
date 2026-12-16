@@ -1,5 +1,7 @@
 # 策略研究
 
+> 2026-12-16：P01 已归档；A21337 成为迁移目标，尚未完成生产化。业务概念研究见 [business_grid](p01/business_grid/README.md)。
+
 研究区负责提出、验证或否决可能改进或替代 [线上 P01](../online/README.md) 的假设。价格联动 12/4/19 单仓已实现为[本地线上目标](../docs/P01_ROLES_RELEASE.md)，外部部署另行核对。状态由 [registry.py](registry.py) 维护，研究状态与外部任务状态分别核对。
 
 ## 继续验证

@@ -1,5 +1,7 @@
 # 策略研究 · P01 改进
 
+> 2026-12-16：P01 已归档（tag p01-peer-12-4-19-final）。A21337 为迁移目标，但生产引擎尚未完成；研究见 [business_grid](business_grid/README.md)，生产化见 [docs/A21337_PRODUCTION.md](../../docs/A21337_PRODUCTION.md)。
+
 [线上入口](../../online/README.md)决定现行策略。这里对 P01 做历史归因、敏感性分析与单项改进验证。研究结论不能自动更新 `config/v7.py`。
 
 ## 业务概念替换试验

@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 CFG = Path(__file__).resolve().parents[1] / "config/feishu_projects.json"
-PROJECTS = ("p01", "huimaqiang", "blogger", "theme")
+PROJECTS = ("p01", "huimaqiang", "blogger", "theme", "a21337")
 
 
 def load():
@@ -29,6 +29,8 @@ def project(argv=None):
             text = arg.partition("=")[2]
             break
     text = text.lower()
+    if "a21337" in text:
+        return "a21337"
     if "p01" in text:
         return "p01"
     if any(k in text for k in ("回马枪", "huimaqiang", "hmq", "h01")):
