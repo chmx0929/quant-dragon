@@ -71,10 +71,23 @@ def _parse(day):
     code = "" if pd.isna(r.get("code")) else str(r.get("code")).strip()
     side = int(r.get("side")) if not pd.isna(r.get("side")) else -1
     branch = "超跌修复" if side == 54 else ("放量启动" if side == 75 else "")
+    score = limit_up = None
+    gate = None
+    emo = ART / day / "emotion.csv"
+    if emo.exists():
+        e = pd.read_csv(emo, dtype={"day": str})
+        qe = e[e.day.astype(str) == day]
+        if len(qe):
+            score = int(qe.iloc[0]["score"])
+            limit_up = int(qe.iloc[0]["count"])
+            gate = bool(score >= 50 and limit_up >= 80)
     plan = {
         "date": day,
         "signal_day": day,
         "algo": "A21337",
+        "sentiment": score,
+        "limit_up": limit_up,
+        "market_gate": gate,
         "rule": "a21337_v1",
         "source": "research_forward_extension_bridge",
         "side": side,
@@ -91,9 +104,10 @@ def _parse(day):
     return plan, ""
 
 
-def _save(plan):
+def _save(plan, replay=False):
     ARCHIVE.mkdir(parents=True, exist_ok=True)
-    p = ARCHIVE / ("plan_" + plan["date"] + ".json")
+    name = ("replay_" if replay else "plan_") + plan["date"] + ".json"
+    p = ARCHIVE / name
     p.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + chr(10), encoding="utf-8")
     return p
 
@@ -119,22 +133,32 @@ def _feishu_plan(plan):
     try:
         token = project_token("a21337")
         tok = fm.tenant_token()
+        replay = bool(plan.get("replay"))
+        tag = "回放测试·" if replay else ""
+        note = plan.get("note") or "研究延伸管线桥接；独立引擎待完成"
         # daily signal
         sid = fm.ensure_tab(token, tok, "A21337每日信号", index=5)
         rows = fm.read(sid, token, tok, ncol=9, nrow=80)
         body = [r for r in rows[1:] if r and any(str(x).strip() for x in r)] if rows else []
-        row = [plan["date"], "有候选" if plan["has_buy"] else "无候选", "情绪/涨停门通过",
-               plan["branch"], plan["code"], "", "", plan["side"],
-               "研究延伸管线桥接；独立引擎待完成"]
+        body = [r for r in body if "生产引擎未就绪" not in " ".join(map(str, r))]
+        gate = plan.get("market_gate")
+        gtxt = "未通过" if gate is False else ("通过" if gate else "未知")
+        if plan.get("sentiment") is not None and plan.get("limit_up") is not None:
+            gtxt += "(" + str(plan["sentiment"]) + "/" + str(plan["limit_up"]) + ")"
+        body = [r for r in body if str(r[0]).strip() != plan["date"]]
+        row = [plan["date"], tag + ("有候选" if plan["has_buy"] else "无候选"), gtxt,
+               plan["branch"], plan["code"], "", "", plan["side"], note]
         fm.write(sid, token, tok, [["日期", "状态", "市场门", "分支", "证券代码", "证券简称", "锁定概念", "得分", "备注"]] + body + [row], ncol=9, nrow=100)
         # funnel
         sid = fm.ensure_tab(token, tok, "A21337选股漏斗", index=6)
         rows = fm.read(sid, token, tok, ncol=5, nrow=80)
         body = [r for r in rows[1:] if r and any(str(x).strip() for x in r)] if rows else []
-        fm.write(sid, token, tok, [["日期", "层级", "通过/剔除", "数量", "备注"]] + body + [[plan["date"], "信号", "有候选" if plan["has_buy"] else "无候选", 1 if plan["has_buy"] else 0, plan["branch"]]], ncol=5, nrow=100)
+        body = [r for r in body if "生产引擎未就绪" not in " ".join(map(str, r))]
+        body = [r for r in body if str(r[0]).strip() != plan["date"]]
+        fm.write(sid, token, tok, [["日期", "层级", "通过/剔除", "数量", "备注"]] + body + [[plan["date"], "信号", tag + ("有候选" if plan["has_buy"] else "无候选"), 1 if plan["has_buy"] else 0, plan["branch"]]], ncol=5, nrow=100)
         # positions
         sid = fm.ensure_tab(token, tok, "A21337持仓监控", index=7)
-        fm.write(sid, token, tok, [["日期", "状态", "证券代码", "证券简称", "持仓天数", "买入价", "最新价", "备注"], [plan["date"], "待开盘买入" if plan["has_buy"] else "空仓", plan["code"], "", "", "", "", "桥接首日；独立账户/退出未完成"]], ncol=8, nrow=60)
+        fm.write(sid, token, tok, [["日期", "状态", "证券代码", "证券简称", "持仓天数", "买入价", "最新价", "备注"], [plan["date"], ("回放·" if replay else "待开盘买入") if plan["has_buy"] else ("回放·空仓" if replay else "空仓"), plan["code"], "", "", "", "", note]], ncol=8, nrow=60)
         return True
     except Exception as exc:
         print("飞书计划写入失败:", type(exc).__name__, str(exc)[:120], flush=True)
@@ -143,8 +167,12 @@ def _feishu_plan(plan):
 
 def cmd_run(args):
     day = args.date or _today()
-    if day != LAST_BRIDGE_DAY and not args.from_artifacts:
+    replay = bool(args.replay)
+    if not replay and day != LAST_BRIDGE_DAY and not args.from_artifacts:
         print("A21337 桥接版仅支持 " + LAST_BRIDGE_DAY + " 首个信号；独立引擎尚未完成，暂停新增。", flush=True)
+        return 1
+    if replay and day == LAST_BRIDGE_DAY:
+        print("A21337：20261216 为桥接首日，不使用回放模式；请等待 20:00 任务。", flush=True)
         return 1
     if not args.from_artifacts:
         if not _prepare(day):
@@ -154,11 +182,14 @@ def cmd_run(args):
     if err:
         print("A21337 收盘任务失败：" + err + "；暂停新增。", flush=True)
         return 1
-    p = _save(plan)
+    if replay:
+        plan["replay"] = True
+        plan["note"] = "回放测试（非live）；" + day + " 收盘，全链路数据拉取/面板/延伸/写表验证"
+    p = _save(plan, replay=replay)
     print("A21337 " + day + " 信号：" + ("有候选 " + plan["code"] + " " + plan["branch"] if plan["has_buy"] else "无候选/空仓") + "；归档 " + str(p.relative_to(ROOT)), flush=True)
     if not args.no_feishu:
         _feishu_plan(plan)
-        _feishu_log("plan saved " + plan["date"] + (" " + plan["code"] if plan["has_buy"] else " empty"))
+        _feishu_log(("replay " if replay else "plan saved ") + plan["date"] + (" " + plan["code"] if plan["has_buy"] else " empty"))
     return 0
 
 
@@ -190,6 +221,7 @@ def main():
     ap.add_argument("--harness", action="store_true")
     ap.add_argument("--date", default="")
     ap.add_argument("--from-artifacts", action="store_true")
+    ap.add_argument("--replay", action="store_true")
     ap.add_argument("--no-feishu", action="store_true")
     args = ap.parse_args()
     if args.action == "schedule":
