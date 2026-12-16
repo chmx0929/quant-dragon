@@ -30,7 +30,7 @@
 
 `DAILY_PIPELINE` 从 `config/v7.py::SCHEDULE` 汇总任务命令，另补充角色引擎的日更与维护步骤。[目标提示词](../docs/P01_ROLES_HARNESS.md)供外部平台配置。实际提示词在应用侧核对，本地执行记录不能证明任务当前处于启用状态。
 
-**统计**：共 **327** 个脚本 —— A 任务或核心引用 **38** / B 工具或文档引用 **156** / C 疑似孤儿 **133**。
+**统计**：共 **328** 个脚本 —— A 任务或核心引用 **38** / B 工具或文档引用 **157** / C 疑似孤儿 **133**。
 
 ## 已知局限（必须如实写）
 
@@ -50,7 +50,7 @@
 | 脚本 | 一句话用途 | 引用来源 | 落盘 | 自检 |
 |:--|:--|:--|:--|:--|
 | `__init__.py` | 命令兼容与项目工具。业务代码分别由 online 和 research 维护。 | <b>强制</b>：包标记：`import scripts.<x>` 依赖它，**不可删**<br><sub>research/concept_roles/rotation/p01_tape.py、research/dashboard/catalog.py</sub> | — |  |
-| `a21337.py` | A21337 线上入口（迁移阶段二：研究延伸管线桥接，仅 2026-12-16 首日）。 | <b>强制</b>：预期调度或配套步骤：A21337 桥接首日（外部 20:00 一次性任务；非 config/v7.SCHEDULE）<br><sub>scripts/a21337_funnel_counts.py、scripts/feishu_funnel_sync.py</sub> | data/live/a21337/ |  |
+| `a21337.py` | A21337 线上入口（迁移阶段二：研究延伸管线桥接，仅 2026-12-16 首日）。 | <b>强制</b>：预期调度或配套步骤：A21337 桥接首日（外部 20:00 一次性任务；非 config/v7.SCHEDULE）<br><sub>scripts/a21337_classification.py、scripts/a21337_funnel_counts.py</sub> | data/live/a21337/ |  |
 | `backfill_limit_list.py` | 涨停池历史备份（Tushare limit_list_d 全量 → data/limit/limit_list.pkl）。 | auto<br><sub>e438ecfa</sub> | — |  |
 | `backtest_ab_tx.py` | 可交易性约束回测：把「理论收益」压成「实盘可执行收益」。 | live、code<br><sub>datahub/auto_source.py、datahub/intraday_entry.py、engine/right_side.py</sub> | data/backtest | ✓ |
 | `backtest_plan_portfolio.py` | 旧版挂单池组合回测。下文的线上口径指历史模型，P01 回放见 research.rebuild.p01_timing。 | live、code<br><sub>engine/pick.py、quant/flow/moneyflow.py、quant/news/llm_theme.py</sub> | data/backtest | ✓ |
@@ -88,12 +88,13 @@
 | `v7_shadow_account.py` | [线上实现](../online/p01/v7_shadow_account.py) · 收盘后更新两组隔离的前向模拟账户。委托只读取当时已经冻结的收盘信号。 | auto、live、code<br><sub>f04bbcbd、online/p01/v7_shadow_daily.py</sub> | — |  |
 | `v7_shadow_daily.py` | [线上实现](../online/p01/v7_shadow_daily.py) · P01 收盘信号归档与两组隔离的影子账户更新。此命令会写本地影子记录。 | auto、live、code<br><sub>f04bbcbd、online/p01/quant_v7.py</sub> | — |  |
 
-## B 档 · 工具或文档引用（156 个）
+## B 档 · 工具或文档引用（157 个）
 
 由其他脚本、专题说明或测试引用，部分脚本用于重现历史结果
 
 | 脚本 | 一句话用途 | 引用来源 | 落盘 | 自检 |
 |:--|:--|:--|:--|:--|
+| `a21337_classification.py` | A21337 分类层原型：先按资金同群（价格波段）分组，再用业务概念/业务ETF/期货命名。 | code<br><sub>tests/test_a21337_classification.py</sub> | data/live/a21337/ |  |
 | `a21337_funnel_counts.py` | A21337 个股层分项计数（落盘）：选股漏斗每层剩余/剔除股票数、个位数候选代码与分支判断。 | code、doc<br><sub>scripts/a21337.py</sub> | data/live/a21337/ |  |
 | `ab_ths_index.py` | 同花顺题材指数匹配的 A/B 验证器（2026-10-13 新增）。 | <b>强制</b>：同花顺题材指数匹配的 A/B 验证器（2026-10-13 修 P0「用海外指数判 A 股板块」时新增）。**需联网**、手动运行，不进每日流水线；但改 `quant/ths_concept/` 或 `quant/limit_up/ths_index.py` 后必须跑一次（等价于 `scripts/backtest_*.py` 那一档工具）<br><sub>scripts/audit_label_sources.py、scripts/gen_scripts_index.py</sub> | — |  |
 | `alpha158.py` | Alpha158 规格因子库（156 个量价因子 + 6 个资金/筹码因子 = 162）。 | code<br><sub>scripts/deep_alpha158.py</sub> | — |  |
