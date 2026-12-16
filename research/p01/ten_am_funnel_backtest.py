@@ -31,6 +31,7 @@ ADJ_PATH = ROOT / "data/adj/adj_factor.pkl"
 RISK_DIR = ROOT / "artifacts/p01_business_replacement_20261215/discovery/reviewed/gross/strict/forward/20261215"
 RISK_PATH = RISK_DIR / "risk.npz"
 BOUNDS_PATH = RISK_DIR / "bounds.npz"
+LIMIT_PATH = ROOT / "data/limit/limit_list.pkl"
 
 N_LEVELS = [1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 2.0]
 EXITS = [("open", 1, "T+1开盘"), ("open", 2, "T+2开盘"), ("open", 3, "T+3开盘"),
@@ -72,6 +73,7 @@ def main():
     ap.add_argument("--start", default="20240102")
     ap.add_argument("--end", default="20261127")
     ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--min-limit-up", type=int, default=0, help="前一交易日大盘涨停家数下限；0=不加")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -91,7 +93,13 @@ def main():
     mkt_idx = {d: i for i, d in enumerate(mkt_days)}
     print("[load] marketx days", len(mkt_days), "last", mkt_days[-1], flush=True)
 
-    print("[load] adj/basic/etf/master/risk", flush=True)
+    print("[load] adj/basic/etf/master/risk/limit", flush=True)
+    limit_counts = {}
+    if args.min_limit_up > 0:
+        _lim = pickle.loads(LIMIT_PATH.read_bytes())
+        for _d, _rows in _lim.items():
+            if _rows:
+                limit_counts[str(_d)] = len({str(_r.get("ts_code")) for _r in _rows if str(_r.get("limit", "")) == "U"})
     adj = load_adj()
     basic = pickle.loads(BASIC_PATH.read_bytes())
     etf = pickle.loads(ETF_PATH.read_bytes())
@@ -230,6 +238,7 @@ def main():
     # daily loop: funnel counts + signals
     funnel_daily = []
     sigs = []
+    gate_days = 0
     for ti, d in enumerate(agg_days):
         di = mkt_idx.get(d)
         pdi = mkt_idx.get(prev_day(mkt_days, d))
@@ -248,17 +257,27 @@ def main():
                     & np.isfinite(c10[ti]) & np.isfinite(fac[di]))
         c10_adj = c10[ti] * fac[di] / last_adj
         price_ok &= (c10_adj > ma7[pdi])
+        prev_d = prev_day(mkt_days, d)
+        lu_prev = limit_counts.get(prev_d)
+        gate_ok = True
+        if args.min_limit_up > 0:
+            gate_ok = lu_prev is not None and lu_prev >= args.min_limit_up
+        if gate_ok:
+            gate_days += 1
         nn = Nmat[ti]
         row = dict(date=d, base=int(base.sum()), stock=int(stock_ok.sum()),
                    sector=int(sec_ok.sum()), price=int(price_ok.sum()))
         for lv in N_LEVELS:
             vol_ok = price_ok & np.isfinite(nn) & (nn >= lv)
+            mkt_ok = vol_ok if gate_ok else np.zeros_like(vol_ok)
             row["vol_" + str(lv)] = int(vol_ok.sum())
+            row["mkt_" + str(lv)] = int(mkt_ok.sum())
             funnel_daily.append(dict(date=d, N_min=lv, base=row["base"], stock=row["stock"],
-                                     sector=row["sector"], price=row["price"], volume=row["vol_" + str(lv)]))
+                                     sector=row["sector"], price=row["price"], volume=row["vol_" + str(lv)],
+                                     market=row["mkt_" + str(lv)]))
             if lv != N_LEVELS[0]:
                 continue
-            for j in np.flatnonzero(vol_ok):
+            for j in np.flatnonzero(mkt_ok):
                 c = codes[j]
                 mv = float(mcap[ti, j]) if np.isfinite(mcap[ti, j]) else None
                 k = int(code_ind[j])
@@ -267,9 +286,10 @@ def main():
                                  cap_bucket=cap_bucket(mv), total_mv=mv,
                                  N=float(nn[j]), c10=float(c10[ti, j]),
                                  entry_adj=float(c10_adj[j]), ma7=float(ma7[pdi, j]),
-                                 close_prev=float(c_adj[pdi, j])))
+                                 close_prev=float(c_adj[pdi, j]),
+                                 prev_limit_up=(int(lu_prev) if lu_prev is not None else None)))
         funnel_daily.append(dict(date=d, N_min=0, base=row["base"], stock=row["stock"],
-                                 sector=row["sector"], price=row["price"], volume=0))
+                                 sector=row["sector"], price=row["price"], volume=0, market=0))
     print("[calc] signals", len(sigs), flush=True)
 
     # attach exit returns
@@ -384,14 +404,16 @@ def main():
     fs = []
     for lv in [0] + N_LEVELS:
         q = df_fd[df_fd.N_min == lv]
-        for col in ["base", "stock", "sector", "price", "volume"]:
+        for col in ["base", "stock", "sector", "price", "volume", "market"]:
             fs.append(dict(N_min=lv, stage=col, total=int(q[col].sum()), avg_per_day=float(q[col].mean())))
     pd.DataFrame(fs).to_csv(out / "funnel_summary.csv", index=False, encoding="utf-8-sig")
     pd.DataFrame(sigs).to_csv(out / "signals.csv", index=False, encoding="utf-8-sig")
     meta = dict(start=args.start, end=args.end, days=len(agg_days), codes=n,
                 signals=len(sigs), trades=len(trades), N_levels=N_LEVELS,
                 exits=[x[2] for x in EXITS], cap_buckets=CAP_ORDER,
-                data=dict(agg=str(AGG_PATH.relative_to(ROOT)), marketx=mp.name))
+                min_limit_up=args.min_limit_up, gate_days=gate_days,
+                data=dict(agg=str(AGG_PATH.relative_to(ROOT)), marketx=mp.name,
+                          limit="data/limit/limit_list.pkl (U unique ts_code, T-1)"))
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     pd.DataFrame(rows).to_csv(out / "summary.csv", index=False, encoding="utf-8-sig")
     print("[done]", out, "sigs", len(sigs), "trades", len(trades), flush=True)
