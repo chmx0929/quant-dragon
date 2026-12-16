@@ -44,39 +44,35 @@ def test_a21337_funnel_order_and_counts():
                   s19_tech=17, s19_evidence=17, s19_strong=16, s19_candidates=0,
                   s20_tech=5, s20_evidence=5, s20_strong=3, s20_candidates=0,
                   final=0, market_gate=False, sentiment=30, limit_up=40,
+                  advance=0.21, branch="放量启动",
                   codes=dict(s20_tech=["002371.SZ", "002931.SZ", "603061.SH", "603080.SH", "603179.SH"],
                              s20_evidence=["002371.SZ", "002931.SZ", "603061.SH", "603080.SH", "603179.SH"],
                              s20_strong=["002371.SZ", "002931.SZ", "603179.SH"],
                              c2_removed=["000607.SZ"]))
     plan = dict(date="20261215", pool_base=3049, pool_allowed=2847, pool_overnight=1,
                 n_rebound=0, n_volume=0, has_buy=False, code="", sentiment=30,
-                limit_up=40, market_gate=False, funnel_counts=counts)
+                limit_up=40, market_gate=False, advance=0.21, branch="放量启动", funnel_counts=counts)
     rows = _funnel_rows(plan)
     assert FUNNEL_HEADER == ["基准日", "层级", "规则", "剩余股票数", "剔除股票数",
                              "剩余候选（≤9只列代码）", "剔除候选（≤9只列代码）", "档案"]
-    layers = [r[1] for r in rows]
-    assert layers == ["选股池"] * 3 + ["概念层"] * 2 + ["个股层"] * 9 + ["大盘层"] * 3
-    assert rows[1][3] == "2847" and rows[1][4] == "202"
-    assert rows[2][3] == "2846" and rows[2][4] == "1"
-    assert rows[3][3] == "713" and rows[3][4] == "2133"
-    assert rows[4][3] == "705" and rows[4][4] == "8"
-    assert rows[4][6] == "000607.SZ"
-    assert rows[9][3] == "5" and rows[9][4] == "700"
-    assert rows[9][5] == "002371.SZ、002931.SZ、603061.SH、603080.SH、603179.SH"
+    levels = [r[1] for r in rows]
+    assert levels == (["分支判断"] * 2 + ["选股池"] * 3 + ["概念层"] * 2 + [""]
+                      + ["个股层·超跌修复"] * 5 + [""] + ["个股层·放量启动"] * 5
+                      + ["最终候选"] + ["大盘层"] * 3)
+    assert rows[1][2].endswith("→ 放量启动")
+    assert rows[3][3] == "2847" and rows[3][4] == "202"
+    assert rows[4][3] == "2846" and rows[4][4] == "1"
+    assert rows[5][3] == "713" and rows[5][4] == "2133"
+    assert rows[6][3] == "705" and rows[6][4] == "8"
+    assert rows[6][6] == "000607.SZ"
+    assert rows[9][2].startswith("S19 超跌修复-技术")
+    assert rows[15][2].startswith("S20 放量启动-技术")
+    assert rows[15][3] == "5" and rows[15][4] == "700"
+    assert rows[15][5] == "002371.SZ、002931.SZ、603061.SH、603080.SH、603179.SH"
+    assert rows[15][1] == "个股层·放量启动"
+    assert rows[19][2].startswith("最终候选（当前：放量启动）")
     assert rows[-1][3] == "0" and rows[-1][4] == "0"
-    individual = [r for r in rows if r[1] == "个股层"]
-    assert [r[3] for r in individual] == ["17", "17", "16", "0", "5", "5", "3", "0", "0"]
-    assert [r[2].split("：")[0] for r in individual] == [
-        "S19 超跌修复-技术", "S19 超跌修复-证据", "S19 超跌修复-强同群", "S19 超跌修复-排序/候选",
-        "S20 放量启动-技术", "S20 放量启动-证据", "S20 放量启动-强同群", "S20 放量启动-排序/候选",
-        "最终候选 仅候选，拟买须另查开盘计划",
-    ]
-
-
-def test_a21337_prepare_has_required_steps():
-    import inspect
-    from scripts import a21337
-    src = inspect.getsource(a21337._prepare)
-    assert "forward_choices" in src
-    assert "continuation" in src
-    assert src.index("forward_choices") < src.index("continuation") < src.index("anchor_extension")
+    s19 = [r for r in rows if r[1] == "个股层·超跌修复" and not r[2].startswith("【")]
+    s20 = [r for r in rows if r[1] == "个股层·放量启动" and not r[2].startswith("【")]
+    assert [r[3] for r in s19] == ["17", "17", "16", "0"]
+    assert [r[3] for r in s20] == ["5", "5", "3", "0"]

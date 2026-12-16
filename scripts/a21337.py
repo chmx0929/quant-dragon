@@ -190,6 +190,16 @@ def _funnel_rows(plan):
     rows = []
     def add(level, rule, remain, removed, remain_key, removed_key):
         rows.append([day, level, rule, num(remain), num(removed), code_text(remain, remain_key), code_text(removed, removed_key), "a21337_v1"])
+    def blank():
+        rows.append(["", "", "", "", "", "", "", ""])
+    advance = cv("advance", plan.get("advance"))
+    branch = cv("branch", plan.get("branch"))
+    if branch is None:
+        branch = "超跌修复" if advance is not None and float(advance) >= 0.5 else "放量启动"
+    av_txt = f"{float(advance)*100:.1f}%" if advance is not None else "—"
+    act = "≥50%" if advance is not None and float(advance) >= 0.5 else "<50%"
+    add("分支判断", "B0 分支判断：有有效报价和价格边界的主板非ST样本中，上涨家数 ÷ 全部有效家数 ≥50% → 超跌修复；<50% → 放量启动；恰好 50% 走超跌修复", None, None, "", "")
+    add("分支判断", f"B1 当前：上涨家数占比 {av_txt}（{act}）→ {branch}", None, None, "", "")
     base = cv("base", plan.get("pool_base"))
     allowed = cv("allowed", plan.get("pool_allowed"))
     s1m_removed = cv("s1m_removed", plan.get("pool_overnight"))
@@ -201,18 +211,22 @@ def _funnel_rows(plan):
     add("概念层", "C1 323业务概念（股票：概念/强同群归属）", c1, rem(overnight, c1), "c1", "c1_removed")
     add("概念层", "C2 业务证据覆盖（股票：本人财报或来源证据）", c2, rem(c1, c2), "c2", "c2_removed")
     s19t = cv("s19_tech"); s19e = cv("s19_evidence"); s19s = cv("s19_strong"); s19c = cv("s19_candidates", plan.get("n_rebound", 0))
-    add("个股层", "S19 超跌修复-技术：昨收相对第8/9/10/11日至少3个跌幅>6.25%；当日涨幅>0、收盘≥开盘、收盘位置>55%；成交额≥0.7亿；总市值≤800亿；股价>2元；价格群未弱；锁定概念5日≥3%且站上20日线", s19t, rem(c2, s19t), "s19_tech", "s19_tech_removed")
-    add("个股层", "S19 超跌修复-证据：本人财报分项主营占比≥10%；同概念≥5家时收入排名前min(3,向上取整(公司数×10%))；只认可披露日早于T的记录", s19e, rem(s19t, s19e), "s19_evidence", "s19_evidence_removed")
-    add("个股层", "S19 超跌修复-强同群：价格群确认≤60交易日；≥2名同概念同伴40日去市场相关性≥0.35且≥32配对日；本人指数联动或≥2名高相关同伴具财报证据且本人60/20日指数相关性≥0.15；修复分支另需≥1名财报支持同伴且本人过财报或与其相关性≥0.35；多概念按强同群→本人财报→有财报同伴数→同概念同伴数排序", s19s, rem(s19e, s19s), "s19_strong", "s19_strong_removed")
-    add("个股层", "S19 超跌修复-排序/候选：群内领先分排序取第一名；候选合计", s19c, rem(s19s, s19c), "s19_candidates", "s19_candidates_removed")
     s20t = cv("s20_tech"); s20e = cv("s20_evidence"); s20s = cv("s20_strong"); s20c = cv("s20_candidates", plan.get("n_volume", 0))
-    add("个股层", "S20 放量启动-技术：5.6%<涨幅<9.8%；成交额≥1亿且>前10日均额×1.75；收盘>前10日均价；昨收相对前10日均价涨幅<4%；股价≥3元；同伴平均上涨且≥50%上涨", s20t, rem(c2, s20t), "s20_tech", "s20_tech_removed")
-    add("个股层", "S20 放量启动-证据：本人财报分项主营占比≥10%；同概念≥5家时收入排名前min(3,向上取整(公司数×10%))；只认可披露日早于T的记录", s20e, rem(s20t, s20e), "s20_evidence", "s20_evidence_removed")
-    add("个股层", "S20 放量启动-强同群：价格群确认≤60交易日；≥2名同概念同伴40日去市场相关性≥0.35且≥32配对日；本人指数联动或≥2名高相关同伴具财报证据且本人60/20日指数相关性≥0.15；多概念按强同群→本人财报→有财报同伴数→同概念同伴数排序", s20s, rem(s20e, s20s), "s20_strong", "s20_strong_removed")
-    add("个股层", "S20 放量启动-排序/候选：趋势分排序取第一名；候选合计", s20c, rem(s20s, s20c), "s20_candidates", "s20_candidates_removed")
+    blank()
+    add("个股层·超跌修复", "【超跌修复分支】" + ("当前启用" if branch == "超跌修复" else "当前未启用"), None, None, "", "")
+    add("个股层·超跌修复", "S19 超跌修复-技术：昨收相对第8/9/10/11日至少3个跌幅>6.25%；当日涨幅>0、收盘≥开盘、收盘位置>55%；成交额≥0.7亿；总市值≤800亿；股价>2元；价格群未弱；锁定概念5日≥3%且站上20日线", s19t, rem(c2, s19t), "s19_tech", "s19_tech_removed")
+    add("个股层·超跌修复", "S19 超跌修复-证据：本人财报分项主营占比≥10%；同概念≥5家时收入排名前min(3,向上取整(公司数×10%))；只认可披露日早于T的记录", s19e, rem(s19t, s19e), "s19_evidence", "s19_evidence_removed")
+    add("个股层·超跌修复", "S19 超跌修复-强同群：价格群确认≤60交易日；≥2名同概念同伴40日去市场相关性≥0.35且≥32配对日；本人指数联动或≥2名高相关同伴具财报证据且本人60/20日指数相关性≥0.15；修复分支另需≥1名财报支持同伴且本人过财报或与其相关性≥0.35；多概念按强同群→本人财报→有财报同伴数→同概念同伴数排序", s19s, rem(s19e, s19s), "s19_strong", "s19_strong_removed")
+    add("个股层·超跌修复", "S19 超跌修复-排序/候选：群内领先分排序取第一名；候选合计", s19c, rem(s19s, s19c), "s19_candidates", "s19_candidates_removed")
+    blank()
+    add("个股层·放量启动", "【放量启动分支】" + ("当前启用" if branch == "放量启动" else "当前未启用"), None, None, "", "")
+    add("个股层·放量启动", "S20 放量启动-技术：5.6%<涨幅<9.8%；成交额≥1亿且>前10日均额×1.75；收盘>前10日均价；昨收相对前10日均价涨幅<4%；股价≥3元；同伴平均上涨且≥50%上涨", s20t, rem(c2, s20t), "s20_tech", "s20_tech_removed")
+    add("个股层·放量启动", "S20 放量启动-证据：本人财报分项主营占比≥10%；同概念≥5家时收入排名前min(3,向上取整(公司数×10%))；只认可披露日早于T的记录", s20e, rem(s20t, s20e), "s20_evidence", "s20_evidence_removed")
+    add("个股层·放量启动", "S20 放量启动-强同群：价格群确认≤60交易日；≥2名同概念同伴40日去市场相关性≥0.35且≥32配对日；本人指数联动或≥2名高相关同伴具财报证据且本人60/20日指数相关性≥0.15；多概念按强同群→本人财报→有财报同伴数→同概念同伴数排序", s20s, rem(s20e, s20s), "s20_strong", "s20_strong_removed")
+    add("个股层·放量启动", "S20 放量启动-排序/候选：趋势分排序取第一名；候选合计", s20c, rem(s20s, s20c), "s20_candidates", "s20_candidates_removed")
     final = cv("final", 1 if plan.get("has_buy") else 0)
     cand_total = (int(s19c) if s19c is not None else 0) + (int(s20c) if s20c is not None else 0)
-    add("个股层", "最终候选 仅候选，拟买须另查开盘计划", final, rem(cand_total, final), "final", "final_removed")
+    add("最终候选", f"最终候选（当前：{branch}） 仅候选，拟买须另查开盘计划", final, rem(cand_total, final), "final", "final_removed")
     sc = cv("sentiment", plan.get("sentiment")); lu = cv("limit_up", plan.get("limit_up"))
     gate = cv("market_gate", plan.get("market_gate"))
     gate_remain = cand_total if gate else 0

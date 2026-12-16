@@ -35,7 +35,9 @@ def compute(day: str) -> dict:
     score = int(q.iloc[0]["score"]) if len(q) else None
     limit_up = int(q.iloc[0]["count"]) if len(q) else None
     market_gate = bool(score is not None and limit_up is not None and score >= 50 and limit_up >= 80)
-    out = dict(day=day, t=t_idx, score=score, limit_up=limit_up, market_gate=market_gate,
+    up = int(q.iloc[0]["up"]) if len(q) and "up" in q.columns else None
+    down = int(q.iloc[0]["down"]) if len(q) and "down" in q.columns else None
+    out = dict(day=day, t=t_idx, score=score, limit_up=limit_up, market_gate=market_gate, up=up, down=down, advance=None, branch=None,
                base=None, allowed=None, overnight=None, s1m_removed=None, c1=None, c2=None,
                s19_tech=None, s19_evidence=None, s19_strong=None, s19_candidates=None,
                s20_tech=None, s20_evidence=None, s20_strong=None, s20_candidates=None,
@@ -76,6 +78,12 @@ def compute(day: str) -> dict:
         v = d.iloc[0].get("code")
         final_code = "" if pd.isna(v) else str(v).strip()
         out["final"] = 1 if final_code else 0
+        av = d.iloc[0].get("advance")
+        if not pd.isna(av):
+            out["advance"] = float(av)
+            out["branch"] = "超跌修复" if float(av) >= 0.5 else "放量启动"
+    if out["branch"] is None:
+        out["branch"] = "放量启动"
     # stock sets from forward artifacts
     fdir = FWD / day
     ep = fdir / "eligible.parquet"
