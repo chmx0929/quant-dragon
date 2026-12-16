@@ -38,7 +38,7 @@
 
 ## 10:00 漏斗回测（2024–2026）
 
-[BUSINESS_388_GRID.md](BUSINESS_388_GRID.md) 之外的新研究：按每个交易日 10:00 数据，五层漏斗（选股池/主板非ST/风险 → 个股 MA7>MA28>MA56 → 行业 ETF MA → 昨日收盘<MA7 且 10:00>MA7 → 10:00 预估成交额 ≥ 前5日均额×N），买入 10:00 价，持有 1/2/3 日按开盘/收盘卖出；按市值和 N=1.2/1.3/1.4/1.5 等分层统计胜率、单笔均值、组合累计与回撤。报告见 [TEN_AM_FUNNEL_BACKTEST.md](TEN_AM_FUNNEL_BACKTEST.md)；T-1收盘+次日开盘买对照见 [TEN_AM_PREV_CLOSE.md](TEN_AM_PREV_CLOSE.md)；加“前一日涨停≥50”对照见 [TEN_AM_FUNNEL_LIMIT50.md](TEN_AM_FUNNEL_LIMIT50.md)，脚本 [ten_am_funnel_backtest.py](ten_am_funnel_backtest.py)，数据 artifacts/ten_am_funnel_20261216/。零费用、未计涨跌停/停牌/容量；无期货数据，ETF 沿用现有行业代表映射（非 AUM 重选）。
+[BUSINESS_388_GRID.md](BUSINESS_388_GRID.md) 之外的新研究：按每个交易日 10:00 数据，五层漏斗（选股池/主板非ST/风险 → 个股 MA7>MA28>MA56 → 行业 ETF MA → 昨日收盘<MA7 且 10:00>MA7 → 10:00 预估成交额 ≥ 前5日均额×N），买入 10:00 价，持有 1/2/3 日按开盘/收盘卖出；按市值和 N=1.2/1.3/1.4/1.5 等分层统计胜率、单笔均值、组合累计与回撤。报告见 [TEN_AM_FUNNEL_BACKTEST.md](TEN_AM_FUNNEL_BACKTEST.md)；T-1收盘+次日开盘买对照见 [TEN_AM_PREV_CLOSE.md](TEN_AM_PREV_CLOSE.md)；筹码替代多头对照见 [CHIP_FUNNEL_BACKTEST.md](CHIP_FUNNEL_BACKTEST.md)；加“前一日涨停≥50”对照见 [TEN_AM_FUNNEL_LIMIT50.md](TEN_AM_FUNNEL_LIMIT50.md)，脚本 [ten_am_funnel_backtest.py](ten_am_funnel_backtest.py)，数据 artifacts/ten_am_funnel_20261216/。零费用、未计涨跌停/停牌/容量；无期货数据，ETF 沿用现有行业代表映射（非 AUM 重选）。
 
 ## 业务相关过滤研究（2026-12-15，未接入）
 

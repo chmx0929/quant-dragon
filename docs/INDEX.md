@@ -42,6 +42,7 @@
 | [P01 候选、买点和卖点联合研究](../research/p01/roles/README.md) | 核心优先、同群替代、龙头封板、弹性与小弟、成交和风险。[保留 P01 原价格条件与逐项贡献](../research/p01/roles/EFFECTS.md) · [买前避弱、强群优先与固定入场对照](../research/p01/roles/FILTERS.md) · [复算](../research/p01/roles/REPLAY.md) |
 | [P01 改进](../research/p01/README.md) | 对照信号涨幅上限，复查单项归因与成交敏感性 |
 | [323 个业务概念与 P01 对照](../research/p01/business_grid/RESULTS.md) | [阶段看板](../artifacts/p01_business_replacement_20261215/stage/index.html)比较零费用、同风险池的四套方案。[暂停记录](../research/p01/business_grid/PAUSED.md)区分已完成和待核验部分 |
+| [筹码分布替代多头回测](../research/p01/CHIP_FUNNEL_BACKTEST.md) | 个股筹码可得；ETF/期货无自身筹码，板块用成分聚合；最好筹码变体+162.6%/31.8%仍低于基准+179.3%/23.1%；未改善 |
 | [T-1收盘漏斗回测](../research/p01/TEN_AM_PREV_CLOSE.md) | 全部条件前移T-1收盘、T开盘买；整体弱于10:00版；N=1.5 T+3无门-9.5%/加门+18.0%；N=1.8加门+89.8%/26.3%但年度集中 |
 | [10:00 漏斗回测 · 加前日涨停≥50](../research/p01/TEN_AM_FUNNEL_LIMIT50.md) | 同口径加T-1涨停≥50：信号5054；N=1.5 T+3收盘 +112.3%/回撤21.7%，低于未加门+176.7%/23.1%；2024好、2025-2026差 |
 | [10:00 漏斗回测](../research/p01/TEN_AM_FUNNEL_BACKTEST.md) | 2024–2026；五层漏斗+10:00买入+1/2/3日开盘/收盘；按市值与N分层；零费用；无期货、ETF非AUM |

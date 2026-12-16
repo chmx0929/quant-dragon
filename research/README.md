@@ -39,6 +39,7 @@ python -m research.dashboard
 | [尾盘回马枪 H01](huimaqiang/README.md) | 停止选参 | 纸面扫描和修正后回放 |
 | [博主推荐](blogger/README.md) | 仅追踪 | 时间戳、去重、结算与历史样本对照 |
 | [Codex 自主策略](discovery/README.md) | D01、D02 已结项 | 冻结复现和失败分段 |
+| [筹码分布替代多头回测](p01/CHIP_FUNNEL_BACKTEST.md) | 不接入，仅研究 | 个股筹码可得；ETF/期货自身筹码无，用板块成分聚合；未改善（最好+162.6%/31.8% vs 基准+179.3%/23.1%） |
 | [T-1收盘漏斗回测](p01/TEN_AM_PREV_CLOSE.md) | 不接入，仅研究 | T-1收盘全条件、T开盘买；整体弱于10:00版；N=1.5 T+3无门-9.5%/加门+18.0%；N=1.8加门+89.8%/26.3%但年度集中 |
 | [10:00 漏斗回测](p01/TEN_AM_FUNNEL_BACKTEST.md) | 不接入，仅研究 | 2024–2026；MA + 行业ETF MA + 昨日破MA7/10:00收回 + 10:00量能N；零费用；无期货、ETF非AUM |
 | [P01业务相关过滤研究](p01/BUSINESS_ELASTIC_250.md) | 不接入，仅留档 | 388概念业务弹性票、346业务概念门回测、3888组寻参；业务硬门槛无提升；非PIT；见 [扩展回测](p01/BUSINESS_388_BACKTEST.md) / [诊断](p01/BUSINESS_388_BACKTEST_DIAGNOSIS.md) / [寻参](p01/BUSINESS_388_GRID.md) |
