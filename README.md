@@ -122,6 +122,8 @@ tests/           离线回归与验收
 
 ## 七、当前研究状态
 
+**2026-12-16 更新**　[323 个业务概念阶段结果](research/p01/business_grid/RESULTS.md) · [四方案看板](artifacts/p01_business_replacement_20261215/stage/index.html) · [暂停记录](research/p01/business_grid/PAUSED.md)。本轮已暂停，研究候选未上线，正式任务继续使用 P01。
+
 - [概念角色](research/concept_roles/README.md)：继续研究角色库和 P01 联动；不自动改线上。
 - [P01 改进](research/p01/README.md)：历史归因、角色回放和参数边界。
 - [2023-2026 同群主线主题图](distillation/analysis/theme_cycles/README.md)：93个行业/概念单主题图（同群龙头+中军为主），[PDF](distillation/analysis/theme_cycles/theme_cycles_2023_2026.pdf)；更细颗粒度见 [62个细概念图](distillation/analysis/fine_theme_cycles/README.md)（[PDF](distillation/analysis/fine_theme_cycles/fine_theme_cycles_2023_2026.pdf)）；2023/2026时间线见 [同群时间线](distillation/REPORT_2025_2026_SAME_GROUP_TIMELINE.md)。

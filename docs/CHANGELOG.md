@@ -1,5 +1,11 @@
 # 变更与复盘流水（从 README 拆出）
 
+400. **323 个业务概念、同群优先与双分支买卖点研究暂停（2026-12-16）**
+
+  - [阶段报告](../research/p01/business_grid/RESULTS.md)并列线上规则重跑、仅替换分类、X66_1_0、A21337。采用同一历史风险池、零费用和五个独立重启起点，主段截止 2026-12-04。
+  - 补充旧参考候选的避弱顺序核验、同花顺历史成分缺口说明、修订财报的双日期与原文校验。原始含费验收保留。
+  - 输出[本地看板](../artifacts/p01_business_replacement_20261215/stage/index.html)、逐日及逐单数据。[暂停清单](../research/p01/business_grid/PAUSED.md)记录 7 项中断进度、待复核证据及封存边界。没有切换生产策略或修改调度。
+
 399. **项目整理：文档迁移引用、研究索引、脚本注释与临时文件清理（2026-12-15）**
 
   - 旧博主/UP视频文档已移至 distillation/reports/legacy 与 distillation/reports；同步修正 overview、docs、research、dashboard 中旧 docs/ 路径引用（CHANGELOG 历史保留）；

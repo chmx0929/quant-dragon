@@ -2,6 +2,18 @@
 
 [线上入口](../../online/README.md)决定现行策略。这里对 P01 做历史归因、敏感性分析与单项改进验证。研究结论不能自动更新 `config/v7.py`。
 
+## 业务概念替换试验
+
+**2026-12-16 已暂停**　[阶段结论和规则](business_grid/RESULTS.md) · [五个起点的交互看板](../../artifacts/p01_business_replacement_20261215/stage/index.html) · [研究模块](business_grid/discovery/README.md) · [暂停清单](business_grid/PAUSED.md)
+
+最新零费用对照使用同一份历史风险排除。沿用原买卖点时，仅替换成 323 个概念及同群优先规则落后于线上。另行调整行情开关和两套买卖点后，A21337 值得复核。早期回撤、选参偏差及历史成分缺口仍影响结论。原部署保持不变。
+
+### 首轮含费对照
+
+[同概念同群及主营证据对照](business_grid/README.md) · [有限网格与检验约定](business_grid/PROTOCOL.md) · [按参数编号复算](business_grid/REPLAY.md)
+
+原 346 个业务名称清理、合并为 323 个独立指数，不补足。沿用 12/4/19 时，要求同一概念内有有效价格同伴，并按已披露的主营分项或同概念收入领先地位筛选，84 笔净收益 −6.60%，最大回撤 37.07%。保留现行部署。重选买卖参数及个股条件的收益单独列为历史探索。
+
 ## 角色单仓交接
 
 本地目标为 [价格联动 12/4/19 单仓](../../docs/P01_ROLES_RELEASE.md)，`p01_peer_12_4_19`。原价、当日因子、时点成员、角色及全部订单核验见 [verify_online.py](verify_online.py)。`python -m research.p01.verify_online` 在本地验收目录输出逐日结果。下文的原 P01 指 `p01_net`，研究档案中以前建议优先纸面观察的版本不改变本次选择。

@@ -4,6 +4,8 @@
 
 ## 继续验证
 
+P01 的[业务概念、同群优先与双分支买点](p01/business_grid/RESULTS.md)已于 2026-12-16 暂停。[本地看板](../artifacts/p01_business_replacement_20261215/stage/index.html)支持查看四套方案及逐笔明细，[断点](p01/business_grid/PAUSED.md)单独记录，未改变线上归属。
+
 | 研究方向 | 当前问题 | 下一步需要的证据 |
 |---|---|---|
 | [概念角色](concept_roles/README.md) | 历史同涨群的角色能否复用，真实成分与价格联动有多大差别 | [同轮多角色](concept_roles/rotation/README.md)第 6 项未通过。独立回稳策略、原主表均衡及周五缩量均属事后探索。盘中仅验证成员和成交 |

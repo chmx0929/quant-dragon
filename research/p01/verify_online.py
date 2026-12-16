@@ -252,14 +252,40 @@ def check_book(book, path):
     return len(waves), len(masks)
 
 
+def post_weak_reference(raw, book):
+    """逐项复核旧证据的避弱判定，再与当前 choose 的候选顺序对齐。
+
+    旧证据先排序再避弱。当前 choose 在生成 base 前已经剔除弱组。
+    只有角色、波段和非首选状态均符合预期时，才允许从参考表排除。
+    """
+    peer = raw[raw.source == "peer"].sort_values(["signal", "rank"])
+    require(not peer.duplicated(["signal", "code"]).any(), "重复参考候选")
+    for r in peer[peer.weak].itertuples():
+        lock = book.link(r.signal, r.code)
+        observed = book.measure(r.signal, r.code, lock)
+        require(
+            observed["weak"]
+            and not r.first_12
+            and lock["wave"] == r.wave
+            and observed["flex"]["weak"] == r.flex_weak
+            and observed["followers"]["weak"] == r.followers_weak,
+            f"避弱证据不符 {r.signal} {r.code}",
+        )
+    # 只为对照重编同一信号日的剩余名次，保留原始证据和生产选股顺序。
+    eligible = peer[~peer.weak].copy()
+    eligible["rank"] = eligible.groupby("signal").cumcount() + 1
+    return eligible, int(peer.weak.sum())
+
+
 def compare(p, book, out):
     path = references()
     waves, masks = check_book(book, path)
     raw = pd.read_csv(path(EVIDENCE + "/decisions.csv"), dtype={"signal": str})
-    expected = {
-        (r.signal, r.code): r._asdict() for r in raw[raw.source == "peer"].itertuples()
-    }
+    eligible, excluded = post_weak_reference(raw, book)
+    expected = {(r.signal, r.code): r._asdict() for r in eligible.itertuples()}
     actual = {(r["signal"], r["code"]): r for r in out["decisions"]}
+    require(len(actual) == len(out["decisions"]), "重复候选")
+    require(not any(r["weak"] for r in actual.values()), "避弱候选泄漏")
     require(
         expected.keys() <= actual.keys(), f"候选丢失 {expected.keys() - actual.keys()}"
     )
@@ -340,6 +366,7 @@ def compare(p, book, out):
         waves=waves,
         roles=masks,
         verified_candidates=len(expected),
+        verified_weak_exclusions=excluded,
         ma_equal_non_winners=extras,
         top1_days=sum(v["first_12"] for v in actual.values()),
         planned=len(orders),

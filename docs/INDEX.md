@@ -41,6 +41,7 @@
 | [多角色与独立选股](../research/concept_roles/rotation/README.md) | 两套按收盘确认的历史库、同轮兼任、名单匹配、低位和持有期、失败判定 |
 | [P01 候选、买点和卖点联合研究](../research/p01/roles/README.md) | 核心优先、同群替代、龙头封板、弹性与小弟、成交和风险。[保留 P01 原价格条件与逐项贡献](../research/p01/roles/EFFECTS.md) · [买前避弱、强群优先与固定入场对照](../research/p01/roles/FILTERS.md) · [复算](../research/p01/roles/REPLAY.md) |
 | [P01 改进](../research/p01/README.md) | 对照信号涨幅上限，复查单项归因与成交敏感性 |
+| [323 个业务概念与 P01 对照](../research/p01/business_grid/RESULTS.md) | [阶段看板](../artifacts/p01_business_replacement_20261215/stage/index.html)比较零费用、同风险池的四套方案。[暂停记录](../research/p01/business_grid/PAUSED.md)区分已完成和待核验部分 |
 | [P01业务相关弹性票与回测](../research/p01/BUSINESS_ELASTIC_250.md) | 346业务概念的弹性票/区间图；业务相关硬门槛回测、变差诊断、3888组全维度寻参均未提升、未接入；非PIT [回测](../research/p01/BUSINESS_388_BACKTEST.md) · [诊断](../research/p01/BUSINESS_388_BACKTEST_DIAGNOSIS.md) · [寻参](../research/p01/BUSINESS_388_GRID.md) |
 | [P01 时点与资金复核](P01_TIMING.md) | 默认回放、同开盘换仓对照、截断验证、整手与滑点、剩余偏差 |
 | [主观想法验证工具](../research/subjective/README.md) | 手工信号、条件配置、委托与回测结果 |

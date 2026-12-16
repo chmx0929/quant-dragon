@@ -43,12 +43,20 @@ dependencies = [
     "pyarrow==21.0.0",
 ]
 
+[project.optional-dependencies]
+p01-business-grid = [
+    "numba==0.62.1", "threadpoolctl==3.5.0", "lightgbm==4.6.0",
+    "scipy==1.16.3", "pypdf==7.4.0",
+]
+
 [tool.setuptools.packages.find]
 # 只装"可 import 的包"。artifacts/ 与 .archive/ 不在其中：
 #   artifacts/ 是取证区（含 3 个以 subprocess 执行、按文件名调用的脚本），
 #   它不是包，也不该被 import。
 include = [
     "online", "online.p01", "research", "research.p01", "research.concept_roles",
+    "research.p01.business_grid", "research.p01.business_grid.discovery",
+    "research.p01.roles", "research.concept_roles.rotation",
     "research.concept_roles.intraday", "research.dashboard", "research.subjective", "research.subjective.corelab",
     "research.theme_intraday", "research.theme_intraday.scripts", "research.discovery",
     "research.blogger", "research.huimaqiang", "research.rebuild", "research.frontier",
@@ -57,6 +65,8 @@ include = [
 
 [tool.setuptools.package-data]
 "research.dashboard" = ["*.html", "*.js", "*.css"]
+"research.p01.business_grid" = ["*.cu", "*.html", "*.css", "*.js", "*.md"]
+"research.p01.business_grid.discovery" = ["*.cu", "*.cuh", "*.html", "*.css", "*.js", "*.md", "*.csv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
