@@ -1,0 +1,43 @@
+{
+  "start": "20240102",
+  "end": "20261127",
+  "days": 703,
+  "codes": 3058,
+  "signals": 10925,
+  "trades": 65470,
+  "N_levels": [
+    1.2,
+    1.3,
+    1.4,
+    1.5,
+    1.6,
+    1.8,
+    2.0
+  ],
+  "exits": [
+    "T+1开盘",
+    "T+2开盘",
+    "T+3开盘",
+    "T+1收盘",
+    "T+2收盘",
+    "T+3收盘"
+  ],
+  "cap_buckets": [
+    "≤50亿",
+    "50-100亿",
+    "100-300亿",
+    "300-800亿",
+    ">800亿",
+    "未分类"
+  ],
+  "min_limit_up": 50,
+  "gate_days": 472,
+  "mode": "prev_close_funnel",
+  "buy": "T open",
+  "sell": "T+1/2/3 open/close",
+  "data": {
+    "agg": "data\\mins\\agg5_mainboard_20240102_20261127.pkl",
+    "marketx": "marketx_20220104_20261214.pkl",
+    "limit": "limit_list.pkl U unique, signal day"
+  }
+}
