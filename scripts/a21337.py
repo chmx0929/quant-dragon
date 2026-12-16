@@ -153,59 +153,73 @@ def _feishu_log(note):
         return False
 
 
-FUNNEL_HEADER = ["基准日", "层级", "规则", "剩余", "剔除（≤9 只列代码）", "档案"]
+FUNNEL_HEADER = ["基准日", "层级", "规则", "剩余股票数", "剔除股票数", "剩余候选（≤9只列代码）", "剔除候选（≤9只列代码）", "档案"]
 
 
 def _load_counts(day):
-    counts = None
     try:
         p = ARCHIVE / ("funnel_counts_" + str(day) + ".json")
         if p.exists():
-            counts = json.loads(p.read_text(encoding="utf-8"))
+            return json.loads(p.read_text(encoding="utf-8"))
     except Exception:
-        counts = None
-    return counts
+        pass
+    return None
 
 
 def _funnel_rows(plan):
     day = plan["date"]
     counts = plan.get("funnel_counts") or _load_counts(day) or {}
-    def cv(key, fallback="—"):
+    c = dict(counts.get("codes") or {})
+    c["cand_union"] = sorted(set(c.get("s19_candidates") or []) | set(c.get("s20_candidates") or []))
+    def cv(key, fallback=None):
         v = counts.get(key)
         return fallback if v is None else v
-    base = plan.get("pool_base")
-    allowed = plan.get("pool_allowed")
-    overnight = plan.get("pool_overnight")
-    def cut(n):
-        return "—" if n is None else str(n) + " 只"
+    def num(v):
+        return "—" if v is None else str(int(v))
+    def code_text(n, key):
+        if n is None or int(n) <= 0 or int(n) > 9:
+            return "—"
+        xs = c.get(key) or []
+        return "、".join(map(str, xs)) if xs else "—"
+    def rem(prev, cur):
+        if prev is None or cur is None:
+            return None
+        return max(0, int(prev) - int(cur))
     rows = []
-    def add(level, rule, remain, cuttxt):
-        rows.append([day, level, rule, remain, cuttxt, "a21337_v1"])
-    add("选股池", "S1 沪深主板/非ST/上市满60日", base if base is not None else "—", "—")
-    add("选股池", "S1R 未来30日解禁/证监会未结案", allowed if allowed is not None else "—",
-        cut(None if base is None or allowed is None else base - allowed))
-    add("选股池", "S1M 次日晨间新增风险", (allowed - overnight) if allowed is not None and overnight is not None else "—",
-        cut(overnight))
-    add("概念层", "C1 323业务概念（指数/成员）", 323, "—")
-    add("概念层", "C2 业务证据覆盖（静态说明，非当日剔除）", 186, "137 个概念无匹配证据（非剔除）")
-    add("个股层", "S19 超跌修复-技术：昨收相对第8/9/10/11日至少3个跌幅>6.25%；当日涨幅>0、收盘≥开盘、收盘位置>55%；成交额≥0.7亿；总市值≤800亿；股价>2元；价格群未弱；锁定概念5日≥3%且站上20日线", cv("s19_tech"), "—")
-    add("个股层", "S19 超跌修复-证据：本人财报分项主营占比≥10%；同概念≥5家时收入排名前min(3,向上取整(公司数×10%))；只认可披露日早于T的记录", cv("s19_evidence"), "—")
-    add("个股层", "S19 超跌修复-强同群：价格群确认≤60交易日；≥2名同概念同伴40日去市场相关性≥0.35且≥32配对日；本人指数联动或≥2名高相关同伴具财报证据且本人60/20日指数相关性≥0.15；修复分支另需≥1名财报支持同伴且本人过财报或与其相关性≥0.35；多概念按强同群→本人财报→有财报同伴数→同概念同伴数排序", cv("s19_strong"), "—")
-    add("个股层", "S19 超跌修复-排序/候选：群内领先分排序取第一名；候选合计", cv("s19_candidates", plan.get("n_rebound", 0)), "—")
-    add("个股层", "S20 放量启动-技术：5.6%<涨幅<9.8%；成交额≥1亿且>前10日均额×1.75；收盘>前10日均价；昨收相对前10日均价涨幅<4%；股价≥3元；同伴平均上涨且≥50%上涨", cv("s20_tech"), "—")
-    add("个股层", "S20 放量启动-证据：本人财报分项主营占比≥10%；同概念≥5家时收入排名前min(3,向上取整(公司数×10%))；只认可披露日早于T的记录", cv("s20_evidence"), "—")
-    add("个股层", "S20 放量启动-强同群：价格群确认≤60交易日；≥2名同概念同伴40日去市场相关性≥0.35且≥32配对日；本人指数联动或≥2名高相关同伴具财报证据且本人60/20日指数相关性≥0.15；多概念按强同群→本人财报→有财报同伴数→同概念同伴数排序", cv("s20_strong"), "—")
-    add("个股层", "S20 放量启动-排序/候选：趋势分排序取第一名；候选合计", cv("s20_candidates", plan.get("n_volume", 0)), "—")
-    add("个股层", "最终候选 仅候选，拟买须另查开盘计划", 1 if plan.get("has_buy") else 0,
-        plan.get("code") or "—")
-    sc = plan.get("sentiment")
-    lu = plan.get("limit_up")
-    add("大盘层", "情绪分≥50", ("实际 " + str(sc)) if sc is not None else "—",
-        ("通过" if sc is not None and sc >= 50 else "未通过") if sc is not None else "未知")
-    add("大盘层", "涨停股数≥80", ("实际 " + str(lu)) if lu is not None else "—",
-        ("通过" if lu is not None and lu >= 80 else "未通过") if lu is not None else "未知")
-    add("大盘层", "市场门（双门）", "0 未评估" if plan.get("market_gate") is False else "—",
-        "未通过" if plan.get("market_gate") is False else ("通过" if plan.get("market_gate") else "未知"))
+    def add(level, rule, remain, removed, remain_key, removed_key):
+        rows.append([day, level, rule, num(remain), num(removed), code_text(remain, remain_key), code_text(removed, removed_key), "a21337_v1"])
+    base = cv("base", plan.get("pool_base"))
+    allowed = cv("allowed", plan.get("pool_allowed"))
+    s1m_removed = cv("s1m_removed", plan.get("pool_overnight"))
+    overnight = cv("overnight", None if allowed is None or s1m_removed is None else int(allowed) - int(s1m_removed))
+    add("选股池", "S1 沪深主板/非ST/上市满60日", base, 0, "", "")
+    add("选股池", "S1R 未来30日解禁/证监会未结案", allowed, rem(base, allowed), "", "")
+    add("选股池", "S1M 次日晨间新增风险", overnight, s1m_removed, "", "s1m_removed")
+    c1 = cv("c1"); c2 = cv("c2")
+    add("概念层", "C1 323业务概念（股票：概念/强同群归属）", c1, rem(overnight, c1), "c1", "c1_removed")
+    add("概念层", "C2 业务证据覆盖（股票：本人财报或来源证据）", c2, rem(c1, c2), "c2", "c2_removed")
+    s19t = cv("s19_tech"); s19e = cv("s19_evidence"); s19s = cv("s19_strong"); s19c = cv("s19_candidates", plan.get("n_rebound", 0))
+    add("个股层", "S19 超跌修复-技术：昨收相对第8/9/10/11日至少3个跌幅>6.25%；当日涨幅>0、收盘≥开盘、收盘位置>55%；成交额≥0.7亿；总市值≤800亿；股价>2元；价格群未弱；锁定概念5日≥3%且站上20日线", s19t, rem(c2, s19t), "s19_tech", "s19_tech_removed")
+    add("个股层", "S19 超跌修复-证据：本人财报分项主营占比≥10%；同概念≥5家时收入排名前min(3,向上取整(公司数×10%))；只认可披露日早于T的记录", s19e, rem(s19t, s19e), "s19_evidence", "s19_evidence_removed")
+    add("个股层", "S19 超跌修复-强同群：价格群确认≤60交易日；≥2名同概念同伴40日去市场相关性≥0.35且≥32配对日；本人指数联动或≥2名高相关同伴具财报证据且本人60/20日指数相关性≥0.15；修复分支另需≥1名财报支持同伴且本人过财报或与其相关性≥0.35；多概念按强同群→本人财报→有财报同伴数→同概念同伴数排序", s19s, rem(s19e, s19s), "s19_strong", "s19_strong_removed")
+    add("个股层", "S19 超跌修复-排序/候选：群内领先分排序取第一名；候选合计", s19c, rem(s19s, s19c), "s19_candidates", "s19_candidates_removed")
+    s20t = cv("s20_tech"); s20e = cv("s20_evidence"); s20s = cv("s20_strong"); s20c = cv("s20_candidates", plan.get("n_volume", 0))
+    add("个股层", "S20 放量启动-技术：5.6%<涨幅<9.8%；成交额≥1亿且>前10日均额×1.75；收盘>前10日均价；昨收相对前10日均价涨幅<4%；股价≥3元；同伴平均上涨且≥50%上涨", s20t, rem(c2, s20t), "s20_tech", "s20_tech_removed")
+    add("个股层", "S20 放量启动-证据：本人财报分项主营占比≥10%；同概念≥5家时收入排名前min(3,向上取整(公司数×10%))；只认可披露日早于T的记录", s20e, rem(s20t, s20e), "s20_evidence", "s20_evidence_removed")
+    add("个股层", "S20 放量启动-强同群：价格群确认≤60交易日；≥2名同概念同伴40日去市场相关性≥0.35且≥32配对日；本人指数联动或≥2名高相关同伴具财报证据且本人60/20日指数相关性≥0.15；多概念按强同群→本人财报→有财报同伴数→同概念同伴数排序", s20s, rem(s20e, s20s), "s20_strong", "s20_strong_removed")
+    add("个股层", "S20 放量启动-排序/候选：趋势分排序取第一名；候选合计", s20c, rem(s20s, s20c), "s20_candidates", "s20_candidates_removed")
+    final = cv("final", 1 if plan.get("has_buy") else 0)
+    cand_total = (int(s19c) if s19c is not None else 0) + (int(s20c) if s20c is not None else 0)
+    add("个股层", "最终候选 仅候选，拟买须另查开盘计划", final, rem(cand_total, final), "final", "final_removed")
+    sc = cv("sentiment", plan.get("sentiment")); lu = cv("limit_up", plan.get("limit_up"))
+    gate = cv("market_gate", plan.get("market_gate"))
+    gate_remain = cand_total if gate else 0
+    gate_removed = 0 if gate else cand_total
+    gate_keep_key = "cand_union" if gate else ""
+    gate_rem_key = "" if gate else "cand_union"
+    add("大盘层", "情绪分≥50" + (("（实际 " + str(sc) + "）") if sc is not None else ""), gate_remain, gate_removed, gate_keep_key, gate_rem_key)
+    add("大盘层", "涨停股数≥80" + (("（实际 " + str(lu) + "）") if lu is not None else ""), gate_remain, gate_removed, gate_keep_key, gate_rem_key)
+    add("大盘层", "市场门（双门）", final, rem(cand_total, final), "final", "final_removed")
     return rows
 
 
@@ -214,7 +228,7 @@ def _feishu_funnel(plan):
     tok = fm.tenant_token()
     sid = fm.ensure_tab(token, tok, "A21337选股漏斗", index=6)
     rows = [FUNNEL_HEADER] + _funnel_rows(plan)
-    fm.write(sid, token, tok, rows, ncol=6, nrow=80)
+    fm.write(sid, token, tok, rows, ncol=8, nrow=80)
 
 
 def _feishu_plan(plan):

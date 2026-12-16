@@ -40,19 +40,32 @@ def test_a21337_bridge_guards():
 
 def test_a21337_funnel_order_and_counts():
     from scripts.a21337 import FUNNEL_HEADER, _funnel_rows
-    counts = dict(s19_tech=17, s19_evidence=17, s19_strong=16, s19_candidates=0,
-                  s20_tech=5, s20_evidence=5, s20_strong=3, s20_candidates=0)
+    counts = dict(base=3049, allowed=2847, s1m_removed=1, overnight=2846, c1=713, c2=705,
+                  s19_tech=17, s19_evidence=17, s19_strong=16, s19_candidates=0,
+                  s20_tech=5, s20_evidence=5, s20_strong=3, s20_candidates=0,
+                  final=0, market_gate=False, sentiment=30, limit_up=40,
+                  codes=dict(s20_tech=["002371.SZ", "002931.SZ", "603061.SH", "603080.SH", "603179.SH"],
+                             s20_evidence=["002371.SZ", "002931.SZ", "603061.SH", "603080.SH", "603179.SH"],
+                             s20_strong=["002371.SZ", "002931.SZ", "603179.SH"],
+                             c2_removed=["000607.SZ"]))
     plan = dict(date="20261215", pool_base=3049, pool_allowed=2847, pool_overnight=1,
                 n_rebound=0, n_volume=0, has_buy=False, code="", sentiment=30,
                 limit_up=40, market_gate=False, funnel_counts=counts)
     rows = _funnel_rows(plan)
-    assert FUNNEL_HEADER == ["基准日", "层级", "规则", "剩余", "剔除（≤9 只列代码）", "档案"]
+    assert FUNNEL_HEADER == ["基准日", "层级", "规则", "剩余股票数", "剔除股票数",
+                             "剩余候选（≤9只列代码）", "剔除候选（≤9只列代码）", "档案"]
     layers = [r[1] for r in rows]
     assert layers == ["选股池"] * 3 + ["概念层"] * 2 + ["个股层"] * 9 + ["大盘层"] * 3
-    assert rows[1][3] == 2847 and rows[2][3] == 2846
-    assert rows[-1][4] == "未通过"
+    assert rows[1][3] == "2847" and rows[1][4] == "202"
+    assert rows[2][3] == "2846" and rows[2][4] == "1"
+    assert rows[3][3] == "713" and rows[3][4] == "2133"
+    assert rows[4][3] == "705" and rows[4][4] == "8"
+    assert rows[4][6] == "000607.SZ"
+    assert rows[9][3] == "5" and rows[9][4] == "700"
+    assert rows[9][5] == "002371.SZ、002931.SZ、603061.SH、603080.SH、603179.SH"
+    assert rows[-1][3] == "0" and rows[-1][4] == "0"
     individual = [r for r in rows if r[1] == "个股层"]
-    assert [r[3] for r in individual] == [17, 17, 16, 0, 5, 5, 3, 0, 0]
+    assert [r[3] for r in individual] == ["17", "17", "16", "0", "5", "5", "3", "0", "0"]
     assert [r[2].split("：")[0] for r in individual] == [
         "S19 超跌修复-技术", "S19 超跌修复-证据", "S19 超跌修复-强同群", "S19 超跌修复-排序/候选",
         "S20 放量启动-技术", "S20 放量启动-证据", "S20 放量启动-强同群", "S20 放量启动-排序/候选",
