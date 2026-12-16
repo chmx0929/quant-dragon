@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scripts import feishu_merged as fm  # noqa: E402
+from scripts import a21337_funnel_counts as fc  # noqa: E402
 from scripts.feishu_projects import token as project_token  # noqa: E402
 
 PY = sys.executable
@@ -155,8 +156,23 @@ def _feishu_log(note):
 FUNNEL_HEADER = ["基准日", "层级", "规则", "剩余", "剔除（≤9 只列代码）", "档案"]
 
 
+def _load_counts(day):
+    counts = None
+    try:
+        p = ARCHIVE / ("funnel_counts_" + str(day) + ".json")
+        if p.exists():
+            counts = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        counts = None
+    return counts
+
+
 def _funnel_rows(plan):
     day = plan["date"]
+    counts = plan.get("funnel_counts") or _load_counts(day) or {}
+    def cv(key, fallback="—"):
+        v = counts.get(key)
+        return fallback if v is None else v
     base = plan.get("pool_base")
     allowed = plan.get("pool_allowed")
     overnight = plan.get("pool_overnight")
@@ -172,14 +188,14 @@ def _funnel_rows(plan):
         cut(overnight))
     add("概念层", "C1 323业务概念（指数/成员）", 323, "—")
     add("概念层", "C2 业务证据覆盖（静态说明，非当日剔除）", 186, "137 个概念无匹配证据（非剔除）")
-    add("个股层", "S19 超跌修复-技术：昨收相对第8/9/10/11日至少3个跌幅>6.25%；涨5.6%–9.8%；站上此前10日均价；收盘位置≥55%；成交额≥0.7亿；总市值≤800亿；股价>2元；锁定概念5日≥3%且站上20日线；同伴平均上涨且≥50%上涨；群不强弱通过", "—", "—")
-    add("个股层", "S19 超跌修复-证据：本人财报分项主营占比≥10%；同概念≥5家时收入排名前min(3,向上取整10%)；只认可披露日早于T的记录", "—", "—")
-    add("个股层", "S19 超跌修复-强同群：价格群确认≤60交易日；≥2名同概念同伴40日去市场相关性≥0.35且≥32配对日；本人指数联动或≥2名高相关同伴具财报证据且本人60/20日指数相关性≥0.15；多概念按强同群→本人财报→有财报同伴数→同概念同伴数排序", "—", "—")
-    add("个股层", "S19 超跌修复-排序/候选：群内领先分排序取第一名；候选合计", plan.get("n_rebound", 0), "—")
-    add("个股层", "S20 放量启动-技术：涨5.6%–9.8%；成交额>前10日均额×1.75；收盘>前10日均价；昨收偏离前10日均价<4%；成交额≥1亿；股价≥3元；同伴平均上涨且≥50%上涨", "—", "—")
-    add("个股层", "S20 放量启动-证据：本人财报分项主营占比≥10%；同概念≥5家时收入排名前min(3,向上取整10%)；只认可披露日早于T的记录", "—", "—")
-    add("个股层", "S20 放量启动-强同群：价格群确认≤60交易日；≥2名同概念同伴40日去市场相关性≥0.35且≥32配对日；本人指数联动或≥2名高相关同伴具财报证据且本人60/20日指数相关性≥0.15；多概念按强同群→本人财报→有财报同伴数→同概念同伴数排序", "—", "—")
-    add("个股层", "S20 放量启动-排序/候选：趋势分排序取第一名；候选合计", plan.get("n_volume", 0), "—")
+    add("个股层", "S19 超跌修复-技术：昨收相对第8/9/10/11日至少3个跌幅>6.25%；涨5.6%–9.8%；站上此前10日均价；收盘位置≥55%；成交额≥0.7亿；总市值≤800亿；股价>2元；锁定概念5日≥3%且站上20日线；同伴平均上涨且≥50%上涨；群不强弱通过", cv("s19_tech"), "—")
+    add("个股层", "S19 超跌修复-证据：本人财报分项主营占比≥10%；同概念≥5家时收入排名前min(3,向上取整10%)；只认可披露日早于T的记录", cv("s19_evidence"), "—")
+    add("个股层", "S19 超跌修复-强同群：价格群确认≤60交易日；≥2名同概念同伴40日去市场相关性≥0.35且≥32配对日；本人指数联动或≥2名高相关同伴具财报证据且本人60/20日指数相关性≥0.15；多概念按强同群→本人财报→有财报同伴数→同概念同伴数排序", cv("s19_strong"), "—")
+    add("个股层", "S19 超跌修复-排序/候选：群内领先分排序取第一名；候选合计", cv("s19_candidates", plan.get("n_rebound", 0)), "—")
+    add("个股层", "S20 放量启动-技术：涨5.6%–9.8%；成交额>前10日均额×1.75；收盘>前10日均价；昨收偏离前10日均价<4%；成交额≥1亿；股价≥3元；同伴平均上涨且≥50%上涨", cv("s20_tech"), "—")
+    add("个股层", "S20 放量启动-证据：本人财报分项主营占比≥10%；同概念≥5家时收入排名前min(3,向上取整10%)；只认可披露日早于T的记录", cv("s20_evidence"), "—")
+    add("个股层", "S20 放量启动-强同群：价格群确认≤60交易日；≥2名同概念同伴40日去市场相关性≥0.35且≥32配对日；本人指数联动或≥2名高相关同伴具财报证据且本人60/20日指数相关性≥0.15；多概念按强同群→本人财报→有财报同伴数→同概念同伴数排序", cv("s20_strong"), "—")
+    add("个股层", "S20 放量启动-排序/候选：趋势分排序取第一名；候选合计", cv("s20_candidates", plan.get("n_volume", 0)), "—")
     add("个股层", "最终候选 仅候选，拟买须另查开盘计划", 1 if plan.get("has_buy") else 0,
         plan.get("code") or "—")
     sc = plan.get("sentiment")
@@ -248,6 +264,12 @@ def cmd_run(args):
     if err:
         print("A21337 收盘任务失败：" + err + "；暂停新增。", flush=True)
         return 1
+    try:
+        counts = fc.compute(day)
+        fc.save(day, counts)
+        plan["funnel_counts"] = counts
+    except Exception as exc:
+        print("分项计数落盘失败:", type(exc).__name__, str(exc)[:160], flush=True)
     if replay:
         plan["replay"] = True
         plan["note"] = "回放测试（非live）；" + day + " 收盘，全链路数据拉取/面板/延伸/写表验证"

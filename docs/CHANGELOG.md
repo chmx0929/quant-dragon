@@ -1,5 +1,13 @@
 # 变更与复盘流水（从 README 拆出）
 
+413. **A21337 漏斗分项计数落盘（2026-12-16）**
+
+  - 新增 scripts/a21337_funnel_counts.py：从 forward/eligible + attribution + selected/decisions 计算 S19/S20 技术、证据、强同群、候选、最终计数，落盘 data/live/a21337/funnel_counts_<day>.json 与 extension/results/<day>/funnel_counts.json；
+  - scripts/a21337.py：cmd_run 后自动计算并落盘分项计数；_funnel_rows 优先读计数，缺失才回退—；20:00 桥接任务写入 12/16 时自动带数；
+  - 口径：技术=分支技术初筛；证据=技术∩(verified或sources>=1)；强同群=技术∩strong；候选=selected.csv(expert 259/62) 合计；最终=decisions；为分层统计，不是严格逐条串联；
+  - 12/15 回放已回填：S19 17/17/16/0、S20 5/5/3/0、最终0；已回读核对；
+  - 报告/文档 docs/A21337_FEISHU.md 已更新；未改参数/权重/任务/其他页。
+
 412. **A21337 选股漏斗个股层拆行（2026-12-16）**
 
   - 按用户要求，把 A21337选股漏斗 个股层由 3 行（S19/S20 合并 + 最终候选）拆为 9 行：S19 超跌修复 技术/证据/强同群/排序与候选、S20 放量启动 技术/证据/强同群/排序与候选、最终候选；一类规则一行；
