@@ -71,3 +71,12 @@ def test_a21337_funnel_order_and_counts():
         "S20 放量启动-技术", "S20 放量启动-证据", "S20 放量启动-强同群", "S20 放量启动-排序/候选",
         "最终候选 仅候选，拟买须另查开盘计划",
     ]
+
+
+def test_a21337_prepare_has_required_steps():
+    import inspect
+    from scripts import a21337
+    src = inspect.getsource(a21337._prepare)
+    assert "forward_choices" in src
+    assert "continuation" in src
+    assert src.index("forward_choices") < src.index("continuation") < src.index("anchor_extension")

@@ -1,5 +1,13 @@
 # 变更与复盘流水（从 README 拆出）
 
+416. **A21337 桥接首日重跑成功：修复 continuity/forward_choices 依赖（2026-12-16）**
+
+  - 首次 20:00 运行 exit 1：anchor_extension 缺 continuity/extension/20261216/audit.json；直接跑 continuation 又因未走 reviewed 包装导致路径根不匹配、缺 roster 依赖；
+  - 修复 scripts/a21337.py::_prepare：forward_source → forward_panel → **forward_choices** → **reviewed strict continuation** → reviewed strict anchor_extension；直接 continuation 会写错根，必须经 reviewed 包装；
+  - 重跑 exit 0：20261216 放量启动分支、市场门 19/32 未通过、无候选/空仓；plan_20261216.json 已归档（entry_cap_pct=0.0）；12/17 09:00 可核对空仓计划；
+  - forward_choices 补齐 eligible/attribution 后，12/16 漏斗 C1 721/剔除2121、C2 705/剔除16、S19 28/28/23/0、S20 9/9/4/0、最终0；8列表已写入；
+  - scripts/a21337_funnel_counts.py 增加 attribution 回退；文档 STATUS/README/FEISHU/PRODUCTION 同步；未改研究参数/锁。
+
 415. **A21337 选股漏斗：每层剩余/剔除股票数与个位数候选代码（2026-12-16）**
 
   - 列改为：基准日/层级/规则/剩余股票数/剔除股票数/剩余候选（≤9只列代码）/剔除候选（≤9只列代码）/档案；

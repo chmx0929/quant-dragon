@@ -84,6 +84,8 @@ def compute(day: str) -> dict:
         out["fwd_available"] = False
         return out
     aps = sorted(fdir.glob("attribution_*.parquet"))
+    if not aps:
+        aps = sorted((ART / day).glob("attribution_*.parquet"))
     ap = aps[-1] if aps else fdir / "attribution_1423.parquet"
     el = pd.read_parquet(ep)
     el = el[el.t == t_idx].copy()

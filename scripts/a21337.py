@@ -50,6 +50,8 @@ def _prepare(day):
     steps = [
         [PY, "-X", "utf8", "-m", "research.p01.business_grid.discovery.forward_source", "--last", day],
         [PY, "-X", "utf8", "-m", "research.p01.business_grid.discovery.reviewed", "strict", "forward_panel", "--last", day],
+        [PY, "-X", "utf8", "-m", "research.p01.business_grid.discovery.reviewed", "strict", "forward_choices", "--last", day],
+        [PY, "-X", "utf8", "-m", "research.p01.business_grid.discovery.reviewed", "strict", "continuation", "--last", day],
         [PY, "-X", "utf8", "-m", "research.p01.business_grid.discovery.reviewed", "strict", "anchor_extension", "--last", day],
     ]
     for cmd in steps:
