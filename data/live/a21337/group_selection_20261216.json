@@ -1,0 +1,183 @@
+{
+  "date": "20261216",
+  "method": "asof_price_wave_group_plus_a21337_rules",
+  "frame_rows": 115733,
+  "sides": [
+    {
+      "expert": 259,
+      "branch": 1
+    },
+    {
+      "expert": 62,
+      "branch": 2
+    }
+  ],
+  "baseline_candidates": 18,
+  "group_candidates": 21,
+  "last_day_baseline": {
+    "259": "",
+    "62": ""
+  },
+  "last_day_group": {
+    "259": "",
+    "62": ""
+  },
+  "events": [
+    {
+      "date": "20261102",
+      "side": 259,
+      "branch": 1,
+      "baseline": "",
+      "group": "000708.SZ"
+    },
+    {
+      "date": "20261104",
+      "side": 259,
+      "branch": 1,
+      "baseline": "",
+      "group": "603456.SH"
+    },
+    {
+      "date": "20261105",
+      "side": 259,
+      "branch": 1,
+      "baseline": "603466.SH",
+      "group": "603236.SH"
+    },
+    {
+      "date": "20261110",
+      "side": 259,
+      "branch": 1,
+      "baseline": "002036.SZ",
+      "group": "002036.SZ"
+    },
+    {
+      "date": "20261111",
+      "side": 259,
+      "branch": 1,
+      "baseline": "603028.SH",
+      "group": "603028.SH"
+    },
+    {
+      "date": "20261123",
+      "side": 259,
+      "branch": 1,
+      "baseline": "",
+      "group": "002815.SZ"
+    },
+    {
+      "date": "20261127",
+      "side": 259,
+      "branch": 1,
+      "baseline": "002851.SZ",
+      "group": "000026.SZ"
+    },
+    {
+      "date": "20261130",
+      "side": 259,
+      "branch": 1,
+      "baseline": "000062.SZ",
+      "group": "000062.SZ"
+    },
+    {
+      "date": "20261202",
+      "side": 259,
+      "branch": 1,
+      "baseline": "002795.SZ",
+      "group": "002795.SZ"
+    },
+    {
+      "date": "20261203",
+      "side": 259,
+      "branch": 1,
+      "baseline": "600873.SH",
+      "group": ""
+    },
+    {
+      "date": "20261208",
+      "side": 259,
+      "branch": 1,
+      "baseline": "",
+      "group": "600892.SH"
+    },
+    {
+      "date": "20261102",
+      "side": 62,
+      "branch": 2,
+      "baseline": "600419.SH",
+      "group": "600419.SH"
+    },
+    {
+      "date": "20261104",
+      "side": 62,
+      "branch": 2,
+      "baseline": "600118.SH",
+      "group": "603456.SH"
+    },
+    {
+      "date": "20261105",
+      "side": 62,
+      "branch": 2,
+      "baseline": "002400.SZ",
+      "group": "002995.SZ"
+    },
+    {
+      "date": "20261110",
+      "side": 62,
+      "branch": 2,
+      "baseline": "600556.SH",
+      "group": "600556.SH"
+    },
+    {
+      "date": "20261111",
+      "side": 62,
+      "branch": 2,
+      "baseline": "603275.SH",
+      "group": "603080.SH"
+    },
+    {
+      "date": "20261123",
+      "side": 62,
+      "branch": 2,
+      "baseline": "002741.SZ",
+      "group": "002741.SZ"
+    },
+    {
+      "date": "20261127",
+      "side": 62,
+      "branch": 2,
+      "baseline": "603920.SH",
+      "group": "603920.SH"
+    },
+    {
+      "date": "20261130",
+      "side": 62,
+      "branch": 2,
+      "baseline": "002123.SZ",
+      "group": "003036.SZ"
+    },
+    {
+      "date": "20261202",
+      "side": 62,
+      "branch": 2,
+      "baseline": "002186.SZ",
+      "group": "002186.SZ"
+    },
+    {
+      "date": "20261203",
+      "side": 62,
+      "branch": 2,
+      "baseline": "002312.SZ",
+      "group": "000912.SZ"
+    },
+    {
+      "date": "20261208",
+      "side": 62,
+      "branch": 2,
+      "baseline": "603477.SH",
+      "group": "603477.SH"
+    }
+  ],
+  "elapsed": 109.5,
+  "note": "仅研究分支；未改 live 计划/飞书；历史回测尚未重跑；市场门沿用 A21337。"
+}
