@@ -93,7 +93,7 @@
 
 | 脚本 | 一句话用途 | 引用来源 | 落盘 | 自检 |
 |:--|:--|:--|:--|:--|
-| `a21337.py` | A21337 线上入口（迁移阶段一，fail-closed）。 | code、doc<br><sub>scripts/feishu_projects.py、scripts/gen_strategy_tables.py</sub> | — |  |
+| `a21337.py` | A21337 线上入口（迁移阶段二：研究延伸管线桥接，仅 2026-12-16 首日）。 | code、doc<br><sub>scripts/feishu_projects.py、scripts/gen_strategy_tables.py</sub> | data/live/a21337/ |  |
 | `ab_ths_index.py` | 同花顺题材指数匹配的 A/B 验证器（2026-10-13 新增）。 | <b>强制</b>：同花顺题材指数匹配的 A/B 验证器（2026-10-13 修 P0「用海外指数判 A 股板块」时新增）。**需联网**、手动运行，不进每日流水线；但改 `quant/ths_concept/` 或 `quant/limit_up/ths_index.py` 后必须跑一次（等价于 `scripts/backtest_*.py` 那一档工具）<br><sub>scripts/audit_label_sources.py、scripts/gen_scripts_index.py</sub> | — |  |
 | `alpha158.py` | Alpha158 规格因子库（156 个量价因子 + 6 个资金/筹码因子 = 162）。 | code<br><sub>scripts/deep_alpha158.py</sub> | — |  |
 | `alpha_rank.py` | 次日 top1 选股 v2：Alpha101 风格特征集（~45 个）+ LightGBM **LambdaRank**。 | code<br><sub>scripts/portfolio_h.py</sub> | — |  |
@@ -178,7 +178,7 @@
 | `feishu_hmq_sync.py` | 将 H01 的 live 报告追加到飞书「回马枪信号」。不下单。 | code、doc<br><sub>scripts/check_project_isolation.py、tests/test_huimaqiang.py</sub> | — |  |
 | `feishu_nav_sync.py` | 切换前归档工具。原 CLI 已停写。以下为旧版实现说明。 | code<br><sub>scripts/feishu_position_sync.py、scripts/selftest.py</sub> | — | ✓ |
 | `feishu_position_sync.py` | 切换前归档工具。原 CLI 已停写。以下为旧版实现说明。 | code<br><sub>scripts/sector_hourly.py、scripts/selftest.py</sub> | — | ✓ |
-| `feishu_projects.py` | 专用写入方显式指定项目。共享运行日志按环境变量、任务名、脚本名路由。 | code、doc<br><sub>research/blogger/blogger_common.py、scripts/check_project_isolation.py</sub> | — |  |
+| `feishu_projects.py` | 专用写入方显式指定项目。共享运行日志按环境变量、任务名、脚本名路由。 | code、doc<br><sub>research/blogger/blogger_common.py、scripts/a21337.py</sub> | — |  |
 | `feishu_runlog_sync.py` | 把定时任务运行结果写入飞书「运行日志」页签（最新在上，仅保留最近 7 天）。 | code、doc<br><sub>scripts/sector_hourly.py</sub> | — |  |
 | `feishu_sector_tracker_sync.py` | 默认刷新博主项目的板块追踪页。--dry-run 仅本地核对。 | code、doc<br><sub>scripts/check_project_isolation.py、tests/test_blogger_audit.py</sub> | — |  |
 | `feishu_theme_core_sync.py` | 发布盘中主题核心票库：飞书表 + 本地CSV/meta 双写并校验。 | code、doc<br><sub>scripts/check_project_isolation.py、tests/test_rotation_library.py</sub> | — |  |

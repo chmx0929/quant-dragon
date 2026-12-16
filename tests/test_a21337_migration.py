@@ -23,11 +23,15 @@ def test_a21337_feishu_config():
     assert "a21337" in cfg
 
 
-def test_a21337_entry_fails_closed():
+def test_a21337_bridge_guards():
     out = subprocess.run(
-        [sys.executable, "scripts/a21337.py", "run", "--harness"],
+        [sys.executable, "scripts/a21337.py", "run", "--date", "20261217", "--no-feishu"],
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
     assert out.returncode == 1
-    assert "生产引擎尚未完成上线验收" in out.stdout
-    assert "暂停新增" in out.stdout
+    assert "桥接版仅支持" in out.stdout
+    out2 = subprocess.run(
+        [sys.executable, "scripts/a21337.py", "push", "--date", "20261216", "--no-feishu"],
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    assert "A21337" in out2.stdout

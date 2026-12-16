@@ -19,17 +19,17 @@ def test_a21337_entry_points_follow_config():
         assert a21337.RULE_PROFILE in doc
         if name != "AGENTS.md":
             assert re.search(r"\]\((?:../)*AGENTS\.md\)", doc), name
-    assert "生产引擎尚未完成" in _read("README.md")
-    assert "paused" in _read("docs/STATUS.md")
+    assert "桥接" in _read("README.md")
+    assert "桥接首日" in _read("docs/STATUS.md")
     assert (ROOT / "archive/p01_peer_12_4_19_20261216/README.md").exists()
 
 
 def test_a21337_schedule_docs_are_paused():
     status = _read("docs/STATUS.md")
     harness = _read("docs/A21337_HARNESS.md")
-    assert "paused" in status and "paused" in harness
+    assert "active" in status and "active" in harness
     assert "scripts/a21337.py" in harness
-    assert "验收前不得恢复" in status
+    assert "后续需独立引擎" in status
     assert "p01-peer-12-4-19-final" in _read("README.md")
 
 
