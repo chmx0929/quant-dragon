@@ -1,5 +1,14 @@
 # 变更与复盘流水（从 README 拆出）
 
+414. **项目整理：清理临时产物、修正 A21337 规则文档/配置与陈旧状态（2026-12-16）**
+
+  - 清理 artifacts 根级一次性探针/日志/截图/缓存：删除 1,908 个根级临时文件与 12 个临时目录（保留 56 个已跟踪回测证据和全部数据/研究目录）；清理 caches、空目录、reports 临时 JSON；artifacts 根级文件 2,463→555；
+  - 删除 8 个经只读审计确认无代码/测试/配置/JS 引用的孤儿/被取代脚本：weibo_topic_feed、weibo_stock_discovery、weibo_chrome_feed、bili_video_analyze、theme_etf_watch、test_gap_fillrate、short_hold_eval、grid_ma_vol2；同步重生成 scripts/README.md；
+  - 修正 A21337 规则口径：config/a21337.py 去掉错误的 REBOUND_GAIN_MIN/MAX，VOLUME_ENTRY_CAP 3.0→0.0；gen_strategy_tables.py 重写超跌修复/放量启动标签并重生成 README/A21337_STRATEGY 层表；scripts/a21337.py 桥接 entry_cap_pct（启动 3.0→0.0）与漏斗规则文案同步；策略正文按 research 实现更正（修复无 5.6–9.8/个股10日线；启动开盘严格低于参考价，平开不买；修复分支同伴证据）；
+  - 更新 A21337_PRODUCTION/HARNESS/FEISHU、RESEARCH_GOVERNANCE 迁移例外、STRATEGY_LIBRARY 归档横幅、DATA_MANIFEST 生成时点说明、online/README、README、PROJECTS、INDEX、AGENTS 等陈旧状态；修正 CHANGELOG 400 重复标题与 overview 语义错链；
+  - .gitignore 补 pytest/ruff/mypy/coverage/OpenCL 缓存、根目录脚本与 archive 锚定；将 .workbuddy/memory/2026-12-11.md、2026-12-13.md 纳入版本库；历史 P01/V7 文档与数据证据保留，不批量删除；
+  - 未改研究延伸管线逻辑、未改任务/权重/飞书新表；tests 更新并运行全量 pytest、隔离、脚本索引、策略库、策略表层表检查。
+
 413. **A21337 漏斗分项计数落盘（2026-12-16）**
 
   - 新增 scripts/a21337_funnel_counts.py：从 forward/eligible + attribution + selected/decisions 计算 S19/S20 技术、证据、强同群、候选、最终计数，落盘 data/live/a21337/funnel_counts_<day>.json 与 extension/results/<day>/funnel_counts.json；
@@ -99,7 +108,7 @@
   - 重写 README/AGENTS/STATUS；新增 docs/A21337_STRATEGY.md、A21337_PRODUCTION.md、A21337_HARNESS.md、A21337_FEISHU.md；任务正文改指 scripts/a21337.py，仍保持暂停；
   - scripts/a21337.py 为 fail-closed 占位；在线引擎、数据链路、自动写表、验收未完成，当前无 live A21337 计划；旧 P01 不再运行；不构成投资建议。
 
-400. **323 个业务概念、同群优先与双分支买卖点研究暂停（2026-12-16）**、同群优先与双分支买卖点研究暂停（2026-12-16）**
+400. **323 个业务概念、同群优先与双分支买卖点研究暂停（2026-12-16）**
 
   - [阶段报告](../research/p01/business_grid/RESULTS.md)并列线上规则重跑、仅替换分类、X66_1_0、A21337。采用同一历史风险池、零费用和五个独立重启起点，主段截止 2026-12-04。
   - 补充旧参考候选的避弱顺序核验、同花顺历史成分缺口说明、修订财报的双日期与原文校验。原始含费验收保留。

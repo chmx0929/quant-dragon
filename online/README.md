@@ -1,6 +1,6 @@
-> 2026-12-16：P01 已归档（tag p01-peer-12-4-19-final）；A21337 为迁移目标，生产引擎尚未完成。当前线上入口 scripts/a21337.py 为 fail-closed 占位；本目录 P01 代码仅作归档复核与回滚。见 docs/A21337_PRODUCTION.md。
+> 2026-12-16：P01 已归档（tag p01-peer-12-4-19-final），本目录 P01 代码仅作归档复核与回滚，不再运行旧任务。A21337 为迁移目标，当前入口 scripts/a21337.py 为研究延伸管线桥接（仅 20261216），独立生产引擎尚未完成。见 docs/A21337_PRODUCTION.md。
 
-# 线上系统 · P01
+# 线上系统 · P01（归档）
 
 [项目入口](../AGENTS.md) · [角色验收与交接](../docs/P01_ROLES_RELEASE.md) · [两条任务正文](../docs/P01_ROLES_HARNESS.md) · [操作手册](../docs/V7_PLAYBOOK.md)
 

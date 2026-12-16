@@ -1,6 +1,6 @@
 """A21337 生产配置（2026-12-16 迁移阶段一）。
 
-本文件只固化规则参数，不代表生产引擎已实现；当前 live 入口见 scripts/a21337.py（fail-closed）。
+本文件只固化规则参数，不代表生产引擎已实现；当前 live 入口见 scripts/a21337.py（研究延伸管线桥接，仅 20261216）。
 规则来源：research/p01/business_grid/RESULTS.md、artifacts/p01_business_replacement_20261215/analysis_a21337/README.md。
 """
 
@@ -14,8 +14,6 @@ BREADTH_SPLIT = 0.50
 REBOUND_LOOKBACKS = (8, 9, 10, 11)
 REBOUND_MIN_DROPS = 3
 REBOUND_DROP_PCT = 6.25
-REBOUND_GAIN_MIN = 5.6
-REBOUND_GAIN_MAX = 9.8
 REBOUND_CLOSE_POS_MIN = 0.55
 REBOUND_AMOUNT_MIN = 0.7
 REBOUND_MV_MAX = 800.0
@@ -39,7 +37,7 @@ VOLUME_PEER_UP_RATIO = 0.50
 VOLUME_HOLD_DAYS = 10
 VOLUME_TAKE_PROFIT = 5.0
 VOLUME_STOP_LOSS = -8.0
-VOLUME_ENTRY_CAP = 3.0
+VOLUME_ENTRY_CAP = 0.0  # 启动侧：严格低于参考价，平开不买；不是 +3%
 
 BOARDS = ("主板",)
 LISTED_MIN_DAYS = 60

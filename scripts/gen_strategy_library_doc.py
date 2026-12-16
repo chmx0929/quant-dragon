@@ -25,10 +25,10 @@ def render() -> str:
     lines = [
         "# 实验策略清单（P01 研究归档）",
         "",
-        "> 由 docs/STRATEGY_LIBRARY.json 自动生成，请勿手改；飞书「策略实验清单」页签同源。",
+        "> 由 docs/STRATEGY_LIBRARY.json 自动生成，请勿手改；飞书「策略实验清单」旧页签已随 P01 归档，当前 A21337 工作簿无此页签。",
         "> 生成器：scripts/gen_strategy_library_doc.py。",
         ">",
-        "> 标记：✅=P01 本地目标规则，外部上线状态查 Harness；—=已测试未采用/已回退；历史=曾用或研究对照，非现行参数。",
+        "> 标记：✅=P01 历史采用规则（P01 已于 2026-12-16 归档，A21337 迁移状态见 docs/A21337_HARNESS.md）；—=已测试未采用/已回退；历史=曾用或研究对照，非现行参数。",
         f"> 条目：{len(rows)} 条；其中 ✅ 本地采用 {applied} 条。",
         "",
         "| " + " | ".join(header) + " |",

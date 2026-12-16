@@ -33,6 +33,6 @@ python scripts/gen_scripts_index.py --check
 python scripts/gen_strategy_library_doc.py --check
 ~~~
 
-- scripts/a21337.py 当前为 20261216 桥接首日入口（依赖研究延伸管线）；独立引擎未完成。不要用旧 P01 入口或手工补算替代。
+- scripts/a21337.py 当前为 20261216 桥接首日入口（依赖研究延伸管线）；scripts/a21337_funnel_counts.py 负责选股漏斗分项计数落盘；独立引擎未完成。不要用旧 P01 入口或手工补算替代。
 - 整理代码不能批量删除或搬迁 data/、research/selection_lab/ 等混有本地行情和缓存的目录。
 - 研究、回测、历史归档不能当作实盘凭据；A21337 历史结果是非 PIT、多次选参的模拟，不构成投资建议。

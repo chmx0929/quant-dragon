@@ -4,27 +4,31 @@
 
 `reports/` 和部分数据仅在本机保留。文中引用的实验产物可能无法从干净检出直接读取。按日期命名的报告保留当时的口径，“当前”和“实盘”均指原日期。更新说明以明确标注的复核日期为准。
 
-## 两个业务入口
+## 业务入口
 
 | 位置 | 阅读范围 |
 |---|---|
-| [线上系统](../online/README.md) | P01 唯一执行代码、调度兼容、计划和成交核对 |
-| [策略研究](../research/README.md) | 候选目录与研究边界 |
+| [A21337 生产化](A21337_PRODUCTION.md) | 当前迁移目标：桥接首日、独立引擎、数据链路与验收清单 |
+| [A21337 策略](A21337_STRATEGY.md) · [任务](A21337_HARNESS.md) · [飞书表](A21337_FEISHU.md) | 323 业务概念、双分支买卖点、一次性任务、新工作簿与漏斗 |
+| [线上系统（P01 归档）](../online/README.md) | P01 归档代码，只作历史复核与回滚，不再运行 |
+| [策略研究](../research/README.md) | 候选目录、研究边界与 2026-12-16 漏斗回测 |
 | [结项经验](../research/LESSONS.md) | 否决、仅追踪、已移除脚本和复查条件 |
-| [方案回测与实盘追踪](../dashboard.html) · [口径与重建](../research/dashboard/README.md) | Codex 全项目看板：1,819个方案、策略回放/对比/参数实验、实盘追踪、历史信号、登记成交和持仓 |
+| [方案回测与实盘追踪](../dashboard.html) · [口径与重建](../research/dashboard/README.md) | Codex 全项目看板：策略回放/对比/参数实验、历史信号、登记成交和持仓 |
 
-## 线上系统与公共设施
+## 线上系统（P01 归档）与公共设施
+
+> P01 已归档；以下 P01 规则/任务文档仅作历史依据，当前生产入口是 scripts/a21337.py 桥接首日与 [A21337_PRODUCTION](A21337_PRODUCTION.md)。
 
 | 文档 | 阅读范围 |
 |---|---|
-| [P01_ROLES_RELEASE.md](P01_ROLES_RELEASE.md) | 本地验收、用户交接指令、外部任务与飞书核对顺序 |
+| [P01_ROLES_RELEASE.md](P01_ROLES_RELEASE.md) | 历史：本地验收、用户交接指令、外部任务与飞书核对顺序 |
 | [P01_ROLES_HARNESS.md](P01_ROLES_HARNESS.md) | 两项任务的完整正文、运行边界和异常处理 |
 | [项目入口](../AGENTS.md) | 按问题定位配置、实现和当日凭证，明确写入及推送边界 |
 | [WorkBuddy 工作记忆](../.workbuddy/memory/MEMORY.md) | 本地协作约定，旧记忆仅供追溯 |
 | [脚本索引](../scripts/README.md) | 运行与研究入口、生成来源 |
 | [QuantBox](../dsh-plugin-v2/README.md) | 本地面板、独立筛选器、实验选股与回测 |
 | [../README.md](../README.md) | 项目总览、数据口径、规则层表与冻结研究 |
-| [PROJECTS.md](PROJECTS.md) | 四张飞书工作簿的隔离边界、共享资源、调度/页签映射 |
+| [PROJECTS.md](PROJECTS.md) | A21337 新表、P01 归档表、三张研究表、共享资源与隔离边界 |
 | [STATUS.md](STATUS.md) | 当前状态速查（基准/方案/数据/调度/风险） |
 | [P01_KILL_SWITCH.md](P01_KILL_SWITCH.md) | 账户净值最大回撤触发 L0 告警或 L1 停新仓，L2 按完整平仓的净收益与近期回撤提示复审 |
 | [PIT_IMPACT_20261211.md](PIT_IMPACT_20261211.md) | P01 同期回放，冻结事后成分 +8221.63%，按可见成分重放 +33.46%，均为样本内 |

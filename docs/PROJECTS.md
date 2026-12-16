@@ -1,72 +1,61 @@
-# 两个业务入口与四张飞书工作簿
+# 业务入口与飞书工作簿（2026-12-16）
 
-[线上系统](../online/README.md)只运行 P01。[策略研究](../research/README.md)按假设和证据组织。下列四个名称是 2026-12-11 分表后保留的写入目标，不能据此推断有四套线上系统。旧单表已归档，调度启停状态要查外部平台。先读[项目入口](../AGENTS.md)和[当前配置](STATUS.md)。
+[项目入口](../AGENTS.md) · [当前状态](STATUS.md) · [A21337 规则](A21337_STRATEGY.md) · [A21337 生产化](A21337_PRODUCTION.md) · [文档地图](INDEX.md)
 
-## 1. 线上系统 · P01选股
+当前只有 **A21337** 处于迁移/桥接阶段；**P01 已归档只读**；回马枪、博主推荐、盘中主题是各自独立的研究/展示工作簿，不构成线上交易系统。调度是否启用要以外部平台和 [A21337_HARNESS](A21337_HARNESS.md) 为准。
 
-- 表格：**P01选股**
-- 链接：https://my.feishu.cn/sheets/RYZzse5orhB0YAtpFtIcg82wnRT
-- 页签：每日信号 / 选股漏斗 / 持仓监控 / 策略说明 / 逐笔明细 / 前向对照 / 策略实验清单 / 运行日志 / 角色库 / 角色历史
-- 2026-12-14 清理：旧 p01_net 每日信号、旧持仓历史、156笔旧回测、旧影子、旧策略说明已删除；保留当前角色回放96笔和当前策略，旧内容备份在本机。
-- 调度：09:00晨间、20:00主选股
-- 已切换为 `p01_peer_12_4_19`（指纹 `5fd30d26240fba23`）。仅由 `roles_sheet` 负责 P01 写表，Harness 原会话转发正文。前向对照保留原影子历史，不用旧净值代表角色方案。
-- 2026-12-13 17:19 已完成 P01 工作簿 install+verify；7 项研究调度已退出，所有历史工作簿与页签保留。
+## 1. A21337 · 新表（当前迁移目标）
 
-## 2. 策略研究 · 回马枪纸面记录
+- 表格：**A21337选股**
+- 链接：https://my.feishu.cn/sheets/EnCLsqYW9hzwGjtXLzAc2Hfjn5e
+- 页签：A21337选股漏斗 / 策略说明 / A21337持仓监控 / A21337每日信号 / A21337逐笔明细 / A21337年度对照 / A21337相邻参数 / A21337早期压力 / 运行日志
+- 状态：12/15 回放已写入；12/16 20:00 桥接首日由 scripts/a21337.py 生成首个 live 计划并写表；12/17 09:00 核对。当前入口只支持 20261216，独立引擎未完成。
+- 写入规则：A21337 写表由 scripts/a21337.py 统一负责；选股漏斗分项计数由 scripts/a21337_funnel_counts.py 落盘后写入；不要用 P01 或手工补算写新表。详见 [A21337_FEISHU](A21337_FEISHU.md)。
 
-- 表格：**回马枪**
-- 链接：https://my.feishu.cn/sheets/LMGvsnjlZhrzBItTwHccdAocnIb
+## 2. 旧 P01 表（归档只读）
+
+- 表格：**P01选股**，链接：https://my.feishu.cn/sheets/RYZzse5orhB0YAtpFtIcg82wnRT
+- 状态：P01 已归档（tag p01-peer-12-4-19-final），旧 09:00/20:00 任务已暂停，旧表只保留审计，不再写新计划。
+- 历史规则、验收和交接见 [P01_ROLES_RELEASE](P01_ROLES_RELEASE.md)、[V7_STRATEGY](V7_STRATEGY.md)；P01 代码只作归档复核，见 [online/README](../online/README.md)。
+
+## 3. 策略研究 · 回马枪纸面记录
+
+- 表格：**回马枪**，链接：https://my.feishu.cn/sheets/LMGvsnjlZhrzBItTwHccdAocnIb
 - 页签：回马枪信号 / 运行日志
-- 原调度为 14:46 启动，14:50 纸面快照，14:51 分钟开盘价仅供模拟
-- 扫描仅写本地纸面信号。单独执行 `scripts/feishu_hmq_sync.py` 才写表，按行追加，重复调用不去重。
+- 原调度为 14:46 启动，14:50 纸面快照，14:51 分钟开盘价仅供模拟；扫描只写本地纸面信号，单独执行 scripts/feishu_hmq_sync.py 才写表，按行追加、不去重。
+- 仅追踪/纸面记录，不接入 P01/A21337 生产计划。
 
-## 3. 策略研究 · 博主推荐追踪
+## 4. 策略研究 · 博主推荐追踪
 
-- 表格：**博主推荐**
-- 链接：https://my.feishu.cn/sheets/CSPJsC6sKhVHs2ttZDJcvmEfnEf
+- 表格：**博主推荐**，链接：https://my.feishu.cn/sheets/CSPJsC6sKhVHs2ttZDJcvmEfnEf
 - 页签：博主荐股追踪 / 博主推荐台账 / 博主胜率 / 板块追踪 / 运行日志
-- 原调度为盘中每10分钟、09:29、15:00、20:30板块追踪、20:40台账
-- 上述扫描面向微博。B 站、知乎为独立历史研究，板块追踪用于观察市场环境。
+- 原调度为盘中每10分钟、09:29、15:00、20:30 板块追踪、20:40 台账；面向微博。B 站、知乎为独立历史研究，板块追踪用于观察市场环境。
+- 仅追踪/研究，不与 P01/A21337 的每日信号混算。
 
-## 4. 策略研究 · 概念角色的盘中主题展示
+## 5. 策略研究 · 盘中主题展示
 
-- 表格：**盘中主题**
-- 链接：https://my.feishu.cn/sheets/D0mssNBjChz8cgtdQOBcRjYQntd
+- 表格：**盘中主题**，链接：https://my.feishu.cn/sheets/D0mssNBjChz8cgtdQOBcRjYQntd
 - 页签：框架说明 / 视频清单 / 研究假设 / 核心票库 / 运行日志
-- 原周五 20:45 任务用于更新[展示库](../research/theme_intraday/CORE_HISTORY.md)。只在交易日盘后、通过行情完整性检查并核对远端读回后才落地正式 CSV。仅供查阅。多角色本机预览与已发布的文件分离。
+- 原周五 20:45 任务更新[展示库](../research/theme_intraday/CORE_HISTORY.md)。只在交易日盘后、通过行情完整性检查并核对远端读回后落地正式 CSV；仅供查阅，多角色本机预览与已发布文件分离。
 
-## 共享资源
+## 共享资源与隔离
 
-同名命令与实现的对应关系见 [scripts/__init__.py](../scripts/__init__.py)。P01 位于 `online/p01/`，回马枪纸面扫描位于 `research/huimaqiang/`，博主扫描与台账工具位于 `research/blogger/`。外部编排仍使用原 `scripts/` 路径。
+- P01 完整历史位于 archive/p01_peer_12_4_19_20261216/ 和 [归档说明](../archive/p01_peer_12_4_19_20261216/README.md)；旧 P01 兼容命令指 online/p01/，只作归档复核。
+- 回马枪纸面扫描位于 research/huimaqiang/；博主扫描与台账工具位于 research/blogger/；外部编排沿用原 scripts/ 路径。
+- 共享行情与数据路径以 [DATA_MANIFEST](DATA_MANIFEST.md)、[PIT_ARCHIVE_SOP](PIT_ARCHIVE_SOP.md) 为准。各研究方向读取共享行情，不自行改写线上数据。
+- scripts/feishu_projects.py 固定业务脚本到项目表；共享运行日志先看 FEISHU_PROJECT，再看任务名和脚本名。备注不参与路由。
+- 每个项目只写自己的表；A21337 与 P01 写入入口分离；P01 归档后不再运行旧计划、补跑或回退。
+- 离线隔离检查：python scripts/check_project_isolation.py --offline；注意该检查仍包含 P01 归档兼容层，详见 [AGENTS](../AGENTS.md)。
 
-- 角色单仓用 `data/backtest/cache/marketx_live_raw.pkl` 和逐日因子，原前复权行情位于 `data/backtest/cache/marketx_live.pkl` 和 `data/minute`。各研究方向读取共享行情，数据维护脚本负责更新。
-- `scripts/feishu_track_sheet.py`：飞书token；
-- `scripts/feishu_projects.py`：业务脚本固定对应项目。共享运行日志先看 `FEISHU_PROJECT`，再看任务名和脚本名。备注不参与路由，缺失或重复的表格标识会报错；
-- `scripts/feishu_runlog_sync.py`：运行日志自动路由到对应项目表；
-- `config/v7.py` 定义 2 项目标调度，`config/roles_online.py` 固定单仓规则。飞书原版独立写入脚本已停写。
+## 本地研究与历史资料
 
-## 插件与实验
-
-[QuantBox](../dsh-plugin-v2/README.md) 用 `scripts/export_panel_v7.py` 生成本地展示。`scripts/screen_v7.py` 把选股中间结果放在临时目录，按 `--output` 输出。插件 `lib/lab` 使用独立副本，选股与回测分别默认写 `reports/_lab_pick.json` 和 `reports/_lab_bt.json`，不进入主系统候选与成交记录。
-
-## 隔离规则
-
-1. 非P01脚本不得写P01选股/持仓/卖点产物；
-2. P01不得引用微博/主题/H01模块；
-3. 每个项目只写自己的表；
-4. P01参数改动必须全路径验证；
-5. 离线检查用 `python scripts/check_project_isolation.py --offline`，去掉 `--offline` 会读取远程页签核验。
-
-## 本地研究和原始资料
-
-- [概念角色](../research/concept_roles/README.md)日线的[独立选股](../research/concept_roles/rotation/README.md)和 [P01 联动](../research/p01/roles/README.md)保存在 `artifacts/role_lab_20261213/verified/`。[附加买卖点](../research/p01/roles/FILTERS.md)存于其下 `interaction/conditioned/`，只用于历史回放。早期第 5 项 [corelab](../research/subjective/CORE_METHOD.md) 在 `artifacts/subjective/`。第 5 至 7 项均未通过。盘中主题有单独展示表，不能从中回填日线历史名单。
-- [P01 改进](../research/p01/README.md)与正式计划分离。回放内核或归因脚本可能写本机研究报告，不得作为生产入口。
-- [普通 JSON 试验](../research/subjective/README.md)可写 `artifacts/subjective/` 或 `reports/subjective/`。[Codex 自主策略](../research/discovery/README.md)保留 D01、D02 否决结果及 `artifacts/discovery/`。这两套工具不接远端、影子账户或交易调度。
-- 工作区保留原数据和输出路径。`research/selection_lab/industry_map.pkl` 是共享的静态行业映射，使用范围取决于回放模式。不得把该目录连同数据作为淘汰代码移除。
+- [概念角色](../research/concept_roles/README.md)、[P01 改进](../research/p01/README.md) 与 [business_grid](../research/p01/business_grid/README.md) 的研究证据保留；A21337 来源与暂停清单见 [RESULTS](../research/p01/business_grid/RESULTS.md)、[PAUSED](../research/p01/business_grid/PAUSED.md)。
+- [P01 改进](../research/p01/README.md) 下的 10:00 漏斗、筹码、趋势向上、T-1 收盘、盘中 10 分钟扫描等 2026-12-16 回测均不接入线上；入口见 [research/README](../research/README.md)。
+- [普通 JSON 试验](../research/subjective/README.md) 与 [Codex 自主策略](../research/discovery/README.md) 不接远端/账户/交易调度。
+- 历史 P01/V7 研究文档保留在 docs/INDEX 的“历史研究和审计”区；它们只代表当时口径，不是当前生产入口。
 
 ## 旧表
 
-- 旧单表已改名：**旧版归档（已迁移停用）**
-- 旧表只保留“迁移说明”页；不再写入。
+- 旧单表已改名：**旧版归档（已迁移停用）**；只保留“迁移说明”页，不再写入。
 
 > 仅为量化研究参考，不构成投资建议。

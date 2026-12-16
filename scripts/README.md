@@ -30,7 +30,7 @@
 
 `DAILY_PIPELINE` 从 `config/v7.py::SCHEDULE` 汇总任务命令，另补充角色引擎的日更与维护步骤。[目标提示词](../docs/P01_ROLES_HARNESS.md)供外部平台配置。实际提示词在应用侧核对，本地执行记录不能证明任务当前处于启用状态。
 
-**统计**：共 **334** 个脚本 —— A 任务或核心引用 **37** / B 工具或文档引用 **156** / C 疑似孤儿 **141**。
+**统计**：共 **327** 个脚本 —— A 任务或核心引用 **38** / B 工具或文档引用 **156** / C 疑似孤儿 **133**。
 
 ## 已知局限（必须如实写）
 
@@ -43,13 +43,14 @@
 
 ---
 
-## A 档 · 任务或核心引用（37 个）
+## A 档 · 任务或核心引用（38 个）
 
 配置、执行记录或核心代码有引用，实际启停以平台为准
 
 | 脚本 | 一句话用途 | 引用来源 | 落盘 | 自检 |
 |:--|:--|:--|:--|:--|
 | `__init__.py` | 命令兼容与项目工具。业务代码分别由 online 和 research 维护。 | <b>强制</b>：包标记：`import scripts.<x>` 依赖它，**不可删**<br><sub>research/concept_roles/rotation/p01_tape.py、research/dashboard/catalog.py</sub> | — |  |
+| `a21337.py` | A21337 线上入口（迁移阶段二：研究延伸管线桥接，仅 2026-12-16 首日）。 | <b>强制</b>：预期调度或配套步骤：A21337 桥接首日（外部 20:00 一次性任务；非 config/v7.SCHEDULE）<br><sub>scripts/a21337_funnel_counts.py、scripts/feishu_projects.py</sub> | data/live/a21337/ |  |
 | `backfill_limit_list.py` | 涨停池历史备份（Tushare limit_list_d 全量 → data/limit/limit_list.pkl）。 | auto<br><sub>e438ecfa</sub> | — |  |
 | `backtest_ab_tx.py` | 可交易性约束回测：把「理论收益」压成「实盘可执行收益」。 | live、code<br><sub>datahub/auto_source.py、datahub/intraday_entry.py、engine/right_side.py</sub> | data/backtest | ✓ |
 | `backtest_plan_portfolio.py` | 旧版挂单池组合回测。下文的线上口径指历史模型，P01 回放见 research.rebuild.p01_timing。 | live、code<br><sub>engine/pick.py、quant/flow/moneyflow.py、quant/news/llm_theme.py</sub> | data/backtest | ✓ |
@@ -93,7 +94,7 @@
 
 | 脚本 | 一句话用途 | 引用来源 | 落盘 | 自检 |
 |:--|:--|:--|:--|:--|
-| `a21337.py` | A21337 线上入口（迁移阶段二：研究延伸管线桥接，仅 2026-12-16 首日）。 | code、doc<br><sub>scripts/feishu_projects.py、scripts/gen_strategy_tables.py</sub> | data/live/a21337/ |  |
+| `a21337_funnel_counts.py` | A21337 个股层分项计数：从当日 forward/eligible + attribution + selected/decisions 计算并落盘。 | code、doc<br><sub>scripts/a21337.py</sub> | data/live/a21337/ |  |
 | `ab_ths_index.py` | 同花顺题材指数匹配的 A/B 验证器（2026-10-13 新增）。 | <b>强制</b>：同花顺题材指数匹配的 A/B 验证器（2026-10-13 修 P0「用海外指数判 A 股板块」时新增）。**需联网**、手动运行，不进每日流水线；但改 `quant/ths_concept/` 或 `quant/limit_up/ths_index.py` 后必须跑一次（等价于 `scripts/backtest_*.py` 那一档工具）<br><sub>scripts/audit_label_sources.py、scripts/gen_scripts_index.py</sub> | — |  |
 | `alpha158.py` | Alpha158 规格因子库（156 个量价因子 + 6 个资金/筹码因子 = 162）。 | code<br><sub>scripts/deep_alpha158.py</sub> | — |  |
 | `alpha_rank.py` | 次日 top1 选股 v2：Alpha101 风格特征集（~45 个）+ LightGBM **LambdaRank**。 | code<br><sub>scripts/portfolio_h.py</sub> | — |  |
@@ -179,10 +180,10 @@
 | `feishu_nav_sync.py` | 切换前归档工具。原 CLI 已停写。以下为旧版实现说明。 | code<br><sub>scripts/feishu_position_sync.py、scripts/selftest.py</sub> | — | ✓ |
 | `feishu_position_sync.py` | 切换前归档工具。原 CLI 已停写。以下为旧版实现说明。 | code<br><sub>scripts/sector_hourly.py、scripts/selftest.py</sub> | — | ✓ |
 | `feishu_projects.py` | 专用写入方显式指定项目。共享运行日志按环境变量、任务名、脚本名路由。 | code、doc<br><sub>research/blogger/blogger_common.py、scripts/a21337.py</sub> | — |  |
-| `feishu_runlog_sync.py` | 把定时任务运行结果写入飞书「运行日志」页签（最新在上，仅保留最近 7 天）。 | code、doc<br><sub>scripts/sector_hourly.py</sub> | — |  |
+| `feishu_runlog_sync.py` | 把定时任务运行结果写入飞书「运行日志」页签（最新在上，仅保留最近 7 天）。 | code<br><sub>scripts/sector_hourly.py</sub> | — |  |
 | `feishu_sector_tracker_sync.py` | 默认刷新博主项目的板块追踪页。--dry-run 仅本地核对。 | code、doc<br><sub>scripts/check_project_isolation.py、tests/test_blogger_audit.py</sub> | — |  |
 | `feishu_theme_core_sync.py` | 发布盘中主题核心票库：飞书表 + 本地CSV/meta 双写并校验。 | code、doc<br><sub>scripts/check_project_isolation.py、tests/test_rotation_library.py</sub> | — |  |
-| `feishu_track_sheet.py` | 推荐追踪表 v2：按「盘前/盘中」区分买入价语义，写本地 XLSX + 飞书表格。 | code、doc<br><sub>research/blogger/blogger_common.py、scripts/feishu_funnel_sync.py</sub> | — |  |
+| `feishu_track_sheet.py` | 推荐追踪表 v2：按「盘前/盘中」区分买入价语义，写本地 XLSX + 飞书表格。 | code<br><sub>research/blogger/blogger_common.py、scripts/feishu_funnel_sync.py</sub> | — |  |
 | `fetch_alt_daily.py` | 拉取逐日全市场 alt 面板：筹码(cyq_perf) / 两融(margin_detail)。 | code<br><sub>scripts/refresh_aux_daily.py</sub> | — |  |
 | `fetch_alt_flow.py` | 拉取非量价数据：个股资金流(moneyflow) / 龙虎榜(top_list) / 大宗交易(block_trade)。 | code<br><sub>scripts/daily_panorama.py、scripts/excess_model.py</sub> | — |  |
 | `fetch_alt_lhb.py` | 拉取龙虎榜（top_list）逐日全市场：{date: {code: {...}}}。 | code<br><sub>scripts/refresh_aux_daily.py</sub> | — |  |
@@ -250,7 +251,7 @@
 | `weibo_intraday_scan.py` | [研究实现](../research/blogger/weibo_intraday_scan.py) · 每次运行只扫描一次微博，外部调度控制频率。默认取截至最近整十分钟的 10 分钟窗口。 | code、doc<br><sub>scripts/__init__.py、scripts/check_project_isolation.py</sub> | — |  |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（141 个）
+## C 档 · 疑似孤儿（133 个）
 
 扫描范围内未发现引用，仍须核对外部调用和复现用途
 
@@ -271,7 +272,6 @@
 | `backtest_tops.py` | 首选池 / 非首选 / 挂单池∩首选 的对照回测。 | —<br><sub>—</sub> | — |  |
 | `backtest_value_hold.py` | 价值族持有期扫描：3 / 10 / 20 / 60 个交易日（2026-11-16）。 | —<br><sub>—</sub> | — |  |
 | `bbd_vs_sentiment.py` | 修正 AUC 后重算 BBD vs 情绪分；并比较组合。 | —<br><sub>—</sub> | data/alt/ |  |
-| `bili_video_analyze.py` | B站视频分析：音频ASR + 关键帧OCR + 股票/策略抽取。 | —<br><sub>—</sub> | — |  |
 | `breakout_ma_sweep.py` | 突破均线窗口 MA3~MA10 与量能阈值实验。基于当前配置生成命令，行情截至 2026-12-04。 | —<br><sub>—</sub> | — |  |
 | `build_audit_report.py` | 生成「项目扫描 + 专家团会诊」HTML 报告。 | —<br><sub>—</sub> | — |  |
 | `build_intraday_features.py` | 从 1 分钟线提取「每日日内特征」表（边拉边降维，不保留原始分钟数据）。 | —<br><sub>—</sub> | — |  |
@@ -311,7 +311,6 @@
 | `fetch_ths_all.py` | 全量拉取 THS 指数（四类：N概念/I行业/S特色/TH主题）的日线与成分。 | —<br><sub>—</sub> | — |  |
 | `gap_param_validation.py` | 补齐：D7 后尚未验证的参数（买点阈值 / 过滤 / 执行）在当前基准 77/+860.63% 上跑单因素 A/B。 | —<br><sub>—</sub> | — |  |
 | `gen_data_manifest.py` | 生成本地数据资产清单：data/MANIFEST.json + docs/DATA_MANIFEST.md。 | —<br><sub>—</sub> | data/minute/by_stock/ |  |
-| `grid_ma_vol2.py` | 补齐 MA(3~10)×VOL(1.0/1.5) 缺失组合（此前误用 MA7 结果填充），再出完整网格。 | —<br><sub>—</sub> | — |  |
 | `grid_ma_vol_full.py` | MA3~10 × VOL 1.0~1.6 完整二维网格：补齐缺失格（28 个），复用已有结果。 | —<br><sub>—</sub> | — |  |
 | `health_equity_ridge.py` | 「每日 1 只 + 次日开盘买 + T+3 收盘卖」净值序列（持仓槽位 + 现金账户）。 | —<br><sub>—</sub> | — |  |
 | `holding_period.py` | 持有期扫描：同一批 Ridge Top1 信号，只改退出时间。 | —<br><sub>—</sub> | — |  |
@@ -376,7 +375,6 @@
 | `score_gate.py` | 预测超额阈值闸门：只在模型有正期望时出手。 | —<br><sub>—</sub> | — |  |
 | `sentiment_component_study.py` | 情绪分「分项升级」可行性检验：现有 4 分项 vs THS 特色指数。 | —<br><sub>—</sub> | — |  |
 | `shape_scan_domain.py` | 在**可成交域内**系统扫描 K 线/量价形态，IS/OOS 双窗口筛选。 | —<br><sub>—</sub> | — |  |
-| `short_hold_eval.py` | 兼容入口：短打评估唯一实现已迁到 `scripts/short_optimize.py`。 | —<br><sub>—</sub> | — |  |
 | `sr_levels.py` | 支撑/压力位阶计算器（收盘口径，可复现）。 | —<br><sub>—</sub> | — |  |
 | `stop_loss_test.py` | 灾难性止损测试：--stop-loss 10 / 12 / 15（收盘价触发，次日开盘卖）。 | —<br><sub>—</sub> | — |  |
 | `strategy_oversold_compare.py` | 冲高回调 vs 超跌反弹：同一行情、同一费用、同一仓位的对照回测。 | —<br><sub>—</sub> | — |  |
@@ -384,8 +382,6 @@
 | `sweep_v7.py` | v7 参数批量寻优器（顺序跑、可续跑、每个变体单独落盘）。 | —<br><sub>—</sub> | — |  |
 | `tail30_sweep_report.py` | 汇总尾盘30分钟阈值扫描结果（读取 research/rebuild/tail30_*.json，生成合并报告）。 | —<br><sub>—</sub> | — |  |
 | `tailscale_auth_bridge.py` | Tailnet login bridge: set DSH auth cookie for the Tailscale hostname. | —<br><sub>—</sub> | — |  |
-| `test_gap_fillrate.py` | 测「外盘大涨日 → 低吸单成交率」。 | —<br><sub>—</sub> | — |  |
-| `theme_etf_watch.py` | （无 docstring） | —<br><sub>—</sub> | — |  |
 | `track_recommend.py` | 每日推荐跟踪台账：跟踪**顶部推荐**（`action.orders.rows`，与 3 仓等权线上执行同口径）。 | —<br><sub>—</sub> | — |  |
 | `tushare_mcp_client.py` | Auxiliary Tushare MCP client (HTTP Streamable MCP). | —<br><sub>—</sub> | — |  |
 | `update_stk_factor.py` | Incremental/resumable update for the Tushare stk_factor_pro panel. | —<br><sub>—</sub> | — |  |
@@ -394,6 +390,3 @@
 | `v7_frontier_regime.py` | Replay the preregistered, one-parameter market and sector filters against a v7 baseline. | —<br><sub>—</sub> | reports/v7_frontier/regime/ |  |
 | `v7_position_add.py` | 手动维护 v7_positions.json 持仓视图，不补录成交流水。 | —<br><sub>—</sub> | — |  |
 | `vol20_pullup_study.py` | 波动率分组：推荐后 1–5 天内「拉升」概率。 | —<br><sub>—</sub> | — |  |
-| `weibo_chrome_feed.py` | Chrome抓微博股市频道（不用API）。 | —<br><sub>—</sub> | — |  |
-| `weibo_stock_discovery.py` | 按股票名反查微博作者，发现未认证实盘博主。 | —<br><sub>—</sub> | — |  |
-| `weibo_topic_feed.py` | 微博话题/超话内容流采集（A股/股票/股市），发现博主与图片。 | —<br><sub>—</sub> | — |  |

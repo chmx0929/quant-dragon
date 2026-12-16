@@ -40,7 +40,12 @@ DOC_FILES = (
     ROOT / "docs" / "WEIBO_KOL_RADAR_V1.md",
     ROOT / "docs" / "STRATEGY_HUIMAQIANG_V1.md",
     ROOT / ".workbuddy" / "memory" / "MEMORY.md",
-    ROOT / "docs" / "V7_STRATEGY.md",   # P01 现行策略说明
+    ROOT / "docs" / "V7_STRATEGY.md",   # P01 归档规则（历史依据）
+    ROOT / "docs" / "A21337_STRATEGY.md",
+    ROOT / "docs" / "A21337_PRODUCTION.md",
+    ROOT / "docs" / "A21337_HARNESS.md",
+    ROOT / "docs" / "A21337_FEISHU.md",
+    ROOT / "docs" / "STRATEGY_LIBRARY.md",
     ROOT / "docs" / "STATUS.md",        # 进度与已证伪清单
     ROOT / "docs" / "V7_PLAYBOOK.md",   # 运维手册
     ROOT / "docs" / "INDEX.md",         # 产物与入口索引
@@ -114,11 +119,13 @@ FORCE_TIER = {
         "（纪律 18；selftest 有对应断言）"),
 }
 
-# 按配置列出 2 项角色任务。以下补充步骤由角色引擎调用，不单独调度。
+# P01 角色任务来自 config/v7.py::SCHEDULE（P01 已归档，下面仍保留历史兼容）；
+# A21337 桥接首日为外部一次性 Harness 任务，不在 v7 配置中，但它是当前线上入口，故显式列入。
 from config.v7 import SCHEDULE  # noqa: E402
 from scripts import COMMAND_PACKAGES  # noqa: E402
 
 DAILY_PIPELINE: dict[str, str] = {
+    "a21337.py": "A21337 桥接首日（外部 20:00 一次性任务；非 config/v7.SCHEDULE）",
     "refresh_market_daily.py": "收盘原价及前复权缓存更新",
     "fetch_industry_etf.py": "逐日行业代理行情更新",
     "fetch_sse_daily.py": "补齐上证指数逐日日线",

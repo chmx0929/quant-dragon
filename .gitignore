@@ -94,6 +94,16 @@ desktop.ini
 artifacts/
 tmp/
 .tmp/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# OpenCL/CUDA 运行缓存
+*.nbc
+*.nbi
 
 # 无头 Chrome 的渲染校验截图（每次改报告都会重新生成，2MB+，无归档价值）
 .archive/verify/
@@ -111,6 +121,7 @@ tmp/
 /.probe_*.py
 /.refee*.py
 /.tmp_*.py
+/*.py
 
 # ============================================================
 # 以下内容【应当】入库 —— 不要取消忽略
@@ -156,8 +167,10 @@ research/selection_lab/**/*.jsonl
 research/selection_lab/*.jsonl
 *.png
 # ---- 大文件/归档不入库（2026-12-03）----
-archive/
-.archive/
+/archive/
+/.archive/
+# .workbuddy/memory/archive/ 仅本地追溯备份，显式忽略（MEMORY.md 约定）
+.workbuddy/memory/archive/
 *.pkl
 *.parquet
 # 风险排除原始数据（本机增量刷新，可由 scripts/fetch_risk_data.py 重建）
