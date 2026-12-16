@@ -39,6 +39,7 @@ python -m research.dashboard
 | [尾盘回马枪 H01](huimaqiang/README.md) | 停止选参 | 纸面扫描和修正后回放 |
 | [博主推荐](blogger/README.md) | 仅追踪 | 时间戳、去重、结算与历史样本对照 |
 | [Codex 自主策略](discovery/README.md) | D01、D02 已结项 | 冻结复现和失败分段 |
+| [10:00 漏斗回测](p01/TEN_AM_FUNNEL_BACKTEST.md) | 不接入，仅研究 | 2024–2026；MA + 行业ETF MA + 昨日破MA7/10:00收回 + 10:00量能N；零费用；无期货、ETF非AUM |
 | [P01业务相关过滤研究](p01/BUSINESS_ELASTIC_250.md) | 不接入，仅留档 | 388概念业务弹性票、346业务概念门回测、3888组寻参；业务硬门槛无提升；非PIT；见 [扩展回测](p01/BUSINESS_388_BACKTEST.md) / [诊断](p01/BUSINESS_388_BACKTEST_DIAGNOSIS.md) / [寻参](p01/BUSINESS_388_GRID.md) |
 
 ## 其余目录按用途查找
