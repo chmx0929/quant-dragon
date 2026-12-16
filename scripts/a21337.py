@@ -73,6 +73,7 @@ def _parse(day):
     branch = "超跌修复" if side == 54 else ("放量启动" if side == 75 else "")
     score = limit_up = None
     gate = None
+    t_idx = None
     emo = ART / day / "emotion.csv"
     if emo.exists():
         e = pd.read_csv(emo, dtype={"day": str})
@@ -80,7 +81,24 @@ def _parse(day):
         if len(qe):
             score = int(qe.iloc[0]["score"])
             limit_up = int(qe.iloc[0]["count"])
+            t_idx = int(qe.iloc[0]["t"])
             gate = bool(score >= 50 and limit_up >= 80)
+    base = allowed = overnight = None
+    ef = ART / day / "eligibility.csv"
+    if ef.exists():
+        e2 = pd.read_csv(ef, dtype={"day": str})
+        q2 = e2[e2.day.astype(str) == day]
+        if len(q2):
+            base = int(q2.iloc[0]["base"])
+            allowed = int(q2.iloc[0]["allowed"])
+            overnight = int(q2.iloc[0]["overnight"])
+    n_rebound = n_volume = 0
+    sf = ART / day / "selected.csv"
+    if sf.exists() and t_idx is not None:
+        s2 = pd.read_csv(sf)
+        if "t" in s2 and "expert" in s2:
+            n_rebound = int(len(s2[(s2.t == t_idx) & (s2.expert == 259)]))
+            n_volume = int(len(s2[(s2.t == t_idx) & (s2.expert == 62)]))
     plan = {
         "date": day,
         "signal_day": day,
@@ -88,6 +106,11 @@ def _parse(day):
         "sentiment": score,
         "limit_up": limit_up,
         "market_gate": gate,
+        "pool_base": base,
+        "pool_allowed": allowed,
+        "pool_overnight": overnight,
+        "n_rebound": n_rebound,
+        "n_volume": n_volume,
         "rule": "a21337_v1",
         "source": "research_forward_extension_bridge",
         "side": side,
@@ -129,6 +152,49 @@ def _feishu_log(note):
         return False
 
 
+FUNNEL_HEADER = ["基准日", "层级", "规则", "剩余", "剔除（≤9 只列代码）", "档案"]
+
+
+def _funnel_rows(plan):
+    day = plan["date"]
+    base = plan.get("pool_base")
+    allowed = plan.get("pool_allowed")
+    overnight = plan.get("pool_overnight")
+    def cut(n):
+        return "—" if n is None else str(n) + " 只"
+    rows = []
+    def add(level, rule, remain, cuttxt):
+        rows.append([day, level, rule, remain, cuttxt, "a21337_v1"])
+    add("选股池", "S1 沪深主板/非ST/上市满60日", base if base is not None else "—", "—")
+    add("选股池", "S1R 未来30日解禁/证监会未结案", allowed if allowed is not None else "—",
+        cut(None if base is None or allowed is None else base - allowed))
+    add("选股池", "S1M 次日晨间新增风险", (allowed - overnight) if allowed is not None and overnight is not None else "—",
+        cut(overnight))
+    add("概念层", "C1 323业务概念（指数/成员）", 323, "—")
+    add("概念层", "C2 业务证据覆盖（静态）", 186, "137 个概念无证据")
+    add("个股层", "S19 超跌修复技术/证据/强同群", plan.get("n_rebound", 0), "—")
+    add("个股层", "S20 放量启动技术/证据/强同群", plan.get("n_volume", 0), "—")
+    add("个股层", "最终候选 仅候选，拟买须另查开盘计划", 1 if plan.get("has_buy") else 0,
+        plan.get("code") or "—")
+    sc = plan.get("sentiment")
+    lu = plan.get("limit_up")
+    add("大盘层", "情绪分≥50", ("实际 " + str(sc)) if sc is not None else "—",
+        ("通过" if sc is not None and sc >= 50 else "未通过") if sc is not None else "未知")
+    add("大盘层", "涨停股数≥80", ("实际 " + str(lu)) if lu is not None else "—",
+        ("通过" if lu is not None and lu >= 80 else "未通过") if lu is not None else "未知")
+    add("大盘层", "市场门（双门）", "0 未评估" if plan.get("market_gate") is False else "—",
+        "未通过" if plan.get("market_gate") is False else ("通过" if plan.get("market_gate") else "未知"))
+    return rows
+
+
+def _feishu_funnel(plan):
+    token = project_token("a21337")
+    tok = fm.tenant_token()
+    sid = fm.ensure_tab(token, tok, "A21337选股漏斗", index=6)
+    rows = [FUNNEL_HEADER] + _funnel_rows(plan)
+    fm.write(sid, token, tok, rows, ncol=6, nrow=80)
+
+
 def _feishu_plan(plan):
     try:
         token = project_token("a21337")
@@ -149,13 +215,7 @@ def _feishu_plan(plan):
         row = [plan["date"], tag + ("有候选" if plan["has_buy"] else "无候选"), gtxt,
                plan["branch"], plan["code"], "", "", plan["side"], note]
         fm.write(sid, token, tok, [["日期", "状态", "市场门", "分支", "证券代码", "证券简称", "锁定概念", "得分", "备注"]] + body + [row], ncol=9, nrow=100)
-        # funnel
-        sid = fm.ensure_tab(token, tok, "A21337选股漏斗", index=6)
-        rows = fm.read(sid, token, tok, ncol=5, nrow=80)
-        body = [r for r in rows[1:] if r and any(str(x).strip() for x in r)] if rows else []
-        body = [r for r in body if "生产引擎未就绪" not in " ".join(map(str, r))]
-        body = [r for r in body if str(r[0]).strip() != plan["date"]]
-        fm.write(sid, token, tok, [["日期", "层级", "通过/剔除", "数量", "备注"]] + body + [[plan["date"], "信号", tag + ("有候选" if plan["has_buy"] else "无候选"), 1 if plan["has_buy"] else 0, plan["branch"]]], ncol=5, nrow=100)
+        _feishu_funnel(plan)
         # positions
         sid = fm.ensure_tab(token, tok, "A21337持仓监控", index=7)
         fm.write(sid, token, tok, [["日期", "状态", "证券代码", "证券简称", "持仓天数", "买入价", "最新价", "备注"], [plan["date"], ("回放·" if replay else "待开盘买入") if plan["has_buy"] else ("回放·空仓" if replay else "空仓"), plan["code"], "", "", "", "", note]], ncol=8, nrow=60)
