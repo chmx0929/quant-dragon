@@ -366,6 +366,17 @@ def main():
             for kind, h, label in EXITS:
                 sub = [t for t in trades if t["N"] >= lv and t["exit"] == label and t["cap_bucket"] == cb]
                 rows.append(dict(scope="cap", N_min=lv, exit=label, cap_bucket=cb, **summarize(sub)))
+    yrows = []
+    for y in (2024, 2025, 2026):
+        for lv in N_LEVELS:
+            for kind, h, label in EXITS:
+                sub = [t for t in trades if t["N"] >= lv and t["exit"] == label and t["date"].startswith(str(y))]
+                yrows.append(dict(year=y, scope="all", N_min=lv, exit=label, cap_bucket="all", **summarize(sub)))
+            for cb in CAP_ORDER:
+                for kind, h, label in EXITS:
+                    sub = [t for t in trades if t["N"] >= lv and t["exit"] == label and t["cap_bucket"] == cb and t["date"].startswith(str(y))]
+                    yrows.append(dict(year=y, scope="cap", N_min=lv, exit=label, cap_bucket=cb, **summarize(sub)))
+    pd.DataFrame(yrows).to_csv(out / "yearly.csv", index=False, encoding="utf-8-sig")
     df_sum = pd.DataFrame(rows)
     df_sum.to_csv(out / "summary.csv", index=False, encoding="utf-8-sig")
     df_fd = pd.DataFrame(funnel_daily)
