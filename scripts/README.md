@@ -30,7 +30,7 @@
 
 `DAILY_PIPELINE` 从 `config/v7.py::SCHEDULE` 汇总任务命令，另补充角色引擎的日更与维护步骤。[目标提示词](../docs/P01_ROLES_HARNESS.md)供外部平台配置。实际提示词在应用侧核对，本地执行记录不能证明任务当前处于启用状态。
 
-**统计**：共 **329** 个脚本 —— A 任务或核心引用 **38** / B 工具或文档引用 **158** / C 疑似孤儿 **133**。
+**统计**：共 **332** 个脚本 —— A 任务或核心引用 **38** / B 工具或文档引用 **158** / C 疑似孤儿 **136**。
 
 ## 已知局限（必须如实写）
 
@@ -50,7 +50,7 @@
 | 脚本 | 一句话用途 | 引用来源 | 落盘 | 自检 |
 |:--|:--|:--|:--|:--|
 | `__init__.py` | 命令兼容与项目工具。业务代码分别由 online 和 research 维护。 | <b>强制</b>：包标记：`import scripts.<x>` 依赖它，**不可删**<br><sub>research/concept_roles/rotation/p01_tape.py、research/dashboard/catalog.py</sub> | — |  |
-| `a21337.py` | A21337 线上入口（迁移阶段二：研究延伸管线桥接，仅 2026-12-16 首日）。 | <b>强制</b>：预期调度或配套步骤：A21337 桥接首日（外部 20:00 一次性任务；非 config/v7.SCHEDULE）<br><sub>scripts/a21337_classification.py、scripts/a21337_funnel_counts.py</sub> | data/live/a21337/ |  |
+| `a21337.py` | A21337 线上入口（迁移阶段二：研究延伸管线桥接，仅 2026-12-16 首日）。 | <b>强制</b>：预期调度或配套步骤：A21337 桥接首日（外部 20:00 一次性任务；非 config/v7.SCHEDULE）<br><sub>scripts/a21337_classification.py、scripts/a21337_full_history_features.py</sub> | data/live/a21337/ |  |
 | `backfill_limit_list.py` | 涨停池历史备份（Tushare limit_list_d 全量 → data/limit/limit_list.pkl）。 | auto<br><sub>e438ecfa</sub> | — |  |
 | `backtest_ab_tx.py` | 可交易性约束回测：把「理论收益」压成「实盘可执行收益」。 | live、code<br><sub>datahub/auto_source.py、datahub/intraday_entry.py、engine/right_side.py</sub> | data/backtest | ✓ |
 | `backtest_plan_portfolio.py` | 旧版挂单池组合回测。下文的线上口径指历史模型，P01 回放见 research.rebuild.p01_timing。 | live、code<br><sub>engine/pick.py、quant/flow/moneyflow.py、quant/news/llm_theme.py</sub> | data/backtest | ✓ |
@@ -96,7 +96,7 @@
 |:--|:--|:--|:--|:--|
 | `a21337_classification.py` | A21337 分类层原型：先按资金同群（价格波段）分组，再用业务概念/业务ETF/期货命名。 | code<br><sub>tests/test_a21337_classification.py</sub> | data/live/a21337/ |  |
 | `a21337_funnel_counts.py` | A21337 个股层分项计数（落盘）：选股漏斗每层剩余/剔除股票数、个位数候选代码与分支判断。 | code、doc<br><sub>scripts/a21337.py</sub> | data/live/a21337/ |  |
-| `a21337_group_selection.py` | A21337 同群分类选股实验：as-of 同群组 + 组等权趋势/组内同伴，沿用 A21337 原规则。 | code、doc<br><sub>tests/test_a21337_group_selection.py</sub> | data/live/a21337/ |  |
+| `a21337_group_selection.py` | A21337 同群分类选股实验：as-of 同群组 + 组等权趋势/组内同伴，沿用 A21337 原规则。 | code<br><sub>tests/test_a21337_group_selection.py</sub> | data/live/a21337/ |  |
 | `ab_ths_index.py` | 同花顺题材指数匹配的 A/B 验证器（2026-10-13 新增）。 | <b>强制</b>：同花顺题材指数匹配的 A/B 验证器（2026-10-13 修 P0「用海外指数判 A 股板块」时新增）。**需联网**、手动运行，不进每日流水线；但改 `quant/ths_concept/` 或 `quant/limit_up/ths_index.py` 后必须跑一次（等价于 `scripts/backtest_*.py` 那一档工具）<br><sub>scripts/audit_label_sources.py、scripts/gen_scripts_index.py</sub> | — |  |
 | `alpha158.py` | Alpha158 规格因子库（156 个量价因子 + 6 个资金/筹码因子 = 162）。 | code<br><sub>scripts/deep_alpha158.py</sub> | — |  |
 | `alpha_rank.py` | 次日 top1 选股 v2：Alpha101 风格特征集（~45 个）+ LightGBM **LambdaRank**。 | code<br><sub>scripts/portfolio_h.py</sub> | — |  |
@@ -253,12 +253,15 @@
 | `weibo_intraday_scan.py` | [研究实现](../research/blogger/weibo_intraday_scan.py) · 每次运行只扫描一次微博，外部调度控制频率。默认取截至最近整十分钟的 10 分钟窗口。 | code、doc<br><sub>scripts/__init__.py、scripts/check_project_isolation.py</sub> | — |  |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（133 个）
+## C 档 · 疑似孤儿（136 个）
 
 扫描范围内未发现引用，仍须核对外部调用和复现用途
 
 | 脚本 | 一句话用途 | 引用来源 | 落盘 | 自检 |
 |:--|:--|:--|:--|:--|
+| `a21337_full_history_features.py` | 构建 2022–2026 全股票池（而非仅 323 概念池）的历史 as-of 特征，用于同群分类回测。 | —<br><sub>—</sub> | data/live/a21337/group_backtest/ |  |
+| `a21337_group_history_account.py` | 同群分类版 A21337 2022–2026 账户回测（复用 anchor_accounts/bank/dr 账户口径）。 | —<br><sub>—</sub> | data/live/a21337/group_backtest/ |  |
+| `a21337_group_history_select.py` | 2022–2026 同群分类 A21337 选股（full universe, as-of wave groups）研究脚本。 | —<br><sub>—</sub> | data/live/a21337/group_backtest/ |  |
 | `abort_gap_test.py` | G1：abort-open-gap 参数化验收 + 邻域 A/B。 | —<br><sub>—</sub> | — |  |
 | `adjust_duration_study.py` | 调整时长 vs 后续上涨幅度：全市场事件研究（2022-2026，qfq 本地缓存）。 | —<br><sub>—</sub> | — |  |
 | `analyze_capacity.py` | 容量-成本曲线：这套策略在多大资金下还能成立？ | —<br><sub>—</sub> | — |  |
