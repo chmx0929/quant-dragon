@@ -8,7 +8,7 @@
 
 - 旧 P01 p01_peer_12_4_19 已归档：tag p01-peer-12-4-19-final；快照 archive/p01_peer_12_4_19_20261216/；原验收 96 笔、+1,255.99%、回撤 21.62%；旧任务正文已备份；
 - A21337（a21337_v1）新目标：323 业务概念、超跌修复/放量启动双分支；规则见 [A21337_STRATEGY](A21337_STRATEGY.md)；
-- 新飞书表：https://my.feishu.cn/sheets/EnCLsqYW9hzwGjtXLzAc2Hfjn5e ；历史已导入，live 待引擎；
+- 新飞书表：https://my.feishu.cn/sheets/EnCLsqYW9hzwGjtXLzAc2Hfjn5e ；历史已导入；12/15 回放与 12/16 live 行（无候选/空仓、8列漏斗）已写入；
 - 新入口 scripts/a21337.py 为研究延伸管线桥接（仅 20261216）；12/16 已生成空仓计划 data/live/a21337/plan_20261216.json；
 - **未完成**：独立在线引擎、323 概念/业务证据/风险/情绪数据链路、账户与退出、长期自动写表、回测对照、故障注入、回滚演练、持续任务。
 

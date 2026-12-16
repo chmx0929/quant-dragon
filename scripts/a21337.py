@@ -2,8 +2,10 @@
 """A21337 线上入口（迁移阶段二：研究延伸管线桥接，仅 2026-12-16 首日）。
 
 说明：独立的生产引擎尚未完成；本版本在 2026-12-16 收盘后调用 Codex 研究延伸管线
-（forward_source -> forward_panel -> anchor_extension）生成 A21337 的首个 live 信号，
-并写入新飞书表。该桥接不是长期生产实现，2026-12-17 之后仍须独立引擎替换。
+（forward_source -> forward_panel -> forward_choices -> continuation -> anchor_extension）
+生成 A21337 的首个 live 计划，并写入新飞书表。该桥接不是长期生产实现，
+2026-12-17 之后仍须独立引擎替换。首次 20:00 因缺 continuity/forward_choices 失败，
+修复依赖顺序后重跑成功；详见 docs/A21337_PRODUCTION.md 与 CHANGELOG 416。
 """
 from __future__ import annotations
 
@@ -26,7 +28,6 @@ ART = ROOT / "artifacts/p01_business_replacement_20261215/discovery/reviewed/gro
 ARCHIVE = ROOT / "data/live/a21337"
 FIRST_SWITCH_DAY = "20261216"
 LAST_BRIDGE_DAY = "20261216"
-SH = None
 
 
 def _now():
@@ -284,7 +285,7 @@ def cmd_run(args):
         print("A21337 桥接版仅支持 " + LAST_BRIDGE_DAY + " 首个信号；独立引擎尚未完成，暂停新增。", flush=True)
         return 1
     if replay and day == LAST_BRIDGE_DAY:
-        print("A21337：20261216 为桥接首日，不使用回放模式；请等待 20:00 任务。", flush=True)
+        print("A21337：20261216 为桥接首日，已按 live 运行；不使用回放模式。", flush=True)
         return 1
     if not args.from_artifacts:
         if not _prepare(day):

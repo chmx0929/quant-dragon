@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""A21337 个股层分项计数（落盘）：选股漏斗每层剩余/剔除股票数与个位数候选代码。
+"""A21337 个股层分项计数（落盘）：选股漏斗每层剩余/剔除股票数、个位数候选代码与分支判断。
 
 口径（顺序漏斗；两支互为备选，分别从 C2 起算）：
-  S1  base -> allowed -> overnight（eligibility.csv）
+  S1  base -> allowed -> overnight（eligibility.csv；overnight 为晨间剔除数）
   C1  概念/强同群归属股票：forward/eligible + attribution 的 agree=(k>=0 & supports>0)
   C2  业务证据覆盖股票：C1 & (verified==1 或 sources>=1)
   S19 超跌修复：技术初筛 → 证据 → 强同群 → 排序/候选（selected expert=259）
   S20 放量启动：技术初筛 → 证据 → 强同群 → 排序/候选（selected expert=62）
+  分支：decisions/plan 的 advance（有效样本上涨家数占比）≥50% 为超跌修复，否则放量启动；恰好50%走修复
   最终候选：decisions.csv A21337
 """
 from __future__ import annotations
@@ -160,7 +161,7 @@ def save(day: str, counts: dict) -> None:
 
 def main():
     import sys
-    day = sys.argv[1] if len(sys.argv) > 1 else "20261215"
+    day = sys.argv[1] if len(sys.argv) > 1 else "20261216"
     c = compute(day)
     save(day, c)
     print(json.dumps(c, ensure_ascii=False, indent=2))

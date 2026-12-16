@@ -27,7 +27,7 @@ def strategy_rows() -> list:
 
 
 def main() -> int:
-    print("旧写表入口已停用。由 P01 主任务写入，核验用 python -m online.p01.roles_sheet verify。", file=sys.stderr)
+    print("旧写表入口已停用。P01 已归档（2026-12-16）；历史回放核验见 python -m online.p01.roles_sheet verify。", file=sys.stderr)
     return 2
 
 

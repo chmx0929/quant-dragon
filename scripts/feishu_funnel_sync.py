@@ -40,7 +40,7 @@ def _fmt(codes) -> str:
 
 
 def main() -> int:
-    print("旧版独立写表已停用。由 P01 角色任务统一写入，核验用 python -m online.p01.roles_sheet verify。")
+    print("旧版独立写表已停用。P01 已归档（2026-12-16），历史回放核验见 python -m online.p01.roles_sheet verify；A21337 使用 scripts/a21337.py。")
     return 2
 
 

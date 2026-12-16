@@ -11,7 +11,7 @@
 | 新入口 | scripts/a21337.py（桥接首日，仅 20261216；独立引擎待完成） |
 | 新飞书表 | https://my.feishu.cn/sheets/EnCLsqYW9hzwGjtXLzAc2Hfjn5e |
 | 任务 | 20:00 桥接首日已执行（空仓）；次日 09:00 核对空仓计划；均为一次性；其余暂停；见 [A21337_HARNESS](docs/A21337_HARNESS.md) |
-| 实盘/下单 | 只生成研究计划与核对登记成交，不连接券商下单；桥接首日产出的计划见 20:00 程序输出 |
+| 实盘/下单 | 只生成研究计划与核对登记成交，不连接券商下单；桥接首日计划见 data/live/a21337/plan_20261216.json（无候选/空仓） |
 
 <!-- LAYERS:BEGIN（由 scripts/gen_strategy_tables.py 生成，勿手改） -->
 ## 二、各层买卖点一览（大盘 / 概念 / 个股）

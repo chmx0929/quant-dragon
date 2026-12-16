@@ -1,6 +1,6 @@
 # 文档地图
 
-新会话先读 [AGENTS.md](../AGENTS.md) 和 [STATUS.md](STATUS.md)。**2026-12-16：P01 已归档；A21337 桥接首日任务已启用（12/16 20:00 首个信号、12/17 09:00 核对）；独立生产引擎未完成。** 先读 [A21337_PRODUCTION](A21337_PRODUCTION.md)、[A21337_STRATEGY](A21337_STRATEGY.md)、[A21337_HARNESS](A21337_HARNESS.md)。P01 历史见 [归档](../archive/p01_peer_12_4_19_20261216/README.md)。
+新会话先读 [AGENTS.md](../AGENTS.md) 和 [STATUS.md](STATUS.md)。**2026-12-16：P01 已归档；A21337 桥接首日任务已执行（12/16 20:00 无候选/空仓，12/17 09:00 核对空仓计划）；独立生产引擎未完成。** 先读 [A21337_PRODUCTION](A21337_PRODUCTION.md)、[A21337_STRATEGY](A21337_STRATEGY.md)、[A21337_HARNESS](A21337_HARNESS.md)。P01 历史见 [归档](../archive/p01_peer_12_4_19_20261216/README.md)。
 
 `reports/` 和部分数据仅在本机保留。文中引用的实验产物可能无法从干净检出直接读取。按日期命名的报告保留当时的口径，“当前”和“实盘”均指原日期。更新说明以明确标注的复核日期为准。
 
