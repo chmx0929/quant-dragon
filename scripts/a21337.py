@@ -171,7 +171,7 @@ def _funnel_rows(plan):
     add("选股池", "S1M 次日晨间新增风险", (allowed - overnight) if allowed is not None and overnight is not None else "—",
         cut(overnight))
     add("概念层", "C1 323业务概念（指数/成员）", 323, "—")
-    add("概念层", "C2 业务证据覆盖（静态）", 186, "137 个概念无证据")
+    add("概念层", "C2 业务证据覆盖（静态说明，非当日剔除）", 186, "137 个概念无匹配证据（非剔除）")
     add("个股层", "S19 超跌修复技术/证据/强同群", plan.get("n_rebound", 0), "—")
     add("个股层", "S20 放量启动技术/证据/强同群", plan.get("n_volume", 0), "—")
     add("个股层", "最终候选 仅候选，拟买须另查开盘计划", 1 if plan.get("has_buy") else 0,
