@@ -4,8 +4,9 @@
 
 口径（顺序漏斗；两支互为备选，分别从 C2 起算）：
   S1  base -> allowed -> overnight（eligibility.csv；overnight 为晨间剔除数）
-  C1  概念/强同群归属股票：forward/eligible + attribution 的 agree=(k>=0 & supports>0)
-  C2  业务证据覆盖股票：C1 & (verified==1 或 sources>=1)
+  C1  323业务概念归属股票：forward/eligible（k>=0 且未风险剔除，含概念/同群归属；不含概念走势筛选）
+  C1S 强同群/业务证据同伴：C1 且 supports>0（至少1名有业务归属支持的同概念同伴；非本人财报）
+  C2  业务证据覆盖股票：C1S & (verified==1 或 sources>=1)
   S19 超跌修复：技术初筛 → 证据 → 强同群 → 排序/候选（selected expert=259）
   S20 放量启动：技术初筛 → 证据 → 强同群 → 排序/候选（selected expert=62）
   分支：decisions/plan 的 advance（有效样本上涨家数占比）≥50% 为超跌修复，否则放量启动；恰好50%走修复
@@ -110,6 +111,7 @@ def compute(day: str) -> dict:
     el["code"] = [codes[int(j)] if 0 <= int(j) < len(codes) else "" for j in el.j]
     el["agree"] = ((el["k"] >= 0) & (el["supports"] > 0)).astype(bool)
     ev = (el["verified"] == 1) | (el["sources"] >= 1)
+    allc = _codes(el.code)
     c1 = el[el.agree].copy()
     c2 = c1[ev.loc[c1.index]].copy()
     tech1 = (
@@ -122,7 +124,7 @@ def compute(day: str) -> dict:
         & (c2.companions > 0) & (c2.participation >= 0.5)
         & (c2.price > c2.ma10) & ((c2.amount / c2.vol10.replace(0, np.nan)) > 1.75)
     )
-    c1c = _codes(c1.code); c2c = _codes(c2.code)
+    c1c = allc; c1sc = _codes(c1.code); c2c = _codes(c2.code)
     t1 = c2[tech1].copy(); t2 = c2[tech2].copy()
     e1 = t1[(t1.verified == 1) | (t1.sources >= 1)].copy(); e2 = t2[(t2.verified == 1) | (t2.sources >= 1)].copy()
     s1 = e1[e1.strong == 1].copy(); s2 = e2[e2.strong == 1].copy()
@@ -130,13 +132,14 @@ def compute(day: str) -> dict:
     e1code = _codes(e1.code); e2code = _codes(e2.code)
     s1code = _codes(s1.code); s2code = _codes(s2.code)
     out.update(
-        c1=len(c1c), c2=len(c2c), eligible_rows=int(len(el)),
+        c1=len(c1c), c1s=len(c1sc), c2=len(c2c), eligible_rows=int(len(el)),
         s19_tech=len(c1code), s19_evidence=len(e1code), s19_strong=len(s1code),
         s20_tech=len(c2code), s20_evidence=len(e2code), s20_strong=len(s2code),
     )
     # codes for remaining/removed (only persisted when small; full lists kept for audit)
     out["codes"] = dict(
-        s1m_removed=[], c1_removed=[], c1=c1c, c2_removed=sorted(set(c1c) - set(c2c)), c2=c2c,
+        s1m_removed=[], c1_removed=[], c1=c1c, c1s=c1sc, c1s_removed=sorted(set(c1c) - set(c1sc)),
+        c2_removed=sorted(set(c1sc) - set(c2c)), c2=c2c,
         s19_tech_removed=sorted(set(c2c) - set(c1code)), s19_tech=c1code,
         s19_evidence_removed=sorted(set(c1code) - set(e1code)), s19_evidence=e1code,
         s19_strong_removed=sorted(set(e1code) - set(s1code)), s19_strong=s1code,

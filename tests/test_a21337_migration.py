@@ -40,7 +40,7 @@ def test_a21337_bridge_guards():
 
 def test_a21337_funnel_order_and_counts():
     from scripts.a21337 import FUNNEL_HEADER, _funnel_rows
-    counts = dict(base=3049, allowed=2847, s1m_removed=1, overnight=2846, c1=713, c2=705,
+    counts = dict(base=3049, allowed=2847, s1m_removed=1, overnight=2846, c1=1086, c1s=713, c2=705,
                   s19_tech=17, s19_evidence=17, s19_strong=16, s19_candidates=0,
                   s20_tech=5, s20_evidence=5, s20_strong=3, s20_candidates=0,
                   final=0, market_gate=False, sentiment=30, limit_up=40,
@@ -56,21 +56,22 @@ def test_a21337_funnel_order_and_counts():
     assert FUNNEL_HEADER == ["基准日", "层级", "规则", "剩余股票数", "剔除股票数",
                              "剩余候选（≤9只列代码）", "剔除候选（≤9只列代码）", "档案"]
     levels = [r[1] for r in rows]
-    assert levels == (["分支判断"] * 2 + ["选股池"] * 3 + ["概念层"] * 2 + [""]
+    assert levels == (["分支判断"] * 2 + ["选股池"] * 3 + ["概念层"] * 3 + [""]
                       + ["个股层·超跌修复"] * 5 + [""] + ["个股层·放量启动"] * 5
                       + ["最终候选"] + ["大盘层"] * 3)
     assert rows[1][2].endswith("→ 放量启动")
     assert rows[3][3] == "2847" and rows[3][4] == "202"
     assert rows[4][3] == "2846" and rows[4][4] == "1"
-    assert rows[5][3] == "713" and rows[5][4] == "2133"
-    assert rows[6][3] == "705" and rows[6][4] == "8"
-    assert rows[6][6] == "000607.SZ"
-    assert rows[9][2].startswith("S19 超跌修复-技术")
-    assert rows[15][2].startswith("S20 放量启动-技术")
-    assert rows[15][3] == "5" and rows[15][4] == "700"
-    assert rows[15][5] == "002371.SZ、002931.SZ、603061.SH、603080.SH、603179.SH"
-    assert rows[15][1] == "个股层·放量启动"
-    assert rows[19][2].startswith("最终候选（当前：放量启动）")
+    assert rows[5][3] == "1086" and rows[5][4] == "1760"
+    assert rows[6][3] == "713" and rows[6][4] == "373"
+    assert rows[7][3] == "705" and rows[7][4] == "8"
+    assert rows[7][6] == "000607.SZ"
+    assert rows[10][2].startswith("S19 超跌修复-技术")
+    assert rows[16][2].startswith("S20 放量启动-技术")
+    assert rows[16][3] == "5" and rows[16][4] == "700"
+    assert rows[16][5] == "002371.SZ、002931.SZ、603061.SH、603080.SH、603179.SH"
+    assert rows[16][1] == "个股层·放量启动"
+    assert rows[20][2].startswith("最终候选（当前：放量启动）")
     assert rows[-1][3] == "0" and rows[-1][4] == "0"
     s19 = [r for r in rows if r[1] == "个股层·超跌修复" and not r[2].startswith("【")]
     s20 = [r for r in rows if r[1] == "个股层·放量启动" and not r[2].startswith("【")]
