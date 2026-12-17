@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""P01 收盘卖点共用函数。正式判定由 scripts/exit_v7.py 提供输入，交易撮合由调用方负责。
+"""独立面板沿用的历史卖点函数。现行交易结算见 online/a21337/portfolio.py。
 
 decide() 先收集候选，再按 config.v7.DISABLE_SELL_RULES 和各项开关判定。
 常规卖点共六项，任一命中即可形成新卖单。
@@ -13,7 +13,7 @@ decide() 先收集候选，再按 config.v7.DISABLE_SELL_RULES 和各项开关�
 不暂缓。已经触发的待卖单由调用方保留。T+1 下最早成交时点是下一交易日开盘。
 P01 关闭大盘破位、旧个股 MA7、板块连弱、板块放量跌、板块单日大跌及固定止损。
 回测内核 topdown_v9 共用 regular_triggers，另按命令行参数处理开关、暂缓和撮合。
-sec_ret 用小数，pct 和 peak_drawdown_pct 用百分数。详见 docs/V7_STRATEGY.md。
+sec_ret 用小数，pct 和 peak_drawdown_pct 用百分数。原规则说明收在旧版归档中。
 """
 from __future__ import annotations
 

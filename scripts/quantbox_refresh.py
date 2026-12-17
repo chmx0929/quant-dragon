@@ -31,12 +31,7 @@ PY = sys.executable
 #   "⇒/→" 等非 GBK 字符 ⇒ UnicodeEncodeError 让整轮刷新失败（实测 local_system rc=1）。
 _CHILD_ENV = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
 
-LEGACY_STEPS = [
-    ("local_system", "daily_panorama.py", 1800),
-    ("schemes", "export_quantbox_all.py", 900),
-    ("first_limit", "export_quantbox_first_limit.py", 900),
-    ("health", "export_quantbox_health.py", 120),
-]
+# The retired multi-scheme exporter also launched old trading jobs. Never run it here.
 V7_STEPS = [("v7_panel", "export_panel_v7.py", 900)]
 
 
@@ -58,15 +53,14 @@ def write(status: dict) -> None:
 def panel_engine() -> str:
     path = DATA / "quantbox_schemes.json"
     if not path.exists():
-        # A fresh workspace starts with the project's current strategy. Existing
-        # legacy installations identify themselves by their scheme dictionary.
+        # The panel is an independent local view. It never selects the production profile.
         return "v7-local"
     snapshot = json.loads(path.read_text(encoding="utf-8-sig"))
     engine = snapshot.get("engine")
     if engine == "v7-local":
         return engine
     if engine in (None, "legacy") and isinstance(snapshot.get("schemes"), dict):
-        return "legacy"
+        raise ValueError("旧版 legacy 看板已归档，保留原快照，不启动历史任务")
     raise ValueError(f"无法识别现有 QuantBox 方案快照，engine={engine!r}")
 
 
@@ -79,11 +73,7 @@ def refresh(args) -> int:
         write(status)
         if args.ack_start:
             print(json.dumps({"started": True, "engine": engine}), flush=True)
-        for name, script, timeout in (V7_STEPS if engine == "v7-local" else LEGACY_STEPS):
-            if (args.skip_panorama and name == "local_system") or (args.skip_first and name == "first_limit"):
-                status["steps"].append({"name": name, "ok": True, "skipped": True})
-                write(status)
-                continue
+        for name, script, timeout in V7_STEPS:
             status["step"] = name
             write(status)
             t0 = time.time()
@@ -120,8 +110,9 @@ def refresh(args) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--skip-panorama", action="store_true")
-    parser.add_argument("--skip-first", action="store_true")
+    # Older panel clients may still pass these flags. No such steps run.
+    parser.add_argument("--skip-panorama", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--skip-first", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--ack-start", action="store_true", help="Write one JSON startup receipt to stdout.")
     args = parser.parse_args()
     DATA.mkdir(parents=True, exist_ok=True)

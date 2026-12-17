@@ -1,6 +1,6 @@
 # 量化看盘 QuantBox
 
-QuantBox 基于 LeekBox v0.19.5，保留大盘、行情、自选、快讯和分析功能。「策略」标签打开插件实验室。P01 正式规则由 [config/v7.py](../config/v7.py) 定义，自 2026-12-08 收盘信号起为 `p01_net`。`full_net` 属于历史档案。正式规则见[主策略说明](../docs/V7_STRATEGY.md)。
+QuantBox 基于 LeekBox v0.19.5，保留大盘、行情、自选、快讯和分析功能。「策略」标签打开插件实验室。插件使用独立的历史参数。P01 已归档。现行 A21337 的[交易规则](../docs/A21337_STRATEGY.md)和[定时任务](../docs/A21337_HARNESS.md)由主项目维护。面板结果不能作为正式买卖指令或交接凭据。
 
 ## 根据需求找入口
 
@@ -8,17 +8,15 @@ QuantBox 基于 LeekBox v0.19.5，保留大盘、行情、自选、快讯和分�
 |---|---|---|
 | 查看策略说明快照 | `GET /api/quantbox/quant/schemes`，在 `lib/index.js` 注册 | 读取 `data/plugin/quantbox_schemes.json`。V7 快照由 `scripts/export_panel_v7.py` 生成，展示时先核对引擎、生成时间和行情日期 |
 | 从实验室试选股或回测 | `POST /api/quantdragon/lab/screen`、`POST /api/quantdragon/lab/backtest` | `lib/quant-backend.js` 调用插件内的 `lib/lab/pick_lab.py`、`lib/lab/backtest_lab.py`，见[实验室说明](lib/lab/README.md) |
-| 使用独立筛选器 | `POST /api/quantbox/screener` | 默认经 `lib/index.js` → `scripts/screen_v7.py` → `scripts/pick_v7.py`，按表单生成临时结果。`engine=leekbox` 走另一套筛选器 |
-| 查看 P01 正式收盘计划 | `scripts/quant_v7.py run` | 主项目调用 `scripts/pick_v7.py`，卖点见 `scripts/exit_v7.py`。插件实验结果不参与收盘任务 |
-| 核对 P01 周复盘 | `scripts/v7_review.py` | 按正式配置回放 `research/rebuild/topdown_v9.py` 并汇总近期纸面信号，写入 `reports/v7-review-<日期>.md`。`--no-run` 会复用既有回测数据，需核对数据日期与参数 |
+| 使用独立筛选器 | `POST /api/quantbox/screener` | 默认经 `lib/index.js` → `scripts/screen_v7.py` → `lib/lab/pick_lab.py`，按表单生成临时结果。`engine=leekbox` 走另一套筛选器 |
 
-`POST /api/quantbox/quant/schemes/refresh` 启动 `scripts/quantbox_refresh.py`。无原快照或原引擎为 `v7-local` 时运行 V7 导出器。旧版字典格式走 legacy 导出流程，无法识别的快照会报错。刷新快照与运行实验是两个操作。旧版「量化」标签在代码中保留，当前未挂到标签栏。其概览还可能读取 `data/strategy/current.json`，与上述面板快照分开。
+`POST /api/quantbox/quant/schemes/refresh` 启动 `scripts/quantbox_refresh.py`。无原快照或原引擎为 `v7-local` 时运行 V7 导出器。旧版字典格式和未知引擎保留原文件，返回失败，不再启动历史任务。刷新快照与运行实验是两个操作。旧版「量化」标签在代码中保留，当前未挂到标签栏。其概览还可能读取 `data/strategy/current.json`，与上述面板快照分开。
 
 ## 数据与隔离边界
 
 - 实验报告默认写入 `reports/_lab_pick.json`、`reports/_lab_bt.json`。实验选股漏斗使用临时文件，接口返回计数后清理。手动指定 `--out`、`--funnel-out` 或 `--dump-cands` 时请使用独立路径，避免覆盖主项目产物。
 - 两个副本共享主项目数据和部分配置。选股可能联网补齐市值、尾盘等缓存，回测会请求上证指数数据。实验选股优先读取 `marketx_live.pkl`，面板回测查找日期快照，二者结束日期可能不同。实验面板回测按毛收益展示。
-- 大盘、行情、快讯等仍使用腾讯、东方财富、新浪、金十等适配器。`/api/quantbox/rank` 可回退到 `scripts/export_quantbox_rank.py` 生成的 `data/plugin/quantbox_rank.json`。分析功能会调用服务端模型代理。
+- 大盘、行情、快讯等仍使用腾讯、东方财富、新浪、金十等适配器。`/api/quantbox/rank` 可读取保留的 `data/plugin/quantbox_rank.json`。分析功能会调用服务端模型代理。
 - `QUANT_DRAGON_ROOT`、`QUANT_DRAGON_PY` 可调整宿主部分路径。实验脚本从自身所在目录向上定位仓库根目录，支持按原结构迁移。子进程使用 UTF-8 输出。
 
 ## 安装

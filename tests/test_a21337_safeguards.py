@@ -1,6 +1,8 @@
 """新旧隔离、风险时点、报告持久化与本地回放。"""
 
 import copy
+from pathlib import Path
+from shutil import copytree
 import json
 from datetime import datetime
 
@@ -31,7 +33,7 @@ def feed(**changes):
 
 
 def seed(**changes):
-    return {**dict(asof=cfg.PREVIOUS_DAY, cases=[], windows=[], unlocks=[]), **changes}
+    return {**dict(asof=cfg.ORIGIN, cases=[], windows=[], unlocks=[]), **changes}
 
 
 def test_multiple_cases_and_evidence_asof():
@@ -255,22 +257,8 @@ def history(tmp_path, monkeypatch):
     monkeypatch.setattr(cfg, "STATUS", "active")
     live = tmp_path / "live"
     cache = tmp_path / "cache"
-    source = live / "plan_20261216.json"
-    src.store(
-        source,
-        dict(
-            rule="a21337_v1",
-            algo=cfg.ALGO,
-            signal_day=cfg.PREVIOUS_DAY,
-            date=cfg.PREVIOUS_DAY,
-            code="",
-            has_buy=False,
-            has_sell=False,
-        ),
-    )
-    monkeypatch.setattr(cfg, "HANDOFF_SHA", src.digest(source))
+    copytree(Path(__file__).parent / "fixtures/bridge", live)
     dates = [
-        "20261216",
         "20261217",
         "20261218",
         "20261221",
@@ -278,7 +266,17 @@ def history(tmp_path, monkeypatch):
         "20261223",
         "20261224",
         "20261225",
+        "20261228",
     ]
+    # 这里不伪造 v3 快照。只读原件作为 v4 日结的起点，真实快照由独立回放验收。
+    replay = service.replay
+
+    def replay_with_bridge(day, live, cache):
+        if day == cfg.PREVIOUS_DAY:
+            return archive.read(live, "plan", day)
+        return replay(day, live, cache)
+
+    monkeypatch.setattr(service, "replay", replay_with_bridge)
 
     def calendar(pro, d):
         idx = dates.index(d)
@@ -320,9 +318,17 @@ def history(tmp_path, monkeypatch):
             {d: raw(d)}, None, {}, {}, dict(matched=[CODE]), "fixture"
         )
 
-    def calculate(cal, inputs, book):
+    def calculate(cal, inputs, book, *, history):
         want = not book["positions"]
-        return decision(want, book), {}, {}
+        d = decision(want, book)
+        d.update(
+            history=history,
+            budget_bp=5000,
+            rolling_return=None,
+            first_ma5=5.0,
+            factors={"ma5": 5.0},
+        )
+        return d, {}, {}
 
     def refreshed(pro, d, k, fields):
         assert "open," not in fields and k in ("stock_st", "stk_limit")
@@ -400,8 +406,8 @@ def test_lifecycle_retry_sale_deferrals_and_reentry(tmp_path, monkeypatch):
                 report.append(sheet, "token", "auth", *tab)
             assert sheet.writes == 1
     assert archive.inspect_chain(live) == dict(
-        verified_plans=6,
-        verified_mornings=6,
+        verified_plans=7,
+        verified_mornings=7,
         last_plan=dates[6],
         confirmed_dispatches=5,
     )
@@ -444,11 +450,11 @@ def test_morning_cutoff_and_missing_receipt_do_not_simulate_fills(
     tmp_path, monkeypatch
 ):
     dates, invoke, live = history(tmp_path, monkeypatch)
-    invoke("plan", DAY)
+    invoke("plan", dates[1])
     ticks = iter(
         [
-            datetime(2026, 12, 18, 9, tzinfo=src.SH),
-            datetime(2026, 12, 18, 9, 23, tzinfo=src.SH),
+            datetime(2026, 12, 21, 9, tzinfo=src.SH),
+            datetime(2026, 12, 21, 9, 23, tzinfo=src.SH),
         ]
     )
     with pytest.raises(src.InputError, match="两分钟"):
@@ -457,7 +463,7 @@ def test_morning_cutoff_and_missing_receipt_do_not_simulate_fills(
     result = invoke("plan", dates[2])
     assert result["events"][0]["kind"] == "取消" and result["account"] == pf.empty()
     assert "无晨核" in result["warning"]
-    assert archive.inspect_chain(live)["verified_mornings"] == 0
+    assert archive.inspect_chain(live)["verified_mornings"] == 1
 
 
 def test_offline_snapshot_and_handoff_do_not_touch_live_data():
@@ -472,7 +478,7 @@ def test_offline_snapshot_and_handoff_do_not_touch_live_data():
     before = (src.LIVE / "plan_20261216.json").read_bytes()
     prior = archive.handoff(src.LIVE)
     assert not prior["has_buy"] and not prior["has_sell"]
-    cal, inputs = snapshot.reopen(src.CACHE, cfg.PREVIOUS_DAY)
+    cal, inputs = snapshot.reopen(src.CACHE, cfg.ORIGIN)
     result, groups, risks = snapshot.calculate(cal, inputs, pf.empty())
     assert result["funnel_counts"]["base"] == len(groups) == 3048
     assert result["funnel_counts"]["allowed"] == 2665
@@ -560,7 +566,7 @@ def test_timestamp_check_prevents_backdating_even_with_new_digest(
     dates, invoke, live = history(tmp_path, monkeypatch)
     invoke("plan", dates[1])
     receipt = invoke("morning", dates[2])
-    receipt["created_at"] = "2026-12-18T09:23:00+08:00"
+    receipt["created_at"] = "2026-12-21T09:23:00+08:00"
     receipt.pop("sha256")
     src.store(
         archive.address(live, "morning", dates[2]),
@@ -666,7 +672,7 @@ def test_decline_pseudo_limit_on_relisting():
 def test_published_late_is_never_reported_as_a_fresh_buy(tmp_path, monkeypatch):
     dates, invoke, live = history(tmp_path, monkeypatch)
     invoke("plan", dates[1])
-    now = datetime(2026, 12, 18, 9, 20, tzinfo=src.SH)
+    now = datetime(2026, 12, 21, 9, 20, tzinfo=src.SH)
     rows = []
 
     def remote(data):
@@ -708,13 +714,13 @@ def test_old_case_overlays_only_after_handoff_and_never_auto_closes(monkeypatch)
         "risk": seed(),
         "prior": dict(
             type="historical_pending",
-            through=cfg.PREVIOUS_DAY,
-            asof=cfg.PREVIOUS_DAY,
+            through=cfg.ORIGIN,
+            asof=cfg.ORIGIN,
             pending=[[CODE, "20120417", "公司立案调查公告"]],
         ),
     }
     monkeypatch.setattr(risk, "resource", lambda k: defaults[k])
-    old = feed(day=cfg.PREVIOUS_DAY, through=cfg.EFFECTIVE)
+    old = feed(day=cfg.ORIGIN, through=cfg.PREVIOUS_DAY)
     assert not risk.screen(old, reviews=[])["pending"]
     today = feed(news=[[CODE, DAY, "review", "收到行政处罚决定书"]])
     info = risk.screen(today, reviews=[])
@@ -844,7 +850,7 @@ def test_review_recomputes_receipt_from_inputs_even_with_rewritten_checksum(
 def test_slow_evidence_review_cannot_seal_late_trade(tmp_path, monkeypatch):
     dates, invoke, live = history(tmp_path, monkeypatch)
     invoke("plan", dates[1])
-    now = datetime(2026, 12, 18, 9, 22, 59, tzinfo=src.SH)
+    now = datetime(2026, 12, 21, 9, 22, 59, tzinfo=src.SH)
     real = preopen.verify
 
     def delayed(*args):
@@ -883,12 +889,12 @@ def test_offline_audit_is_read_only_when_only_handoff_exists(tmp_path, monkeypat
     before = list(live.rglob("*"))
     result = service.audit(live=live, cache=tmp_path / "cache")
     assert (
-        result["replayed"] == 0
+        result["replayed"] == 1
         and result["held"] == []
         and result["last_plan"] == cfg.PREVIOUS_DAY
     )
-    assert result["performance"]["total"] is None
-    assert result["performance"]["annual"] == {}
+    assert result["performance"]["total"]["trading_days"] == 1
+    assert result["performance"]["annual"]["2026"]["cumulative_return"] == 0
     assert result["pending_morning"] is None
     assert list(live.rglob("*")) == before and not (tmp_path / "cache").exists()
     with pytest.raises(SystemExit):
@@ -1060,7 +1066,7 @@ def test_no_late_repair_can_backdate_a_morning_receipt(tmp_path, monkeypatch):
     class Clock(datetime):
         @classmethod
         def now(cls, tz=None):
-            return datetime(2026, 12, 18, 12, tzinfo=tz)
+            return datetime(2026, 12, 21, 12, tzinfo=tz)
 
     monkeypatch.setattr(service, "datetime", Clock)
     written = []
@@ -1073,7 +1079,7 @@ def test_no_late_repair_can_backdate_a_morning_receipt(tmp_path, monkeypatch):
     assert plan["account"] == pf.empty() and plan["events"][0]["kind"] == "取消"
     assert not plan["dispatch_sha256"]
     assert plan["morning_sha256"] == record["sha256"]
-    assert archive.inspect_chain(live)["verified_plans"] == 2
+    assert archive.inspect_chain(live)["verified_plans"] == 3
 
 
 def test_timely_publication_retry_is_idempotent_and_linked(tmp_path, monkeypatch):
@@ -1082,7 +1088,7 @@ def test_timely_publication_retry_is_idempotent_and_linked(tmp_path, monkeypatch
     day = dates[2]
     with pytest.raises(OSError):
         invoke("morning", day, publish=failed_publish)
-    on_time = datetime(2026, 12, 18, 9, 22, tzinfo=src.SH)
+    on_time = datetime(2026, 12, 21, 9, 22, tzinfo=src.SH)
     record = invoke("morning", day, clock=lambda: on_time)
     proof = archive.dispatch_path(live, day)
     first = proof.read_bytes()
@@ -1091,7 +1097,7 @@ def test_timely_publication_retry_is_idempotent_and_linked(tmp_path, monkeypatch
     plan = invoke("plan", day)
     assert plan["dispatch_sha256"] == json.loads(first)["sha256"]
     assert plan["events"][0]["kind"] == "模型买入"
-    assert archive.inspect_chain(live)["verified_plans"] == 2
+    assert archive.inspect_chain(live)["verified_plans"] == 3
     proof.unlink()
     with pytest.raises(src.InputError, match="摘要"):
         archive.inspect_chain(live)
@@ -1106,7 +1112,7 @@ def test_dispatch_validates_source_clock_and_digest(tmp_path, monkeypatch, field
     path = archive.dispatch_path(live, day)
     edited = json.loads(path.read_bytes())
     edited.pop("sha256")
-    edited[field] = "2026-12-18T09:23:00+08:00" if field == "confirmed_at" else "0" * 64
+    edited[field] = "2026-12-21T09:23:00+08:00" if field == "confirmed_at" else "0" * 64
     src.store(path, {**edited, "sha256": archive.hash_record(edited)})
     with pytest.raises(src.InputError, match="发布回读"):
         archive.dispatch(live, day, receipt)
@@ -1220,8 +1226,8 @@ def test_publication_to_full_offline_audit_across_price_locks(
     perf = verified["performance"]
     totals = perf["total"]
     assert perf["scope"] == "sealed_model_only" and perf["annual"] == {"2026": totals}
-    assert totals["begin"] == dates[1] and totals["end"] == dates[n]
-    assert totals["trading_days"] == n
+    assert totals["begin"] == dates[0] and totals["end"] == dates[n]
+    assert totals["trading_days"] == n + 1
     assert totals["cumulative_return"] == pytest.approx(verified["model_nav"] - 1)
     assert totals["max_drawdown"] == pytest.approx(end["account"]["max_drawdown"])
     assert totals["win_rate"] == (None if lost_reply in ("buy", "sell") else 0.0)
@@ -1235,8 +1241,8 @@ def test_publication_to_full_offline_audit_across_price_locks(
     assert totals["deferred_sales"] == len(expected_delays)
     assert perf["missing_required_mornings"] == []
     assert verified["pending_morning"] is None
-    assert verified["replayed"] == verified["verified_plans"] == n
-    assert verified["verified_mornings"] == n
+    assert verified["replayed"] == verified["verified_plans"] == n + 1
+    assert verified["verified_mornings"] == n + 1
     assert verified["model_nav"] == end["account"]["nav"]
     missing = lost_reply in ("buy", "sell")
     assert verified["confirmed_dispatches"] == n - 1 - int(missing)
@@ -1255,7 +1261,7 @@ def test_publication_to_full_offline_audit_across_price_locks(
 
 def test_closing_quote_history_is_pinned_to_the_previous_commit(tmp_path, monkeypatch):
     monkeypatch.setattr(cfg, "HISTORY_DAYS", 3)
-    dates = ["20261215", "20261216", "20261217", "20261218"]
+    dates = ["20261216", "20261217", "20261218", "20261221"]
     prior = dict(date=dates[2], next_day=dates[3])
     cal = dict(day=dates[3], previous=dates[2], sessions=dates)
     manifest = tmp_path / "snapshot" / dates[2] / "manifest.json"
@@ -1335,15 +1341,15 @@ def test_bridge_market_inputs_are_separate_from_the_original_v1_plan(
     tmp_path, monkeypatch
 ):
     monkeypatch.setattr(cfg, "HISTORY_DAYS", 3)
-    days = ["20261214", "20261215", cfg.PREVIOUS_DAY, cfg.EFFECTIVE]
+    days = ["20261214", "20261215", cfg.ORIGIN, cfg.PREVIOUS_DAY]
     cal = dict(day=days[-1], previous=days[-2], sessions=days)
-    last = dict(date=days[-2], next_day=days[-1], sha256=cfg.HANDOFF_SHA)
+    last = dict(date=days[-2], next_day=days[-1], sha256=cfg.ORIGIN_SHA)
     path = tmp_path / "snapshot" / days[-2] / "manifest.json"
     source = dict(day=days[-2], quotes={d: d * 8 for d in days[:-1]})
     src.store(path, source)
     with pytest.raises(src.InputError, match="封存摘要"):
         snapshot.previous_quotes(tmp_path, cal, last)
-    monkeypatch.setattr(cfg, "HANDOFF_INPUT_SHA", src.digest(path))
+    monkeypatch.setattr(cfg, "ORIGIN_INPUT_SHA", src.digest(path))
     assert list(snapshot.previous_quotes(tmp_path, cal, last)) == days[1:-1]
     with pytest.raises(src.InputError, match="交接计划"):
         snapshot.previous_quotes(tmp_path, cal, {**last, "sha256": "0" * 64})
@@ -1479,7 +1485,7 @@ def test_delayed_duplicate_cannot_unconfirm_a_timely_dispatch(tmp_path, monkeypa
     dates, invoke, live = history(tmp_path, monkeypatch)
     invoke("plan", dates[1])
     day = dates[2]
-    current = datetime(2026, 12, 18, 9, 21, tzinfo=src.SH)
+    current = datetime(2026, 12, 21, 9, 21, tzinfo=src.SH)
     received = invoke("morning", day, clock=lambda: current)
     target = archive.dispatch_path(live, day)
     stamped = target.read_bytes()

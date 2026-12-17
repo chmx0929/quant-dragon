@@ -11,7 +11,6 @@ from tempfile import NamedTemporaryFile
 import time
 import pandas as pd
 from config import a21337 as cfg
-from engine.v7_limits import halted_at
 
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "data/a21337"
@@ -65,6 +64,19 @@ def store(path, record):
             json.dumps(record, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
         ).encode("utf8"),
     )
+
+
+def halted_at(timings, time):
+    """S 为停牌，空区间为全天。带秒的区间按所给时刻比对。"""
+    now = (time + ":00")[:8]
+    for timing in timings:
+        if not timing:
+            return True
+        for interval in timing.split(","):
+            start, end = interval.split("-")
+            if (start + ":00")[:8] <= now < (end + ":00")[:8]:
+                return True
+    return False
 
 
 def client():

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""本地 v7 选股（供 DSH 「量化看盘」插件调用）。
+"""QuantBox 独立筛选器。用实验室本地副本生成临时报告，不依赖已归档的正式选股入口。
 
 默认参数取自 config/v7.py。自定义表单（strict=true）按勾选的信号启用对应默认门槛，
 显式填写的数值优先。输出包含实际传给选股器的表单条件。
@@ -71,7 +71,7 @@ def main() -> int:
     ap.add_argument("--output", required=True)
     a = ap.parse_args()
     p = json.loads(Path(a.input).read_text(encoding="utf-8-sig") or "{}")
-    cmd = [sys.executable, str(ROOT / "scripts" / "pick_v7.py")] + build_args(p)
+    cmd = [sys.executable, str(ROOT / "dsh-plugin-v2" / "lib" / "lab" / "pick_lab.py")] + build_args(p)
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
     with TemporaryDirectory(prefix="v7-screen-") as temp:
         result = Path(temp) / "pick.json"

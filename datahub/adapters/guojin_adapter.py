@@ -51,7 +51,7 @@
 
 Python 进程无法直接调 MCP，统一走 `datahub.adapters.mcp_adapters` 的**文件桥**：
 `request()` 登记 → Agent 用 MCP 真正调用 → 把归一结果写回 → `collect()` 回收。
-`scripts/fetch_guojin_sector.py` 是这条桥的 CLI 入口，负责落盘与口径留痕。
+原板块导出命令已随旧版归档，现行 A21337 不读取该通道。
 
 ★ 桥是异步的：`collect()` 拿不到结果时返回 `[]`，与本通道"确实没有数据"
   在返回值上**无法区分**。要判接口挂了必须看 `probe()` 或直接查

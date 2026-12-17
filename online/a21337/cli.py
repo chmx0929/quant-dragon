@@ -33,8 +33,8 @@ def doctor():
     src.check(token("a21337") == WORKBOOK, "飞书项目路由异常")
     src.check(
         risk.resource("labels")["catalog"] == cfg.CONCEPTS
-        and risk.resource("risk")["asof"] == cfg.PREVIOUS_DAY
-        and risk.resource("prior")["asof"] == cfg.PREVIOUS_DAY,
+        and risk.resource("risk")["asof"] == cfg.ORIGIN
+        and risk.resource("prior")["asof"] == cfg.ORIGIN,
         "命名表或风险底表日期错误",
     )
     return {
@@ -42,7 +42,13 @@ def doctor():
         "handoff": cfg.PREVIOUS_DAY,
         "handoff_input_sha256": cfg.HANDOFF_INPUT_SHA,
         **archive.inspect_chain(src.LIVE),
+        "risk_asof": cfg.ORIGIN,
+        "handoff_sha256": cfg.HANDOFF_SHA,
         "max_budget_bp": cfg.BUDGET_BP,
+        "reduced_budget_bp": cfg.REDUCED_BP,
+        "closed_per_branch": cfg.WINDOW,
+        "leader_cap_bp": cfg.LEADER.cap,
+        "leader_min_ma5_pct": cfg.MOMENTUM_MIN,
         "capital_review": cfg.CAPITAL_SHA,
         "early_disclosures": len(risk.resource("prior")["pending"]),
         "branches": [s.buy for s in cfg.BRANCHES.values()],
@@ -166,7 +172,12 @@ def main(argv=None):
             prefix = {"preview": "预览", "replay": "离线回放", "model": "模型记录"}.get(
                 result.get("mode"), ""
             )
-            print(cfg.ALGO, cfg.RULE_PROFILE, prefix, report.summary(result))
+            print(
+                cfg.ALGO,
+                result.get("rule", cfg.RULE_PROFILE),
+                prefix,
+                report.summary(result),
+            )
         return 0
     except Exception as exc:
         # SDK 错误可能含令牌或完整请求地址，不把它原样转给外部执行器。

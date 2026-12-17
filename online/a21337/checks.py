@@ -5,16 +5,16 @@ from __future__ import annotations
 import math
 
 from config import a21337 as cfg
-from . import portfolio as pf
+from . import portfolio as pf, sizing
 from .provider import check, date
 from .risk import MAIN
 
 
 def state(plan):
     """除已锁定的空仓交接外，任何计划都必须携带完整账户和固定顺序的买单。"""
-    if plan["date"] == cfg.PREVIOUS_DAY:
+    if plan["date"] == cfg.ORIGIN:
         check(
-            plan.get("sha256") == cfg.HANDOFF_SHA
+            plan.get("sha256") == cfg.ORIGIN_SHA
             and not plan.get("has_buy")
             and not plan.get("has_sell")
             and not plan.get("position")
@@ -29,17 +29,24 @@ def state(plan):
     orders = plan["orders"]
     codes = [q["code"] for q in orders]
     leg = cfg.BRANCHES.get(plan["side"])
+    rule = plan.get("rule")
+    v4 = (rule == cfg.RULE_PROFILE) if rule is not None else (plan["date"] >= cfg.EFFECTIVE)
+    cap_bp = leg.cap if v4 and leg is not None else 0
     check(
         leg is not None
         and plan["branch"] == leg.name
         and plan["exit_rule"] == leg.sell
         and plan["hold_days"] == leg.hold
-        and plan["entry_cap_bp"] == leg.cap,
+        and plan["entry_cap_bp"] == cap_bp,
         "分支标识和正式规则不匹配",
     )
-    check(len(owned) <= 1 and (not orders or not owned), "单仓账户不能同时持有和预留其他买单")
     check(
-        date(plan["date"]) < date(plan["next_day"]) and plan["date"] == plan["signal_day"],
+        len(owned) <= 1 and (not orders or not owned),
+        "单仓账户不能同时持有和预留其他买单",
+    )
+    check(
+        date(plan["date"]) < date(plan["next_day"])
+        and plan["date"] == plan["signal_day"],
         "收盘档案日期顺序不符",
     )
     check(
@@ -54,13 +61,30 @@ def state(plan):
         and plan["has_sell"] == any(p["exit_reason"] for p in book["positions"]),
         "收盘买卖标记不符",
     )
-    check(not orders or (plan["market_gate"] and cfg.STATUS == "active"), "未放行时不得提交新买")
-    target = pf.budget(book, 1, 0, cfg.BUDGET_BP)
+    check(
+        not orders or (plan["market_gate"] and cfg.STATUS == "active"),
+        "未放行时不得提交新买",
+    )
+    bp = cfg.BUDGET_BP
+    if v4:
+        sizing.validate(plan.get("history"), plan["date"], book)
+        bp, rolling = sizing.budget(plan["history"], leg.buy)
+        check(
+            plan["budget_bp"] == bp and plan["rolling_return"] == rolling,
+            "实际预留比例与分支平仓记录不符",
+        )
+        if orders:
+            check(
+                plan["first_ma5"] == plan["factors"]["ma5"]
+                and sizing.momentum_pass(leg.buy, plan["first_ma5"]),
+                "首名动量校验未通过",
+            )
+    target = pf.budget(book, 1, 0, bp)
     for order in orders:
         check(
             order["exit"] == cfg.exit_terms(leg)
             and order["offer"] == list(cfg.OFFER)
-            and order["cap_bp"] == leg.cap
+            and order["cap_bp"] == cap_bp
             and order["branch"] == plan["branch"]
             and target > 0
             and math.isclose(order["budget"], target, rel_tol=1.0e-12, abs_tol=1.0e-12),
@@ -100,7 +124,9 @@ def receipt(last, record):
     due = [p for p in book["positions"] if p["exit_reason"]]
     check(
         [s["code"] for s in submitted] == [s["code"] for s in orders]
-        and record["has_buy"] == record["approved"] == any(s["approved"] for s in submitted)
+        and record["has_buy"]
+        == record["approved"]
+        == any(s["approved"] for s in submitted)
         and [s["code"] for s in record["exits"]] == [p["code"] for p in due],
         "晨核不得改变候选和待卖顺序",
     )
@@ -113,12 +139,16 @@ def receipt(last, record):
         )
         if item["approved"]:
             expected = pf.limit_price(
-                item["reference_fen"], item["floor_fen"], item["ceiling_fen"], order["cap_bp"]
+                item["reference_fen"],
+                item["floor_fen"],
+                item["ceiling_fen"],
+                order["cap_bp"],
             )
             check(item["limit_fen"] == expected, "晨核买价不符")
     for item, pos in zip(record["exits"], due):
         check(
-            item["name"] == pos["name"] and item["entry_day"] == pos["entry_day"] < record["date"],
+            item["name"] == pos["name"]
+            and item["entry_day"] == pos["entry_day"] < record["date"],
             "待卖日期不符",
         )
         if item["submit"]:

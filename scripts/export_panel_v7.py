@@ -30,8 +30,12 @@ NOW = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def _mkt():
-    from scripts.pick_v7 import _default_cache
-    f = _default_cache()
+    # 独立面板只读旧行情缓存，不再导入已经退役的 P01 选股入口。
+    cache = ROOT / "data/backtest/cache"
+    f = cache / "marketx_live.pkl"
+    if not f.exists():
+        known = sorted(cache.glob("marketx_20220104_*.pkl"))
+        f = known[-1] if known else f
     return {str(k): v for k, v in pickle.loads(f.read_bytes()).items()}
 
 
@@ -52,9 +56,9 @@ def write_schemes(market_date: str) -> None:
     layers = _layers(market_date)
     pool = layers[0] if len(layers) == 5 else None
     market, sector, concept, stock = layers[-4:]
-    # 与 README 和飞书策略页共享展示规则。插件实验室的预设不会覆盖这里的参数。
+    # 面板只解释历史配置。正式 A21337 任务和飞书页面不读取这些结果。
     schemes = [
-        {"key": "v7_breakout", "name": "P01 放量突破",
+        {"key": "v7_breakout", "name": "P01 放量突破（历史）",
          "desc": ((pool["buy"] + "。") if pool else "") + market["buy"] + "。" + stock["buy"], "slots": V7.MAX_POS, "enabled": True},
         {"key": "v7_sector", "name": "行业过滤与强度排序",
          "desc": sector["buy"] + " " + stock["buy_why"], "enabled": True},

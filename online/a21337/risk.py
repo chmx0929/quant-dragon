@@ -19,9 +19,13 @@ UNRELATED = re.compile(
     "刑事|破产|法院|仲裁|公安|反垄断|经营者集中|检察|民事|诉讼|起诉|纪律审查|盗窃"
 )
 OPEN = re.compile("立案|涉嫌.{0,16}(?:违法|违规).{0,10}调查|调查通知")
-END = re.compile("结案通知|行政处罚决定书|不予行政处罚|终止调查|撤销立案|调查终结|不予处罚决定")
+END = re.compile(
+    "结案通知|行政处罚决定书|不予行政处罚|终止调查|撤销立案|调查终结|不予处罚决定"
+)
 NO_END = re.compile("尚未|仍未|未收到|未结案|未取得|事先告知")
-UNLOCK = re.compile("解除限售|解锁条件|解除限.*成就|授予完成|登记完成|限售.*上市流通|限售.*解禁")
+UNLOCK = re.compile(
+    "解除限售|解锁条件|解除限.*成就|授予完成|登记完成|限售.*上市流通|限售.*解禁"
+)
 MAIN = re.compile(r"^(?:60[0135]\d{3}\.SH|00[0123]\d{3}\.SZ)$")
 
 
@@ -42,9 +46,9 @@ def categorise(title):
         and not re.search("新立案|再次立案|另案立案", title)
     ):
         return "review"
-    if (OPEN.search(title) or re.search("行政处罚事先告知|拟行政处罚", title)) and not re.search(
-        "不予立案|未被立案|未立案", title
-    ):
+    if (
+        OPEN.search(title) or re.search("行政处罚事先告知|拟行政处罚", title)
+    ) and not re.search("不予立案|未被立案|未立案", title):
         return "case"
     return ""
 
@@ -89,7 +93,8 @@ def active_categories(title):
         first != "case"
         and REGULATOR.search(cleaned)
         and re.search(
-            "立案告知书|立案调查通知书|新增立案|被立案|再次立案|另案立案|行政处罚事先告知", cleaned
+            "立案告知书|立案调查通知书|新增立案|被立案|再次立案|另案立案|行政处罚事先告知",
+            cleaned,
         )
         and not re.search("不予立案|未被立案|未立案", cleaned)
     ):
@@ -104,7 +109,9 @@ def float_pages(pro, fields, *, widths=(10000, 8000), overlap=64, **kw):
     def events(frame):
         # 同一事件的股东次序无需相同。事件的主键和每键总记录数必须保持一致。
         return Counter(
-            frame[["ts_code", "ann_date", "float_date"]].itertuples(index=False, name=None)
+            frame[["ts_code", "ann_date", "float_date"]].itertuples(
+                index=False, name=None
+            )
         )
 
     def collect(width):
@@ -113,7 +120,13 @@ def float_pages(pro, fields, *, widths=(10000, 8000), overlap=64, **kw):
         previous = None
         for _ in range(100):
             part = query(
-                pro, "share_float", fields, optional=True, limit=width, offset=offset, **kw
+                pro,
+                "share_float",
+                fields,
+                optional=True,
+                limit=width,
+                offset=offset,
+                **kw,
             )
             check(
                 len(part) <= width and part.ts_code.notna().all(),
@@ -127,7 +140,9 @@ def float_pages(pro, fields, *, widths=(10000, 8000), overlap=64, **kw):
                     and events(previous.tail(overlap)) == events(part.head(overlap)),
                     "解禁分页交界记录不连续，暂停新增并重拉",
                 )
-                check(not previous.equals(part) or len(events(part)) == 1, "解禁重复分页")
+                check(
+                    not previous.equals(part) or len(events(part)) == 1, "解禁重复分页"
+                )
                 blocks.append(part.iloc[overlap:])
             if len(part) < width:
                 return pd.concat(blocks, ignore_index=True) if len(blocks) > 1 else part
@@ -156,7 +171,9 @@ def pages(pro, api, fields, **kw):
     boundary = None
     previous = None
     for _ in range(100):
-        part = query(pro, api, fields, optional=True, limit=page_size, offset=offset, **kw)
+        part = query(
+            pro, api, fields, optional=True, limit=page_size, offset=offset, **kw
+        )
         check(len(part) <= page_size, api + " 超过单页上限")
         check(previous is None or not part.equals(previous), api + " 重复分页")
         if boundary is not None:
@@ -184,7 +201,9 @@ def pages(pro, api, fields, **kw):
 def disclosures(pro, day):
     news = pages(pro, "anns_d", "ts_code,ann_date,title,rec_time", ann_date=day)
     check(
-        news.ann_date.eq(day).all() and news.title.notna().all() and news.ts_code.notna().all(),
+        news.ann_date.eq(day).all()
+        and news.title.notna().all()
+        and news.ts_code.notna().all(),
         "公告日期或标题异常",
     )
     rows = set()
@@ -225,7 +244,7 @@ def releases(pro, start, end):
 
 def issuer_check(pro, code, day):
     """仅对昨晚已选定的单只股票反向核验。逐日公告与逐股公告都不能抵销另一来源的风险。"""
-    check(MAIN.fullmatch(code) and day >= cfg.EFFECTIVE, "盘前单股复核范围异常")
+    check(MAIN.fullmatch(code) and day >= cfg.PREVIOUS_DAY, "盘前单股复核范围异常")
 
     def filings(first, last):
         q = query(
@@ -249,9 +268,11 @@ def issuer_check(pro, code, day):
             return q
         check(first < last, "单股单日公告满页，暂停新买并人工核对")
         mid = add(first, (date(last) - date(first)).days // 2)
-        return pd.concat([filings(first, mid), filings(add(mid, 1), last)], ignore_index=True)
+        return pd.concat(
+            [filings(first, mid), filings(add(mid, 1), last)], ignore_index=True
+        )
 
-    q = filings(cfg.PREVIOUS_DAY, day)
+    q = filings(cfg.ORIGIN, day)
     news = {
         (code, x.ann_date, kind, x.title)
         for x in q.itertuples()
@@ -259,7 +280,11 @@ def issuer_check(pro, code, day):
     }
     end = add(day, cfg.UNLOCK_DAYS)
     lockup = float_pages(
-        pro, "ts_code,ann_date,float_date,float_ratio", ts_code=code, start_date=day, end_date=end
+        pro,
+        "ts_code,ann_date,float_date,float_ratio",
+        ts_code=code,
+        start_date=day,
+        end_date=end,
     )
     check(
         lockup.ts_code.eq(code).all()
@@ -267,9 +292,17 @@ def issuer_check(pro, code, day):
         and lockup.ann_date.str.fullmatch(r"\d{8}", na=False).all(),
         "单股解禁日期或股票不匹配",
     )
-    targets = {(code, x.ann_date, x.float_date) for x in lockup.itertuples() if x.ann_date <= day}
+    targets = {
+        (code, x.ann_date, x.float_date)
+        for x in lockup.itertuples()
+        if x.ann_date <= day
+    }
     return dict(
-        code=code, day=day, announcements=len(q), news=sorted(news), unlocks=sorted(targets)
+        code=code,
+        day=day,
+        announcements=len(q),
+        news=sorted(news),
+        unlocks=sorted(targets),
     )
 
 
@@ -293,10 +326,13 @@ def merge_issuer(feed, extra):
 def load_risk(pro, cal, phase, cache=CACHE, candidates=()):
     """从上个交易日起重拉，覆盖周末与长假中新增或晚到的风险公告。更早日期须验证摘要。"""
     day = cal["day"]
-    check(phase in ("morning", "close") and day >= cfg.EFFECTIVE, "风险请求日期或阶段越界")
+    check(
+        phase in ("morning", "close") and day >= cfg.PREVIOUS_DAY,
+        "风险请求日期或阶段越界",
+    )
     news = []
     total = 0
-    d = cfg.PREVIOUS_DAY
+    d = cfg.ORIGIN
     while d <= day:
         path = cache / "notices" / (d + ".json")
         if d < cal["previous"] and path.exists():
@@ -348,7 +384,7 @@ def screen(feed, *, seed=None, reviews=None):
     day = feed["day"]
     date(day)
     through = feed["through"]
-    check(seed["asof"] == cfg.PREVIOUS_DAY <= day <= through, "风险快照日期不符")
+    check(seed["asof"] == cfg.ORIGIN <= day <= through, "风险快照日期不符")
     phase = feed["phase"]
     morning = phase == "morning"
     check(
@@ -404,17 +440,20 @@ def screen(feed, *, seed=None, reviews=None):
     for code, start, party, title in seed["cases"]:
         if start <= day:
             flag(code, start, title, "在查", party)
-    if default_seed and day >= cfg.EFFECTIVE:
+    if default_seed and day >= cfg.PREVIOUS_DAY:
         # 旧案补查独立存档，不能回写 v1 交接快照或推定已结案。
         historical = resource("prior")
         check(
-            historical["asof"] == cfg.PREVIOUS_DAY
-            and historical["through"] == cfg.PREVIOUS_DAY
+            historical["asof"] == cfg.ORIGIN
+            and historical["through"] == cfg.ORIGIN
             and historical["type"] == "historical_pending",
             "历史待核底表日期或类型异常",
         )
         for code, start, title in historical["pending"]:
-            check(start <= historical["through"] and MAIN.fullmatch(code), "历史调查底表记录越界")
+            check(
+                start <= historical["through"] and MAIN.fullmatch(code),
+                "历史调查底表记录越界",
+            )
             flag(code, start, title, "历史调查待核", "早期公告")
     for code, lo, hi in seed["windows"]:
         if lo <= through and day <= hi:
@@ -426,7 +465,7 @@ def screen(feed, *, seed=None, reviews=None):
             reasons[code].add("临近解禁")
     review = []
     for code, d, kind, title in feed["news"]:
-        check(cfg.PREVIOUS_DAY <= d <= day, "公告日期越界")
+        check(cfg.ORIGIN <= d <= day, "公告日期越界")
         if kind == "case":
             flag(code, d, title, "新增立案")
         elif kind == "unlock":

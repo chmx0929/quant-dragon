@@ -5,7 +5,7 @@
 历史规则与实验开关由本文件实现，部分默认值来自 config/v7.py，面板还会显式覆盖参数。
 此副本使用静态行业和概念表、独立的买卖规则及成本参数，运行时会请求上证指数数据。
 直接运行默认行情及结束日为 20261127，面板另传日期快照和结束日。默认写 reports/_lab_bt.json。
-P01 回放与复盘分别见 research/rebuild/topdown_v9.py、scripts/v7_review.py。
+P01 已归档。现行 A21337 的回放条件和限制见 docs/A21337_VALIDATION.md。
 """
 from __future__ import annotations
 import argparse, json, pickle, sys

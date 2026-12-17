@@ -1,0 +1,238 @@
+{
+  "trials": 2700,
+  "filter_pass": 127,
+  "grid_sha256": "cf629aae8089ffac56af52d553bbcdff25e5e7e67461050658ff0818d6c886c7",
+  "chosen": {
+    "risk2_ma": {
+      "policy": {
+        "ma": 5,
+        "a_cap": -50,
+        "b_cap": 0,
+        "a_hold": 6,
+        "a_trail": 0,
+        "a_profit": 0,
+        "b_hold": 4,
+        "b_trail": 3,
+        "b_profit": 0,
+        "risk": 2,
+        "k": 12,
+        "low": 0.25,
+        "normal": 0.5
+      },
+      "score": 0.13973083,
+      "lift": 0.15685621,
+      "stress": 0.21966853,
+      "min_count": 0.96969697
+    },
+    "risk1_ma": {
+      "policy": {
+        "ma": 5,
+        "a_cap": -50,
+        "b_cap": 0,
+        "a_hold": 6,
+        "a_trail": 0,
+        "a_profit": 0,
+        "b_hold": 4,
+        "b_trail": 3,
+        "b_profit": 0,
+        "risk": 1,
+        "k": 12,
+        "low": 0.25,
+        "normal": 0.5
+      },
+      "score": 0.13784667,
+      "lift": 0.15699618,
+      "stress": 0.21310806,
+      "min_count": 0.96969697
+    },
+    "discount_ma": {
+      "policy": {
+        "ma": 5,
+        "a_cap": -50,
+        "b_cap": 0,
+        "a_hold": 6,
+        "a_trail": 0,
+        "a_profit": 0,
+        "b_hold": 4,
+        "b_trail": 3,
+        "b_profit": 12,
+        "risk": 0,
+        "k": 0,
+        "low": 0.25,
+        "normal": 0.5
+      },
+      "score": 0.11990598,
+      "lift": 0.14186266,
+      "stress": 0.19483729,
+      "min_count": 0.96969697
+    },
+    "risk3_ma": {
+      "policy": {
+        "ma": 5,
+        "a_cap": 0,
+        "b_cap": 0,
+        "a_hold": 6,
+        "a_trail": 0,
+        "a_profit": 0,
+        "b_hold": 4,
+        "b_trail": 3,
+        "b_profit": 12,
+        "risk": 3,
+        "k": 6,
+        "low": 0.25,
+        "normal": 0.5
+      },
+      "score": 0.11719844,
+      "lift": 0.10389666,
+      "stress": 0.24852157,
+      "min_count": 0.96969697
+    },
+    "risk4_ma": {
+      "policy": {
+        "ma": 5,
+        "a_cap": 0,
+        "b_cap": 0,
+        "a_hold": 6,
+        "a_trail": 0,
+        "a_profit": 0,
+        "b_hold": 4,
+        "b_trail": 3,
+        "b_profit": 12,
+        "risk": 4,
+        "k": 12,
+        "low": 0.25,
+        "normal": 0.5
+      },
+      "score": 0.10283019,
+      "lift": 0.11888307,
+      "stress": 0.18025432,
+      "min_count": 0.96969697
+    },
+    "exit_ma": {
+      "policy": {
+        "ma": 5,
+        "a_cap": 0,
+        "b_cap": 0,
+        "a_hold": 6,
+        "a_trail": 0,
+        "a_profit": 0,
+        "b_hold": 4,
+        "b_trail": 3,
+        "b_profit": 12,
+        "risk": 0,
+        "k": 0,
+        "low": 0.25,
+        "normal": 0.5
+      },
+      "score": 0.09631119,
+      "lift": 0.10924104,
+      "stress": 0.14255521,
+      "min_count": 0.96969697
+    },
+    "risk2_raw": {
+      "policy": {
+        "ma": 0,
+        "a_cap": -50,
+        "b_cap": 0,
+        "a_hold": 6,
+        "a_trail": 0,
+        "a_profit": 0,
+        "b_hold": 4,
+        "b_trail": 3,
+        "b_profit": 0,
+        "risk": 2,
+        "k": 12,
+        "low": 0.25,
+        "normal": 0.5
+      },
+      "score": 0.07886694,
+      "lift": 0.0851536,
+      "stress": 0.1601941,
+      "min_count": 0.96969697
+    },
+    "risk1_raw": {
+      "policy": {
+        "ma": 0,
+        "a_cap": -50,
+        "b_cap": 0,
+        "a_hold": 6,
+        "a_trail": 0,
+        "a_profit": 0,
+        "b_hold": 4,
+        "b_trail": 3,
+        "b_profit": 0,
+        "risk": 1,
+        "k": 12,
+        "low": 0.25,
+        "normal": 0.5
+      },
+      "score": 0.07733957,
+      "lift": 0.08529358,
+      "stress": 0.15482294,
+      "min_count": 0.96969697
+    },
+    "discount_raw": {
+      "policy": {
+        "ma": 0,
+        "a_cap": -50,
+        "b_cap": 0,
+        "a_hold": 6,
+        "a_trail": 0,
+        "a_profit": 0,
+        "b_hold": 4,
+        "b_trail": 3,
+        "b_profit": 12,
+        "risk": 0,
+        "k": 0,
+        "low": 0.25,
+        "normal": 0.5
+      },
+      "score": 0.05118716,
+      "lift": 0.05887415,
+      "stress": 0.13175156,
+      "min_count": 0.96969697
+    },
+    "risk4_raw": {
+      "policy": {
+        "ma": 0,
+        "a_cap": 0,
+        "b_cap": 0,
+        "a_hold": 6,
+        "a_trail": 0,
+        "a_profit": 0,
+        "b_hold": 4,
+        "b_trail": 3,
+        "b_profit": 12,
+        "risk": 4,
+        "k": 12,
+        "low": 0.25,
+        "normal": 0.5
+      },
+      "score": 0.04813067,
+      "lift": 0.03562091,
+      "stress": 0.16855133,
+      "min_count": 1.0
+    },
+    "exit_raw": {
+      "policy": {
+        "ma": 0,
+        "a_cap": 0,
+        "b_cap": 0,
+        "a_hold": 7,
+        "a_trail": 0,
+        "a_profit": 0,
+        "b_hold": 4,
+        "b_trail": 3,
+        "b_profit": 12,
+        "risk": 0,
+        "k": 0,
+        "low": 0.25,
+        "normal": 0.5
+      },
+      "score": 0.03979831,
+      "lift": 0.06009967,
+      "stress": 0.1303004,
+      "min_count": 0.93939394
+    }
+  }
+}

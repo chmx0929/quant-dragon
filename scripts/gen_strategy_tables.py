@@ -20,7 +20,7 @@ TARGETS = [ROOT / "README.md", ROOT / "docs" / "A21337_STRATEGY.md"]
 
 def _rows():
     a, b = c.LEADER, c.BREAKOUT
-    if a.cap != 0 or b.cap != 0 or c.OFFER != (0, 0, 0, 0):
+    if a.cap != -50 or b.cap != 0 or c.OFFER != (0, 0, 0, 0):
         raise ValueError("限价或退出规则变更后需要先更新摘要生成器")
     return [
         (
@@ -40,17 +40,17 @@ def _rows():
         ),
         (
             a.name,
-            f"情绪 ≥{c.SENTIMENT_MIN} 且涨停 ≥{c.LIMIT_UP_MIN} 家。平均相关 ≥0.50，群近 3 日均涨幅为正。个股涨幅 >{a.min_gain:g}%，收盘位置 >{a.min_location:.0%}。",
+            f"情绪 ≥{c.SENTIMENT_MIN} 且涨停 ≥{c.LIMIT_UP_MIN} 家。平均相关 ≥0.50，群近 3 日均涨幅为正。个股涨幅 >{a.min_gain:g}%，收盘位置 >{a.min_location:.0%}。首名相对前五日均价涨幅 ≥{c.MOMENTUM_MIN:g}%，次晨按{c.price_text(a.cap)}申报。",
             f"持有满 {a.hold} 个交易日发出退出信号。",
         ),
         (
             b.name,
-            f"主板成交额比 >{c.AMOUNT_RATIO:g} 且上涨占比 >{c.ADVANCE_MIN:.0%}。个股涨幅 >{b.min_gain:g}%，收盘位置 >{b.min_location:.0%}，突破前 10 日最高价。",
+            f"主板成交额比 >{c.AMOUNT_RATIO:g} 且上涨占比 >{c.ADVANCE_MIN:.0%}。个股涨幅 >{b.min_gain:g}%，收盘位置 >{b.min_location:.0%}，突破前 10 日最高价。次晨按{c.price_text(b.cap)}申报。",
             f"满 {b.hold} 个交易日或收盘自高点回撤 ≥{b.trail}%，先到者触发。",
         ),
         (
             "执行",
-            f"收盘空仓才取第一名，预留净值 {c.BUDGET_BP / 10000:.0%}。次晨通过后按当日参考价减 0.01 元挂全天限价单，不递补。",
+            f"收盘空仓才取第一名。本分支满 {c.WINDOW} 笔且最近 {c.WINDOW} 笔个股复合收益为负，预留 {c.REDUCED_BP / 10000:.0%}，其余 {c.BUDGET_BP / 10000:.0%}。全天限价，不递补。",
             "含买入日计时，最早下一交易日挂当日跌停价。停牌、封死跌停或缺有效晨核则延卖。",
         ),
     ]
@@ -78,7 +78,7 @@ def _replace(path: Path, block: str) -> bool:
     else:
         raise ValueError(f"{path.name} 缺少策略表标记")
     if new != t:
-        path.write_text(new, encoding="utf-8")
+        path.write_text(new, encoding="utf-8", newline="\n")
         return True
     return False
 

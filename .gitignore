@@ -175,6 +175,6 @@ research/selection_lab/*.jsonl
 .workbuddy/memory/archive/
 *.pkl
 *.parquet
-# 风险排除原始数据（本机增量刷新，可由 scripts/fetch_risk_data.py 重建）
+# 历史风险原始数据。A21337 的冻结底表在 config/a21337_data，不得从旧数据重建。
 data/risk/
 reports/*.html

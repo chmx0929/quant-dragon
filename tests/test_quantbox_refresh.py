@@ -21,8 +21,6 @@ def panel(tmp_path, monkeypatch):
 @pytest.mark.parametrize(("snapshot", "expected_engine", "exporters"), [
     (None, "v7-local", ["export_panel_v7.py"]),
     ({"engine": "v7-local", "schemes": []}, "v7-local", ["export_panel_v7.py"]),
-    ({"schemes": {}}, "legacy", ["daily_panorama.py", "export_quantbox_all.py",
-                                 "export_quantbox_first_limit.py", "export_quantbox_health.py"]),
 ])
 def test_snapshot_selects_exporters(panel, snapshot, expected_engine, exporters, monkeypatch, capsys):
     if snapshot is not None:
@@ -57,3 +55,14 @@ def test_unknown_snapshot_fails_before_launch(panel, capsys):
     assert "future-engine" in json.loads(capsys.readouterr().out)["error"]
     assert json.loads(refresh.STATUS.read_text(encoding="utf-8"))["state"] == "failed"
     assert panel.read_text(encoding="utf-8") == original
+
+
+@pytest.mark.parametrize("snapshot", [{"schemes": {}}, {"engine": "legacy", "schemes": {}}])
+def test_retired_snapshot_never_runs_old_jobs(panel, snapshot, monkeypatch, capsys):
+    panel.write_text(json.dumps(snapshot), encoding="utf-8")
+    original = panel.read_bytes()
+    monkeypatch.setattr(refresh.subprocess, "run", lambda *a, **kw: pytest.fail("unexpected launch"))
+    assert refresh.main() == 1
+    assert "legacy" in json.loads(capsys.readouterr().out)["error"]
+    assert panel.read_bytes() == original
+    assert json.loads(refresh.STATUS.read_text(encoding="utf-8"))["state"] == "failed"

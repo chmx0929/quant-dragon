@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""策略失效监控（P1-1，README 长期遗留项）。
+"""旧题材面板兼容统计。正式 A21337 逐日核对见 online/a21337/scorecard.py。
 
 ★ 2026-11-03 重写的原因
 ----------------------
@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LEDGER = ROOT / "data" / "live" / "pick_ledger.jsonl"
 LAST_RUN = ROOT / "data" / "backtest" / "LAST_RUN.json"
 from config.strategy import MAX_POS  # noqa: E402
-#: 当前策略的健康产物（由 `scripts/current_strategy_health.py` 生成）。
+#: 旧面板读取的历史健康报告。
 #: 存在时优先于 LAST_RUN：LAST_RUN 可能登记的是旧挂单几何，直接拿它判
 #: “当前系统失效”会口径错配（2026-11-13 排查）。
 CURRENT_HEALTH = ROOT / "artifacts" / "health_equity_current.json"

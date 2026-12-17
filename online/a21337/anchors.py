@@ -12,7 +12,9 @@ from . import provider as src
 def required(cal, raw, master):
     """锁定建图前一天仍无估值、但已在窗口开始前上市的股票。"""
     days = cal["sessions"][-cfg.HISTORY_DAYS :]
-    src.check(len(days) == cfg.HISTORY_DAYS and list(raw) == days, "停牌锚点行情日期不完整")
+    src.check(
+        len(days) == cfg.HISTORY_DAYS and list(raw) == days, "停牌锚点行情日期不完整"
+    )
     codes = master.index
     seen = np.zeros(len(codes), bool)
     for d in days[:-41]:
@@ -26,7 +28,8 @@ def required(cal, raw, master):
 def validate(expected, records, first_day, master):
     """每只缺失估值的股票必须恰好一条，且日期早于本次报价窗口。"""
     src.check(
-        isinstance(records, dict) and sorted(records) == sorted(expected), "停牌基准股票清单不完整"
+        isinstance(records, dict) and sorted(records) == sorted(expected),
+        "停牌基准股票清单不完整",
     )
     for code, x in records.items():
         d = x["last_trade"]
@@ -61,15 +64,23 @@ def collect(pro, cal, raw, master):
             limit=1,
         )
         src.check(
-            len(data) == 1 and data.ts_code.eq(code).all() and data.trade_date.iloc[0] <= end,
+            len(data) == 1
+            and data.ts_code.eq(code).all()
+            and data.trade_date.iloc[0] <= end,
             "无法确认停牌前最后交易日 " + code,
         )
         last = data.trade_date.iloc[0]
         factor = src.query(
-            pro, "adj_factor", "ts_code,trade_date,adj_factor", ts_code=code, trade_date=last
+            pro,
+            "adj_factor",
+            "ts_code,trade_date,adj_factor",
+            ts_code=code,
+            trade_date=last,
         )
         src.check(
-            len(factor) == 1 and factor.trade_date.eq(last).all() and factor.ts_code.eq(code).all(),
+            len(factor) == 1
+            and factor.trade_date.eq(last).all()
+            and factor.ts_code.eq(code).all(),
             "停牌基准的复权因子错日 " + code,
         )
         output[code] = dict(

@@ -11,7 +11,9 @@ VESTING = re.compile(
 )
 PLEDGE = re.compile("解除.{0,12}(?:质押|冻结)|(?:质押|冻结).{0,10}解除")
 CANCEL = re.compile("回购.{0,15}注销|注销.{0,12}(?:完成|登记|回购)")
-LISTING = re.compile("上市|解除限售.{0,12}(?:条件|成就|流通)|已获准解禁|解锁条件成就|限售期满")
+LISTING = re.compile(
+    "上市|解除限售.{0,12}(?:条件|成就|流通)|已获准解禁|解锁条件成就|限售期满"
+)
 
 
 def compact(title):

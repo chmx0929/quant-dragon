@@ -20,7 +20,7 @@ def movement(previous, current):
     book = current["account"]
     day = current["date"]
     check(
-        previous["date"] < day == previous["next_day"] and day >= cfg.EFFECTIVE,
+        previous["date"] < day == previous["next_day"] and day >= cfg.PREVIOUS_DAY,
         "模型观察期日期不连续",
     )
     held = prior["positions"]
@@ -121,6 +121,21 @@ def summarize(rows):
     )
 
 
+def current(rows, *, first_run=False):
+    """仅统计 v4 模型日结。首次运行成立时从 17 日首跑计划起算，否则从 18 日生效起。"""
+    start = cfg.FIRST_RUN if first_run else cfg.EFFECTIVE
+    active = [r for r in rows if r["date"] >= start]
+    return dict(
+        profile=cfg.RULE_PROFILE,
+        effective=start,
+        total=summarize(active) if active else None,
+        annual={
+            year: summarize(list(group))
+            for year, group in groupby(active, key=lambda r: r["date"][:4])
+        },
+    )
+
+
 def report(rows, book):
     total = summarize(rows) if rows else None
     if total:
@@ -133,7 +148,7 @@ def report(rows, book):
         )
     return dict(
         scope="sealed_model_only",
-        effective=cfg.EFFECTIVE,
+        effective=cfg.PREVIOUS_DAY,
         total=total,
         annual={
             year: summarize(list(years))

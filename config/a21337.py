@@ -1,15 +1,31 @@
-"""A21337 限价版。单仓上限为模型净值的一半，次晨按当日参考价换算委托。"""
+"""A21337 限价 v4。单仓上限为模型净值的一半，次晨按当日参考价换算委托。"""
 
 from dataclasses import dataclass, asdict
 import hashlib
 import json
 
-RULE_PROFILE = "a21337_limit_v3"
+RULE_PROFILE = "a21337_limit_v4"
 ALGO = "A21337"
 STATUS = "active"
-EFFECTIVE = "20261217"
-PREVIOUS_DAY = "20261216"
-VERSION = "limit_v3"
+EFFECTIVE = "20261218"
+PREVIOUS_DAY = "20261217"
+VERSION = "limit_v4"
+# 2026-12-17 盘后一次性首跑：在 v3 已封存的 17 日原始数据上按 v4 重算，
+# 独立封存为 limit_v4/plan_20261217.json，作为 18 日唯一承接计划。
+# 该常量不属于策略参数 PARAMETERS，不改变参数指纹。
+FIRST_RUN = "20261217"
+# 版本交接和原风险底表各有独立时点。只从这份已发布的 v3 空仓开始新策略。
+HANDOFF_SHA = "68c1f71e11e62f2b55ae652abb064c89ceacc9c1782312292b29a60c3b860114"
+HANDOFF_INPUT_SHA = "cf497d1d4e324fe526ea9306dde16735c84bd80d14fe3c81d2897012a0ade20b"
+HANDOFF_MORNING_SHA = "9b45d149cb469b6486ceab9b51471cd8a448c3a4cdb5367a04e65a479a9772d4"
+V3_PROFILE = "a21337_limit_v3"
+V3_VERSION = "limit_v3"
+V3_FINGERPRINT = "81cfd6ee071b992a"
+ORIGIN = "20261216"
+MOMENTUM_MIN = 5.0
+WINDOW = 12
+REDUCED_BP = 2500
+ROLLING_EPS = 1e-11
 CONCEPTS = 323
 LISTED_MIN_DAYS = 60
 UNLOCK_DAYS = 30
@@ -41,10 +57,10 @@ SEEDS = {
     "labels": "8831f67d5a0555cdf8ab40ce1f8d1d8666d80ede0fce44acf379d17ec3ef03be",
 }
 # 仅对 20261216 已发布的 v1 空仓计划开放一次按日期读取的交接。
-HANDOFF_SHA = "55f03e05ed1bec4f3cec0905820c08f6b9040355dfd1742973db971e9f74fc3f"
+ORIGIN_SHA = "55f03e05ed1bec4f3cec0905820c08f6b9040355dfd1742973db971e9f74fc3f"
 
 # 次日收盘需要的历史行情索引，在交接当晚之后留存。旧计划的决策依据仍只认原件。
-HANDOFF_INPUT_SHA = "185c76b9c9542c223ef61683b517e4e9f5b581011ed086b5709b10e933954637"
+ORIGIN_INPUT_SHA = "185c76b9c9542c223ef61683b517e4e9f5b581011ed086b5709b10e933954637"
 
 
 @dataclass(frozen=True)
@@ -62,15 +78,19 @@ class Branch:
     max_prev: float
 
 
-LEADER = Branch("高相关领涨", 2903, 33, 0, 136, 6, 0, 3.0, 0.65, 0.7, 12.0)
+LEADER = Branch("高相关领涨", 2903, 33, -50, 136, 6, 0, 3.0, 0.65, 0.7, 12.0)
 BREAKOUT = Branch("平台突破", 1277, 11, 0, 226, 4, 3, 3.5, 0.65, 2.0, 10.0)
 BRANCHES = {leg.buy: leg for leg in (LEADER, BREAKOUT)}
 PARAMETERS = dict(
     version=RULE_PROFILE,
-    capital=[BUDGET_BP, CAPITAL_SHA],
+    base=V3_FINGERPRINT,
+    bridge=[PREVIOUS_DAY, HANDOFF_SHA, HANDOFF_INPUT_SHA, HANDOFF_MORNING_SHA],
+    capital=[BUDGET_BP, REDUCED_BP, CAPITAL_SHA],
+    sizing=["branch-closed-stock-compound", WINDOW, ROLLING_EPS, "full-until-complete"],
+    veto=[LEADER.buy, "adjusted-close-vs-prior-5-mean-pct", MOMENTUM_MIN, "top-only"],
     clock=["preopen", MORNING_STOP, "session"],
     account="flat-only-reserve-at-bid",
-    entry="strictly-below-reference-through-only",
+    entry="strictly-below-branch-cap-through-only",
     settlement="verified-auction-or-worst-in-range",
     sell=["floor-strict-through-tplus1", *OFFER],
     effective=EFFECTIVE,
@@ -98,4 +118,29 @@ PARAMETERS = dict(
     ],
     quote_policy="historical-anchor-official-bands-only",
 )
-FINGERPRINT = hashlib.sha256(json.dumps(PARAMETERS, sort_keys=True).encode()).hexdigest()[:16]
+FINGERPRINT = hashlib.sha256(
+    json.dumps(PARAMETERS, sort_keys=True).encode()
+).hexdigest()[:16]
+
+
+def version(day):
+    return VERSION if day >= EFFECTIVE else V3_VERSION
+
+
+def profile(day):
+    return RULE_PROFILE if day >= EFFECTIVE else V3_PROFILE
+
+
+def fingerprint(day):
+    return FINGERPRINT if day >= EFFECTIVE else V3_FINGERPRINT
+
+
+def cap(day, leg):
+    """原件复算保留 v3 的零折让。新计划的晨核只能沿用下单时确定的折让。"""
+    return leg.cap if day >= EFFECTIVE else 0
+
+
+def price_text(cap_bp):
+    if cap_bp == 0:
+        return "官方参考价减 0.01 元"
+    return f"严格低于官方参考价的 {(10000 + cap_bp) / 100:.2f}% 的最高整分价"

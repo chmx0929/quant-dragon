@@ -5,7 +5,7 @@
 ----------------
 LeekBox 选股页的 MACD/KDJ/RSI/布林/量能/新高 等是浏览器端实时算的，没有历史回测。
 策略页要「勾上条件 → 回测验证」，就必须在 python 端按同一口径重算；而本地
-scripts/pick_v7.py 与 research/rebuild/topdown_v9.py 属于线上链路，不碰。
+A21337 的线上链路独立维护，不能调用实验室模块。
 所以本模块只服务于 pick_lab.py / backtest_lab.py 这两个插件内的实验副本。
 
 口径

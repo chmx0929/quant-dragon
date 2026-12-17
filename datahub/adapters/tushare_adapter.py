@@ -112,7 +112,7 @@ class TushareAdapter(BaseAdapter):
         """★ 必须走 datahub.rate_limit.get_pro()。
 
         直接 `ts.pro_api()` 会**绕开限流器**（令牌桶 / 指数退避重试 / 缓存），
-        而 engine/daily_run.py 这条主链路正是走本适配器的：
+        旧题材面板曾有并发取数冲突。
         前台跑 theme_pick、后台跑 daily_run 时极易撞上「频率超限(500次/分钟)」。
         """
         if self._pro is None:

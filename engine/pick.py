@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""旧题材选股流程。当前线上 P01 使用 online/p01/pick_v7.py。
+"""旧题材选股流程。仅供历史面板。正式选股见 online/a21337/model.py。
 
 以下记录原流程的设计背景，保留给历史复核和兼容工具。
 

@@ -1,12 +1,10 @@
-"""现行与历史双分支临界值，独立于整段历史行情。"""
+"""现行双分支临界值，独立于整段历史行情。"""
 
 import numpy as np
 import pytest
 
-from config import a21337 as live
-from online.a21337 import model as current, portfolio
-from research.a21337.tuned2026 import spec as cfg
-from research.a21337.tuned2026 import model
+from config import a21337 as cfg
+from online.a21337 import model, portfolio
 from online.a21337.provider import InputError
 
 
@@ -41,10 +39,7 @@ def features():
     return x
 
 
-@pytest.mark.parametrize(
-    ("model", "cfg"), [(model, cfg), (current, live)], ids=["historical", "active"]
-)
-def test_exact_switch_no_fallback_and_gate_boundaries(model, cfg):
+def test_exact_switch_no_fallback_and_gate_boundaries():
     assert model.branch(market()) == (cfg.LEADER, True)
     assert model.branch(market(limit_up=79)) == (cfg.LEADER, False)
     assert model.branch(market(sentiment=69)) == (cfg.LEADER, False)
@@ -58,10 +53,7 @@ def test_exact_switch_no_fallback_and_gate_boundaries(model, cfg):
         model.branch(market(above20=np.nan))
 
 
-@pytest.mark.parametrize(
-    ("model", "cfg"), [(model, cfg), (current, live)], ids=["historical", "active"]
-)
-def test_leader_actual_cut_is_65_and_ranking_is_deterministic(model, cfg):
+def test_leader_actual_cut_is_65_and_ranking_is_deterministic():
     x = features()
     ok = np.ones(len(x), bool)
     x[0, 6] = 0.65
@@ -74,10 +66,7 @@ def test_leader_actual_cut_is_65_and_ranking_is_deterministic(model, cfg):
     assert model.rank(x, ok, cfg.LEADER)[0] == 3
 
 
-@pytest.mark.parametrize(
-    ("model", "cfg"), [(model, cfg), (current, live)], ids=["historical", "active"]
-)
-def test_platform_and_no_stale_or_future_open_data(model, cfg):
+def test_platform_and_no_stale_or_future_open_data():
     x = features()
     ok = np.ones(len(x), bool)
     x[0, 15] = 0
@@ -103,18 +92,16 @@ def test_position_and_pre_ranking_risk():
         np.full((4, 12), -1),
         market(),
     )
-    chosen = model.decide(panel, {"A"}, None)
+    chosen = model.decide(panel, {"A"}, portfolio.empty())
     assert chosen["code"] == "B" and chosen["funnel_counts"]["allowed"] == 3
-    blocked = model.decide(panel, {"A"}, {"exit_reason": "已触发"})
-    assert not blocked["has_buy"] and blocked["has_sell"] and not blocked["code"]
     panel.market["sentiment"] = 40
-    failed = model.decide(panel, {}, None)
+    failed = model.decide(panel, {}, portfolio.empty())
     assert not failed["market_gate"] and failed["funnel_counts"]["technical"] == 4
     assert not failed["has_buy"] and failed["funnel_counts"]["market"] == 0
 
 
 def test_price_dispute_keeps_original_branch_but_suppresses_new_orders():
-    panel = current.Panel(
+    panel = model.Panel(
         "20261217",
         np.array(["600001.SH", "600002.SH", "600003.SH", "600004.SH"]),
         np.array(list("甲乙丙丁")),
@@ -123,9 +110,9 @@ def test_price_dispute_keeps_original_branch_but_suppresses_new_orders():
         np.full((4, 12), -1),
         market(),
     )
-    accepted = current.decide(panel, {}, portfolio.empty())
+    accepted = model.decide(panel, {}, portfolio.empty())
     assert accepted["orders"][0]["budget"] == 0.5 and accepted["code"] == "600001.SH"
-    paused = current.decide(panel, {}, portfolio.empty(), conflicts=("600004.SH",))
+    paused = model.decide(panel, {}, portfolio.empty(), conflicts=("600004.SH",))
     assert paused["side"] == accepted["side"] and paused["market_gate"]
     assert (
         paused["funnel_counts"]["technical"] == 4

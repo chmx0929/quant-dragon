@@ -4,8 +4,8 @@
 
 按实验表单和本地配置筛选放量突破候选，可追加技术信号、换手和赔率过滤。
 输出默认为 reports/_lab_pick.json，路由另传临时 --funnel-out。实验可联网补数据，
-也可能更新与主系统共用的市值、尾盘缓存。rule_profile 标识配置来源，不能证明
-实验条件等于正式参数。P01 收盘计划由 scripts/quant_v7.py 调用 scripts/pick_v7.py。
+也可能更新旧面板的市值、尾盘缓存。rule_profile 标识配置来源，不能证明
+实验条件等于正式参数。P01 已退役，正式 A21337 任务不会调用本文件。
 独立的 /api/quantbox/screener 本地分支走 scripts/screen_v7.py，详见同目录 README.md。
 """
 from __future__ import annotations
@@ -201,7 +201,7 @@ def main() -> int:
         _expected = _prev[-1] if _prev else None
         if _expected and max(mkt) < _expected and not a.date:
             print(f"[数据] ⚠ 最新数据日 {max(mkt)} 落后于最近交易日 {_expected}，"
-                  f"请先运行数据刷新（scripts/fetch_data_daily.py 或 quantbox_refresh.py）", file=sys.stderr)
+                  f"请核实面板历史行情覆盖区间，补齐所需本地缓存后再试", file=sys.stderr)
             return 3
     except Exception as _e:  # noqa: BLE001
         print(f"[数据] 新鲜度检查不可用（{type(_e).__name__}），跳过", file=sys.stderr)

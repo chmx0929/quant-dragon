@@ -92,7 +92,7 @@ def tomorrow(d):
     ]
     for o in d["orders"]:
         lines.append(
-            f"{o['code']} {o['name']} 待晨核，限价为次日官方参考价减 0.01 元，额度 {o['budget'] / d['account']['nav']:.2%}"
+            f"{o['code']} {o['name']} 待晨核，限价为次日{cfg.price_text(o['cap_bp'])}，额度 {o['budget'] / d['account']['nav']:.2%}"
         )
     if not d["orders"]:
         lines.append(d["reason"])
@@ -124,11 +124,28 @@ def selection(data):
         f"站上前 20 日均线 {market['above20']:.2%}，按 {cfg.BREADTH_SPLIT:.0%} 分支，{detail}，市场门{gate}",
         f"基础、风险后、量价、同群、技术、市场、新买依次为 {steps}",
     ]
+    if "history" in data:
+        n = len(data["history"][str(data["side"])])
+        ret = data["rolling_return"]
+        detail = (
+            f"{n}/{cfg.WINDOW} 笔"
+            if ret is None
+            else f"最近 {cfg.WINDOW} 笔复合收益 {ret:+.2%}"
+        )
+        result.append(f"本分支{detail}，通过时预留 {data['budget_bp'] / 10000:.0%}")
+        if data["side"] == cfg.LEADER.buy and data.get("first_ma5") is not None:
+            result.append(
+                f"首名相对前五日均价 {data['first_ma5']:+.4f}%，要求 ≥{cfg.MOMENTUM_MIN:g}%"
+            )
     for order in data["orders"]:
         group = order.get("group", {})
         names = "，".join(
             label + " " + (group.get(key, {}).get("name") or "未命名")
-            for key, label in (("concept", "概念"), ("etf", "ETF"), ("commodity", "期货"))
+            for key, label in (
+                ("concept", "概念"),
+                ("etf", "ETF"),
+                ("commodity", "期货"),
+            )
         )
         result.append("同群标签为" + names)
     return "。".join(result)
@@ -149,6 +166,9 @@ def summary(data):
 def tables(d):
     year = d["date"][:4]
     key = d["kind"] + "_" + d["date"]
+    # v4 首次运行保留 v3 同日原行，使用带版本后缀的独立行键，绝不覆盖 v3。
+    if d["kind"] == "plan" and d["date"] == cfg.FIRST_RUN and d.get("rule") == cfg.RULE_PROFILE:
+        key += "_v4"
     book = d["account"]
     version = [d["rule"], d["fingerprint"], d["sha256"][:16]]
     status = ["策略", "参数指纹", "档案校验"]
@@ -181,7 +201,8 @@ def tables(d):
 
     def labels(field):
         return "、".join(
-            item.get("group", {}).get(field, {}).get("name") or "未命名" for item in d["orders"]
+            item.get("group", {}).get(field, {}).get("name") or "未命名"
+            for item in d["orders"]
         )
 
     counts = d["funnel_counts"]
@@ -250,7 +271,15 @@ def tables(d):
                 d["branch"],
                 *[
                     counts[k]
-                    for k in ("base", "allowed", "liquid", "group", "technical", "market", "final")
+                    for k in (
+                        "base",
+                        "allowed",
+                        "liquid",
+                        "group",
+                        "technical",
+                        "market",
+                        "final",
+                    )
                 ],
                 d["reason"],
                 *version,
@@ -284,7 +313,9 @@ def tables(d):
                 f"{book['cash'] / book['nav']:.2%}",
                 book["closed"],
                 book["won"],
-                f"{book['won'] / book['closed']:.2%}" if book["closed"] else "暂无已平仓",
+                f"{book['won'] / book['closed']:.2%}"
+                if book["closed"]
+                else "暂无已平仓",
                 f"{book['nav'] - 1:+.2%}",
                 f"{book['drawdown']:.2%}",
                 f"{book['max_drawdown']:.2%}",
@@ -308,7 +339,10 @@ def append(fm, token, tok, title, columns, values):
         check(filled == list(range(len(filled))), "页签存在中间空行 " + title)
         data = [(r + [""] * width)[:width] for r in rows if any(r)]
         keys = [r[0] for r in data[1:]]
-        check(all(keys) and len(keys) == len(set(keys)), "页签含重复或缺少的档案键 " + title)
+        check(
+            all(keys) and len(keys) == len(set(keys)),
+            "页签含重复或缺少的档案键 " + title,
+        )
         return data
 
     before = read()
@@ -338,6 +372,7 @@ def publish(data):
 
     check(
         data.get("rule") == cfg.RULE_PROFILE
+        and data.get("date", "") >= cfg.FIRST_RUN
         and data.get("mode") == "model"
         and "sha256" in data
         and data.get("kind") in ("plan", "morning"),
@@ -345,7 +380,8 @@ def publish(data):
     )
     check(
         data.get("fingerprint") == cfg.FINGERPRINT
-        and data["sha256"] == archive.hash_record({k: v for k, v in data.items() if k != "sha256"}),
+        and data["sha256"]
+        == archive.hash_record({k: v for k, v in data.items() if k != "sha256"}),
         "拒绝推送摘要或参数版本不符的档案",
     )
     token = project_token("a21337")

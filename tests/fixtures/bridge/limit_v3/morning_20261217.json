@@ -1,0 +1,31 @@
+{
+  "kind": "morning",
+  "date": "20261217",
+  "algo": "A21337",
+  "rule": "a21337_limit_v3",
+  "fingerprint": "81cfd6ee071b992a",
+  "mode": "model",
+  "created_at": "2026-12-17T09:00:04+08:00",
+  "previous": "20261216",
+  "previous_sha256": "55f03e05ed1bec4f3cec0905820c08f6b9040355dfd1742973db971e9f74fc3f",
+  "code": "",
+  "account": {
+    "cash": 1.0,
+    "nav": 1.0,
+    "high": 1.0,
+    "drawdown": 0.0,
+    "max_drawdown": 0.0,
+    "closed": 0,
+    "won": 0,
+    "positions": []
+  },
+  "has_buy": false,
+  "has_sell": false,
+  "signal_day": "20261216",
+  "branch": "",
+  "approved": false,
+  "decisions": [],
+  "exits": [],
+  "decision": "无候选，空仓",
+  "sha256": "9b45d149cb469b6486ceab9b51471cd8a448c3a4cdb5367a04e65a479a9772d4"
+}

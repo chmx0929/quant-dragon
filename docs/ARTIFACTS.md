@@ -1,51 +1,33 @@
-# 研究产物与 artifacts/ 边界
+# 数据保留与空间清理
 
-更新：2026-12-17。本文说明 `artifacts/` 的用途、线上依赖、保留要求与本次清理结果。项目入口见 [AGENTS](../AGENTS.md)，生产边界见 [A21337_PRODUCTION](A21337_PRODUCTION.md)。
+2026-12-17 上海时间收盘后。当前策略为 `a21337_limit_v4`。线上入口只使用项目代码、配置、正式行情快照和账本。开发时使用[离线核验包](../tests/release/README.md)。
 
-## 一、artifacts/ 是什么
+## 已完成的清理
 
-`artifacts/` 存放研究、回测、验证与历史审计的中间产物和证据，例如：
+| 类别 | 结果 |
+|---|---|
+| 首批旧排名和评分数组 | 65.18 GB |
+| 旧 P01 开发网格、交叉表、参数搜索中间层 | 60.34 GB |
+| 旧评分、验证矩阵、独立看板缓存及角色试验 | 50.16 GB |
+| 剩余旧特征、模型与试验输出 | 4.12 GB |
+| 上述合计 | 15,400 个文件，179,805,055,081 字节 |
+| 仍按原路径读取的数据 | 两批共 694 个文件启用 NTFS 压缩，逐项重读校验 SHA-256，共节省 15,947,465,661 字节 |
+| 旧代码及报告 | 移出清单共 1,698 项。复查后按原摘要保留独立面板所需的 `scripts/export_quantbox_concepts.py`，其余 1,697 项从活动目录移出 |
 
-- `artifacts/a21337_validation_20261217/`：现行 `a21337_limit_v3` 的冻结研究、验证与发布证据（15.2 GB）；
-- `artifacts/a21337_peer_research_v2/`：全池同群联合寻优的行情/净值/拟单数据（10.5 GB）；
-- `artifacts/p01_business_replacement_20261215/`：旧 P01 研究与冻结输入（清理后约 147 GB）；
-- `artifacts/role_lab_20261213/`、`artifacts/subjective/`、`artifacts/backtests/`、`artifacts/discovery/`：旧 P01/角色/主观研究及历史看板资料；
-- `tmp/pdfs/`：验证脚本引用的公告 PDF 临时缓存（不在 artifacts 下，保留）。
+按十进制 GB 计量。压缩不改变文件逻辑长度。项目初始约 290.29 GB，清理后约 110.46 GB 逻辑长度，含约 60.49 GB 的 `data/`。清单中已移除文件的逻辑长度，加上保留文件的压缩节省，合计约 195.75 GB，不能再把文件夹前后差额重复相加。磁盘可用空间还会受项目之外的文件变化、文件系统分配和临时工作影响。
 
-## 二、删除是否影响线上系统
+## 保留什么
 
-**不影响每天 09:00/20:00 的 A21337 线上模型运行。**
+- [正式数据](DATA_MANIFEST.md)中的风险底表、人工复核、原始公告、原始行情、交接记录、逐日快照、持仓和成交原件。没有移动或删除 `data/` 的文件。
+- 原同群和主板历史输入、原始候选及日线审计来源。`artifacts/` 仍有历史数据，特别是早期公告原件。保留 `research/selection_lab/` 的行情与映射、`reports/` 已发布凭据、旧风险材料和独立面板所需模块。
+- v4 的小型[回放数据及核验代码](../tests/release/README.md)、版本测试和当前文档。装有本地交接原件和正式快照时，即便不带研究或归档目录也能核账。
 
-- 生产入口 `online/a21337/` 只读取 `data/a21337/`、`data/live/a21337/`、`config/a21337*/`、`scripts/feishu*` 等；
-- `scripts/check_project_isolation.py --offline` 明确隔离在线代码与 `research/`、`artifacts/`；
-- `doctor` / `audit` / `replay` 只依赖封存输入、快照和 `data/live` 档案，不读取 `artifacts/`。
+## 本机审计归档
 
-**但删除会影响离线验收、研究复现和历史审计，不能把 artifacts 当作普通缓存整目录删除：**
+`archive/retired_20261217.zip` 保存旧版程序、说明和原始核验文件，以及各文件摘要。包内共 2,172 条文件摘要，含本次移出的全部 1,608 个原 Git 记录文件。整体 SHA-256 为 `bb13d65b54831ef432588ae8de59b5647e8b8ecacd9e39cd45d37da9f604bb3e`。`python -B -S -m tests.release.legacy` 在独立临时目录核验原 v3 包，包含 101 个源文件、14 份正式研究记录、12 条账户路径与 12 张表。旧版程序不得恢复到现行入口。
 
-- `verify_records`、发布/风险/核实测试依赖 `research/a21337/validation/records/` 与 `artifacts/a21337_validation_20261217/`；
-- `research/a21337/` 的复核、同群验证依赖 `artifacts/a21337_peer_research_v2/` 与 `artifacts/p01_business_replacement_20261215/discovery/reviewed/` 下的冻结行情和证据；
-- `artifacts/role_lab_20261213/`、`artifacts/subjective/`、`artifacts/backtests/` 仍被旧 P01 看板、研究脚本和 `tests/test_subjective.py` 引用；
-- 当前 `AGENTS.md` 保留“不能批量删除或迁移 artifacts/ 或历史证据”的边界；任何清理都应逐项核验并保留证据。
+`archive/cleanup_v4_20261217.zip` 保存逐项清理清单、压缩前后大小、内容摘要和本次回放样本的取样器。整体 SHA-256 为 `9d8b76ad35c9d878971d90633bb6221938f52d933d3be969ee1baf7135389b36`。首批 224 个文件的压缩清单在此包内，节省 13,955,831,079 字节。
 
-## 三、2026-12-17 清理结果
+第二批静态文件的清单是 `archive/compression_20261217.jsonl`，SHA-256 为 `8d5d99bb31de70457911603b0b02de307ab862a9a68402aedb280e10f09cd1be`。额外 470 个文件节省 1,991,634,582 字节。两批记录按顺序列出原路径、逻辑长度、压缩前后文件大小和内容 SHA-256。归档和清单只存于本机。定期更新的历史缓存将来可能产生新内容，不能据此回滚到清理日。
 
-在用户明确要求清理旧研究中间产物、释放磁盘空间后，逐项确认无当前线上/验收/文档引用，删除以下旧 P01 临时、弃用和网格中间产物：
-
-| 删除路径 | 体积 | 性质 |
-|---|---:|---|
-| `artifacts/p01_business_replacement_20261215/tmp` | 7.82 GB | 旧 P01 报告/PDF 临时目录 |
-| `artifacts/p01_business_replacement_20261215/grids` | 81.68 GB | 旧 P01 参数网格中间结果 |
-| `artifacts/p01_business_replacement_20261215/superseded_profile_preview` | 17.28 GB | 被替代的旧预览 |
-| `artifacts/p01_business_replacement_20261215/superseded_unseparated_sports` | 2.42 GB | 被替代的旧未拆分板块结果 |
-| `data/live/a21337/group_backtest/full_features.parquet` | 0.36 GB | 已判定失效的旧同群实验特征缓存（仅保留对应 JSON 记录） |
-
-- 合计释放约 **109.6 GB**；E: 可用空间由约 **22.1 GiB** 增至 **124.2 GiB**。
-- 未删除：`artifacts/a21337_validation_20261217/`、`artifacts/a21337_peer_research_v2/`、`artifacts/p01_business_replacement_20261215/discovery/`、`role_lab/subjective/backtests/discovery`、`tmp/pdfs/`、`data/` 及全部封存记录。
-- 旧 P01 的参数网格/被替代预览/临时报告不再可用于复算；P01 最终归档、验收结果与 `discovery` 冻结输入仍保留。现行 A21337 v3 证据、测试和离线验收不受影响。
-
-## 四、后续清理原则
-
-1. 清理前先跑引用检索，确认当前 `online/`、`tests/`、`verify_records`、发布证据和文档均不依赖；
-2. 保留当前证据、冻结输入、历史封存记录与 `data/`；不重建/改写已封存摘要；
-3. 大目录清理前先列出绝对路径、体积与保留理由，清理后复核测试与可用空间；
-4. 不删除正式任务、封存计划、风险底表、飞书回写凭据或 `research/selection_lab/`。
+保留的包能核对原始报告和 v4 的回测。已删除的大型旧评分矩阵、试验缓存和完整旧网格不能从压缩包直接还原。重新开展其他全池研究需要另建输入并复核时点，不能覆盖既有证据。

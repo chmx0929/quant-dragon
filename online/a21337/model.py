@@ -284,9 +284,9 @@ def price_conflicts(panel, reference, low, high, lower, upper):
     return tuple(str(x) for x in panel.codes[bad])
 
 
-def decide(panel, blocked, account, *, conflicts=()):
+def decide(panel, blocked, account, *, conflicts=(), history=None):
     """返回可发布信号和逐级漏斗。风险在排名前剔除，持仓时不产生新买单。"""
-    from . import portfolio as pf
+    from . import portfolio as pf, sizing
 
     owned = pf.validate(account)
     check(len(owned) <= 1, "单仓账户出现多个持仓，需核对")
@@ -294,12 +294,28 @@ def decide(panel, blocked, account, *, conflicts=()):
     leg, gate = branch(panel.market)
     allowed = panel.valid & ~np.isin(panel.codes, list(blocked))
     idx, score, counts = rank(panel.features, allowed, leg)
-    amount = pf.budget(account, 1, 0, cfg.BUDGET_BP)
+    # v4 首跑日 20261217 是生效日前的一次性兼容运行，必须使用 v4 规则；
+    # 旧的 v3 replay 不传 history，仍按 v3 处理。
+    current = panel.day >= cfg.EFFECTIVE or (
+        panel.day == cfg.FIRST_RUN and history is not None
+    )
+    cap = leg.cap if current else cfg.cap(panel.day, leg)
+    bp, rolling = cfg.BUDGET_BP, None
+    # 风险排除在排名之前，动量检查在排名之后。只要第一名被否决，本日就不买。
+    first_ma5 = None
+    if idx >= 0 and np.isfinite(panel.features[idx, 12]):
+        first_ma5 = float(panel.features[idx, 12])
+    if current:
+        sizing.validate(history, panel.day, account)
+        bp, rolling = sizing.budget(history, leg.buy)
+    passed = not current or sizing.momentum_pass(leg.buy, first_ma5)
+    amount = pf.budget(account, 1, 0, bp)
     buy = bool(
         not conflicts
         and gate
         and position is None
         and idx >= 0
+        and passed
         and amount > 0
         and cfg.STATUS == "active"
     )
@@ -312,6 +328,8 @@ def decide(panel, blocked, account, *, conflicts=()):
         if not gate
         else "无合格股票"
         if idx < 0
+        else f"领涨首名相对前五日均价涨幅不足 {cfg.MOMENTUM_MIN:g}% 或缺值，不递补"
+        if not passed
         else "暂停新买，保留原有持仓规则"
         if cfg.STATUS != "active" or amount <= 0
         else "只保留同群首选，待次晨复核"
@@ -327,7 +345,7 @@ def decide(panel, blocked, account, *, conflicts=()):
         market=panel.market.copy(),
         orders=[],
         rule_text=(
-            f"{leg.name}，仅收盘空仓预留 {cfg.BUDGET_BP / 10000:.0%}。次晨按官方参考价减 0.01 元限价，"
+            f"{leg.name}，仅收盘空仓预留 {bp / 10000:.0%}。次晨按{cfg.price_text(cap)}限价，"
             f"买入日计第 1 日，持有满 {leg.hold} 日"
             + (f"或收盘回撤达 {leg.trail}%" if leg.trail else "")
             + "发出退出信号，次晨起挂当日跌停价，未成交延续。"
@@ -336,7 +354,7 @@ def decide(panel, blocked, account, *, conflicts=()):
         side=leg.buy,
         branch=leg.name,
         hold_days=leg.hold,
-        entry_cap_bp=leg.cap,
+        entry_cap_bp=cap,
         exit_rule=leg.sell,
         has_buy=buy,
         has_sell=bool(position and position["exit_reason"]),
@@ -346,6 +364,22 @@ def decide(panel, blocked, account, *, conflicts=()):
         reason=reason,
         funnel_counts=funnel,
     )
+    if current:
+        rows = history[str(leg.buy)]
+        count_text = (
+            f"满 {cfg.WINDOW} 笔，复合收益 {rolling:.2%}"
+            if rolling is not None
+            else f"已平 {len(rows)}/{cfg.WINDOW} 笔"
+        )
+        result.update(
+            history=history, budget_bp=bp, rolling_return=rolling, first_ma5=first_ma5
+        )
+        result["rule_text"] += f"本分支{count_text}。"
+        if leg.buy == cfg.LEADER.buy:
+            actual = f"{first_ma5:.4f}%" if first_ma5 is not None else "无有效数值"
+            result["rule_text"] += (
+                f"首名收盘相对前五日均价须达 {cfg.MOMENTUM_MIN:g}%，本日{actual}，不递补。"
+            )
     if conflicts:
         result["warning"] = (
             "主板行情超出标记的价格范围，暂停新买并核对复牌及无涨跌停日 "
@@ -358,7 +392,7 @@ def decide(panel, blocked, account, *, conflicts=()):
                 name=result["name"],
                 branch=leg.name,
                 budget=amount,
-                cap_bp=leg.cap,
+                cap_bp=cap,
                 exit=cfg.exit_terms(leg),
                 offer=list(cfg.OFFER),
             )

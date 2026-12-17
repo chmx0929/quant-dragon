@@ -378,8 +378,8 @@ def settle(day, last, morning, ticks):
     book = last.get("account")
     if book is None:
         check(
-            last["date"] == cfg.PREVIOUS_DAY
-            and last.get("sha256") == cfg.HANDOFF_SHA
+            last["date"] == cfg.ORIGIN
+            and last.get("sha256") == cfg.ORIGIN_SHA
             and not last.get("has_buy")
             and not last.get("has_sell")
             and not last.get("position"),

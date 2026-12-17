@@ -11,7 +11,7 @@
 
 ## 与主项目的边界
 
-- `/api/quantbox/screener` 的本地分支使用 `scripts/screen_v7.py` 转调 `scripts/pick_v7.py`，输出到临时路径。P01 正式收盘任务走 `scripts/quant_v7.py run`。`scripts/v7_review.py` 使用 `research/rebuild/topdown_v9.py` 做正式复盘。`full_net` 是历史配置。
+- `/api/quantbox/screener` 的本地分支经 `scripts/screen_v7.py` 转调 `pick_lab.py`，输出到临时目录。旧 P01 任务已归档。实验与 [A21337 正式策略](../../../docs/A21337_STRATEGY.md) 独立，面板无权改写正式计划和持仓。
 - `data/plugin/quantbox_schemes.json` 是面板快照，V7 版本由 `scripts/export_panel_v7.py` 导出。修改面板实验表单不会更新该快照。`bt*.json` 与 `sentiment_hist.json` 为插件历史实验文件，后者供实验回测情绪参数读取。
 - 两个路由固定实验报告路径，每次成功运行会覆盖各自上次结果。选股漏斗写临时文件并在请求结束时清理。CLI 允许直接指定 `--out`、`--funnel-out` 或 `--dump-cands`，参数指向哪里就写哪里，勿指向正式产物。
 - 脚本共享本地行情、行业、概念和部分配置。选股可能联网查交易日、补市值与分钟数据，更新 `data/alt/basic_daily_<日期>.pkl`、`data/minute/tail30_cache.pkl`。回测会在线请求上证指数日线。两个脚本从自身所在目录向上定位仓库根目录，需保留 `dsh-plugin-v2/lib/lab/` 目录层级。

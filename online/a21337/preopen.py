@@ -9,7 +9,7 @@ from time import sleep
 import pandas as pd
 
 from config import a21337 as cfg
-from engine.v7_limits import halted_at
+from .provider import halted_at
 from . import archive, portfolio as pf, provider as src, risk
 
 
@@ -21,7 +21,9 @@ def refreshed(pro, day, endpoint, fields):
     q = src.query(pro, endpoint, fields, trade_date=day, optional=True)
     if q.empty:
         raise AwaitingMarketData(f"{day} {endpoint} 尚未发布，禁止按空名单放行")
-    src.check(q.trade_date.eq(day).all() and q.ts_code.is_unique, f"{endpoint} 日期或代码异常")
+    src.check(
+        q.trade_date.eq(day).all() and q.ts_code.is_unique, f"{endpoint} 日期或代码异常"
+    )
     if endpoint == "stock_st":
         src.check(0 < len(q) < 900, "ST 清单可能被截断")
     else:
@@ -59,7 +61,9 @@ def order_check(order, day, master, st, limits, halt, blocked):
             lower = pf.fen(row.down_limit, "跌停价")
             upper = pf.fen(row.up_limit, "涨停价")
             bid = pf.limit_price(ref, lower, upper, order["cap_bp"])
-            quote = dict(reference_fen=ref, floor_fen=lower, ceiling_fen=upper, limit_fen=bid)
+            quote = dict(
+                reference_fen=ref, floor_fen=lower, ceiling_fen=upper, limit_fen=bid
+            )
         except (TypeError, ValueError, OverflowError):
             reasons.append("无法确认当日参考价、限价或涨跌停边界")
     else:
@@ -114,12 +118,15 @@ def exit_checks(positions, limits, halt):
 def review(pro, cal, last, cache, *, save=False):
     """同一信号下的候选分别核对，不用当日价格或风险结果替换名单。"""
     day = cal["day"]
-    src.check(last["date"] == cal["previous"] < day == last["next_day"], "前计划与晨核日期不连续")
+    src.check(
+        last["date"] == cal["previous"] < day == last["next_day"],
+        "前计划与晨核日期不连续",
+    )
     account = last.get("account")
     if account is None:
         src.check(
-            last["date"] == cfg.PREVIOUS_DAY
-            and last.get("sha256") == cfg.HANDOFF_SHA
+            last["date"] == cfg.ORIGIN
+            and last.get("sha256") == cfg.ORIGIN_SHA
             and not last.get("position"),
             "非交接日缺少已锁定的前序账户",
         )
@@ -129,7 +136,8 @@ def review(pro, cal, last, cache, *, save=False):
     positions = account["positions"]
     codes = [item["code"] for item in orders]
     src.check(
-        len(codes) == len(set(codes)) and not owned.intersection(codes), "拟买名单重复或与持仓冲突"
+        len(codes) == len(set(codes)) and not owned.intersection(codes),
+        "拟买名单重复或与持仓冲突",
     )
     src.check(
         all(o["budget"] > 0 for o in orders)
@@ -164,7 +172,9 @@ def review(pro, cal, last, cache, *, save=False):
         result["decision"] = "继续持有" if positions else "无候选，空仓"
         return result
     st = refreshed(pro, day, "stock_st", "ts_code,trade_date") if orders else None
-    limits = refreshed(pro, day, "stk_limit", "ts_code,trade_date,pre_close,up_limit,down_limit")
+    limits = refreshed(
+        pro, day, "stk_limit", "ts_code,trade_date,pre_close,up_limit,down_limit"
+    )
     halt = src.one_day(pro, day, "suspend_d", optional=True)
     exits = exit_checks(positions, limits, halt)
     decisions = []
@@ -191,7 +201,8 @@ def review(pro, cal, last, cache, *, save=False):
         feed = risk.load_risk(pro, cal, "morning", cache, codes)
         risks = risk.screen(feed)
         decisions = [
-            order_check(order, day, master, st, limits, halt, risks["blocked"]) for order in orders
+            order_check(order, day, master, st, limits, halt, risks["blocked"])
+            for order in orders
         ]
         result["feed_sha256"] = archive.hash_record(feed)
         source.update(master=selected(master), st=selected(st), feed=feed, risks=risks)
@@ -221,7 +232,8 @@ def wait_for_publication(invoke, *, clock=None, pause=sleep):
         except AwaitingMarketData as err:
             stamp = now()
             src.check(
-                stamp.tzinfo is not None and stamp.utcoffset() == src.SH.utcoffset(stamp),
+                stamp.tzinfo is not None
+                and stamp.utcoffset() == src.SH.utcoffset(stamp),
                 "缺少上海时区",
             )
             deadline = stamp.replace(hour=9, minute=21, second=45, microsecond=0)
@@ -272,7 +284,8 @@ def verify(cache, receipt):
         src.check(
             extra.get("code") == receipt["code"]
             and extra.get("day") == receipt["date"]
-            and archive.hash_record(risk.merge_issuer(feed, extra)) == archive.hash_record(feed),
+            and archive.hash_record(risk.merge_issuer(feed, extra))
+            == archive.hash_record(feed),
             "盘前逐股复核与候选或风险并集不一致",
         )
         verified = risk.screen(feed)
@@ -283,9 +296,13 @@ def verify(cache, receipt):
         legs = [leg for leg in cfg.BRANCHES.values() if leg.name == receipt["branch"]]
         src.check(len(legs) == 1, "晨核分支不存在")
         master, st = frame("master"), frame("st")
+        cap_bp = legs[0].cap if receipt.get("rule") == cfg.RULE_PROFILE else 0
         for item in receipt["decisions"]:
             order = dict(
-                code=item["code"], name=item["name"], budget=item["budget"], cap_bp=legs[0].cap
+                code=item["code"],
+                name=item["name"],
+                budget=item["budget"],
+                cap_bp=cap_bp,
             )
             expected = order_check(
                 order, source["day"], master, st, limits, halt, verified["blocked"]

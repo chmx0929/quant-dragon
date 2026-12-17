@@ -28,9 +28,13 @@ def matched(raw, report):
 def collect(pro, day, raw):
     """开盘证据缺失时只允许不利估值。原始报价和是否匹配同时封存以便复核。"""
     try:
-        data = src.query(pro, "stk_auction", "ts_code,trade_date,price,vol,amount", trade_date=day)
+        data = src.query(
+            pro, "stk_auction", "ts_code,trade_date,price,vol,amount", trade_date=day
+        )
         src.check(
-            3500 < len(data) < 8000 and data.trade_date.eq(day).all() and data.ts_code.is_unique,
+            3500 < len(data) < 8000
+            and data.trade_date.eq(day).all()
+            and data.ts_code.is_unique,
             "竞价源不完整或日期异常",
         )
         rows = data.set_index("ts_code")[["price", "vol", "amount"]].sort_index()
@@ -72,9 +76,9 @@ def verify(block, day, raw):
             "无竞价来源时不应有开盘成交改善",
         )
         return
-    data = pd.DataFrame(block["evidence"], columns=["code", "price", "vol", "amount"]).set_index(
-        "code"
-    )
+    data = pd.DataFrame(
+        block["evidence"], columns=["code", "price", "vol", "amount"]
+    ).set_index("code")
     src.check(
         data.index.is_unique
         and data.index.tolist() == selected

@@ -1,9 +1,0 @@
-{
-  "sha256": "f22801c9b536ac358791b3ac435ada9c934ed0734195d890c6e7e499a8f39964",
-  "through": "20261204",
-  "ruleset": "rotation-v3",
-  "description": "本机逐日建库及 P01 候选、买卖点与贡献复核。账户比较期为 20220104 至 20261204，周更预览和盘中材料单列。只作离线研究，未启用交易或推送。",
-  "files": 3233,
-  "source_files": 69,
-  "manifest": "artifacts/role_lab_20261213/verified/outputs.json"
-}

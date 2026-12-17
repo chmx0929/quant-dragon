@@ -5,7 +5,7 @@
 默认 insec 依次比较板块强度（高优先）、个股当日涨幅（低优先）、自板块低点日以来
 个股涨幅（高优先）。仅当前面各键相等时比较下一键。计算前已由各入口筛选合格候选。
 sector、gain、conc 供研究比较。排序结果不代表实际买入，计划另受持仓、风控和成交约束。
-旧版本方向与复核记录见 docs/CHANGELOG.md。
+历史复核资料和旧版说明的保留范围见 docs/ARTIFACTS.md。
 """
 from __future__ import annotations
 

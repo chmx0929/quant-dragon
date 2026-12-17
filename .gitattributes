@@ -15,7 +15,11 @@ engine/a21337_peer.py -text !eol
 *.json    text eol=lf
 *.jsonl   text eol=lf
 *.html    text eol=lf
-research/a21337/validation/records/*.csv text eol=lf
+tests/release/*.csv text eol=lf
+tests/release/reference/*.csv text eol=lf
+tests/release/sample/*.npz binary
+tests/fixtures/bridge/**/*.json -text !eol
+tests/fixtures/bridge/*.json -text !eol
 *.css     text eol=lf
 *.js      text eol=lf
 .gitignore    text eol=lf
