@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>A21337 ｜ 同群限价策略回放</title>
+<style>
+:root{
+ color-scheme:light dark;
+ --paper:#f4f6f7;--card:#fff;--ink:#162739;--muted:#4e6276;--line:#d9e2e8;--sub:#f1f6f9;
+ --a:#096562;--b:#99540b;--wash:#e4f4f2;--accent:#1d488b;--loss:#a83636;--callout:#fff3db;
+ --digits:"Segoe UI",Arial,sans-serif;
+}
+@media(prefers-color-scheme:dark){:root{
+ --paper:#10171f;--card:#17222e;--ink:#e9eef6;--muted:#b1c1d2;--line:#334454;--sub:#1d2c39;
+ --a:#68d4c3;--b:#f6b467;--wash:#193937;--accent:#9abdf7;--loss:#ff9d95;--callout:#392b1d
+}}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.65 var(--digits),"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1120px,100%);padding:30px 24px 46px;margin:auto}
+header,.row,.pair,.tools,.tabs,.legend{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+header,.row{justify-content:space-between}
+header{padding:0 0 14px;border-bottom:1px solid var(--line)}
+header strong{display:flex;gap:9px;align-items:center;font-size:13px;letter-spacing:.12em}
+header svg{width:23px;height:23px;color:var(--a)}
+small,.meta,footer{font-size:13px;color:var(--muted)}
+code{font-size:12px;overflow-wrap:anywhere}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(24px,3.1vw,34px);letter-spacing:.01em;line-height:1.28;font-weight:650}
+h2{font-size:19px;line-height:1.5}
+h3{font-size:14px;color:var(--muted);font-weight:500}
+.intro{padding:22px 0 16px;align-items:flex-end;gap:14px}
+.intro p{margin-top:7px}
+select,button,input{font:inherit;color:inherit;accent-color:var(--a)}
+select,button{border:1px solid var(--line);border-radius:7px;background:var(--card);font-size:14px;padding:7px 12px;min-height:40px;max-width:100%}
+select{padding-right:4px}
+label select{display:block;margin-top:3px}
+button:enabled,select,input[type=range]{cursor:pointer}
+button:hover:enabled,button:focus-visible{background:var(--sub);border-color:var(--a)}
+button:disabled{opacity:.45}
+button[aria-pressed=true],button[aria-pressed=true]:hover{background:var(--wash);border-color:var(--a);color:var(--a);font-weight:650}
+button[aria-pressed=true]:before{content:"✓ ";font-weight:700}
+.warn{padding:11px 16px;border-radius:9px;background:var(--callout);font-size:14px;margin:0 0 15px}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:16px;padding:21px 24px}
+.hero{display:grid;grid-template-columns:repeat(3,1fr);padding:0 0 21px;gap:18px}
+.hero>div+div{border-left:1px solid var(--line);padding-left:clamp(16px,3vw,44px)}
+.metric{font:600 clamp(27px,3.4vw,40px)/1.2 var(--digits);letter-spacing:-.025em;margin:6px 0;overflow-wrap:anywhere}
+.hero small{display:block}
+.good{color:var(--a)} .bad{color:var(--loss)} .stress{color:var(--b)}
+.head{padding:16px 0 8px;border-top:1px solid var(--line)}
+.legend{gap:18px;color:var(--muted);font-size:13px}
+.key:before{display:inline-block;content:"";width:21px;vertical-align:middle;border-top:3px solid var(--a);margin-right:6px}
+.key.alt:before{border-top:2px dashed var(--b)}
+#chart{display:block;width:100%;height:336px;touch-action:pan-y;cursor:crosshair}
+#chart text{font-size:12px;fill:var(--muted)}
+#chart .guide{stroke:var(--line);stroke-width:1}
+#chart .base{stroke:var(--muted);stroke-dasharray:2 4}
+#chart .main{stroke:var(--a);fill:none;stroke-width:2.3;stroke-linejoin:round}
+#chart .alt{stroke:var(--b);fill:none;stroke-width:1.9;stroke-dasharray:5 3}
+#chart .cursor{stroke:var(--muted);stroke-dasharray:2 3}
+#scrub{display:block;width:100%;margin:1px 0 10px}
+.readout{display:flex;gap:8px 22px;align-items:center;flex-wrap:wrap;background:var(--sub);padding:8px 12px;border-radius:7px;font-size:14px}
+.notes{font-size:13px;color:var(--muted);padding-top:12px}
+.tabs{gap:6px}
+.tools{gap:7px}
+.tools select{flex:1;min-width:0}
+.tools button{line-height:1.25}
+.table{overflow-x:auto;margin-top:14px}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}
+th,td{padding:8px 12px;text-align:right;border-bottom:1px solid var(--line);font-weight:400}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--muted)}
+td:first-child{font-weight:550}
+thead th{background:var(--sub)}
+tr:last-child td{border-bottom:0}
+tr.total td,tr.current td{background:var(--wash);font-weight:600}
+tr:hover td{background:var(--sub)}
+td button{font-size:13px;padding:3px 6px;min-height:32px;border:none;background:none;color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+.detail{margin-top:16px;padding-top:15px;border-top:1px solid var(--line)}
+.detail .tools{margin:12px 0}
+.timeline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:14px 0 4px}
+.timeline div{border-left:2px solid var(--line);padding-left:12px}
+.timeline div:first-child{border-color:var(--a)}
+.timeline b{display:block;font-size:16px;line-height:1.5;padding:2px 0}
+.timeline span{font-size:14px}
+.outcome{font-size:14px;margin-top:14px;background:var(--sub);padding:11px 13px;border-radius:7px}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:600}
+footer{padding:4px 4px 0}
+[hidden]{display:none!important}
+@media(max-width:750px){
+ main{padding:16px 12px 28px}.sheet{padding:16px}.hero{gap:12px}.hero>div+div{padding-left:12px}
+ .metric{font-size:26px}h2{font-size:18px}.timeline{grid-template-columns:1fr 1fr}
+ th,td{padding:7px 10px}.intro{padding-top:17px}.readout{font-size:13px;gap:4px 14px}
+ .tools select{flex-basis:100%}.tools button{flex:1}.legend{gap:14px}
+}
+@media(max-width:540px){
+ .hero{grid-template-columns:1fr;gap:10px;padding-bottom:15px}
+ .hero>div,.hero>div+div{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 9px;padding:0;border:none}
+ .hero small{grid-column:1/-1}.metric{margin:0;font-size:24px}
+ .sheet{padding:13px}.intro label,.intro select{width:100%}.warn{padding:10px 12px}
+ #chart{height:303px}.timeline{gap:12px}.timeline div{padding-left:7px}.timeline span{font-size:13px}
+ .readout>span{width:100%}.tabs button{padding:7px 9px;font-size:13px}
+}
+@media(pointer:coarse){button,select,input,td button{min-height:44px}select{font-size:16px}}
+@media print{body{background:none}main{width:100%;padding:0}.sheet{break-inside:avoid}input,.tools button{display:none}.table{overflow:visible}th,td{font-size:11px;padding:5px}}
+</style>
+</head>
+
+
+<body>
+<main>
+<header>
+ <strong><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 17 L8 11 L13 14 L22 5"/><path d="M2 22 L8 16 L13 19 L22 10"/></g></svg> QUANT-DRAGON</strong>
+ <span class="meta">A21337　/　模型验收　<code id="version"></code></span>
+</header>
+<div class="intro row">
+ <div><h1>同群限价策略回放</h1><p class="meta" id="scope"></p></div>
+ <label class="meta">从空仓开始复算<select id="pick"></select></label>
+</div>
+<p id="context" class="warn"></p>
+<noscript>本页需要在本地浏览器启用 JavaScript。完整结果也收录在同目录的 A21337_VALIDATION.md。</noscript>
+<section class="sheet" aria-label="账户回测">
+ <div class="hero" id="hero" aria-live="polite"></div>
+ <div class="row head">
+  <h2>收盘净值与回撤</h2>
+  <div class="legend"><span class="key">核验后估价</span><span class="key alt">只认直接竞价</span></div>
+ </div>
+ <svg id="chart" role="img" aria-label="两个成交口径的收盘净值和相对历史高点的回撤"></svg>
+ <input type="range" id="scrub" min="0" step="1" aria-label="按交易日查看净值和回撤">
+ <div class="readout" id="readout"></div>
+ <p class="notes" id="peaks"></p>
+ <p class="notes">2025-01-16 前，实线允许使用与日线及量额吻合的历史开盘代理。虚线仅接受直接竞价证据，其余按当日区间内对账户不利的价格计。两线重合时只画实线。交易日等距，净值 1 为初始本金。回撤从当时的历史高点向下度量。</p>
+</section>
+<section class="sheet">
+ <div class="row">
+  <h2>逐年表现与订单</h2>
+  <div class="tabs" aria-label="逐年表和订单口径" role="group">
+   <button id="matched" aria-pressed="true">核验后估价</button>
+   <button id="direct_only" aria-pressed="false">只认直接竞价</button>
+  </div>
+ </div>
+ <p class="notes" id="method"></p>
+ <div class="table"><table aria-label="分年度业绩"><thead><tr><th>年份</th><th>盈利 / 平仓</th><th>胜率</th><th>区间收益</th><th>最大回撤</th><th>收盘持仓天数</th></tr></thead><tbody id="years"></tbody></table></div>
+ <p class="notes">按卖出年份统计胜率，年度收益含跨年持仓盯市。年内回撤从上年末收盘重新计算，全段回撤连续计算。点年份查看该年平仓或未成交的订单。</p>
+ <div class="detail">
+  <div class="row"><h2 id="orderTitle">逐笔核账</h2><span class="meta" id="orderCount"></span></div>
+  <div class="tools">
+   <select id="trade" aria-label="按日期和证券代码选择订单"></select>
+   <button id="before">上一笔</button><button id="after">下一笔</button>
+   <button id="worst">最大亏损</button><button id="best">最大盈利</button>
+  </div>
+  <div id="item" aria-live="polite"></div>
+  <p class="notes">价为未复权元价。股数以限价为准，实际买价更低时差额留现金。个股持有收益按复权因子调整，账户收益含现金。出现未成交、撤销或估价分歧时，真实账户以券商回报为准。</p>
+ </div>
+</section>
+<section class="sheet">
+ <h2>执行条件如何影响结果</h2>
+ <p class="notes">除注明外，保留同一选股规则，逐日重算持仓和现金。卖出推迟或提前会改变后续可买的股票。各行独立从空仓开始。</p>
+ <div class="table"><table aria-label="成交假设"><thead><tr><th>核算条件</th><th>盈利 / 平仓</th><th>胜率</th><th>累计收益</th><th>最大回撤</th></tr></thead><tbody id="compare"></tbody></table></div>
+ <p class="notes" id="sensitivity"></p>
+ <details id="prev">
+  <summary>旧版 tuned2026 的原始年度结果</summary>
+  <p class="notes">2022 年 1 月起重新空仓。旧版按开盘结果跳过不合格买单，并按事后开盘价投入全部本金。这会高估可执行性。下表保留历史记录，仅供复核。</p>
+  <div class="table"><table aria-label="旧版历史"><thead><tr><th>年份</th><th>盈利 / 平仓</th><th>胜率</th><th>区间收益</th><th>最大回撤</th></tr></thead><tbody id="previous"></tbody></table></div>
+ </details>
+</section>
+<footer>历史模拟截至 2026-12-04，2011–2016 为独立压力区间。原排名用过后段历史选参，缺少完全独立的前瞻样本。未扣成本、容量与整手误差。回测不能保证收益，页面不连接交易系统。<br>规则及证据见同目录 A21337_STRATEGY.md 和 A21337_VALIDATION.md。</footer>
+</main>
+<script type="application/json" id="payload">__PAYLOAD__</script>
+<script>
+"use strict";
+const el = id => document.getElementById(id)
+const info = JSON.parse(el("payload").textContent)
+const periods = info.periods
+const rangeNames = {
+ "20110101":"2011–2016　早期压力", "20170101":"2017 起　长周期",
+ "20200101":"2020 起　市场指标较完整", "20220101":"2022 起　与旧版同期",
+ "20240101":"2024 起　近三年", "20250116":"2025-01-16 起　直接竞价"
+}
+const names = {
+ matched:"50% 预算 · 核验后估价", direct_only:"50% 预算 · 只认直接竞价",
+ one_tick:"可行范围内双边各差一分", later:"卖出延迟一个交易日", floor:"跌停开盘时延卖",
+ touch:"触价即成交的对照", no_improvement:"每笔均按区间不利价", quarter:"25% 预算",full:"100% 预算",
+ open_cancel:"旧开盘筛单 · 满额预留"
+}
+const percent = (v,sign=false) => v == null ? "—" : (sign && v>0?"+":"") + (100*v).toLocaleString("zh-CN",{minimumFractionDigits:2,maximumFractionDigits:2})+"%"
+const change = v => '<span class="'+(v>0?"good":v<0?"bad":"")+'">'+percent(v,true)+'</span>'
+const price = p => p>0?(p/100).toFixed(2):"—"
+const date = d => d ? String(d).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3"):"—"
+const money = n => n.toFixed(4)
+const tabular = (q,k=false) => '<td>'+q.w+' / '+q.n+'</td><td>'+(q.n?percent(q.rate):"—")+'</td><td>'+change(q.gain)+'</td><td>'+percent(q.dd)+'</td>'+(k?'<td>'+q.holding_days+'</td>':'')
+let period, block, variant="matched", data, trades, selected, cursor, xy
+const periodsEl=el("pick")
+for(const key of ["20200101","20220101","20240101","20250116","20170101","20110101"]){
+ if(periods[key]) periodsEl.add(new Option(rangeNames[key],key))
+}
+el("version").textContent=info.profile+" · "+info.fingerprint
+const pair=(x,txt)=>'<span class="'+x+'">'+txt+'</span>'
+function drawStats(){
+ const main=block.matched.total, alt=block.direct_only.total
+ const stat=(title,v,detail)=>'<div><h3>'+title+'</h3><div class="metric">'+v+'</div><small>'+detail+'</small></div>'
+ el("hero").innerHTML=stat("累计收益",change(main.gain),"只认直接竞价 "+pair("stress",percent(alt.gain,true)))+
+ stat("胜率",percent(main.rate),main.w+" 胜 / "+main.n+" 笔　压力 "+pair("stress",percent(alt.rate)))+
+ stat("最大收盘回撤",percent(main.dd),"只认直接竞价 "+pair("stress",percent(alt.dd)))
+ el("scope").textContent=date(main.begin)+" 至 "+date(main.end)+"　·　"+main.trading_days+" 个交易日　·　单仓预算上限 50%"
+ const note=period==="20110101"?"早期市场指标由日线重建，历史公告和分钟行情覆盖有限。这段压力样本出现亏损。":
+ period==="20250116"?"两种估价口径在这段历史重合。直接竞价证据较强，平仓仅 "+main.n+" 笔，不能据此排除过拟合。":
+ "开盘估价会显著影响复利结果。切换至 2025-01-16 起可独立查看直接竞价记录，早期压力区间可查看亏损年份。"
+ el("context").textContent=note
+ el("peaks").textContent="核验后估价的最大回撤从 "+date(main.peak)+" 到 "+date(main.trough)+"，"+(main.recovery?"于 "+date(main.recovery)+" 恢复前高。":"截至区间末仍未恢复。")
+}
+
+
+function drawChart(){
+ const chart=el("chart")
+ const w=Math.floor(chart.clientWidth), h=chart.clientHeight
+ if(w<180 || !block) return
+ const days=block.days, n=days.length, a=block.matched.nav, b=block.direct_only.nav
+ const drawdown=path=>{let peak=1;return path.map(point=>{peak=Math.max(point,peak);return point/peak-1})}
+ const ad=drawdown(a),bd=drawdown(b)
+ const x0=49,x1=w-13,y0=28,y1=Math.round(.55*h),y2=y1+45,y3=h-28
+ const unit=v=>{
+  const decade=Math.pow(10,Math.floor(Math.log10(v||1)))
+  return [1,1.5,2,2.5,3,4,5,6,8,10].find(t=>t*decade>=v)*decade
+ }
+ const lo=Math.min(1,...a,...b),hi=Math.max(1,...a,...b)
+ const step=unit((hi-lo)/4.2),lower=Math.floor(lo/step)*step,upper=Math.ceil(hi/step)*step
+ const margin=unit(Math.max(.05,-Math.min(...ad,...bd))/2)
+ const x=i=>x0+(x1-x0)*i/(n-1)
+ const y=v=>y1-(y1-y0)*(v-lower)/(upper-lower||1)
+ const yd=v=>y2-(y3-y2)*v/(2*margin)
+ const fmt=n=>Number(n.toFixed(2))
+ const label=(x,y,s,anchor="start")=>'<text x="'+fmt(x)+'" y="'+fmt(y)+'" text-anchor="'+anchor+'">'+s+'</text>'
+ const line=(xa,ya,xb,yb,cls="guide")=>'<line x1="'+fmt(xa)+'" y1="'+fmt(ya)+'" x2="'+fmt(xb)+'" y2="'+fmt(yb)+'" class="'+cls+'"/>'
+ const path=(series,dy)=>series.map((v,i)=>(i?"L":"M")+fmt(x(i))+" "+fmt(dy(v))).join("")
+ let html=label(0,14,"净值 · 倍")+label(0,y2-14,"回撤")
+ for(let i=0;i<=Math.round((upper-lower)/step);i++){
+  const v=lower+i*step
+  html+=line(x0,y(v),x1,y(v))+label(x0-9,y(v)+4,fmt(v),"end")
+ }
+ if(lower<=1 && 1<=upper) html+=line(x0,y(1),x1,y(1),"base")
+ for(let i=0;i<=2;i++){
+  const v=-i*margin
+  html+=line(x0,yd(v),x1,yd(v))+label(x0-9,yd(v)+4,fmt(v*100)+"%","end")
+ }
+ const steps=Math.max(1,Math.min(9,Math.floor((x1-x0)/94)))
+ for(let i=0;i<=steps;i++){
+  const j=Math.round(i*(n-1)/steps)
+  html+=label(x(j),h-5,date(days[j]).slice(0,7),i===0?"start":i===steps?"end":"middle")
+ }
+ html+='<path d="'+path(ad,yd)+' L'+x1+' '+y2+' L'+x0+' '+y2+'Z" fill="var(--a)" fill-opacity=".11"/>'
+ for(const [series,scale,cls] of [[a,y,"main"],[ad,yd,"main"],[b,y,"alt"],[bd,yd,"alt"]]){
+  if(cls==="alt"&&period==="20250116")continue
+  html+='<path d="'+path(series,scale)+'" class="'+cls+'"/>'
+ }
+ chart.setAttribute("viewBox","0 0 "+w+" "+h)
+ chart.innerHTML=html+'<g id="cursor"></g>'
+ xy={x,x0,x1,y,yd,y0,y3,a,b,ad,bd,line}
+ locate(cursor)
+}
+function locate(index){
+ cursor=Math.max(0,Math.min(block.days.length-1,index))
+ el("scrub").value=cursor
+ if(!xy)return
+ const {x,y,yd,y0,y3,a,b,ad,bd,line}=xy
+ let svg=line(x(cursor),y0,x(cursor),y3,"cursor")
+ for(const [series,map,col] of [[b,y,"b"],[bd,yd,"b"],[a,y,"a"],[ad,yd,"a"]]){
+  if(col==="b" && period==="20250116")continue
+  svg+='<circle cx="'+x(cursor)+'" cy="'+map(series[cursor])+'" r="3.5" fill="var(--'+col+')" stroke="var(--card)" stroke-width="1.2"/>'
+ }
+ el("cursor").innerHTML=svg
+ const item=(title,col,v,d)=>pair(col,title+" "+money(v[cursor])+" 倍 · "+percent(d[cursor]))
+ el("readout").innerHTML="<b>"+date(block.days[cursor])+"</b>"+item("核验","good",a,ad)+item("直接","stress",b,bd)
+ el("scrub").setAttribute("aria-valuetext",el("readout").innerText)
+}
+function point(e){
+ if(!xy)return
+ const offset=e.clientX-el("chart").getBoundingClientRect().left
+ locate(Math.round((offset-xy.x0)/(xy.x1-xy.x0)*(block.days.length-1)))
+}
+el("chart").addEventListener("pointermove",e=>{if(e.pointerType==="mouse"||e.buttons)point(e)})
+el("chart").addEventListener("click",point)
+el("scrub").addEventListener("input",e=>locate(+e.target.value))
+
+function renderOrder(i,move=true){
+ selected=i
+ const o=trades[i]
+ el("trade").value=String(i)
+ el("before").disabled=i===0
+ el("after").disabled=i===trades.length-1
+ if(!o){el("item").textContent="本段没有订单。";return}
+ const evidence=(matched,day)=>matched?(day>=20250116?"直接竞价":"历史代理吻合"):"区间不利价"
+ const step=(header,value,detail)=>'<div><h3>'+header+'</h3><b>'+value+'</b><span>'+detail+'</span></div>'
+ const win=o.portfolio_gain
+ const comment=o.buy?"首日个股 "+change(o.first_day_stock)+"　首日账户 "+change(o.first_day_portfolio)+"　持有期个股 "+change(o.adjusted_return)+"　整笔账户 "+change(win):
+   (o.eligible_morning?"最低价未严格低于限价，模型不计买入。":"晨核未通过，不挂新单。")
+ const kind=o.branch===2903?"高相关领涨":"平台突破"
+ const receipt=o.buy?("买入 "+price(o.buy)+" 元 · "+evidence(o.entry_evidence,o.entry)):"未买入"
+ el("orderCount").textContent=(i+1)+" / "+trades.length+"　"+o.code+"　"+kind
+ let timeline=step("信号 · "+date(o.signal),o.code,kind+"　预算 50%")
+ timeline+=step("次晨 · "+date(o.entry),o.eligible_morning?"限价 "+price(o.limit)+" 元":"取消新增",
+   "参考 "+price(o.morning_ref)+"　开盘 "+price(o.opening)+"　最低 "+price(o.low))
+ timeline+=step(receipt,o.buy?"占用 "+percent(o.used_fraction):"保留现金",
+   o.buy?date(o.trigger)+" 收盘"+(o.reason===2?"回撤触发":"到期触发")+"，计 "+o.holding_days+" 个交易日":"不替换股票")
+ if(o.sell)timeline+=step("卖出 · "+date(o.sell),price(o.sold)+" 元","限价 "+price(o.ask)+"　开盘 "+price(o.exit_open)+"<br>"+evidence(o.exit_evidence,o.sell)+(o.extra_days?" · 延卖 "+o.extra_days+" 天":""))
+ el("item").innerHTML='<div class="timeline">'+timeline+'</div><div class="outcome">'+comment+(o.corporate_action?"　持仓期间复权因子变化":"")+'</div>'
+ if(move)locate(block.days.indexOf(String(o.sell||o.entry)))
+}
+el("before").onclick=()=>renderOrder(Math.max(0,selected-1))
+el("after").onclick=()=>renderOrder(Math.min(trades.length-1,selected+1))
+el("trade").onchange=e=>renderOrder(+e.target.value)
+function extreme(sign){
+ const values=trades.map(o=>o.sell?o.portfolio_gain*sign:-Infinity)
+ return values.indexOf(Math.max(...values))
+}
+el("worst").onclick=()=>renderOrder(extreme(-1))
+el("best").onclick=()=>renderOrder(extreme(1))
+
+
+function renderTables(){
+ const old=block.archive
+ el("prev").hidden=!old
+ el("prev").open=false
+ const previous=old?Object.entries(old.annual).map(([year,q])=>'<tr><td>'+year+'</td>'+tabular(q)+'</tr>').join("")+
+ '<tr class="total"><td>全段</td>'+tabular(old.total)+'</tr>':""
+ el("previous").innerHTML=previous
+ const scenarios=block.alternatives
+ const comparison=Object.entries(names).map(([k,v])=>'<tr class="'+(k===variant?"current":"")+'"><td>'+v+'</td>'+tabular(scenarios[k])+'</tr>').join("")
+ el("compare").innerHTML=comparison+(old?'<tr><td>旧版原始记录 · 理想化</td>'+tabular(old.total)+'</tr>':"")
+ el("sensitivity").textContent="当前逐笔口径剔除账户贡献最高的 5 笔后，剩余交易累计收益 "+percent(data.removed["5"],true)+"。只删除已发生交易的贡献，不重新寻找替代交易。"+
+ (old?"旧版原始记录按旧风险名单和原成交口径计算。":"可选择 2022 年起查看旧版同期记录。")
+ const yearOf=o=>String(o.sell||o.entry).slice(0,4)
+ el("years").innerHTML=Object.entries(data.annual).map(([year,q])=>{
+  const idx=trades.findIndex(o=>yearOf(o)===year)
+  const text=idx>=0?'<button data-row="'+idx+'" aria-label="查看 '+year+' 年首笔记录">'+year+'</button>':year
+  return '<tr><td>'+text+'</td>'+tabular(q,true)+'</tr>'
+ }).join("")+'<tr class="total"><td>全段</td>'+tabular(data.total,true)+'</tr>'
+ el("years").querySelectorAll("button").forEach(btn=>btn.onclick=()=>{renderOrder(+btn.dataset.row);el("trade").focus()})
+}
+function selectLedger(mode,retain=false){
+ const original=retain && trades[selected]?trades[selected].signal:null
+ variant=mode
+ data=block[variant]
+ el("matched").setAttribute("aria-pressed",String(variant==="matched"))
+ el("direct_only").setAttribute("aria-pressed",String(variant==="direct_only"))
+ trades=data.trades.map(row=>Object.fromEntries(info.fields.map((key,j)=>[key,row[j]])))
+ const list=el("trade")
+ list.replaceChildren()
+ for(const [i,o] of trades.entries()){
+  const result=o.sell?percent(o.portfolio_gain,true):o.eligible_morning?"未成交":"晨核取消"
+  list.add(new Option(date(o.entry)+"　"+o.code+"　"+result,i))
+ }
+ const m=data.minutes
+ el("method").textContent=trades.length+" 次拟买，"+data.total.n+" 笔平仓。分钟行情校验通过 "+m.verified+" / "+m.symbol_days+" 个证券交易日。分钟路径回撤 "+percent(data.observed)+"，按不利先后顺序估算 "+percent(data.conservative)+"。"
+ renderTables()
+ renderOrder(Math.max(0,trades.findIndex(o=>o.signal===original)),false)
+}
+function choose(){
+ period=periodsEl.value
+ block=periods[period]
+ el("scrub").max=block.days.length-1
+ cursor=block.days.length-1
+ drawStats()
+ selectLedger(variant)
+ drawChart()
+}
+periodsEl.onchange=choose
+el("matched").onclick=()=>selectLedger("matched",true)
+el("direct_only").onclick=()=>selectLedger("direct_only",true)
+choose()
+new ResizeObserver(drawChart).observe(el("chart"))
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-"""P01 单仓线上编排。check 为隔离验收，正式 run / push 从 quant_v7 进入。"""
+"""归档的 P01 单仓编排，保留用于历史复核。check 为隔离验收，正式 run / push 从 quant_v7 进入。"""
 
 from __future__ import annotations
 

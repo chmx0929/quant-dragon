@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """同群分类 2022–2026 回测结论回归。"""
+
 import json
 from pathlib import Path
 

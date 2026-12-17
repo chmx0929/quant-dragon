@@ -1,10 +1,10 @@
 # `scripts/` 引用索引（自动生成，请勿手改）
 
-> 由 `scripts/gen_scripts_index.py` **机械生成**（生成日 2026-12-16）。
+> 由 `scripts/gen_scripts_index.py` **机械生成**（生成日 2026-12-17）。
 > 手改会在下次生成时被覆盖；要改分类规则请改生成器。
 > 校验一致性：`E:/anaconda3/python.exe scripts/gen_scripts_index.py --check`
 
-项目分为[线上系统](../online/README.md)与[策略研究](../research/README.md)。P01 的兼容命令指向 `online/p01/` 的同一份实现。读项目先看 [AGENTS.md](../AGENTS.md) 和[预期任务](../docs/STATUS.md)。本表只记录脚本的引用线索，A 档也可能只命中过去的自动化记录。不能用分档判断外部任务是否在运行。
+当前选股入口为 [A21337](../docs/A21337_STRATEGY.md)。项目分为[线上系统](../online/README.md)与[策略研究](../research/README.md)。P01 已归档。分档只记录静态引用，不能证明外部任务已启用。
 
 ## 分类规则（基于证据，可解释）
 
@@ -20,6 +20,8 @@
 ★ **引用判定走 AST 代码标记，剔除注释与文档字符串**。用「整文件文本搜索」会把
 「注释里随口一提」当成依赖（实测 `selftest.py` 因此被误判成被 `datahub/` 引用）。
 
+`__init__.py` 作为包标记固定保留。代码来源只列直接写明 scripts 包初始化文件的路径或模块名，其他包的同名文件和类构造器不计入。
+
 `FORCE_TIER` 有人工说明时优先采用该分档。其余按表中顺序匹配。
 
 | 档 | 名称 | 判据 | 含义 |
@@ -28,9 +30,9 @@
 | **B** | 工具或文档引用 | `code` ∨ `doc` ∨ 自检覆盖 | 检查历史复现用途 |
 | **C** | 疑似孤儿 | 以上全无 | 进一步检查外部调用 |
 
-`DAILY_PIPELINE` 从 `config/v7.py::SCHEDULE` 汇总任务命令，另补充角色引擎的日更与维护步骤。[目标提示词](../docs/P01_ROLES_HARNESS.md)供外部平台配置。实际提示词在应用侧核对，本地执行记录不能证明任务当前处于启用状态。
+当前入口见 [A21337 操作说明](../docs/A21337_HARNESS.md)。旧 P01 的调度清单只保留历史证据。
 
-**统计**：共 **332** 个脚本 —— A 任务或核心引用 **38** / B 工具或文档引用 **158** / C 疑似孤儿 **136**。
+**统计**：共 **326** 个脚本 —— A 任务或核心引用 **39** / B 工具或文档引用 **154** / C 疑似孤儿 **133**。
 
 ## 已知局限（必须如实写）
 
@@ -38,65 +40,63 @@
 - `writes` 仅按源码正则提取，动态生成的路径可能漏记。核对副作用时查看实际函数。
 - Python 代码引用排除了注释和文档字符串，Markdown 文本匹配只代表提及。`doc` 只扫描 `DOC_FILES`，不含历史变更流水。
 - `--check` 忽略生成日，核对脚本、引用及说明的其余内容。修改生成源后运行 `python scripts/gen_scripts_index.py`。
-- `DAILY_PIPELINE` 中角色引擎的补充步骤由**人为维护**，预期调度入口从配置读取。
+- `DAILY_PIPELINE` 只标注当前 A21337 命令入口，不读取或改写外部任务。
 - 分类结果依赖目录结构约定（`LIVE_DIRS` / `DOC_FILES` / `AUTOMATION_DIR`），约定变了要同步改生成器。
 
 ---
 
-## A 档 · 任务或核心引用（38 个）
+## A 档 · 任务或核心引用（39 个）
 
 配置、执行记录或核心代码有引用，实际启停以平台为准
 
 | 脚本 | 一句话用途 | 引用来源 | 落盘 | 自检 |
 |:--|:--|:--|:--|:--|
-| `__init__.py` | 命令兼容与项目工具。业务代码分别由 online 和 research 维护。 | <b>强制</b>：包标记：`import scripts.<x>` 依赖它，**不可删**<br><sub>research/concept_roles/rotation/p01_tape.py、research/dashboard/catalog.py</sub> | — |  |
-| `a21337.py` | A21337 线上入口（迁移阶段二：研究延伸管线桥接，仅 2026-12-16 首日）。 | <b>强制</b>：预期调度或配套步骤：A21337 桥接首日（外部 20:00 一次性任务；非 config/v7.SCHEDULE）<br><sub>scripts/a21337_classification.py、scripts/a21337_full_history_features.py</sub> | data/live/a21337/ |  |
+| `__init__.py` | 命令兼容与项目工具。业务代码分别由 online 和 research 维护。 | <b>强制</b>：包标记：`import scripts.<x>` 依赖它，**不可删**<br><sub>scripts/build_expert_advice_r7_report.py</sub> | — |  |
+| `a21337.py` | A21337 同群限价入口。run 收盘建档，push 盘前核验，sync 补表，replay 只读。 | <b>强制</b>：预期调度或配套步骤：A21337 同群限价版。run 收盘计划，push 晨核，doctor、audit 和 replay 只读，sync 核对后补表<br><sub>online/__main__.py、online/a21337/anchors.py、online/a21337/archive.py</sub> | — |  |
 | `backfill_limit_list.py` | 涨停池历史备份（Tushare limit_list_d 全量 → data/limit/limit_list.pkl）。 | auto<br><sub>e438ecfa</sub> | — |  |
 | `backtest_ab_tx.py` | 可交易性约束回测：把「理论收益」压成「实盘可执行收益」。 | live、code<br><sub>datahub/auto_source.py、datahub/intraday_entry.py、engine/right_side.py</sub> | data/backtest | ✓ |
 | `backtest_plan_portfolio.py` | 旧版挂单池组合回测。下文的线上口径指历史模型，P01 回放见 research.rebuild.p01_timing。 | live、code<br><sub>engine/pick.py、quant/flow/moneyflow.py、quant/news/llm_theme.py</sub> | data/backtest | ✓ |
 | `build_playbook.py` | 交易计划书生成器 —— 把「研究结论」变成「照着下单的清单」。 | live、code<br><sub>engine/pick.py</sub> | data/backtest、data/limit_up、data/member_snapshots、data/news | ✓ |
 | `build_qfq_cache.py` | 把原始日线缓存转成**前复权**（qfq）：最新交易日价格保持真实（因子=1）。 | live、code<br><sub>online/p01/quant_v7.py</sub> | — |  |
-| `check_pit_archive.py` | 检查某交易日PIT归档是否齐全，供以后验证。 | <b>强制</b>：预期调度或配套步骤：核对收盘时点的成分归档<br><sub>online/p01/roles_maintenance.py</sub> | data/member_snapshots/v7/、data/v7_membership/fine/、data/v7_membership/proxies/ |  |
-| `exit_v7.py` | [线上实现](../online/p01/exit_v7.py) · 旧仓退出判定和两代共用的卖单续挂、归档工具。 | auto、live、code、doc<br><sub>78d8066b、f04bbcbd、online/p01/check_sell_v7.py</sub> | data/v7_membership/fine/、data/v7_membership/proxies/ | ✓ |
-| `export_panel_v7.py` | v7 版插件面板数据导出（替代旧引擎的 export_quantbox_*）。 | <b>强制</b>：预期调度或配套步骤：本地 QuantBox 面板<br><sub>online/p01/roles_maintenance.py</sub> | — |  |
-| `export_quantbox_rank.py` | Build a local EOD rank snapshot for the QuantBox 行情 tab. | <b>强制</b>：预期调度或配套步骤：刷新本地 QuantBox 行情排名<br><sub>online/p01/roles_maintenance.py</sub> | — |  |
-| `feishu_merged.py` | 飞书独立页签读写。按完整区域单次提交，避免清空成功而内容写入失败。 | live、code<br><sub>online/p01/roles_sheet.py</sub> | — |  |
+| `check_pit_archive.py` | 检查某交易日PIT归档是否齐全，供以后验证。 | live、code、doc<br><sub>online/p01/roles_maintenance.py</sub> | data/member_snapshots/v7/、data/v7_membership/fine/、data/v7_membership/proxies/ |  |
+| `exit_v7.py` | [P01 归档实现](../online/p01/exit_v7.py) · 旧仓退出判定和两代共用的卖单续挂、归档工具。 | auto、live、code、doc<br><sub>78d8066b、f04bbcbd、online/p01/check_sell_v7.py</sub> | data/v7_membership/fine/、data/v7_membership/proxies/ | ✓ |
+| `export_panel_v7.py` | v7 版插件面板数据导出（替代旧引擎的 export_quantbox_*）。 | live、code、doc<br><sub>online/p01/roles_maintenance.py</sub> | — |  |
+| `export_quantbox_rank.py` | Build a local EOD rank snapshot for the QuantBox 行情 tab. | live、code、doc<br><sub>online/p01/roles_maintenance.py</sub> | — |  |
+| `feishu_merged.py` | 飞书独立页签读写。按完整区域单次提交，避免清空成功而内容写入失败。 | live、code<br><sub>online/a21337/report.py、online/p01/roles_sheet.py</sub> | — |  |
+| `feishu_projects.py` | 专用写入方显式指定项目。共享运行日志按环境变量、任务名、脚本名路由。 | live、code、doc<br><sub>online/a21337/cli.py、online/a21337/report.py</sub> | — |  |
 | `feishu_strategy_library_sync.py` | 飞书「策略实验清单」历史页签（P01 已归档，仅历史回放；新 A21337 工作簿无此页签）：列出已测试的买卖点/参数/风控策略。 | live、code<br><sub>online/p01/roles_sheet.py</sub> | — |  |
 | `feishu_v7_record.py` | 生成 P01 角色策略说明。写入统一由 online.p01.roles_sheet 管理。 | live、code<br><sub>online/p01/roles_sheet.py</sub> | — | ✓ |
 | `fetch_alt_basic.py` | 拉取 daily_basic 逐日全市场：{date: {code: {total_mv, circ_mv, turnover, vol_ratio, pe, pb}}}。 | live、code<br><sub>online/p01/pick_v7.py</sub> | — |  |
-| `fetch_industry_etf.py` | 刷新冻结的行业 ETF 映射及其基金前复权日线。 | <b>强制</b>：预期调度或配套步骤：逐日行业代理行情更新<br><sub>online/p01/quant_v7.py、online/p01/roles_refresh.py</sub> | — |  |
+| `fetch_industry_etf.py` | 刷新冻结的行业 ETF 映射及其基金前复权日线。 | live、code<br><sub>online/p01/quant_v7.py、online/p01/roles_refresh.py</sub> | — |  |
 | `fetch_limits.py` | 拉取涨停板数据（limit_list_d）逐日：{date: {code: {limit_times, fd_amount, first_time, last_time, open_times, up_stat}}}。 | live、code<br><sub>online/p01/roles_refresh.py</sub> | — | ✓ |
-| `fetch_sse_daily.py` | 上证指数日线本地快照（`data/index/sse_daily.pkl`）的抓取与增量更新。 | <b>强制</b>：预期调度或配套步骤：补齐上证指数逐日日线<br><sub>online/p01/quant_v7.py、online/p01/roles_refresh.py</sub> | — | ✓ |
+| `fetch_sse_daily.py` | 上证指数日线本地快照（`data/index/sse_daily.pkl`）的抓取与增量更新。 | live、code<br><sub>online/p01/quant_v7.py、online/p01/roles_refresh.py</sub> | — | ✓ |
 | `fetch_tail30.py` | 单点抓取信号日尾盘 30 分钟涨跌（供 pick_v7 实时补齐缓存）。 | live、code<br><sub>online/p01/pick_v7.py、online/p01/roles_market.py</sub> | — |  |
 | `fetch_ths_concepts.py` | 拉取同花顺概念指数日线（用于概念层板块判断）。 | live、code<br><sub>online/p01/quant_v7.py</sub> | — |  |
 | `gen_scripts_index.py` | 从现行任务配置、源码引用、文档和自动化记录生成 scripts/README.md。 | auto、code、doc<br><sub>f04bbcbd</sub> | — | ✓ |
 | `huimaqiang_scan.py` | [研究实现](../research/huimaqiang/huimaqiang_scan.py) · H01 尾盘回马枪纸面信号，独立于 P01。 | auto、code、doc<br><sub>e438ecfa</sub> | data/minute/by_stock/ |  |
 | `low_absorb.py` | 板块「初期低吸」候选人 —— 买还没涨停的，而不是追已经涨停的。 | live、code<br><sub>engine/theme_pick.py</sub> | data/levels | ✓ |
 | `merge_news.py` | 消息面归一化 / 去重 / 追加落盘工具。 | live、code<br><sub>quant/news/pipeline.py</sub> | — |  |
-| `pick_v7.py` | [线上实现](../online/p01/pick_v7.py) · 切换前的 p01_net 选股器，保留历史和独立影子组。 | live、code、doc<br><sub>config/v7.py、online/p01/pick_v7.py、online/p01/quant_v7.py</sub> | data/alt/ | ✓ |
+| `pick_v7.py` | [P01 归档实现](../online/p01/pick_v7.py) · 切换前的 p01_net 选股器，保留历史和独立影子组。 | live、code、doc<br><sub>config/v7.py、online/p01/pick_v7.py、online/p01/quant_v7.py</sub> | data/alt/ | ✓ |
 | `pit_theme_tags.py` | 回补历史「每日活跃题材 → 成分股」PIT 面板（kpl_list.theme，按月切分）。 | live、code<br><sub>quant/theme_pit.py</sub> | — | ✓ |
-| `quant_v7.py` | [线上实现](../online/p01/quant_v7.py) · P01 运行入口。正式命令为 run --harness 和 push --harness，不向券商委托。 | <b>强制</b>：预期调度或配套步骤：工作日 09:00 P01 角色单仓晨间核对，上个交易日必须有正式计划，切换日只报提示 工作日 20:00 P01 角色建库、选股、对账、卖点、风控、归档与飞书<br><sub>78d8066b、f04bbcbd、config/v7.py</sub> | — | ✓ |
+| `quant_v7.py` | [P01 归档实现](../online/p01/quant_v7.py) · P01 历史审计。保留导入接口，命令行禁止生成、补跑或重发旧计划。 | auto、live、code、doc<br><sub>78d8066b、f04bbcbd、config/v7.py</sub> | — | ✓ |
 | `rebuild_tail30_cache.py` | 用本地分钟 parquet 重建 tail30 缓存（不再依赖 Tushare 抓取）。 | live、code<br><sub>online/p01/pick_v7.py、online/p01/roles_market.py</sub> | — |  |
-| `refresh_aux_daily.py` | 20:00 主任务内的辅助/研究数据增量刷新（不单独建每日任务）。 | <b>强制</b>：预期调度或配套步骤：辅助与研究数据增量刷新<br><sub>online/p01/roles_maintenance.py</sub> | — |  |
-| `refresh_market_daily.py` | 增量刷新全市场日线缓存（marketx），只补最近缺失的交易日。 | <b>强制</b>：预期调度或配套步骤：收盘原价及前复权缓存更新<br><sub>e438ecfa、online/p01/roles_refresh.py</sub> | — | ✓ |
-| `refresh_minutes_daily.py` | 20:00 主任务内的分钟增量刷新。以目标交易日有日线的股票为分母，缺任意一只即尝试补齐。 | <b>强制</b>：预期调度或配套步骤：分钟覆盖核验与增量补充<br><sub>online/p01/roles_maintenance.py</sub> | — |  |
+| `refresh_aux_daily.py` | 20:00 主任务内的辅助/研究数据增量刷新（不单独建每日任务）。 | live、code<br><sub>online/p01/roles_maintenance.py</sub> | — |  |
+| `refresh_market_daily.py` | 增量刷新全市场日线缓存（marketx），只补最近缺失的交易日。 | auto、live、code<br><sub>e438ecfa、online/p01/roles_refresh.py</sub> | — | ✓ |
+| `refresh_minutes_daily.py` | 20:00 主任务内的分钟增量刷新。以目标交易日有日线的股票为分母，缺任意一只即尝试补齐。 | live、code<br><sub>online/p01/roles_maintenance.py</sub> | — |  |
 | `selftest.py` | 回归自检 —— 全项目单元级 + 行为级断言，不联网。 | auto、live、code、doc<br><sub>f04bbcbd、datahub/freeze.py</sub> | data/backtest、data/levels、data/live、data/news/backfill/ | ✓ |
 | `sentiment_daily.py` | 每日市场情绪温度分。行情、涨停池和炸板池都齐全才发布。 | live、code、doc<br><sub>online/p01/roles_refresh.py</sub> | data/backtest/cache/ |  |
 | `sentiment_intraday.py` | 盘中实时情绪温度分（用腾讯快照算，供 30 分钟扫描 / 盘中卖点使用）。 | live、code<br><sub>online/p01/check_sell_v7.py</sub> | — |  |
-| `v7_fill.py` | [线上实现](../online/p01/v7_fill.py) · P01 实盘成交流水登记。只记录已确认成交，不向券商下单。 | live、code、doc<br><sub>online/p01/quant_v7.py、online/p01/v7_reconcile.py</sub> | — |  |
-| `v7_reconcile.py` | [线上实现](../online/p01/v7_reconcile.py) · P01 从成交流水推导持仓，核对持仓文件并写出报告。 | live、code、doc<br><sub>online/p01/quant_v7.py、online/p01/roles_account.py、online/p01/roles_run.py</sub> | — | ✓ |
-| `v7_shadow_account.py` | [线上实现](../online/p01/v7_shadow_account.py) · 收盘后更新两组隔离的前向模拟账户。委托只读取当时已经冻结的收盘信号。 | auto、live、code<br><sub>f04bbcbd、online/p01/v7_shadow_daily.py</sub> | — |  |
-| `v7_shadow_daily.py` | [线上实现](../online/p01/v7_shadow_daily.py) · P01 收盘信号归档与两组隔离的影子账户更新。此命令会写本地影子记录。 | auto、live、code<br><sub>f04bbcbd、online/p01/quant_v7.py</sub> | — |  |
+| `v7_fill.py` | [P01 归档实现](../online/p01/v7_fill.py) · P01 实盘成交流水登记。只记录已确认成交，不向券商下单。 | live、code、doc<br><sub>online/p01/quant_v7.py、online/p01/v7_reconcile.py</sub> | — |  |
+| `v7_reconcile.py` | [P01 归档实现](../online/p01/v7_reconcile.py) · P01 从成交流水推导持仓，核对持仓文件并写出报告。 | live、code、doc<br><sub>online/p01/quant_v7.py、online/p01/roles_account.py、online/p01/roles_run.py</sub> | — | ✓ |
+| `v7_shadow_account.py` | [P01 归档实现](../online/p01/v7_shadow_account.py) · 收盘后更新两组隔离的前向模拟账户。委托只读取当时已经冻结的收盘信号。 | auto、live、code<br><sub>f04bbcbd、online/p01/v7_shadow_daily.py</sub> | — |  |
+| `v7_shadow_daily.py` | [P01 归档实现](../online/p01/v7_shadow_daily.py) · P01 收盘信号归档与两组隔离的影子账户更新。此命令会写本地影子记录。 | auto、live、code<br><sub>f04bbcbd、online/p01/quant_v7.py</sub> | — |  |
 
-## B 档 · 工具或文档引用（158 个）
+## B 档 · 工具或文档引用（154 个）
 
 由其他脚本、专题说明或测试引用，部分脚本用于重现历史结果
 
 | 脚本 | 一句话用途 | 引用来源 | 落盘 | 自检 |
 |:--|:--|:--|:--|:--|
-| `a21337_classification.py` | A21337 分类层原型：先按资金同群（价格波段）分组，再用业务概念/业务ETF/期货命名。 | code<br><sub>tests/test_a21337_classification.py</sub> | data/live/a21337/ |  |
-| `a21337_funnel_counts.py` | A21337 个股层分项计数（落盘）：选股漏斗每层剩余/剔除股票数、个位数候选代码与分支判断。 | code、doc<br><sub>scripts/a21337.py</sub> | data/live/a21337/ |  |
-| `a21337_group_selection.py` | A21337 同群分类选股实验：as-of 同群组 + 组等权趋势/组内同伴，沿用 A21337 原规则。 | code<br><sub>tests/test_a21337_group_selection.py</sub> | data/live/a21337/ |  |
 | `ab_ths_index.py` | 同花顺题材指数匹配的 A/B 验证器（2026-10-13 新增）。 | <b>强制</b>：同花顺题材指数匹配的 A/B 验证器（2026-10-13 修 P0「用海外指数判 A 股板块」时新增）。**需联网**、手动运行，不进每日流水线；但改 `quant/ths_concept/` 或 `quant/limit_up/ths_index.py` 后必须跑一次（等价于 `scripts/backtest_*.py` 那一档工具）<br><sub>scripts/audit_label_sources.py、scripts/gen_scripts_index.py</sub> | — |  |
 | `alpha158.py` | Alpha158 规格因子库（156 个量价因子 + 6 个资金/筹码因子 = 162）。 | code<br><sub>scripts/deep_alpha158.py</sub> | — |  |
 | `alpha_rank.py` | 次日 top1 选股 v2：Alpha101 风格特征集（~45 个）+ LightGBM **LambdaRank**。 | code<br><sub>scripts/portfolio_h.py</sub> | — |  |
@@ -154,8 +154,8 @@
 | `build_theme_source_report.py` | 题材来源 A/B 报告 —— reports/theme-source-<date>.html。 | <b>强制</b>：题材来源 A/B 报告构建器（读 `data/backtest/theme_source_ab.json`，数字现算、不手抄）。与 `build_audit_round3_report.py` 同档：**手动运行**，不进每日流水线<br><sub>scripts/gen_scripts_index.py</sub> | — |  |
 | `check_data.py` | 日线缓存体检与清洗 + ★ 上游内容合理性闸门。 | code<br><sub>scripts/build_audit_report.py、scripts/build_expert_advice_r5_report.py</sub> | data/member_snapshots、data/stages | ✓ |
 | `check_freshness.py` | 选股数据新鲜度检查（带重试）。供 20:00 主选股在出错时兜底。 | code<br><sub>scripts/build_expert_advice_r5_report.py、scripts/build_expert_advice_r6_report.py</sub> | — |  |
-| `check_project_isolation.py` | 核对 P01 归档/历史线上兼容层与策略研究的隔离、旧飞书工作簿、参数和调度。--offline 不访问飞书。A21337 迁移隔离检查尚未并入本脚本，见 docs/A21337_PRODUCTION.md。 | code、doc<br><sub>tests/test_project_layout.py</sub> | data/live/、reports/pick_v7/ |  |
-| `check_sell_v7.py` | [线上实现](../online/p01/check_sell_v7.py) · 旧 p01_net 盘中卖点预览，角色版生效后停用 CLI。旧版读取 data/live/v7_positions.json 并写 reports/sell_v7.json。 | code、doc<br><sub>scripts/__init__.py、scripts/intraday_sell_1445.py</sub> | — | ✓ |
+| `check_project_isolation.py` | 核对 A21337 入口、工作簿、策略数据及 P01 历史隔离。--offline 不访问飞书。 | code、doc<br><sub>tests/test_project_layout.py</sub> | data/live/、reports/pick_v7/ |  |
+| `check_sell_v7.py` | [P01 归档实现](../online/p01/check_sell_v7.py) · 旧 p01_net 盘中卖点预览，角色版生效后停用 CLI。旧版读取 data/live/v7_positions.json 并写 reports/sell_v7.json。 | code、doc<br><sub>scripts/__init__.py、scripts/intraday_sell_1445.py</sub> | — | ✓ |
 | `compare_v7_sectors.py` | Build a dated sector research snapshot and run matched v7 classification comparisons. | code<br><sub>research/rebuild/v7_sector_panel.py、scripts/v7_etf_adjustment.py</sub> | data/backtest/cache/v7_sector_snapshots/、reports/v7_sector_comparison/、reports/v7_sector_comparison/latest/ |  |
 | `concept_watch.py` | 细粒度概念监控（仅展示，不参与选股）。 | code<br><sub>scripts/sector_hourly.py</sub> | — |  |
 | `current_strategy_health.py` | 当前策略健康读数：Ridge base13 Top1 / 3 日 / 3 仓，对比上证与宽基。 | code<br><sub>scripts/export_quantbox_health.py、tests/test_current_health.py</sub> | — |  |
@@ -181,7 +181,6 @@
 | `feishu_hmq_sync.py` | 将 H01 的 live 报告追加到飞书「回马枪信号」。不下单。 | code、doc<br><sub>scripts/check_project_isolation.py、tests/test_huimaqiang.py</sub> | — |  |
 | `feishu_nav_sync.py` | 切换前归档工具。原 CLI 已停写。以下为旧版实现说明。 | code<br><sub>scripts/feishu_position_sync.py、scripts/selftest.py</sub> | — | ✓ |
 | `feishu_position_sync.py` | 切换前归档工具。原 CLI 已停写。以下为旧版实现说明。 | code<br><sub>scripts/sector_hourly.py、scripts/selftest.py</sub> | — | ✓ |
-| `feishu_projects.py` | 专用写入方显式指定项目。共享运行日志按环境变量、任务名、脚本名路由。 | code、doc<br><sub>research/blogger/blogger_common.py、scripts/a21337.py</sub> | — |  |
 | `feishu_runlog_sync.py` | 把定时任务运行结果写入飞书「运行日志」页签（最新在上，仅保留最近 7 天）。 | code<br><sub>scripts/sector_hourly.py</sub> | — |  |
 | `feishu_sector_tracker_sync.py` | 默认刷新博主项目的板块追踪页。--dry-run 仅本地核对。 | code、doc<br><sub>scripts/check_project_isolation.py、tests/test_blogger_audit.py</sub> | — |  |
 | `feishu_theme_core_sync.py` | 发布盘中主题核心票库：飞书表 + 本地CSV/meta 双写并校验。 | code、doc<br><sub>scripts/check_project_isolation.py、tests/test_rotation_library.py</sub> | — |  |
@@ -201,7 +200,7 @@
 | `fetch_ts_factors.py` | 拉取 Tushare 因子库的月度截面（factor_value），供模型对比与组合回测。 | code<br><sub>tests/test_fetch_audit.py、tests/test_fetch_partial_guard.py</sub> | — |  |
 | `funnel_v7.py` | P01 漏斗展示工具，读取 pick_v7 记录的剔除明细。 | code<br><sub>scripts/feishu_funnel_sync.py、tests/test_p01_repush.py</sub> | — |  |
 | `gen_strategy_library_doc.py` | 从 docs/STRATEGY_LIBRARY.json 生成 docs/STRATEGY_LIBRARY.md。 | doc<br><sub>—</sub> | — |  |
-| `gen_strategy_tables.py` | 生成 A21337「各层买卖点」表格（README / A21337_STRATEGY 共用），并校验参数一致。 | code、doc<br><sub>scripts/selftest.py</sub> | — | ✓ |
+| `gen_strategy_tables.py` | 生成 A21337「各层买卖点」表格（README / A21337_STRATEGY 共用），并校验参数一致。 | code、doc<br><sub>scripts/selftest.py、tests/test_documentation_alignment.py</sub> | — | ✓ |
 | `harvest_ths_labels.py` | 拉取同花顺全量标签成分（1579 个有区分度的指数），供回测 universe 使用。 | code<br><sub>scripts/backtest_portfolio.py</sub> | — |  |
 | `hot_picks.py` | 补充观察池：从「未进题材池的强势概念」里筛出**符合低吸条件**的票。 | code<br><sub>scripts/daily_panorama.py</sub> | — |  |
 | `hot_themes.py` | 概念指数强度扫描 —— 补上「题材池漏掉普涨型赛道」的盲区。 | code<br><sub>scripts/daily_panorama.py、scripts/hot_picks.py</sub> | — |  |
@@ -253,15 +252,12 @@
 | `weibo_intraday_scan.py` | [研究实现](../research/blogger/weibo_intraday_scan.py) · 每次运行只扫描一次微博，外部调度控制频率。默认取截至最近整十分钟的 10 分钟窗口。 | code、doc<br><sub>scripts/__init__.py、scripts/check_project_isolation.py</sub> | — |  |
 | `zone_parity.py` | 买区参数化**等价性**校验（2026-10-01）。 | code<br><sub>scripts/build_buy_zone_report.py、scripts/selftest.py</sub> | data/backtest | ✓ |
 
-## C 档 · 疑似孤儿（136 个）
+## C 档 · 疑似孤儿（133 个）
 
 扫描范围内未发现引用，仍须核对外部调用和复现用途
 
 | 脚本 | 一句话用途 | 引用来源 | 落盘 | 自检 |
 |:--|:--|:--|:--|:--|
-| `a21337_full_history_features.py` | 构建 2022–2026 全股票池（而非仅 323 概念池）的历史 as-of 特征，用于同群分类回测。 | —<br><sub>—</sub> | data/live/a21337/group_backtest/ |  |
-| `a21337_group_history_account.py` | 同群分类版 A21337 2022–2026 账户回测（复用 anchor_accounts/bank/dr 账户口径）。 | —<br><sub>—</sub> | data/live/a21337/group_backtest/ |  |
-| `a21337_group_history_select.py` | 2022–2026 同群分类 A21337 选股（full universe, as-of wave groups）研究脚本。 | —<br><sub>—</sub> | data/live/a21337/group_backtest/ |  |
 | `abort_gap_test.py` | G1：abort-open-gap 参数化验收 + 邻域 A/B。 | —<br><sub>—</sub> | — |  |
 | `adjust_duration_study.py` | 调整时长 vs 后续上涨幅度：全市场事件研究（2022-2026，qfq 本地缓存）。 | —<br><sub>—</sub> | — |  |
 | `analyze_capacity.py` | 容量-成本曲线：这套策略在多大资金下还能成立？ | —<br><sub>—</sub> | — |  |
@@ -309,7 +305,7 @@
 | `fetch_cash_alt3.py` | 抓取空仓资金候选：黄金 / 银行 / 白酒 / 消费 ETF 日线。 | —<br><sub>—</sub> | — |  |
 | `fetch_concept_etf.py` | 概念 → 对应 ETF 映射（同名/近名，取规模最大=近40日成交额最大）。 | —<br><sub>—</sub> | — |  |
 | `fetch_events.py` | 拉取财报事件：业绩预告(forecast) / 业绩快报(express)。 | —<br><sub>—</sub> | — |  |
-| `fetch_risk_data.py` | 拉取完整风险数据：限售解禁（float_date/ann_date/ratio）与证监会公告事件，供 P01 归档复核与 A21337 风险排除层。 | —<br><sub>—</sub> | data/alt/ |  |
+| `fetch_risk_data.py` | 拉取完整风险数据：限售解禁（float_date/ann_date/ratio）与证监会公告事件，用于 P01 归档复核。A21337 同群限价版直接通过 online.a21337.risk 校验风险。 | —<br><sub>—</sub> | data/alt/ |  |
 | `fetch_sw_l1.py` | 拉取申万一级行业：成员（index_member_all）+ 日线（sw_daily），供板块层使用。 | —<br><sub>—</sub> | — |  |
 | `fetch_theme_data.py` | 拉取精选主题的 ETF 日线 + 成分股（概念成员），供主题层回测使用。 | —<br><sub>—</sub> | — |  |
 | `fetch_theme_etf.py` | 旧主题研究的 ETF 候选清单。该清单不参与线上 P01 的行业映射。 | —<br><sub>—</sub> | — |  |

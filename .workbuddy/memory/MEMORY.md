@@ -1,4 +1,6 @@
-# Quant-Dragon 工作记忆 · 2026-12-13
+# Quant-Dragon 工作记忆 · 2026-12-13（历史）
+
+> **2026-12-17 状态更新**：现行已切换为 A21337 `a21337_limit_v3`（指纹 `81cfd6ee071b992a`），P01 仅归档；本页以下 P01 内容为 2026-12-13 历史记忆，现行以 [AGENTS](../../AGENTS.md)、[STATUS](../../docs/STATUS.md) 为准。
 
 先读 [AGENTS.md](../../AGENTS.md)、[状态](../../docs/STATUS.md)、[DeepSeek Harness 交接](../../docs/P01_ROLES_RELEASE.md)。本次仅完成本地实现。原平台 9 项与飞书工作簿尚待用户另行发起切换，不得仅看配置认定线上变更成功。
 

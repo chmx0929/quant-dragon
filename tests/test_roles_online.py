@@ -504,9 +504,8 @@ def test_bad_account_is_never_flat(tmp_path):
     "hour,minute,mode,expected",
     [(9, 0, "push", 0), (20, 0, "run", 0), (19, 59, "run", 3), (9, 25, "push", 3)],
 )
-def test_cli_on_switch_day(hour, minute, mode, expected, monkeypatch, tmp_path, capsys):
+def test_archived_executor_on_switch_day(hour, minute, mode, expected, monkeypatch, tmp_path, capsys):
     from online.p01 import roles_maintenance as maintenance
-    import sys
 
     class Clock(datetime):
         @classmethod
@@ -543,8 +542,8 @@ def test_cli_on_switch_day(hour, minute, mode, expected, monkeypatch, tmp_path, 
     monkeypatch.setattr(
         live, "evening", lambda *a: (fake_payload(tmp_path)[0], "正式收盘测试")
     )
-    monkeypatch.setattr(sys, "argv", ["quant_v7.py", mode, "--harness"])
-    assert q.main() == expected
+    # 保留归档执行器的隔离回归，正式 CLI 已禁止触发旧角色。
+    assert live.run(Obj(cmd=mode, harness=True, date=None)) == expected
     captured = capsys.readouterr()
     output = captured.out.strip()
     assert "内部写表进度" not in output

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""P01 基础档案和调度。线上收盘档案由 online_snapshot 选择。
+"""P01 基础档案与冻结调度。当前选股由 config.a21337 管理。
 
-p01_net 供旧仓、旧日、冻结复核和原影子组。价格联动的生产覆盖见 config.roles_online。
+p01_net 供旧仓、旧日、冻结复核和原影子组。归档前的价格联动规则见 config.roles_online。
 基础档案快照保持可复现，不能用 as_command() 或 RULE_PROFILE 单独判定线上角色规则。
 """
 from __future__ import annotations
@@ -445,12 +445,12 @@ SCHEDULE_TELEMETRY_NOTE = (
     "若任务在外部 harness 运行且产出不回写本目录，留痕停更属正常，须到 harness 侧核对。"
 )
 def online_snapshot(as_of=None):
-    """按信号日期选择档案，未指定日期时返回本机目标。另查平台确认实际部署。"""
+    """P01 历史审计专用。缺省返回 P01 归档版本，当前线上设置见 config.a21337。"""
     from config import roles_online
     return roles_online.params_snapshot() if as_of is None or roles_online.active(as_of) else params_snapshot()
 
 
-# 仅列预期调度。Harness 转发程序返回的单份文本，程序负责写 P01 表。
+# P01 冻结任务清单，留给历史审计和回归测试。禁止用作现行任务指令。
 SCHEDULE: tuple[dict, ...] = (
     {"time": "工作日 09:00", "task": "P01 角色单仓晨间核对，上个交易日必须有正式计划，切换日只报提示",
      "cmd": "scripts/quant_v7.py push --harness",

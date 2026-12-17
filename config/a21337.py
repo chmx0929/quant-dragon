@@ -1,49 +1,101 @@
-"""A21337 生产配置（2026-12-16 迁移阶段一）。
+"""A21337 限价版。单仓上限为模型净值的一半，次晨按当日参考价换算委托。"""
 
-本文件只固化规则参数，不代表生产引擎已实现；当前 live 入口见 scripts/a21337.py（研究延伸管线桥接，仅 20261216）。
-规则来源：research/p01/business_grid/RESULTS.md、artifacts/p01_business_replacement_20261215/analysis_a21337/README.md。
-"""
+from dataclasses import dataclass, asdict
+import hashlib
+import json
 
-RULE_PROFILE = "a21337_v1"
-STATUS = "production_pending"
-
-SENTIMENT_MIN = 50
-LIMIT_UP_MIN = 80
-BREADTH_SPLIT = 0.50
-
-REBOUND_LOOKBACKS = (8, 9, 10, 11)
-REBOUND_MIN_DROPS = 3
-REBOUND_DROP_PCT = 6.25
-REBOUND_CLOSE_POS_MIN = 0.55
-REBOUND_AMOUNT_MIN = 0.7
-REBOUND_MV_MAX = 800.0
-REBOUND_PRICE_MIN = 2.0
-REBOUND_CONCEPT_5D_MIN = 3.0
-REBOUND_CONCEPT_MA = 20
-REBOUND_HOLD_DAYS = 4
-REBOUND_EXIT_CONCEPT_MA = 10
-REBOUND_EXIT_CONCEPT_3D = -1.0
-REBOUND_ENTRY_CAP = 5.0
-
-VOLUME_GAIN_MIN = 5.6
-VOLUME_GAIN_MAX = 9.8
-VOLUME_AMOUNT_RATIO = 1.75
-VOLUME_CLOSE_MA = 10
-VOLUME_PRECLOSE_DEV = 4.0
-VOLUME_AMOUNT_MIN = 1.0
-VOLUME_PRICE_MIN = 3.0
-VOLUME_PEER_AVG_UP = True
-VOLUME_PEER_UP_RATIO = 0.50
-VOLUME_HOLD_DAYS = 10
-VOLUME_TAKE_PROFIT = 5.0
-VOLUME_STOP_LOSS = -8.0
-VOLUME_ENTRY_CAP = 0.0  # 启动侧：严格低于参考价，平开不买；不是 +3%
-
-BOARDS = ("主板",)
-LISTED_MIN_DAYS = 60
-EXCLUDE_ST = True
-EXCLUDE_RISK = True
-UNLOCK_DAYS = 30
-SINGLE_POSITION = True
-
+RULE_PROFILE = "a21337_limit_v3"
+ALGO = "A21337"
+STATUS = "active"
+EFFECTIVE = "20261217"
+PREVIOUS_DAY = "20261216"
+VERSION = "limit_v3"
 CONCEPTS = 323
+LISTED_MIN_DAYS = 60
+UNLOCK_DAYS = 30
+# 40 日窗口前预留 55 个交易日，长停牌时仍要从最后真实成交价计算复牌收益。
+HISTORY_DAYS = 96
+# 均线乖离以百分点计。贴线误差不能随预热长度改变 50% 分支。
+MA_ZERO_TOL = 1e-10
+BREADTH_SPLIT = 0.50
+SENTIMENT_MIN = 70
+LIMIT_UP_MIN = 80
+AMOUNT_RATIO = 1.10
+ADVANCE_MIN = 0.50
+SINGLE_POSITION = True
+# 只在收盘已空仓时生成订单。未成交余额、竞价价格改善留在现金，不递补。
+BUDGET_BP = 5000
+OFFER = (0, 0, 0, 0)
+MORNING_STOP = "092300"
+CAPITAL_SHA = "4dc2e6207754a7cb8d46a9a403e433789188fb7b7fa8e2ddc0c1b1e1f9629984"
+
+
+def exit_terms(leg):
+    """购买计划一经确定，持有天数和收盘回撤条件随仓位保留。"""
+    return [leg.hold, leg.trail, 0, 0]
+
+
+SEEDS = {
+    "prior": "5a6b9bd20db4cf34eb3747b2e4a57aaed87b58940b5d62155697c848545dbcf7",
+    "risk": "c7aede5c0e8dd3f2849fde4b376542b5a862f854631081d8def8c51fc79e0653",
+    "labels": "8831f67d5a0555cdf8ab40ce1f8d1d8666d80ede0fce44acf379d17ec3ef03be",
+}
+# 仅对 20261216 已发布的 v1 空仓计划开放一次按日期读取的交接。
+HANDOFF_SHA = "55f03e05ed1bec4f3cec0905820c08f6b9040355dfd1742973db971e9f74fc3f"
+
+# 次日收盘需要的历史行情索引，在交接当晚之后留存。旧计划的决策依据仍只认原件。
+HANDOFF_INPUT_SHA = "185c76b9c9542c223ef61683b517e4e9f5b581011ed086b5709b10e933954637"
+
+
+@dataclass(frozen=True)
+class Branch:
+    name: str
+    buy: int
+    market: int
+    cap: int
+    sell: int
+    hold: int
+    trail: int
+    min_gain: float
+    min_location: float
+    min_amount: float
+    max_prev: float
+
+
+LEADER = Branch("高相关领涨", 2903, 33, 0, 136, 6, 0, 3.0, 0.65, 0.7, 12.0)
+BREAKOUT = Branch("平台突破", 1277, 11, 0, 226, 4, 3, 3.5, 0.65, 2.0, 10.0)
+BRANCHES = {leg.buy: leg for leg in (LEADER, BREAKOUT)}
+PARAMETERS = dict(
+    version=RULE_PROFILE,
+    capital=[BUDGET_BP, CAPITAL_SHA],
+    clock=["preopen", MORNING_STOP, "session"],
+    account="flat-only-reserve-at-bid",
+    entry="strictly-below-reference-through-only",
+    settlement="verified-auction-or-worst-in-range",
+    sell=["floor-strict-through-tplus1", *OFFER],
+    effective=EFFECTIVE,
+    split=BREADTH_SPLIT,
+    market=[SENTIMENT_MIN, LIMIT_UP_MIN, AMOUNT_RATIO, ADVANCE_MIN, MA_ZERO_TOL],
+    branches=[asdict(v) for v in BRANCHES.values()],
+    graph=dict(
+        history=HISTORY_DAYS,
+        window=40,
+        paired=32,
+        recent=20,
+        paired_recent=16,
+        neighbors=12,
+        minimum=0.30,
+        triangle=0.35,
+    ),
+    risk=[
+        LISTED_MIN_DAYS,
+        UNLOCK_DAYS,
+        SEEDS["risk"],
+        SEEDS["prior"],
+        "verified-notices-v3",
+        "issuer-union",
+        "two-pass-float-pages",
+    ],
+    quote_policy="historical-anchor-official-bands-only",
+)
+FINGERPRINT = hashlib.sha256(json.dumps(PARAMETERS, sort_keys=True).encode()).hexdigest()[:16]

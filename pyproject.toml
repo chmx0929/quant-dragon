@@ -25,7 +25,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "quant-dragon"
 version = "0.1.0"
-description = "Quant-Dragon A 股主板非 ST，线上系统 P01 与策略研究"
+description = "Quant-Dragon A 股主板非 ST，A21337 同群限价系统与策略研究"
 # Python 版本下限 = 3.12，不是「随便写的保守值」：
 # `engine/pick.py` 的 f-string 表达式里用了转义引号（`f'{"<span class=\"x\">"}'`），
 # 该语法自 3.12 才合法；线上解释器为 3.13.9。写成 >=3.10 会让 CI/新机器
@@ -41,11 +41,16 @@ dependencies = [
     "tushare==1.4.29",
     "filelock==3.20.0",
     "pyarrow==21.0.0",
+    "numba==0.62.1",
 ]
 
 [project.optional-dependencies]
+a21337-research = [
+    "threadpoolctl==3.5.0", "scipy==1.16.3", "lightgbm==4.6.0",
+    "torch==2.7.0", "pypdfium2==5.13.0",
+]
 p01-business-grid = [
-    "numba==0.62.1", "threadpoolctl==3.5.0", "lightgbm==4.6.0",
+    "threadpoolctl==3.5.0", "lightgbm==4.6.0",
     "scipy==1.16.3", "pypdf==7.4.0",
 ]
 
@@ -54,7 +59,8 @@ p01-business-grid = [
 #   artifacts/ 是取证区（含 3 个以 subprocess 执行、按文件名调用的脚本），
 #   它不是包，也不该被 import。
 include = [
-    "online", "online.p01", "research", "research.p01", "research.concept_roles",
+    "online", "online.a21337", "online.p01", "research", "research.a21337",
+    "research.a21337.validation", "research.a21337.tuned2026", "research.p01", "research.concept_roles",
     "research.p01.business_grid", "research.p01.business_grid.discovery",
     "research.p01.roles", "research.concept_roles.rotation",
     "research.concept_roles.intraday", "research.dashboard", "research.subjective", "research.subjective.corelab",
@@ -64,6 +70,8 @@ include = [
 ]
 
 [tool.setuptools.package-data]
+"research.a21337.validation" = ["*.md", "*.html", "*.json", "records/*.json", "records/*.csv"]
+"config" = ["a21337_data/*.json", "feishu_projects.json"]
 "research.dashboard" = ["*.html", "*.js", "*.css"]
 "research.p01.business_grid" = ["*.cu", "*.html", "*.css", "*.js", "*.md"]
 "research.p01.business_grid.discovery" = ["*.cu", "*.cuh", "*.html", "*.css", "*.js", "*.md", "*.csv"]

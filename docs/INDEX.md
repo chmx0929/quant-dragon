@@ -1,6 +1,6 @@
 # 文档地图
 
-新会话先读 [AGENTS.md](../AGENTS.md) 和 [STATUS.md](STATUS.md)。**2026-12-16：P01 已归档；A21337 桥接首日任务已执行（12/16 20:00 无候选/空仓，12/17 09:00 核对空仓计划）；独立生产引擎未完成。** 先读 [A21337_PRODUCTION](A21337_PRODUCTION.md)、[A21337_STRATEGY](A21337_STRATEGY.md)、[A21337_HARNESS](A21337_HARNESS.md)。P01 历史见 [归档](../archive/p01_peer_12_4_19_20261216/README.md)。
+先读 [AGENTS.md](../AGENTS.md) 和 [状态](STATUS.md)。2026-12-17 收盘起，A21337 使用同群限价单仓。P01 及旧版 A21337 保留原始记录，见 [P01 归档](../archive/p01_peer_12_4_19_20261216/README.md)和 [v1 历史规则](A21337_V1_ARCHIVE.md)。
 
 `reports/` 和部分数据仅在本机保留。文中引用的实验产物可能无法从干净检出直接读取。按日期命名的报告保留当时的口径，“当前”和“实盘”均指原日期。更新说明以明确标注的复核日期为准。
 
@@ -8,16 +8,18 @@
 
 | 位置 | 阅读范围 |
 |---|---|
-| [A21337 生产化](A21337_PRODUCTION.md) | 当前迁移目标：桥接首日、独立引擎、数据链路与验收清单 |
-| [A21337 策略](A21337_STRATEGY.md) · [任务](A21337_HARNESS.md) · [飞书表](A21337_FEISHU.md) | 323 业务概念、双分支买卖点、一次性任务、新工作簿与漏斗 |
-| [线上系统（P01 归档）](../online/README.md) | P01 归档代码，只作历史复核与回滚，不再运行 |
+| [限价版复核](A21337_VALIDATION.md) · [交互回放](A21337_REVIEW.html) · [可复现实验](../research/a21337/validation/README.md) | 年度收益、收盘和盘中回撤、历史执行问题、模型否决与数据局限 |
+| [生产验收](A21337_PRODUCTION.md) | 生效时点、数据来源、风险复核、历史对账及已知局限 |
+| [旧同群联合寻优](A21337_PEER_SEARCH.md) · [复现](../research/a21337/README.md) · [早期原型](A21337_PEER_VALIDATION.md) | 同群成员、命名互证、样本内寻优与逐年重选 |
+| [完整策略](A21337_STRATEGY.md) · [命令](A21337_HARNESS.md) · [飞书](A21337_FEISHU.md) | 双分支、晨核、日内穿价、持仓、退出及年度页签 |
+| [线上系统](../online/README.md) | A21337 限价模型与 P01 归档的隔离边界 |
 | [策略研究](../research/README.md) | 候选目录、研究边界与 2026-12-16 漏斗回测 |
 | [结项经验](../research/LESSONS.md) | 否决、仅追踪、已移除脚本和复查条件 |
-| [方案回测与实盘追踪](../dashboard.html) · [口径与重建](../research/dashboard/README.md) | Codex 全项目看板：策略回放/对比/参数实验、历史信号、登记成交和持仓 |
+| [回放入口](../dashboard.html) · [历史看板与重建](../research/dashboard/README.md) | A21337 限价版与历史项目分开查看。历史登记和 P01 持仓仅供追溯 |
 
-## 线上系统（P01 归档）与公共设施
+## 公共设施与 P01 归档
 
-> P01 已归档；以下 P01 规则/任务文档仅作历史依据，当前生产入口是 scripts/a21337.py 桥接首日与 [A21337_PRODUCTION](A21337_PRODUCTION.md)。
+> 当前选股入口见 [A21337](../online/README.md)。以下 P01 规则和任务文档只作历史依据，不得据此执行旧任务。
 
 | 文档 | 阅读范围 |
 |---|---|
@@ -44,7 +46,7 @@
 | [概念角色](../research/concept_roles/README.md) | 合并核心票日线和盘中成分复核，保留原指纹和独立收益单位 |
 | [多角色与独立选股](../research/concept_roles/rotation/README.md) | 两套按收盘确认的历史库、同轮兼任、名单匹配、低位和持有期、失败判定 |
 | [P01 候选、买点和卖点联合研究](../research/p01/roles/README.md) | 核心优先、同群替代、龙头封板、弹性与小弟、成交和风险。[保留 P01 原价格条件与逐项贡献](../research/p01/roles/EFFECTS.md) · [买前避弱、强群优先与固定入场对照](../research/p01/roles/FILTERS.md) · [复算](../research/p01/roles/REPLAY.md) |
-| [P01 改进](../research/p01/README.md) | 对照信号涨幅上限，复查单项归因与成交敏感性 |
+| [P01 历史复核](../research/p01/README.md) | 对照信号涨幅上限，复查单项归因与成交敏感性 |
 | [323 个业务概念与 P01 对照](../research/p01/business_grid/RESULTS.md) | [阶段看板](../artifacts/p01_business_replacement_20261215/stage/index.html)比较零费用、同风险池的四套方案。[暂停记录](../research/p01/business_grid/PAUSED.md)区分已完成和待核验部分 |
 | [盘中每10分钟扫描回测](../research/p01/INTRADAY_SCAN_FUNNEL.md) | 每日收盘选候选、次日9:40起每10分钟首次触发买入；全扫描+125.7%/18.3%，弱于10:00确认+209.3%/18.0%；9:40-9:50占57% |
 | [保留多头+趋势向上回测](../research/p01/TREND_UP_FUNNEL_BACKTEST.md) | 只加ETF MA7向上N=1.5 T+3 +226.0%/18.0%（基准+179.3%/23.1%）；个股+ETF都加上行+26.3%/42.0%变差；期货未测 |

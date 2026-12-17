@@ -75,7 +75,7 @@ LIBRARY = {
     "artifacts/further_20261212": ("archive", "四方向追加试验", "*.py p01/*.py"),
 }
 DOCUMENTS = [
-    ("p01", "线上系统 · P01 入口与运行边界", "online/README.md"),
+    ("p01", "P01 历史边界与当前系统入口", "online/README.md"),
     ("p01", "策略研究 · P01 改进", "research/p01/README.md"),
     ("core", "概念角色 · 日线与盘中证据", "research/concept_roles/README.md"),
     (

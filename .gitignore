@@ -92,6 +92,8 @@ desktop.ini
 # ---------------- 临时产物 ----------------
 # 审计/校验用的临时截图目录（用完即删，但防手滑）
 artifacts/
+data/a21337/
+data/live/a21337/tuned2026/
 tmp/
 .tmp/
 .pytest_cache/

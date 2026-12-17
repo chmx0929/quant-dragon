@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from config import v7
+from config import a21337, v7
 from research.registry import DIRECTIONS, ongoing
 from scripts import COMMAND_PACKAGES, check_project_isolation
 
@@ -109,12 +109,11 @@ def _offline_cli(tmp_path, *args):
 
 def test_landing_commands_exclude_paper_tasks_and_retired_candidates(tmp_path):
     info = json.loads(_offline_cli(tmp_path, "-m", "online", "--json"))
-    assert info["system"] == "P01"
-    assert info["profile"] == v7.online_snapshot()["profile"] == "p01_peer_12_4_19"
-    assert info["legacy_profile"] == v7.RULE_PROFILE
-    assert info["sha256"] == v7.online_snapshot()["sha256"]
-    assert [row["cmd"] for row in info["tasks"]] == [
-        row["cmd"] for row in v7.SCHEDULE if not row.get("paper_only")
+    assert info["system"] == "A21337"
+    assert info["profile"] == a21337.RULE_PROFILE == "a21337_limit_v3"
+    assert info["sha256"] == a21337.FINGERPRINT
+    assert info["commands"] == [
+        "scripts/a21337.py run --harness", "scripts/a21337.py push --harness"
     ]
     default = json.loads(_offline_cli(tmp_path, "-m", "research", "--json"))
     all_entries = json.loads(
@@ -123,10 +122,11 @@ def test_landing_commands_exclude_paper_tasks_and_retired_candidates(tmp_path):
     assert (
         [row["key"] for row in default]
         == [d.key for d in ongoing()]
-        == ["concept_roles", "p01"]
+        == ["concept_roles", "a21337"]
     )
     assert {row["key"] for row in all_entries} == {d.key for d in DIRECTIONS}
     assert {row["key"] for row in all_entries} - {row["key"] for row in default} == {
+        "p01",
         "huimaqiang",
         "blogger",
         "discovery",
@@ -137,14 +137,12 @@ def test_landing_commands_exclude_paper_tasks_and_retired_candidates(tmp_path):
 
 
 def test_schedule_compatibility_and_isolation(tmp_path):
-    for args in (("-m", "online"), (str(ROOT / "scripts/quant_v7.py"),)):
+    for args in (("-m", "online"), (str(ROOT / "scripts/a21337.py"),)):
         display = _offline_cli(tmp_path, *args, "schedule")
-        prod, research = display.split("【策略研究")
-        assert "【线上系统 · P01】2 项" in prod
-        assert "0 项" in research
-        assert len(v7.SCHEDULE) == 2 and all("--harness" in row["cmd"] for row in v7.SCHEDULE)
-        for row in v7.SCHEDULE:
-            assert row["cmd"] in (research if row.get("paper_only") else prod)
+        assert "a21337_limit_v3" in display and "quant_v7" not in display
+        assert "run --harness" in display and "push --harness" in display
+    assert "已归档" in _offline_cli(tmp_path, str(ROOT / "scripts/quant_v7.py"), "schedule")
+    assert v7.online_snapshot()["sha256"] == "5fd30d26240fba23"
     result = check_project_isolation.audit(offline=True)
     assert result["ok"], result["errors"]
     assert result["research_candidates"] == [d.key for d in ongoing()]
@@ -209,3 +207,36 @@ def test_script_scan_uses_current_tree():
         ".archive",
         "artifacts",
     }
+
+
+def test_script_index_counts_match_token_boundaries():
+    from scripts.gen_scripts_index import _reference_counts, _tok_hits
+
+    package = "__init__"
+    names = {package, "probe17", "helper_23", "工具", "example-alt"}
+    tokens = {
+        "probe17x probe17 比较probe17.py",
+        "helper_23/helper_23.py something_helper_23",
+        "工具/工具.py example-alt.py",
+        package,
+        "research/" + package + ".py",
+        package + ".py",
+    }
+    counts = _reference_counts(tokens, names)
+    assert all(counts[stem] == _tok_hits(tokens, stem) for stem in names)
+    assert counts[package] == 0
+    assert counts["probe17"] == counts["helper_23"] == counts["工具"] == 2
+    assert counts["example-alt"] == 1
+    for prefix in ("scripts.", "scripts/", "scripts\\"):
+        assert _reference_counts({prefix + package}, names)[package] == 1
+    assert _reference_counts(None, names)[package] == 0
+
+
+def test_script_index_diff_identifies_changes_after_long_common_prefix():
+    from scripts.gen_scripts_index import _diff_lines
+
+    head = "identical" * 30
+    original = head + "alpha"
+    revision = head + "beta"
+    difference, = _diff_lines(original, revision)
+    assert "alpha" in difference and "beta" in difference

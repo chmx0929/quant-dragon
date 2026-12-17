@@ -1,5 +1,7 @@
 # P01 账户风控 · 2026-12-13
 
+> **P01 已归档**。下文记录当时的参数和操作，仅供审计。不要运行、推送、补跑或复用旧任务。现行命令见 [A21337 运行说明](A21337_HARNESS.md)。
+
 **作用范围**为正式收盘计划中的新买入。`config/v7.py` 设置阈值，`engine/v7_kill_switch.py::evaluate` 计算账户风险，角色版由 `online/p01/roles_account.py` 调用风控，再由 `online/p01/roles_exit.py::plan` 决定能否给出买入代码。持仓卖点与未成交卖单仍按[操作手册](V7_PLAYBOOK.md)处理。这里没有券商自动拒单功能。
 
 ## 1. 现行判定

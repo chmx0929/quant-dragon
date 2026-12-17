@@ -8,11 +8,14 @@
 
 # ---------------- 源码：仓库内强制 LF ----------------
 *.py      text eol=lf
+# 仓位决策锁定时此文件为 CRLF。保留原始字节，不能在 Git 入库时修改冻结摘要。
+engine/a21337_peer.py -text !eol
 *.sh      text eol=lf
 *.md      text eol=lf
 *.json    text eol=lf
 *.jsonl   text eol=lf
 *.html    text eol=lf
+research/a21337/validation/records/*.csv text eol=lf
 *.css     text eol=lf
 *.js      text eol=lf
 .gitignore    text eol=lf

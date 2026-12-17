@@ -1,6 +1,8 @@
-# 全项目交互式回测看板
+# 全项目交互式回测看板（历史档案）
 
-[方案回测与实盘追踪](../../dashboard.html) · [打开项目看板](../../artifacts/backtests/dashboard.html) · [实盘追踪页](../../artifacts/backtests/dashboard.html#page=live) · [产物清单](../../artifacts/backtests/manifest.json) · [原核心角色看板](../../artifacts/subjective/roles_20261213/dashboard.html) · [项目状态](../../docs/STATUS.md)
+> 以下内容说明原有看板生成时的口径。P01 已封存，旧看板内的线上、实盘和持仓仅供核对旧记录。当前本地系统见 [A21337 限价版回放](../../docs/A21337_REVIEW.html)、[验证与局限](../../docs/A21337_VALIDATION.md)及[任务交接](../../docs/A21337_HARNESS.md)。重建旧看板不更新限价版账户。
+
+[新旧看板入口](../../dashboard.html) · [打开项目看板](../../artifacts/backtests/dashboard.html) · [实盘追踪页](../../artifacts/backtests/dashboard.html#page=live) · [产物清单](../../artifacts/backtests/manifest.json) · [原核心角色看板](../../artifacts/subjective/roles_20261213/dashboard.html) · [项目状态](../../docs/STATUS.md)
 
 在项目根目录双击 `artifacts/backtests/dashboard.html`，用新版 Edge 或 Chrome 打开。无需服务、账号或网络。原核心角色看板和签名文件保持原位。
 

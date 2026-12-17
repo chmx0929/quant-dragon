@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""拉取完整风险数据：限售解禁（float_date/ann_date/ratio）与证监会公告事件，供 P01 归档复核与 A21337 风险排除层。"""
+"""拉取完整风险数据：限售解禁（float_date/ann_date/ratio）与证监会公告事件，用于 P01 归档复核。A21337 同群限价版直接通过 online.a21337.risk 校验风险。"""
 from __future__ import annotations
 import argparse,json,pickle,re,sys,time
 from concurrent.futures import ThreadPoolExecutor,as_completed

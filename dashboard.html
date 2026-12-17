@@ -3,13 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quant-Dragon · 回测与实盘追踪</title>
-<meta http-equiv="refresh" content="0; url=artifacts/backtests/dashboard.html">
+<meta name="color-scheme" content="light dark">
+<title>Quant-Dragon · 策略回放入口</title>
+<style>
+:root { color-scheme: light dark; --ink: CanvasText; --accent: light-dark(#00615f,#7cdcd1); }
+body { color:var(--ink); background:Canvas; margin:0; font:16px/1.75 "Segoe UI","Microsoft YaHei",sans-serif; }
+main { margin:clamp(24px,7vw,80px) auto; max-width:44em; padding:0 clamp(18px,5vw,44px); }
+p,h1,h2 { margin:0; }
+small { color:var(--accent); font-weight:600; letter-spacing:.06em; }
+h1 { font-size:clamp(1.5rem,4vw,2.1rem); margin:.25em 0 .55em; line-height:1.35; }
+h2 { font-size:1.13rem; margin-bottom:.45em; }
+a { color:var(--accent); text-underline-offset:.28em; }
+nav { display:flex; flex-wrap:wrap; gap:0 1.35em; margin-top:.95em; }
+nav a { display:inline-flex; align-items:center; min-height:44px; }
+.primary { padding:0 1.15em; border-radius:.4rem; color:Canvas; background:var(--accent); font-weight:600; text-decoration:none; }
+.primary:hover { text-decoration:underline; }
+section { border-top:1px solid color-mix(in srgb,var(--ink) 20%,Canvas); margin-top:2em; padding-top:1.5em; }
+code { font-size:.94em; overflow-wrap:anywhere; }
+</style>
 </head>
-<body style="background:#f3f7f6;font:16px/1.6 Segoe UI,Microsoft YaHei,sans-serif;padding:40px;color:#183a40">
-<p>正在打开完整看板…</p>
-<p><a href="artifacts/backtests/dashboard.html">如果未自动跳转，点击这里打开 Codex 全项目回测与实盘追踪看板</a></p>
-<p style="color:#647d84">完整看板包含：项目总览 / 策略回放 / 方案对比 / 参数实验 / 实盘追踪 / 研究索引。</p>
-<p style="color:#647d84">干净克隆需先在项目根目录运行 <code>python -m research.dashboard</code> 生成 artifacts/backtests/dashboard.html；本机已有该产物。</p>
+<body>
+<main>
+<small>QUANT-DRAGON　/　当前策略</small>
+<h1>A21337 同群限价单仓</h1>
+<p>从 2026 年 12 月 17 日收盘起使用 <code>a21337_limit_v3</code>。回放展示历史模拟的逐日净值、回撤、委托和分年结果。程序不连接券商。</p>
+<nav aria-label="当前策略">
+  <a class="primary" href="docs/A21337_REVIEW.html">打开限价版回放 →</a>
+  <a href="docs/A21337_VALIDATION.md">验证与局限</a>
+  <a href="docs/A21337_STRATEGY.md">买卖规则</a>
+  <a href="docs/STATUS.md">运行状态</a>
+</nav>
+<section>
+<h2>历史项目看板</h2>
+<p>保留旧策略比较、参数实验和历史登记。旧看板中的“线上”和“实盘”沿用当时的说法。P01 已归档，当前计划与持仓请以本机封存记录为准。</p>
+<nav aria-label="历史档案">
+  <a href="artifacts/backtests/dashboard.html">查看历史看板</a>
+  <a href="research/dashboard/README.md">历史口径及本地重建</a>
+</nav>
+</section>
+</main>
 </body>
 </html>

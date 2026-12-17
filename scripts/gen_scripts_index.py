@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+from collections import Counter
 import re
 import sys
 from datetime import datetime
@@ -43,6 +44,7 @@ DOC_FILES = (
     ROOT / "docs" / "V7_STRATEGY.md",   # P01 归档规则（历史依据）
     ROOT / "docs" / "A21337_STRATEGY.md",
     ROOT / "docs" / "A21337_PRODUCTION.md",
+    ROOT / "docs" / "A21337_VALIDATION.md",
     ROOT / "docs" / "A21337_HARNESS.md",
     ROOT / "docs" / "A21337_FEISHU.md",
     ROOT / "docs" / "STRATEGY_LIBRARY.md",
@@ -64,6 +66,9 @@ TEST_FILES = ("selftest.py", "smoke.py", "smoke_v7.py")
 
 #: 引用识别：`\b<stem>\b`（stem 里可能含 `_`，`\b` 对 `_` 不成立 ⇒ 额外允许两侧为非标识符）
 _RE_TMPL = r"(?<![A-Za-z0-9_]){stem}(?![A-Za-z0-9_])"
+_RE_WORD = re.compile(r"[A-Za-z0-9_]+")
+# 其他包的同名文件及类的构造器不能当作 scripts 包的依赖证据。
+_RE_PACKAGE = re.compile(r"(?<![A-Za-z0-9_])scripts[./\\]__init__(?![A-Za-z0-9_])")
 
 #: 包标记：被 `import scripts.<x>` 依赖，不是孤儿
 FORCE_TIER = {
@@ -119,25 +124,12 @@ FORCE_TIER = {
         "（纪律 18；selftest 有对应断言）"),
 }
 
-# P01 角色任务来自 config/v7.py::SCHEDULE（P01 已归档，下面仍保留历史兼容）；
-# A21337 桥接首日为外部一次性 Harness 任务，不在 v7 配置中，但它是当前线上入口，故显式列入。
-from config.v7 import SCHEDULE  # noqa: E402
+# 只列代码支持的 A21337 入口。归档调度清单不授予上线资格。
 from scripts import COMMAND_PACKAGES  # noqa: E402
 
 DAILY_PIPELINE: dict[str, str] = {
-    "a21337.py": "A21337 桥接首日（外部 20:00 一次性任务；非 config/v7.SCHEDULE）",
-    "refresh_market_daily.py": "收盘原价及前复权缓存更新",
-    "fetch_industry_etf.py": "逐日行业代理行情更新",
-    "fetch_sse_daily.py": "补齐上证指数逐日日线",
-    "check_pit_archive.py": "核对收盘时点的成分归档",
-    "refresh_minutes_daily.py": "分钟覆盖核验与增量补充",
-    "refresh_aux_daily.py": "辅助与研究数据增量刷新",
-    "export_quantbox_rank.py": "刷新本地 QuantBox 行情排名",
-    "export_panel_v7.py": "本地 QuantBox 面板",
+    "a21337.py": "A21337 同群限价版。run 收盘计划，push 晨核，doctor、audit 和 replay 只读，sync 核对后补表",
 }
-for task in SCHEDULE:
-    name = Path(task["cmd"].split()[0]).name
-    DAILY_PIPELINE[name] = " ".join(filter(None, (DAILY_PIPELINE.get(name), task["time"], task["task"])))
 
 
 #: 写入路径探测
@@ -227,8 +219,19 @@ def _tok_hits(toks: set[str] | None, stem: str) -> int:
     """在**代码标记**里数引用次数（None ⇒ 该文件语法解析失败，按 0 计）。"""
     if not toks:
         return 0
-    pat = _RE_TMPL.format(stem=re.escape(stem))
+    pat = _RE_PACKAGE if stem == "__init__" else _RE_TMPL.format(stem=re.escape(stem))
     return sum(len(re.findall(pat, t)) for t in toks)
+
+
+def _reference_counts(toks: set[str] | None, names: set[str]) -> Counter[str]:
+    """每份源码只切分一次。含连字符或非 ASCII 的脚本沿用逐名边界检查。"""
+    if not toks:
+        return Counter()
+    counts = Counter(w for t in toks for w in _RE_WORD.findall(t) if w in names)
+    for stem in names:
+        if stem == "__init__" or not _RE_WORD.fullmatch(stem):
+            counts[stem] = _tok_hits(toks, stem)
+    return counts
 
 
 def _docstring_summary(p: Path) -> str:
@@ -274,9 +277,9 @@ def gather() -> list[dict]:
     md_text = {p: p.read_text(encoding="utf-8", errors="replace") for p in md_files}
     auto_text = {p: p.read_text(encoding="utf-8", errors="replace") for p in autos}
     # ★ 引用判定走**代码标记**（剔注释/docstring），见 `_code_tokens` 的说明。
-    py_toks = {p: _code_tokens(p) for p in py_files}
-
     scripts = sorted(SCRIPTS_DIR.glob("*.py"))
+    names = {p.stem for p in scripts}
+    by_file = {p: _reference_counts(_code_tokens(p), names) for p in py_files}
     rows: list[dict] = []
     for sp in scripts:
         stem = sp.stem
@@ -285,17 +288,17 @@ def gather() -> list[dict]:
         target = ROOT.joinpath(*package.split("."), sp.name) if package else sp
         description = _docstring_summary(target)
         if package:
-            kind = "线上" if package.startswith("online.") else "研究"
+            kind = "P01 归档" if package.startswith("online.p01") else "研究"
             source = target.relative_to(ROOT).as_posix()
             description = f"[{kind}实现](../{source}) · {description}"
         rec = {"stem": stem, "file": sp.name, "summary": description,
                "writes": _writes(target), "auto": 0, "live": 0, "code": 0, "doc": 0,
                "live_by": [], "code_by": [], "doc_by": [], "auto_by": []}
 
-        for p, toks in py_toks.items():
+        for p, counts in by_file.items():
             if p == sp:
                 continue
-            n = _tok_hits(toks, stem)
+            n = counts[stem]
             if not n:
                 continue
             rel = p.relative_to(ROOT).as_posix()
@@ -317,7 +320,7 @@ def gather() -> list[dict]:
                 rec["auto"] += n
                 rec["auto_by"].append(p.parent.name[:8])
 
-        rec["selftest"] = any(_tok_hits(py_toks.get(SCRIPTS_DIR / f), stem)
+        rec["selftest"] = any(by_file.get(SCRIPTS_DIR / f, {}).get(stem, 0)
                               for f in TEST_FILES)
         for k in ("live_by", "code_by", "doc_by", "auto_by"):
             rec[k] = sorted(set(rec[k]))
@@ -363,7 +366,7 @@ def render(rows: list[dict]) -> str:
 > 手改会在下次生成时被覆盖；要改分类规则请改生成器。
 > 校验一致性：`E:/anaconda3/python.exe scripts/gen_scripts_index.py --check`
 
-项目分为[线上系统](../online/README.md)与[策略研究](../research/README.md)。P01 的兼容命令指向 `online/p01/` 的同一份实现。读项目先看 [AGENTS.md](../AGENTS.md) 和[预期任务](../docs/STATUS.md)。本表只记录脚本的引用线索，A 档也可能只命中过去的自动化记录。不能用分档判断外部任务是否在运行。
+当前选股入口为 [A21337](../docs/A21337_STRATEGY.md)。项目分为[线上系统](../online/README.md)与[策略研究](../research/README.md)。P01 已归档。分档只记录静态引用，不能证明外部任务已启用。
 
 ## 分类规则（基于证据，可解释）
 
@@ -379,6 +382,8 @@ def render(rows: list[dict]) -> str:
 ★ **引用判定走 AST 代码标记，剔除注释与文档字符串**。用「整文件文本搜索」会把
 「注释里随口一提」当成依赖（实测 `selftest.py` 因此被误判成被 `datahub/` 引用）。
 
+`__init__.py` 作为包标记固定保留。代码来源只列直接写明 scripts 包初始化文件的路径或模块名，其他包的同名文件和类构造器不计入。
+
 `FORCE_TIER` 有人工说明时优先采用该分档。其余按表中顺序匹配。
 
 | 档 | 名称 | 判据 | 含义 |
@@ -387,7 +392,7 @@ def render(rows: list[dict]) -> str:
 | **B** | 工具或文档引用 | `code` ∨ `doc` ∨ 自检覆盖 | 检查历史复现用途 |
 | **C** | 疑似孤儿 | 以上全无 | 进一步检查外部调用 |
 
-`DAILY_PIPELINE` 从 `config/v7.py::SCHEDULE` 汇总任务命令，另补充角色引擎的日更与维护步骤。[目标提示词](../docs/P01_ROLES_HARNESS.md)供外部平台配置。实际提示词在应用侧核对，本地执行记录不能证明任务当前处于启用状态。
+当前入口见 [A21337 操作说明](../docs/A21337_HARNESS.md)。旧 P01 的调度清单只保留历史证据。
 
 **统计**：共 **{len(rows)}** 个脚本 —— A 任务或核心引用 **{n_a}** / B 工具或文档引用 **{n_b}** / C 疑似孤儿 **{n_c}**。
 
@@ -397,7 +402,7 @@ def render(rows: list[dict]) -> str:
 - `writes` 仅按源码正则提取，动态生成的路径可能漏记。核对副作用时查看实际函数。
 - Python 代码引用排除了注释和文档字符串，Markdown 文本匹配只代表提及。`doc` 只扫描 `DOC_FILES`，不含历史变更流水。
 - `--check` 忽略生成日，核对脚本、引用及说明的其余内容。修改生成源后运行 `python scripts/gen_scripts_index.py`。
-- `DAILY_PIPELINE` 中角色引擎的补充步骤由**人为维护**，预期调度入口从配置读取。
+- `DAILY_PIPELINE` 只标注当前 A21337 命令入口，不读取或改写外部任务。
 - 分类结果依赖目录结构约定（`LIVE_DIRS` / `DOC_FILES` / `AUTOMATION_DIR`），约定变了要同步改生成器。
 
 ---
@@ -455,17 +460,21 @@ def _diff_lines(old: str, new: str, limit: int = 3) -> list[str]:
         a = o[i] if i < len(o) else ""
         b = n[i] if i < len(n) else ""
         if a != b:
-            out.append(f"L{i + 1} 旧 {a[:56]!r} → 新 {b[:56]!r}")
+            pos = next((j for j, (x, y) in enumerate(zip(a, b)) if x != y),
+                       min(len(a), len(b)))
+            left = max(0, pos - 18)
+            out.append(f"L{i + 1} 第 {pos + 1} 列 旧 {a[left:pos+42]!r} → 新 {b[left:pos+42]!r}")
             if len(out) >= limit:
                 break
     return out
 
 
-def check_sync() -> tuple[bool, str]:
+def check_sync(*, text: str | None = None) -> tuple[bool, str]:
     """清单是否与代码现状一致。返回 `(ok, 说明)`（不一致时**带上差异行**）。"""
     if not OUT.exists():
         return False, f"{OUT.relative_to(ROOT)} 不存在"
-    text, _ = rendered()
+    if text is None:
+        text, _ = rendered()
     old = OUT.read_text(encoding="utf-8")
     if _norm(old) == _norm(text):
         return True, "清单与代码一致"
@@ -503,7 +512,7 @@ def main() -> int:
         return 0
 
     if args.check:
-        ok, note = check_sync()
+        ok, note = check_sync(text=text)
         if not ok:
             print(f"[scripts-index] ✗ {note} —— 请重跑 "
                   f"`scripts/gen_scripts_index.py`", file=sys.stderr)

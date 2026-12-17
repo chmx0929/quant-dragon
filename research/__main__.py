@@ -18,7 +18,7 @@ def main():
     if args.json:
         print(json.dumps([asdict(d) for d in items], ensure_ascii=False, indent=2))
     else:
-        print("策略研究 · 候选均未上线")
+        print("策略研究 · 验证与归档目录，线上配置另查 python -m online")
         for item in items:
             print(f"  {item.title}（{item.status}）  {item.guide}\n    {item.purpose}")
         print("结项经验见 research/LESSONS.md。全部方向用 --all 查看。")

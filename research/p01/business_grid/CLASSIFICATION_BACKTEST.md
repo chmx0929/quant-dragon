@@ -1,6 +1,8 @@
 # 同群分类 × A21337 2022–2026 历史回测结论
 
-日期：2026-12-16。研究脚本：`scripts/a21337_full_history_features.py`、`scripts/a21337_group_history_select.py`、`scripts/a21337_group_history_account.py`。
+> **2026-12-16 复核补注**　下文保留原实验记录。账户放量侧仍路由到原版，且同伴涨幅、均线乖离、归属证据和风险预筛口径存在差异。35 个缺失事件对结果的影响未验证。表中数字仅代表这次混合实现，不能判断完整双分支互证方案的效果。见 [复核与修正要求](../../../docs/A21337_PEER_VALIDATION.md)。
+
+2026-12-16 旧实验。已移除脚本包括 `scripts/a21337_full_history_features.py`、`scripts/a21337_group_history_select.py`、`scripts/a21337_group_history_account.py`。
 本报告只做研究，不修改 live 计划、飞书表或 12/17 核对。
 
 ## 结论（先看）
@@ -23,7 +25,7 @@
 - **数据**：现有 `full_tape` 只包含概念优先池（日均 1,114 只，不是全主板），因此本次重建了全股票池历史特征：
   - 1,192 个交易日、3,625,098 行、日均 3,041 只（2,949–3,097）；
   - 含 technical、proof/endorsed、wave、launch/prev8..11 等；
-  - 输出 `data/live/a21337/group_backtest/full_features.parquet`。
+  - 输出 `data/live/a21337/group_backtest/full_features.parquet`（旧实验中间文件，已于 2026-12-17 清理；对应 selection/account JSON 保留用于追溯）。
 
 ## 二、选股与账户口径
 
@@ -52,8 +54,6 @@
 5. 标签仅 ex-post；未做标签纯度/对齐率对账户的增量验证。
 6. 未修改 live 计划、飞书表、12/17 09:00 核对或任何已发布参数。
 
-## 五、建议
+## 五、后续处理
 
-- **不替换 live**：保留原 A21337（业务概念 + 证据 + 强同群）作为选股主体；
-- 把同群分类改为**辅助/印证层**：用于概念/ETF/期货标签对齐、异常组提示、研究分组，而不是直接替换选股概念；
-- 若继续“同群优先”，下一轮应先加入业务概念/ETF/期货对齐过滤（例如组须有主导业务标签或至少 N 名同业务成员）再回测，验证是否能把胜率和回撤拉回原版水平。
+该实现已归档，原脚本不再分发。有效的全池实验见[同群联合寻优](../../../docs/A21337_PEER_SEARCH.md)。

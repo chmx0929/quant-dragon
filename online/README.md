@@ -1,29 +1,17 @@
-> 2026-12-16：P01 已归档（tag p01-peer-12-4-19-final），本目录 P01 代码仅作归档复核与回滚，不再运行旧任务。A21337 为迁移目标，当前入口 scripts/a21337.py 为研究延伸管线桥接（仅 20261216），独立生产引擎尚未完成。见 docs/A21337_PRODUCTION.md。
+# 线上选股系统
 
-# 线上系统 · P01（归档）
+当前由 [A21337 限价单仓](../docs/A21337_STRATEGY.md) 生成模型计划。`a21337_limit_v3`，参数指纹 `81cfd6ee071b992a`。`python -m online` 和 [scripts/a21337.py](../scripts/a21337.py) 默认只读。正式运行时间、故障处理和可复制的调度说明见[交接](../docs/A21337_HARNESS.md)。
 
-[项目入口](../AGENTS.md) · [角色验收与交接](../docs/P01_ROLES_RELEASE.md) · [两条任务正文](../docs/P01_ROLES_HARNESS.md) · [操作手册](../docs/V7_PLAYBOOK.md)
-
-本地目标 `p01_peer_12_4_19`，自 2026-12-14 收盘信号起。首晨取消旧计划，只报切换。原 `p01_net` 自 2026-12-08 收盘生效，保留历史复核与旧仓退出。2026-12-13 只完成本地交付，外部任务与飞书变更另由用户发起。
-
-## 查什么
-
-| 问题 | 实现与证据 |
+| 模块 | 职责 |
 |---|---|
-| 参数与调度 | [基础及路由](../config/v7.py) 的 `online_snapshot(as_of)` 和 `SCHEDULE`，[角色设置](../config/roles_online.py) |
-| 程序入口 | [quant_v7](p01/quant_v7.py) → [roles_run](p01/roles_run.py)。`scripts/quant_v7.py` 和 `python -m online` 转发至同一实现 |
-| 收盘数据 | [联网刷新](p01/roles_refresh.py)、[历史原价](p01/roles_data.py)、[行业和时点](p01/roles_market.py)、[联动群](../engine/v7_peer.py) |
-| 候选与买卖 | [选股](p01/roles_pick.py)、[卖点及单仓计划](p01/roles_exit.py)、[持仓对账](p01/roles_account.py)、[风控](../docs/P01_KILL_SWITCH.md) |
-| 归档与飞书 | [收盘归档](p01/roles_archive.py)、[工作簿](p01/roles_sheet.py)、[同日数据维护](p01/roles_maintenance.py) |
-| 已登记成交 | [登记](p01/v7_fill.py)、[对账](p01/v7_reconcile.py)、[流水回放](../engine/v7_ledger.py)。以券商回报为准，程序不会下单 |
+| [provider](a21337/provider.py) · [anchors](a21337/anchors.py) · [snapshot](a21337/snapshot.py) | 只读获取交易日历、主档和当时可知的价格，长停牌补盯市锚点，封存输入 |
+| [risk](a21337/risk.py) · [disclosure](a21337/disclosure.py) | 按主体和事件隔离调查及限售风险，校验人工复核时间 |
+| [同群](../engine/a21337_peer.py) · [model](a21337/model.py) · [labels](a21337/labels.py) | T−1 截止的同伴图、收盘分支与全池排名，选定后解释名称 |
+| [preopen](a21337/preopen.py) · [prints](a21337/prints.py) | 晨间只放行、取消及换算限价，收盘后才校验开盘成交依据 |
+| [portfolio](a21337/portfolio.py) · [checks](a21337/checks.py) | 限价预留、T+1、触发和延卖、现金、持股估值及前序一致性 |
+| [archive](a21337/archive.py) · [service](a21337/service.py) | 唯一 v1 空仓交接、晨核发布回读凭据、收盘摘要链、同日幂等与离线复算 |
+| [report](a21337/report.py) · [CLI](a21337/cli.py) | 结果转述、独立工作簿逐行核验、仅凭已封存档案补表 |
 
-## 本地检查
+日常运行不能依赖 `research/`、`artifacts/` 或旧 P01。`python -B -m online doctor --json` 检查本机配置及档案，`python -B -m online audit --json` 从已封存输入复算。详见[验收说明](../docs/A21337_PRODUCTION.md)。
 
-```powershell
-python -m online --json
-python scripts/quant_v7.py schedule
-python -m online.p01.roles_run check --date 20261211
-python -m pytest tests/test_roles_online.py
-```
-
-正式 `run` 会写本地归档，`--no-push` 只关闭独立通知。正式 `--harness` 会写 P01 飞书表，通过 Harness 原会话返回正文。不要用这些命令试跑。部署完成后仅保留早晚两条，研究不调度。原影子、回测及研究工作簿继续保留。
+[P01](p01/) 仅保留存档和历史测试依赖。旧开盘模拟已移至[研究对照](../research/a21337/tuned2026/)，不允许生成或重发交易计划。

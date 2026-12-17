@@ -1,4 +1,4 @@
-"""P01 兼容入口。实现和参数说明见 online/p01/quant_v7.py。"""
+"""P01 历史审计接口。命令行已停用交易计划和推送。"""
 
 import sys
 from pathlib import Path

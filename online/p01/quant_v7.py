@@ -1,14 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""P01 运行入口。正式命令为 run --harness 和 push --harness，不向券商委托。
-
-自 2026-12-14 收盘切换，main 将生产任务送往 roles_run。该模块统一收盘角色库、
-买卖点、对账、风控、归档和飞书表，Harness 只转交最终正文。旧函数保留基础档案复核、
-影子组与历史命令兼容。不要从旧的 run_pick 或 cmd_push 单独生成角色计划。
-"""
+"""P01 历史审计。保留导入接口，命令行禁止生成、补跑或重发旧计划。"""
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import pickle
@@ -1206,48 +1200,13 @@ def cmd_push(args) -> int:
 
 
 def main() -> int:
-    stream_guard = True
-    for s in (sys.stdout, sys.stderr):
-        try:
-            s.reconfigure(encoding="utf-8", errors="replace")
-        except (AttributeError, OSError, ValueError):
-            stream_guard = False
-    if not stream_guard:
-        print("[warn] stdout/stderr 不支持 reconfigure，中文可能乱码", file=sys.stderr)
-    ap = argparse.ArgumentParser(description="线上系统 · P01 每日运营入口")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("run", help="每日完整流程")
-    p.add_argument("--date", default=None, help="角色任务仅接受当天收盘日。旧日复核按隔离回放执行")
-    p.add_argument("--harness", action="store_true", help="由 Harness 转发唯一正文，程序同步 P01 工作簿")
-    p.add_argument("--types", default=V7.TYPES,
-                   help="买点类型（默认 B：只做放量突破；A=缩量贴线已实证稀释收益）")
-    p.add_argument("--no-push", action="store_true", help="关闭推送，保留本地写入")
-    p.add_argument("--no-refresh", action="store_true", help="旧版参数。角色单仓拒绝跳过收盘刷新")
-    p.add_argument("--allow-stale", action="store_true", help="旧版参数。角色单仓拒绝放宽行情时点")
-    sub.add_parser("doctor", help="数据与环境自检")
-    sub.add_parser("schedule", help="打印定时任务说明")
-    q = sub.add_parser("push", help="晨间仅核对上一交易日收盘归档，切换首晨只报提示")
-    q.add_argument("--date", default=None, help="角色任务只允许上一交易日正式快照")
-    q.add_argument("--harness", action="store_true", help="只向 Harness 返回当晨正文，同步 P01 工作簿")
-    args = ap.parse_args()
-    if args.cmd in ("run", "push"):
-        from config import roles_online
-        from zoneinfo import ZoneInfo
-        today = datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y%m%d")
-        if (args.harness or roles_online.active(today)
-                or (args.date and roles_online.active(args.date))):
-            from online.p01.roles_run import run
-            return run(args)
-    if args.cmd == "run":
-        return cmd_run(args)
-    if args.cmd == "doctor":
-        print("角色部署档案", V7.online_snapshot()["profile"], V7.online_snapshot()["sha256"])
-        print("以下为 P01 基础档案检查。角色预检见 python -m online.p01.roles_run check --help。")
-        return cmd_doctor()
-    if args.cmd == "schedule":
-        return cmd_schedule()
-    if args.cmd == "push":
-        return cmd_push(args)
+    """旧任务即使被调度器误调，也不能触发归档策略。"""
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if sys.argv[1:] in (["schedule"], ["--help"], ["-h"]):
+        print("P01 已归档，旧任务停用。当前配置请查 python -m online。")
+        return 0
+    print("P01 已归档，禁止运行、补跑和推送。")
     return 2
 
 

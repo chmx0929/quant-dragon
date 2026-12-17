@@ -1,4 +1,4 @@
-"""P01 价格联动单仓的线上规则。v7 保留 p01_net 的复核指纹和旧仓规则。"""
+"""归档的 P01 价格联动单仓规则。仅供复核，当前选股入口见 config.a21337。"""
 
 from __future__ import annotations
 
