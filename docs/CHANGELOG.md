@@ -1,5 +1,11 @@
 # 变更与复盘流水（从 README 拆出）
 
+426. **二次整理：文档索引拆分、缓存清理与历史资产边界复核（2026-12-17 上午）**
+
+- 将 [文档地图](INDEX.md) 的“公共设施”与“P01 归档”拆为独立表格，加入 [ARTIFACTS](ARTIFACTS.md)；`AGENTS`/`DATA_MANIFEST`/`STATUS`/`HARNESS`/`PROJECTS`/`PRODUCTION`/归档说明与历史记忆保持同步。
+- 清理运行缓存（`__pycache__`、`.pytest_cache`、`.ruff_cache`）；核对剩余大资产：`artifacts/` 约 191 GB、`reports/v7_factorial` 约 12.8 GB（旧 P01 因子研究，仍被历史看板/重建脚本引用），均属历史研究/验证证据，本次未删除；若要继续释放需明确授权并接受旧 P01 复算能力损失。
+- 未修改策略代码、定时任务参数、live 档案或飞书；离线验收通过（`doctor`、`replay`、`handoff_drill`、`verify_records`、`tables`、隔离与索引检查、全量 `pytest`）。
+
 425. **项目清理与 artifacts 边界；v3 代码/文档固化（2026-12-17 上午）**
 
 - 明确 `artifacts/` 只存研究/验证/历史证据，线上 A21337 不读取；当前验证证据（`a21337_validation_20261217`、`a21337_peer_research_v2`）、`p01.../discovery` 冻结输入、`role_lab`/`subjective`/`backtests`、`tmp/pdfs` 与 `data/` 全部保留。新增 [ARTIFACTS](ARTIFACTS.md) 说明用途、影响与清理原则。

@@ -17,14 +17,10 @@
 | [结项经验](../research/LESSONS.md) | 否决、仅追踪、已移除脚本和复查条件 |
 | [回放入口](../dashboard.html) · [历史看板与重建](../research/dashboard/README.md) | A21337 限价版与历史项目分开查看。历史登记和 P01 持仓仅供追溯 |
 
-## 公共设施与 P01 归档
-
-> 当前选股入口见 [A21337](../online/README.md)。以下 P01 规则和任务文档只作历史依据，不得据此执行旧任务。
+## 公共设施
 
 | 文档 | 阅读范围 |
 |---|---|
-| [P01_ROLES_RELEASE.md](P01_ROLES_RELEASE.md) | 历史：本地验收、用户交接指令、外部任务与飞书核对顺序 |
-| [P01_ROLES_HARNESS.md](P01_ROLES_HARNESS.md) | 两项任务的完整正文、运行边界和异常处理 |
 | [项目入口](../AGENTS.md) | 按问题定位配置、实现和当日凭证，明确写入及推送边界 |
 | [WorkBuddy 工作记忆](../.workbuddy/memory/MEMORY.md) | 本地协作约定，旧记忆仅供追溯 |
 | [脚本索引](../scripts/README.md) | 运行与研究入口、生成来源 |
@@ -32,12 +28,22 @@
 | [../README.md](../README.md) | 项目总览、数据口径、规则层表与冻结研究 |
 | [PROJECTS.md](PROJECTS.md) | A21337 新表、P01 归档表、三张研究表、共享资源与隔离边界 |
 | [STATUS.md](STATUS.md) | 当前状态速查（基准/方案/数据/调度/风险） |
+| [ARTIFACTS.md](ARTIFACTS.md) | 研究/验证产物的用途、线上独立性、保留边界与清理记录 |
+| [DATA_MANIFEST.md](DATA_MANIFEST.md) | 数据资产清单（脚本生成） |
+
+## P01 归档
+
+> 当前选股入口见 [A21337](../online/README.md)。以下 P01 规则和任务文档只作历史依据，不得据此执行旧任务。
+
+| 文档 | 阅读范围 |
+|---|---|
+| [P01_ROLES_RELEASE.md](P01_ROLES_RELEASE.md) | 历史：本地验收、用户交接指令、外部任务与飞书核对顺序 |
+| [P01_ROLES_HARNESS.md](P01_ROLES_HARNESS.md) | 两项任务的完整正文、运行边界和异常处理 |
 | [P01_KILL_SWITCH.md](P01_KILL_SWITCH.md) | 账户净值最大回撤触发 L0 告警或 L1 停新仓，L2 按完整平仓的净收益与近期回撤提示复审 |
 | [PIT_IMPACT_20261211.md](PIT_IMPACT_20261211.md) | P01 同期回放，冻结事后成分 +8221.63%，按可见成分重放 +33.46%，均为样本内 |
 | [PIT_ARCHIVE_SOP.md](PIT_ARCHIVE_SOP.md) | 行业、行业 ETF 及概念的可见日期、归档和缺口处理 |
 | [V7_STRATEGY.md](V7_STRATEGY.md) | P01 生效条件、买卖规则、窗口定义、排序和适用范围 |
 | [V7_PLAYBOOK.md](V7_PLAYBOOK.md) | 实盘操作手册（买/卖/异常处理） |
-| [DATA_MANIFEST.md](DATA_MANIFEST.md) | 数据资产清单（脚本生成） |
 
 ## 策略研究
 
