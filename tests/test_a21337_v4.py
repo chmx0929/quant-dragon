@@ -96,6 +96,26 @@ def test_veto_after_first_never_substitutes_or_changes_branch(ma, approved):
     assert old["has_buy"] and old["orders"][0]["cap_bp"] == 0 and "history" not in old
 
 
+def test_funnel_rows_show_layer_constraints_and_last_nonzero_stocks():
+    d = model.decide(panel(), {}, pf.empty(), history=sizing.empty())
+    d.update(
+        kind="plan", date=DAY, rule=cfg.RULE_PROFILE, fingerprint=cfg.FINGERPRINT,
+        sha256="0" * 64,
+    )
+    rows = report.funnel_rows(d)
+    assert [row[2] for row in rows] == [
+        "分支判断", "基础池", "风险后", "基础量价后", "同群后", "条件后", "市场门后", "最终买单"
+    ]
+    assert all(row[3] for row in rows)
+    names = {
+        "base": "基础池", "allowed": "风险后", "liquid": "基础量价后",
+        "group": "同群后", "technical": "条件后", "market": "市场门后", "final": "最终买单",
+    }
+    last_row = next(row for row in rows if row[2] == names[d["funnel_last"]])
+    assert last_row[6] != "—" and "最后非0层" in last_row[7]
+    assert all(row[6] == "—" for row in rows if row is not last_row)
+
+
 @pytest.mark.parametrize(
     "ref,bid", [(1000, 994), (1001, 995), (1200, 1193), (990, 985), (998, 993)]
 )

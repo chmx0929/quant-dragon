@@ -2,11 +2,178 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from config import a21337 as cfg
 from . import archive
 from .provider import check, InputError
 
 WORKBOOK = "EnCLsqYW9hzwGjtXLzAc2Hfjn5e"
+
+FUNNEL_COLUMNS = [
+    "档案",
+    "序号",
+    "层级",
+    "约束条件",
+    "剩余股票数",
+    "剔除股票数",
+    "对应股票",
+    "说明",
+    "策略",
+    "参数指纹",
+    "档案校验",
+]
+
+
+def record_key(d):
+    key = d["kind"] + "_" + d["date"]
+    # v4 首次运行保留 v3 同日原行，使用带版本后缀的独立行键，绝不覆盖 v3。
+    if d["kind"] == "plan" and d["date"] == cfg.FIRST_RUN and d.get("rule") == cfg.RULE_PROFILE:
+        key += "_v4"
+    return key
+
+
+def _funnel_stocks(d):
+    """返回最后一个非 0 层的股票。旧首跑档案无该字段时读本机只读旁证。"""
+    if d.get("funnel_stocks"):
+        return list(d["funnel_stocks"]), d.get("funnel_last")
+    if d.get("date") == cfg.FIRST_RUN and d.get("rule") == cfg.RULE_PROFILE:
+        path = (
+            Path(__file__).resolve().parents[2]
+            / "data/a21337/snapshot" / d["date"] / "funnel_v4.json"
+        )
+        if path.is_file():
+            data = json.loads(path.read_bytes())
+            return list(data.get("stocks", [])), data.get("last")
+    return [], d.get("funnel_last")
+
+
+def _funnel_constraints(d, key):
+    leg = cfg.BRANCHES.get(d.get("side"))
+    if leg is None:
+        leg = next((x for x in cfg.BRANCHES.values() if x.name == d.get("branch")), cfg.LEADER)
+    market = d.get("market", {}) or {}
+    leader = leg == cfg.LEADER
+    if key == "branch":
+        above = market.get("above20")
+        value = f"{above:.2%}" if isinstance(above, (int, float)) else "—"
+        return (
+            f"主板站上前20日均线占比 {value}；≥{cfg.BREADTH_SPLIT:.0%} 走高相关领涨，"
+            f"<{cfg.BREADTH_SPLIT:.0%} 走平台突破；当前分支：{d.get('branch', '—')}"
+        )
+    if key == "base":
+        return f"沪深主板；上市满 {cfg.LISTED_MIN_DAYS} 个交易日；非 ST、非退市整理；有效价格及涨跌停边界"
+    if key == "allowed":
+        extra = ""
+        if d.get("risk_count") is not None or d.get("pending_count") is not None:
+            extra = f"（风险核验 {d.get('risk_count', '—')} 项，待核 {d.get('pending_count', '—')} 项）"
+        return (
+            "排名前剔除在查、历史调查待核、"
+            f"未来 {cfg.UNLOCK_DAYS} 个自然日解禁及隔夜新增风险{extra}"
+        )
+    if key == "liquid":
+        price = ">2元" if leader else "≥3元"
+        return (
+            f"成交额≥{leg.min_amount:g}亿元、股价{price}、"
+            "-9.8%<当日涨幅<9.8%、量价字段完整"
+        )
+    if key == "group":
+        text = "同群有效（≥2名有效同伴）；同伴当日平均涨幅>0；同伴上涨比例≥50%"
+        if leader:
+            text += "；平均相关≥0.50；群近3日平均涨幅>0"
+        return text
+    if key == "technical":
+        if leader:
+            return (
+                f"当日涨幅>{leg.min_gain:g}%；收盘位置>{leg.min_location:.0%}；"
+                f"前段涨幅（前5日）<{leg.max_prev:g}%；日内涨幅>1%；站上5日均线；按得分取第一"
+            )
+        return (
+            f"当日涨幅>{leg.min_gain:g}%；收盘位置>{leg.min_location:.0%}；"
+            "5日成交额比>1.1；突破前10日最高价；较前5日均价高>1%；"
+            f"前段涨幅<{leg.max_prev:g}%；按得分取第一"
+        )
+    if key == "market":
+        if leader:
+            return (
+                f"情绪≥{cfg.SENTIMENT_MIN} 且 涨停≥{cfg.LIMIT_UP_MIN} 家；"
+                f"本日情绪 {market.get('sentiment', '—')}、涨停 {market.get('limit_up', '—')} 家"
+                f" → {'通过' if d.get('market_gate') else '未通过'}"
+            )
+        vol = market.get("market_vol")
+        adv = market.get("advance")
+        text = f"主板成交额比>{cfg.AMOUNT_RATIO:.2f} 且 上涨占比>{cfg.ADVANCE_MIN:.0%}；本日"
+        text += f" {vol:.4f}" if isinstance(vol, (int, float)) else " —"
+        text += f" / {adv:.2%}" if isinstance(adv, (int, float)) else " / —"
+        text += f" → {'通过' if d.get('market_gate') else '未通过'}"
+        return text
+    if key == "final":
+        text = "市场门通过；收盘空仓；无价格冲突；首名存在；预算>0；策略 active；只买第一名"
+        if leader:
+            ma5 = d.get("first_ma5")
+            actual = f"{ma5:+.4f}%" if isinstance(ma5, (int, float)) else "缺值"
+            text = (
+                text.replace("；预算>0", f"；首名相对前五日均价≥{cfg.MOMENTUM_MIN:g}%（本日 {actual}）；预算>0")
+            )
+        return text
+    return "—"
+
+
+def funnel_rows(d):
+    """当前版本选股漏斗：每行一层，注明约束，最后非 0 层列出股票。"""
+    counts = d.get("funnel_counts", {}) or {}
+    stocks, last = _funnel_stocks(d)
+    keys = ["base", "allowed", "liquid", "group", "technical", "market", "final"]
+    labels = {
+        "base": "基础池",
+        "allowed": "风险后",
+        "liquid": "基础量价后",
+        "group": "同群后",
+        "technical": "条件后",
+        "market": "市场门后",
+        "final": "最终买单",
+    }
+    if last is None:
+        last = next((k for k in reversed(keys) if counts.get(k, 0) > 0), None)
+    previous = None
+    rows = []
+    version = [d.get("rule", ""), d.get("fingerprint", ""), d.get("sha256", "")[:16]]
+    rows.append([
+        record_key(d),
+        "0",
+        "分支判断",
+        _funnel_constraints(d, "branch"),
+        "—",
+        "—",
+        "—",
+        f"按 {cfg.BREADTH_SPLIT:.0%} 分支选择；本日 {d.get('branch', '—')}",
+        *version,
+    ])
+    for i, key in enumerate(keys, 1):
+        count = int(counts.get(key, 0))
+        removed = "—" if key == "base" or previous is None else str(previous - count)
+        note = "—"
+        if key == "market":
+            note = "市场门通过" if d.get("market_gate") else "市场门未通过"
+        elif key == "final":
+            note = d.get("reason") or "—"
+        if key == last:
+            note = "最后非0层" + ("；" + note if note != "—" else "")
+        listed = "、".join(stocks) if key == last and stocks else "—"
+        rows.append([
+            record_key(d),
+            str(i),
+            labels[key],
+            _funnel_constraints(d, key),
+            str(count),
+            removed,
+            listed,
+            note,
+            *version,
+        ])
+        previous = count
+    return rows
 
 
 def state(data):
@@ -165,10 +332,7 @@ def summary(data):
 
 def tables(d):
     year = d["date"][:4]
-    key = d["kind"] + "_" + d["date"]
-    # v4 首次运行保留 v3 同日原行，使用带版本后缀的独立行键，绝不覆盖 v3。
-    if d["kind"] == "plan" and d["date"] == cfg.FIRST_RUN and d.get("rule") == cfg.RULE_PROFILE:
-        key += "_v4"
+    key = record_key(d)
     book = d["account"]
     version = [d["rule"], d["fingerprint"], d["sha256"][:16]]
     status = ["策略", "参数指纹", "档案校验"]
@@ -253,37 +417,8 @@ def tables(d):
         ),
         (
             "限价漏斗" + year,
-            [
-                "档案",
-                "分支",
-                "主板基础池",
-                "风险后",
-                "基础量价后",
-                "同群后",
-                "条件后",
-                "市场门后",
-                "最终买单",
-                "说明",
-                *status,
-            ],
-            [
-                key,
-                d["branch"],
-                *[
-                    counts[k]
-                    for k in (
-                        "base",
-                        "allowed",
-                        "liquid",
-                        "group",
-                        "technical",
-                        "market",
-                        "final",
-                    )
-                ],
-                d["reason"],
-                *version,
-            ],
+            FUNNEL_COLUMNS,
+            funnel_rows(d),
         ),
         (
             "限价持仓" + year,
@@ -330,15 +465,24 @@ def tables(d):
 def append(fm, token, tok, title, columns, values):
     sid = fm.ensure_tab(token, tok, title, index=1)
     width = len(columns)
-    check(width == len(values) and 1 <= width <= 26, "页签字段契约错误")
-    values = ["" if x is None else str(x) for x in values]
+    multi = bool(values) and isinstance(values[0], (list, tuple))
+    row_list = (
+        [["" if x is None else str(x) for x in row] for row in values]
+        if multi
+        else [["" if x is None else str(x) for x in values]]
+    )
+    check(
+        bool(row_list) and all(len(row) == width for row in row_list) and 1 <= width <= 26,
+        "页签字段契约错误",
+    )
+    key_columns = (0, 1) if multi and width >= 2 else (0,)
 
     def read():
         rows = fm.read(sid, token, tok, ncol=width, nrow=300)
         filled = [i for i, row in enumerate(rows) if any(row)]
         check(filled == list(range(len(filled))), "页签存在中间空行 " + title)
         data = [(r + [""] * width)[:width] for r in rows if any(r)]
-        keys = [r[0] for r in data[1:]]
+        keys = [tuple(r[i] for i in key_columns) for r in data[1:]]
         check(
             all(keys) and len(keys) == len(set(keys)),
             "页签含重复或缺少的档案键 " + title,
@@ -347,21 +491,23 @@ def append(fm, token, tok, title, columns, values):
 
     before = read()
     check(not before or before[0] == columns, "已有页签表头异常，停止写入 " + title)
-    existing = [r for r in before if r[0] == values[0]]
+    # 多行漏斗以“档案”分组比较；单行表仍以第 1 列键比较。
+    first_key = row_list[0][0]
+    existing = [r for r in before if r[0] == first_key]
     if existing:
-        check(existing == [values], "同一档案已存在冲突记录 " + title)
+        check(existing == row_list, "同一档案已存在冲突记录 " + title)
         return
-    check(len(before) < 299, "页签容量不足 " + title)
+    check(len(before) + len(row_list) <= 299, "页签容量不足 " + title)
     # 仅写目标空行。遇到中间人为留空或不连续数据时不能覆盖下方记录。
     check(read() == before, "写入前页签已变化 " + title)
-    rows = [values] if before else [columns, values]
+    rows = row_list if before else [columns, *row_list]
     start = len(before) + 1
     end = start + len(rows) - 1
     area = f"{sid}!A{start}:{chr(64 + width)}{end}"
     url = "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/values"
     reply = fm.api("PUT", url, tok, {"valueRange": {"range": area, "values": rows}})
     check(
-        reply.get("code") == 0 and read() == [*(before or [columns]), values],
+        reply.get("code") == 0 and read() == [*(before or [columns]), *row_list],
         "远端回读未通过 " + title,
     )
 

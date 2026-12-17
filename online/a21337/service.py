@@ -289,7 +289,10 @@ def execute(
 def sync(kind, day, publish, *, live=src.LIVE, cache=src.CACHE):
     """仅补表，不补发交易提示。必须已有本版本校验通过的正式档案。"""
     src.date(day)
-    src.check(day >= cfg.EFFECTIVE, "历史版本仅可审计，不允许补表")
+    src.check(
+        day >= cfg.EFFECTIVE or (day == cfg.FIRST_RUN and archive.first_run_active(live)),
+        "历史版本仅可审计，不允许补表",
+    )
     src.check(day <= datetime.now(src.SH).strftime("%Y%m%d"), "禁止同步未来日期")
     with FileLock(str(cache / "operations.lock"), timeout=5):
         archive.inspect_chain(live)

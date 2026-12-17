@@ -229,8 +229,8 @@ def branch(market):
     )
 
 
-def rank(features, eligible, leg):
-    """在全池同一风险掩码内打分。最高分相同取代码顺序最前者。"""
+def _rank_parts(features, eligible, leg):
+    """返回分支过滤各层掩码、分数和第一名，供选股与分层漏斗共用同一实现。"""
     v = features.astype(np.float64, copy=False)
     r, r5, body, loc, vol, ma, prev = v[:, [0, 2, 5, 6, 9, 12, 19]].T
     strength, g1, g3, g5, g20, breadth = v[:, [25, 28, 29, 30, 32, 33]].T
@@ -262,7 +262,7 @@ def rank(features, eligible, leg):
         score = -r5 + 0.75 * r + loc + np.nan_to_num(g5) + 0.2 * np.nan_to_num(g20)
     pool = base & grouped & shape & np.isfinite(score)
     best = int(np.argmax(np.where(pool, score, -np.inf))) if pool.any() else -1
-    return (
+    returns = (
         best,
         float(score[best]) if best >= 0 else None,
         {
@@ -270,7 +270,15 @@ def rank(features, eligible, leg):
             "group": int((base & grouped).sum()),
             "technical": int(pool.sum()),
         },
+        {"liquid": base, "group": base & grouped, "technical": pool},
     )
+    return returns
+
+
+def rank(features, eligible, leg):
+    """在全池同一风险掩码内打分。最高分相同取代码顺序最前者。"""
+    best, value, counts, _ = _rank_parts(features, eligible, leg)
+    return best, value, counts
 
 
 def price_conflicts(panel, reference, low, high, lower, upper):
@@ -293,7 +301,7 @@ def decide(panel, blocked, account, *, conflicts=(), history=None):
     position = account["positions"][0] if owned else None
     leg, gate = branch(panel.market)
     allowed = panel.valid & ~np.isin(panel.codes, list(blocked))
-    idx, score, counts = rank(panel.features, allowed, leg)
+    idx, score, counts, masks = _rank_parts(panel.features, allowed, leg)
     # v4 首跑日 20261217 是生效日前的一次性兼容运行，必须使用 v4 规则；
     # 旧的 v3 replay 不传 history，仍按 v3 处理。
     current = panel.day >= cfg.EFFECTIVE or (
@@ -334,6 +342,19 @@ def decide(panel, blocked, account, *, conflicts=(), history=None):
         if cfg.STATUS != "active" or amount <= 0
         else "只保留同群首选，待次晨复核"
     )
+    final_mask = np.zeros(len(panel.valid), dtype=bool)
+    if buy:
+        final_mask[idx] = True
+    market_mask = masks["technical"] if gate else np.zeros(len(panel.valid), dtype=bool)
+    layer_masks = {
+        "base": panel.valid,
+        "allowed": allowed,
+        "liquid": masks["liquid"],
+        "group": masks["group"],
+        "technical": masks["technical"],
+        "market": market_mask,
+        "final": final_mask,
+    }
     funnel = dict(
         base=int(panel.valid.sum()),
         allowed=int(allowed.sum()),
@@ -341,6 +362,14 @@ def decide(panel, blocked, account, *, conflicts=(), history=None):
         market=counts["technical"] if gate else 0,
         final=int(buy),
     )
+    last = next(
+        key for key in ("final", "market", "technical", "group", "liquid", "allowed", "base")
+        if funnel[key] > 0
+    )
+    stocks = [
+        f"{panel.codes[i]} {panel.names[i]}"
+        for i in np.flatnonzero(layer_masks[last])
+    ]
     result = dict(
         market=panel.market.copy(),
         orders=[],
@@ -363,6 +392,8 @@ def decide(panel, blocked, account, *, conflicts=(), history=None):
         rank_score=score if buy else None,
         reason=reason,
         funnel_counts=funnel,
+        funnel_last=last,
+        funnel_stocks=stocks,
     )
     if current:
         rows = history[str(leg.buy)]

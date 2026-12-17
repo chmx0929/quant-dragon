@@ -1214,7 +1214,11 @@ def test_publication_to_full_offline_audit_across_price_locks(
         end = invoke("plan", day, publish=report.publish)
         assert invoke("plan", day, publish=report.publish) == end
     assert len(sends) == n * 4 and len(tabs) == 4
-    assert all(len(tab) == n + 1 for tab in tabs.values())
+    for name, tab in tabs.items():
+        if name == "限价漏斗2026":
+            assert len(tab) == n * 8 + 1
+        else:
+            assert len(tab) == n + 1
 
     def state():
         return {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
