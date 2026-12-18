@@ -105,7 +105,8 @@ def test_funnel_rows_show_layer_constraints_and_last_nonzero_stocks():
     rows = report.funnel_rows(d)
     assert all(row[0] == d["date"] for row in rows)
     assert [row[1] for row in rows] == [
-        "分支判断", "基础池", "风险后", "基础量价后", "同群后", "条件后", "市场门后", "最终买单"
+        "分支判断", "基础池", "风险后", "基础量价后", "同群后", "条件后", "市场门后",
+        "排序层", "v4新门槛", "最终买单",
     ]
     assert all(row[2] for row in rows)
     names = {

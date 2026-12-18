@@ -317,6 +317,9 @@ def decide(panel, blocked, account, *, conflicts=(), history=None):
         sizing.validate(history, panel.day, account)
         bp, rolling = sizing.budget(history, leg.buy)
     passed = not current or sizing.momentum_pass(leg.buy, first_ma5)
+    # 排序层与 v4 新门槛只在市场门通过后才成为可执行候选；单独记录层数供飞书漏斗展示。
+    ranking_count = int(gate and idx >= 0)
+    momentum_count = int(ranking_count and passed)
     amount = pf.budget(account, 1, 0, bp)
     buy = bool(
         not conflicts
@@ -346,6 +349,10 @@ def decide(panel, blocked, account, *, conflicts=(), history=None):
     if buy:
         final_mask[idx] = True
     market_mask = masks["technical"] if gate else np.zeros(len(panel.valid), dtype=bool)
+    ranking_mask = np.zeros(len(panel.valid), dtype=bool)
+    if ranking_count:
+        ranking_mask[idx] = True
+    momentum_mask = ranking_mask.copy() if momentum_count else np.zeros(len(panel.valid), dtype=bool)
     layer_masks = {
         "base": panel.valid,
         "allowed": allowed,
@@ -353,6 +360,8 @@ def decide(panel, blocked, account, *, conflicts=(), history=None):
         "group": masks["group"],
         "technical": masks["technical"],
         "market": market_mask,
+        "ranking": ranking_mask,
+        "momentum": momentum_mask,
         "final": final_mask,
     }
     funnel = dict(
@@ -362,9 +371,14 @@ def decide(panel, blocked, account, *, conflicts=(), history=None):
         market=counts["technical"] if gate else 0,
         final=int(buy),
     )
+    layer_counts = {**funnel, "ranking": ranking_count, "momentum": momentum_count}
     last = next(
-        key for key in ("final", "market", "technical", "group", "liquid", "allowed", "base")
-        if funnel[key] > 0
+        key
+        for key in (
+            "final", "momentum", "ranking", "market", "technical", "group",
+            "liquid", "allowed", "base",
+        )
+        if layer_counts[key] > 0
     )
     stocks = [
         f"{panel.codes[i]} {panel.names[i]}"
@@ -392,6 +406,12 @@ def decide(panel, blocked, account, *, conflicts=(), history=None):
         rank_score=score if buy else None,
         reason=reason,
         funnel_counts=funnel,
+        funnel_ranking=ranking_count,
+        funnel_momentum=momentum_count,
+        top_code=str(panel.codes[idx]) if idx >= 0 else "",
+        top_name=str(panel.names[idx]) if idx >= 0 else "",
+        top_score=score,
+        momentum_pass=bool(passed),
         funnel_last=last,
         funnel_stocks=stocks,
     )

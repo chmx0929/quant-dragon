@@ -165,7 +165,10 @@ def replay(day, live=src.LIVE, cache=src.CACHE):
                 archive.hash_record(archived[k]) == archive.hash_record(v)
                 for k, v in result.items()
                 # 17 日首跑档案封存时尚未包含分层股票字段；旧档不补写、不重算摘要。
-                if k not in ("funnel_last", "funnel_stocks") or k in archived
+                if k not in (
+                    "funnel_last", "funnel_stocks", "funnel_ranking", "funnel_momentum",
+                    "top_code", "top_name", "top_score", "momentum_pass",
+                ) or k in archived
             ),
             "离线重算与原档案不一致",
         )

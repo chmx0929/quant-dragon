@@ -1221,7 +1221,7 @@ def test_publication_to_full_offline_audit_across_price_locks(
     assert len(sends) == n * 4 and len(tabs) == 4
     for name, tab in tabs.items():
         if name == "限价漏斗2026":
-            assert len(tab) == 9
+            assert len(tab) == 11
             assert {row[0] for row in tab[1:]} == {dates[n]}
         else:
             assert len(tab) == n + 1

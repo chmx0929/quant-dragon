@@ -104,6 +104,27 @@ def _funnel_constraints(d, key):
         text += f" / {adv:.2%}" if isinstance(adv, (int, float)) else " / —"
         text += f" → {'通过' if d.get('market_gate') else '未通过'}"
         return text
+    if key == "ranking":
+        if leader:
+            formula = (
+                "2×收盘位置 + min(量比,4) + 0.35×日内涨幅 + 2×平均相关"
+                " + 同伴上涨比例 + 0.2×同伴日均涨幅"
+            )
+        else:
+            formula = (
+                "-前5日涨幅 + 0.75×当日涨幅 + 收盘位置"
+                " + 近5日群均涨幅 + 0.2×近20日群均涨幅"
+            )
+        return f"按既定公式打分，只取第1名（{formula}）；同分按代码升序；不递补"
+    if key == "momentum":
+        if not leader:
+            return "不适用（仅高相关领涨设5%动量门槛）；平台突破无此门槛"
+        ma5 = d.get("first_ma5")
+        actual = f"{ma5:+.4f}%" if isinstance(ma5, (int, float)) else "缺值"
+        return (
+            f"仅复核排序第1名：100×(T复权收盘÷mean(T−5…T−1复权收盘)−1)≥{cfg.MOMENTUM_MIN:g}%；"
+            f"本日 {actual}；不足或缺失→空仓，不递补"
+        )
     if key == "final":
         text = "市场门通过；收盘空仓；无价格冲突；首名存在；预算>0；策略 active；只买第一名"
         if leader:
@@ -120,7 +141,10 @@ def funnel_rows(d):
     """当前版本选股漏斗：每行一层，注明约束，最后非 0 层列出股票。"""
     counts = d.get("funnel_counts", {}) or {}
     stocks, last = _funnel_stocks(d)
-    keys = ["base", "allowed", "liquid", "group", "technical", "market", "final"]
+    keys = [
+        "base", "allowed", "liquid", "group", "technical", "market",
+        "ranking", "momentum", "final",
+    ]
     labels = {
         "base": "基础池",
         "allowed": "风险后",
@@ -128,10 +152,22 @@ def funnel_rows(d):
         "group": "同群后",
         "technical": "条件后",
         "market": "市场门后",
+        "ranking": "排序层",
+        "momentum": "v4新门槛",
         "final": "最终买单",
     }
+    gate = bool(d.get("market_gate"))
+    leader = d.get("branch") == cfg.LEADER.name
+    ranking = int(d.get("funnel_ranking", 1 if int(counts.get("market", 0)) > 0 else 0))
+    if "funnel_momentum" in d:
+        momentum = int(d["funnel_momentum"])
+    else:
+        ma5 = d.get("first_ma5")
+        passed = (not leader) or (isinstance(ma5, (int, float)) and ma5 >= cfg.MOMENTUM_MIN)
+        momentum = int(ranking and passed)
+    layer_counts = {**counts, "ranking": ranking, "momentum": momentum}
     if last is None:
-        last = next((k for k in reversed(keys) if counts.get(k, 0) > 0), None)
+        last = next((k for k in reversed(keys) if layer_counts.get(k, 0) > 0), None)
     previous = None
     rows = []
     rows.append([
@@ -144,11 +180,20 @@ def funnel_rows(d):
         f"按 {cfg.BREADTH_SPLIT:.0%} 分支选择；本日 {d.get('branch', '—')}",
     ])
     for i, key in enumerate(keys, 1):
-        count = int(counts.get(key, 0))
+        count = int(layer_counts.get(key, 0))
         removed = "—" if key == "base" or previous is None else str(previous - count)
         note = "—"
         if key == "market":
             note = "市场门通过" if d.get("market_gate") else "市场门未通过"
+        elif key == "ranking":
+            note = "—" if count else ("市场门未通过，无排序候选" if not gate else "无合格候选")
+        elif key == "momentum":
+            if not gate:
+                note = "市场门未通过，无排序候选"
+            elif not leader:
+                note = "不适用（仅高相关领涨）"
+            elif not d.get("momentum_pass", momentum > 0):
+                note = "首名动量不足，空仓（不递补）"
         elif key == "final":
             note = d.get("reason") or "—"
         if key == last:
