@@ -12,8 +12,6 @@ from .provider import check, InputError
 WORKBOOK = "EnCLsqYW9hzwGjtXLzAc2Hfjn5e"
 
 FUNNEL_COLUMNS = [
-    "档案",
-    "序号",
     "基准日",
     "层级",
     "约束条件",
@@ -21,9 +19,6 @@ FUNNEL_COLUMNS = [
     "剔除股票数",
     "对应股票",
     "说明",
-    "策略",
-    "参数指纹",
-    "档案校验",
 ]
 
 
@@ -139,10 +134,7 @@ def funnel_rows(d):
         last = next((k for k in reversed(keys) if counts.get(k, 0) > 0), None)
     previous = None
     rows = []
-    version = [d.get("rule", ""), d.get("fingerprint", ""), d.get("sha256", "")[:16]]
     rows.append([
-        record_key(d),
-        "0",
         d["date"],
         "分支判断",
         _funnel_constraints(d, "branch"),
@@ -150,7 +142,6 @@ def funnel_rows(d):
         "—",
         "—",
         f"按 {cfg.BREADTH_SPLIT:.0%} 分支选择；本日 {d.get('branch', '—')}",
-        *version,
     ])
     for i, key in enumerate(keys, 1):
         count = int(counts.get(key, 0))
@@ -164,8 +155,6 @@ def funnel_rows(d):
             note = "最后非0层" + ("；" + note if note != "—" else "")
         listed = "、".join(stocks) if key == last and stocks else "—"
         rows.append([
-            record_key(d),
-            str(i),
             d["date"],
             labels[key],
             _funnel_constraints(d, key),
@@ -173,7 +162,6 @@ def funnel_rows(d):
             removed,
             listed,
             note,
-            *version,
         ])
         previous = count
     return rows
@@ -465,7 +453,52 @@ def tables(d):
     ]
 
 
+def append_latest(fm, token, tok, title, columns, values):
+    """选股漏斗只保留最新基准日：新日期整页替换，同日同内容幂等。"""
+    check(columns == FUNNEL_COLUMNS, "漏斗字段契约错误")
+    sid = fm.ensure_tab(token, tok, title, index=1)
+    width = len(columns)
+    row_list = [["" if x is None else str(x) for x in row] for row in values]
+    check(
+        bool(row_list) and all(len(row) == width for row in row_list) and 1 <= width <= 26,
+        "页签字段契约错误",
+    )
+    new_date = row_list[0][0]
+    check(all(row[0] == new_date for row in row_list), "漏斗基准日不一致")
+
+    def read():
+        rows = fm.read(sid, token, tok, ncol=width, nrow=300)
+        filled = [i for i, row in enumerate(rows) if any(row)]
+        check(filled == list(range(len(filled))), "页签存在中间空行 " + title)
+        data = [(r + [""] * width)[:width] for r in rows if any(r)]
+        dates = {r[0] for r in data[1:]}
+        check(len(dates) <= 1, "漏斗存在多个基准日 " + title)
+        return data
+
+    before = read()
+    check(not before or before[0] == columns, "已有页签表头异常，停止写入 " + title)
+    if len(before) > 1:
+        old_date = before[1][0]
+        if new_date < old_date:
+            return  # 只保留最新基准日；旧日补表不能覆盖新一期漏斗
+        if new_date == old_date:
+            check(before[1:] == row_list, "同一基准日漏斗已存在冲突记录 " + title)
+            return
+    check(read() == before, "写入前页签已变化 " + title)
+    rows = [columns, *row_list]
+    rows += [[""] * width] * max(0, len(before) - len(rows))
+    area = f"{sid}!A1:{chr(64 + width)}{len(rows)}"
+    url = "https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/" + token + "/values"
+    reply = fm.api("PUT", url, tok, {"valueRange": {"range": area, "values": rows}})
+    check(
+        reply.get("code") == 0 and read() == [columns, *row_list],
+        "远端回读未通过 " + title,
+    )
+
+
 def append(fm, token, tok, title, columns, values):
+    if columns == FUNNEL_COLUMNS:
+        return append_latest(fm, token, tok, title, columns, values)
     sid = fm.ensure_tab(token, tok, title, index=1)
     width = len(columns)
     multi = bool(values) and isinstance(values[0], (list, tuple))

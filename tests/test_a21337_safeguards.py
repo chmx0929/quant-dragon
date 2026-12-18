@@ -1186,9 +1186,14 @@ def test_publication_to_full_offline_audit_across_price_locks(
         assert action == "PUT" and auth == "offline" and report.WORKBOOK in url
         block = payload["valueRange"]
         tab, area = block["range"].split("!")
-        assert area.startswith("A" + str(len(tabs[tab]) + 1) + ":")
         sends.append(tab)
-        tabs[tab].extend(copy.deepcopy(block["values"]))
+        start = int(area.split(":")[0][1:])
+        if start == 1:
+            # 选股漏斗只保留最新基准日：整页替换（含清掉旧期尾部行）。
+            tabs[tab] = copy.deepcopy(block["values"])
+        else:
+            assert start == len(tabs[tab]) + 1
+            tabs[tab].extend(copy.deepcopy(block["values"]))
         if lost.pop(tab, False):
             raise TimeoutError("离线演练，写入后丢失应答")
         return {"code": 0}
@@ -1216,7 +1221,8 @@ def test_publication_to_full_offline_audit_across_price_locks(
     assert len(sends) == n * 4 and len(tabs) == 4
     for name, tab in tabs.items():
         if name == "限价漏斗2026":
-            assert len(tab) == n * 8 + 1
+            assert len(tab) == 9
+            assert {row[0] for row in tab[1:]} == {dates[n]}
         else:
             assert len(tab) == n + 1
 

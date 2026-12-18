@@ -103,18 +103,18 @@ def test_funnel_rows_show_layer_constraints_and_last_nonzero_stocks():
         sha256="0" * 64,
     )
     rows = report.funnel_rows(d)
-    assert all(row[2] == d["date"] for row in rows)
-    assert [row[3] for row in rows] == [
+    assert all(row[0] == d["date"] for row in rows)
+    assert [row[1] for row in rows] == [
         "分支判断", "基础池", "风险后", "基础量价后", "同群后", "条件后", "市场门后", "最终买单"
     ]
-    assert all(row[4] for row in rows)
+    assert all(row[2] for row in rows)
     names = {
         "base": "基础池", "allowed": "风险后", "liquid": "基础量价后",
         "group": "同群后", "technical": "条件后", "market": "市场门后", "final": "最终买单",
     }
-    last_row = next(row for row in rows if row[3] == names[d["funnel_last"]])
-    assert last_row[7] != "—" and "最后非0层" in last_row[8]
-    assert all(row[7] == "—" for row in rows if row is not last_row)
+    last_row = next(row for row in rows if row[1] == names[d["funnel_last"]])
+    assert last_row[5] != "—" and "最后非0层" in last_row[6]
+    assert all(row[5] == "—" for row in rows if row is not last_row)
 
 
 @pytest.mark.parametrize(
