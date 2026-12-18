@@ -14,6 +14,7 @@ WORKBOOK = "EnCLsqYW9hzwGjtXLzAc2Hfjn5e"
 FUNNEL_COLUMNS = [
     "档案",
     "序号",
+    "基准日",
     "层级",
     "约束条件",
     "剩余股票数",
@@ -142,6 +143,7 @@ def funnel_rows(d):
     rows.append([
         record_key(d),
         "0",
+        d["date"],
         "分支判断",
         _funnel_constraints(d, "branch"),
         "—",
@@ -164,6 +166,7 @@ def funnel_rows(d):
         rows.append([
             record_key(d),
             str(i),
+            d["date"],
             labels[key],
             _funnel_constraints(d, key),
             str(count),
