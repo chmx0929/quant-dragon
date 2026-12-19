@@ -7,7 +7,7 @@ import json
 from filelock import FileLock
 
 from config import a21337 as cfg
-from . import archive, checks, portfolio, preopen, snapshot, scorecard, sizing
+from . import archive, checks, funnel, portfolio, preopen, snapshot, scorecard, sizing
 from . import provider as src
 
 
@@ -17,17 +17,11 @@ def window(kind, day, now):
         now.tzinfo is not None and now.utcoffset() == src.SH.utcoffset(now),
         "执行时间必须使用上海时区",
     )
-    if kind == "morning":
-        src.check(
-            day == now.strftime("%Y%m%d") and day >= cfg.EFFECTIVE,
-            "只处理生效日起的上海当日，历史查验请用 replay",
-        )
-    else:
-        src.check(
-            day == now.strftime("%Y%m%d")
-            and (day >= cfg.EFFECTIVE or day == cfg.FIRST_RUN),
-            "只处理生效日或首次运行日的上海当日，历史查验请用 replay",
-        )
+    # 17 日的首跑已完成。只允许归档核对，任何时钟参数均不能重开首跑。
+    src.check(
+        day == now.strftime("%Y%m%d") and day >= cfg.EFFECTIVE,
+        "只处理生效日起的上海当日，历史查验请用 replay",
+    )
     clock = now.strftime("%H%M%S")
     if kind == "morning":
         src.check(
@@ -67,9 +61,11 @@ def morning_receipt(live, day, last):
     return receipt
 
 
-def close_plan(cal, inputs, last, receipt, cache, *, live, save=False, first_run=False):
+def close_plan(
+    cal, inputs, last, receipt, cache, *, live, save=False, historical_gate=False
+):
     day = cal["day"]
-    v4 = first_run or day >= cfg.EFFECTIVE
+    src.check(not historical_gate or not save, "历史诊断不得写入正式快照")
     checks.state(last)
     if receipt is not None:
         checks.receipt(last, receipt)
@@ -84,22 +80,17 @@ def close_plan(cal, inputs, last, receipt, cache, *, live, save=False, first_run
         inputs.prices[day],
         inputs.execution["matched"],
     )
-    if v4:
-        history = sizing.advance(last, day, events, account)
-        decision, groups, risks = snapshot.calculate(
-            cal, inputs, account, history=history
-        )
-    else:
-        decision, groups, risks = snapshot.calculate(cal, inputs, account)
+    checks.settlement(receipt, events, proof)
+    history = sizing.advance(last, day, events, account)
+    kwargs = {"historical_gate": True} if historical_gate else {}
+    decision, groups, risks = snapshot.calculate(
+        cal, inputs, account, history=history, **kwargs
+    )
     if save:
+        src.check(day >= cfg.EFFECTIVE, "禁止覆盖首跑及历史快照")
         folder = cache / "snapshot" / day
-        groups_name, screen_name = (
-            ("groups_v4.json", "screen_v4.json")
-            if first_run
-            else ("groups.json", "screen.json")
-        )
-        src.store(folder / groups_name, groups)
-        src.store(folder / screen_name, risks)
+        src.store(folder / "groups.json", groups)
+        src.store(folder / "screen.json", risks)
     if unconfirmed:
         decision["warning"] = (
             "晨核已封存，缺截止前发布回读凭据。模型取消新买，原待卖延续，"
@@ -155,23 +146,31 @@ def replay(day, live=src.LIVE, cache=src.CACHE):
             )
         last = archive.previous(live, cal)
         receipt = morning_receipt(live, day, last)
+        # 只有精确匹配原档的两天可以使用旧版输出字段。其余日期即使自行
+        # 重算了摘要，缺少排序/动量/名单中的任何一项也必须失败。
+        omitted = funnel.original_omissions(archived["sha256"])
         result = close_plan(
-            cal, inputs, last, receipt, cache, live=live, first_run=first_run
+            cal, inputs, last, receipt, cache, live=live, historical_gate=bool(omitted)
         )
+        if first_run:
+            src.check(
+                funnel.first_run_stocks(cache)
+                == (result["funnel_last"], result["funnel_stocks"]),
+                "首跑漏斗股票与原行情复算不一致",
+            )
         src.check(
             archived["previous_sha256"] == last["sha256"]
             and archived["previous"] == last["date"]
             and all(
-                archive.hash_record(archived[k]) == archive.hash_record(v)
+                k in archived
+                and archive.hash_record(archived[k]) == archive.hash_record(v)
                 for k, v in result.items()
-                # 17 日首跑档案封存时尚未包含分层股票字段；旧档不补写、不重算摘要。
-                if k not in (
-                    "funnel_last", "funnel_stocks", "funnel_ranking", "funnel_momentum",
-                    "top_code", "top_name", "top_score", "momentum_pass",
-                ) or k in archived
+                if k not in omitted
             ),
             "离线重算与原档案不一致",
         )
+        # 回放没有正式签发权限。把原件摘要和重算结果分开，保留旧档门前诊断的来源。
+        result["source_sha256"] = archived["sha256"]
     return dict(kind="replay", date=day, rule=rule, mode="replay", **result)
 
 
@@ -189,8 +188,7 @@ def execute(
     """同日重试只核验和重发原档案。没有晨核的日期不能按日线补记早盘委托。"""
     clock = now or (lambda: datetime.now(src.SH))
     window(kind, day, clock())
-    first_run = kind == "plan" and day == cfg.FIRST_RUN
-    path = archive.first_run_path(live) if first_run else archive.address(live, kind, day)
+    path = archive.address(live, kind, day)
     cache.mkdir(exist_ok=True, parents=True)
     with FileLock(str(cache / "operations.lock"), timeout=5):
         if path.exists():
@@ -204,42 +202,24 @@ def execute(
                     "已过新指令截止时间，历史凭据仅可审计",
                 )
         else:
-            if first_run:
-                # 一次性首跑：只读 v3 已封存的 17 日原始快照和 v3 原晨核，
-                # 不重新联网取数，不覆盖 v3 原件，不重复结算。
-                archive.inspect_chain(live)
-                cal, inputs = snapshot.reopen(cache, day)
-                last = archive.previous(live, cal)
-                receipt = morning_receipt(live, day, last)
-                result = close_plan(
-                    cal,
-                    inputs,
-                    last,
-                    receipt,
-                    cache,
-                    live=live,
-                    save=not preview,
-                    first_run=True,
+            pro = pro if pro is not None else src.client()
+            cal = src.calendar(pro, day)
+            if cal is None:
+                return dict(kind="closed", date=day, rule=cfg.RULE_PROFILE)
+            archive.inspect_chain(live)
+            last = archive.previous(live, cal)
+            if kind == "morning":
+                src.check(
+                    not archive.address(live, "plan", day).exists(),
+                    "收盘档案已存在，不能补晨核",
                 )
+                result = morning_check(pro, cal, last, cache, save=not preview)
             else:
-                pro = pro if pro is not None else src.client()
-                cal = src.calendar(pro, day)
-                if cal is None:
-                    return dict(kind="closed", date=day, rule=cfg.RULE_PROFILE)
-                archive.inspect_chain(live)
-                last = archive.previous(live, cal)
-                if kind == "morning":
-                    src.check(
-                        not archive.address(live, "plan", day).exists(),
-                        "收盘档案已存在，不能补晨核",
-                    )
-                    result = morning_check(pro, cal, last, cache, save=not preview)
-                else:
-                    receipt = morning_receipt(live, day, last)
-                    inputs = snapshot.collect(pro, cal, cache, previous=last)
-                    result = close_plan(
-                        cal, inputs, last, receipt, cache, live=live, save=not preview
-                    )
+                receipt = morning_receipt(live, day, last)
+                inputs = snapshot.collect(pro, cal, cache, previous=last)
+                result = close_plan(
+                    cal, inputs, last, receipt, cache, live=live, save=not preview
+                )
             completed = clock()
             window(kind, day, completed)
             if kind == "morning" and archive.executable(result):
@@ -266,6 +246,7 @@ def execute(
                         )
             else:
                 checks.state(data)
+                scorecard.movement(last, data)
             if not preview:
                 data = archive.commit(live, data)
         if preview:
@@ -295,7 +276,7 @@ def sync(kind, day, publish, *, live=src.LIVE, cache=src.CACHE):
     """仅补表，不补发交易提示。必须已有本版本校验通过的正式档案。"""
     src.date(day)
     src.check(
-        day >= cfg.EFFECTIVE or (day == cfg.FIRST_RUN and archive.first_run_active(live)),
+        day >= cfg.EFFECTIVE or (kind == "plan" and day == cfg.FIRST_RUN),
         "历史版本仅可审计，不允许补表",
     )
     src.check(day <= datetime.now(src.SH).strftime("%Y%m%d"), "禁止同步未来日期")
@@ -357,9 +338,9 @@ def audit(*, live=src.LIVE, cache=src.CACHE):
         replayed=len(rows),
         last_record=latest,
         pending_morning=latest if latest > last["date"] else None,
-        # 完整交接链包含 v3 最后一个空仓日；v4 首次运行后由 v4 17 日档案接续。
+        # 首个正式日结是独立的 v4 首跑。v3 同晚计划不能再算一次。
         performance=scorecard.report(rows, account),
-        active_performance=scorecard.current(rows, first_run=archive.first_run_active(live)),
+        active_performance=scorecard.current(rows),
         missing_dispatches=unconfirmed,
         model_nav=account["nav"],
         closed=account["closed"],

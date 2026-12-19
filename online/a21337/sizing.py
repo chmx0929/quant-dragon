@@ -23,7 +23,7 @@ def validate(history, day, account):
     for rows in history.values():
         check(isinstance(rows, list) and len(rows) <= cfg.WINDOW, "平仓窗口长度错误")
         saturated |= len(rows) == cfg.WINDOW
-        # 2026-12-17 盘后首跑可在 18 日结算首笔卖出；此后 v4 的已平仓样本从首跑日开始。
+        # 从首跑的空历史开始。实际入场与卖出时序另由 advance 和持仓账逐日核对。
         prior = cfg.FIRST_RUN
         for row in rows:
             check(isinstance(row, list) and len(row) == 2, "平仓样本字段错误")
@@ -61,30 +61,22 @@ def advance(last, day, events, book):
         old = pf.empty()
         history = empty()
     elif day == cfg.EFFECTIVE:
-        if last.get("rule") == cfg.RULE_PROFILE and last.get("date") == cfg.FIRST_RUN:
-            check(
-                last["next_day"] == day
-                and last.get("previous") == cfg.ORIGIN
-                and last.get("previous_sha256") == cfg.ORIGIN_SHA
-                and last.get("history") == empty()
-                and last.get("account") == pf.empty()
-                and not last.get("orders")
-                and not last.get("has_buy")
-                and not last.get("has_sell"),
-                "v4 首次运行交接不是空仓",
-            )
-            old = last["account"]
-            history = empty()
-        else:
-            check(
-                last["date"] == cfg.PREVIOUS_DAY
-                and last["sha256"] == cfg.HANDOFF_SHA
-                and last.get("input_sha256") == cfg.HANDOFF_INPUT_SHA
-                and old == pf.empty()
-                and not last["orders"],
-                "v4 只接受指定的 v3 空仓交接",
-            )
-            history = empty()
+        check(
+            last.get("rule") == cfg.RULE_PROFILE
+            and last.get("date") == cfg.FIRST_RUN
+            and last.get("sha256") == cfg.FIRST_RUN_SHA
+            and last.get("input_sha256") == cfg.HANDOFF_INPUT_SHA
+            and last.get("previous") == cfg.ORIGIN
+            and last.get("previous_sha256") == cfg.ORIGIN_SHA
+            and last.get("morning_sha256") == cfg.HANDOFF_MORNING_SHA
+            and last.get("history") == empty()
+            and old == pf.empty()
+            and not last.get("orders")
+            and not last.get("has_buy")
+            and not last.get("has_sell"),
+            "首个常规日只承接 v4 首次运行空仓原件",
+        )
+        history = empty()
     else:
         check(last["date"] >= cfg.EFFECTIVE, "缺少上一交易日的分支历史")
         validate(last.get("history"), last["date"], old)

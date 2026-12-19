@@ -10,7 +10,7 @@ import pandas as pd
 
 from config import a21337 as cfg
 from .provider import halted_at
-from . import archive, portfolio as pf, provider as src, risk
+from . import archive, checks, portfolio as pf, provider as src, risk
 
 
 class AwaitingMarketData(src.InputError):
@@ -169,7 +169,7 @@ def review(pro, cal, last, cache, *, save=False):
         exits=[],
     )
     if not orders and not last["has_sell"]:
-        result["decision"] = "继续持有" if positions else "无候选，空仓"
+        result["decision"] = checks.morning_text([], [], positions)
         return result
     st = refreshed(pro, day, "stock_st", "ts_code,trade_date") if orders else None
     limits = refreshed(
@@ -211,7 +211,7 @@ def review(pro, cal, last, cache, *, save=False):
     if save:
         src.store(cache / "morning" / (day + ".json"), source)
     allowed = sum(d["approved"] for d in decisions)
-    message = f"新买放行 {allowed}/{len(orders)}，待卖 {len(exits)}"
+    message = checks.morning_text(decisions, exits, positions)
     return {
         **result,
         "decisions": decisions,

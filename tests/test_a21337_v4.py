@@ -99,19 +99,35 @@ def test_veto_after_first_never_substitutes_or_changes_branch(ma, approved):
 def test_funnel_rows_show_layer_constraints_and_last_nonzero_stocks():
     d = model.decide(panel(), {}, pf.empty(), history=sizing.empty())
     d.update(
-        kind="plan", date=DAY, rule=cfg.RULE_PROFILE, fingerprint=cfg.FINGERPRINT,
+        kind="plan",
+        date=DAY,
+        rule=cfg.RULE_PROFILE,
+        fingerprint=cfg.FINGERPRINT,
         sha256="0" * 64,
     )
     rows = report.funnel_rows(d)
     assert all(row[0] == d["date"] for row in rows)
     assert [row[1] for row in rows] == [
-        "分支判断", "基础池", "风险后", "基础量价后", "同群后", "条件后", "市场门后",
-        "排序层", "v4新门槛", "最终买单",
+        "分支判断",
+        "基础池",
+        "风险后",
+        "基础量价后",
+        "同群后",
+        "条件后",
+        "市场门后",
+        "排序层",
+        "v4新门槛",
+        "最终买单",
     ]
     assert all(row[2] for row in rows)
     names = {
-        "base": "基础池", "allowed": "风险后", "liquid": "基础量价后",
-        "group": "同群后", "technical": "条件后", "market": "市场门后", "final": "最终买单",
+        "base": "基础池",
+        "allowed": "风险后",
+        "liquid": "基础量价后",
+        "group": "同群后",
+        "technical": "条件后",
+        "market": "市场门后",
+        "final": "最终买单",
     }
     last_row = next(row for row in rows if row[1] == names[d["funnel_last"]])
     assert last_row[5] != "—" and "最后非0层" in last_row[6]
@@ -244,7 +260,7 @@ def test_history_changes_rejected_even_when_archive_hash_is_recomputed(
         archive.inspect_chain(live)
 
 
-def test_audit_separates_v4_from_the_historical_empty_bridge(tmp_path, monkeypatch):
+def test_audit_counts_v4_first_once_and_excludes_same_day_v3(tmp_path, monkeypatch):
     dates, invoke, live = lifecycle(tmp_path, monkeypatch)
     cache = tmp_path / "cache"
 
@@ -257,8 +273,8 @@ def test_audit_separates_v4_from_the_historical_empty_bridge(tmp_path, monkeypat
     monkeypatch.setattr(snapshot, "reopen", reopen)
     audit = service.audit(live=live, cache=cache)
     assert audit["performance"]["total"]["trading_days"] == 1
-    assert audit["active_performance"]["total"] is None
-    assert audit["active_performance"]["annual"] == {}
+    assert audit["active_performance"]["total"]["trading_days"] == 1
+    assert audit["active_performance"]["annual"]["2026"]["begin"] == cfg.FIRST_RUN
     for day in dates[1:7]:
         invoke("morning", day)
         invoke("plan", day)
@@ -268,7 +284,7 @@ def test_audit_separates_v4_from_the_historical_empty_bridge(tmp_path, monkeypat
     assert active["profile"] == cfg.RULE_PROFILE
     assert active["total"] == active["annual"]["2026"]
     stats = active["total"]
-    assert stats["begin"] == cfg.EFFECTIVE and stats["trading_days"] == 6
+    assert stats["begin"] == cfg.FIRST_RUN and stats["trading_days"] == 7
     assert stats["model_buys"] == stats["closed"] == 1
     assert stats["deferred_sales"] == 3 and stats["win_rate"] == 0
     assert stats["closing_nav"] == pytest.approx(audit["model_nav"])
@@ -277,32 +293,42 @@ def test_audit_separates_v4_from_the_historical_empty_bridge(tmp_path, monkeypat
 def test_archived_version_cannot_be_reissued_or_renamed(tmp_path):
     live = copytree(BRIDGE, tmp_path / "live")
     assert archive.inspect_chain(live)["verified_plans"] == 1
-    h = archive.read(live, "plan", cfg.PREVIOUS_DAY)
+    first = archive.read(live, "plan", cfg.FIRST_RUN)
+    assert first["sha256"] == cfg.FIRST_RUN_SHA
+    h = archive._read_v3_plan(live)
     with pytest.raises(src.InputError):
         report.publish(h)
     with pytest.raises(src.InputError):
         service.sync(
-            "plan",
-            cfg.PREVIOUS_DAY,
+            "morning",
+            cfg.FIRST_RUN,
             lambda d: pytest.fail("不得补发旧版"),
             live=live,
             cache=tmp_path,
         )
-    with pytest.raises(src.InputError):
-        archive.commit(live, h)
-    wrong = live / cfg.VERSION / "plan_20261217.json"
-    src.store(wrong, h)
-    with pytest.raises(src.InputError, match="首次运行"):
+    for original in (h, first):
+        with pytest.raises(src.InputError):
+            archive.commit(live, original)
+    path = archive.address(live, "plan", cfg.FIRST_RUN)
+    assert path == archive.first_run_path(live)
+    for altered in (h, dict(first, reason="人为修改")):
+        altered.pop("sha256")
+        src.store(path, dict(altered, sha256=archive.hash_record(altered)))
+        with pytest.raises(src.InputError, match="首次运行"):
+            archive.inspect_chain(live)
+    path.unlink()
+    with pytest.raises(src.InputError, match="缺少"):
+        archive.read(live, "plan", cfg.FIRST_RUN)
+    with pytest.raises(src.InputError, match="缺少"):
         archive.inspect_chain(live)
-    wrong.unlink()
-    h.pop("sha256")
+    src.store(path, first)
     h["reason"] = "人为修改"
     src.store(
-        archive.address(live, "plan", cfg.PREVIOUS_DAY),
+        live / cfg.V3_VERSION / path.name,
         dict(h, sha256=archive.hash_record(h)),
     )
     with pytest.raises(src.InputError, match="交接"):
-        archive.read(live, "plan", cfg.PREVIOUS_DAY)
+        archive.inspect_chain(live)
 
 
 def test_active_state_checks_order_budget_cap_and_veto():

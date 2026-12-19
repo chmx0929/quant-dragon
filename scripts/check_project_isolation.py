@@ -2,6 +2,7 @@
 
 import argparse
 import ast
+from importlib.util import resolve_name
 import hashlib
 import json
 from pathlib import Path
@@ -28,7 +29,12 @@ def audit(*, offline=True):
         and active["fingerprint"] == digest == cfg.FINGERPRINT == "bf664a9aff884408"
         and active["status"] == "active"
         and active["executor"] == "model"
-        and cfg.ORIGIN < cfg.PREVIOUS_DAY < cfg.EFFECTIVE == "20261218"
+        and cfg.ORIGIN
+        < cfg.PREVIOUS_DAY
+        == cfg.FIRST_RUN
+        == active["first_run"]
+        == "20261217"
+        and cfg.EFFECTIVE == "20261218"
     ):
         errors.append("线上策略、指纹或交接版本不一致")
     if feishu_projects.token("a21337") != WORKBOOK:
@@ -74,6 +80,10 @@ def audit(*, offline=True):
                 modules.update(x.name for x in node.names)
             elif isinstance(node, ast.ImportFrom):
                 mod = node.module or ""
+                if node.level:
+                    # 例如 .archive 是在线账本模块，不能当成根目录下的历史归档。
+                    package = ".".join(path.relative_to(ROOT).parent.parts)
+                    mod = resolve_name("." * node.level + mod, package)
                 modules.add(mod)
                 modules.update(mod + "." + x.name for x in node.names)
         if any(

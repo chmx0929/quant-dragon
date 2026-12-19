@@ -5,6 +5,7 @@ import hashlib
 from io import BytesIO
 import json
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -67,14 +68,25 @@ def store(path, record):
 
 
 def halted_at(timings, time):
-    """S 为停牌，空区间为全天。带秒的区间按所给时刻比对。"""
-    now = (time + ":00")[:8]
+    """按秒比较半开停牌区间。9:30、09:30 和 09:30:00 必须得到相同结果。"""
+
+    def seconds(text):
+        match = re.fullmatch(r"(\d{1,2}):(\d{2})(?::(\d{2}))?", text.strip())
+        check(match, "停牌时点格式异常")
+        hour, minute, second = map(int, match.groups("0"))
+        check(hour < 24 and minute < 60 and second < 60, "停牌时点越界")
+        return (hour * 60 + minute) * 60 + second
+
+    now = seconds(time)
     for timing in timings:
-        if not timing:
+        if not timing or not timing.strip():
             return True
-        for interval in timing.split(","):
-            start, end = interval.split("-")
-            if (start + ":00")[:8] <= now < (end + ":00")[:8]:
+        for interval in timing.replace("，", ",").split(","):
+            start, sep, end = interval.partition("-")
+            check(sep, "停牌时段缺少起止时间")
+            left, right = seconds(start), seconds(end)
+            check(left < right, "停牌区间为空或逆序")
+            if left <= now < right:
                 return True
     return False
 

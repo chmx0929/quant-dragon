@@ -14,7 +14,13 @@ VERSION = "limit_v4"
 # 独立封存为 limit_v4/plan_20261217.json，作为 18 日唯一承接计划。
 # 该常量不属于策略参数 PARAMETERS，不改变参数指纹。
 FIRST_RUN = "20261217"
-# 版本交接和原风险底表各有独立时点。只从这份已发布的 v3 空仓开始新策略。
+# 两份历史 v4 计划早于完整漏斗字段。兼容范围按内容锁定，不放宽后续收盘的校验。
+FIRST_RUN_SHA = "8972fbb708027334d669cc04599494a177cc3f6b73ab0faa856d9e03f96386b8"
+FIRST_RUN_FUNNEL_SHA = (
+    "f2df092caaa6cdbb67921bf7bee8b53878840bda70f4814bb2a1c525c5909d85"
+)
+FIRST_REGULAR_SHA = "498b4d3afab019b1960dba36947fb5025ca1d4fd5cf44f144e725dff305a4cef"
+# 保留原 v3 版本指纹材料。17 日行情及晨核仍按原件核对，原 v3 计划仅供审计。
 HANDOFF_SHA = "68c1f71e11e62f2b55ae652abb064c89ceacc9c1782312292b29a60c3b860114"
 HANDOFF_INPUT_SHA = "cf497d1d4e324fe526ea9306dde16735c84bd80d14fe3c81d2897012a0ade20b"
 HANDOFF_MORNING_SHA = "9b45d149cb469b6486ceab9b51471cd8a448c3a4cdb5367a04e65a479a9772d4"

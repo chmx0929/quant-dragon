@@ -40,22 +40,15 @@ def previous_quotes(cache, cal, previous):
     if bridge:
         src.check(previous.get("sha256") == cfg.ORIGIN_SHA, "交接计划不符")
     if prior == cfg.PREVIOUS_DAY:
-        if previous.get("rule") == cfg.RULE_PROFILE:
-            src.check(
-                previous.get("date") == cfg.FIRST_RUN
-                and previous.get("previous") == cfg.ORIGIN
-                and previous.get("previous_sha256") == cfg.ORIGIN_SHA
-                and previous.get("morning_sha256") == cfg.HANDOFF_MORNING_SHA
-                and previous.get("next_day") == day
-                and previous.get("input_sha256") == cfg.HANDOFF_INPUT_SHA,
-                "v4 首跑衔接凭据不符",
-            )
-        else:
-            src.check(
-                previous.get("sha256") == cfg.HANDOFF_SHA
-                and previous.get("input_sha256") == cfg.HANDOFF_INPUT_SHA,
-                "v3 首尾衔接凭据不符",
-            )
+        src.check(
+            previous.get("rule") == cfg.RULE_PROFILE
+            and previous.get("sha256") == cfg.FIRST_RUN_SHA
+            and previous.get("previous") == cfg.ORIGIN
+            and previous.get("previous_sha256") == cfg.ORIGIN_SHA
+            and previous.get("morning_sha256") == cfg.HANDOFF_MORNING_SHA
+            and previous.get("input_sha256") == cfg.HANDOFF_INPUT_SHA,
+            "v4 首跑衔接凭据不符",
+        )
     claimed = cfg.ORIGIN_INPUT_SHA if bridge else previous.get("input_sha256")
     src.check(
         hashlib.sha256(content).hexdigest() == claimed,
@@ -178,7 +171,7 @@ def reopen(cache, day):
     )
 
 
-def calculate(cal, inputs, account, *, history=None):
+def calculate(cal, inputs, account, *, history=None, historical_gate=False):
     """先选股，后命名。分类主档不参与门槛、同群计算、排序或退出。"""
     day = cal["day"]
     feed = inputs.feed
@@ -199,7 +192,12 @@ def calculate(cal, inputs, account, *, history=None):
         ),
     )
     decision = model.decide(
-        panel, risks["blocked"], account, conflicts=conflicts, history=history
+        panel,
+        risks["blocked"],
+        account,
+        conflicts=conflicts,
+        history=history,
+        historical_gate=historical_gate,
     )
     groups = labels.describe(panel)
     for order in decision["orders"]:

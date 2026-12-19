@@ -73,19 +73,19 @@ def test_refuse_order_changes_and_cash_overdraft():
     last,receipt=initial()
     ticks=dict(x=tick(),y=tick())
     for change in ("price","sequence","budget","repeat","day"):
-        l,r=deepcopy(last),deepcopy(receipt)
+        changed_plan, changed_receipt = deepcopy(last), deepcopy(receipt)
         if change=="price":
-            r["decisions"][0]["reference_fen"]=1010
+            changed_receipt["decisions"][0]["reference_fen"]=1010
         elif change=="sequence":
-            r["decisions"].reverse()
+            changed_receipt["decisions"].reverse()
         elif change=="budget":
-            l["orders"][0]["budget"]=1.
+            changed_plan["orders"][0]["budget"]=1.
         elif change=="repeat":
-            l["orders"][0]["code"]="y"
+            changed_plan["orders"][0]["code"]="y"
         elif change=="day":
-            r["date"]="20200106"
+            changed_receipt["date"]="20200106"
         with pytest.raises(InputError):
-            pf.settle("20200103",l,r,ticks)
+            pf.settle("20200103", changed_plan, changed_receipt, ticks)
     book,v=pf.settle("20200103",last,None,{})
     assert book==pf.empty() and len(v)==2 and all(o["kind"]=="取消" for o in v)
 

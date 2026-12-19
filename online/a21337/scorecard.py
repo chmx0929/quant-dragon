@@ -14,6 +14,84 @@ def same(left, right):
     return math.isclose(left, right, abs_tol=pf.EPS, rel_tol=pf.EPS)
 
 
+def _position_change(previous, current, kind):
+    """仅凭相邻已封存账目，核对建仓、原分支、待卖延续和峰值，避免次晨沿用错误持仓。"""
+    prior = previous.get("account", pf.empty())
+    book = current["account"]
+    day = current["date"]
+    check(
+        same(book["high"], max(prior["high"], book["nav"]))
+        and same(book["max_drawdown"], max(prior["max_drawdown"], book["drawdown"])),
+        "账户峰值或最大回撤与上一交易日不连续",
+    )
+    if not book["positions"]:
+        if kind == "模型卖出":
+            before = prior["positions"][0]
+            item = current["events"][0]
+            check(
+                item["entry_day"] == before["entry_day"]
+                and item["signal"] == before["trigger"]
+                and item["days"] == before["days"],
+                "平仓事件与原始仓位、触发日或持有天数不符",
+            )
+        return
+    pos = book["positions"][0]
+    if kind == "模型买入":
+        order = previous["orders"][0]
+        item = current["events"][0]
+        check(
+            all(pos[k] == order[k] for k in ("code", "name", "branch", "exit", "offer"))
+            and pos["entry_day"] == day
+            and pos["signal"] == item["signal"] == previous["date"]
+            and pos["days"] == 1
+            and pos["failed_exits"] == 0
+            and not pos["stale"]
+            and same(pos["entry"], item["price"])
+            and same(pos["used"], item["used"])
+            and same(pos["reserved"], order["budget"])
+            and same(item["budget"], order["budget"])
+            and same(pos["used"], order["budget"] * item["price"] / item["limit"])
+            and same(pos["mark"] / pos["cost"], pos["latest"] / pos["entry"])
+            and same(pos["peak"], max(pos["cost"], pos["mark"])),
+            "新持仓与原买单、成交价格或预留金额不符",
+        )
+        old_reason, old_day = "", ""
+    else:
+        before = prior["positions"][0]
+        fixed = (
+            "code",
+            "name",
+            "branch",
+            "entry_day",
+            "signal",
+            "entry",
+            "cost",
+            "units",
+            "reserved",
+            "used",
+            "exit",
+            "offer",
+        )
+        check(
+            all(pos[k] == before[k] for k in fixed)
+            and pos["days"] == before["days"] + 1
+            and pos["failed_exits"] == before["failed_exits"] + int(kind == "延卖")
+            and same(pos["peak"], max(before["peak"], pos["mark"]))
+            and (
+                not pos["stale"]
+                or (pos["mark"] == before["mark"] and pos["latest"] == before["latest"])
+            ),
+            "持仓成本、分支、盯市或延卖天数不连续",
+        )
+        old_reason, old_day = before["exit_reason"], before["trigger"]
+    expected = old_reason or pf.trigger(pos)
+    check(
+        pos["exit_reason"] == expected
+        and pos["trigger"] == (old_day or (day if expected else "")),
+        "退出条件或原待卖触发日被改变",
+    )
+
+
 def movement(previous, current):
     """用上一日的现金和已投入金额复核事件。持仓按复权回报盯市。"""
     prior = previous.get("account", pf.empty())
@@ -49,6 +127,8 @@ def movement(previous, current):
                 current["morning_sha256"] and current["dispatch_sha256"],
                 "模型委托缺晨核或回读凭据",
             )
+        if kind in ("模型买入", "模型卖出"):
+            pf.fill_basis(item)
         if kind == "模型买入":
             code = expected_code
             cash -= item["used"]
@@ -69,6 +149,7 @@ def movement(previous, current):
         same(cash, book["cash"]) and same(cash + value, book["nav"]),
         "按模型事件复算的资金不符",
     )
+    _position_change(previous, current, kind)
     required = previous["has_buy"] or previous["has_sell"]
     return dict(
         date=day,
@@ -121,9 +202,9 @@ def summarize(rows):
     )
 
 
-def current(rows, *, first_run=False):
-    """仅统计 v4 模型日结。首次运行成立时从 17 日首跑计划起算，否则从 18 日生效起。"""
-    start = cfg.FIRST_RUN if first_run else cfg.EFFECTIVE
+def current(rows):
+    """仅统计 v4 模型日结，含 17 日首次运行。"""
+    start = cfg.FIRST_RUN
     active = [r for r in rows if r["date"] >= start]
     return dict(
         profile=cfg.RULE_PROFILE,

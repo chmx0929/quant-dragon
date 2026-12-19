@@ -1,12 +1,10 @@
-"""限价计划、晨核和持仓报告。只向 A21337 专属工作簿追加，同日复跑必须是原记录。"""
+"""限价计划、晨核和持仓报告。仅同步正式账。漏斗按基准日更新，其余年度页只追加。"""
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
 
 from config import a21337 as cfg
-from . import archive
+from . import archive, funnel, portfolio as pf, provider as src
 from .provider import check, InputError
 
 WORKBOOK = "EnCLsqYW9hzwGjtXLzAc2Hfjn5e"
@@ -25,189 +23,153 @@ FUNNEL_COLUMNS = [
 def record_key(d):
     key = d["kind"] + "_" + d["date"]
     # v4 首次运行保留 v3 同日原行，使用带版本后缀的独立行键，绝不覆盖 v3。
-    if d["kind"] == "plan" and d["date"] == cfg.FIRST_RUN and d.get("rule") == cfg.RULE_PROFILE:
+    if (
+        d["kind"] == "plan"
+        and d["date"] == cfg.FIRST_RUN
+        and d.get("rule") == cfg.RULE_PROFILE
+    ):
         key += "_v4"
     return key
 
 
-def _funnel_stocks(d):
-    """返回最后一个非 0 层的股票。旧首跑档案无该字段时读本机只读旁证。"""
-    if d.get("funnel_stocks"):
-        return list(d["funnel_stocks"]), d.get("funnel_last")
-    if d.get("date") == cfg.FIRST_RUN and d.get("rule") == cfg.RULE_PROFILE:
-        path = (
-            Path(__file__).resolve().parents[2]
-            / "data/a21337/snapshot" / d["date"] / "funnel_v4.json"
-        )
-        if path.is_file():
-            data = json.loads(path.read_bytes())
-            return list(data.get("stocks", [])), data.get("last")
-    return [], d.get("funnel_last")
-
-
-def _funnel_constraints(d, key):
-    leg = cfg.BRANCHES.get(d.get("side"))
-    if leg is None:
-        leg = next((x for x in cfg.BRANCHES.values() if x.name == d.get("branch")), cfg.LEADER)
-    market = d.get("market", {}) or {}
+def _funnel_constraints(d, key, counts):
+    """条件和得分单位与 model.build、_rank_parts 一致。无首名时不呈现门前试算。"""
+    leg = cfg.BRANCHES[d["side"]]
+    market = d["market"]
     leader = leg == cfg.LEADER
     if key == "branch":
-        above = market.get("above20")
-        value = f"{above:.2%}" if isinstance(above, (int, float)) else "—"
         return (
-            f"主板站上前20日均线占比 {value}；≥{cfg.BREADTH_SPLIT:.0%} 走高相关领涨，"
-            f"<{cfg.BREADTH_SPLIT:.0%} 走平台突破；当前分支：{d.get('branch', '—')}"
+            f"主板站上前20日复权均价占比 {market['above20']:.2%}，≥{cfg.BREADTH_SPLIT:.0%} 走高相关领涨，"
+            f"<{cfg.BREADTH_SPLIT:.0%} 走平台突破"
         )
     if key == "base":
-        return f"沪深主板；上市满 {cfg.LISTED_MIN_DAYS} 个交易日；非 ST、非退市整理；有效价格及涨跌停边界"
-    if key == "allowed":
-        extra = ""
-        if d.get("risk_count") is not None or d.get("pending_count") is not None:
-            extra = f"（风险核验 {d.get('risk_count', '—')} 项，待核 {d.get('pending_count', '—')} 项）"
         return (
-            "排名前剔除在查、历史调查待核、"
-            f"未来 {cfg.UNLOCK_DAYS} 个自然日解禁及隔夜新增风险{extra}"
+            f"沪深主板，上市满 {cfg.LISTED_MIN_DAYS} 个交易日，非 ST、非退市整理，"
+            "开盘未停牌，日行情、复权收益和涨跌停边界有效"
+        )
+    if key == "allowed":
+        return (
+            f"按收盘已知信息剔除在查、历史调查待核、限售待核及解禁风险，"
+            f"解禁预警从 T 次一自然日至下一交易日后 {cfg.UNLOCK_DAYS} 个自然日，含两端"
         )
     if key == "liquid":
         price = ">2元" if leader else "≥3元"
         return (
-            f"成交额≥{leg.min_amount:g}亿元、股价{price}、"
-            "-9.8%<当日涨幅<9.8%、量价字段完整"
+            f"成交额≥{leg.min_amount:g}亿元，收盘价{price}，−9.8%<当日涨幅<9.8%，"
+            "5日及20日涨幅、日内涨幅和成交额比有效"
         )
     if key == "group":
-        text = "同群有效（≥2名有效同伴）；同伴当日平均涨幅>0；同伴上涨比例≥50%"
+        text = "同群截至 T−1，T 日至少2名基础池有效同伴，当日平均涨幅>0，上涨比例≥50%"
         if leader:
-            text += "；平均相关≥0.50；群近3日平均涨幅>0"
+            text += "，平均相关≥0.50，同伴3日平均涨幅>0"
         return text
     if key == "technical":
+        common = (
+            f"当日涨幅>{leg.min_gain:g}%，收盘位置>{leg.min_location:.0%}，"
+            f"T−1相对T−5复权涨幅<{leg.max_prev:g}%，得分有效，"
+        )
         if leader:
-            return (
-                f"当日涨幅>{leg.min_gain:g}%；收盘位置>{leg.min_location:.0%}；"
-                f"前段涨幅（前5日）<{leg.max_prev:g}%；日内涨幅>1%；站上5日均线；按得分取第一"
-            )
-        return (
-            f"当日涨幅>{leg.min_gain:g}%；收盘位置>{leg.min_location:.0%}；"
-            "5日成交额比>1.1；突破前10日最高价；较前5日均价高>1%；"
-            f"前段涨幅<{leg.max_prev:g}%；按得分取第一"
+            return common + "收盘相对开盘涨幅>1%，复权收盘高于前5日复权均价"
+        return common + (
+            "成交额÷前5日平均成交额>1.1，复权收盘突破前10日复权最高价，"
+            "相对前5日复权均价涨幅>1%"
         )
     if key == "market":
         if leader:
             return (
-                f"情绪≥{cfg.SENTIMENT_MIN} 且 涨停≥{cfg.LIMIT_UP_MIN} 家；"
-                f"本日情绪 {market.get('sentiment', '—')}、涨停 {market.get('limit_up', '—')} 家"
-                f" → {'通过' if d.get('market_gate') else '未通过'}"
+                f"全市场情绪≥{cfg.SENTIMENT_MIN} 且涨停≥{cfg.LIMIT_UP_MIN} 家，"
+                f"本日情绪 {market['sentiment']}、涨停 {market['limit_up']} 家"
             )
-        vol = market.get("market_vol")
-        adv = market.get("advance")
-        text = f"主板成交额比>{cfg.AMOUNT_RATIO:.2f} 且 上涨占比>{cfg.ADVANCE_MIN:.0%}；本日"
-        text += f" {vol:.4f}" if isinstance(vol, (int, float)) else " —"
-        text += f" / {adv:.2%}" if isinstance(adv, (int, float)) else " / —"
-        text += f" → {'通过' if d.get('market_gate') else '未通过'}"
-        return text
+        return (
+            f"主板成交额÷前10日均额>{cfg.AMOUNT_RATIO:.2f} 且上涨占比>{cfg.ADVANCE_MIN:.0%}，"
+            f"本日 {market['market_vol']:.4f} / {market['advance']:.2%}"
+        )
     if key == "ranking":
         if leader:
             formula = (
-                "2×收盘位置 + min(量比,4) + 0.35×日内涨幅 + 2×平均相关"
-                " + 同伴上涨比例 + 0.2×同伴日均涨幅"
+                "2×收盘位置 + min(成交额÷前5日平均成交额,4) + 0.35×日内涨幅"
+                " + 2×平均相关 + 同伴上涨比例 + 0.2×同伴当日平均涨幅"
             )
         else:
             formula = (
-                "-前5日涨幅 + 0.75×当日涨幅 + 收盘位置"
-                " + 近5日群均涨幅 + 0.2×近20日群均涨幅"
+                "−个股5日涨幅 + 0.75×当日涨幅 + 收盘位置 + 同伴5日平均涨幅"
+                " + 0.2×同伴20日平均涨幅（同伴两项缺值各按0计）"
             )
-        return f"按既定公式打分，只取第1名（{formula}）；同分按代码升序；不递补"
+        return f"只对通过市场门的候选取最高分，同分按代码升序，不递补。{formula}"
     if key == "momentum":
         if not leader:
-            return "不适用（仅高相关领涨设5%动量门槛）；平台突破无此门槛"
-        ma5 = d.get("first_ma5")
-        actual = f"{ma5:+.4f}%" if isinstance(ma5, (int, float)) else "缺值"
-        return (
-            f"仅复核排序第1名：100×(T复权收盘÷mean(T−5…T−1复权收盘)−1)≥{cfg.MOMENTUM_MIN:g}%；"
-            f"本日 {actual}；不足或缺失→空仓，不递补"
-        )
-    if key == "final":
-        text = "市场门通过；收盘空仓；无价格冲突；首名存在；预算>0；策略 active；只买第一名"
-        if leader:
-            ma5 = d.get("first_ma5")
-            actual = f"{ma5:+.4f}%" if isinstance(ma5, (int, float)) else "缺值"
-            text = (
-                text.replace("；预算>0", f"；首名相对前五日均价≥{cfg.MOMENTUM_MIN:g}%（本日 {actual}）；预算>0")
-            )
-        return text
-    return "—"
+            return "平台突破不设领涨首名动量门槛，沿用排序结果"
+        rule = f"仅复核第1名，100×(T复权收盘÷前5日复权收盘均价−1)≥{cfg.MOMENTUM_MIN:g}%，不足或缺失不递补"
+        if not counts["ranking"]:
+            return rule
+        ma = d["first_ma5"]
+        return rule + (f"，本日 {ma:+.4f}%" if ma is not None else "，本日缺值")
+    check(key == "final", "未知漏斗层")
+    return (
+        "上一层保留首名，收盘空仓，无价格冲突，策略启用且预算可用。"
+        "仅生成次晨待核计划，不代表放行或成交"
+    )
 
 
 def funnel_rows(d):
-    """当前版本选股漏斗：每行一层，注明约束，最后非 0 层列出股票。"""
-    counts = d.get("funnel_counts", {}) or {}
-    stocks, last = _funnel_stocks(d)
-    keys = [
-        "base", "allowed", "liquid", "group", "technical", "market",
-        "ranking", "momentum", "final",
-    ]
-    labels = {
-        "base": "基础池",
-        "allowed": "风险后",
-        "liquid": "基础量价后",
-        "group": "同群后",
-        "technical": "条件后",
-        "market": "市场门后",
-        "ranking": "排序层",
-        "momentum": "v4新门槛",
-        "final": "最终买单",
-    }
-    gate = bool(d.get("market_gate"))
-    leader = d.get("branch") == cfg.LEADER.name
-    ranking = int(d.get("funnel_ranking", 1 if int(counts.get("market", 0)) > 0 else 0))
-    if "funnel_momentum" in d:
-        momentum = int(d["funnel_momentum"])
+    """基准日是信号日 T。每一层只列本层的变化，最后非零层才显示股票。"""
+    counts = funnel.validate(d)
+    if d.get("sha256") == cfg.FIRST_RUN_SHA:
+        last, stocks = funnel.first_run_stocks(src.CACHE)
+        funnel.validate_stocks(counts, last, stocks, "", "")
     else:
-        ma5 = d.get("first_ma5")
-        passed = (not leader) or (isinstance(ma5, (int, float)) and ma5 >= cfg.MOMENTUM_MIN)
-        momentum = int(ranking and passed)
-    layer_counts = {**counts, "ranking": ranking, "momentum": momentum}
-    if last is None:
-        last = next((k for k in reversed(keys) if layer_counts.get(k, 0) > 0), None)
+        last, stocks = d["funnel_last"], d["funnel_stocks"]
+    baseline = d.get("signal_day", d["date"])
+    check(baseline == d["date"], "漏斗基准日与收盘日期不一致")
+    rows = [
+        [
+            baseline,
+            "分支判断",
+            _funnel_constraints(d, "branch", counts),
+            "—",
+            "—",
+            "—",
+            f"本日 {d['branch']}",
+        ]
+    ]
     previous = None
-    rows = []
-    rows.append([
-        d["date"],
-        "分支判断",
-        _funnel_constraints(d, "branch"),
-        "—",
-        "—",
-        "—",
-        f"按 {cfg.BREADTH_SPLIT:.0%} 分支选择；本日 {d.get('branch', '—')}",
-    ])
-    for i, key in enumerate(keys, 1):
-        count = int(layer_counts.get(key, 0))
-        removed = "—" if key == "base" or previous is None else str(previous - count)
-        note = "—"
-        if key == "market":
-            note = "市场门通过" if d.get("market_gate") else "市场门未通过"
+    gate = d["market_gate"]
+    no_top = "市场门未通过，无排序候选" if not gate else "无合格候选"
+    for key, label in funnel.LABELS.items():
+        count = counts[key]
+        removed = "—" if previous is None else str(previous - count)
+        note = ""
+        if key == "allowed" and "risk_count" in d:
+            note = f"风险名单 {d['risk_count']} 只，待核事件 {d['pending_count']} 项，剔除数仅计基础池内证券"
+        elif key == "market":
+            note = "市场门通过" if gate else "市场门未通过"
         elif key == "ranking":
-            note = "—" if count else ("市场门未通过，无排序候选" if not gate else "无合格候选")
+            note = f"第1名得分 {d['top_score']:.6f}" if count else no_top
         elif key == "momentum":
-            if not gate:
-                note = "市场门未通过，无排序候选"
-            elif not leader:
+            if not counts["ranking"]:
+                note = no_top + "，未复核"
+            elif d["side"] != cfg.LEADER.buy:
                 note = "不适用（仅高相关领涨）"
-            elif not d.get("momentum_pass", momentum > 0):
-                note = "首名动量不足，空仓（不递补）"
+            elif count:
+                note = "首名动量通过"
+            else:
+                note = "首名动量不足或缺值，不递补"
         elif key == "final":
-            note = d.get("reason") or "—"
+            note = d["reason"]
         if key == last:
-            note = "最后非0层" + ("；" + note if note != "—" else "")
-        listed = "、".join(stocks) if key == last and stocks else "—"
-        rows.append([
-            d["date"],
-            labels[key],
-            _funnel_constraints(d, key),
-            str(count),
-            removed,
-            listed,
-            note,
-        ])
+            note = "最后非0层" + ("，" + note if note else "")
+        listed = "、".join(stocks) if key == last else "—"
+        rows.append(
+            [
+                baseline,
+                label,
+                _funnel_constraints(d, key, counts),
+                str(count),
+                removed,
+                listed,
+                note or "—",
+            ]
+        )
         previous = count
     return rows
 
@@ -252,6 +214,14 @@ def events(data):
     return "。".join(notes) if notes else "今日无委托或持仓变动"
 
 
+def execution_evidence(d):
+    """保留数据源名称，同时指出这笔模型成交实际采用了何种估价。"""
+    fills = [
+        pf.fill_basis(e) for e in d["events"] if e["kind"] in ("模型买入", "模型卖出")
+    ]
+    return "，".join([d["auction_source"], *fills])
+
+
 def instructions(d):
     """不显示当日实际开盘价格，不建议追价、加仓或递补。"""
     lines = []
@@ -273,7 +243,8 @@ def instructions(d):
     if d["approved"] or any(p["submit"] for p in d["exits"]):
         cut = f"{cfg.MORNING_STOP[:2]}:{cfg.MORNING_STOP[2:4]}"
         lines.append(
-            f"仅限 {d['date']} {cut} 前收到的晨核，开盘集合竞价结束前预挂，当日有效。错过不追，不递补，卖单未成保留待卖"
+            f"仅限 {d['date']} {cut} 前完成飞书写入回读和本地回执确认并收到的晨核，"
+            "单看表内放行不能申报。开盘集合竞价结束前预挂，当日有效。错过不追，不递补，卖单未成保留待卖"
         )
         if d["approved"]:
             lines.append(
@@ -288,16 +259,17 @@ def instructions(d):
 
 
 def tomorrow(d):
+    positions = d["account"]["positions"]
     lines = [
-        f"{p['code']} {p['name']} 待卖，次晨换算卖价"
-        for p in d["account"]["positions"]
-        if p["exit_reason"]
+        f"{p['code']} {p['name']} "
+        + ("待卖，次晨换算卖价" if p["exit_reason"] else "继续持有，按原分支跟踪")
+        for p in positions
     ]
     for o in d["orders"]:
         lines.append(
             f"{o['code']} {o['name']} 待晨核，限价为次日{cfg.price_text(o['cap_bp'])}，额度 {o['budget'] / d['account']['nav']:.2%}"
         )
-    if not d["orders"]:
+    if not d["orders"] and not positions:
         lines.append(d["reason"])
     if d.get("warning"):
         lines.append(d["warning"])
@@ -318,14 +290,11 @@ def selection(data):
             f"成交额比 {market['market_vol']:.4f} 要求 >{cfg.AMOUNT_RATIO:.2f}，"
             f"上涨 {market['advance']:.2%} 要求 >{cfg.ADVANCE_MIN:.0%}"
         )
-    funnel = data["funnel_counts"]
-    steps = " → ".join(
-        str(funnel[k])
-        for k in ("base", "allowed", "liquid", "group", "technical", "market", "final")
-    )
+    counts = funnel.layers(data)
+    steps = " → ".join(str(n) for n in counts.values())
     result = [
         f"站上前 20 日均线 {market['above20']:.2%}，按 {cfg.BREADTH_SPLIT:.0%} 分支，{detail}，市场门{gate}",
-        f"基础、风险后、量价、同群、技术、市场、新买依次为 {steps}",
+        f"基础、风险后、量价、同群、条件、市场门、排序、动量、新买依次为 {steps}",
     ]
     if "history" in data:
         n = len(data["history"][str(data["side"])])
@@ -335,8 +304,16 @@ def selection(data):
             if ret is None
             else f"最近 {cfg.WINDOW} 笔复合收益 {ret:+.2%}"
         )
-        result.append(f"本分支{detail}，通过时预留 {data['budget_bp'] / 10000:.0%}")
-        if data["side"] == cfg.LEADER.buy and data.get("first_ma5") is not None:
+        result.append(
+            f"本分支{detail}，新买预算比例 {data['budget_bp'] / 10000:.0%}"
+            if data["orders"]
+            else f"本分支{detail}，本日不新增预留"
+        )
+        if (
+            counts["ranking"]
+            and data["side"] == cfg.LEADER.buy
+            and data.get("first_ma5") is not None
+        ):
             result.append(
                 f"首名相对前五日均价 {data['first_ma5']:+.4f}%，要求 ≥{cfg.MOMENTUM_MIN:g}%"
             )
@@ -405,7 +382,6 @@ def tables(d):
             for item in d["orders"]
         )
 
-    counts = d["funnel_counts"]
     market = d["market"]
     return [
         (
@@ -490,7 +466,7 @@ def tables(d):
                 f"{book['nav'] - 1:+.2%}",
                 f"{book['drawdown']:.2%}",
                 f"{book['max_drawdown']:.2%}",
-                d["auction_source"],
+                execution_evidence(d),
                 "模型模拟，无券商成交",
                 *version,
             ],
@@ -501,15 +477,26 @@ def tables(d):
 def append_latest(fm, token, tok, title, columns, values):
     """选股漏斗只保留最新基准日：新日期整页替换，同日同内容幂等。"""
     check(columns == FUNNEL_COLUMNS, "漏斗字段契约错误")
-    sid = fm.ensure_tab(token, tok, title, index=1)
     width = len(columns)
     row_list = [["" if x is None else str(x) for x in row] for row in values]
     check(
-        bool(row_list) and all(len(row) == width for row in row_list) and 1 <= width <= 26,
+        bool(row_list)
+        and all(len(row) == width for row in row_list)
+        and 1 <= width <= 26,
         "页签字段契约错误",
     )
     new_date = row_list[0][0]
-    check(all(row[0] == new_date for row in row_list), "漏斗基准日不一致")
+    src.date(new_date)
+    check(
+        title == "限价漏斗" + new_date[:4]
+        and all(row[0] == new_date for row in row_list),
+        "漏斗年份或基准日不一致",
+    )
+    check(
+        [row[1] for row in row_list] == ["分支判断", *funnel.LABELS.values()],
+        "漏斗缺层或顺序错误",
+    )
+    sid = fm.ensure_tab(token, tok, title, index=1)
 
     def read():
         rows = fm.read(sid, token, tok, ncol=width, nrow=300)
@@ -524,6 +511,8 @@ def append_latest(fm, token, tok, title, columns, values):
     check(not before or before[0] == columns, "已有页签表头异常，停止写入 " + title)
     if len(before) > 1:
         old_date = before[1][0]
+        src.date(old_date)
+        check(old_date[:4] == new_date[:4], "漏斗已有日期与页签年份不一致")
         if new_date < old_date:
             return  # 只保留最新基准日；旧日补表不能覆盖新一期漏斗
         if new_date == old_date:
@@ -544,35 +533,41 @@ def append_latest(fm, token, tok, title, columns, values):
 def append(fm, token, tok, title, columns, values):
     if columns == FUNNEL_COLUMNS:
         return append_latest(fm, token, tok, title, columns, values)
-    sid = fm.ensure_tab(token, tok, title, index=1)
     width = len(columns)
-    multi = bool(values) and isinstance(values[0], (list, tuple))
-    row_list = (
-        [["" if x is None else str(x) for x in row] for row in values]
-        if multi
-        else [["" if x is None else str(x) for x in values]]
-    )
+    row = ["" if x is None else str(x) for x in values]
+    row_list = [row]
     check(
-        bool(row_list) and all(len(row) == width for row in row_list) and 1 <= width <= 26,
+        len(row) == width
+        and 1 <= width <= 26
+        and not any(isinstance(x, (tuple, list)) for x in values),
         "页签字段契约错误",
     )
-    key_columns = (0, 1) if multi and width >= 2 else (0,)
+    # 历史页必须逐日、单行追加。漏斗是唯一的整页换期例外。
+    check(row[0] and row[0] == row[0].strip(), "档案页必须有唯一非空行键")
+    check(
+        title[:-4] in ("限价晨核", "限价计划", "限价持仓")
+        and title[-4:].isascii()
+        and title[-4:].isdigit(),
+        "禁止向非任务页追加",
+    )
+    sid = fm.ensure_tab(token, tok, title, index=1)
 
     def read():
         rows = fm.read(sid, token, tok, ncol=width, nrow=300)
         filled = [i for i, row in enumerate(rows) if any(row)]
         check(filled == list(range(len(filled))), "页签存在中间空行 " + title)
         data = [(r + [""] * width)[:width] for r in rows if any(r)]
-        keys = [tuple(r[i] for i in key_columns) for r in data[1:]]
+        keys = [r[0].strip() for r in data[1:]]
         check(
-            all(keys) and len(keys) == len(set(keys)),
+            all(keys)
+            and len(keys) == len(set(keys))
+            and all(row[0] == key for row, key in zip(data[1:], keys)),
             "页签含重复或缺少的档案键 " + title,
         )
         return data
 
     before = read()
     check(not before or before[0] == columns, "已有页签表头异常，停止写入 " + title)
-    # 多行漏斗以“档案”分组比较；单行表仍以第 1 列键比较。
     first_key = row_list[0][0]
     existing = [r for r in before if r[0] == first_key]
     if existing:
@@ -599,7 +594,10 @@ def publish(data):
 
     check(
         data.get("rule") == cfg.RULE_PROFILE
-        and data.get("date", "") >= cfg.FIRST_RUN
+        and (
+            data.get("date", "") >= cfg.EFFECTIVE
+            or (data.get("kind") == "plan" and data.get("date") == cfg.FIRST_RUN)
+        )
         and data.get("mode") == "model"
         and "sha256" in data
         and data.get("kind") in ("plan", "morning"),
@@ -611,11 +609,26 @@ def publish(data):
         == archive.hash_record({k: v for k, v in data.items() if k != "sha256"}),
         "拒绝推送摘要或参数版本不符的档案",
     )
+    # 不允许凭一份自行计算过摘要的对象写表。正式封存只能从活跃目录逐字段核实。
+    check(
+        data == archive.read(src.LIVE, data["kind"], data["date"]),
+        "推送内容与本机正式封存不符",
+    )
+    outgoing = tables(data)
+    if data["kind"] == "plan":
+        plan, layers, holdings = outgoing
+        # 漏斗失败不能阻断日终持仓。旧日补表即使在空页上也不能重新建立旧期漏斗。
+        outgoing = [plan, holdings]
+        if not any(
+            path.stem[-8:-4] == data["date"][:4] and path.stem[-8:] > data["date"]
+            for path in archive.files(src.LIVE, "plan")
+        ):
+            outgoing.append(layers)
     token = project_token("a21337")
     check(token == WORKBOOK, "A21337 专属工作簿标识不符")
     try:
         tok = fm.tenant_token()
-        for table in tables(data):
+        for table in outgoing:
             append(fm, token, tok, *table)
     except InputError:
         raise

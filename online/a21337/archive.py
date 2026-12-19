@@ -2,7 +2,7 @@
 
 2026-12-17 盘后增加一次性 v4 首次运行档案：limit_v4/plan_20261217.json。
 它使用 v3 的原晨核/原快照，独立于 v3 原计划；18 日 09:00 只承接这份 v4 计划。
-v3 原计划与 v3 原晨核仍保留并只读审计，不参与 v4 的活跃账链。
+v3 原晨核是活跃链上的只读凭据。v3 原计划另作审计，不能回退使用。
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import hashlib
 from datetime import datetime
 from config import a21337 as cfg
 from .provider import check, date, store, SH
-from . import checks, sizing, portfolio
+from . import checks, sizing, portfolio, scorecard
 
 
 def hash_record(record):
@@ -47,16 +47,16 @@ def first_run_active(live):
 
 
 def address(live, kind, day):
-    """历史目录地址：17 日晨核/原计划在 v3，18 日起在 v4。"""
+    """返回唯一活跃地址。17 日只有晨核沿用 v3，v4 首跑文件缺失也绝不切回 v3。"""
     date(day)
     check(kind in {"morning", "plan"} and day >= cfg.PREVIOUS_DAY, "档案类型或日期越界")
+    if kind == "plan" and day == cfg.FIRST_RUN:
+        return first_run_path(live)
     return _version_path(live, cfg.version(day), kind, day)
 
 
 def active_plan_path(live, day):
     """当前有效计划：v4 首次运行封存后，17 日的有效计划为 limit_v4 档案。"""
-    if day == cfg.FIRST_RUN and first_run_active(live):
-        return first_run_path(live)
     return address(live, "plan", day)
 
 
@@ -200,9 +200,7 @@ def created(record):
             "晨核凭据记载的生成时间越界",
         )
     else:
-        check(
-            record["kind"] == "plan" and clock >= "200000", "计划生成时间越界"
-        )
+        check(record["kind"] == "plan" and clock >= "200000", "计划生成时间越界")
 
 
 def _load(path):
@@ -261,12 +259,14 @@ def _read_v3_plan(live):
         and not data["has_sell"],
         "v3 交接不是指定空仓",
     )
+    data["sha256"] = checksum
     checks.state(data)
-    return {**data, "sha256": checksum}
+    return data
 
 
 def _read_v4_first(live):
     data, checksum = _load(first_run_path(live))
+    check(checksum == cfg.FIRST_RUN_SHA, "v4 首次运行原件与锁定摘要不符，禁止替换")
     check(
         data["kind"] == "plan"
         and data["date"] == cfg.FIRST_RUN
@@ -291,8 +291,9 @@ def _read_v4_first(live):
         and not data.get("position"),
         "v4 首次运行只承接 v1 空仓与 v3 原晨核，不得重复结算或引入持仓",
     )
+    data["sha256"] = checksum
     checks.state(data)
-    return {**data, "sha256": checksum}
+    return data
 
 
 def read(live, kind, day):
@@ -314,7 +315,7 @@ def read(live, kind, day):
         return {**data, "sha256": checksum}
     check(kind == "plan", "未知账簿类型")
     if day == cfg.FIRST_RUN:
-        return _read_v4_first(live) if first_run_active(live) else _read_v3_plan(live)
+        return _read_v4_first(live)
     path = address(live, kind, day)
     data, checksum = _load(path)
     check(
@@ -327,54 +328,39 @@ def read(live, kind, day):
         path.name + " 日期、策略或内容校验失败",
     )
     created(data)
+    data["sha256"] = checksum
     checks.state(data)
-    return {**data, "sha256": checksum}
+    return data
 
 
 def files(live, kind):
-    """返回当前有效链的文件：v4 首跑后 17 日有效计划为 limit_v4/plan_20261217.json。
-
-    17 日 v3 原晨核仍是首跑的回执来源，保留在有效文件列表；v3 原计划作为历史档案
-    由 inspect_chain 单独核验，不作为 18 日的承接计划。
-    """
+    """只枚举有效链。错放的晨核、计划和孤立回执必须报错，不能从核账中消失。"""
     check(kind in {"plan", "morning", "dispatch"}, "未知账簿类型")
     result = []
-    if kind == "morning":
-        p = _v3_path(live, "morning", cfg.FIRST_RUN)
-        if p.is_file():
-            result.append(p)
-        for p in (live / cfg.VERSION).glob("morning_????????.json"):
-            day = p.stem[-8:]
+    for version in (cfg.V3_VERSION, cfg.VERSION):
+        for path in (live / version).glob(f"{kind}_*.json"):
+            day = path.stem[len(kind) + 1 :]
             date(day)
-            check(day >= cfg.EFFECTIVE and cfg.version(day) == cfg.VERSION,
-                  "档案版本目录错误 " + day)
-            result.append(p)
-    elif kind == "plan":
-        if first_run_active(live):
-            result.append(first_run_path(live))
-        else:
-            p = _v3_path(live, "plan", cfg.FIRST_RUN)
-            if p.is_file():
-                result.append(p)
-        for p in (live / cfg.VERSION).glob("plan_????????.json"):
-            day = p.stem[-8:]
-            date(day)
-            if day == cfg.FIRST_RUN:
-                continue
-            check(day >= cfg.EFFECTIVE and cfg.version(day) == cfg.VERSION,
-                  "档案版本目录错误 " + day)
-            result.append(p)
-    else:
-        p = _v3_path(live, "dispatch", cfg.FIRST_RUN)
-        if p.is_file():
-            result.append(p)
-        for p in (live / cfg.VERSION).glob("dispatch_????????.json"):
-            day = p.stem[-8:]
-            date(day)
-            check(day >= cfg.EFFECTIVE and cfg.version(day) == cfg.VERSION,
-                  "档案版本目录错误 " + day)
-            result.append(p)
-    return sorted(set(result), key=lambda p: p.stem[-8:])
+            if version == cfg.V3_VERSION:
+                check(
+                    day == cfg.FIRST_RUN and kind in {"morning", "plan"},
+                    "旧版目录中出现非交接记录 " + path.name,
+                )
+                if kind == "plan":
+                    continue  # _read_v3_plan 单独验原件，绝不计入正式净值。
+            check(
+                day >= cfg.EFFECTIVE
+                or (day == cfg.FIRST_RUN and kind in {"plan", "morning"}),
+                "档案日期不属于当前链 " + day,
+            )
+            expected = (
+                dispatch_path(live, day)
+                if kind == "dispatch"
+                else address(live, kind, day)
+            )
+            check(path.is_file() and path == expected, "档案版本目录错误 " + day)
+            result.append(path)
+    return sorted(result, key=lambda path: path.stem[-8:])
 
 
 def inspect_chain(live):
@@ -395,17 +381,15 @@ def inspect_chain(live):
         "v3 原计划与交接或晨核不符",
     )
     mornings = 1
-    if first_run_active(live):
-        first = _read_v4_first(live)
-        check(
-            first["previous"] == prior["date"]
-            and first["previous_sha256"] == prior["sha256"]
-            and first["morning_sha256"] == v3_morning["sha256"],
-            "v4 首次运行与前序交接或原晨核不符",
-        )
-        prior = first
-    else:
-        prior = v3_plan
+    first = _read_v4_first(live)
+    check(
+        first["previous"] == prior["date"]
+        and first["previous_sha256"] == prior["sha256"]
+        and first["morning_sha256"] == v3_morning["sha256"],
+        "v4 首次运行与前序交接或原晨核不符",
+    )
+    scorecard.movement(prior, first)
+    prior = first
     plans = 1
     confirmed = 0
     days = sorted(
@@ -441,10 +425,11 @@ def inspect_chain(live):
                 and data["dispatch_sha256"] == proof,
                 "日切前序或晨核摘要不符 " + day,
             )
-            checks.state(data)
-            if day >= cfg.EFFECTIVE:
-                expected = sizing.advance(prior, day, data["events"], data["account"])
-                check(data["history"] == expected, "平仓历史与封存事件不连续 " + day)
+            # 核验现金、平仓数与委托事件，不能只相信后一份档案自行重算的摘要。
+            checks.settlement(receipt, data["events"], proof)
+            scorecard.movement(prior, data)
+            expected = sizing.advance(prior, day, data["events"], data["account"])
+            check(data["history"] == expected, "平仓历史与封存事件不连续 " + day)
             prior = data
             plans += 1
     return dict(
@@ -463,7 +448,10 @@ def previous(live, cal):
         check(prior == cfg.ORIGIN, "首个收盘日必须承接唯一 v1 空仓")
         last = handoff(live)
     else:
-        check((day == cfg.EFFECTIVE) == (prior == cfg.PREVIOUS_DAY), "不能跳过 v3 交接")
+        check(
+            (day == cfg.EFFECTIVE) == (prior == cfg.PREVIOUS_DAY),
+            "不能跳过 v4 首次运行交接",
+        )
         last = read(live, "plan", prior)
     check(last["next_day"] == day, "前次计划目标交易日不符，不允许重发")
     return last
@@ -471,21 +459,6 @@ def previous(live, cal):
 
 def commit(live, record):
     """调用方持有跨进程锁。杜绝同日重算覆盖此前发布的版本。"""
-    first = (
-        record.get("kind") == "plan"
-        and record.get("date") == cfg.FIRST_RUN
-        and record.get("rule") == cfg.RULE_PROFILE
-    )
-    if first:
-        path = first_run_path(live)
-        check(not path.exists(), "拒绝覆盖已锁定的首次运行计划")
-        check(
-            _v3_path(live, "plan", cfg.FIRST_RUN).is_file(),
-            "缺少 v3 原计划，不能覆盖历史",
-        )
-        created(record)
-        store(path, {**record, "sha256": hash_record(record)})
-        return read(live, record["kind"], record["date"])
     check(record["date"] >= cfg.EFFECTIVE, "历史版本只能只读审计")
     path = address(live, record["kind"], record["date"])
     check(not path.exists(), "拒绝覆盖已锁定计划")

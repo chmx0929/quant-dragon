@@ -233,9 +233,22 @@ def decision(open_trade, book):
         has_sell=any(p["exit_reason"] for p in book["positions"]),
         market_gate=True,
         market=dict(
-            advance=0.42, above20=0.54, market_vol=0.94, sentiment=71, limit_up=88
+            advance=0.51,
+            above20=0.49 if leg == cfg.BREAKOUT else 0.54,
+            market_vol=1.11,
+            sentiment=71,
+            limit_up=88,
         ),
         auction_source="test",
+        funnel_ranking=1,
+        funnel_momentum=1,
+        top_code=CODE,
+        top_name="样例",
+        top_score=2.0,
+        rank_score=2.0 if orders else None,
+        momentum_pass=True if leg == cfg.LEADER else None,
+        funnel_last="final" if orders else "momentum",
+        funnel_stocks=[f"{CODE} 样例"],
         pending_count=0,
         rule_text="按冻结条件执行",
         reason="当日模拟",
@@ -424,7 +437,9 @@ def test_lifecycle_retry_sale_deferrals_and_reentry(tmp_path, monkeypatch):
     assert "09:23" not in report.summary(receipts[0])
     assert "100 万股" in report.instructions(receipts[1])
     assert "余股一次申报" in report.instructions(receipts[2])
-    assert "3000 → 2600 → 2500 → 1800 → 820 → 820 → 1" in report.summary(closes[0])
+    assert "3000 → 2600 → 2500 → 1800 → 820 → 820 → 1 → 1 → 1" in report.summary(
+        closes[0]
+    )
     assert (
         receipts[1]["decisions"][0]["limit_fen"] == 999
         and closes[1]["events"][0]["price"] == 9.99
@@ -1199,6 +1214,7 @@ def test_publication_to_full_offline_audit_across_price_locks(
         return {"code": 0}
 
     monkeypatch.setattr(snapshot, "reopen", reopen)
+    monkeypatch.setattr(src, "LIVE", live)
     monkeypatch.setattr(feishu_projects, "token", lambda _: report.WORKBOOK)
     monkeypatch.setattr(fm, "tenant_token", lambda: "offline")
     monkeypatch.setattr(fm, "ensure_tab", get_tab)

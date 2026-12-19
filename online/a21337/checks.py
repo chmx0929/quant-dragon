@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from config import a21337 as cfg
-from . import portfolio as pf, sizing
+from . import portfolio as pf, sizing, funnel
 from .provider import check, date
 from .risk import MAIN
 
@@ -30,7 +30,11 @@ def state(plan):
     codes = [q["code"] for q in orders]
     leg = cfg.BRANCHES.get(plan["side"])
     rule = plan.get("rule")
-    v4 = (rule == cfg.RULE_PROFILE) if rule is not None else (plan["date"] >= cfg.EFFECTIVE)
+    v4 = (
+        (rule == cfg.RULE_PROFILE)
+        if rule is not None
+        else (plan["date"] >= cfg.EFFECTIVE)
+    )
     cap_bp = leg.cap if v4 and leg is not None else 0
     check(
         leg is not None
@@ -67,6 +71,7 @@ def state(plan):
     )
     bp = cfg.BUDGET_BP
     if v4:
+        funnel.validate(plan)
         sizing.validate(plan.get("history"), plan["date"], book)
         bp, rolling = sizing.budget(plan["history"], leg.buy)
         check(
@@ -107,6 +112,13 @@ def state(plan):
     return book
 
 
+def morning_text(decisions, exits, positions):
+    if not decisions and not exits:
+        return "继续持有" if positions else "无候选，空仓"
+    approved = sum(d["approved"] for d in decisions)
+    return f"新买放行 {approved}/{len(decisions)}，待卖 {len(exits)}"
+
+
 def receipt(last, record):
     book = state(last)
     check(
@@ -127,7 +139,9 @@ def receipt(last, record):
         and record["has_buy"]
         == record["approved"]
         == any(s["approved"] for s in submitted)
-        and [s["code"] for s in record["exits"]] == [p["code"] for p in due],
+        and [s["code"] for s in record["exits"]] == [p["code"] for p in due]
+        and record["decision"]
+        == morning_text(submitted, record["exits"], book["positions"]),
         "晨核不得改变候选和待卖顺序",
     )
     for item, order in zip(submitted, orders):
@@ -148,7 +162,8 @@ def receipt(last, record):
     for item, pos in zip(record["exits"], due):
         check(
             item["name"] == pos["name"]
-            and item["entry_day"] == pos["entry_day"] < record["date"],
+            and item["entry_day"] == pos["entry_day"] < record["date"]
+            and item["reason"] == pos["exit_reason"],
             "待卖日期不符",
         )
         if item["submit"]:
@@ -156,3 +171,28 @@ def receipt(last, record):
                 pos, item["reference_fen"], item["floor_fen"], item["ceiling_fen"]
             )
             check(item["limit_fen"] == expected, "晨核卖价不符")
+
+
+def settlement(receipt, events, proof):
+    """已执行、仅触价、未成交及带委托价的延卖都必须对应当晨实际放行的那张单。"""
+    for event in events:
+        kind = event["kind"]
+        buy = kind in ("模型买入", "仅触价", "未成交")
+        if not buy and not (kind == "模型卖出" or kind == "延卖" and "limit" in event):
+            continue
+        check(receipt and proof, "日终委托缺晨核或回读凭据")
+        items = receipt["decisions" if buy else "exits"]
+        check(
+            len(items) == 1
+            and items[0]["approved" if buy else "submit"]
+            and items[0]["code"] == event["code"]
+            and items[0]["limit_fen"] == pf.fen(event["limit"]),
+            "日终委托与晨核放行、代码或限价不符",
+        )
+        if kind in ("仅触价", "未成交"):
+            low = pf.fen(event["low"])
+            limit = items[0]["limit_fen"]
+            check(
+                low == limit if kind == "仅触价" else low > limit,
+                "触价或未成交与最低价不符",
+            )

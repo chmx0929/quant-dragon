@@ -229,21 +229,31 @@ def branch(market):
     )
 
 
-def _rank_parts(features, eligible, leg):
+def _rank_parts(features, eligible, leg, *, select=True):
     """返回分支过滤各层掩码、分数和第一名，供选股与分层漏斗共用同一实现。"""
+    # 门槛在特征存储精度上比较。先把 float32 特征升到 double、再直接比
+    # 十进制常量，会把恰好 0.7 的成交额判小，把恰好 1.10 的成交额比判大。
+    # 得分和排序仍按原来的双精度运算，以免改变原有排序。
+    threshold = (
+        features.dtype.type if np.issubdtype(features.dtype, np.floating) else float
+    )
     v = features.astype(np.float64, copy=False)
     r, r5, body, loc, vol, ma, prev = v[:, [0, 2, 5, 6, 9, 12, 19]].T
     strength, g1, g3, g5, g20, breadth = v[:, [25, 28, 29, 30, 32, 33]].T
     base = (
         eligible
-        & (v[:, 7] >= leg.min_amount)
+        & (v[:, 7] >= threshold(leg.min_amount))
         & (v[:, 8] > 2)
-        & (-9.8 < r)
-        & (r < 9.8)
+        & (threshold(-9.8) < r)
+        & (r < threshold(9.8))
         & np.isfinite(v[:, [2, 4, 5, 9]]).all(axis=1)
     )
     grouped = (g1 > 0) & (breadth >= 0.5)
-    shape = (r > leg.min_gain) & (loc > leg.min_location) & (prev < leg.max_prev)
+    shape = (
+        (r > threshold(leg.min_gain))
+        & (loc > threshold(leg.min_location))
+        & (prev < threshold(leg.max_prev))
+    )
     if leg == cfg.LEADER:
         grouped &= (strength >= 0.5) & (g3 > 0)
         shape &= (body > 1) & (ma > 0)
@@ -258,11 +268,14 @@ def _rank_parts(features, eligible, leg):
     else:
         check(leg == cfg.BREAKOUT, "未知买入规则")
         base &= v[:, 8] >= 3
-        shape &= (vol > 1.1) & (v[:, 15] > 0) & (ma > 1)
+        shape &= (vol > threshold(1.1)) & (v[:, 15] > 0) & (ma > 1)
         score = -r5 + 0.75 * r + loc + np.nan_to_num(g5) + 0.2 * np.nan_to_num(g20)
     pool = base & grouped & shape & np.isfinite(score)
-    best = int(np.argmax(np.where(pool, score, -np.inf))) if pool.any() else -1
-    returns = (
+    # 市场门关闭时保留条件池的规模和名单，但不产生首名。按代码升序赋列，平分取第一列。
+    best = (
+        int(np.argmax(np.where(pool, score, -np.inf))) if select and pool.any() else -1
+    )
+    return (
         best,
         float(score[best]) if best >= 0 else None,
         {
@@ -272,7 +285,6 @@ def _rank_parts(features, eligible, leg):
         },
         {"liquid": base, "group": base & grouped, "technical": pool},
     )
-    return returns
 
 
 def rank(features, eligible, leg):
@@ -292,7 +304,9 @@ def price_conflicts(panel, reference, low, high, lower, upper):
     return tuple(str(x) for x in panel.codes[bad])
 
 
-def decide(panel, blocked, account, *, conflicts=(), history=None):
+def decide(
+    panel, blocked, account, *, conflicts=(), history=None, historical_gate=False
+):
     """返回可发布信号和逐级漏斗。风险在排名前剔除，持仓时不产生新买单。"""
     from . import portfolio as pf, sizing
 
@@ -301,7 +315,6 @@ def decide(panel, blocked, account, *, conflicts=(), history=None):
     position = account["positions"][0] if owned else None
     leg, gate = branch(panel.market)
     allowed = panel.valid & ~np.isin(panel.codes, list(blocked))
-    idx, score, counts, masks = _rank_parts(panel.features, allowed, leg)
     # v4 首跑日 20261217 是生效日前的一次性兼容运行，必须使用 v4 规则；
     # 旧的 v3 replay 不传 history，仍按 v3 处理。
     current = panel.day >= cfg.EFFECTIVE or (
@@ -309,24 +322,36 @@ def decide(panel, blocked, account, *, conflicts=(), history=None):
     )
     cap = leg.cap if current else cfg.cap(panel.day, leg)
     bp, rolling = cfg.BUDGET_BP, None
-    # 风险排除在排名之前，动量检查在排名之后。只要第一名被否决，本日就不买。
+    # 17、18 日旧档把门前试算写进了规则说明。只读回放重建该数值，
+    # 它不能产生候选、通过动量门或出现在当日的执行提示中。
+    check(
+        not historical_gate or panel.day in (cfg.FIRST_RUN, cfg.EFFECTIVE),
+        "门前诊断仅供旧档回放",
+    )
+    raw_idx, score, _, masks = _rank_parts(
+        panel.features, allowed, leg, select=gate or historical_gate
+    )
+    idx = raw_idx if gate else -1
+    if idx < 0:
+        score = None
     first_ma5 = None
-    if idx >= 0 and np.isfinite(panel.features[idx, 12]):
-        first_ma5 = float(panel.features[idx, 12])
+    if raw_idx >= 0 and np.isfinite(panel.features[raw_idx, 12]):
+        first_ma5 = float(panel.features[raw_idx, 12])
     if current:
         sizing.validate(history, panel.day, account)
         bp, rolling = sizing.budget(history, leg.buy)
-    passed = not current or sizing.momentum_pass(leg.buy, first_ma5)
-    # 排序层与 v4 新门槛只在市场门通过后才成为可执行候选；单独记录层数供飞书漏斗展示。
-    ranking_count = int(gate and idx >= 0)
-    momentum_count = int(ranking_count and passed)
+    # None 表示没有实施复核。无候选和平台突破均不能被显示为动量不通过。
+    passed = (
+        sizing.momentum_pass(leg.buy, first_ma5)
+        if current and idx >= 0 and leg == cfg.LEADER
+        else None
+    )
+    survivor = idx >= 0 and passed is not False
     amount = pf.budget(account, 1, 0, bp)
     buy = bool(
         not conflicts
-        and gate
         and position is None
-        and idx >= 0
-        and passed
+        and survivor
         and amount > 0
         and cfg.STATUS == "active"
     )
@@ -340,50 +365,37 @@ def decide(panel, blocked, account, *, conflicts=(), history=None):
         else "无合格股票"
         if idx < 0
         else f"领涨首名相对前五日均价涨幅不足 {cfg.MOMENTUM_MIN:g}% 或缺值，不递补"
-        if not passed
+        if passed is False
         else "暂停新买，保留原有持仓规则"
         if cfg.STATUS != "active" or amount <= 0
         else "只保留同群首选，待次晨复核"
     )
-    final_mask = np.zeros(len(panel.valid), dtype=bool)
-    if buy:
-        final_mask[idx] = True
-    market_mask = masks["technical"] if gate else np.zeros(len(panel.valid), dtype=bool)
-    ranking_mask = np.zeros(len(panel.valid), dtype=bool)
-    if ranking_count:
+    # 决策、各层数量和最后一层的实股名单来自同一批掩码。空池没有最后非零层。
+    empty = np.zeros_like(panel.valid, dtype=bool)
+    ranking_mask = empty.copy()
+    if idx >= 0:
         ranking_mask[idx] = True
-    momentum_mask = ranking_mask.copy() if momentum_count else np.zeros(len(panel.valid), dtype=bool)
     layer_masks = {
         "base": panel.valid,
         "allowed": allowed,
-        "liquid": masks["liquid"],
-        "group": masks["group"],
-        "technical": masks["technical"],
-        "market": market_mask,
+        **masks,
+        "market": masks["technical"] if gate else empty,
         "ranking": ranking_mask,
-        "momentum": momentum_mask,
-        "final": final_mask,
+        "momentum": ranking_mask if survivor else empty,
+        "final": ranking_mask if buy else empty,
     }
-    funnel = dict(
-        base=int(panel.valid.sum()),
-        allowed=int(allowed.sum()),
-        **counts,
-        market=counts["technical"] if gate else 0,
-        final=int(buy),
-    )
-    layer_counts = {**funnel, "ranking": ranking_count, "momentum": momentum_count}
-    last = next(
-        key
-        for key in (
-            "final", "momentum", "ranking", "market", "technical", "group",
-            "liquid", "allowed", "base",
-        )
-        if layer_counts[key] > 0
-    )
+    layer_counts = {key: int(mask.sum()) for key, mask in layer_masks.items()}
+    last = next((k for k in reversed(layer_counts) if layer_counts[k]), None)
     stocks = [
         f"{panel.codes[i]} {panel.names[i]}"
-        for i in np.flatnonzero(layer_masks[last])
+        for i in np.flatnonzero(layer_masks[last] if last else empty)
     ]
+    # 保持原始七项字段契约，再由排序层和动量层补齐九步数量。
+    funnel = {
+        k: value
+        for k, value in layer_counts.items()
+        if k not in ("ranking", "momentum")
+    }
     result = dict(
         market=panel.market.copy(),
         orders=[],
@@ -406,12 +418,12 @@ def decide(panel, blocked, account, *, conflicts=(), history=None):
         rank_score=score if buy else None,
         reason=reason,
         funnel_counts=funnel,
-        funnel_ranking=ranking_count,
-        funnel_momentum=momentum_count,
+        funnel_ranking=layer_counts["ranking"],
+        funnel_momentum=layer_counts["momentum"],
         top_code=str(panel.codes[idx]) if idx >= 0 else "",
         top_name=str(panel.names[idx]) if idx >= 0 else "",
         top_score=score,
-        momentum_pass=bool(passed),
+        momentum_pass=passed,
         funnel_last=last,
         funnel_stocks=stocks,
     )
@@ -426,11 +438,24 @@ def decide(panel, blocked, account, *, conflicts=(), history=None):
             history=history, budget_bp=bp, rolling_return=rolling, first_ma5=first_ma5
         )
         result["rule_text"] += f"本分支{count_text}。"
-        if leg.buy == cfg.LEADER.buy:
+        if leg == cfg.LEADER and idx < 0 and not historical_gate:
+            result["rule_text"] += (
+                f"仅对通过市场门的首名复核前五日均价乖离≥{cfg.MOMENTUM_MIN:g}%，本日无排序候选。"
+            )
+        elif leg == cfg.LEADER:
             actual = f"{first_ma5:.4f}%" if first_ma5 is not None else "无有效数值"
             result["rule_text"] += (
                 f"首名收盘相对前五日均价须达 {cfg.MOMENTUM_MIN:g}%，本日{actual}，不递补。"
             )
+    if current and position:
+        # 当日选股分支与持仓原分支可能不同。计划页不能用新分支的退出规则解释旧仓。
+        hold, trail, _, _ = position["exit"]
+        result["rule_text"] = (
+            f"今日选股分支为{leg.name}，已有持仓，不新增预留。原持仓按{position['branch']}，"
+            f"买入日计第 1 日，持有满 {hold} 日"
+            + (f"或收盘回撤达 {trail}%" if trail else "")
+            + "发出退出信号，次晨起挂当日跌停价，未成交保留原待卖。"
+        )
     if conflicts:
         result["warning"] = (
             "主板行情超出标记的价格范围，暂停新买并核对复牌及无涨跌停日 "

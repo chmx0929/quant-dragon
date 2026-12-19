@@ -14,6 +14,7 @@ def status():
         system=cfg.ALGO,
         profile=cfg.RULE_PROFILE,
         effective_date=cfg.EFFECTIVE,
+        first_run=cfg.FIRST_RUN,
         sha256=cfg.FINGERPRINT,
         status=cfg.STATUS,
         fingerprint=cfg.FINGERPRINT,
@@ -43,7 +44,8 @@ def doctor():
         "handoff_input_sha256": cfg.HANDOFF_INPUT_SHA,
         **archive.inspect_chain(src.LIVE),
         "risk_asof": cfg.ORIGIN,
-        "handoff_sha256": cfg.HANDOFF_SHA,
+        "handoff_sha256": cfg.FIRST_RUN_SHA,
+        "historical_v3_sha256": cfg.HANDOFF_SHA,
         "max_budget_bp": cfg.BUDGET_BP,
         "reduced_budget_bp": cfg.REDUCED_BP,
         "closed_per_branch": cfg.WINDOW,
@@ -133,7 +135,7 @@ def main(argv=None):
             print(json.dumps(info, ensure_ascii=False, indent=2))
         else:
             print(
-                f"A21337 限价版 {cfg.RULE_PROFILE} · {cfg.EFFECTIVE} 收盘起 · 参数指纹 {cfg.FINGERPRINT}"
+                f"A21337 限价版 {cfg.RULE_PROFILE} · {cfg.FIRST_RUN} 首跑 · {cfg.EFFECTIVE} 起常规执行 · 参数指纹 {cfg.FINGERPRINT}"
             )
             print("当前代码入口，外部定时任务由用户维护。无券商下单。")
             print(*info["commands"], sep="\n")

@@ -94,7 +94,9 @@ def validate(book):
             pos["units"] > 0
             and pos["cost"] > 0
             and pos["peak"] >= pos["mark"] > 0
+            and type(pos["days"]) is int
             and pos["days"] >= 1
+            and type(pos["failed_exits"]) is int
             and pos["signal"] < pos["entry_day"],
             "持仓成本、数量或持有日异常",
         )
@@ -102,9 +104,12 @@ def validate(book):
         check(
             math.isfinite(pos["peak"])
             and math.isfinite(pos["cost"])
+            and math.isfinite(pos["entry"])
             and pos["entry"] > 0
+            and math.isfinite(pos["latest"])
             and pos["latest"] > 0
-            and pos["used"] <= pos["reserved"] + EPS
+            and math.isfinite(pos["reserved"])
+            and 0 < pos["used"] <= pos["reserved"] + EPS
             and math.isclose(
                 pos["cost"] * pos["units"], pos["used"], rel_tol=EPS, abs_tol=EPS
             )
@@ -212,6 +217,31 @@ def bounded(t):
         and 0 < t["down_limit"] < t["up_limit"] < 9999900
         and t["down_limit"] <= t["open"] <= t["up_limit"]
     )
+
+
+def fill_basis(event):
+    """按实际穿价和估价路径分类。auction 仅说明当日有开盘证明，不能证明委托开盘成交。"""
+    check(event["kind"] in ("模型买入", "模型卖出"), "只核对已成交的模型事件")
+    buy = event["kind"] == "模型买入"
+    op, limit, price = (fen(event[k], k) for k in ("opening", "limit", "price"))
+    extreme = fen(event["low" if buy else "high"])
+    crossed = op < limit if buy else op > limit
+    verified = event["auction"]
+    check(
+        type(verified) is bool
+        and event["verify"] == (crossed and not verified)
+        and (
+            extreme < limit and extreme <= op
+            if buy
+            else extreme > limit and extreme >= op
+        ),
+        "模型成交没有严格穿价或开盘证据标志矛盾",
+    )
+    if event["verify"]:
+        check(min(op, limit) <= price <= max(op, limit), "日线估价超出开盘和委托价区间")
+        return "日线不利估价"
+    check(price == (op if crossed else limit), "模型成交价与开盘或日内穿价规则不符")
+    return "开盘竞价" if crossed else "日线穿价"
 
 
 def purchase(day, signal, order, decision, tick):
