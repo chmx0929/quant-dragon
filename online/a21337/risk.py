@@ -9,7 +9,7 @@ import re
 
 import pandas as pd
 
-from config import a21337 as cfg
+from config import a21337 as cfg, a21337_gh45 as active
 from . import disclosure
 from .provider import CACHE, ROOT, SH, InputError, add, date, query, check, store
 
@@ -334,7 +334,10 @@ def load_risk(pro, cal, phase, cache=CACHE, candidates=()):
     total = 0
     d = cfg.ORIGIN
     while d <= day:
-        path = cache / "notices" / (d + ".json")
+        # 21 日仍需重查上周五晚到公告，新的滚动缓存不得覆盖交接原件。
+        current = day >= active.EFFECTIVE and d >= active.FIRST_RUN
+        root = cache / active.VERSION if current else cache
+        path = root / "notices" / (d + ".json")
         if d < cal["previous"] and path.exists():
             block = json.loads(path.read_bytes())
             checksum = block.pop("sha256")

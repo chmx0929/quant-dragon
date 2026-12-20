@@ -1,0 +1,17 @@
+{
+  "compare.csv": {
+    "place": "detail.zip",
+    "rows": 5650,
+    "sha256": "bb4272d6955828ab9d7c0ba6d3c16ca4344882f805f6b6765b201e41e53999d1"
+  },
+  "leaders.csv": {
+    "place": ".",
+    "rows": 70,
+    "sha256": "64624e9e8c190dfca2c8946a3187296741079fc334263973907f17dbc305ea76"
+  },
+  "pool.csv": {
+    "place": ".",
+    "rows": 1,
+    "sha256": "f90332ed09dbb5ce6526ed3086308fd210328ea6f0692b84756014ecd1a833da"
+  }
+}

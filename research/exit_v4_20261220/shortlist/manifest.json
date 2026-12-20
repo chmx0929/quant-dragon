@@ -1,0 +1,67 @@
+{
+  "annual.csv": {
+    "place": "detail.zip",
+    "rows": 21096,
+    "sha256": "867aa8dd39e05cab8169c8277fe826f50687e99a2392da11d95fff09f9fdb34f"
+  },
+  "blocked.csv": {
+    "place": "detail.zip",
+    "rows": 1994,
+    "sha256": "02a018c935e88c43edaa942dbcdac487fb9bbc20ef24d021cd4cfe8344d48844"
+  },
+  "deals.csv": {
+    "place": "detail.zip",
+    "rows": 16558,
+    "sha256": "5b1c437d304d137dfe9e5ec58809f5e244259f087c6b60aa33bb76872b9d65a1"
+  },
+  "free.csv": {
+    "place": ".",
+    "rows": 96,
+    "sha256": "d83eaabbe74b80de2c163a6d2f5761d9e2ec78b43cff2daa4513be6457a9348a"
+  },
+  "marks.csv": {
+    "place": "detail.zip",
+    "rows": 146027,
+    "sha256": "f75ec7395070e12b0c578fca177bab3b5351a47eb764d1b99596485b0d9be033"
+  },
+  "nav.csv": {
+    "place": "detail.zip",
+    "rows": 234168,
+    "sha256": "4d48d84ff98d2248c6e614aca1daf0c5e33cc0f5be9a8d57cb6acc35e4d04559"
+  },
+  "orders.csv": {
+    "place": "detail.zip",
+    "rows": 68927,
+    "sha256": "3b721e67125d8599556b721f4cb8fa28bd5467ea005fdcc21ff446ff4fb905e2"
+  },
+  "overview.csv": {
+    "place": ".",
+    "rows": 264,
+    "sha256": "0dd88eec51295c41519b214bcbae86ef9dd4e877d079c7a856609154739258ac"
+  },
+  "parts.csv": {
+    "place": "detail.zip",
+    "rows": 27365,
+    "sha256": "1334f433fb3793972f61c2533ea40da9342ff7c27ce32bcbff9f347ce28779fc"
+  },
+  "plans.csv": {
+    "place": "detail.zip",
+    "rows": 70752,
+    "sha256": "2c529dc9544bcb8b086ef3c22cb3409d6781ffd7b2057bd84a89fec21ca936f0"
+  },
+  "policy.csv": {
+    "place": ".",
+    "rows": 932,
+    "sha256": "07a72472a176dce5700e4e6d900f93d6dcd3e1f1a52d11f3be68e2d6b81a62f9"
+  },
+  "risk.csv": {
+    "place": "detail.zip",
+    "rows": 3560,
+    "sha256": "860741cb00b801983db8c935e7f1f68c3167ab5ec830767f84e0ddb8bc2d0bd1"
+  },
+  "triggers.csv": {
+    "place": "detail.zip",
+    "rows": 35561,
+    "sha256": "8eadcbbe531ddddade72a2a1fba01bada2c18715384ba53ef3fb5d919c5f776f"
+  }
+}

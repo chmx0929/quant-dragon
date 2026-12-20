@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from config import a21337 as c  # noqa: E402
+from config import a21337_gh45 as cfg  # noqa: E402
 
 NL = chr(10)
 BEGIN = "<!-- LAYERS:BEGIN（由 scripts/gen_strategy_tables.py 生成，勿手改） -->"
@@ -19,39 +19,53 @@ TARGETS = [ROOT / "README.md", ROOT / "docs" / "A21337_STRATEGY.md"]
 
 
 def _rows():
+    c = cfg.base
     a, b = c.LEADER, c.BREAKOUT
-    if a.cap != -50 or b.cap != 0 or c.OFFER != (0, 0, 0, 0):
-        raise ValueError("限价或退出规则变更后需要先更新摘要生成器")
+    fast, slow = (cfg.TERMS[w] for w in cfg.SIDES)
+    fa, fb = fast[a.buy], fast[b.buy]
+    sa, sb = slow[a.buy], slow[b.buy]
+    if (fa.style, fb.style, sa.style, sb.style) != (
+        "G",
+        "H",
+        "split",
+        "fixed",
+    ) or fa.discount != sa.discount:
+        raise ValueError("分侧规则已变，请同步更新摘要")
     return [
         (
             "基础池",
-            f"沪深主板，上市满 {c.LISTED_MIN_DAYS} 个交易日，非 ST、非退市整理。排除在查、历史调查待核及未来 {c.UNLOCK_DAYS} 个自然日解禁风险。",
-            "持仓按原卖点处理。",
-        ),
-        (
-            "分支",
-            f"主板站上前 20 日均线占比 ≥{c.BREADTH_SPLIT:.0%} 走{a.name}，否则走{b.name}。本侧市场门未通过时不新买。",
-            "切换只影响新信号。",
+            f"沪深主板，上市满 {c.LISTED_MIN_DAYS} 个交易日，非 ST、非退市整理。排除在查、待核及解禁风险，查至下一交易日后 {c.UNLOCK_DAYS} 个自然日。",
+            "原仓按买入时锁定的分支管理。",
         ),
         (
             "同群",
-            f"用 T−1 截止的 40 日去市场收益建群。至少两名有效同伴，当日平均涨幅为正且上涨比例 ≥50%。{c.CONCEPTS} 个业务概念、业务 ETF 和期货分别命名。",
-            "名称不影响退出。",
+            f"按截至 T−1 的 40 日去市场收益建群。T 日至少两名有效同伴，平均涨幅为正且上涨比例 ≥50%。{c.CONCEPTS} 个业务概念、业务 ETF 与期货分别命名。",
+            "名称不改变卖点。",
+        ),
+        (
+            "分支与首名",
+            f"站上前 20 日均线比例 ≥{c.BREADTH_SPLIT:.0%} 走领涨，否则走突破。每晚只取首名，不递补。K 风险命中时两侧都暂停新增。",
+            "不主动换股。已触发的卖单不能撤销。",
         ),
         (
             a.name,
-            f"情绪 ≥{c.SENTIMENT_MIN} 且涨停 ≥{c.LIMIT_UP_MIN} 家。平均相关 ≥0.50，群近 3 日均涨幅为正。个股涨幅 >{a.min_gain:g}%，收盘位置 >{a.min_location:.0%}。首名相对前五日均价涨幅 ≥{c.MOMENTUM_MIN:g}%，次晨按{c.price_text(a.cap)}申报。",
-            f"持有满 {a.hold} 个交易日发出退出信号。",
+            f"涨停 ≥{c.LIMIT_UP_MIN} 且原或成熟情绪 ≥{c.SENTIMENT_MIN} 才排序。首名较前五日均价上涨 ≥{c.MOMENTUM_MIN:g}%。开仓须成熟情绪过门。两侧均折让 {fa.discount} 基点。",
+            f"快侧第 {fa.span} 日判定续持。慢侧 {cfg.FIRST_PART}% 与 {100 - cfg.FIRST_PART}% 分别从第 {cfg.FIRST_AGE}、{cfg.SECOND_AGE} 日检查，第 {sa.span} 日触发余量。",
         ),
         (
             b.name,
-            f"主板成交额比 >{c.AMOUNT_RATIO:g} 且上涨占比 >{c.ADVANCE_MIN:.0%}。个股涨幅 >{b.min_gain:g}%，收盘位置 >{b.min_location:.0%}，突破前 10 日最高价。次晨按{c.price_text(b.cap)}申报。",
-            f"满 {b.hold} 个交易日或收盘自高点回撤 ≥{b.trail}%，先到者触发。",
+            f"主板成交额比 >{c.AMOUNT_RATIO:.2f} 且上涨占比 >{c.ADVANCE_MIN:.0%}。快侧折让 {fb.discount} 基点，慢侧折让 {sb.discount} 基点。",
+            f"两侧收盘回落 ≥{cfg.TRAIL}% 优先退出。快侧第 {fb.span} 日起逐晚复核，最多再留 {fb.extra} 晚。慢侧第 {sb.span} 日到期。",
+        ),
+        (
+            "资金",
+            f"全空且有新单才重分本金。快侧 {cfg.WEIGHT_HIGH}% 或 {cfg.WEIGHT_LOW}%，慢侧取余。每侧按本分支近 {cfg.WINDOW} 笔完全平仓结果和波幅、成交额等定额，上限为本侧 {cfg.MAX_BP / 10000:.1%}。",
+            "分侧核算现金与余量，同信号卖清后合计一笔。不得预支当日卖款。",
         ),
         (
             "执行",
-            f"收盘空仓才取第一名。本分支满 {c.WINDOW} 笔且最近 {c.WINDOW} 笔个股复合收益为负，预留 {c.REDUCED_BP / 10000:.0%}，其余 {c.BUDGET_BP / 10000:.0%}。全天限价，不递补。",
-            "含买入日计时，最早下一交易日挂当日跌停价。停牌、封死跌停或缺有效晨核则延卖。",
+            "次晨严格低于折后参考价，按整分定价。可申报晨核须 09:23 前完成飞书回读和本地确认。未成买单当日失效。",
+            f"买入日计第 1 日，最早次一交易日卖。符合提价条件时前 {cfg.LIFT_DAYS} 个应卖日快慢侧分别上浮 {fa.lift}、{sa.lift} 基点，其他挂跌停。未穿价或停牌延卖。",
         ),
     ]
 

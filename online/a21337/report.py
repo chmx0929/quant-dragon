@@ -1,4 +1,4 @@
-"""限价计划、晨核和持仓报告。仅同步正式账。漏斗按基准日更新，其余年度页只追加。"""
+"""v4 历史表格和共用飞书接口。GH45 的计划、持仓与晨核由 gh45.report 生成。"""
 
 from __future__ import annotations
 
@@ -474,7 +474,9 @@ def tables(d):
     ]
 
 
-def append_latest(fm, token, tok, title, columns, values):
+def append_latest(
+    fm, token, tok, title, columns, values, *, labels=None, previous_rows=None
+):
     """选股漏斗只保留最新基准日：新日期整页替换，同日同内容幂等。"""
     check(columns == FUNNEL_COLUMNS, "漏斗字段契约错误")
     width = len(columns)
@@ -493,7 +495,8 @@ def append_latest(fm, token, tok, title, columns, values):
         "漏斗年份或基准日不一致",
     )
     check(
-        [row[1] for row in row_list] == ["分支判断", *funnel.LABELS.values()],
+        [row[1] for row in row_list]
+        == ["分支判断", *(labels or funnel.LABELS).values()],
         "漏斗缺层或顺序错误",
     )
     sid = fm.ensure_tab(token, tok, title, index=1)
@@ -516,8 +519,16 @@ def append_latest(fm, token, tok, title, columns, values):
         if new_date < old_date:
             return  # 只保留最新基准日；旧日补表不能覆盖新一期漏斗
         if new_date == old_date:
-            check(before[1:] == row_list, "同一基准日漏斗已存在冲突记录 " + title)
-            return
+            if before[1:] == row_list:
+                return
+            # 仅放行 GH45 首次切换时，与 18 日已核验 v4 原件逐格相等的同日漏斗。
+            check(
+                new_date == "20261218"
+                and previous_rows is not None
+                and before[1:] == previous_rows
+                and labels is not None,
+                "同一基准日漏斗已存在冲突记录 " + title,
+            )
     check(read() == before, "写入前页签已变化 " + title)
     rows = [columns, *row_list]
     rows += [[""] * width] * max(0, len(before) - len(rows))
@@ -589,6 +600,10 @@ def append(fm, token, tok, title, columns, values):
 
 
 def publish(data):
+    check(
+        src.LIVE.resolve() != (src.ROOT / "data/live/a21337").resolve(),
+        "v4 已归档，禁止同步旧版正式账",
+    )
     from scripts import feishu_merged as fm
     from scripts.feishu_projects import token as project_token
 

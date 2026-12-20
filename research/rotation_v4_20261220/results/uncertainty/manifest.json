@@ -1,0 +1,22 @@
+{
+  "noise.csv": {
+    "place": "detail.zip",
+    "rows": 2376,
+    "sha256": "e5f7da04e95a52cd16dd241833c2cfcbfce2351d6a7fbe6a83871dbf3c1f499d"
+  },
+  "reject.csv": {
+    "place": "detail.zip",
+    "rows": 9072,
+    "sha256": "c51b2962172bb8dc40b57899e52d32392f8e9cb9663b13d5a133402490c9652c"
+  },
+  "shift.csv": {
+    "place": ".",
+    "rows": 216,
+    "sha256": "84aaf075525ebbe298a4c664b8d58fafca6d2e9b6d95aec572f2dfaaa0c5d104"
+  },
+  "synthetic.csv": {
+    "place": ".",
+    "rows": 48,
+    "sha256": "c3dfbc8f8303133a456280132e0d85cf55df9af4fa7682e8ff8f6f00c74f57b6"
+  }
+}

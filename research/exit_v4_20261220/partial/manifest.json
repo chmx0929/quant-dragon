@@ -1,0 +1,27 @@
+{
+  "annual.csv": {
+    "place": "detail.zip",
+    "rows": 5500,
+    "sha256": "49a2c26dc54695395eae60a3fa38dc59f3b292c2fa693636625fdcc4db2f2c23"
+  },
+  "cases.csv": {
+    "place": ".",
+    "rows": 1100,
+    "sha256": "7c5d5abd0842fed1d377f1cd20d230780cefe0715e45e5159d1130ba9ce337c2"
+  },
+  "macros.csv": {
+    "place": ".",
+    "rows": 100,
+    "sha256": "f5f18b712785467fddc890fed328b1954485d1cb1c570dceb328e0a1cb6e278e"
+  },
+  "paths.csv": {
+    "place": "detail.zip",
+    "rows": 15966,
+    "sha256": "1fda0fabac6ebb74b3a627b82fad60c7d40eea5eb56ba32590d2e6715be812fa"
+  },
+  "tickets.csv": {
+    "place": "detail.zip",
+    "rows": 5987,
+    "sha256": "57beaeb9d440b6ba9103bf04fdac828473de52f8b8b86a168c143b5de6a4d53b"
+  }
+}

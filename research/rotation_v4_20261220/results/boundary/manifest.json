@@ -1,0 +1,57 @@
+{
+  "annual.csv": {
+    "place": ".",
+    "rows": 165,
+    "sha256": "01ab2f1bacdf68fd3c9efb0e91a560b69080d5a9f63ea5cca0f5988891c2794a"
+  },
+  "checks.csv": {
+    "place": ".",
+    "rows": 33,
+    "sha256": "03ef91dd55637a4fbeef8b4b41b98a6bc8de80b906856e4b1508774511ce1353"
+  },
+  "deals.csv": {
+    "place": ".",
+    "rows": 1528,
+    "sha256": "bc9aad2d5e5a66e8e2b5c79791b0e604822c1eb7fbb9b36c1de4c7ab6f4b9a7d"
+  },
+  "nav.csv": {
+    "place": "detail.zip",
+    "rows": 23949,
+    "sha256": "e756aaea12d086309d0ca3adaf55bd336cc275b1e62a0e9bc9173b218242e3bd"
+  },
+  "omit.csv": {
+    "place": ".",
+    "rows": 26,
+    "sha256": "84c52d63c7b0683a5a706007f9844f3fcc50336864d04e0672f5984b2d180dc1"
+  },
+  "peaks.csv": {
+    "place": ".",
+    "rows": 6,
+    "sha256": "fd58134bc9a6444137e30c12c10cb8d2e3dca1441b0d247ae4c8ad9f0412c8ad"
+  },
+  "prefix.csv": {
+    "place": ".",
+    "rows": 10,
+    "sha256": "648dba9d2424474e4a635f9a332eed6915a167b699bb2be2bd45bc3d78f8ee63"
+  },
+  "scenarios.csv": {
+    "place": ".",
+    "rows": 84,
+    "sha256": "a284d931050d72129d4591b1a1c3f417996eb8cc1112a5f177c8809fee27953d"
+  },
+  "strict_omit.csv": {
+    "place": ".",
+    "rows": 26,
+    "sha256": "dc57d0733fe4b91ec285c098c1a7bd67b44ca0394169a1e80371fce085960c31"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 33,
+    "sha256": "21bf1b73d736bbeeb81a59bf17dbf891f58b52105361ccff766618d5c2dc0d74"
+  },
+  "switches.csv": {
+    "place": ".",
+    "rows": 78,
+    "sha256": "f97485ab83f4f3dcf7f49578239016b30f9a12d37af99b1ffe9f939422326fd8"
+  }
+}

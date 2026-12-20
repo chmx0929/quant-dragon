@@ -1,0 +1,22 @@
+{
+  "envelope.csv": {
+    "place": ".",
+    "rows": 12,
+    "sha256": "983201b62538ebcffcd113e2f6357bf2b8fe7f1cb72ee7c1cf95f2d5658eda70"
+  },
+  "episodes.csv": {
+    "place": ".",
+    "rows": 256,
+    "sha256": "5e7a77fe79ca20c4859eb4b655d3b47af197480f1df5ec2be3e5cd8e60167e1c"
+  },
+  "proof.csv": {
+    "place": ".",
+    "rows": 128,
+    "sha256": "c4ce1d30ff0ad1874c56e518f3f4d5e50f6e151fe6a8b84f316eadd8eab3450c"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 64,
+    "sha256": "13e96fda9e268ba4cfe96522c1351c7751c2e1353a6bde05363a763be76c6b6c"
+  }
+}

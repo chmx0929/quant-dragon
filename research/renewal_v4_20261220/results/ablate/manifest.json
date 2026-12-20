@@ -1,0 +1,32 @@
+{
+  "ablate.csv": {
+    "place": "detail.zip",
+    "rows": 4410,
+    "sha256": "0134ee302965f73cc94c2d9eeb8deb422fbb4d24062d1c10b9c505ac69f05082"
+  },
+  "allocate.csv": {
+    "place": ".",
+    "rows": 463,
+    "sha256": "8bf4bf06db4e41d0f49fc009d1314d6202007ffeb4cd3af68f4f8f4c633323ae"
+  },
+  "displaced.csv": {
+    "place": ".",
+    "rows": 114,
+    "sha256": "4ee7d9bd353f061304c3f011c844d03a6ad0f189ae1ff8f3c78399d2eee87852"
+  },
+  "impact.csv": {
+    "place": ".",
+    "rows": 14,
+    "sha256": "2350a27facd45642f49faf7500cb589d31c7c5654323a60a069efd311b88d190"
+  },
+  "parts.csv": {
+    "place": ".",
+    "rows": 964,
+    "sha256": "1f51f2c6804f5d774285c93065b769be480d6432af16672fd6d0962eb80bfbce"
+  },
+  "renewals.csv": {
+    "place": ".",
+    "rows": 218,
+    "sha256": "49842fa7fc572d1facd6e029709b8114e63dfcdb58c381b3b8e13b9a56f83e39"
+  }
+}

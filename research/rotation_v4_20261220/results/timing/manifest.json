@@ -1,0 +1,27 @@
+{
+  "fixed.csv": {
+    "place": ".",
+    "rows": 30,
+    "sha256": "fc1ede72de570786d7683b31487092fd49ef330587d4756eaa477e8c585d2e98"
+  },
+  "null.csv": {
+    "place": ".",
+    "rows": 308,
+    "sha256": "ee7ebe56e0783c06b9e84fdfbd911ff48acf19ba3d7c7d9179dc591dea45076a"
+  },
+  "opportunities.csv": {
+    "place": ".",
+    "rows": 764,
+    "sha256": "1cefd6b97445c0ce5f917951c733bff161f6e42455150b10baaf166539156a18"
+  },
+  "pairs.csv": {
+    "place": "detail.zip",
+    "rows": 8911,
+    "sha256": "8cf1bf709f70ff6fe4469a1f2cb82d959ada55fd45ddcbb28a003614d8f1e97b"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 40,
+    "sha256": "175968f5f795fe6b15019bda586557cc1d9b53853760e746ec3902072735bf9e"
+  }
+}

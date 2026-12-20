@@ -1,0 +1,17 @@
+﻿tag,early,rows,prefix
+v4,False,2902845,2409
+L25,False,0,0
+L50,False,2902845,2409
+sell25,False,2902845,2409
+L25_sell25,False,2902845,2409
+L50_sell25,False,2902845,2409
+L50_sell0,False,0,0
+L50_sell25_once,False,0,0
+v4,True,1063611,1458
+L25,True,0,0
+L50,True,1063611,1458
+sell25,True,1063611,1458
+L25_sell25,True,1063611,1458
+L50_sell25,True,1063611,1458
+L50_sell0,True,0,0
+L50_sell25_once,True,0,0

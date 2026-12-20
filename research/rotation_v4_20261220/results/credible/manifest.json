@@ -1,0 +1,62 @@
+{
+  "absolute.csv": {
+    "place": ".",
+    "rows": 576,
+    "sha256": "5fff6916b97ffe9c2c5e8fe097725f530a61094246a2536d323ab05ae15a0c69"
+  },
+  "common.csv": {
+    "place": "detail.zip",
+    "rows": 2816,
+    "sha256": "cd74c6428f598c3fdd7ce6d9ab4dccd04b3473b5e5d1b00e84db4e967ce1f8b6"
+  },
+  "differences.csv": {
+    "place": "detail.zip",
+    "rows": 2484,
+    "sha256": "136d776c449976b14877010a3a856a4ff48e9dcd784e3e119dddd25621fc8aa9"
+  },
+  "entries.csv": {
+    "place": ".",
+    "rows": 903,
+    "sha256": "067dd8343da246fa3c009313538de47d704a5306f62019cdf4e6e90dc1f0ab72"
+  },
+  "monthly.csv": {
+    "place": ".",
+    "rows": 1824,
+    "sha256": "707ab5199cd71254f9545c7e530b63f1485faabc6930d3e976067ac72b4a2d95"
+  },
+  "months.csv": {
+    "place": ".",
+    "rows": 1056,
+    "sha256": "66362f68de83b1f809a37512e41366021972186fa12e71025c38f55ad7ad2d3f"
+  },
+  "omit.csv": {
+    "place": ".",
+    "rows": 208,
+    "sha256": "64778d56eec853bfbd3b3439d4a80c6524231a8ae2f6d4256c2380be018bec1f"
+  },
+  "pairs.csv": {
+    "place": ".",
+    "rows": 210,
+    "sha256": "23073bfd7161f440d952af3d28dee40af80038d515a691b29110a343b6252871"
+  },
+  "reject.csv": {
+    "place": "detail.zip",
+    "rows": 2178,
+    "sha256": "d7e43de14ab8220ce7cd99e37362f3ce15e6393e6ca26c23a44bc95afb9feb4c"
+  },
+  "selected.csv": {
+    "place": ".",
+    "rows": 319,
+    "sha256": "ea92c9b420900006de1029b03497620e995e8b1ad54b0c8422f004efb8085172"
+  },
+  "single.csv": {
+    "place": "detail.zip",
+    "rows": 6728,
+    "sha256": "257467c706d1cdba977d188fc2f1d0352c130794e96b4a0c977dac8120ea34a6"
+  },
+  "windows.csv": {
+    "place": ".",
+    "rows": 32,
+    "sha256": "2cf918aac2d4cebc0f6b6da57df96535a6a54dbd50534829d880b497ab89c019"
+  }
+}

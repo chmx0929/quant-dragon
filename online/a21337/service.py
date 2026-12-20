@@ -1,4 +1,4 @@
-"""按上海交易日运行模拟账户。先封存本地档案，远端同步只使用同一份档案。"""
+"""v4 原账回放和离线测试。GH45 的常规任务由 gh45.service 承接。"""
 
 from __future__ import annotations
 
@@ -186,6 +186,11 @@ def execute(
     pro=None,
 ):
     """同日重试只核验和重发原档案。没有晨核的日期不能按日线补记早盘委托。"""
+    src.check(
+        live.resolve() != (src.ROOT / "data/live/a21337").resolve()
+        and cache.resolve() != (src.ROOT / "data/a21337").resolve(),
+        "v4 仅支持离线隔离回归，不再执行正式任务",
+    )
     clock = now or (lambda: datetime.now(src.SH))
     window(kind, day, clock())
     path = archive.address(live, kind, day)
@@ -273,7 +278,11 @@ def execute(
 
 
 def sync(kind, day, publish, *, live=src.LIVE, cache=src.CACHE):
-    """仅补表，不补发交易提示。必须已有本版本校验通过的正式档案。"""
+    """v4 的写表回归只在临时副本中运行。"""
+    src.check(
+        live.resolve() != (src.ROOT / "data/live/a21337").resolve(),
+        "v4 已归档，禁止补表",
+    )
     src.date(day)
     src.check(
         day >= cfg.EFFECTIVE or (kind == "plan" and day == cfg.FIRST_RUN),

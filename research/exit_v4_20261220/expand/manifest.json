@@ -1,0 +1,47 @@
+{
+  "broad.csv": {
+    "place": ".",
+    "rows": 528,
+    "sha256": "0d483018b39081223e9b6ee225e18156b5ed797e05eba0f3741a690358735312"
+  },
+  "buckets.csv": {
+    "place": "detail.zip",
+    "rows": 1282,
+    "sha256": "d6831b4bc2573eabd08a7551012f38313a4c1a0b03e5cf7bbd0fac6b62dc9ab4"
+  },
+  "candidates.csv": {
+    "place": "detail.zip",
+    "rows": 1679,
+    "sha256": "04765fec79ff193004cfd618b2709e48d21dd86729afac72e98d05b3bf3e6c39"
+  },
+  "check.csv": {
+    "place": "detail.zip",
+    "rows": 648,
+    "sha256": "670a73fcb7540d86a986c5975027671164017a7f3466999e0a6c2551be6a4fa5"
+  },
+  "digest.csv": {
+    "place": ".",
+    "rows": 72,
+    "sha256": "202e4f804eb1a2df6da69bdc1485292c45eb9b76cdc61b5eb492c80f2349f295"
+  },
+  "offers.csv": {
+    "place": "detail.zip",
+    "rows": 7795,
+    "sha256": "142e806a3ef2e48681c58f82229165d0f51b6124d1d6ea615c6359d009d512c7"
+  },
+  "seeds.csv": {
+    "place": "detail.zip",
+    "rows": 1949,
+    "sha256": "cc24778d6d84cae73141443cc18d15ef414db55574a08a3efe5d10be3aa2a36b"
+  },
+  "sensitivity.csv": {
+    "place": "detail.zip",
+    "rows": 39314,
+    "sha256": "9b8b440f03e6b41c8795b9e2b74f1a93e7fe58ce368f844281539b200f482868"
+  },
+  "volumes.csv": {
+    "place": ".",
+    "rows": 12,
+    "sha256": "37024dcc96b9129311a8af5e361b7503dafd96a19363effaf7310e700c1c117c"
+  }
+}

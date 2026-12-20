@@ -1,0 +1,87 @@
+{
+  "cor_annual.csv": {
+    "place": ".",
+    "rows": 2104,
+    "sha256": "3197acaeffc4d5a8ae97d21a48a41d145b9c8d207658311b040ea7a07f7a70dd"
+  },
+  "cor_bound.csv": {
+    "place": ".",
+    "rows": 18,
+    "sha256": "5a40cf2fc3009e05fd54967d7ae3868a6bd2b97b35f0ac359854e5dfb154d785"
+  },
+  "cor_cases.csv": {
+    "place": ".",
+    "rows": 4,
+    "sha256": "8eda4c8f61bca924052225d023373d67692082cb65b253c023a9aeefe199f584"
+  },
+  "cor_checks.csv": {
+    "place": ".",
+    "rows": 72,
+    "sha256": "0d8b9c10c962a6f0720ac1f7d556d4d3f8ccdc0ba62fd1f34e0bf445269591d3"
+  },
+  "cor_grid.csv": {
+    "place": "detail.zip",
+    "rows": 75776,
+    "sha256": "3aec2bc33f45afabb4faea4de1b4e6f69045ab76a93559c6a1f2a1b3252705f9"
+  },
+  "cor_ledger.csv": {
+    "place": "detail.zip",
+    "rows": 15966,
+    "sha256": "9749378396b86a00605739939a8450bdc8b4f8cca2ac6cefc70d3a461d065252"
+  },
+  "cor_neutral.csv": {
+    "place": ".",
+    "rows": 110,
+    "sha256": "06c158e7139b75a6e9dc696106ea698a25fc55b2008e2ea6f2273fdd9d964cc2"
+  },
+  "cor_orders.csv": {
+    "place": "detail.zip",
+    "rows": 2280,
+    "sha256": "bc224d7d01be87c1a1d74e5f70db7f0c1b7ad71ce5a3fafdf8c0fcd0aefe7f47"
+  },
+  "cor_pair.csv": {
+    "place": ".",
+    "rows": 496,
+    "sha256": "1f486c775dd166c9edd530ae7cfaf4f22c7903d715e98729a999b88d0bb8814c"
+  },
+  "cor_pair_days.csv": {
+    "place": "detail.zip",
+    "rows": 3548,
+    "sha256": "af4aa38084e797dfe37fa5c8faa399a8ee43b24cc5feedd823e758e8448faffb"
+  },
+  "cor_pair_inside.csv": {
+    "place": ".",
+    "rows": 4,
+    "sha256": "ffad9efc65892e95d48516e5b9d19305f15c40366eccb80b3109fead30e26d22"
+  },
+  "cor_pair_lots.csv": {
+    "place": "detail.zip",
+    "rows": 258,
+    "sha256": "5e65795d1e2cab2f1943a274c0789991a1317be036e65f32bb6ed95250db84e0"
+  },
+  "cor_pair_misses.csv": {
+    "place": ".",
+    "rows": 12,
+    "sha256": "3650b0f7ac7fad2755773d18df16794877c3328ea9d631d2a23159ffcd6200a7"
+  },
+  "cor_picks.csv": {
+    "place": ".",
+    "rows": 8,
+    "sha256": "e098d90cd29e8740cbb894ce4372b3de60d11804ab8efbc3a7da486b1cd70fea"
+  },
+  "cor_policy.csv": {
+    "place": ".",
+    "rows": 26,
+    "sha256": "047c5232a6afa35aed18863fa1a22a5786875e86034a1cff435d5b961797355a"
+  },
+  "cor_removed.csv": {
+    "place": ".",
+    "rows": 63,
+    "sha256": "4d8a4f79c6c235e31ce94b7a0837c2eb6d880ebac5ac4a11309ff1092e490367"
+  },
+  "cor_trades.csv": {
+    "place": ".",
+    "rows": 1034,
+    "sha256": "2f8b4f1e895b9f93d15fdeece30336b45e56c7dc4cdba4671dd24f39a0ea298f"
+  }
+}

@@ -1,0 +1,8 @@
+﻿year,sessions,raw_days,mature_days,young_only,top_signals,primary_flat,x_flat,primary_hits,changed_orders,changed_fills,wrong_raw_height,wrong_raw_flag,wrong_mature_height,wrong_mature_flag,price_diffs,price_switch
+2020,243,83,0,83,24,9,21,7,9,7,1,0,1,0,1,0
+2021,243,40,0,40,4,1,2,1,1,1,0,0,0,0,0,0
+2022,242,11,0,11,0,0,0,0,0,0,0,0,0,0,,
+2023,242,1,1,0,1,1,1,1,0,0,0,0,0,0,,
+2024,242,4,4,0,3,0,0,0,0,0,0,0,0,0,,
+2025,243,0,0,0,0,0,0,0,0,0,0,0,0,0,,
+2026,223,0,0,0,0,0,0,0,0,0,7,0,7,0,,

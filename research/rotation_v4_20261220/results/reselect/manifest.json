@@ -1,0 +1,12 @@
+{
+  "peaks.csv": {
+    "place": ".",
+    "rows": 24,
+    "sha256": "567533c29b7001d972e01f76bc3d5341b607a8054e5245233db7bc304ba9271d"
+  },
+  "scores.csv": {
+    "place": "detail.zip",
+    "rows": 5760,
+    "sha256": "6a5865d567987074f6ffe479f2750c62f8ec08efcee911080f3d91761405ba80"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "modules.csv": {
+    "place": ".",
+    "rows": 210,
+    "sha256": "30e4b7d533ff4ba5401eca0f6e57a2fa1cc0786aff60f6472c46c210fe462a67"
+  },
+  "remove.csv": {
+    "place": ".",
+    "rows": 146,
+    "sha256": "5a69d818dce6ecb59e2fbf468fcd8fbda3a1119b96d9a284edbd14a8bdff151f"
+  },
+  "signals.csv": {
+    "place": ".",
+    "rows": 3000,
+    "sha256": "20bb3e6553bb0c028e9c9898c16f186e13a0da58038953bfb6327f4ee1f8a00a"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 30,
+    "sha256": "bd4b313eca136d2f19e8516dd20f5da2e9f1075755b09f963051d2830a76eb28"
+  }
+}

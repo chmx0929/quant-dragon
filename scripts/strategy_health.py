@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""旧题材面板兼容统计。正式 A21337 逐日核对见 online/a21337/scorecard.py。
+"""旧题材面板兼容统计。正式 GH45 逐日核对见 online/a21337/gh45/chain.py。
 
 ★ 2026-11-03 重写的原因
 ----------------------

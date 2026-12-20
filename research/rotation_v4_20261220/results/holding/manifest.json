@@ -1,0 +1,22 @@
+{
+  "census.csv": {
+    "place": ".",
+    "rows": 1203,
+    "sha256": "6dd9e1808eae621b907f7634c910729225113c85e24cfdddfeab4d35e8c8d319"
+  },
+  "checks.csv": {
+    "place": ".",
+    "rows": 84,
+    "sha256": "ede908756b8db548ded9796fe1eca58b5d7bfcc151be6110cc93b9066fb7ce88"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 84,
+    "sha256": "aec50239e1d45fda2820f2a64268064c7f6ed326e2e5d1d3a3da26fd39d9ee93"
+  },
+  "trials.csv": {
+    "place": "detail.zip",
+    "rows": 1203,
+    "sha256": "7552b70afb6b1c5787a0cc43a330ee253349e9eb4b017cacf86eb93cc2920179"
+  }
+}

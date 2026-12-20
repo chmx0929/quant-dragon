@@ -1,0 +1,12 @@
+{
+  "annual.csv": {
+    "place": ".",
+    "rows": 228,
+    "sha256": "3678ee27cfd89cc10a57b17d6f363baf917730e832176202f05613b7cc9e21a7"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 44,
+    "sha256": "3e4390c9bbd3600bcf164880b6fa7e84f0696a818879cce3ae150b67ae1fe8c6"
+  }
+}

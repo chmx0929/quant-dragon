@@ -1,0 +1,32 @@
+{
+  "envelope.csv": {
+    "place": "detail.zip",
+    "rows": 32768,
+    "sha256": "a6eafdbd61b98441b7ac46272bc8fc5567ad60b06d7a14dafe8f878f72f5dbbc"
+  },
+  "peaks.csv": {
+    "place": ".",
+    "rows": 234,
+    "sha256": "6b1bd79bbb2f9007e38b4502b055df9b3f8c4ffc2dbee9c7c8308494d7ceeef8"
+  },
+  "probabilities.csv": {
+    "place": ".",
+    "rows": 506,
+    "sha256": "299972995231ed6e87d6567eb71579d9f64601f69e30e81ee29297200e37ca7d"
+  },
+  "quarterly.csv": {
+    "place": "detail.zip",
+    "rows": 1046,
+    "sha256": "7d5aef47f55e16faeb215f4b304573cc5dda953c418aa65317b0e56f39740b97"
+  },
+  "scope.csv": {
+    "place": ".",
+    "rows": 78,
+    "sha256": "4f51a25cd858505fdfa1197b2ba809fb8b9bec4640f345257f91f7c29c343f18"
+  },
+  "totals.csv": {
+    "place": ".",
+    "rows": 1,
+    "sha256": "68e66e675a72e273532a3a80c0ca66b401575ffad2f688fe1670ae270a372c2d"
+  }
+}

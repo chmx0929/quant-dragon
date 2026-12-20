@@ -1,0 +1,47 @@
+{
+  "comparison.csv": {
+    "place": ".",
+    "rows": 105,
+    "sha256": "4f46982ddbae32a5d7f63aa1360ac733ea84359ba49f0188004473a06fa19b0f"
+  },
+  "dates.csv": {
+    "place": ".",
+    "rows": 26,
+    "sha256": "32d0fee2540acbe3342489683658f1cba844ecd681ea2154486af67ea1017aec"
+  },
+  "events.csv": {
+    "place": ".",
+    "rows": 56,
+    "sha256": "d2a8747d20133fc6d98dcfbb1b3f733745fc26b486afc7506fcbb640396526ec"
+  },
+  "fixed.csv": {
+    "place": ".",
+    "rows": 18,
+    "sha256": "e149ae5cec7d007ab41a94e2ceec13c9b4b66b2317ecd7425125eca75450edbb"
+  },
+  "joint.csv": {
+    "place": ".",
+    "rows": 25,
+    "sha256": "f53e24fc3ba4f38a348bcfffa08f6ec0debf0e5b2715bfce526fd839b4d88a6d"
+  },
+  "null.csv": {
+    "place": ".",
+    "rows": 84,
+    "sha256": "48f7922b7c213923c833440181088883146155120231072a9b679606f0f577be"
+  },
+  "opportunities.csv": {
+    "place": ".",
+    "rows": 452,
+    "sha256": "0036f6af466ee7e97d22eb3ee87f333048dd6399323e47e83f1ca2992cfcd50b"
+  },
+  "pairs.csv": {
+    "place": "detail.zip",
+    "rows": 8911,
+    "sha256": "deaf3b5eed26f4559cb09fe592b32d03f5fa50e47b2bd30100083fa91f529d68"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 5,
+    "sha256": "f6dad0bb55f173fe75650199feb66da9ebeb60d229545d3a14b0d1a07a03d093"
+  }
+}

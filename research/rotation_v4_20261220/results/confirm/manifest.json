@@ -1,0 +1,27 @@
+{
+  "effects.csv": {
+    "place": ".",
+    "rows": 82,
+    "sha256": "72d773310a841bd0beb2eddaae627bd108d1aa169233d187ac2f134987f8c63a"
+  },
+  "funds.csv": {
+    "place": ".",
+    "rows": 1800,
+    "sha256": "dd83456c33c3c461e48eab55d90069cd40370daea895b45f7c9126529dc103ff"
+  },
+  "peaks.csv": {
+    "place": ".",
+    "rows": 340,
+    "sha256": "ec57241fc5cbd394a197297e70dbf810f148846d8a9e7a3dd6b1e1b6dbc91ec6"
+  },
+  "size.csv": {
+    "place": ".",
+    "rows": 4,
+    "sha256": "70aa8e9bc4acf5ccf0437527c19568c03a119fe91104d6c3a1ea92b2a9f635a4"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 68,
+    "sha256": "a7cab4280bdeaa8aba2fc39aa33a203a0248df3c15cab7deead817270495da14"
+  }
+}

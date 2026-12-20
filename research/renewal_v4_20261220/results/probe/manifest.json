@@ -1,0 +1,27 @@
+{
+  "jitter.csv": {
+    "place": ".",
+    "rows": 928,
+    "sha256": "05452b0e983093d2928984bfb49702b781c6c390d2bc67989673cac9d73d6c10"
+  },
+  "levels.csv": {
+    "place": ".",
+    "rows": 104,
+    "sha256": "f81db8a064835dbb0cb84bb2df8117dda29027aa23a56481022028228ac535df"
+  },
+  "markets.csv": {
+    "place": ".",
+    "rows": 36,
+    "sha256": "6bc81f2fcc1ca3f3c92516d5d985c53a1303c53cb267fb894e6b2da811a4f8ac"
+  },
+  "neighbors.csv": {
+    "place": ".",
+    "rows": 84,
+    "sha256": "d7dfc99c70a04b1a8a316cca1921216326527807dca3eb26a6f4f684ab5527ef"
+  },
+  "test.csv": {
+    "place": ".",
+    "rows": 42,
+    "sha256": "9542541a63f8aa45a458ed144f997ef845c2c767702a3c958a8754956b6cfc36"
+  }
+}

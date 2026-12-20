@@ -1,0 +1,8 @@
+﻿batch,rows,paths,passed,unique_passed,best,dev,best_rule
+screen,68490,43884,4346,3133,screen-22236,0.1419711225332275,"{""rules"":[{""if"":[""board5"",12,1],""op"":""skip"",""side"":""all"",""val"":0}]}"
+refine,21216,14229,3316,2402,refine-20704,0.1614599470088479,"{""rules"":[{""if"":[""board15"",10,1],""op"":""skip"",""val"":0}]}"
+learning,3472,2526,673,422,learning-593,0.109039660166112,"{""rules"":[{""if"":[""ridge_mix_252_0.1"",0.8,-1],""op"":""skip"",""side"":""a"",""val"":0}]}"
+cross,7183,5458,843,668,cross-844,0.0804245507728363,"{""rules"":[{""if"":[""pick_gain20"",15.0,1],""op"":""skip"",""side"":""b"",""val"":0}]}"
+pairs,13956,12349,13867,12265,pairs-12037,0.3440748415856147,"{""rules"":[{""if"":[""board5"",12,1],""op"":""skip"",""val"":0},{""if"":[""pick_gain20"",15,1],""op"":""skip"",""side"":""b"",""val"":0},{""if"":[""brok10"",25,-1],""op"":""hold"",""val"":[8,6]}]}"
+annual,25,10,24,9,annual-2,0.1087288046626318,"{""switch"":{""min_gain"":0,""scope"":1,""strict"":false}}"
+all,114342,76938,23069,18654,pairs-12037,0.3440748415856147,"{""rules"":[{""if"":[""board5"",12,1],""op"":""skip"",""val"":0},{""if"":[""pick_gain20"",15,1],""op"":""skip"",""side"":""b"",""val"":0},{""if"":[""brok10"",25,-1],""op"":""hold"",""val"":[8,6]}]}"

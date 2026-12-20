@@ -1,0 +1,37 @@
+{
+  "groups.csv": {
+    "place": "detail.zip",
+    "rows": 1440,
+    "sha256": "eb31a98403c92eb4aeda83f7e3bb67e3ab6727e786ef5f339d3fe7e05bc0e6fc"
+  },
+  "options.csv": {
+    "place": "detail.zip",
+    "rows": 6476,
+    "sha256": "4cd1fa76cff06054b285426d112d8ec8f1e7620baafba4f06fd5c9877795fa26"
+  },
+  "proof.csv": {
+    "place": ".",
+    "rows": 84,
+    "sha256": "a9b32eb7746aa27d127ac873fe0a75443f4e8f719e3fe71427698931adacb876"
+  },
+  "shortlist.csv": {
+    "place": "detail.zip",
+    "rows": 2032,
+    "sha256": "5f4ca62d4087bf22393a5217366918779e15088f99608f26111d5614ef6beb5f"
+  },
+  "tests.csv": {
+    "place": "detail.zip",
+    "rows": 59272,
+    "sha256": "a7199f66757c1415b0e474f87bea44414028dfb71859531eda47fd6be9cd0e24"
+  },
+  "timers.csv": {
+    "place": ".",
+    "rows": 528,
+    "sha256": "f0def5c068f34b229dc46c5af5f51ac3398675f16e0cbe1a2abcd1ebc70b9102"
+  },
+  "volumes.csv": {
+    "place": ".",
+    "rows": 12,
+    "sha256": "5a2733d8d477bdc204844326a0106d88f526deb86eb67dcb85f60d36dbd31bf6"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "alarms.csv": {
+    "place": ".",
+    "rows": 134,
+    "sha256": "95c0bf18b54c250ac8cc71e3b028d309178da66285e41baa7ebc08a959390e71"
+  },
+  "evidence.csv": {
+    "place": "detail.zip",
+    "rows": 6224,
+    "sha256": "991115fecc5fc14ade88ad4e1bf34089e2c287409533ede2df126693018401ae"
+  },
+  "proof.csv": {
+    "place": ".",
+    "rows": 38,
+    "sha256": "bb195b647e54d7c476194d4117ad267c958cf6cbbb5f6e68d561cdb703750c6a"
+  },
+  "risk.csv": {
+    "place": "detail.zip",
+    "rows": 8946,
+    "sha256": "0afb6f4fc90b3897560c45ffd63a93e4fb387c3d0517d8252d3d08f07815657c"
+  }
+}

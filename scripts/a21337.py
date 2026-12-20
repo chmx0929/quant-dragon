@@ -1,4 +1,4 @@
-"""A21337 同群限价入口。run 收盘建档，push 盘前核验，sync 补表，replay 只读。"""
+"""GH45 同群限价入口。run 收盘，push 晨核，sync 仅补表，replay 只读。"""
 
 from pathlib import Path
 import sys

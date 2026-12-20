@@ -1,0 +1,17 @@
+{
+  "gaps.csv": {
+    "place": ".",
+    "rows": 309,
+    "sha256": "4db7e1d02eac50cd1e883d398fee6e6b8c0fe96854a332be551c073e96b6d82c"
+  },
+  "history.csv": {
+    "place": ".",
+    "rows": 2680,
+    "sha256": "c2b8c2f97820fdc51ef3f0f7fc4d6f763f8b65a77336253bf944f54db63c71b9"
+  },
+  "upstream.csv": {
+    "place": ".",
+    "rows": 138,
+    "sha256": "6be8cbec769f3ea7bd1f6d2cb84a4bbd6c10957f42133fe6232bf53990dc000b"
+  }
+}

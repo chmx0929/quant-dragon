@@ -7,7 +7,7 @@ import json
 from typing import NamedTuple
 import pandas as pd
 
-from config import a21337 as cfg
+from config import a21337 as cfg, a21337_gh45 as active
 from . import anchors, labels, model, prints, risk
 from . import provider as src
 
@@ -56,9 +56,15 @@ def previous_quotes(cache, cal, previous):
     )
     meta = json.loads(content)
     ordered = sorted(meta["quotes"])
+    # GH45 的切换日引用 18 日 v4 的原始清单，21 日起的清单才使用 GH45 标识。
+    profile = (
+        active.RULE_PROFILE
+        if prior >= active.EFFECTIVE and previous.get("rule") == active.RULE_PROFILE
+        else cfg.profile(prior)
+    )
     src.check(
         meta["day"] == prior
-        and (bridge or meta["profile"] == cfg.profile(prior))
+        and (bridge or meta["profile"] == profile)
         and len(ordered) == cfg.HISTORY_DAYS
         and ordered[-1] == prior
         and ordered[1:] == cal["sessions"][-cfg.HISTORY_DAYS : -1],
@@ -96,7 +102,9 @@ def collect(pro, cal, cache, *, previous):
     )
     manifest = dict(
         day=day,
-        profile=cfg.RULE_PROFILE,
+        profile=active.RULE_PROFILE
+        if previous.get("rule") == active.RULE_PROFILE
+        else cfg.RULE_PROFILE,
         files={k: src.digest(folder / k) for k in files},
         quotes={d: src.digest(cache / "quotes" / (d + ".parquet")) for d in raw},
     )
@@ -110,7 +118,7 @@ def collect(pro, cal, cache, *, previous):
     )
 
 
-def reopen(cache, day):
+def reopen(cache, day, *, profile=None):
     src.date(day)
     folder = cache / "snapshot" / day
     manifest = folder / "manifest.json"
@@ -130,7 +138,7 @@ def reopen(cache, day):
         info["day"] == day
         and set(info["files"]) == files
         and all(src.digest(folder / k) == v for k, v in info["files"].items())
-        and (bridge or info["profile"] == cfg.profile(day)),
+        and (bridge or info["profile"] == (profile or cfg.profile(day))),
         "快照日期、版本或输入摘要异常",
     )
     cal = json.loads((folder / "calendar.json").read_bytes())

@@ -1,0 +1,22 @@
+{
+  "intervals.csv": {
+    "place": "detail.zip",
+    "rows": 13152,
+    "sha256": "11b0fd1c9bb8b0b4f762768764100c95591141de486ab88e892bf7c27a67afdc"
+  },
+  "jitter.csv": {
+    "place": ".",
+    "rows": 4096,
+    "sha256": "e3610469c72393251fa81903aa2ba144a6e005aa5f1849342142d797146dd0ac"
+  },
+  "one.csv": {
+    "place": "detail.zip",
+    "rows": 2832,
+    "sha256": "fd25e55b14af4150137a502b36cfc7a4c4b807257a049648fd36f2e8226e1ff6"
+  },
+  "paired.csv": {
+    "place": ".",
+    "rows": 1452,
+    "sha256": "2cdf02ad6403e40582194ad14daf47cfe17137acfe2167d7c715b44372dd78e3"
+  }
+}

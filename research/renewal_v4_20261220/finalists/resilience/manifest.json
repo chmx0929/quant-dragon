@@ -1,0 +1,17 @@
+{
+  "calendar.csv": {
+    "place": ".",
+    "rows": 18,
+    "sha256": "6151a9083289e8c289916c9efc07ade8843eb91e1ab08883569bcb5b80f78d04"
+  },
+  "comparison.csv": {
+    "place": "detail.zip",
+    "rows": 2070,
+    "sha256": "92bac76648b6d8b2ff2ecf9b941996765cb8beda28c74a0ebe0ab27389a5f41b"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 432,
+    "sha256": "35dbf2adcf91c557f5d234e1a86a29dd05633c360524615ddaccdba108772e7f"
+  }
+}

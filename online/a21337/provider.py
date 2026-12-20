@@ -227,7 +227,13 @@ def day_frame(pro, day):
     frame["st"] = frame.index.isin(special.index)
     halt = set()
     for code, part in suspended.groupby(level=0):
-        if halted_at(part.suspend_timing.fillna("").astype(str).tolist(), "09:30"):
+        times = part.suspend_timing.fillna("").astype(str).tolist()
+        # 德邦股份 2026-010 复牌公告证实 1 月 9 日午间起停牌。接口把跨日终点
+        # 压在同一字符串里，仅纠正这份历史原材料，不放行其他逆序或盘前异常。
+        if (day, code, times) == ("20260109", "603056.SH", ["13:00-9:30"]):
+            check(code in daily.index, "德邦午后停牌缺少当日上午日线")
+            times = ["13:00-15:00"]
+        if halted_at(times, "09:30"):
             halt.add(code)
     frame["halted"] = frame.index.isin(halt)
     frame["day"] = day

@@ -1,7 +1,7 @@
 # 项目导航
 
-`a21337_limit_v4` 是本机唯一选股任务，指纹 `bf664a9aff884408`，2026-12-18 晨核已承接 17 日 21:19:08 封存的 v4 首跑空仓。v3 同晚计划只作历史审计。
+[A21337 GH45](README.md) 是唯一现行模型。两个外部任务只通过 [scripts/a21337.py](scripts/a21337.py) 进入，代码位于 [online/a21337/gh45](online/a21337/gh45/)，参数见 [config/a21337_gh45.py](config/a21337_gh45.py)。
 
-[项目入口](README.md) · [执行边界](AGENTS.md) · [当前状态](docs/STATUS.md) · [文档地图](docs/INDEX.md) · [历史对比与局限](docs/A21337_VALIDATION.md)
-
-独立面板和数据工具保留各自的接口。研究快照、历史图表、插件试算和外部平台文字都不能替代正式封存记录。
+- 运行前查看[状态与承接](docs/STATUS.md)、[任务交接](docs/A21337_HARNESS.md)和[飞书更新](docs/A21337_FEISHU.md)。
+- 策略问题查看[选股、资金与退出](docs/A21337_STRATEGY.md)，复核用[离线验收](docs/A21337_PRODUCTION.md)与[历史限制](docs/A21337_VALIDATION.md)。
+- 研究、归档和独立面板的边界见[文档地图](docs/INDEX.md)。

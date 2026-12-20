@@ -1,0 +1,22 @@
+{
+  "annual.csv": {
+    "place": ".",
+    "rows": 576,
+    "sha256": "fcf0af04f67ef936d9880a8c476d0b48e709c8e101f4b7eb705c65c040a632b1"
+  },
+  "policies.csv": {
+    "place": ".",
+    "rows": 150,
+    "sha256": "b2c0bf0987f4452b6ee004f6622c38466e45ee74faa514670cda6d8ef9c4fa78"
+  },
+  "selections.csv": {
+    "place": ".",
+    "rows": 36,
+    "sha256": "2b25177b117018c5b92a3ac479330ff9cb71c813808e8446b4aba5ad162948c3"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 144,
+    "sha256": "d7d677955217d91c8a298f14069fbbde1229c269da3fc1efa60a7fde7bbf5e28"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "leaders.csv": {
+    "place": "detail.zip",
+    "rows": 2160,
+    "sha256": "9adf3d0a2a9db7fa6e340430fedcc6fa8d8016727cace7e0897f6217c5d1e5f3"
+  },
+  "panel.csv": {
+    "place": ".",
+    "rows": 36,
+    "sha256": "3628bfe4d8a3a97d29728182262465221ecbd1445847e3b87562ea873ce9f84d"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 4,
+    "sha256": "001f7ffaf62849e9688591ac29453ad2c10f2d4b13ae7052460690a4e12bc058"
+  }
+}

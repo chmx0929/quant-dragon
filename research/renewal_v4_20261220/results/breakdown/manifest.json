@@ -1,0 +1,22 @@
+{
+  "axis.csv": {
+    "place": ".",
+    "rows": 2288,
+    "sha256": "e871d53236515e4c484331d0db907833fd0b3e58fcb49209747116c4ccf5a129"
+  },
+  "coalition.csv": {
+    "place": ".",
+    "rows": 512,
+    "sha256": "236577f279b71ddd29596833becf1e8500b6c45fbce49c87b208d232fac21d35"
+  },
+  "share.csv": {
+    "place": ".",
+    "rows": 28,
+    "sha256": "f24fedc522a846b5228eb3a206bb335c7e63a4e7bb5e922caeaea3dcd741f821"
+  },
+  "span.csv": {
+    "place": ".",
+    "rows": 136,
+    "sha256": "bab95a6585358814258be9afc94b4df6b41345fcb37903455a77b85a0d4a68e6"
+  }
+}

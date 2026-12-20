@@ -1,4 +1,6 @@
-# v4 离线核验包
+# v4 历史离线核验包
+
+本目录只复核切换前的 v4。现行策略请用 [GH45 离线核验包](../gh45/README.md)和[正式验收命令](../../docs/A21337_PRODUCTION.md)。
 
 本包不连接外部服务，不读写 `data/live` 或生产交易状态。在线系统不导入本包。运行环境与[项目依赖](../../requirements.txt)相同。请从项目根目录运行。
 
@@ -20,7 +22,7 @@ E:/anaconda3/python.exe -B -S -m tests.release.tables --check
 | [扰动](stress.py) · [参数](perturb.csv) · [起点](origins.csv) · [去年度](omit.csv) | 单项邻域、逐月冷启动和按完整路径移除年度贡献 |
 | [单笔影响](fragility.py) · [结果](fragility.csv) · [时间块](blocks.csv) | 逐次取消已成交的新买、仅一笔恢复原预算、配对循环移动块。0 表示主估价，1 表示只用直接竞价 |
 | [正式账务](reconcile.py) · [结果](confirmation.csv) | 独立按日计算预算、调用正式账本，重估首分钟成交和分钟回撤 |
-| [线上规则核验](livecheck.py) · [结果](ledger.csv) | 用单个原始首名、已确定分支与开门状态调用正式模型、调仓和持仓函数，逐日比较订单与账目 |
+| [v4 规则核验](livecheck.py) · [结果](ledger.csv) | 用单个原始首名、已确定分支与开门状态调用原 v4 模型、调仓和持仓函数，逐日比较订单与账目 |
 | [前缀检查](prefix.py) | 逐个截止日只解封当时已可见的行情，核对包含待下订单在内的全部日记录 |
 | [早期基准核验](legacy.py) | 可选命令 `python -B -S -m tests.release.legacy`，只在本机校验历史包，缺包不影响 v4 |
 

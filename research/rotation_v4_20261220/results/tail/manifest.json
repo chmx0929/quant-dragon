@@ -1,0 +1,27 @@
+{
+  "buy.csv": {
+    "place": ".",
+    "rows": 36,
+    "sha256": "d21d7994efe6eda970516b6488fdc454e3ca1b3b8fe9bc539337bd6497cb998b"
+  },
+  "pairs.csv": {
+    "place": ".",
+    "rows": 396,
+    "sha256": "e50c6a3968eef3de614ca03bca7440045e629e8ea6c83ddf47fbcd76b61acaec"
+  },
+  "proof.csv": {
+    "place": ".",
+    "rows": 168,
+    "sha256": "27564982fbd83d88df33bd782cd513db8fbaa90b1c9fbf8babb9e7c30f784e9e"
+  },
+  "sell.csv": {
+    "place": ".",
+    "rows": 48,
+    "sha256": "9217febfc22eddeaa91ee79eabb36195497893aed5a0faa97eb6a51a34b2d7d7"
+  },
+  "targeted.csv": {
+    "place": ".",
+    "rows": 792,
+    "sha256": "fb8724c932d20b0f526ec674f6faeb09a9f5c693989bc90a4713a7e44513ca8b"
+  }
+}

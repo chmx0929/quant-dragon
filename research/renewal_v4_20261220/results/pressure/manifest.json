@@ -1,0 +1,17 @@
+{
+  "cut.csv": {
+    "place": ".",
+    "rows": 26,
+    "sha256": "b01eb97d87c76f9082fd4d42c1e0645c8aff657403326e54089feb2280f3ae80"
+  },
+  "independent.csv": {
+    "place": ".",
+    "rows": 338,
+    "sha256": "4b29d1f88d69ae85d735c3a2cebde46776c1822a6056d9be5c34852485a9d7c4"
+  },
+  "scenes.csv": {
+    "place": "detail.zip",
+    "rows": 1995,
+    "sha256": "9c83c803515d0516107342f9d76ecc4fb41060119bde93d42817420b0d3ad69c"
+  }
+}

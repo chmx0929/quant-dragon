@@ -1,0 +1,27 @@
+{
+  "bench.csv": {
+    "place": ".",
+    "rows": 104,
+    "sha256": "63688b22fec22ca12c76c2b07cff08ef8de9acea61ed3006450b579f6adeb934"
+  },
+  "boundary.csv": {
+    "place": ".",
+    "rows": 128,
+    "sha256": "ae40318438a1a53590daea83061d35aeef1713929bc1c63677bcc9c489dbd960"
+  },
+  "features.csv": {
+    "place": ".",
+    "rows": 887,
+    "sha256": "552bcd2e34f284eddf664788342778d37c2f873c02f3e7916e13358402e79747"
+  },
+  "rerun.csv": {
+    "place": ".",
+    "rows": 15,
+    "sha256": "8aa18a17ff392ee737d3b4e0941ac4595e25bc5dae8a1f1e5a31eda3b9e109d9"
+  },
+  "transition.csv": {
+    "place": ".",
+    "rows": 6,
+    "sha256": "31ce5505591c3a2c9a3d83006aaf05dd6b141dd4a0dc4e3ffa7d841adb43bd4a"
+  }
+}

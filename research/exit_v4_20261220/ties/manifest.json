@@ -1,0 +1,17 @@
+{
+  "curves.csv": {
+    "place": ".",
+    "rows": 33,
+    "sha256": "d185418427fcade6544aafa09540187a49214ec804d5b28883b0a37af8db3b9a"
+  },
+  "matches.csv": {
+    "place": ".",
+    "rows": 34,
+    "sha256": "79a35a00369d09c162173dc058a3f11469f23aa530b6b8fc14b1715c2bffff1b"
+  },
+  "scenes.csv": {
+    "place": ".",
+    "rows": 231,
+    "sha256": "c687fe183e36eb4b88a404605634d8c2801fcde2fc4e2aac4950ec77691cfc09"
+  }
+}

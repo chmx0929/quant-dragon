@@ -1,0 +1,17 @@
+{
+  "allocation.csv": {
+    "place": ".",
+    "rows": 1320,
+    "sha256": "242c4a82123d338f7ce678eef72d1d39ab85689f9970ad4b33ebd72bf3c6b43a"
+  },
+  "details.csv": {
+    "place": "detail.zip",
+    "rows": 16896,
+    "sha256": "f7f5d89f178bb0889dad6e452e77075ec5ff7c583c458ab4310c547c4212394d"
+  },
+  "totals.csv": {
+    "place": ".",
+    "rows": 132,
+    "sha256": "b5a7981e986dfbf591987239a82acdef8a577110a27d9650232cf737d10d6728"
+  }
+}

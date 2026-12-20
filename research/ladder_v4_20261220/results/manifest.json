@@ -1,0 +1,277 @@
+{
+  "annual.csv": {
+    "place": ".",
+    "rows": 2934,
+    "sha256": "a0a5ac35dbb81d75b9e0316759a6fb0ba9e1ee9edd5e1808a0e11c89914b7954"
+  },
+  "attribution.csv": {
+    "place": ".",
+    "rows": 113,
+    "sha256": "e67ee103b60491d94f2860974bf1a1208f3c4c8230db0445685e36c6a29ccb2e"
+  },
+  "common.csv": {
+    "place": "detail.zip",
+    "rows": 35100,
+    "sha256": "55cb84c1a73fd7f268dac3ca90deb70e5d9d298ba77f4093d382744962145b6e"
+  },
+  "common_summary.csv": {
+    "place": ".",
+    "rows": 36,
+    "sha256": "bbbf5854c1277c4aaa8461f51cf990a798e1fdb3fa2b42254c7bb9a84f24acf0"
+  },
+  "conditional.csv": {
+    "place": ".",
+    "rows": 92,
+    "sha256": "99f0055d35c27d6d6d20c8e4cbf47c5b75c2f7dae93cda293c3aff8342b81895"
+  },
+  "deals_groups.csv": {
+    "place": "detail.zip",
+    "rows": 360,
+    "sha256": "1a52860b9b222f07f5df47b18af2140bf32bcf0f1ea9ec7ac43f4d3419e9fe49"
+  },
+  "deals_top.csv": {
+    "place": ".",
+    "rows": 156,
+    "sha256": "4ae3f3e9a8a67990c73acbcb95258ad3b5da82e623786e742ed9188753753379"
+  },
+  "definitions.csv": {
+    "place": ".",
+    "rows": 38,
+    "sha256": "4141a0e688a52ed59c7dbee31ad9d2e3e15c03631646722ac59b41a7026f68be"
+  },
+  "delays.csv": {
+    "place": ".",
+    "rows": 160,
+    "sha256": "bf4cd36d4c1595d063c66bad144da7a58ca4b2717a1742bb2a2357234639ff90"
+  },
+  "depth.csv": {
+    "place": ".",
+    "rows": 528,
+    "sha256": "fac61a4447f7986f8280c0206fbc49c38e9eb2111621fdbf150f0901650c2411"
+  },
+  "expanded_groups.csv": {
+    "place": "detail.zip",
+    "rows": 5670,
+    "sha256": "362d4fba212825660032b349725fb1c2031959d9b53f9bcc122ec54a9afe0b8d"
+  },
+  "expanded_pre.csv": {
+    "place": "detail.zip",
+    "rows": 5670,
+    "sha256": "9f49abf4f8a8e962064177af8bd849437bfbfc039cde5f9ca3c8bf69e92ac9ff"
+  },
+  "expanded_top.csv": {
+    "place": ".",
+    "rows": 96,
+    "sha256": "5c6aa9e2426889cbae8f7fe5b7fb602a2557057219adaa0af5de1e53ec201c94"
+  },
+  "fills.csv": {
+    "place": ".",
+    "rows": 54,
+    "sha256": "9966b92cdfa5ac734106be8fd8c72ae548901b3aa8c3fdf378a97d95df80c8a6"
+  },
+  "gate_test.csv": {
+    "place": "detail.zip",
+    "rows": 1808,
+    "sha256": "7a7e1691ec1b4085639e27b45e8fbee435615595c2156f08152be0b702ff2dd6"
+  },
+  "intensity.csv": {
+    "place": ".",
+    "rows": 126,
+    "sha256": "cbc2fa5d38012a4c09e5b8cf29931d44999a76e64fbf3452714c4009c7225868"
+  },
+  "intervals.csv": {
+    "place": ".",
+    "rows": 531,
+    "sha256": "8ada1143e7b5da97469c29dfa829ec5204e882ad8179a766080f5cf4a609a623"
+  },
+  "likelihood.csv": {
+    "place": "detail.zip",
+    "rows": 644,
+    "sha256": "572dc4451b1c8949dd756aa364b03021a92b6d450e387e1f6c5ff612ceda29b0"
+  },
+  "market.csv": {
+    "place": "detail.zip",
+    "rows": 2409,
+    "sha256": "129f0a6fd1f6a0a8962a49224d8319fcafd8ddf0de894e1668f21c1d539f83af"
+  },
+  "matched_params.csv": {
+    "place": ".",
+    "rows": 108,
+    "sha256": "7e8268fd8dce6a6cf962cefe1fce0c16fb38a19290acc804454118f4eb9ea964"
+  },
+  "maximum.csv": {
+    "place": ".",
+    "rows": 45,
+    "sha256": "70c01f57d0ee637ec78a12251fd591fba2416ae700b7d3a83dadbe7d2e1d7799"
+  },
+  "minute_sources.csv": {
+    "place": ".",
+    "rows": 48,
+    "sha256": "f8c08607dbec156b5687d9982b96b3be9f604de3410e7bad6755fd1b80f9dabe"
+  },
+  "month_drop.csv": {
+    "place": "detail.zip",
+    "rows": 405,
+    "sha256": "82cf510ecab509dbda3be4d223c8b665a2822b3453fc0447e9524904625f4e6f"
+  },
+  "nav.csv": {
+    "place": ".",
+    "rows": 3021,
+    "sha256": "96bbc7235ff5c2cc4c1c6e552bd9590c5ca37e8b39d3969d29c59ebc16abcc6e"
+  },
+  "near.csv": {
+    "place": "detail.zip",
+    "rows": 3402,
+    "sha256": "8fe1af9140b46a75d7d1f70e9815c1345221e996746acfea91a1c5ff02dff463"
+  },
+  "once.csv": {
+    "place": "detail.zip",
+    "rows": 4794,
+    "sha256": "a4e9afc2fd84fd87530bb4a3cfaff1ac3db1fec9b7c960b35f7d55938bdc4f95"
+  },
+  "other_accounts.csv": {
+    "place": "detail.zip",
+    "rows": 21504,
+    "sha256": "d6424f33d61d4485187933b966f8ce96bfd2af1d6bdd3d88d6c67811012cf1ed"
+  },
+  "outages.csv": {
+    "place": ".",
+    "rows": 432,
+    "sha256": "cf4769ba351e640b5c9384fdcea0cc11d90147d81193ca1130c91ac8089c9021"
+  },
+  "periods.csv": {
+    "place": ".",
+    "rows": 1798,
+    "sha256": "5ed907c76eec05e718ada29de2667d3114cf51c7b7f1a031d8ffaaa8b646c072"
+  },
+  "placebo.csv": {
+    "place": ".",
+    "rows": 12,
+    "sha256": "aa35be2242bf3d570a71c7d3e54a49fbe98522e4002ab18be929dbe5d73ededf"
+  },
+  "predictions.csv": {
+    "place": "detail.zip",
+    "rows": 3710,
+    "sha256": "5eafee094c81cfa7849dbf22f83a872a0a6b53f621560ae92e850df3425a5edd"
+  },
+  "prefix.csv": {
+    "place": ".",
+    "rows": 18,
+    "sha256": "5dde674fc1ffb2f376b0dafd744121948cfe230af3ff5e37e5b375fac1acf29d"
+  },
+  "prices_pre.csv": {
+    "place": "detail.zip",
+    "rows": 360,
+    "sha256": "ce80b4690405f2770a85e880402bed3ab5f0445e2721b2aa4d8357843519008a"
+  },
+  "reconcile.csv": {
+    "place": ".",
+    "rows": 4,
+    "sha256": "1d6104afbe015b7a433c2ed3730a25681ab1e88b87283cecb263ea54611f4429"
+  },
+  "reform.csv": {
+    "place": ".",
+    "rows": 132,
+    "sha256": "6c4ef39af09f2a32f079a463d9a3c585f95871128e50c6e61ba20a5e7df5b0b9"
+  },
+  "related.csv": {
+    "place": ".",
+    "rows": 92,
+    "sha256": "0837eb1bfa59f3096063a7bfad366a6063e236d29844de662f21f46fab8d98e2"
+  },
+  "restart.csv": {
+    "place": "detail.zip",
+    "rows": 891,
+    "sha256": "73deec7eeb59bf5a18035f9f6f10b7da9ed63ffc8d225ee8ce16b7b10dd8d7d1"
+  },
+  "risk.csv": {
+    "place": ".",
+    "rows": 576,
+    "sha256": "e9e85482935707fba5582b065cf9e55181ce6bf3d1e0a92b33b07056c6b9bfa0"
+  },
+  "risk_groups.csv": {
+    "place": "detail.zip",
+    "rows": 772,
+    "sha256": "df22036bbedaecb3f6e71dbaa73003a0c30f1f562cc9e7855c16ee5270b0aa68"
+  },
+  "risk_pre.csv": {
+    "place": "detail.zip",
+    "rows": 772,
+    "sha256": "05bc0b5439903687a74e58e85d1a188a034164528dfd5ff3117f95ec9d094be4"
+  },
+  "risk_reselect.csv": {
+    "place": "detail.zip",
+    "rows": 772,
+    "sha256": "5010ea7337329a9b8630273f6226f5c6d7e918993eac1e003138acc48bf44f0a"
+  },
+  "risk_top.csv": {
+    "place": ".",
+    "rows": 84,
+    "sha256": "17ec82afd89f733633e34a990b0e873b64a64e475a13585011bd0922ffe9f164"
+  },
+  "search_counts.csv": {
+    "place": ".",
+    "rows": 28,
+    "sha256": "02ae4081d3264948769bdda80f2f408f0f8708c5fb084b0a5acf904719417a64"
+  },
+  "shared_once.csv": {
+    "place": ".",
+    "rows": 144,
+    "sha256": "cc0940e4ad9bb16aba93adab3280bb8621063ccc7f569754c600f6f9251331cc"
+  },
+  "source_switches.csv": {
+    "place": ".",
+    "rows": 60,
+    "sha256": "3e6d007d655533a2b14d2f0af623af36adf9e4430b5661ac314c0fe0cdde8330"
+  },
+  "sources.csv": {
+    "place": ".",
+    "rows": 285,
+    "sha256": "6401d9f734b726a18edeabc93b4cc4266b6e2d643b1266040b422068a9261e87"
+  },
+  "stress.csv": {
+    "place": ".",
+    "rows": 432,
+    "sha256": "3a4654f357fbd3ce502308768f6d81723e625d4d168c19cdfaf996c7e4c5eed1"
+  },
+  "thin.csv": {
+    "place": "detail.zip",
+    "rows": 178,
+    "sha256": "8ff822cdefcfb216802894abbf81acf5380cfcebe81bd0ea139a2a621d8ff605"
+  },
+  "tickets.csv": {
+    "place": ".",
+    "rows": 5952,
+    "sha256": "bb8c476060c009fbcb559856baeadd0f76f17b7d0c5296983386a18438861a6e"
+  },
+  "toggle.csv": {
+    "place": ".",
+    "rows": 38,
+    "sha256": "f89554c3a746cea2454ce08285fe97ca49770ea2b3649b09f6b9d077c20d9b90"
+  },
+  "trades.csv": {
+    "place": ".",
+    "rows": 2956,
+    "sha256": "b51102e5097a7af50ef2fc256ee4b03d434df85157bb6b96299ff1d0481112fd"
+  },
+  "training_days.csv": {
+    "place": "detail.zip",
+    "rows": 4318,
+    "sha256": "0b15e88a73d69a622b24e28735cb826af67faf32390f930fa5e5954565291db9"
+  },
+  "transfer.csv": {
+    "place": ".",
+    "rows": 36,
+    "sha256": "6b29df43cbd487942ad05f45fbeec78b4a73dd36b376571d3ba1f8db8a42180a"
+  },
+  "walk_expand.csv": {
+    "place": ".",
+    "rows": 4,
+    "sha256": "9544153095d0e0f75957e5bec12405ef13204e847d9f06ea065168160bdd790a"
+  },
+  "walk_post.csv": {
+    "place": ".",
+    "rows": 4,
+    "sha256": "863fde57586987972253269b8421eb03ba8d5c648723057df34fa65a9638dfd5"
+  }
+}

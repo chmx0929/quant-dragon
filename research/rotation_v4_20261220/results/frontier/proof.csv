@@ -1,0 +1,7 @@
+tag,mode,days,orders,triggers,closed,wins,delta
+MaxGain,matched,887,265,144,55,43,1.06581410364e-14
+MaxGain,joint_late,887,249,127,49,30,4.4408920985e-15
+MaxScore,matched,887,265,144,55,43,1.42108547152e-14
+MaxScore,joint_late,887,249,127,49,31,7.1054273576e-15
+MaxSR,matched,887,252,128,62,47,1.95399252334e-14
+MaxSR,joint_late,887,236,111,54,30,1.7763568394e-15

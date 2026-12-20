@@ -1,0 +1,32 @@
+{
+  "coverage.csv": {
+    "place": ".",
+    "rows": 384,
+    "sha256": "d4e28d15f1990fdbb3ceb5e9bf475a6343fea3a03f65eca49e3610d932b995fe"
+  },
+  "current.csv": {
+    "place": ".",
+    "rows": 19,
+    "sha256": "2a22733793f04dfa5f510d468493667de7e1275706391968a99cc9e0f1220b17"
+  },
+  "minutes.csv": {
+    "place": "detail.zip",
+    "rows": 3971,
+    "sha256": "c24216a7ed93f45c7cf863d8b1abe103c715d800b53697d59d0681fa9db3623c"
+  },
+  "prior.csv": {
+    "place": ".",
+    "rows": 19,
+    "sha256": "b84a9ee60618077f07decbe2d0eaf104c743038087cdc0f5a14bb8f5379f8b62"
+  },
+  "signals.csv": {
+    "place": ".",
+    "rows": 313,
+    "sha256": "138f40bc600138669862b510b4f08b1bcb487135f84de1e9f853b0c739208d57"
+  },
+  "witness.csv": {
+    "place": ".",
+    "rows": 6,
+    "sha256": "72f34fbbd9c8ab0470f10c14b7338d7e53417273c352be120e7cdc148b6b0a14"
+  }
+}

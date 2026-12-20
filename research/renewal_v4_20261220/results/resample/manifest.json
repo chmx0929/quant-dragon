@@ -1,0 +1,12 @@
+{
+  "pairs.csv": {
+    "place": "detail.zip",
+    "rows": 6480,
+    "sha256": "5a2680d3af00957a61427afb73e1a2de55b3a5a4b378e150e0bfe4b6ef46358f"
+  },
+  "wins.csv": {
+    "place": ".",
+    "rows": 38,
+    "sha256": "941675b9887834c31f69226e25c2ac93eac16394d223169d22be05f13178dd2d"
+  }
+}

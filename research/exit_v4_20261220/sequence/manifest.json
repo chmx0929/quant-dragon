@@ -1,0 +1,42 @@
+{
+  "boundaries.csv": {
+    "place": ".",
+    "rows": 11,
+    "sha256": "d928460b2363f718077b5ea641253310e68ac52edae13cce3e15d40ccd409c86"
+  },
+  "cold.csv": {
+    "place": ".",
+    "rows": 2304,
+    "sha256": "373b5698dba9579225358cf3db7cc7e80e9d0d0292bbd5cee9c42f9158c83f1f"
+  },
+  "gaps.csv": {
+    "place": "detail.zip",
+    "rows": 309,
+    "sha256": "5fbc480ae23d298690f36395749da8e2260f1eaf0b1d108dd7aaab057dd877a8"
+  },
+  "prefix.csv": {
+    "place": ".",
+    "rows": 130,
+    "sha256": "6bad355694ee106831e878d1cd5a3401fc4676a32a61d35843b8a13b7eb05d14"
+  },
+  "restarts.csv": {
+    "place": "detail.zip",
+    "rows": 28860,
+    "sha256": "3b54e6719a90e313088a637172478451b088094f87a616e2e27c5a098295bb84"
+  },
+  "switches.csv": {
+    "place": ".",
+    "rows": 588,
+    "sha256": "f02cef5d0097d5d792b650834cedf5d21ed9dcef7a1425e4922908c58f47dac4"
+  },
+  "upstream.csv": {
+    "place": ".",
+    "rows": 138,
+    "sha256": "9c8a21a8bcdbfc380c541bd01eb2fad9fa6cee719a0d8d72b752fdb00696e3c5"
+  },
+  "walk_year.csv": {
+    "place": "detail.zip",
+    "rows": 680,
+    "sha256": "e0fbf6de482fe3e1e902496220569d7a929c7c558bcc5036ad16a325dec37bc9"
+  }
+}

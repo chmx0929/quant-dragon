@@ -1,0 +1,10 @@
+﻿set,windows,n,gain,score,both
+all,main,6390,984,716,569
+all,recent,6390,1119,961,921
+all,all,6390,23,13,7
+covered,main,6069,911,647,502
+covered,recent,6069,1101,945,905
+covered,all,6069,23,13,7
+eligible,main,117,51,44,35
+eligible,recent,117,28,22,22
+eligible,all,117,8,9,6

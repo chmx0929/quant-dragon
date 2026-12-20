@@ -11,9 +11,9 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from config import a21337 as cfg  # noqa: E402
+from config import a21337_gh45 as cfg  # noqa: E402
 from online.a21337.cli import status  # noqa: E402
-from online.a21337.report import WORKBOOK  # noqa: E402
+from online.a21337.gh45.report import WORKBOOK  # noqa: E402
 from online.a21337.risk import resource  # noqa: E402
 from scripts import feishu_projects  # noqa: E402
 
@@ -25,16 +25,21 @@ def audit(*, offline=True):
         json.dumps(cfg.PARAMETERS, sort_keys=True).encode()
     ).hexdigest()[:16]
     if not (
-        active["profile"] == cfg.RULE_PROFILE == "a21337_limit_v4"
-        and active["fingerprint"] == digest == cfg.FINGERPRINT == "bf664a9aff884408"
+        active["profile"] == cfg.RULE_PROFILE == "a21337_gh45"
+        and active["fingerprint"] == digest == cfg.FINGERPRINT == "75dd355ac6ba1a83"
+        and cfg.PARAMETERS == cfg.parameters()
         and active["status"] == "active"
         and active["executor"] == "model"
-        and cfg.ORIGIN
-        < cfg.PREVIOUS_DAY
-        == cfg.FIRST_RUN
-        == active["first_run"]
-        == "20261217"
-        and cfg.EFFECTIVE == "20261218"
+        and cfg.base.FINGERPRINT == "bf664a9aff884408"
+        and cfg.ORIGIN == "20261216"
+        and cfg.FIRST_RUN == active["first_run"] == "20261218"
+        and active["first_sha256"]
+        == cfg.FIRST_SHA
+        == "f0a294d83fb82310b25523887d3edf51a97a049870212b04582ee8441d55abf1"
+        and cfg.EFFECTIVE == active["effective_date"] == "20261221"
+        and cfg.HANDOFF_SHA == cfg.base.FIRST_REGULAR_SHA
+        and cfg.ELIGIBILITY_SHA
+        == "41405a2a33322487f6e97cfe98fad3de94f3f8ccb502868ccd6cc6ea213d61d7"
     ):
         errors.append("线上策略、指纹或交接版本不一致")
     if feishu_projects.token("a21337") != WORKBOOK:
@@ -42,15 +47,30 @@ def audit(*, offline=True):
     if (
         resource("risk")["asof"] != cfg.ORIGIN
         or resource("prior")["asof"] != cfg.ORIGIN
-        or resource("labels")["catalog"] != cfg.CONCEPTS
+        or resource("labels")["catalog"] != cfg.base.CONCEPTS
     ):
         errors.append("风险或命名底表不匹配")
     if not (
-        cfg.SINGLE_POSITION
-        and cfg.LEADER.cap == -50
-        and cfg.BREAKOUT.cap == 0
-        and (cfg.WINDOW, cfg.BUDGET_BP, cfg.REDUCED_BP, cfg.MOMENTUM_MIN)
-        == (12, 5000, 2500, 5.0)
+        active["wallets"] == ["fast", "slow"]
+        and (
+            cfg.WINDOW,
+            cfg.BUDGET_BP,
+            cfg.REDUCED_BP,
+            cfg.MAX_BP,
+            cfg.base.MOMENTUM_MIN,
+        )
+        == (12, 5000, 2500, 6250, 5.0)
+        and [
+            (d.discount, d.span, d.extra, d.lift, d.style)
+            for t in cfg.TERMS.values()
+            for d in t.values()
+        ]
+        == [
+            (60, 4, 4, 40, "G"),
+            (40, 3, 6, 40, "H"),
+            (60, 7, 0, 25, "split"),
+            (50, 4, 0, 25, "fixed"),
+        ]
         and cfg.MORNING_STOP == "092300"
     ):
         errors.append("限价、动量、预算或晨核截止时间错误")
@@ -62,6 +82,7 @@ def audit(*, offline=True):
         *sorted((ROOT / "online").rglob("*.py")),
         ROOT / "engine/a21337_peer.py",
         ROOT / "config/a21337.py",
+        ROOT / "config/a21337_gh45.py",
         *(
             ROOT / "scripts" / name
             for name in (

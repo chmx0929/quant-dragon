@@ -1,0 +1,18 @@
+{
+  "checksums.json": "75ebcf1ad93dacbcfbf1e1c91a2357b0a55847ead327cc1e53e66f2427ab6bf9",
+  "independent_exit/ANNUAL.md": "a219d0cd2770931176b701de3dca2387218e1cea042e9670992acade55f847b6",
+  "independent_exit/COMPARE.md": "237c36761a84d19abecbade1e3ae73823b41df3002db385650cd7683767425d9",
+  "independent_exit/PLAN.md": "b3d618e1f8c4d997c3199503774f550fb4aa06850d2ffec7f10b97580818ee1b",
+  "independent_exit/README.md": "f10bc179db4a9a4c4437c71e0d86766f3f384556de443ab59080766ee1eeabe4",
+  "independent_exit/__init__.py": "8733de8a2c986aae3094f6a6346f35cf9b11be763168388007464ab2aa24742e",
+  "independent_exit/__main__.py": "7547153dbbaa7fb711675e572339c3836957fe77cc1c5bb30f1c99d61421dcb3",
+  "independent_exit/archive.py": "9a1ae6d12e79cadd831e29c62a25928bcc95aeecfbda770188afd472de9000a7",
+  "independent_exit/details/manifest.json": "17a1dae11a09358604b6a80c4018b470647093061f715b74f8a3cc2783649e29",
+  "independent_exit/diagnostics.py": "0f0902e212e73302818b3ecbb71915b33d12a41515d1cd1e4cf8871918ca0316",
+  "independent_exit/fallback.py": "ce800c532af673602233c5d585bd88f4cb0d74aa54652d156e260f54aabbe758",
+  "independent_exit/fallbacks/manifest.json": "c7a6462da7e0bda3286351bc8f2c4ccdfcf26ab20477bad7488f12f67f395e27",
+  "independent_exit/grid.py": "5640cff37b2b1512a3935418e12a9c332ec5e3552f0a7888afbc527ef68cae5e",
+  "independent_exit/minute/manifest.json": "b8d4b40a47c65f2f4c03f16d7c4ff99a01be93f9c046844bb5bacc6d01e7bc9c",
+  "independent_exit/report.py": "77a7d5c0e24641ccddb938a23e1ffa948f9b6068f1da00fa8a0786ad19eaf80a",
+  "independent_exit/search/manifest.json": "9b8c17778bfbf533f04d44eb64ff376a0e69bef93873e4342f51820131414c16"
+}

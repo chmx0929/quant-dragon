@@ -543,6 +543,10 @@ def test_monday_refreshes_friday_even_when_an_old_snapshot_exists(
     cal = dict(day="20261221", previous="20261218", next="20261222")
     data = risk.load_risk(object(), cal, "morning", tmp_path)
     assert visits[-4:] == ["20261218", "20261219", "20261220", "20261221"]
+    # 切换日的两份观测必须并存，晚到公告只进入 GH45 的滚动缓存。
+    assert not json.loads((cache / "20261218.json").read_bytes())["news"]
+    updated = tmp_path / "gh45" / "notices" / "20261218.json"
+    assert json.loads(updated.read_bytes())["news"][0][0] == CODE
     assert CODE in risk.screen(data, seed=seed(), reviews=[])["blocked"]
 
 
@@ -610,6 +614,7 @@ def test_same_day_sync_requires_explicit_kind_and_existing_record(monkeypatch):
 
 def test_replay_and_sync_cannot_be_used_to_generate_live_orders(monkeypatch):
     from online.a21337 import cli
+    from online.a21337.gh45 import report, service
 
     published = []
     monkeypatch.setattr(report, "publish", published.append)

@@ -1,4 +1,4 @@
-"""项目线上入口固定指向 A21337，默认只读。"""
+"""项目线上入口指向 A21337 GH45，默认只读。"""
 
 from .a21337.cli import main, status as status
 

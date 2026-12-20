@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""P01 基础档案与冻结调度。当前选股由 config.a21337 管理。
+"""P01 基础档案与冻结调度。当前选股由 config.a21337_gh45 管理。
 
 p01_net 供旧仓、旧日、冻结复核和原影子组。归档前的价格联动规则见 config.roles_online。
 基础档案快照保持可复现，不能用 as_command() 或 RULE_PROFILE 单独判定线上角色规则。
@@ -445,7 +445,7 @@ SCHEDULE_TELEMETRY_NOTE = (
     "若任务在外部 harness 运行且产出不回写本目录，留痕停更属正常，须到 harness 侧核对。"
 )
 def online_snapshot(as_of=None):
-    """P01 历史审计专用。缺省返回 P01 归档版本，当前线上设置见 config.a21337。"""
+    """P01 历史审计专用。缺省返回 P01 归档版本，当前线上设置见 config.a21337_gh45。"""
     from config import roles_online
     return roles_online.params_snapshot() if as_of is None or roles_online.active(as_of) else params_snapshot()
 

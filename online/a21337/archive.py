@@ -1,8 +1,7 @@
-"""按交易日封存记录和来源指纹。从唯一 v1 原件核到 v3 空仓，再承接 v4。
+"""核验截至 12 月 18 日的 v1、v3、v4 交接账，提供共用的摘要与时间校验。
 
-2026-12-17 盘后增加一次性 v4 首次运行档案：limit_v4/plan_20261217.json。
-它使用 v3 的原晨核/原快照，独立于 v3 原计划；18 日 09:00 只承接这份 v4 计划。
-v3 原晨核是活跃链上的只读凭据。v3 原计划另作审计，不能回退使用。
+17 日 v4 使用 v3 的原晨核和原始快照，v3 原计划只供审计。
+18 日 v4 晨核和计划链接到 GH45 首次计划，之后的地址由 gh45.journal 管理。
 """
 
 from __future__ import annotations
@@ -47,7 +46,7 @@ def first_run_active(live):
 
 
 def address(live, kind, day):
-    """返回唯一活跃地址。17 日只有晨核沿用 v3，v4 首跑文件缺失也绝不切回 v3。"""
+    """返回旧链审计地址。17 日只有晨核沿用 v3，v4 首跑文件缺失也绝不切回 v3。"""
     date(day)
     check(kind in {"morning", "plan"} and day >= cfg.PREVIOUS_DAY, "档案类型或日期越界")
     if kind == "plan" and day == cfg.FIRST_RUN:
@@ -56,7 +55,7 @@ def address(live, kind, day):
 
 
 def active_plan_path(live, day):
-    """当前有效计划：v4 首次运行封存后，17 日的有效计划为 limit_v4 档案。"""
+    """在 v4 交接链中，17 日的有效计划为 limit_v4 档案。"""
     return address(live, "plan", day)
 
 
@@ -459,6 +458,12 @@ def previous(live, cal):
 
 def commit(live, record):
     """调用方持有跨进程锁。杜绝同日重算覆盖此前发布的版本。"""
+    from .provider import ROOT
+
+    check(
+        live.resolve() != (ROOT / "data/live/a21337").resolve(),
+        "旧版正式档案已封存，不接受新增",
+    )
     check(record["date"] >= cfg.EFFECTIVE, "历史版本只能只读审计")
     path = address(live, record["kind"], record["date"])
     check(not path.exists(), "拒绝覆盖已锁定计划")

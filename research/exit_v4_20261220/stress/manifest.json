@@ -1,0 +1,42 @@
+{
+  "depth.csv": {
+    "place": ".",
+    "rows": 260,
+    "sha256": "23691bf4ae47dc7b12e1a6e1d2ba4bd3788bf326d22c7fb0234cf26e80b77e7c"
+  },
+  "intraday.csv": {
+    "place": ".",
+    "rows": 65,
+    "sha256": "d5e96b9d59671e968847f546320ebceb9a6ea0fe3b98e02177ae51c622b45157"
+  },
+  "proxy.csv": {
+    "place": ".",
+    "rows": 195,
+    "sha256": "ee8c74c4059c19e8827de9de93cad510bd80562097aa4c9ab7b9737028584add"
+  },
+  "random.csv": {
+    "place": ".",
+    "rows": 452,
+    "sha256": "0e4f2632ec307e30e7ea4a980938561cb1ac1395736e204aa24f3e8c04489b88"
+  },
+  "relative.csv": {
+    "place": "detail.zip",
+    "rows": 1274,
+    "sha256": "1a84e39a8292470b71f6c19e30a110d91b23289e92de9ac901be3c5decdbb685"
+  },
+  "scenes.csv": {
+    "place": ".",
+    "rows": 1105,
+    "sha256": "c6cd093c579f762712bd0f849678b41ee0c032b37347035d2d952b141744dd54"
+  },
+  "tranches.csv": {
+    "place": ".",
+    "rows": 183,
+    "sha256": "6a9e7c962df1759b7ba495094076e2ead19fb75b8bc1731fb69a6c04740dc68a"
+  },
+  "unified.csv": {
+    "place": "detail.zip",
+    "rows": 366,
+    "sha256": "ee6652ccbabb29b05b328a2ed8dc117b244cbc1da20f11991a3ea64e4a5fc42e"
+  }
+}

@@ -5,7 +5,7 @@
 
 ## 模型与飞书
 
-- [a21337.py](a21337.py) 用于唯一策略命令，与 python -m online 共用入口。
+- [a21337.py](a21337.py) 用于GH45 计划、晨核及离线核账，与 python -m online 共用入口。
 - [feishu_projects.py](feishu_projects.py) 用于专用工作簿路由和标识冲突检查。
 - [feishu_track_sheet.py](feishu_track_sheet.py) 用于读取本机应用凭据和飞书租户令牌。
 - [feishu_merged.py](feishu_merged.py) 用于独立页签接口和写后回读。

@@ -1,0 +1,27 @@
+{
+  "constants.csv": {
+    "place": ".",
+    "rows": 180,
+    "sha256": "9d61c59fa1e46632ce325c3d57ef41909b175e74e8730868fcfe44ef8034070f"
+  },
+  "decisions.csv": {
+    "place": ".",
+    "rows": 1492,
+    "sha256": "92208f4eaf3cbd218492672b59eaeadbfa31f2245330cc05b0908d2c8adf0d2b"
+  },
+  "distribution.csv": {
+    "place": ".",
+    "rows": 240,
+    "sha256": "6af23b6692e33d9669f1ec5a823955b1b182497367c8f93ad088dabe486edbb5"
+  },
+  "placebo.csv": {
+    "place": ".",
+    "rows": 94,
+    "sha256": "310a63503bdbc085a1b10f94d179cb0c1c4156a7b894ff882693a0adb19e94de"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 144,
+    "sha256": "abbf4ff9965e13063b4d61d2e6fbcd251e72bb81861250b2922aa20811058c0d"
+  }
+}

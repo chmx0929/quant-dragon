@@ -8,7 +8,7 @@ HERE = ROOT / "scripts"
 INDEX = HERE / "README.md"
 
 PRODUCTION = {
-    "a21337": "唯一策略命令，与 python -m online 共用入口",
+    "a21337": "GH45 计划、晨核及离线核账，与 python -m online 共用入口",
     "feishu_projects": "专用工作簿路由和标识冲突检查",
     "feishu_track_sheet": "读取本机应用凭据和飞书租户令牌",
     "feishu_merged": "独立页签接口和写后回读",

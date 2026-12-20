@@ -1,0 +1,27 @@
+{
+  "annual.csv": {
+    "place": ".",
+    "rows": 740,
+    "sha256": "fc7454c7e193477b6ca26da04ef12412d7238baf16b6481fe9e4c1a667826bd2"
+  },
+  "curve.csv": {
+    "place": ".",
+    "rows": 140,
+    "sha256": "d5c4e0b34c6a58c839ff8d786f37faf58d467582f7015715773b3afb54ecd26d"
+  },
+  "miss.csv": {
+    "place": ".",
+    "rows": 200,
+    "sha256": "af4679f06bd278d14d7964af5df7b2b09af6cc7e843289cea5ba46c07b27a55a"
+  },
+  "transfer.csv": {
+    "place": ".",
+    "rows": 1760,
+    "sha256": "e86b7f2fa3d3065f1f4fc77f1ba2b0a81388913bda0d2225051275a63bfaf11a"
+  },
+  "windows.csv": {
+    "place": "detail.zip",
+    "rows": 1320,
+    "sha256": "969b2017a6fe6e99e7f34c8e101f3f823b245fb9a044147222547d69b4a69771"
+  }
+}

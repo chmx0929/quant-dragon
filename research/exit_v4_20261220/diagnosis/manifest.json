@@ -1,0 +1,37 @@
+{
+  "age_hist.csv": {
+    "place": "detail.zip",
+    "rows": 1221,
+    "sha256": "0c99a3947f40b66acd6975c56224836086835c15a66d6bcd567ebf77e67a74eb"
+  },
+  "branch.csv": {
+    "place": ".",
+    "rows": 255,
+    "sha256": "5d841c386b79d5273160fb1a870646eac4f4b03a463d7cc815b1614147926ded"
+  },
+  "concentration.csv": {
+    "place": ".",
+    "rows": 244,
+    "sha256": "b1768d507dab4e48a272908721d15150a187ad2a9b9f7cfa38e610367d18a920"
+  },
+  "draw.csv": {
+    "place": "detail.zip",
+    "rows": 3414,
+    "sha256": "84cf7e06b5dd751938df5f11a46171e258048d1492ddb82db068c90c565c7e7e"
+  },
+  "frozen.csv": {
+    "place": ".",
+    "rows": 42,
+    "sha256": "53a037108e1e2384fedb1f79424fa7019882bd0ca4d64cd0f40dd0d0ff9a6db8"
+  },
+  "frozen_days.csv": {
+    "place": "detail.zip",
+    "rows": 641,
+    "sha256": "9a81941316cb0cc1353341bb475476419d755b73f443b13b156d49592ef00c70"
+  },
+  "paired.csv": {
+    "place": ".",
+    "rows": 68,
+    "sha256": "2845f1fdd5b1cb1818dd86a73088aee00ace4a5890c92c65d7d969fa90b84b0c"
+  }
+}

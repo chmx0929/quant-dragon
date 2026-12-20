@@ -1,0 +1,12 @@
+{
+  "alone.csv": {
+    "place": ".",
+    "rows": 993,
+    "sha256": "bb785b3ca30ce3bb7ff27193afeb603f83049dcf357168a1d8eaf7e8ff3d6dcc"
+  },
+  "shifts.csv": {
+    "place": ".",
+    "rows": 270,
+    "sha256": "19ad8ae65f56f86fa7bf47a137c2b349ad977087242ab69dbe62e27d450ab658"
+  }
+}

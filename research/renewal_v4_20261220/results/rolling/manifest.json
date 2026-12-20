@@ -1,0 +1,12 @@
+{
+  "paths.csv": {
+    "place": "detail.zip",
+    "rows": 74252,
+    "sha256": "31499f67046f011f678f2bf27001d26efa3be32ed78c3a877974ed9eaebfc86f"
+  },
+  "relative.csv": {
+    "place": ".",
+    "rows": 728,
+    "sha256": "cd0fa590149f953eef00d5cd8d276a5d025842c81281ab1fb14858f07e54c6ac"
+  }
+}

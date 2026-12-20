@@ -1,0 +1,32 @@
+{
+  "changes.csv": {
+    "place": ".",
+    "rows": 2400,
+    "sha256": "cc9c2ef078d81fed38b73dfa81bd6498780933db6b749f89e9c141866e823781"
+  },
+  "component_days.csv": {
+    "place": "detail.zip",
+    "rows": 19500,
+    "sha256": "43df0eb5af283abf3e6840d307c6d78388c11140ea5fc9f6633f872439aa5c38"
+  },
+  "marginal.csv": {
+    "place": ".",
+    "rows": 150,
+    "sha256": "5ff77bf461e58f437a0d34dc125c479d855293cfef853d2af35a402dca2cb2de"
+  },
+  "paired.csv": {
+    "place": ".",
+    "rows": 10,
+    "sha256": "360126f26faf9238d4bf4de0dfef5cd9a6188a5282d74b7594888d97e9572490"
+  },
+  "simpler.csv": {
+    "place": ".",
+    "rows": 350,
+    "sha256": "5fa634a4b15e3162395bd8659f010ed5ff1a09982980699225fc129a174c694a"
+  },
+  "subsets.csv": {
+    "place": ".",
+    "rows": 960,
+    "sha256": "df2b8c74838b686d366e04c6b5205d36b89e5f2bb65f41b3691b4c480cc2ba56"
+  }
+}

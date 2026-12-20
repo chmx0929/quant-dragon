@@ -1,4 +1,4 @@
-"""A21337 限价版统一入口。默认只读。run 和 push 分别执行收盘计划和晨间核验。"""
+"""A21337 GH45 统一入口。默认只读。run 处理收盘，push 核验盘前委托。"""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import argparse
 from datetime import datetime
 import json
 import sys
-from config import a21337 as cfg
+from config import a21337_gh45 as cfg
 
 
 def status():
@@ -15,10 +15,13 @@ def status():
         profile=cfg.RULE_PROFILE,
         effective_date=cfg.EFFECTIVE,
         first_run=cfg.FIRST_RUN,
+        first_sha256=cfg.FIRST_SHA,
         sha256=cfg.FINGERPRINT,
         status=cfg.STATUS,
         fingerprint=cfg.FINGERPRINT,
         executor="model",
+        wallets=list(cfg.SIDES),
+        archive=cfg.VERSION,
         commands=[
             "scripts/a21337.py run --harness",
             "scripts/a21337.py push --harness",
@@ -27,37 +30,51 @@ def status():
 
 
 def doctor():
-    from . import archive, provider as src, risk
-    from .report import WORKBOOK
+    from . import provider as src, risk
+    from .gh45 import chain
+    from .gh45.report import WORKBOOK
     from scripts.feishu_projects import token
 
     src.check(token("a21337") == WORKBOOK, "飞书项目路由异常")
     src.check(
-        risk.resource("labels")["catalog"] == cfg.CONCEPTS
+        risk.resource("labels")["catalog"] == cfg.base.CONCEPTS
         and risk.resource("risk")["asof"] == cfg.ORIGIN
         and risk.resource("prior")["asof"] == cfg.ORIGIN,
         "命名表或风险底表日期错误",
     )
+    state = chain.inspect(src.LIVE, src.CACHE, latest=True)
     return {
         **status(),
-        "handoff": cfg.PREVIOUS_DAY,
+        "handoff": cfg.FIRST_RUN,
+        "handoff_sha256": cfg.HANDOFF_SHA,
         "handoff_input_sha256": cfg.HANDOFF_INPUT_SHA,
-        **archive.inspect_chain(src.LIVE),
+        "handoff_morning_sha256": cfg.HANDOFF_MORNING_SHA,
+        **state.status(),
         "risk_asof": cfg.ORIGIN,
-        "handoff_sha256": cfg.FIRST_RUN_SHA,
-        "historical_v3_sha256": cfg.HANDOFF_SHA,
-        "max_budget_bp": cfg.BUDGET_BP,
+        "max_budget_bp_per_wallet": cfg.MAX_BP,
+        "normal_budget_bp": cfg.BUDGET_BP,
         "reduced_budget_bp": cfg.REDUCED_BP,
-        "closed_per_branch": cfg.WINDOW,
-        "leader_cap_bp": cfg.LEADER.cap,
-        "leader_min_ma5_pct": cfg.MOMENTUM_MIN,
-        "capital_review": cfg.CAPITAL_SHA,
+        "closed_per_wallet_branch": cfg.WINDOW,
+        "buy_discount_bp": {
+            w: {str(k): t.discount for k, t in rules.items()}
+            for w, rules in cfg.TERMS.items()
+        },
+        "market_observations": len(state.context["rows"]),
+        "opportunity_window": len(state.context["memory"]["recent"]),
+        "amount_rank_samples": len(state.context["memory"]["amounts"]),
+        "leader_min_ma5_pct": cfg.base.MOMENTUM_MIN,
         "early_disclosures": len(risk.resource("prior")["pending"]),
-        "branches": [s.buy for s in cfg.BRANCHES.values()],
+        "branches": list(cfg.base.BRANCHES),
         "receipt_cutoff": cfg.MORNING_STOP,
         "requires_dispatch_for_fills": True,
         "offline": True,
     }
+
+
+def _old_summary(record):
+    from .report import summary
+
+    return summary(record)
 
 
 def main(argv=None):
@@ -140,7 +157,8 @@ def main(argv=None):
             print("当前代码入口，外部定时任务由用户维护。无券商下单。")
             print(*info["commands"], sep="\n")
         return 0
-    from . import provider as src, report, service
+    from . import provider as src
+    from .gh45 import report, service
 
     try:
         if action == "doctor":
@@ -178,7 +196,9 @@ def main(argv=None):
                 cfg.ALGO,
                 result.get("rule", cfg.RULE_PROFILE),
                 prefix,
-                report.summary(result),
+                report.summary(result)
+                if result.get("rule") == cfg.RULE_PROFILE
+                else _old_summary(result),
             )
         return 0
     except Exception as exc:

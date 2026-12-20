@@ -1,0 +1,39 @@
+﻿tag,source,rule
+A,pre_2023,original+premium_strong+75
+A_avg,pre_2023,original+premium_strong+75_blend
+F,pre_2023,layers+stairs_strong+25
+F_avg,pre_2023,layers+stairs_strong+25_blend
+J,pre_2023,original+fade+0
+rerank,first_post,original+none+100
+rerank_new,first_post,layers+fail+75
+rerank_skip,first_post,original+first_weak+0
+K,retrospective,"('strength', 'fail', 0, 20, 240, 70)"
+Q,retrospective,"('strength', 'vote_weak', 25, 10, 120, 80)"
+D,retrospective,"('strength', 'fail', 50, 20, 240, 80)"
+P,retrospective,"('strength', 'blend', 50, 3, 120, 70)"
+C,retrospective,"('strength', 'none', 100, 3, 120, 70)"
+price_all,pre_2023,half_steady|buy-25|sell+40x2|TR14@4x0.5|1
+price_original,pre_2023,half_steady|buy-0|sell+40x2|TR14@4x0.5|1
+price_replaced,pre_2023,F|buy-0|sell+40x3|TR14@4x0.5|1
+price_cut,pre_2023,F|buy-0|sell+40x3|TR14@4x0.5|1
+first_price_all,first_post,steady|buy-0|sell+25x2|TR14@4x0.5|1
+first_price_original,first_post,steady|buy-0|sell+25x2|TR14@4x0.5|1
+first_price_replaced,first_post,layers|buy-0|sell+25x2|TR14@4x0.5|1
+first_price_cut,first_post,mean_weak|buy-0|sell+25x2|TR14@4x0.5|1
+split_price,first_post,K|hold6/3/2|buy-25|sell+40x2|TR14@4x0.5|1
+W,retrospective,K|hold6/4/2|buy-10|sell+25x2|TR10@3x0.75|1
+W_steady,paired,steady|hold6/4/2|buy-10|sell+25x2|TR10@3x0.75|1
+W_half_steady,paired,half_steady|hold6/4/2|buy-10|sell+25x2|TR10@3x0.75|1
+W_C,paired,C|hold6/4/2|buy-10|sell+25x2|TR10@3x0.75|1
+W_fixed,retrospective,K|hold6/4/3|buy-0|sell+25x2|TR10@3x0.75|1
+W_fixed_steady,paired,steady|hold6/4/3|buy-0|sell+25x2|TR10@3x0.75|1
+W_fixed_half_steady,paired,half_steady|hold6/4/3|buy-0|sell+25x2|TR10@3x0.75|1
+W_fixed_C,paired,C|hold6/4/3|buy-0|sell+25x2|TR10@3x0.75|1
+W_soft,retrospective,Q|hold6/4/2|buy-10|sell+25x2|TR10@3x0.75|1
+W_soft_steady,paired,steady|hold6/4/2|buy-10|sell+25x2|TR10@3x0.75|1
+W_soft_half_steady,paired,half_steady|hold6/4/2|buy-10|sell+25x2|TR10@3x0.75|1
+W_soft_C,paired,C|hold6/4/2|buy-10|sell+25x2|TR10@3x0.75|1
+Q_size,retrospective,Q|hold6/4/3|buy-0|sell+25x2|TR10@3x0.75|1
+Q_size_steady,paired,steady|hold6/4/3|buy-0|sell+25x2|TR10@3x0.75|1
+Q_size_half_steady,paired,half_steady|hold6/4/3|buy-0|sell+25x2|TR10@3x0.75|1
+Q_size_C,paired,C|hold6/4/3|buy-0|sell+25x2|TR10@3x0.75|1

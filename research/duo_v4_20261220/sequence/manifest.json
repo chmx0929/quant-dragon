@@ -1,0 +1,22 @@
+{
+  "seq_events.csv": {
+    "place": "detail.zip",
+    "rows": 4656,
+    "sha256": "5ef59974bf325499cae9ee04354424ff61b187b8f4613a3b07cf2f8c1f24344a"
+  },
+  "seq_path.csv": {
+    "place": "detail.zip",
+    "rows": 3802,
+    "sha256": "47bfb9b87519f7afe907e9be0d1eaa818c9c056eba1bf286dd963f8bb40bf217"
+  },
+  "seq_risk.csv": {
+    "place": ".",
+    "rows": 96,
+    "sha256": "639eb2d52b37197687e4e446e24ccc8a2c8a01d3fbde99f759de7eb1477170fe"
+  },
+  "seq_summary.csv": {
+    "place": ".",
+    "rows": 68,
+    "sha256": "261505e02e1049c46e9040ecd994609c4c0360e88e5e8f62d25035a261a8e7ef"
+  }
+}

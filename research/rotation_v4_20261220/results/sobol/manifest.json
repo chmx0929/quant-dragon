@@ -1,0 +1,27 @@
+{
+  "peaks.csv": {
+    "place": "detail.zip",
+    "rows": 2156,
+    "sha256": "4b4bbbd87f0d3cdb3748caa477038ff4cb4a2ac5c9ce15f1561a39467cbadca2"
+  },
+  "size.csv": {
+    "place": ".",
+    "rows": 32,
+    "sha256": "2dd07a9861b2504884633f01e0143eff0a125af25d5406b9588ec69025f5b7db"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 308,
+    "sha256": "375dea6010d62124664e7bf85d61b62805caae3e05cf0c3cf9c58dc9ea8526a6"
+  },
+  "three.csv": {
+    "place": ".",
+    "rows": 540,
+    "sha256": "5b699a4cab54aa70a7729818032003d14b3848990aee2199abe38d3fee0b086c"
+  },
+  "top.csv": {
+    "place": "detail.zip",
+    "rows": 6144,
+    "sha256": "7487596175de7158a3d1e3844cea40bafcb72b8cc47744e5cc4812c0c0ab5fa4"
+  }
+}

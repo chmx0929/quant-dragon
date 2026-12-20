@@ -1,0 +1,52 @@
+{
+  "check.csv": {
+    "place": ".",
+    "rows": 20,
+    "sha256": "1b1eb8c330b8257278d9a104eadfed0cc257c0a539ab3a3a317f63a03d977489"
+  },
+  "deals.csv": {
+    "place": ".",
+    "rows": 77,
+    "sha256": "5daf5288683613e019f93b14fa8f49e38c7da1f6206f235c3a9eed17221a5978"
+  },
+  "effects.csv": {
+    "place": ".",
+    "rows": 180,
+    "sha256": "828c67a533a916f757dccc435083656755498991d0f43ad60070607fc4f9ff20"
+  },
+  "entries.csv": {
+    "place": ".",
+    "rows": 72,
+    "sha256": "e2b03e050f07114374adc06f597405cc3b2fbd38ca25844b72972edb0700e43b"
+  },
+  "fixed.csv": {
+    "place": ".",
+    "rows": 840,
+    "sha256": "c29d8fd6c03280738b539545de284f76114563298523572ed0126de0a521af8f"
+  },
+  "nav.csv": {
+    "place": ".",
+    "rows": 772,
+    "sha256": "71cb64cb999a456a2c6e2e2cb5b04e97a97673530c1a5c9875c018e26e7b5026"
+  },
+  "orders.csv": {
+    "place": ".",
+    "rows": 313,
+    "sha256": "8398259a93ac202c8a1e91331c38bc52598557f5c409aa671f6bdd391da9add0"
+  },
+  "plans.csv": {
+    "place": ".",
+    "rows": 340,
+    "sha256": "18d0294776801510c623cbccfe0a7862305be0f75400031f57ca08c4962a179e"
+  },
+  "totals.csv": {
+    "place": ".",
+    "rows": 16,
+    "sha256": "ad46172158fdab530a2c22875baf9301e2447ae7b90e67775732db05d0cee71a"
+  },
+  "triggers.csv": {
+    "place": ".",
+    "rows": 167,
+    "sha256": "6b2a36f89c4577d3eb6c3be257a0fe60542572a99ea0bb52df0512673198b33f"
+  }
+}

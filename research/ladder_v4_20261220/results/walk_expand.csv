@@ -1,0 +1,5 @@
+﻿method,year,first,cutoff,name,estimate,center
+expand,2023,20230410,20221231,original+premium_strong+75,0.00167987092,0.010965736374
+expand,2024,20240102,20231231,layers+stairs_strong+25,0.04436921003,0.0631232432988
+expand,2025,20250102,20241231,original+none+100,0,0
+expand,2026,20260105,20251231,original+none+100,0,0

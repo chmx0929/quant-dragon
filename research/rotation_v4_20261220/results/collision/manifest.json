@@ -1,0 +1,12 @@
+{
+  "envelope.csv": {
+    "place": ".",
+    "rows": 36,
+    "sha256": "df7af3f2b554a7960a4f71930396bfc95ad313fe667466d1e29acfabaf0e6b99"
+  },
+  "pairwise.csv": {
+    "place": ".",
+    "rows": 174,
+    "sha256": "09b52012b2ddc4e833f07c06892e1f39a2e769792ecb25be200b4eebd63ff5cd"
+  }
+}

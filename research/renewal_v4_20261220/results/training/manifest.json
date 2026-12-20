@@ -1,0 +1,17 @@
+{
+  "levels.csv": {
+    "place": ".",
+    "rows": 99,
+    "sha256": "9b382dd950ebc6fa1f2d99df9572bfc6aabff2ac7f4db2036ee1f0d93a39fdc6"
+  },
+  "selected.csv": {
+    "place": ".",
+    "rows": 9,
+    "sha256": "3df7fe2d044dcf6db397cdd0b1d63a907554290e7d83c5e5f048ac22ee68aebf"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 54,
+    "sha256": "a916ab75c3462b29c9ff3e496398e7ffc52e580adf3b44d843a677b612826854"
+  }
+}

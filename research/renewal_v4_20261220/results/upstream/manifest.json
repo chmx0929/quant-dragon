@@ -1,0 +1,17 @@
+{
+  "digest.csv": {
+    "place": ".",
+    "rows": 19,
+    "sha256": "2a22733793f04dfa5f510d468493667de7e1275706391968a99cc9e0f1220b17"
+  },
+  "expanded.csv": {
+    "place": ".",
+    "rows": 19,
+    "sha256": "ff58172f9f71d99b1387977a7e5bc065f0310b2eca2e514e46ac0728b94d3fc7"
+  },
+  "upstream.csv": {
+    "place": ".",
+    "rows": 887,
+    "sha256": "259e597905dcc6830132e1e982c120fa893dacceeeb5d006a82cc2e66d13df93"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "sensitivity.csv": {
+    "place": ".",
+    "rows": 84,
+    "sha256": "8b78c150bd106b4244176095171001e8d49004cc78c314721254871223d53110"
+  },
+  "single.csv": {
+    "place": "detail.zip",
+    "rows": 2800,
+    "sha256": "51df30b11c94ca8f1fa9262f0d847d7d054da31357a697a1f6fbc7979192e61d"
+  }
+}

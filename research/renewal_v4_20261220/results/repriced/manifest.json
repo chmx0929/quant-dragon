@@ -1,0 +1,17 @@
+{
+  "blocks.csv": {
+    "place": ".",
+    "rows": 45,
+    "sha256": "06d9d8038ac902a167b76027f55ac73d5a78196468afae8a9a3733c7c84b3dc8"
+  },
+  "missing.csv": {
+    "place": ".",
+    "rows": 54,
+    "sha256": "86f0c8da9db444a92983380935aa6914ecfe55a091bec8923d86cb78a9fdfaf1"
+  },
+  "singles.csv": {
+    "place": ".",
+    "rows": 2004,
+    "sha256": "4b1693c2315294d5ba491da66c7fc61b1c1a3f606bd442a458107c7ab0ee2e39"
+  }
+}

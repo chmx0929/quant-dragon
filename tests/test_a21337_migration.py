@@ -120,7 +120,9 @@ def test_freshness_and_no_publisher_on_replay(monkeypatch):
     monkeypatch.setattr(
         service, "execute", lambda *a, **kw: pytest.fail("回放触发生产流程")
     )
-    monkeypatch.setattr(service, "replay", lambda d: dict(date=d, mode="replay"))
+    from online.a21337.gh45 import service as active
+    monkeypatch.setattr(active, "execute", lambda *a, **kw: pytest.fail("回放触发 GH45 正式流程"))
+    monkeypatch.setattr(service, "replay", lambda d, live, cache: dict(date=d, mode="replay"))
     assert cli.main(["run", "--replay", "--date", "20261216", "--json"]) == 0
     with pytest.raises(SystemExit):
         cli.main(["run", "--from-artifacts"])

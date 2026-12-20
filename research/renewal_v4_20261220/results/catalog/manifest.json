@@ -1,0 +1,12 @@
+{
+  "policies.csv": {
+    "place": ".",
+    "rows": 19,
+    "sha256": "575a9af9341e5a6565ac03fddce620d980a6bfcfd41d90ce14cd41ea803325a6"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 26,
+    "sha256": "ee82decf2217e0a29225fe953b5faa43e6b6628e442a3eede007eebcd382f266"
+  }
+}

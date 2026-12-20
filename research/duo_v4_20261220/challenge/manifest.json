@@ -1,0 +1,77 @@
+{
+  "final_book.csv": {
+    "place": "detail.zip",
+    "rows": 8870,
+    "sha256": "0b9d11c626ef50a0a1638d47de23258f08c58ea48f1dfc15371bd2c650ed504e"
+  },
+  "final_deals.csv": {
+    "place": ".",
+    "rows": 550,
+    "sha256": "0aef89aee27945cbcf8837b37ad50cb33c98ca04e5268970a8b3bb851b39d32c"
+  },
+  "final_decisions.csv": {
+    "place": "detail.zip",
+    "rows": 2350,
+    "sha256": "3b2660183e0647aab529421a85198e820c8819c88f1d9a4a5305102922cb377e"
+  },
+  "final_delay.csv": {
+    "place": ".",
+    "rows": 336,
+    "sha256": "21e1a33ca55cf2491430151d5fddf1dd7426e875b354467491a2d493912e04b3"
+  },
+  "final_guards.csv": {
+    "place": ".",
+    "rows": 390,
+    "sha256": "4595c2945beccfb09cb32eb2e36f6d90661fb1b1050d3cb5c52b7a0fe451a5a9"
+  },
+  "final_marks.csv": {
+    "place": "detail.zip",
+    "rows": 5760,
+    "sha256": "2f98d6b2e471412503a060b1d792291e15f16d9288393a5769e92fce2341399c"
+  },
+  "final_neighbors.csv": {
+    "place": "detail.zip",
+    "rows": 4170,
+    "sha256": "7f0071a7dc7130fffe864e66eb942a96a73f1d622c33aeecf3affede34aa3976"
+  },
+  "final_orders.csv": {
+    "place": ".",
+    "rows": 2208,
+    "sha256": "06b8737c061c885657b92f0bd85f8d4f4f33303d559f8f604649894e7109ca31"
+  },
+  "final_parts.csv": {
+    "place": ".",
+    "rows": 966,
+    "sha256": "191f6c1949d37002e5c3a3c8c14707a0dece3d63f8c9daff1c7603e531cae1dc"
+  },
+  "final_pause.csv": {
+    "place": ".",
+    "rows": 160,
+    "sha256": "2bdc057b222a259584080650d10299e12879c883f7a2aee938c6aab37f19c437"
+  },
+  "final_remove.csv": {
+    "place": "detail.zip",
+    "rows": 7938,
+    "sha256": "1beb1259aa89ffa9b0be4a43dab9750208f1280abc7fa3b37e065340feee8ad8"
+  },
+  "final_signals.csv": {
+    "place": "detail.zip",
+    "rows": 2409,
+    "sha256": "06c1f30dbc3f2b5d996e7c2cfd8b533a94253cac2e79dc912e653ba02cc97689"
+  },
+  "final_solo.csv": {
+    "place": ".",
+    "rows": 480,
+    "sha256": "0dbc678aedb8d97eff5a9c9e6ff4ab18d66541bee23fdb7e14c513f313590533"
+  },
+  "final_state.csv": {
+    "place": ".",
+    "rows": 600,
+    "sha256": "91a302ad5d65d905377df5bd11694cff28823f02c57d1b57883b941e4479d838"
+  },
+  "final_unify.csv": {
+    "place": ".",
+    "rows": 180,
+    "sha256": "b81345ea83c7f53dd99ee937d39909a44b96fac42a9251bd15be7b4f47e2d92b"
+  }
+}

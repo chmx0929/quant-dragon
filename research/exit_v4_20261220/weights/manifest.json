@@ -1,0 +1,22 @@
+{
+  "change.csv": {
+    "place": ".",
+    "rows": 260,
+    "sha256": "90ed6e490bd4379d8564a0134d0cd6cd16f3092213f873913691914928a577e1"
+  },
+  "episodes.csv": {
+    "place": "detail.zip",
+    "rows": 13790,
+    "sha256": "58346eca93ec37db95bdadc10a54777a7861705341b3c574fabe1e21077525e0"
+  },
+  "resets.csv": {
+    "place": ".",
+    "rows": 2600,
+    "sha256": "f9f9d23ad6f8cea49874d3014ecdc4af6bf1f5bbb52ca1c9752fb4443983a628"
+  },
+  "shuffle.csv": {
+    "place": ".",
+    "rows": 488,
+    "sha256": "f8c476ba891a00002ff1ab0e9ef56faf9386afb274f6d71b3eb7d9264cb6ec1c"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "config.csv": {
+    "place": ".",
+    "rows": 26,
+    "sha256": "4462c2cf0fbe1bb016b7fa5e9946631a2cb99137b0089b10c1b023098fe7dbb5"
+  },
+  "digests.csv": {
+    "place": ".",
+    "rows": 29,
+    "sha256": "b0b65d47eb2b576bdf0fbfae4192fbea18ac341d48f771acc8d15ed7edc726cd"
+  },
+  "matched_checks.csv": {
+    "place": ".",
+    "rows": 5,
+    "sha256": "71c131ffdccdd6ade0ec8e706ee6e41fe024806cf8db83c643f7e203158bbe74"
+  },
+  "neighbors.csv": {
+    "place": ".",
+    "rows": 456,
+    "sha256": "1da0e9a1d354727f7fe870ae70b19f4c639461548ba5bae6b5eb948f9e3d9881"
+  },
+  "profile.csv": {
+    "place": ".",
+    "rows": 60,
+    "sha256": "0fd6cfd07d46ff33c8231a9f84ecd176c0c191172812d754e55c3d3b51810f36"
+  },
+  "selection.csv": {
+    "place": ".",
+    "rows": 13,
+    "sha256": "8f9e16e5704702191522ec7ef951c1cce53eb09304f068b0895f15b8a2cd81d2"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 48,
+    "sha256": "bae72704b2f7c0c04246791693bdda576d494f9124f510d9a5bbfe0e49418a0f"
+  },
+  "top.csv": {
+    "place": ".",
+    "rows": 50,
+    "sha256": "d54425a227b6d499581eff1a0203458c4dbab67ae7d4b938c94a60141b6fbb07"
+  }
+}

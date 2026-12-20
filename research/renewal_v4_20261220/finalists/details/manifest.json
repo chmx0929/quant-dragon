@@ -1,0 +1,107 @@
+{
+  "annual.csv": {
+    "place": ".",
+    "rows": 192,
+    "sha256": "de7ea1a59d1778b21194cabb2f670840f175f8ab753cc1554e3e2572b0460b78"
+  },
+  "calendar.csv": {
+    "place": "detail.zip",
+    "rows": 1320,
+    "sha256": "0dbe4d5936bfdebc6dbd22851f5163498d4980753ceb5c677ee529fe5089b098"
+  },
+  "carry.csv": {
+    "place": ".",
+    "rows": 48,
+    "sha256": "852fbdd869b1290d8831b6933de1629fc41d96339f9928df3a67cc8d7bf150d5"
+  },
+  "deals.csv": {
+    "place": "detail.zip",
+    "rows": 1879,
+    "sha256": "0ddba5384947d1eb54ef315f643528b5f85cc48b9896aa5c867d399882840b3d"
+  },
+  "evidence.csv": {
+    "place": "detail.zip",
+    "rows": 7917,
+    "sha256": "6e0b8b2484c80002256fef9e671b01dbd284ded974e1c67608d8c1157ca684c9"
+  },
+  "history.csv": {
+    "place": ".",
+    "rows": 216,
+    "sha256": "608d030e140ea9cdecd76eb9e8cefcaebd33bff9e9c28afbc11f282fbaa6a58b"
+  },
+  "nav.csv": {
+    "place": "detail.zip",
+    "rows": 32232,
+    "sha256": "9ef69f1b6e11151b708881c4ccbb0eb6112c15419a12f4e4a4652917f653d376"
+  },
+  "oracle.csv": {
+    "place": ".",
+    "rows": 96,
+    "sha256": "04e606d7dde203fa700880e360d83e5c4f80f6eba074e17df882be8a76b37c10"
+  },
+  "orders.csv": {
+    "place": "detail.zip",
+    "rows": 7917,
+    "sha256": "5d12d618b0027645fac98b53831708dc2f222a8467a00cb29d8ea12e177b6112"
+  },
+  "path.csv": {
+    "place": "detail.zip",
+    "rows": 11413,
+    "sha256": "aec5119cc222c218a7dc9798afc0189b022c06ba2737f392d236b2a7d6631f75"
+  },
+  "plans.csv": {
+    "place": "detail.zip",
+    "rows": 9200,
+    "sha256": "d7ecf71615e7d93f3864009549a17e4ca6058b451c6889d1703600958e20cbed"
+  },
+  "prefix.csv": {
+    "place": ".",
+    "rows": 72,
+    "sha256": "328293fcb790c4d34bb0ca71845c030d50ee0c179ffe12e43c7c5d6038d343f1"
+  },
+  "price_adjustments.csv": {
+    "place": "detail.zip",
+    "rows": 4396,
+    "sha256": "1093084ba24a20673c80af996056f6ed0dc520ded16643b1c0faad62371f2322"
+  },
+  "price_annual.csv": {
+    "place": ".",
+    "rows": 768,
+    "sha256": "14b3679d65ee79c3efcf79e11faa57a12eb22355a7acec1a03ffb8d8985df60b"
+  },
+  "price_summary.csv": {
+    "place": ".",
+    "rows": 192,
+    "sha256": "a5b2f8462def5cd15ed1ace8cfc7606b74f61958cfa4c50bcb4c9619c52a661a"
+  },
+  "proof.csv": {
+    "place": ".",
+    "rows": 48,
+    "sha256": "6848905f7cbfa9894868d3513a304a24934e34671d02c7fa947b486a163f1339"
+  },
+  "risk.csv": {
+    "place": ".",
+    "rows": 240,
+    "sha256": "08b5ae90d9258bf8fff409fa2a7bab01a079ae9a07daad5e16fc713f1c3d0191"
+  },
+  "states.csv": {
+    "place": "detail.zip",
+    "rows": 16082,
+    "sha256": "3f28833ef901e0207f31c77ef9461aec8b39d9ae96f35687f61ea82d27a57cf0"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 48,
+    "sha256": "a96c00c0537335be4037ac47ad1b6bf873d69ecc1d01c6795ea226f2cdfa8164"
+  },
+  "timing.csv": {
+    "place": ".",
+    "rows": 1,
+    "sha256": "c62c8df24529c63d7ded27988ce6912a0ea20e3d50db480efb24e32d6dfe7553"
+  },
+  "triggers.csv": {
+    "place": "detail.zip",
+    "rows": 4144,
+    "sha256": "83ad31aa3e27b7e122dc9a4b2809cd8d808ae69c0a58b7838194c60ed8b1e7bc"
+  }
+}

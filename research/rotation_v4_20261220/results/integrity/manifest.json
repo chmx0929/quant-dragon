@@ -1,0 +1,27 @@
+{
+  "asymmetric.csv": {
+    "place": ".",
+    "rows": 188,
+    "sha256": "407238952fc98b46d394492e65e1fa7150fbdd5d6109dfff974ac71443b1950d"
+  },
+  "features.csv": {
+    "place": ".",
+    "rows": 887,
+    "sha256": "ae55143f4dd5c96dfbe15ee5eb1a2953f2ef1bed997083d75fcc6e7e71699e03"
+  },
+  "policy.csv": {
+    "place": ".",
+    "rows": 352,
+    "sha256": "b312c4154bf6e5f1d21cfa87261ae4ec7dc65572f32b5a244a800adfafbe37f7"
+  },
+  "prefix.csv": {
+    "place": ".",
+    "rows": 32,
+    "sha256": "0b05d0b47c7b45fe7d2f16b8410ac1890387aa512218d549e26e8ed74683d36b"
+  },
+  "synthetic.csv": {
+    "place": ".",
+    "rows": 51,
+    "sha256": "1d395bdcd685b7302045850f767a69853b6aec676f476e692c7a83d23c33f2f0"
+  }
+}

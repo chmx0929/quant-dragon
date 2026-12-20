@@ -1,0 +1,52 @@
+{
+  "annual.csv": {
+    "place": ".",
+    "rows": 90,
+    "sha256": "2213364e36dbebf2609a19a2971e87e20e055c7485a83a10eac1c814c1859fc3"
+  },
+  "envelope.csv": {
+    "place": "detail.zip",
+    "rows": 32768,
+    "sha256": "782242b32121e6a0cd9ac793bd1545f490cf4333a23dc32bab8e4534479f6531"
+  },
+  "grid.csv": {
+    "place": "detail.zip",
+    "rows": 23364,
+    "sha256": "7886d85445de73ffd00871bb066e5a5015f818a34198d98c927565a5dd352d1c"
+  },
+  "peaks.csv": {
+    "place": ".",
+    "rows": 18,
+    "sha256": "f7a30684ca54b7d1be72ecfb625e9d4dbed1878869fadcbf5c894589f38f56af"
+  },
+  "probabilities.csv": {
+    "place": ".",
+    "rows": 638,
+    "sha256": "3eeb7b886d11062423bc1a8a60806465442730d77cabf6cb8e5f0bc28ab79ba8"
+  },
+  "proof.csv": {
+    "place": ".",
+    "rows": 36,
+    "sha256": "ea73ae70563cf04a9627d38926214e581687af5504e871a2f306d21abf763945"
+  },
+  "reset.csv": {
+    "place": ".",
+    "rows": 831,
+    "sha256": "ba914fbac87d74c11c4fba5dd1ba4045901a08846ef1ba12c79be7512367f9bd"
+  },
+  "scope.csv": {
+    "place": ".",
+    "rows": 6,
+    "sha256": "b2e04476a4030469f11eb13210b01bdb9d0ec084ac79f2eb0a6ad03b6ad9d1ca"
+  },
+  "shift.csv": {
+    "place": ".",
+    "rows": 84,
+    "sha256": "a777f7579da548ba81611090fd938840736e09f99bfcd72c37825712fdcf6234"
+  },
+  "totals.csv": {
+    "place": ".",
+    "rows": 1,
+    "sha256": "eb9598b77490cc41eab516e98903bff1f0ad6eae0e2e31ee26ecf686bb435479"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "absolute.csv": {
+    "place": ".",
+    "rows": 1296,
+    "sha256": "e51d8092fe2a93de2c67c21d41087ffde9905e2a4bc4728ce2aae4ebb9aceb32"
+  },
+  "differences.csv": {
+    "place": "detail.zip",
+    "rows": 8928,
+    "sha256": "918a95c1eac36f5bcecbce55aaafe6304d2d67196865d8b84a04199e09de6fe2"
+  },
+  "monthly.csv": {
+    "place": ".",
+    "rows": 4293,
+    "sha256": "bdd39670a321d888e1f4ef8f1e310e6e7c62880a3176f977d98e5c21060153f7"
+  }
+}

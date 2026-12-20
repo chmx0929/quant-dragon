@@ -1,0 +1,27 @@
+{
+  "chosen.csv": {
+    "place": ".",
+    "rows": 68,
+    "sha256": "9064c8bb703e2ab5656f1a635deb2d95f6787a29300d1ecba780af8d5f7c182d"
+  },
+  "cross.csv": {
+    "place": "detail.zip",
+    "rows": 1088,
+    "sha256": "89eaa80392cf9a763d231030bca297f97069db00c74adc870f92ab9ff1ec1688"
+  },
+  "prices.csv": {
+    "place": ".",
+    "rows": 96,
+    "sha256": "3aed7171e1d6b6785bde945e43ec54ee8f80816c2e2e19f20d4ef9e4669a52d6"
+  },
+  "surface.csv": {
+    "place": "detail.zip",
+    "rows": 158304,
+    "sha256": "4a672f0c92a5858a9635ddb3588db966fcfe8e03a443ebec6cc84f618a1bc23e"
+  },
+  "volume.csv": {
+    "place": ".",
+    "rows": 136,
+    "sha256": "ffaf14be287fd073cc19992d742e2a299bfee91ffcd1c57ece850d293eb807c0"
+  }
+}

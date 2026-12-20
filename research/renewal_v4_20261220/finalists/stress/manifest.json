@@ -1,0 +1,17 @@
+{
+  "oracle.csv": {
+    "place": ".",
+    "rows": 324,
+    "sha256": "bf3d4800a08be76276a545300348f20c9e203775fd337423962fe4289e541745"
+  },
+  "paths.csv": {
+    "place": "detail.zip",
+    "rows": 93792,
+    "sha256": "421c0d90138fad09af129b6190986fd50f207fb501d1dbcf82bf5f5c22ddbc98"
+  },
+  "scenes.csv": {
+    "place": "detail.zip",
+    "rows": 3288,
+    "sha256": "6b4cb1b596368803cbd84993e1a6e9b08b586b1262055c75f7d3fbf6b2fef4c4"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "minimum.csv": {
+    "place": ".",
+    "rows": 112,
+    "sha256": "5afa9bbf5f235d73830da7ac3f9c02d6cf9e532140b13181e28e33b294d7687d"
+  },
+  "relative.csv": {
+    "place": ".",
+    "rows": 240,
+    "sha256": "69548518030d2e0e92ece3191e38ab0711514688aee8b62f86f06376bb102297"
+  },
+  "singles.csv": {
+    "place": "detail.zip",
+    "rows": 2800,
+    "sha256": "962dcf5397a89fbe225f51c04b2c18facc89535fae4d5109c6227e3bb23901b4"
+  }
+}

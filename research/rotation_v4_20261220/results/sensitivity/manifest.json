@@ -1,0 +1,22 @@
+{
+  "changes.csv": {
+    "place": "detail.zip",
+    "rows": 17100,
+    "sha256": "4a3764230d8c3d5b6adafe4cf8fa3e7b4f0590c820b74e88161f3dbaf271e0b6"
+  },
+  "funds.csv": {
+    "place": "detail.zip",
+    "rows": 30678,
+    "sha256": "e739786890184c360a9cbd81d22deed918d41c170ffd7d904599b9efce52b7ab"
+  },
+  "placebo.csv": {
+    "place": "detail.zip",
+    "rows": 10900,
+    "sha256": "9c6342e87899e5938e5fda01d3a8a0ad59f66ca2e0b3a5c6bfa9f02bf71e0fee"
+  },
+  "profiles.csv": {
+    "place": "detail.zip",
+    "rows": 8022,
+    "sha256": "474f3f9306511ba8c9b7f7482f6806c3a85c50475891a087f89dc9f07d6fc2d0"
+  }
+}

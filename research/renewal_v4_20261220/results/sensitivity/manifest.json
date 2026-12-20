@@ -1,0 +1,12 @@
+{
+  "jitter.csv": {
+    "place": "detail.zip",
+    "rows": 5360,
+    "sha256": "9ab1a360e7f6a75717b9470305c2be9a5c22e176da0c041284b4b7feba2097b8"
+  },
+  "markets.csv": {
+    "place": ".",
+    "rows": 288,
+    "sha256": "e069eea35c4e61a777fa6685436e2bb244339843b1626ead4c61883f1ab85d41"
+  }
+}

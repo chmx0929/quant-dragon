@@ -51,13 +51,11 @@ def prior(count=12, gain=-0.01, leg=2903):
     return memory, dict(pf.empty(), closed=count, won=count if gain > 0 else 0)
 
 
-def test_active_contract_and_no_history_warm_start():
-    status = cli.status()
-    assert status["fingerprint"] == cfg.FINGERPRINT == "bf664a9aff884408"
-    assert (
-        status["profile"] == "a21337_limit_v4"
-        and status["effective_date"] == "20261218"
-    )
+def test_historical_contract_and_no_history_warm_start():
+    assert cfg.FINGERPRINT == "bf664a9aff884408"
+    assert cfg.RULE_PROFILE == "a21337_limit_v4" and cfg.EFFECTIVE == "20261218"
+    assert cli.status()["profile"] == "a21337_gh45"
+    assert cli.status()["fingerprint"] != cfg.FINGERPRINT
     assert cfg.LEADER.cap == -50 and cfg.BREAKOUT.cap == 0
     assert cfg.ORIGIN == "20261216" and cfg.PREVIOUS_DAY == "20261217"
     with pytest.raises(src.InputError):

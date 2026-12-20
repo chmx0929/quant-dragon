@@ -229,8 +229,9 @@ def test_real_first_run_keys_and_saved_cells(monkeypatch):
         ]
         assert wb.tabs[title][2][: len(cols)] == [str(x) for x in row]
     if archive.address(src.LIVE, "plan", cfg.EFFECTIVE).exists():
-        # 模拟旧行已存在的补表。已有 18 日计划，17 日不能再改动最新漏斗。
-        report.publish(first)
+        # GH45 切换后旧账禁发，17 日的历史单元格照旧离线逐一核验。
+        with pytest.raises(src.InputError, match="v4 已归档"):
+            report.publish(first)
         assert not wb.writes
 
 

@@ -1,0 +1,87 @@
+{
+  "absolute.csv": {
+    "place": ".",
+    "rows": 1104,
+    "sha256": "7ad1913493596afd66ac485e2243a748563e6916fb11e5614227cca1354ed9bc"
+  },
+  "attribution.csv": {
+    "place": ".",
+    "rows": 5,
+    "sha256": "e0c3505e11a9fa2412da5e75f9cb4235116352e7eca12cad1728e21714abbc7f"
+  },
+  "carry.csv": {
+    "place": ".",
+    "rows": 208,
+    "sha256": "8b06d962b5af9900988df73d730fac537980f0d963c83c8972cdca2165d96d40"
+  },
+  "changes.csv": {
+    "place": "detail.zip",
+    "rows": 10242,
+    "sha256": "25506dc96232faef1d209d3d4ead76d468e64d519511980aeac41bb07e3dda8f"
+  },
+  "cluster.csv": {
+    "place": ".",
+    "rows": 79,
+    "sha256": "83408967decb5df067874c1c77aaab5c0ca5614cc2e6a3c7ce863e0e1bde8a84"
+  },
+  "differences.csv": {
+    "place": "detail.zip",
+    "rows": 7200,
+    "sha256": "c2d1a438ebd85646ba1f4c24e8890cd263967396594b3d547939141eff2b0f3d"
+  },
+  "history.csv": {
+    "place": "detail.zip",
+    "rows": 2171,
+    "sha256": "152de90e731b0a5935de6c573066ca3821bf8080647465da5893cad97a10e9e7"
+  },
+  "interrupt.csv": {
+    "place": ".",
+    "rows": 276,
+    "sha256": "3ffbb423b08eac094acac9630e7133b1deab37f60fd45cb3d5893d9bde0ec0d9"
+  },
+  "monthly.csv": {
+    "place": ".",
+    "rows": 3657,
+    "sha256": "a59fdb078530f8b8b20370b25bdf622591d25503995e2ffe53dd3ea0331c9cce"
+  },
+  "months.csv": {
+    "place": "detail.zip",
+    "rows": 4324,
+    "sha256": "7061ef3994d141d97e180e815dab50450a9b32f1c2574810ab4015b54cbb0de6"
+  },
+  "one.csv": {
+    "place": ".",
+    "rows": 479,
+    "sha256": "194506fa11cf525143a8174635869c89dd27854ca77f6c7aab330186869e8dc7"
+  },
+  "pairs.csv": {
+    "place": ".",
+    "rows": 616,
+    "sha256": "91e53f1eb640d5b2bb52e3eff3cc6811480bb31afcdcd3201b9bb514eea5f62f"
+  },
+  "placebo.csv": {
+    "place": "detail.zip",
+    "rows": 6540,
+    "sha256": "84db6e868cd8b581c9aed90f54edd507387acbad070694ce50ba16658194be33"
+  },
+  "profiles.csv": {
+    "place": "detail.zip",
+    "rows": 4821,
+    "sha256": "a39b4b41456f5f6d0079e0275acca5b8d53c6cdc12d6257fc7f184872ce71352"
+  },
+  "risk.csv": {
+    "place": ".",
+    "rows": 260,
+    "sha256": "4caaa29f046ec0d2dd41d777ca061cb48afa36adc1b07445bf2ab5f97fc89407"
+  },
+  "shares.csv": {
+    "place": ".",
+    "rows": 22,
+    "sha256": "71a40edeb7dacfeb2202d5f12263c4a43ccc789e03f49bed129bd8f2351e7c64"
+  },
+  "windows.csv": {
+    "place": ".",
+    "rows": 92,
+    "sha256": "b8ae8336bb35bc16faf89d911a7b35114a5e5ea8ca85d9167ada738e6bd3a99d"
+  }
+}

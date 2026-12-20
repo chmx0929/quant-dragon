@@ -1,0 +1,37 @@
+{
+  "cycle_rates.csv": {
+    "place": ".",
+    "rows": 470,
+    "sha256": "50b273e04742a6a54577e5e914ca2873b9d09bddfa9ade37224f9632ef28c01e"
+  },
+  "cycle_shuffle.csv": {
+    "place": ".",
+    "rows": 30,
+    "sha256": "dc0752b66491b5a5bb07fa26bea878a9bbd486aa432cec3c7dae3bbf1bdc0f8a"
+  },
+  "cycles.csv": {
+    "place": "detail.zip",
+    "rows": 1032,
+    "sha256": "31d4b2110f0004115f02d6dd1ec0807fc0ea322c7055884210897477f1c17617"
+  },
+  "life_deals.csv": {
+    "place": "detail.zip",
+    "rows": 1644,
+    "sha256": "de3210e6cb0f187d783d10234ff00ccc34e5a7cbb7ae5217c19e60263a512e9f"
+  },
+  "life_diff.csv": {
+    "place": "detail.zip",
+    "rows": 1183,
+    "sha256": "19b98d16340557080b6418974dd3964227c9f938171da96c082c9ea1d9ed6e65"
+  },
+  "life_one.csv": {
+    "place": ".",
+    "rows": 440,
+    "sha256": "86e39a8d833a5b8eff4445b242c8e991c8882918d5b37cf2013a1012df87788a"
+  },
+  "life_remove.csv": {
+    "place": ".",
+    "rows": 3120,
+    "sha256": "a0cd749c37d45cbd2d715fa95633c080c513d2b91bf92a2b5bd3299681f85628"
+  }
+}

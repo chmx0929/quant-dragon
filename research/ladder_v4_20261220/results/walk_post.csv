@@ -1,0 +1,5 @@
+﻿method,year,first,cutoff,name,estimate,center
+post,2023,20230410,0,original+none+100,0,0
+post,2024,20240102,0,original+none+100,0,0
+post,2025,20250102,20241231,original+none+100,0,0
+post,2026,20260105,20251231,layers+none+100,0.0029922356,0.00299223559682

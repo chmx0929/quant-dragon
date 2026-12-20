@@ -1,0 +1,23 @@
+﻿tag,table,rows,max_diff,metrics
+v4,annual,46,3.95701249545e-11,n w win gain cumulative dd vol sharpe mean_gross bought days multi carry
+S,annual,46,2.2044588377e-11,n w win gain cumulative dd vol sharpe mean_gross bought days multi carry
+D2,annual,46,3.56799034762e-11,n w win gain cumulative dd vol sharpe mean_gross bought days multi carry
+W,annual,46,2.975397706e-11,n w win gain cumulative dd vol sharpe mean_gross bought days multi carry
+A,annual,46,4.007283394e-11,n w win gain cumulative dd vol sharpe mean_gross bought days multi carry
+Safety,annual,46,3.17434967201e-11,n w win gain cumulative dd vol sharpe mean_gross bought days multi carry
+K,annual,46,1.2310152897e-11,n w win gain cumulative dd vol sharpe mean_gross bought days multi carry
+G,annual,46,3.85327325603e-11,n w win gain cumulative dd vol sharpe mean_gross bought days multi carry
+S2,annual,46,4.4265036081e-11,n w win gain cumulative dd vol sharpe mean_gross bought days multi carry
+Amount,annual,46,2.05346850635e-11,n w win gain cumulative dd vol sharpe mean_gross bought days multi carry
+Original,annual,92,1.94013693999e-11,n w win gain cumulative dd vol sharpe mean_gross bought days multi carry
+GK,annual,92,8.44302405767e-12,n w win gain cumulative dd vol sharpe mean_gross bought days multi carry
+Original,ledger,887,4.98134866689e-12,nav cash held bought sold won gross
+GK,ledger,887,4.9864556928e-12,nav cash held bought sold won gross
+v4,trades,56,4.5039527663e-12,paid bid exit_price ask stock used duration
+S,trades,56,4.98401320215e-12,paid bid exit_price ask stock used duration
+D2,trades,56,4.61253257811e-12,paid bid exit_price ask stock used duration
+W,trades,48,4.40092406961e-12,paid bid exit_price ask stock used duration
+A,trades,56,4.91606755304e-12,paid bid exit_price ask stock used duration
+Safety,trades,55,4.69846384021e-12,paid bid exit_price ask stock used duration
+K,trades,48,4.97624164097e-12,paid bid exit_price ask stock used duration
+S2,trades,68,4.48396875186e-12,paid bid exit_price ask stock used duration

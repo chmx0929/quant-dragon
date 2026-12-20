@@ -1,0 +1,42 @@
+{
+  "annual.csv": {
+    "place": ".",
+    "rows": 224,
+    "sha256": "d4560eab610f53edb7a2c133d7149626e1463f6d3604e1ce4dec3587be0677c0"
+  },
+  "checks.csv": {
+    "place": ".",
+    "rows": 98,
+    "sha256": "6cf5492c1aae4d06d6739865c91ad79a7fe5ffd243cd6362fad98b9ca3e1a3c5"
+  },
+  "delta.csv": {
+    "place": ".",
+    "rows": 49,
+    "sha256": "1080b7675d8700f7baf80191b4373c76da5d829f3bcac03939a5ed7d07bf3e30"
+  },
+  "nav.csv": {
+    "place": "detail.zip",
+    "rows": 37604,
+    "sha256": "90b597813f77c55f6d0ae53905e6e2cd8451c8b3e63847fcdf13955ebfc35eae"
+  },
+  "orders.csv": {
+    "place": "detail.zip",
+    "rows": 9790,
+    "sha256": "410387539076b90e491ac37594bed9e3cff04cc161b16aefc3912a56b919d6f7"
+  },
+  "proof.csv": {
+    "place": ".",
+    "rows": 56,
+    "sha256": "eea425a9d0c02c853b76cb27802b8187642ba462e66a73dbbbb2c19134fa4506"
+  },
+  "summary.csv": {
+    "place": ".",
+    "rows": 56,
+    "sha256": "8021ed0fd11799573898ac81a99dc9c19259b93b619dfe3d11ca35201825ba81"
+  },
+  "trades.csv": {
+    "place": "detail.zip",
+    "rows": 2253,
+    "sha256": "75802a6c2f272a77b79c39eec28b6fe4b3cb63bb84e88135094b481f612259b5"
+  }
+}

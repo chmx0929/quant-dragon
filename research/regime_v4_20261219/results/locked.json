@@ -1,0 +1,4307 @@
+{
+  "fingerprint": "bf664a9aff884408",
+  "rows": 114342,
+  "distinct": 76938,
+  "periods": {
+    "development": [
+      20170103,
+      20231229
+    ],
+    "hold": [
+      20240101,
+      20261204
+    ],
+    "direct": [
+      20250116,
+      20261204
+    ],
+    "early": [
+      20110101,
+      20161230
+    ]
+  },
+  "primary": "VR",
+  "candidates": {
+    "V4": {
+      "name": "线上基准",
+      "entry": "screen-0",
+      "role": "base",
+      "policy": {},
+      "dev_nav_hash": "207a72658e871e1ce6b7cd6397c028376d74a6cd9ae291b68b64c9bf8cae87a1",
+      "rank": 31998,
+      "n": 92,
+      "dev": 0.0,
+      "logedge": 0.0,
+      "p60": 1.0,
+      "neighbors": {}
+    },
+    "VR": {
+      "name": "缩量过滤和情绪延持",
+      "entry": "pairs-589",
+      "role": "primary",
+      "policy": {
+        "rules": [
+          {
+            "if": [
+              "amt_ratio3_20",
+              0.9,
+              -1
+            ],
+            "op": "skip",
+            "side": "a",
+            "val": 0
+          },
+          {
+            "if": [
+              "chg_score3",
+              0.1,
+              1
+            ],
+            "op": "hold",
+            "side": "b",
+            "val": [
+              6,
+              6
+            ]
+          }
+        ]
+      },
+      "dev_nav_hash": "ac5428b3a30b7daf7c99c03a31f63ea4b59ff9f0bcfbc4a0df6fe8b077bff4b0",
+      "rank": 6022,
+      "n": 89,
+      "dev": 0.14560335,
+      "logedge": 0.4795012047,
+      "p60": 0.98875,
+      "neighbors": {
+        "缩量系数0.85": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_20",
+                0.85,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "缩量系数0.875": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_20",
+                0.875,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "缩量系数0.925": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_20",
+                0.925,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "缩量系数0.95": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_20",
+                0.95,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "成交短窗2": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio2_20",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "成交短窗4": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio4_20",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "成交短窗5": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio5_20",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "成交长窗15": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_15",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "成交长窗25": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_25",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "成交长窗30": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_30",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "按股均额": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "unit_ratio3_20",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "情绪差5": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score3",
+                0.05,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪差15": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score3",
+                0.15,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪差20": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score3",
+                0.2,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪差25": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score3",
+                0.25,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "突破持有5": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                5
+              ],
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "突破持有7": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                7
+              ],
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪回看1": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score1",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪回看2": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score2",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪回看4": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score4",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪回看5": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score5",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪回看7": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score7",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        }
+      }
+    },
+    "V": {
+      "name": "只过滤缩量领涨",
+      "entry": "pairs-10",
+      "role": "challenger",
+      "policy": {
+        "rules": [
+          {
+            "if": [
+              "amt_ratio3_20",
+              0.9,
+              -1
+            ],
+            "op": "skip",
+            "side": "a",
+            "val": 0
+          }
+        ]
+      },
+      "dev_nav_hash": "4a59f0e6a00f0ae27d50a1ca9addbb16e9f8d6de32ed796881c8b00eea3746b7",
+      "rank": 11742,
+      "n": 89,
+      "dev": 0.0893445502,
+      "logedge": 0.271965791,
+      "p60": 1.0,
+      "neighbors": {
+        "缩量系数0.85": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_20",
+                0.85,
+                -1
+              ],
+              "side": "a"
+            }
+          ]
+        },
+        "缩量系数0.875": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_20",
+                0.875,
+                -1
+              ],
+              "side": "a"
+            }
+          ]
+        },
+        "缩量系数0.925": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_20",
+                0.925,
+                -1
+              ],
+              "side": "a"
+            }
+          ]
+        },
+        "缩量系数0.95": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_20",
+                0.95,
+                -1
+              ],
+              "side": "a"
+            }
+          ]
+        },
+        "成交短窗2": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio2_20",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            }
+          ]
+        },
+        "成交短窗4": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio4_20",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            }
+          ]
+        },
+        "成交短窗5": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio5_20",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            }
+          ]
+        },
+        "成交长窗15": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_15",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            }
+          ]
+        },
+        "成交长窗25": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_25",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            }
+          ]
+        },
+        "成交长窗30": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_30",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            }
+          ]
+        },
+        "按股均额": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "unit_ratio3_20",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            }
+          ]
+        }
+      }
+    },
+    "R": {
+      "name": "只延持情绪转强的突破",
+      "entry": "pairs-34",
+      "role": "challenger",
+      "policy": {
+        "rules": [
+          {
+            "if": [
+              "chg_score3",
+              0.1,
+              1
+            ],
+            "op": "hold",
+            "side": "b",
+            "val": [
+              6,
+              6
+            ]
+          }
+        ]
+      },
+      "dev_nav_hash": "22e091992e51aa070ecfc29ced325cdca3a894d2a6c954a5a1fd48a3070e9ebc",
+      "rank": 13490,
+      "n": 92,
+      "dev": 0.0679194581,
+      "logedge": 0.2075354137,
+      "p60": 1.0,
+      "neighbors": {
+        "情绪差5": {
+          "rules": [
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score3",
+                0.05,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪差15": {
+          "rules": [
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score3",
+                0.15,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪差20": {
+          "rules": [
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score3",
+                0.2,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪差25": {
+          "rules": [
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score3",
+                0.25,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "突破持有5": {
+          "rules": [
+            {
+              "op": "hold",
+              "val": [
+                6,
+                5
+              ],
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "突破持有7": {
+          "rules": [
+            {
+              "op": "hold",
+              "val": [
+                6,
+                7
+              ],
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪回看1": {
+          "rules": [
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score1",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪回看2": {
+          "rules": [
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score2",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪回看4": {
+          "rules": [
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score4",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪回看5": {
+          "rules": [
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score5",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪回看7": {
+          "rules": [
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score7",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        }
+      }
+    },
+    "VRH": {
+      "name": "双规则加高板减半",
+      "entry": "pairs-6983",
+      "role": "challenger",
+      "policy": {
+        "rules": [
+          {
+            "if": [
+              "amt_ratio3_20",
+              0.9,
+              -1
+            ],
+            "op": "skip",
+            "side": "a",
+            "val": 0
+          },
+          {
+            "if": [
+              "board5",
+              12,
+              1
+            ],
+            "op": "thin",
+            "val": 0.5
+          },
+          {
+            "if": [
+              "chg_score3",
+              0.1,
+              1
+            ],
+            "op": "hold",
+            "side": "b",
+            "val": [
+              6,
+              6
+            ]
+          }
+        ]
+      },
+      "dev_nav_hash": "a6472da7064b8b9674c78b47ddd9098daee4a66450de72357b1e81199b0ddd32",
+      "rank": 1651,
+      "n": 89,
+      "dev": 0.2003851647,
+      "logedge": 0.5869525647,
+      "p60": 0.939,
+      "neighbors": {
+        "缩量系数0.85": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_20",
+                0.85,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "缩量系数0.875": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_20",
+                0.875,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "缩量系数0.925": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_20",
+                0.925,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "缩量系数0.95": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_20",
+                0.95,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "成交短窗2": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio2_20",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "成交短窗4": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio4_20",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "成交短窗5": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio5_20",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "成交长窗15": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_15",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "成交长窗25": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_25",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "成交长窗30": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_30",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "按股均额": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "unit_ratio3_20",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "情绪差5": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score3",
+                0.05,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪差15": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score3",
+                0.15,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪差20": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score3",
+                0.2,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪差25": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score3",
+                0.25,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "突破持有5": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                5
+              ],
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "突破持有7": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                7
+              ],
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪回看1": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score1",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪回看2": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score2",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪回看4": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score4",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪回看5": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score5",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "情绪回看7": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "thin",
+              "val": 0.5
+            },
+            {
+              "op": "hold",
+              "val": [
+                6,
+                6
+              ],
+              "if": [
+                "chg_score7",
+                0.1,
+                1
+              ],
+              "side": "b"
+            }
+          ]
+        },
+        "板高度10": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "thin",
+              "val": 0.5,
+              "if": [
+                "board5",
+                10,
+                1
+              ]
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "板高度11": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "thin",
+              "val": 0.5,
+              "if": [
+                "board5",
+                11,
+                1
+              ]
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "板高度13": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "thin",
+              "val": 0.5,
+              "if": [
+                "board5",
+                13,
+                1
+              ]
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "板高度14": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "thin",
+              "val": 0.5,
+              "if": [
+                "board5",
+                14,
+                1
+              ]
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "板天数3": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "thin",
+              "val": 0.5,
+              "if": [
+                "board3",
+                12,
+                1
+              ]
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "板天数7": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "thin",
+              "val": 0.5,
+              "if": [
+                "board7",
+                12,
+                1
+              ]
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        },
+        "板天数10": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "thin",
+              "val": 0.5,
+              "if": [
+                "board10",
+                12,
+                1
+              ]
+            },
+            {
+              "if": [
+                "chg_score3",
+                0.1,
+                1
+              ],
+              "op": "hold",
+              "side": "b",
+              "val": [
+                6,
+                6
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "VL": {
+      "name": "缩量过滤加量能分位延持",
+      "entry": "pairs-605",
+      "role": "challenger",
+      "policy": {
+        "rules": [
+          {
+            "if": [
+              "amt_ratio3_20",
+              0.9,
+              -1
+            ],
+            "op": "skip",
+            "side": "a",
+            "val": 0
+          },
+          {
+            "if": [
+              "unit_pct20_240",
+              0.5,
+              1
+            ],
+            "op": "hold",
+            "val": [
+              8,
+              6
+            ]
+          }
+        ]
+      },
+      "dev_nav_hash": "5402beff79b39c1d94b8fdf0789bd3665c0eab3ca490260ac52debd6805ac037",
+      "rank": 3102,
+      "n": 85,
+      "dev": 0.1764820306,
+      "logedge": 0.793010477,
+      "p60": 0.73125,
+      "neighbors": {
+        "缩量系数0.85": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_20",
+                0.85,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "unit_pct20_240",
+                0.5,
+                1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "缩量系数0.875": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_20",
+                0.875,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "unit_pct20_240",
+                0.5,
+                1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "缩量系数0.925": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_20",
+                0.925,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "unit_pct20_240",
+                0.5,
+                1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "缩量系数0.95": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_20",
+                0.95,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "unit_pct20_240",
+                0.5,
+                1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "成交短窗2": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio2_20",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "unit_pct20_240",
+                0.5,
+                1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "成交短窗4": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio4_20",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "unit_pct20_240",
+                0.5,
+                1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "成交短窗5": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio5_20",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "unit_pct20_240",
+                0.5,
+                1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "成交长窗15": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_15",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "unit_pct20_240",
+                0.5,
+                1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "成交长窗25": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_25",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "unit_pct20_240",
+                0.5,
+                1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "成交长窗30": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "amt_ratio3_30",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "unit_pct20_240",
+                0.5,
+                1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "按股均额": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "unit_ratio3_20",
+                0.9,
+                -1
+              ],
+              "side": "a"
+            },
+            {
+              "if": [
+                "unit_pct20_240",
+                0.5,
+                1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "分位0.3": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ],
+              "if": [
+                "unit_pct20_240",
+                0.3,
+                1
+              ]
+            }
+          ]
+        },
+        "分位0.4": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ],
+              "if": [
+                "unit_pct20_240",
+                0.4,
+                1
+              ]
+            }
+          ]
+        },
+        "分位0.6": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ],
+              "if": [
+                "unit_pct20_240",
+                0.6,
+                1
+              ]
+            }
+          ]
+        },
+        "分位0.7": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ],
+              "if": [
+                "unit_pct20_240",
+                0.7,
+                1
+              ]
+            }
+          ]
+        },
+        "分位长窗60": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ],
+              "if": [
+                "unit_pct20_60",
+                0.5,
+                1
+              ]
+            }
+          ]
+        },
+        "分位长窗120": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ],
+              "if": [
+                "unit_pct20_120",
+                0.5,
+                1
+              ]
+            }
+          ]
+        },
+        "分位长窗180": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ],
+              "if": [
+                "unit_pct20_180",
+                0.5,
+                1
+              ]
+            }
+          ]
+        },
+        "分位短窗10": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ],
+              "if": [
+                "unit_pct10_240",
+                0.5,
+                1
+              ]
+            }
+          ]
+        },
+        "分位短窗15": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ],
+              "if": [
+                "unit_pct15_240",
+                0.5,
+                1
+              ]
+            }
+          ]
+        },
+        "突破持有5": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                5
+              ],
+              "if": [
+                "unit_pct20_240",
+                0.5,
+                1
+              ]
+            }
+          ]
+        },
+        "突破持有7": {
+          "rules": [
+            {
+              "if": [
+                "amt_ratio3_20",
+                0.9,
+                -1
+              ],
+              "op": "skip",
+              "side": "a",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                7
+              ],
+              "if": [
+                "unit_pct20_240",
+                0.5,
+                1
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "TOP": {
+      "name": "开发期综合分最高的组合",
+      "entry": "pairs-12037",
+      "role": "challenger",
+      "policy": {
+        "rules": [
+          {
+            "if": [
+              "board5",
+              12,
+              1
+            ],
+            "op": "skip",
+            "val": 0
+          },
+          {
+            "if": [
+              "pick_gain20",
+              15,
+              1
+            ],
+            "op": "skip",
+            "side": "b",
+            "val": 0
+          },
+          {
+            "if": [
+              "brok10",
+              25,
+              -1
+            ],
+            "op": "hold",
+            "val": [
+              8,
+              6
+            ]
+          }
+        ]
+      },
+      "dev_nav_hash": "eb309d9c9a9ba37b4496376c6222c61d14e49e753b8801cfe03d944f2dab74c4",
+      "rank": 1,
+      "n": 64,
+      "dev": 0.3440748416,
+      "logedge": 1.2437159712,
+      "p60": 0.1335,
+      "neighbors": {
+        "板高度10": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "board5",
+                10,
+                1
+              ]
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "if": [
+                "brok10",
+                25,
+                -1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "板高度11": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "board5",
+                11,
+                1
+              ]
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "if": [
+                "brok10",
+                25,
+                -1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "板高度13": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "board5",
+                13,
+                1
+              ]
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "if": [
+                "brok10",
+                25,
+                -1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "板高度14": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "board5",
+                14,
+                1
+              ]
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "if": [
+                "brok10",
+                25,
+                -1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "板天数3": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "board3",
+                12,
+                1
+              ]
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "if": [
+                "brok10",
+                25,
+                -1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "板天数7": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "board7",
+                12,
+                1
+              ]
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "if": [
+                "brok10",
+                25,
+                -1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "板天数10": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "board10",
+                12,
+                1
+              ]
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "if": [
+                "brok10",
+                25,
+                -1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "股票涨幅10": {
+          "rules": [
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "skip",
+              "val": 0
+            },
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "pick_gain20",
+                10,
+                1
+              ],
+              "side": "b"
+            },
+            {
+              "if": [
+                "brok10",
+                25,
+                -1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "股票涨幅12": {
+          "rules": [
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "skip",
+              "val": 0
+            },
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "pick_gain20",
+                12,
+                1
+              ],
+              "side": "b"
+            },
+            {
+              "if": [
+                "brok10",
+                25,
+                -1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "股票涨幅18": {
+          "rules": [
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "skip",
+              "val": 0
+            },
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "pick_gain20",
+                18,
+                1
+              ],
+              "side": "b"
+            },
+            {
+              "if": [
+                "brok10",
+                25,
+                -1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "股票涨幅20": {
+          "rules": [
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "skip",
+              "val": 0
+            },
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "pick_gain20",
+                20,
+                1
+              ],
+              "side": "b"
+            },
+            {
+              "if": [
+                "brok10",
+                25,
+                -1
+              ],
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        "炸板数20": {
+          "rules": [
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "skip",
+              "val": 0
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ],
+              "if": [
+                "brok10",
+                20,
+                -1
+              ]
+            }
+          ]
+        },
+        "炸板数22": {
+          "rules": [
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "skip",
+              "val": 0
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ],
+              "if": [
+                "brok10",
+                22,
+                -1
+              ]
+            }
+          ]
+        },
+        "炸板数28": {
+          "rules": [
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "skip",
+              "val": 0
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ],
+              "if": [
+                "brok10",
+                28,
+                -1
+              ]
+            }
+          ]
+        },
+        "炸板数30": {
+          "rules": [
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "skip",
+              "val": 0
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ],
+              "if": [
+                "brok10",
+                30,
+                -1
+              ]
+            }
+          ]
+        },
+        "炸板天数5": {
+          "rules": [
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "skip",
+              "val": 0
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ],
+              "if": [
+                "brok5",
+                25,
+                -1
+              ]
+            }
+          ]
+        },
+        "炸板天数15": {
+          "rules": [
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "skip",
+              "val": 0
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ],
+              "if": [
+                "brok15",
+                25,
+                -1
+              ]
+            }
+          ]
+        },
+        "炸板天数20": {
+          "rules": [
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "skip",
+              "val": 0
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                6
+              ],
+              "if": [
+                "brok20",
+                25,
+                -1
+              ]
+            }
+          ]
+        },
+        "持有[7, 6]": {
+          "rules": [
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "skip",
+              "val": 0
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                7,
+                6
+              ],
+              "if": [
+                "brok10",
+                25,
+                -1
+              ]
+            }
+          ]
+        },
+        "持有[9, 6]": {
+          "rules": [
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "skip",
+              "val": 0
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                9,
+                6
+              ],
+              "if": [
+                "brok10",
+                25,
+                -1
+              ]
+            }
+          ]
+        },
+        "持有[8, 5]": {
+          "rules": [
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "skip",
+              "val": 0
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                5
+              ],
+              "if": [
+                "brok10",
+                25,
+                -1
+              ]
+            }
+          ]
+        },
+        "持有[8, 7]": {
+          "rules": [
+            {
+              "if": [
+                "board5",
+                12,
+                1
+              ],
+              "op": "skip",
+              "val": 0
+            },
+            {
+              "if": [
+                "pick_gain20",
+                15,
+                1
+              ],
+              "op": "skip",
+              "side": "b",
+              "val": 0
+            },
+            {
+              "op": "hold",
+              "val": [
+                8,
+                7
+              ],
+              "if": [
+                "brok10",
+                25,
+                -1
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "X": {
+      "name": "弱市放量增加稳健形态买点",
+      "entry": "pairs-7",
+      "role": "challenger",
+      "policy": {
+        "rules": [
+          {
+            "if": {
+              "need": 2,
+              "states": [
+                [
+                  "vol10_1",
+                  1.1,
+                  1
+                ],
+                [
+                  "wide1",
+                  0.25,
+                  -1
+                ]
+              ]
+            },
+            "op": "secondary",
+            "val": 11
+          }
+        ]
+      },
+      "dev_nav_hash": "e1ebe74ed28fc40d6c627a9a0470b710a1c6bb5ca44af8464852f1f7e3e37621",
+      "rank": 13184,
+      "n": 103,
+      "dev": 0.0717197758,
+      "logedge": 0.3569027681,
+      "p60": 0.9995,
+      "neighbors": {
+        "单日量比1.0": {
+          "rules": [
+            {
+              "op": "secondary",
+              "val": 11,
+              "if": {
+                "states": [
+                  [
+                    "vol10_1",
+                    1.0,
+                    1
+                  ],
+                  [
+                    "wide1",
+                    0.25,
+                    -1
+                  ]
+                ],
+                "need": 2
+              }
+            }
+          ]
+        },
+        "单日量比1.05": {
+          "rules": [
+            {
+              "op": "secondary",
+              "val": 11,
+              "if": {
+                "states": [
+                  [
+                    "vol10_1",
+                    1.05,
+                    1
+                  ],
+                  [
+                    "wide1",
+                    0.25,
+                    -1
+                  ]
+                ],
+                "need": 2
+              }
+            }
+          ]
+        },
+        "单日量比1.15": {
+          "rules": [
+            {
+              "op": "secondary",
+              "val": 11,
+              "if": {
+                "states": [
+                  [
+                    "vol10_1",
+                    1.15,
+                    1
+                  ],
+                  [
+                    "wide1",
+                    0.25,
+                    -1
+                  ]
+                ],
+                "need": 2
+              }
+            }
+          ]
+        },
+        "单日量比1.2": {
+          "rules": [
+            {
+              "op": "secondary",
+              "val": 11,
+              "if": {
+                "states": [
+                  [
+                    "vol10_1",
+                    1.2,
+                    1
+                  ],
+                  [
+                    "wide1",
+                    0.25,
+                    -1
+                  ]
+                ],
+                "need": 2
+              }
+            }
+          ]
+        },
+        "宽度0.15": {
+          "rules": [
+            {
+              "op": "secondary",
+              "val": 11,
+              "if": {
+                "states": [
+                  [
+                    "vol10_1",
+                    1.1,
+                    1
+                  ],
+                  [
+                    "wide1",
+                    0.15,
+                    -1
+                  ]
+                ],
+                "need": 2
+              }
+            }
+          ]
+        },
+        "宽度0.2": {
+          "rules": [
+            {
+              "op": "secondary",
+              "val": 11,
+              "if": {
+                "states": [
+                  [
+                    "vol10_1",
+                    1.1,
+                    1
+                  ],
+                  [
+                    "wide1",
+                    0.2,
+                    -1
+                  ]
+                ],
+                "need": 2
+              }
+            }
+          ]
+        },
+        "宽度0.3": {
+          "rules": [
+            {
+              "op": "secondary",
+              "val": 11,
+              "if": {
+                "states": [
+                  [
+                    "vol10_1",
+                    1.1,
+                    1
+                  ],
+                  [
+                    "wide1",
+                    0.3,
+                    -1
+                  ]
+                ],
+                "need": 2
+              }
+            }
+          ]
+        },
+        "宽度0.35": {
+          "rules": [
+            {
+              "op": "secondary",
+              "val": 11,
+              "if": {
+                "states": [
+                  [
+                    "vol10_1",
+                    1.1,
+                    1
+                  ],
+                  [
+                    "wide1",
+                    0.35,
+                    -1
+                  ]
+                ],
+                "need": 2
+              }
+            }
+          ]
+        }
+      }
+    },
+    "YR": {
+      "name": "年初选择过滤和持有策略",
+      "entry": "annual-11",
+      "role": "challenger",
+      "policy": {
+        "switch": {
+          "min_gain": 0.01,
+          "scope": 1,
+          "strict": true
+        }
+      },
+      "dev_nav_hash": "2442a7513c32fc121a62d10c7be53310503a77b25b6efee3b68d9483c930386c",
+      "rank": 9969,
+      "n": 89,
+      "dev": 0.1087288047,
+      "logedge": 0.3913142094,
+      "p60": 0.999,
+      "neighbors": {
+        "strict=False": {
+          "switch": {
+            "min_gain": 0.01,
+            "scope": 1,
+            "strict": false
+          }
+        },
+        "scope=0": {
+          "switch": {
+            "min_gain": 0.01,
+            "scope": 0,
+            "strict": true
+          }
+        },
+        "scope=2": {
+          "switch": {
+            "min_gain": 0.01,
+            "scope": 2,
+            "strict": true
+          }
+        },
+        "min_gain=0": {
+          "switch": {
+            "min_gain": 0,
+            "scope": 1,
+            "strict": true
+          }
+        },
+        "min_gain=0.02": {
+          "switch": {
+            "min_gain": 0.02,
+            "scope": 1,
+            "strict": true
+          }
+        },
+        "min_gain=0.03": {
+          "switch": {
+            "min_gain": 0.03,
+            "scope": 1,
+            "strict": true
+          }
+        }
+      }
+    },
+    "ML": {
+      "name": "逐月拟合个股岭回归并过滤后 30%",
+      "entry": "learning-408",
+      "role": "challenger",
+      "policy": {
+        "rules": [
+          {
+            "if": [
+              "ridge_stock_252_1.0",
+              0.3,
+              -1
+            ],
+            "op": "skip",
+            "val": 0
+          }
+        ]
+      },
+      "dev_nav_hash": "718a6c6bc72870733808dfe15f0b97360120084fbfc7bdd171e720e71014445a",
+      "rank": 13755,
+      "n": 69,
+      "dev": 0.0630102384,
+      "logedge": 0.1412629924,
+      "p60": 1.0,
+      "neighbors": {
+        "过滤0.1": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "ridge_stock_252_1.0",
+                0.1,
+                -1
+              ]
+            }
+          ]
+        },
+        "过滤0.2": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "ridge_stock_252_1.0",
+                0.2,
+                -1
+              ]
+            }
+          ]
+        },
+        "过滤0.4": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "ridge_stock_252_1.0",
+                0.4,
+                -1
+              ]
+            }
+          ]
+        },
+        "过滤0.5": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "ridge_stock_252_1.0",
+                0.5,
+                -1
+              ]
+            }
+          ]
+        },
+        "ridge_stock_504_1.0": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "ridge_stock_504_1.0",
+                0.3,
+                -1
+              ]
+            }
+          ]
+        },
+        "ridge_stock_1008_1.0": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "ridge_stock_1008_1.0",
+                0.3,
+                -1
+              ]
+            }
+          ]
+        },
+        "ridge_stock_252_0.1": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "ridge_stock_252_0.1",
+                0.3,
+                -1
+              ]
+            }
+          ]
+        },
+        "ridge_mix_252_1.0": {
+          "rules": [
+            {
+              "op": "skip",
+              "val": 0,
+              "if": [
+                "ridge_mix_252_1.0",
+                0.3,
+                -1
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "VOTE": {
+      "name": "情绪三窗口投票",
+      "entry": "pairs-591",
+      "role": "contrast",
+      "policy": {
+        "rules": [
+          {
+            "if": [
+              "amt_ratio3_20",
+              0.9,
+              -1
+            ],
+            "op": "skip",
+            "side": "a",
+            "val": 0
+          },
+          {
+            "if": {
+              "need": 2,
+              "states": [
+                [
+                  "chg_score3",
+                  0.1,
+                  1
+                ],
+                [
+                  "chg_score5",
+                  0.1,
+                  1
+                ],
+                [
+                  "chg_score7",
+                  0.1,
+                  1
+                ]
+              ]
+            },
+            "op": "hold",
+            "side": "b",
+            "val": [
+              6,
+              6
+            ]
+          }
+        ]
+      },
+      "dev_nav_hash": "ade200cfa13d976e9564a80d22159271cb1825382ce944cf9109acb865a8ff80",
+      "rank": 8136,
+      "n": 89,
+      "dev": 0.1264460895,
+      "logedge": 0.4596938681,
+      "p60": 0.99225,
+      "neighbors": {}
+    },
+    "LEVEL": {
+      "name": "上证点位 3600",
+      "entry": "screen-3693",
+      "role": "contrast",
+      "policy": {
+        "rules": [
+          {
+            "if": [
+              "index",
+              3600,
+              -1
+            ],
+            "op": "profit",
+            "side": "b",
+            "val": 6
+          }
+        ]
+      },
+      "dev_nav_hash": "5ed6134018fe8017be231b639739fbb4edb42f5431b457de304122da871ba577",
+      "rank": 15292,
+      "n": 93,
+      "dev": 0.0409434305,
+      "logedge": 0.0651102162,
+      "p60": 1.0,
+      "neighbors": {}
+    },
+    "TREND": {
+      "name": "上证 240 日分位",
+      "entry": "screen-9883",
+      "role": "contrast",
+      "policy": {
+        "rules": [
+          {
+            "if": [
+              "idx_pct240",
+              0.5,
+              1
+            ],
+            "op": "skip",
+            "side": "a",
+            "val": 0
+          }
+        ]
+      },
+      "dev_nav_hash": "ad013b5295910bd125881104a0b9f46beabc98c55c61d75bcc595c7c56b19c1a",
+      "rank": 12470,
+      "n": 64,
+      "dev": 0.0812108135,
+      "logedge": 0.1609671054,
+      "p60": 1.0,
+      "neighbors": {}
+    },
+    "LIMIT": {
+      "name": "涨停家数 10 日均值",
+      "entry": "screen-27263",
+      "role": "contrast",
+      "policy": {
+        "rules": [
+          {
+            "if": [
+              "hot10",
+              100,
+              -1
+            ],
+            "op": "hold",
+            "side": "b",
+            "val": [
+              8,
+              6
+            ]
+          }
+        ]
+      },
+      "dev_nav_hash": "8cf640445b446fc0cb5d19ce4d407fa6e5c9ae284a1819a8abf0b51466fa3a3d",
+      "rank": 14648,
+      "n": 92,
+      "dev": 0.0481307912,
+      "logedge": 0.1930095549,
+      "p60": 1.0,
+      "neighbors": {}
+    },
+    "LIMITREL": {
+      "name": "相对涨停热度",
+      "entry": "screen-60087",
+      "role": "contrast",
+      "policy": {
+        "rules": [
+          {
+            "if": [
+              "lim_ratio20_240",
+              1.5,
+              -1
+            ],
+            "op": "hold",
+            "side": "b",
+            "val": [
+              8,
+              6
+            ]
+          }
+        ]
+      },
+      "dev_nav_hash": "5b85fc6f14b412b28e7ce4b0117ceec97750851d2bcc1682687bcbf2b028fb32",
+      "rank": 14469,
+      "n": 92,
+      "dev": 0.0508915575,
+      "logedge": 0.1934778862,
+      "p60": 1.0,
+      "neighbors": {}
+    },
+    "BOARD": {
+      "name": "最高连板 5 日均值",
+      "entry": "screen-22236",
+      "role": "contrast",
+      "policy": {
+        "rules": [
+          {
+            "if": [
+              "board5",
+              12,
+              1
+            ],
+            "op": "skip",
+            "side": "all",
+            "val": 0
+          }
+        ]
+      },
+      "dev_nav_hash": "3b929804a29b772948db40d44d33aeae57e36c83182a7490c51896f56bb85dc8",
+      "rank": 6439,
+      "n": 74,
+      "dev": 0.1419711225,
+      "logedge": 0.2725673737,
+      "p60": 1.0,
+      "neighbors": {}
+    },
+    "BOARDREL": {
+      "name": "相对最高板",
+      "entry": "screen-62319",
+      "role": "contrast",
+      "policy": {
+        "rules": [
+          {
+            "if": [
+              "high_ratio1_60",
+              1.05,
+              1
+            ],
+            "op": "skip",
+            "side": "all",
+            "val": 0
+          }
+        ]
+      },
+      "dev_nav_hash": "d6868fb47cd5a33ff5dca5e152d7772ca9ed48256da025573656d4f3a352db41",
+      "rank": 8432,
+      "n": 61,
+      "dev": 0.1235481435,
+      "logedge": 0.1893267354,
+      "p60": 1.0,
+      "neighbors": {}
+    },
+    "MATURE": {
+      "name": "有报价历史的主板最高连板",
+      "entry": "refine-201",
+      "role": "contrast",
+      "policy": {
+        "rules": [
+          {
+            "if": [
+              "height1",
+              6,
+              -1
+            ],
+            "op": "hold",
+            "side": "b",
+            "val": [
+              4,
+              3
+            ]
+          }
+        ]
+      },
+      "dev_nav_hash": "0fa4b4782d4c982aa654b856dcd3355d9a3193302e0cd4d66993705aa5e282f9",
+      "rank": 15828,
+      "n": 92,
+      "dev": 0.0360540732,
+      "logedge": 0.0672058905,
+      "p60": 1.0,
+      "neighbors": {}
+    },
+    "RECENT": {
+      "name": "前 12 次观察相对 120 次改善",
+      "entry": "learning-2449",
+      "role": "contrast",
+      "policy": {
+        "rules": [
+          {
+            "if": [
+              "recent_earn_12",
+              0.05,
+              1
+            ],
+            "op": "hold",
+            "val": [
+              8,
+              6
+            ]
+          }
+        ]
+      },
+      "dev_nav_hash": "78cacd6cd01c1c84cef9f61de8b17a3871cfc3f2146e7b893584e3d27537ac79",
+      "rank": 14005,
+      "n": 87,
+      "dev": 0.0588437531,
+      "logedge": 0.2860248959,
+      "p60": 1.0,
+      "neighbors": {}
+    }
+  },
+  "sources": {
+    "__init__": "f41ae34d9798982e4b660a73711c42afafede39d1c494cd94098a28632e8fda0",
+    "panel": "379126393e1328cad700e61e19a020b7d06dcea595b546b2ad9dcd10aa978622",
+    "inputs": "24c910f33e553caac97fdc88c516aa8c85ec6f0e8a9732b513a426e0ba9d0cc8",
+    "breadth": "989fd06c28f942c217da5cc618fbb597bf925e25efe6dbf7a00eb5da7c8f0273",
+    "engine": "c7192b52c3b9e811f72a466236c3ff34ba6e2ced8a97a3ae690d073f8bcdcbfe",
+    "policies": "6bd71ef2ad709962d521a6d5a8e8b5ad2c457c8ce2076ef9708dd00a850aa890",
+    "development": "0c985c827fad68bba27dee791d3fcdcb2f89e4a52e2e1d171e7e44df5422e5ff",
+    "refine": "f3573ee9890375f6bb5972156f324766189f470fbc1c74c3ab2b65e9b864acce",
+    "learning": "994cecf7194479e683b17d30e940e878eb986d902f3e24d9f9d49b0cb60984d2",
+    "cross": "bf945329ad64eb214449068116e2ecd693b1af949cd353fc71b2fefa8e03114b",
+    "families": "1fc5273da118cfceea75922340be55d3888e4bd073db724ceb90db00283de249",
+    "switching": "4d8bb45f902459378b5dcaf39d59cc2f195edd5886aebc85eee697b1b5e7ac53",
+    "census": "e90328e74b5985a85742aa42c47e9c7051c2f42d5cafab413942bb0a610e7de9",
+    "lock": "a705a9b5881dd1aa7435328abe049aff1fdc79ca41d2433d25fb464dc58d2911",
+    "config/a21337.py": "43f600b1f63abc8a00da212cb5f3442740d6d3c9f25393c33d7376b26e1a7a5f",
+    "online/a21337/model.py": "c7f5ad4b0162c015e40f197f05035a317dd291d828519b1ca569ee73ea142038",
+    "online/a21337/portfolio.py": "d12c8ec903b3f07c91f27962f16ae51af639b0afbd9b1469e78ac2c563fe4bc0",
+    "tests/release/simulation.py": "80a9d11cced74e56db484c72274829c4d9f23a530fd23e4b0cc328d6ddbf1884",
+    "tests/release/reconcile.py": "d6468189c071fa22517fa96574fc82520b310cb5cf514899bb095f444e65b7f8",
+    "sse": "8393002c8d40c3f12442c4f968e723ddbe17506d7b8d24807ef39738d6f7b5ff",
+    "plan": "c796d2c4e3cef1dc1b9940d63365cc369b49ec3382a410fd849af8032bf7ce0b"
+  },
+  "assessment": [
+    "开发期选两条低复杂度规则构成主候选，两估价逐年均有正收益差。其他候选用于竞争或拆分。对照与参数敏感性不参加优选。",
+    "先以 2024 年起空仓比较两套估计的收益、胜率和回撤综合分，同时关注 2025 年起直接竞价子样本、跨年、年度贡献、漏单、晚卖、整手和相邻参数。同一历史的重叠窗口不重复计票。",
+    "留出综合分与直接证据子段均有改善，并且不是单笔、单年或孤立参数驱动时优先纸面跟踪。统计与交易证据不足时保留基准。不得追调参数或自动上线。"
+  ],
+  "recorded": "2026-12-19T21:12:27+08:00"
+}

@@ -1,0 +1,12 @@
+{
+  "cash.csv": {
+    "place": ".",
+    "rows": 48,
+    "sha256": "3862999d91b7ce41d02048ab60d85618da11feae2d1cde12d714f96577cc52db"
+  },
+  "execution.csv": {
+    "place": ".",
+    "rows": 1,
+    "sha256": "dfbe11dd52e19a4ef84cb17035a63cc880faf9b155dfbea5e03062b9ce06a68b"
+  }
+}

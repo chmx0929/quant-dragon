@@ -1,0 +1,32 @@
+{
+  "bounds.csv": {
+    "place": ".",
+    "rows": 32,
+    "sha256": "41c274e1a2e1857a7a85417997570d78035245f50b44d55026c01d313601afaa"
+  },
+  "compare.csv": {
+    "place": ".",
+    "rows": 96,
+    "sha256": "e5d1085bbf07d5aebcd5ed783f304b064eebac554a14a123f1a657b27799bf16"
+  },
+  "outages.csv": {
+    "place": ".",
+    "rows": 96,
+    "sha256": "d8fb7f0d814b9e5d64efdaaf9a9fdba602a929af4c331c5ba92bacfe17f6eb8d"
+  },
+  "pause.csv": {
+    "place": ".",
+    "rows": 1216,
+    "sha256": "65081e395ac8fffb52797b196a0d09810debc8f479975a517737925f288c8de3"
+  },
+  "shifts.csv": {
+    "place": ".",
+    "rows": 68,
+    "sha256": "4622d0c135f266eabe80c17f1cd87146b2d697a35df20df39becf2586792d38d"
+  },
+  "trades.csv": {
+    "place": ".",
+    "rows": 420,
+    "sha256": "c8a8a5d4dbc11c1e07f45310befba97fcd9fe5524e4e19f772bf4e9c32430192"
+  }
+}

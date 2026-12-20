@@ -1,0 +1,77 @@
+{
+  "allocate.csv": {
+    "place": ".",
+    "rows": 1168,
+    "sha256": "fc4a7a3ecdbcccbf6b2dbce3104f7808cd539b91be91668920048d0a62cb6ffb"
+  },
+  "alternates.csv": {
+    "place": "detail.zip",
+    "rows": 2268,
+    "sha256": "2030083fa38d638190259075ad82ef244246eaf36089bb665a21e144555ab06c"
+  },
+  "components.csv": {
+    "place": ".",
+    "rows": 252,
+    "sha256": "1feb43004553c1d53246d986cdc5478c50b711a766934ce624b8955e833d1b5c"
+  },
+  "cycles.csv": {
+    "place": ".",
+    "rows": 1544,
+    "sha256": "e1ee7a9d248abca685449418c7f45f9ce23f5a2c5baa7b749dff23f44bb90298"
+  },
+  "displaced.csv": {
+    "place": ".",
+    "rows": 262,
+    "sha256": "df530e8b7815d9d424e90910b25483c4a52a51ad6373b04cd11ed5502ae4327a"
+  },
+  "groups.csv": {
+    "place": "detail.zip",
+    "rows": 27072,
+    "sha256": "5d3b406835cc9b2bb6892d54a9895f8455d6d82bccd413539d79c8843d5369dc"
+  },
+  "impact.csv": {
+    "place": ".",
+    "rows": 36,
+    "sha256": "2040f1cfbb73780127058850afcc1a069c3c7488d783fc040fed94e3f2f7cd5a"
+  },
+  "missing.csv": {
+    "place": ".",
+    "rows": 144,
+    "sha256": "cc655a8c222ddb0dcbb85260f5b47fca2db4644f57b256c1ab11ae4aca1c269d"
+  },
+  "one.csv": {
+    "place": "detail.zip",
+    "rows": 2395,
+    "sha256": "9d844e812ec7043f6362d404a31fdac7b57178c5bec5ef672b847c62a19c7d39"
+  },
+  "paired.csv": {
+    "place": ".",
+    "rows": 630,
+    "sha256": "00c812485b8e5f0d066d65522efccd3d50ff5e51a60edd44dcd29a3a8400f6ac"
+  },
+  "parts.csv": {
+    "place": "detail.zip",
+    "rows": 2498,
+    "sha256": "b3f8c1e4a213e8e5c5e03da5661708174b593ed6df85f0284c6e29697a792d88"
+  },
+  "renewals.csv": {
+    "place": ".",
+    "rows": 645,
+    "sha256": "950026cc6ff6433fbaabb822e2fc264a0bb3af367c62e187f6a3714742392a73"
+  },
+  "several.csv": {
+    "place": ".",
+    "rows": 530,
+    "sha256": "1ab318705e11b62e11f52436b6ef5d64402e33c6425337704654e959d283ed49"
+  },
+  "singles.csv": {
+    "place": "detail.zip",
+    "rows": 4800,
+    "sha256": "f6f810f4f85d90c7667c8387ca2b26cd87275197b0a4d40a9fb03518a91381cb"
+  },
+  "worst_two.csv": {
+    "place": ".",
+    "rows": 106,
+    "sha256": "1d7aa339dc2d48bb38a89e7a357b617d16fc7c4ee089867f9593de0fb05fe152"
+  }
+}
