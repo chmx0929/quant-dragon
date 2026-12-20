@@ -7,7 +7,7 @@ from config import a21337 as cfg
 from . import archive, funnel, portfolio as pf, provider as src
 from .provider import check, InputError
 
-WORKBOOK = "EnCLsqYW9hzwGjtXLzAc2Hfjn5e"
+WORKBOOK = "KSo6s49NphYpxAtNn1ScT0whncc"
 
 FUNNEL_COLUMNS = [
     "基准日",

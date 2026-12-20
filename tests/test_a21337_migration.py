@@ -24,7 +24,7 @@ def test_profile_workbook_and_cli_are_isolated(tmp_path):
         (1277, 11, 0, 226),
     ]
     projects = json.loads((ROOT / "config/feishu_projects.json").read_bytes())
-    assert projects["a21337"]["spreadsheet_token"] == "EnCLsqYW9hzwGjtXLzAc2Hfjn5e"
+    assert projects["a21337"]["spreadsheet_token"] == "KSo6s49NphYpxAtNn1ScT0whncc"
     for action in ("push", "run"):
         p = subprocess.run(
             [
